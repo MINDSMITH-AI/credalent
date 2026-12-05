@@ -5,6 +5,7 @@ import {
   approvalItems,
   byAge,
   dayPart,
+  demoWorkspace,
   jobCard,
   needsYou,
   needsYouFor,
@@ -328,5 +329,23 @@ describe('Scenario: My desk lists the request to send again, oldest first (AIV-P
       failure: 'bounced',
       message: 'Hi Sara,',
     });
+  });
+});
+
+// AIV-P1-295: which of the member's own workspaces an empty desk points to.
+describe('demoWorkspace', () => {
+  const own = { id: 'own', name: 'Pilot Hiring Co', synthetic: false };
+  const meridian = { id: 'meridian', name: 'Meridian Talent', synthetic: true };
+  const gulf = { id: 'gulf', name: 'Gulf Talent Partners', synthetic: true };
+
+  it('the oldest synthetic membership, when the open workspace is not synthetic', () => {
+    expect(demoWorkspace(false, [own, meridian, gulf])).toEqual({ workspaceId: 'meridian', name: 'Meridian Talent' });
+  });
+
+  it.each([
+    ['no synthetic membership (or the demo membership was removed, so it is not listed)', false, [own]],
+    ['the open workspace is itself synthetic', true, [{ ...own, synthetic: true }, meridian]],
+  ] as const)('none when %s', (_label, openSynthetic, mine) => {
+    expect(demoWorkspace(openSynthetic, mine)).toBeNull();
   });
 });

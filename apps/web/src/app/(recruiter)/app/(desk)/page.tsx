@@ -8,6 +8,7 @@ import { needsYou } from '@/features/desk/domain/desk.ts';
 import { loadDesk } from '@/features/desk/services/loadDesk.ts';
 import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
+import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { DeskActionCards } from './DeskActionCards.tsx';
 
@@ -20,7 +21,8 @@ export const generateMetadata = screenMetadata('desk');
 //   admins and recruiters, and a desk with no open job leads with "Add a job" instead;
 // - the monthly target (DeskTarget, AIV-P2-016) and "Jobs by pace" (AIV-P2-018) are not on the board and leave the
 //   desk (the value dashboard keeps its metrics; the owner confirms in review); "Open inbox" is the triage card;
-// - what waits on others has no board place: it sits under the action cards as "Moving on its own", collapsed.
+// - what waits on others has no board place: it sits under the action cards as "Moving on its own", collapsed;
+// - an empty desk points to the demo workspace under "No open jobs yet." (AIV-P1-295, the owner's decision on #1027).
 // Each card's deviations are in its component's header.
 export default async function DeskPage() {
   await requireScreen('desk');
@@ -51,7 +53,7 @@ export default async function DeskPage() {
       <div className="flex flex-col gap-6">
         <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
         <MovingOnItsOwn items={desk.others} />
-        {desk.jobs && <JobCards jobs={desk.jobs} />}
+        {desk.jobs && <JobCards jobs={desk.jobs} demo={desk.demo} switchTo={switchWorkspace} />}
       </div>
     </>
   );

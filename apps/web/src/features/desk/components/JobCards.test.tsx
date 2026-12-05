@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { JobCard } from '../domain/desk.ts';
 import { JobCards } from './JobCards.tsx';
 
@@ -81,5 +81,35 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
     show([]);
     expect(screen.getByText('No open jobs yet.')).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
+  });
+});
+
+const showEmpty = (demo: { workspaceId: string; name: string } | null, switchTo = vi.fn(async () => {})) => {
+  render(
+    <IntlProvider {...intl}>
+      <JobCards jobs={[]} demo={demo} switchTo={switchTo} />
+    </IntlProvider>,
+  );
+  return switchTo;
+};
+
+// AIV-P1-295: the empty desk's line to the demo workspace, a button posting the switch (never a link with an id).
+describe('Scenario: An empty workspace points to the demo workspace', () => {
+  const LINE = 'See a filled job in the demo workspace Meridian Talent';
+  it('a button named with the whole sentence, under "No open jobs yet.", that switches to the demo workspace', async () => {
+    const switchTo = showEmpty({ workspaceId: 'w-meridian', name: 'Meridian Talent' });
+    expect(screen.getByText('No open jobs yet.')).toBeTruthy();
+    const line = screen.getByRole('button', { name: LINE });
+    expect(line.getAttribute('type')).toBe('submit');
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(switchTo).not.toHaveBeenCalled();
+    fireEvent.click(line);
+    await waitFor(() => expect(switchTo).toHaveBeenCalledExactlyOnceWith('w-meridian'));
+  });
+
+  it('absent with no demo workspace', () => {
+    showEmpty(null);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.body.textContent).not.toContain('demo workspace');
   });
 });

@@ -11,7 +11,10 @@
 //   and "Ask N for proof" its ranking, "Add CVs" its Add CVs page; a hiring owner, who neither sends nor invites,
 //   gets "Decide Round 2" or "Open candidates" (its ranking); each action is a secondary button (one primary per
 //   view) and its accessible name adds the job;
-// - the cards wrap to one column on narrow screens instead of a fixed two-column grid.
+// - the cards wrap to one column on narrow screens instead of a fixed two-column grid;
+// - with no open job, a line under "No open jobs yet." switches to the demo workspace ("See a filled job in the demo
+//   workspace Meridian Talent"): the board does not draw it; it is the owner's decision on AIV-P1-294 (AIV-P1-295). It
+//   is a button posting the audited switch, never a link carrying a workspace id.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { MatchRing, buttonClassName } from '@credalent/ui';
@@ -19,7 +22,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { SUGGESTIONS, type Suggestion } from '@/features/ranking/domain/simple.ts';
-import type { JobCard, NextStep } from '../domain/desk.ts';
+import type { DemoWorkspace, JobCard, NextStep } from '../domain/desk.ts';
 
 const BAR: Record<Suggestion, string> = {
   interview: 'bg-ok-text',
@@ -105,8 +108,19 @@ function Card({ job }: { job: JobCard }) {
   );
 }
 
-/** "Your jobs": one card per open job, in the jobs' order; "No open jobs yet." with none. */
-export function JobCards({ jobs }: { jobs: JobCard[] }) {
+/**
+ * "Your jobs": one card per open job, in the jobs' order; "No open jobs yet." with none, and under it the demo workspace
+ * to switch to when there is one (`switchTo` is the audited `switchWorkspace` action).
+ */
+export function JobCards({
+  jobs,
+  demo = null,
+  switchTo,
+}: {
+  jobs: JobCard[];
+  demo?: DemoWorkspace | null;
+  switchTo?: (workspaceId: string) => Promise<void>;
+}) {
   const t = useTranslations('desk.simple');
   return (
     <section aria-labelledby="your-jobs" className="flex flex-col gap-3">
@@ -117,7 +131,19 @@ export function JobCards({ jobs }: { jobs: JobCard[] }) {
         {jobs.length > 0 && <Legend />}
       </div>
       {jobs.length === 0 ? (
-        <p className="text-text-2">{t('noJobs')}</p>
+        <>
+          <p className="text-text-2">{t('noJobs')}</p>
+          {demo && switchTo && (
+            <form action={() => switchTo(demo.workspaceId)}>
+              <button
+                type="submit"
+                className="inline-flex min-h-10 cursor-pointer items-center text-body font-semibold text-text underline underline-offset-2"
+              >
+                {t('demoWorkspace', { name: demo.name })}
+              </button>
+            </form>
+          )}
+        </>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4">
           {jobs.map((job) => (

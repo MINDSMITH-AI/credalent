@@ -211,3 +211,36 @@ describe('withWorkspace', () => {
     expect(await useCases(member).withWorkspace({ userId: 'u' }, W1, async (c) => c)).toEqual(ctx('interviewer'));
   });
 });
+
+// AIV-P1-295: an empty workspace's My desk points to the member's own synthetic workspace, so each membership says.
+describe('listMyWorkspaces', () => {
+  it("says whether each of the user's workspaces is synthetic, oldest first", async () => {
+    const rows = {
+      own: { name: 'Pilot Hiring Co', synthetic: false },
+      demo: { name: 'Meridian Talent', synthetic: true },
+    };
+    const mine = await contextUseCases<null>({
+      inWorkspace: (_workspaceId, work) =>
+        work(
+          {
+            findWorkspace: async (id: 'own' | 'demo') => ({ id, type: 'in_house', status: 'active', ...rows[id] }),
+            readSettings: async () => null,
+          } as unknown as WorkspaceStore,
+          null,
+        ),
+      storeFor: () => ({}) as WorkspaceStore,
+      grants: { covers: async () => false },
+      active: {
+        resolve: async () => null,
+        memberships: async () => [
+          { workspaceId: 'own', role: 'admin' },
+          { workspaceId: 'demo', role: 'recruiter' },
+        ],
+      },
+    }).listMyWorkspaces('u');
+    expect(mine.map(({ id, name, synthetic }) => ({ id, name, synthetic }))).toEqual([
+      { id: 'own', name: 'Pilot Hiring Co', synthetic: false },
+      { id: 'demo', name: 'Meridian Talent', synthetic: true },
+    ]);
+  });
+});

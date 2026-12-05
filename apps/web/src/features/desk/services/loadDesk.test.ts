@@ -21,12 +21,18 @@ const fake = vi.hoisted(() => ({
   undelivered: vi.fn(async (): Promise<unknown[]> => []),
   interviews: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
+  openSynthetic: false,
+  // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
+  memberships: {} as Record<string, { id: string; name: string; synthetic: boolean }[]>,
+  listMyWorkspaces: vi.fn(async (userId: string): Promise<unknown[]> => fake.memberships[userId] ?? []),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
+  currentMembership: async () => ({ workspaceId: ctx.workspaceId, synthetic: fake.openSynthetic }),
   getWorkspaces: () => ({
     listMembers: async () => [{ userId: OTHER, title: 'VP Engineering' }],
     listClients: fake.clients,
+    listMyWorkspaces: fake.listMyWorkspaces,
   }),
 }));
 vi.mock('@/server/jobs', () => ({
@@ -53,7 +59,10 @@ vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: 
 vi.mock('@/features/interviews', () => ({ toInterviewRows: fake.rows }));
 vi.mock('@/server/files', () => ({ getFiles: () => null }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: async () => null }) }));
-vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: async () => null }) }));
+vi.mock('@/server/auth', () => ({
+  getIdentity: () => ({ getUser: async () => null }),
+  getSessionUserId: async () => ctx.userId,
+}));
 
 const scorecard = { id: 'i1', status: 'scorecard_due', job: 'Senior AI Engineer', candidate: 'Daniel Novak', round: 1 };
 const approval = (hiringOwnerUserId: string) => ({
@@ -92,7 +101,11 @@ const setUp = (role: string) => {
 };
 const kinds = (items: { kind: string }[] | undefined) => (items ?? []).map((i) => i.kind);
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  fake.openSynthetic = false;
+  fake.memberships = {};
+});
 
 describe('loadDesk per role', () => {
   it("a recruiter gets the cards in the board's order and a card per open job, from one ranking read", async () => {
@@ -155,5 +168,50 @@ describe('loadDesk per role', () => {
     expect(desk?.others).toContainEqual(
       expect.objectContaining({ kind: 'approval', owner: { name: 'VP Engineering', titled: true } }),
     );
+  });
+});
+
+const empty = (role = 'admin') => {
+  setUp(role);
+  fake.jobs.mockResolvedValue([]);
+};
+
+// AIV-P1-295: an empty "Your jobs" points to the member's own demo workspace, read from their memberships only.
+describe('loadDesk: the demo workspace for an empty desk', () => {
+  const OWN = { id: 'w1', name: 'Pilot Hiring Co', synthetic: false };
+  const MERIDIAN = { id: 'w-meridian', name: 'Meridian Talent', synthetic: true };
+
+  it("Scenario: An empty workspace points to the demo workspace, from the session user's memberships", async () => {
+    empty();
+    fake.memberships = { [ME]: [OWN, MERIDIAN] };
+    const desk = await loadDesk();
+    expect(desk?.jobs).toEqual([]);
+    expect(desk?.demo).toEqual({ workspaceId: 'w-meridian', name: 'Meridian Talent' });
+    expect(fake.listMyWorkspaces).toHaveBeenCalledExactlyOnceWith(ME);
+  });
+
+  // SAFETY: mutation check: demo() read memberships not keyed on the session user (every user's in the faked world, as
+  // "choose any synthetic workspace") -> this test failed (Meridian Talent was offered)
+  it('a user who is not a member of the demo workspace sees no line, though it exists for others', async () => {
+    empty();
+    fake.memberships = { [ME]: [OWN], [OTHER]: [MERIDIAN] };
+    expect((await loadDesk())?.demo).toBeNull();
+    expect(fake.listMyWorkspaces).toHaveBeenCalledExactlyOnceWith(ME);
+  });
+
+  it('nothing is looked up while the workspace has an open job, nor for an interviewer, who has no "Your jobs"', async () => {
+    fake.memberships = { [ME]: [OWN, MERIDIAN] };
+    setUp('recruiter');
+    expect((await loadDesk())?.demo).toBeNull();
+    empty('interviewer');
+    expect((await loadDesk())?.demo).toBeNull();
+    expect(fake.listMyWorkspaces).not.toHaveBeenCalled();
+  });
+
+  it('an open workspace that is itself synthetic points nowhere', async () => {
+    empty();
+    fake.openSynthetic = true;
+    fake.memberships = { [ME]: [{ ...OWN, synthetic: true }, MERIDIAN] };
+    expect((await loadDesk())?.demo).toBeNull();
   });
 });
