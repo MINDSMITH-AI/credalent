@@ -217,6 +217,12 @@ export function AppShell({
           </Link>
         </div>
       </header>
+      {/* The sidebar's panel down the whole page (AIV-P1-292): the sticky nav fills the viewport, this fills the column
+          below it on a page longer than the screen, so the page background never shows under the sidebar. */}
+      <div
+        aria-hidden="true"
+        className="hidden border-e border-border bg-surface lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block print:hidden"
+      />
       <nav
         id={navId}
         aria-label={t('nav.label')}

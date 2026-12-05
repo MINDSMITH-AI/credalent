@@ -3758,6 +3758,9 @@
     "pageTitle": "Interview rounds",
     "title": "Interview rounds",
     "introDefault": "The rounds every new job starts with. A job can change its own rounds on its Interviews tab.",
+    "summary": "{count, plural, one {# round} other {# rounds}}: {names}",
+    "edit": "Edit rounds",
+    "show": "Show rounds",
     "intro": {
       "job": "This job's own rounds.",
       "workspace": "Your workspace's standard rounds until you change them for this job.",
