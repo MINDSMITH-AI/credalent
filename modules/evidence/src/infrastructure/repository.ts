@@ -1,8 +1,8 @@
 import { removeModuleVectors } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { EvidenceStore } from '../application/evidence.ts';
-import { shownAs } from '../domain/corroboration.ts';
+import { openContradictions, shownAs } from '../domain/corroboration.ts';
 import { EvidenceError } from '../domain/evidence.ts';
 import {
   comparison,
@@ -116,9 +116,17 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           ),
         );
       const ids = rows.map((r) => r.item.id);
-      // An open contradiction shows its items as "Contradictory"; a resolved one, its limit (AIV-P1-029).
+      // An open contradiction shows its items as "Contradictory"; a resolved one, its limit (AIV-P1-029). One with the
+      // candidate's answer to an evidence request withholds nothing (AIV-P1-275).
       const comparisons = await tx
-        .select()
+        .select({
+          ...getTableColumns(comparison),
+          withSubmission: sql<boolean>`exists (select 1 from ${item} answered join ${source} answered_source
+            on answered_source.workspace_id = answered.workspace_id and answered_source.id = answered.source_id
+            where answered.workspace_id = comparison.workspace_id
+              and answered.id in (comparison.item_id, comparison.other_item_id)
+              and answered_source.kind = 'portal_submission')`,
+        })
         .from(comparison)
         .where(
           and(
@@ -130,6 +138,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       return rows.map(({ item: { mappingId: _run, ...own }, source: src, via }) => ({
         ...own,
         ...shownAs(own, comparisons),
+        openContradiction: openContradictions(own.id, comparisons).length > 0,
         source: { ...src, via },
         competencies: links
           .filter((l) => l.itemId === own.id)

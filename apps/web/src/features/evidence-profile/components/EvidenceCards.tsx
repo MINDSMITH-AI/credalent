@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, EvidenceHighlight } from '@credalent/ui';
+import { Card, EvidenceHighlight, StatusBadge } from '@credalent/ui';
 import { useRef, useState, type MouseEvent } from 'react';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { EvidenceCard, SourceChip, SourceNoteView } from '../domain/evidenceCards.ts';
@@ -215,6 +215,10 @@ export function EvidenceCards({
                   </span>
                 </h3>
                 {card.lead && <Standing {...card.lead} />}
+                {/* Icon, words and colour together (DESIGN.md); both sides stay cited below until a person resolves it. */}
+                {card.contradiction && (
+                  <StatusBadge status="contradiction" label={t('candidateProfile.contradictionCheck')} />
+                )}
               </div>
               {card.items.length === 0 && <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>}
               {shown && card.items.length > 0 && (

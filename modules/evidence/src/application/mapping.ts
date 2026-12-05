@@ -9,6 +9,7 @@ import {
   type Comparison,
   type ComparisonMethod,
   type ComparisonOutcome,
+  heldBack,
   type OriginSource,
   type Resolution,
   type RuleLink,
@@ -434,12 +435,13 @@ export async function mapEvidence(
         ? resolutions.get(pairKey(guarded.links[pair.a] as MappedLink, guarded.links[pair.b] as MappedLink))
         : undefined,
   }));
-  // A source in an open contradiction vouches for nothing until a person resolves it, nor does one a person's
-  // resolution set aside (AIV-P2-063).
+  // A source in an open contradiction vouches for nothing until a person resolves it (only the answer, when one side is
+  // the candidate's answer to a request, AIV-P1-275), nor does one a person's resolution set aside (AIV-P2-063).
+  const answers = new Set(mapSources.filter((s) => s.kind === 'portal_submission').map((s) => s.id));
   const open = pairs.flatMap((p) => {
     if (p.outcome !== 'contradiction') return [];
     const sourceIds = [guarded.links[p.a]?.sourceId ?? '', guarded.links[p.b]?.sourceId ?? ''];
-    return p.resolved ? [setAside(p.resolved, sourceIds)] : [sourceIds];
+    return [p.resolved ? setAside(p.resolved, sourceIds) : heldBack(sourceIds, answers)];
   });
   const withheld = new Set(open.flat());
   const rules = { links: guarded.links, sources: originSources, originGroups, logins };

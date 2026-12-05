@@ -417,3 +417,22 @@ describe('verifiedScore (AIV-P1-263)', () => {
     expect(verifiedScore({ competencies: [] })).toBeNull();
   });
 });
+
+// AIV-P1-275: what a candidate sends in answer to a request is a claim (evidence settles it so, and keeps her CV claim's
+// own provenance while a contradiction with it is open), so it may only widen "up to N if claims hold".
+describe('Feature: Answering an evidence request never makes a candidate look worse (AIV-P1-275)', () => {
+  it('an added answer never lowers the upper bound nor removes the CV claim, and counts zero', () => {
+    const cv = link('cv', RETRIEVAL, 3, 'supporting', 'claim');
+    const before = assess(SAE_V2, [cv]);
+    for (const answer of [
+      link('answer', RETRIEVAL, 2, 'supporting', 'claim'),
+      link('answer', RETRIEVAL, 4, 'supporting', 'claim'),
+      link('answer', COST, 2, 'supporting', 'claim'),
+    ]) {
+      const after = assess(SAE_V2, [cv, answer]);
+      expect(after.upperBound).toBeGreaterThanOrEqual(before.upperBound);
+      expect(after.backedScore).toBe(before.backedScore);
+      expect(after.competencies.find((c) => c.competencyId === RETRIEVAL)?.claimItemIds).toContain('cv');
+    }
+  });
+});

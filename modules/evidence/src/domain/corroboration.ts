@@ -154,6 +154,13 @@ export type Resolution = Pick<
   'resolvedBy' | 'resolvedAt' | 'resolutionNote' | 'resolutionLimit' | 'resolutionStandingSourceId'
 >;
 
+/**
+ * The sources an open contradiction holds back from corroborating: both, except that when one side is the candidate's
+ * answer to an evidence request (`answers`) only the answer is (AIV-P1-275): what she sent never takes away what she had.
+ */
+export const heldBack = (sourceIds: readonly string[], answers: ReadonlySet<string>): string[] =>
+  sourceIds.some((id) => answers.has(id)) ? sourceIds.filter((id) => answers.has(id)) : [...sourceIds];
+
 /** The source a resolution set aside: the other one when only one stands, else none. */
 export const setAside = (r: Pick<Resolution, 'resolutionStandingSourceId'>, sourceIds: readonly string[]) =>
   r.resolutionStandingSourceId === null ? [] : sourceIds.filter((id) => id !== r.resolutionStandingSourceId);
@@ -166,17 +173,35 @@ export const pairKey = (a: { sourceId: string; excerpt: string }, b: { sourceId:
     .join('\u0001');
 
 /**
+ * A comparison as an item's provenance reads it: `withSubmission` when one of its two items comes from the candidate's
+ * answer to an evidence request (a `portal_submission` source, AIV-P1-275).
+ */
+export type ShownComparison = Comparison & { withSubmission?: boolean };
+
+/** The item's contradictions still open: a person has not resolved them (AIV-P1-275, "Contradiction: check"). */
+export const openContradictions = (itemId: string, comparisons: readonly ShownComparison[]) =>
+  comparisons.filter(
+    (c) => c.outcome === 'contradiction' && c.resolvedAt === null && (c.itemId === itemId || c.otherItemId === itemId),
+  );
+
+/**
  * The provenance and limit an item shows: "Contradictory" while a contradiction on it is open or a resolution let the
- * other source stand (so it counts nowhere), else its own.
+ * other source stand (so it counts nowhere), else its own. An open contradiction with the candidate's answer to an
+ * evidence request takes nothing away (AIV-P1-275): both items keep their own provenance (the answer is a claim, so it
+ * counts zero and may only widen "up to N if claims hold"), and the item reads "Contradiction: check" until a person
+ * resolves it.
  */
 export function shownAs(
   item: { id: string; sourceId: string; provenance: Provenance; limit: string },
-  comparisons: readonly Comparison[],
+  comparisons: readonly ShownComparison[],
 ): { provenance: Provenance; limit: string } {
   const own = comparisons.filter(
     (c) => c.outcome === 'contradiction' && (c.itemId === item.id || c.otherItemId === item.id),
   );
-  if (own.some((c) => c.resolvedAt === null)) return { provenance: 'contradictory', limit: item.limit };
+  // SAFETY: answering a request never makes a candidate look worse (AGENTS.md 1.6): a contradiction with what she
+  // sent withholds nothing she had, until a person resolves it against her.
+  if (openContradictions(item.id, own).some((c) => !c.withSubmission))
+    return { provenance: 'contradictory', limit: item.limit };
   const latest = own.toSorted((x, y) => (y.resolvedAt?.getTime() ?? 0) - (x.resolvedAt?.getTime() ?? 0))[0];
   const limit = latest?.resolutionLimit ?? item.limit;
   const outvoted = own.some((c) => setAside(c, [item.sourceId]).length > 0);

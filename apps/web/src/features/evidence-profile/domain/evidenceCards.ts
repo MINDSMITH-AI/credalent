@@ -50,6 +50,11 @@ export type EvidenceCard = {
   limits: string[];
   /** "Also submitted by another applicant" on a cited source (AIV-P1-133); absent when none is flagged. */
   duplicates?: DuplicateNote[];
+  /**
+   * A cited item is in a contradiction no person has resolved (AIV-P1-275): "Contradiction: check", both sides still
+   * cited and linked. Absent when none is.
+   */
+  contradiction?: true;
 };
 
 /**
@@ -180,6 +185,7 @@ export function evidenceCards(
         claimOnly: proven.length === 0 && claims.length > 0,
         limits: [...new Set(items.filter((i) => i.strength !== 'claim').map((i) => i.limit))],
         ...(flagged.length > 0 && { duplicates: flagged }),
+        ...(items.some((i) => i.openContradiction) && { contradiction: true as const }),
       };
     });
 }
