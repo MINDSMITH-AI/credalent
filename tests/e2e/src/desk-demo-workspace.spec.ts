@@ -33,7 +33,9 @@ const setMembership = async (status: 'active' | 'removed') => {
   const client = db();
   try {
     await withWorkspace(client, meridian, (tx) =>
-      tx.execute(sql`update workspaces.member set status = ${status} where user_id = ${salmaId}`),
+      tx.execute(
+        sql`update workspaces.member set status = ${status} where workspace_id = ${meridian} and user_id = ${salmaId}`,
+      ),
     );
   } finally {
     await client.$client.end();

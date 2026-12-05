@@ -122,15 +122,15 @@ export type JobCard = {
 export type DemoWorkspace = { workspaceId: string; name: string };
 
 /**
- * The oldest of the member's own workspaces flagged synthetic (the seeded demo, never a sign-up), when the open one is
- * not; null otherwise. `mine` is the session user's active memberships, oldest first (`listMyWorkspaces`): never a
+ * The oldest of the member's own active workspaces flagged synthetic (the seeded demo, never a sign-up), when the open
+ * one is not; null otherwise (a suspended or waiting demo would land on its banner, not a filled job). `mine` is the session user's active memberships, oldest first (`listMyWorkspaces`): never a
  * workspace they cannot reach.
  */
 export function demoWorkspace(
   openSynthetic: boolean,
-  mine: readonly Pick<MyWorkspace, 'id' | 'name' | 'synthetic'>[],
+  mine: readonly Pick<MyWorkspace, 'id' | 'name' | 'synthetic' | 'status'>[],
 ): DemoWorkspace | null {
-  const demo = openSynthetic ? undefined : mine.find((w) => w.synthetic);
+  const demo = openSynthetic ? undefined : mine.find((w) => w.synthetic && w.status === 'active');
   return demo ? { workspaceId: demo.id, name: demo.name } : null;
 }
 

@@ -114,12 +114,12 @@ function Card({ job }: { job: JobCard }) {
  */
 export function JobCards({
   jobs,
-  demo = null,
+  demo,
   switchTo,
 }: {
   jobs: JobCard[];
-  demo?: DemoWorkspace | null;
-  switchTo?: (workspaceId: string) => Promise<void>;
+  demo: DemoWorkspace | null;
+  switchTo: (workspaceId: string) => Promise<void>;
 }) {
   const t = useTranslations('desk.simple');
   return (
@@ -133,7 +133,7 @@ export function JobCards({
       {jobs.length === 0 ? (
         <>
           <p className="text-text-2">{t('noJobs')}</p>
-          {demo && switchTo && (
+          {demo && (
             <form action={() => switchTo(demo.workspaceId)}>
               <button
                 type="submit"

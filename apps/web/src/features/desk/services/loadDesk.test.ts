@@ -23,7 +23,7 @@ const fake = vi.hoisted(() => ({
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
   // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
-  memberships: {} as Record<string, { id: string; name: string; synthetic: boolean }[]>,
+  memberships: {} as Record<string, { id: string; name: string; synthetic: boolean; status: string }[]>,
   listMyWorkspaces: vi.fn(async (userId: string): Promise<unknown[]> => fake.memberships[userId] ?? []),
 }));
 vi.mock('@/server/workspace', () => ({
@@ -178,8 +178,8 @@ const empty = (role = 'admin') => {
 
 // AIV-P1-295: an empty "Your jobs" points to the member's own demo workspace, read from their memberships only.
 describe('loadDesk: the demo workspace for an empty desk', () => {
-  const OWN = { id: 'w1', name: 'Pilot Hiring Co', synthetic: false };
-  const MERIDIAN = { id: 'w-meridian', name: 'Meridian Talent', synthetic: true };
+  const OWN = { id: 'w1', name: 'Pilot Hiring Co', synthetic: false, status: 'active' };
+  const MERIDIAN = { id: 'w-meridian', name: 'Meridian Talent', synthetic: true, status: 'active' };
 
   it("Scenario: An empty workspace points to the demo workspace, from the session user's memberships", async () => {
     empty();
@@ -190,8 +190,10 @@ describe('loadDesk: the demo workspace for an empty desk', () => {
     expect(fake.listMyWorkspaces).toHaveBeenCalledExactlyOnceWith(ME);
   });
 
-  // SAFETY: mutation check: demo() read memberships not keyed on the session user (every user's in the faked world, as
-  // "choose any synthetic workspace") -> this test failed (Meridian Talent was offered)
+  // That the read lists only the user's own memberships (RLS member_own_read) is mutation-checked on PostgreSQL in
+  // tests/integration workspaces.test.ts ("W3, with no membership for Nadia, is never returned").
+  // SAFETY: mutation check: demo() called listMyWorkspaces with another user's id ('u-other') instead of the session
+  // user's -> this test failed (Meridian Talent was offered)
   it('a user who is not a member of the demo workspace sees no line, though it exists for others', async () => {
     empty();
     fake.memberships = { [ME]: [OWN], [OTHER]: [MERIDIAN] };

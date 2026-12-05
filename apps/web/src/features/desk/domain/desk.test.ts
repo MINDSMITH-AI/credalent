@@ -334,9 +334,9 @@ describe('Scenario: My desk lists the request to send again, oldest first (AIV-P
 
 // AIV-P1-295: which of the member's own workspaces an empty desk points to.
 describe('demoWorkspace', () => {
-  const own = { id: 'own', name: 'Pilot Hiring Co', synthetic: false };
-  const meridian = { id: 'meridian', name: 'Meridian Talent', synthetic: true };
-  const gulf = { id: 'gulf', name: 'Gulf Talent Partners', synthetic: true };
+  const own = { id: 'own', name: 'Pilot Hiring Co', synthetic: false, status: 'active' } as const;
+  const meridian = { id: 'meridian', name: 'Meridian Talent', synthetic: true, status: 'active' } as const;
+  const gulf = { id: 'gulf', name: 'Gulf Talent Partners', synthetic: true, status: 'active' } as const;
 
   it('the oldest synthetic membership, when the open workspace is not synthetic', () => {
     expect(demoWorkspace(false, [own, meridian, gulf])).toEqual({ workspaceId: 'meridian', name: 'Meridian Talent' });
@@ -345,6 +345,7 @@ describe('demoWorkspace', () => {
   it.each([
     ['no synthetic membership (or the demo membership was removed, so it is not listed)', false, [own]],
     ['the open workspace is itself synthetic', true, [{ ...own, synthetic: true }, meridian]],
+    ['the demo workspace is suspended', false, [own, { ...meridian, status: 'suspended' }]],
   ] as const)('none when %s', (_label, openSynthetic, mine) => {
     expect(demoWorkspace(openSynthetic, mine)).toBeNull();
   });

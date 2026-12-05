@@ -491,12 +491,11 @@ describe('Scenario: The switcher lists my workspaces', () => {
     ).id;
     const demo = (await newWorkspace('Meridian Talent P1-295')).id;
     await addMember(demo, pilot, 'recruiter');
-    const other = (await newWorkspace('Gulf Talent Partners P1-295')).id;
+    await newWorkspace('Gulf Talent Partners P1-295'); // synthetic, and she is not in it: never listed
     expect((await workspaces.listMyWorkspaces(pilot)).map(({ id, synthetic }) => ({ id, synthetic }))).toEqual([
       { id: own, synthetic: false },
       { id: demo, synthetic: true },
     ]);
-    expect((await workspaces.listMyWorkspaces(pilot)).map((w) => w.id)).not.toContain(other);
   });
 
   // The policy alone holds: with the user filter removed from listOwnMemberships the test still passed.

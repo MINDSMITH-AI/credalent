@@ -18,7 +18,7 @@ beforeAll(async () => {
 const show = (jobs: JobCard[]) =>
   render(
     <IntlProvider {...intl}>
-      <JobCards jobs={jobs} />
+      <JobCards jobs={jobs} demo={null} switchTo={async () => {}} />
     </IntlProvider>,
   );
 
