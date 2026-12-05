@@ -65,6 +65,15 @@ export function assessmentStore(tx: Tx): AssessmentStore {
       }
       return [...jobs].map(([jobId, candidateIds]) => ({ jobId, candidateIds }));
     },
+    async every(workspaceId) {
+      const pairs = await tx
+        .selectDistinct({ candidateId: result.candidateId, jobId: result.jobId })
+        .from(result)
+        .where(eq(result.workspaceId, workspaceId));
+      const jobs = new Map<string, string[]>();
+      for (const r of pairs) jobs.set(r.jobId, [...(jobs.get(r.jobId) ?? []), r.candidateId]);
+      return [...jobs].map(([jobId, candidateIds]) => ({ jobId, candidateIds }));
+    },
     async byId(workspaceId, id) {
       const [row] = await tx
         .select()

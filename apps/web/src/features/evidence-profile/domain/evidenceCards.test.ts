@@ -150,6 +150,22 @@ describe('evidenceCards', () => {
     expect(plain).not.toHaveProperty('contradiction');
   });
 
+  it('AIV-P1-285: a CV line counted on another competency is still cited here, naming where it counts', () => {
+    const shared = { ...result('retrieval', 20, [], ['cost']), sameLine: [{ itemId: 'cost', countedFor: 'cost' }] };
+    const [card] = evidenceCards([shared], names, evidence, true);
+    expect(card).toMatchObject({ lead: { strength: 'supporting', provenance: 'claim' }, claimOnly: true });
+    expect(card?.items).toEqual([
+      {
+        id: 'cost',
+        excerpt: 'cut cost per request by 40%',
+        date: null,
+        highlighted: false,
+        own: null,
+        countedFor: 'Cost and reliability',
+      },
+    ]);
+  });
+
   it('cards are ordered by weight, heaviest first, and equal weights keep the scoring guide order', () => {
     const cards = evidenceCards(
       [result('arabic', 10, []), result('cost', 15, []), result('retrieval', 20, []), result('llm', 25, [])],

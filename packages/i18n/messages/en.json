@@ -3458,6 +3458,7 @@
       "retry": "Try again",
       "loading": "Loading the answers to your request…"
     },
+    "sameLine": "Same CV line as {competency}: counted once",
     "contradictionCheck": "Contradiction: check",
     "showEvidence": "Show the evidence for {competency}",
     "hideEvidence": "Hide the evidence for {competency}",

@@ -142,7 +142,8 @@ export async function loadProfile(
       meetsNeed: row.meetsNeed,
       competencyCount: row.competencyCount,
       ranked: ranking.rows.length,
-      openClaims: results.filter((c) => c.claimedLevel > c.proven.level).length,
+      // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
+      openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
       // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
       glance: glanceStatus(row, ranking.rows),
     };

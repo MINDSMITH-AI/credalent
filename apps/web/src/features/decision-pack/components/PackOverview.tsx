@@ -271,7 +271,8 @@ function Cell({ row }: { row: NeedRow | undefined }) {
   const { proven, claimed, needed } = row;
   const detail = t('decisionPack.overview.detail', {
     proven,
-    upTo: claimed,
+    // "Up to" counts a CV line once (AIV-P1-285); the bar still shows what is claimed.
+    upTo: row.upTo ?? claimed,
     needed,
     state: proven > needed ? 'above' : proven === needed ? 'meets' : 'short',
     short: needed - proven,

@@ -191,7 +191,7 @@ type ReassessConfig = WorkerConfig & { db: Db; workspaceIds(): Promise<string[]>
  * of its transaction; a rerun finds nothing left and writes nothing.
  */
 const reassessJob =
-  (config: ReassessConfig, pick: 'legacy' | 'rescorable', note: string) =>
+  (config: ReassessConfig, pick: 'legacy' | 'rescorable' | 'every', note: string) =>
   async (): Promise<{ workspaces: number; jobsChecked: number }> => {
     const ports = workerPorts(config);
     const ids = await config.workspaceIds();
@@ -229,6 +229,13 @@ export const createCappedRescoreJob = (config: ReassessConfig) =>
     'rescorable',
     'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for.',
   );
+
+/**
+ * The one-off re-assessment after one CV line counts once (AIV-P1-285): every candidate, since a stored result holds no
+ * line identity to pick by; only the results that change are stored and audited, so a rerun writes nothing.
+ */
+export const createCvLineRescoreJob = (config: ReassessConfig) =>
+  reassessJob(config, 'every', 'Re-assessed so one CV line widens "up to" once.');
 
 /**
  * The `assessment` queue's worker jobs (AIV-P1-031): each scores the candidates an event touches against the job's

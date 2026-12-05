@@ -67,9 +67,12 @@ export function citedLead({ competencies }: Pick<Assessment, 'competencies'>): C
       claim: false,
     };
   const claimed = largest((c) =>
-    c.claimItemIds.length > 0 ? sixtieths(c, c.claimedLevel) - sixtieths(c, c.proven.level) : 0,
+    // What the claim adds to "up to", which counts a CV line once (AIV-P1-285).
+    c.claimItemIds.length > 0 ? sixtieths(c, c.countedLevel ?? c.claimedLevel) - sixtieths(c, c.proven.level) : 0,
   );
-  const [itemId] = claimed?.claimItemIds ?? [];
+  // Not a CV line counted on another competency: it adds nothing here (AIV-P1-285).
+  const elsewhere = new Set(claimed?.sameLine?.map((s) => s.itemId));
+  const itemId = claimed?.claimItemIds.find((id) => !elsewhere.has(id));
   // SAFETY: an item that counts only toward the claimed level is never cited as backing (AGENTS.md 1.6).
   return claimed && itemId
     ? { competencyId: claimed.competencyId, itemId, level: claimed.claimedLevel, claim: true }

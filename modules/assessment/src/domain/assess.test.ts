@@ -437,3 +437,83 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     }
   });
 });
+
+// AIV-P1-285 (owner decision, 6 Dec 2026): one cited CV span widens "up to" for one competency only.
+const competency = (a: ReturnType<typeof assess>, id: string) => a.competencies.find((c) => c.competencyId === id);
+describe('Feature: One CV sentence widens the claim range once (AIV-P1-285)', () => {
+  const line = 'cv-1\u0000Built the end-to-end suite for the checkout flow and wired it into the CI pipeline';
+  const cvClaim = (itemId: string, competencyId: string, level: number, cvLine = line): EvidenceLink => ({
+    ...link(itemId, competencyId, level, 'supporting', 'claim'),
+    cvLine,
+  });
+
+  // SAFETY: mutation check: let every link of a CV line widen "up to" (countsOnce always true) -> this test failed
+  it('Scenario: The line widens "up to" for one competency', () => {
+    const once = assess(SAE_V2, [cvClaim('e2e', LLM, 3), cvClaim('api', RETRIEVAL, 2), cvClaim('ts', PYTHON, 2)]);
+    expect(competency(once, LLM)).toMatchObject({ claimedLevel: 3, claimItemIds: ['e2e'] });
+    expect(competency(once, LLM)).not.toHaveProperty('countedLevel');
+    for (const [id, item] of [
+      [RETRIEVAL, 'api'],
+      [PYTHON, 'ts'],
+    ] as const)
+      // The claimed level stays visible; it does not widen "up to".
+      expect(competency(once, id)).toMatchObject({
+        claimedLevel: 2,
+        countedLevel: 0,
+        claimItemIds: [item],
+        sameLine: [{ itemId: item, countedFor: LLM }],
+      });
+    // The same range as the line cited for its strongest competency alone.
+    expect(once.upperBound).toBe(assess(SAE_V2, [cvClaim('e2e', LLM, 3)]).upperBound);
+    expect(once.upperBound).toBeLessThan(
+      assess(SAE_V2, [cvClaim('e2e', LLM, 3), cvClaim('api', RETRIEVAL, 2, 'cv-1\u0000another line')]).upperBound,
+    );
+  });
+
+  it('Scenario: Separate lines each count', () => {
+    const two = assess(SAE_V2, [
+      cvClaim('e2e', LLM, 3),
+      cvClaim('api', RETRIEVAL, 2),
+      cvClaim('contract', RETRIEVAL, 2, 'cv-1\u0000Wrote contract tests for the payments API'),
+    ]);
+    expect(competency(two, RETRIEVAL)).toMatchObject({
+      claimedLevel: 2,
+      sameLine: [{ itemId: 'api', countedFor: LLM }],
+    });
+    // The separate line counts: "up to" is widened to 2 here, so no lower counted level.
+    expect(competency(two, RETRIEVAL)).not.toHaveProperty('countedLevel');
+  });
+
+  // SAFETY: mutation check: applied countsOnce to the proven links too -> this test failed (the corroborated CV link
+  // left the backed score)
+  it('Scenario: The backed score is unchanged', () => {
+    const corroborated = { ...link('cv-ok', PYTHON, 3, 'supporting', 'corroborated'), cvLine: line };
+    const links = [cvClaim('e2e', LLM, 3), cvClaim('api', RETRIEVAL, 2), corroborated];
+    const plain = links.map((l) => link(l.itemId, l.competencyId, l.level, l.strength, l.provenance));
+    expect(assess(SAE_V2, links).backedScore).toBe(assess(SAE_V2, plain).backedScore);
+    expect(assess(SAE_V2, links).backedScore).toBeGreaterThan(0);
+  });
+
+  // SAFETY: mutation check: broke the tie by the lighter competency (weight comparison reversed) -> this test failed
+  it('Scenario: A tie picks the heavier competency', () => {
+    // Retrieval weighs 20%, Python 15%.
+    const tie = assess(SAE_V2, [cvClaim('ts', PYTHON, 2), cvClaim('api', RETRIEVAL, 2)]);
+    expect(competency(tie, RETRIEVAL)).not.toHaveProperty('sameLine');
+    expect(competency(tie, PYTHON)).toMatchObject({
+      sameLine: [{ itemId: 'ts', countedFor: RETRIEVAL }],
+      countedLevel: 0,
+    });
+  });
+
+  // SAFETY: mutation check: reversed the scoring guide order on an equal level and weight -> this test failed
+  it('equal level and weight: the competency listed first in the scoring guide counts it', () => {
+    // Python and Cost both weigh 15%; Python is listed first.
+    const tie = assess(SAE_V2, [cvClaim('cost', COST, 2), cvClaim('py', PYTHON, 2)]);
+    expect(competency(tie, COST)?.sameLine).toEqual([{ itemId: 'cost', countedFor: PYTHON }]);
+  });
+
+  it('a result with no shared line carries no sameLine or countedLevel, so results stored before compare equal', () => {
+    const plain = assess(SAE_V2, [cvClaim('e2e', LLM, 3)]).competencies;
+    expect(plain.some((c) => 'sameLine' in c || 'countedLevel' in c)).toBe(false);
+  });
+});

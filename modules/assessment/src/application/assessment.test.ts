@@ -90,10 +90,12 @@ describe('Scenario Outline: The note never acts on the candidate', () => {
     expect(assess(RUBRIC, toLinks('maria', JOB, profile))).toEqual(assess(RUBRIC, toLinks('maria', JOB, CLEAN)));
   });
 
-  it('only the item id, competency, level, strength and provenance reach the score', () => {
+  it('only the item id, competency, level, strength, provenance and which CV line it is reach the score', () => {
+    // AIV-P1-285: a CV line's key, compared for equality only, so one sentence is one claim.
+    const cvLine = 'src-cv\u0000built retrieval services';
     expect(toLinks('maria', JOB, NOTED)).toEqual([
-      { itemId: 'i1', competencyId: 'c-llm', level: 3, strength: 'medium', provenance: 'submitted' },
-      { itemId: 'i2', competencyId: 'c-python', level: 4, strength: 'supporting', provenance: 'claim' },
+      { itemId: 'i1', competencyId: 'c-llm', level: 3, strength: 'medium', provenance: 'submitted', cvLine },
+      { itemId: 'i2', competencyId: 'c-python', level: 4, strength: 'supporting', provenance: 'claim', cvLine },
     ]);
   });
 });
@@ -371,5 +373,21 @@ describe('purgeSyntheticAssessments (AIV-P2-089)', () => {
 
   it("deletes the synthetic workspace's results", async () => {
     expect(await purge(true)).toEqual({ outcome: 'purged', deleted: ['w1'] });
+  });
+});
+
+// AIV-P1-285: the ranking's skill bars ("up to … from the CV") count a CV line once, as "up to" does.
+describe('a CV line counted once on the ranking', () => {
+  // SAFETY: mutation check: the skill's `claimed` read claimedLevel again -> this test failed
+  it("a skill's up-to level is the counted one; the shared line stays cited", () => {
+    const shared = [cvItem('i1', 'c-llm', 3, 'supporting'), cvItem('i2', 'c-python', 2, 'supporting')];
+    const fresh = assess(RUBRIC, toLinks('maria', JOB, shared));
+    const stored = { ...fresh, id: 'r1', workspaceId: 'w1', candidateId: 'maria', jobId: JOB, assessedAt: day };
+    const [row] = rank([stored], 'rubric-v2');
+    expect(row?.skills.map((s) => [s.competencyId, s.claimed])).toEqual([
+      ['c-llm', 3],
+      ['c-python', 0],
+    ]);
+    expect(fresh.competencies.find((c) => c.competencyId === 'c-python')?.claimItemIds).toEqual(['i2']);
   });
 });
