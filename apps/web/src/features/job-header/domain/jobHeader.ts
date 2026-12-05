@@ -115,6 +115,12 @@ export function latestRound(
   return { n, name: first.roundName, submitted, done: submitted === inRound.length };
 }
 
+/**
+ * The open invitation for the job's hiring owner while it has none (AIV-P1-280), for admins and recruiters: the name
+ * typed, or the email; `copyAgain` when its link was the inviter's to send (email off), so "Copy the link again" shows.
+ */
+export type InvitedOwner = { invitationId: string; name: string; copyAgain: boolean };
+
 /** The header as the layout hands it to the browser: plain data, only what it shows. */
 export type JobHeaderView = {
   jobId: string;

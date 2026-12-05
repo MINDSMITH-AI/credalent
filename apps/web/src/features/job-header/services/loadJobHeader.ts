@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
+import { outboundOn } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { loadJobFacts } from './jobFacts.ts';
 
@@ -22,6 +23,12 @@ export async function loadJobHeader(id: string) {
       header && ctx.role === 'admin'
         ? (await getWorkspaces().listMembers(ctx)).filter((m) => m.status === 'active' && m.role === 'hiring_owner')
         : null;
+    // "Hiring owner: invited Huda Client, not yet accepted" (AIV-P1-280): the newest open invitation for this job's
+    // hiring owner while it has none, for admins and recruiters, who invite.
+    const [invited] =
+      header && !header.job.hiringOwnerUserId && (ctx.role === 'admin' || ctx.role === 'recruiter')
+        ? await getWorkspaces().listJobInvitations(ctx, id)
+        : [];
     const jobScoped = ctx.role !== 'admin' && ctx.role !== 'recruiter';
     // A hire is recorded on a decided pack: the close confirm's default reason says so (AIV-P1-290). Only admins and
     // recruiters close a job, and a closed job offers reopen, so only an open job's admins and recruiters read it.
@@ -42,11 +49,12 @@ export async function loadJobHeader(id: string) {
       facts: header ? (await loadJobFacts(ctx, [id])).get(id) : undefined,
       hired,
       members,
+      invited,
       jobScoped,
     };
   });
   if (!result) return null;
-  const { header, client, facts, hired, members, jobScoped } = result.value;
+  const { header, client, facts, hired, members, invited, jobScoped } = result.value;
   if (!header || !facts) return { missing: jobScoped ? ('forbidden' as const) : ('notFound' as const) };
   const owner = header.job.hiringOwnerUserId && (await getIdentity().getUser(header.job.hiringOwnerUserId));
   // shortcut: one identity read per hiring-owner member, as the members screen does; batch it with identity.
@@ -66,6 +74,11 @@ export async function loadJobHeader(id: string) {
     hired,
     ownerChange,
     hiringOwner: owner ? (owner.displayName ?? owner.email) : null,
+    invitedOwner: invited
+      ? { invitationId: invited.id, name: invited.name ?? invited.email, copyAgain: invited.channel === 'link' }
+      : null,
+    // Inviting emails the link where sending is on; off, the inviter copies it (AIV-P1-205).
+    outbound: outboundOn(),
     // Adding candidates is `candidate.create`: admins and recruiters; the action checks it again (AIV-P1-019).
     canImport: !jobScoped,
   };
