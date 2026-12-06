@@ -834,6 +834,8 @@ describe('Scenario: An email on a record merged into a candidate reaches her whi
   // SAFETY: mutation check: dropped the workspace filter from the store's getPerson and activeMergesInto -> this test
   // still passed (row-level security alone hid W1's rows from W2's transaction); with the filter dropped and
   // person_tenant_isolation and merge_tenant_isolation altered to USING (true) -> this test failed (W2 read Sara's address).
+  // SAFETY: mutation check: both policies altered to USING (true), filter kept -> the contract read still gave [] (the
+  // filter held) and the raw-SQL assertion below failed (W2 saw both records).
   it("never another workspace's: W2 reads none of Sara's, by the workspace filter and by row-level security", async () => {
     // ALEX is an admin of both workspaces.
     expect(await emailsOf(sara, ALEX, w2)).toEqual([]);

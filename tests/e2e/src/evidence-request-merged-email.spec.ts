@@ -148,8 +148,15 @@ test.beforeAll(async () => {
 /** Sara's open request as stored: status, channel, follow-ups, and the emails queued for it. */
 const stored = () =>
   asCreator(async (ctx) => {
-    const [row] = await ctx.tx.execute<{ id: string; status: string; channel: string | null; followUps: number }>(sql`
-      select id, status, sent_channel as channel, follow_up_max_count as "followUps" from evidence.request
+    const [row] = await ctx.tx.execute<{
+      id: string;
+      status: string;
+      channel: string | null;
+      followUps: number;
+      afterDays: number;
+    }>(sql`
+      select id, status, sent_channel as channel, follow_up_max_count as "followUps",
+        follow_up_after_days as "afterDays" from evidence.request
       where candidate_id = ${sara} and job_id = ${jobId} and status <> 'closed'`);
     const [emails] = await ctx.tx.execute<{ n: number }>(
       sql`select count(*)::int as n from notifications.message where caused_by::text = ${row?.id ?? ''}`,
@@ -159,6 +166,7 @@ const stored = () =>
       status: row?.status,
       channel: row?.channel,
       followUps: row?.followUps,
+      afterDays: row?.afterDays,
       emails: emails?.n,
     };
   });
@@ -197,8 +205,14 @@ test.describe.serial('a merged record’s email', () => {
     );
     await expect(page.getByText('No email on file for this candidate.')).toHaveCount(0);
     // One email queued, with the workspace's follow-ups: after 2 days, up to 2.
-    expect(await stored()).toMatchObject({ status: 'sent', channel: 'email', followUps: 2, emails: 1 });
-    // SAFETY: the address never travels in a URL (AGENTS.md 1.2).
+    expect(await stored()).toMatchObject({
+      status: 'sent',
+      channel: 'email',
+      followUps: 2,
+      afterDays: 2,
+      emails: 1,
+    });
+    // The address never travels in a URL (AGENTS.md 1.2).
     expect(urls.filter((url) => decodeURIComponent(url).includes(SARA_EMAIL))).toEqual([]);
   });
 
