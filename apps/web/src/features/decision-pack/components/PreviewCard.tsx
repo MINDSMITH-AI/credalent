@@ -236,7 +236,9 @@ function Decided({
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-4">
       <span className="text-body font-semibold text-text">
-        {t('preview.decision', { decision: t(`record.options.${decision}`) })}
+        {t('preview.decision', {
+          decision: decision === 'advance' ? t('record.advanceNext') : t(`record.options.${decision}`),
+        })}
       </span>
       {decided && (
         <span className="text-meta text-text-2">

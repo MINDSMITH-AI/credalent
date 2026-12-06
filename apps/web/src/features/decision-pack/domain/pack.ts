@@ -1,3 +1,4 @@
+import type { HistoryStep } from '@credalent/assessment';
 import {
   DECISIONS,
   memberFactsSchema,
@@ -50,7 +51,12 @@ export type PackPage = {
   /** The approved rubric version the pack is on, or null once the job's approved version has moved on. */
   rubricVersion: number | null;
   /** "What the role needs" and "Competencies and weights" from the pack's rubric version; null once it has moved on. */
-  role: { successStatement: string; competencies: { name: string; weightPercent: number }[] } | null;
+  role: {
+    successStatement: string;
+    competencies: { name: string; weightPercent: number }[];
+    /** The mandatory competencies and the level each needs (AIV-P1-287): "What the job needs". */
+    mustHaves: { name: string; levelNeeded: number }[];
+  } | null;
   /** In reading order: highest backed score first (`byBackedScore`). */
   members: {
     candidateId: string;
@@ -64,6 +70,13 @@ export type PackPage = {
     decision: DecisionValue | null;
     /** What the recruiter knows about the member and Credalent has not checked (AIV-P1-174), or null when none. */
     facts: MemberFacts | null;
+    /**
+     * The member's submitted scorecards on the job, by round (AIV-P1-287): each links to its scorecard; `by` is the
+     * interviewer, null once that account is gone. No rating: a scorecard has none overall, only per competency.
+     */
+    scorecards: { interviewId: string; round: number; roundName: string | null; by: string | null }[];
+    /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
+    now: ScoreNow | null;
   }[];
   /** The recruiter's note for the hiring owner (AIV-P1-174), or null. */
   note: string | null;
@@ -77,6 +90,8 @@ export type PackPage = {
   decided: { by: string | null; at: Date } | null;
   /** The hires recorded on the pack's members (AIV-P2-032): who recorded each and when. */
   hires: { candidateId: string; by: string | null; at: Date }[];
+  /** The round "Advance" moves to (`nextRound`, AIV-P1-287): "Advance to Round 2"; null is "the next stage". */
+  nextRound: { n: number; name: string | null } | null;
 };
 
 /**
@@ -144,6 +159,52 @@ export const byNeed = (rows: readonly NeedRow[]) => ({
  */
 export const byBackedScore = <T extends { backedScore: number }>(members: readonly T[]): T[] =>
   members.toSorted((a, b) => b.backedScore - a.backedScore);
+
+/** What last changed a member's score since they joined (AIV-P1-287): a round's scorecard, or why it was reassessed. */
+export type ScoreCause =
+  { kind: 'interview'; round: number; roundName: string | null } | { kind: 'evidence' | 'contradiction' | 'rubric' };
+
+/** A member's current score when it differs from the one they joined with, and its cause (AIV-P1-287). */
+export type ScoreNow = { backedScore: number; upperBound: number; cause: ScoreCause | null };
+
+/**
+ * "31 now · 0 when added" (AIV-P1-287): the candidate's latest result on the pack's rubric version when it is not the
+ * one they joined with and its scores differ; null otherwise. The snapshot stays as it was (never rewritten). The cause
+ * is the step of the score's history the caller passes (the newest that moved it): an interview's round, or the
+ * reassessment's reason.
+ */
+export function scoreNow(
+  joined: { assessmentId: string; backedScore: number; upperBound: number },
+  latest: { id: string; rubricVersionId: string; backedScore: number; upperBound: number } | null,
+  packRubricVersionId: string,
+  newest: HistoryStep | undefined,
+  roundOf: ReadonlyMap<string, { round: number; roundName: string | null }>,
+): ScoreNow | null {
+  if (!latest || latest.id === joined.assessmentId || latest.rubricVersionId !== packRubricVersionId) return null;
+  if (latest.backedScore === joined.backedScore && latest.upperBound === joined.upperBound) return null;
+  const round = newest?.kind === 'interview' ? roundOf.get(newest.interviewId) : undefined;
+  const cause: ScoreCause | null = round
+    ? { kind: 'interview', ...round }
+    : newest?.kind === 'assessed' && newest.cause
+      ? { kind: newest.cause }
+      : null;
+  return { backedScore: latest.backedScore, upperBound: latest.upperBound, cause };
+}
+
+/**
+ * The round "Advance" moves a candidate to (AIV-P1-287): the plan's round after the latest one the pack members' held
+ * interviews are in. Null when there is none, or when they have no held interview and the job no plan of its own or the
+ * workspace's (the three built-in rounds are a default, not a plan): "Advance to the next stage".
+ */
+export function nextRound(
+  plan: { rounds: readonly { name: string | null }[]; source: 'job' | 'workspace' | 'built_in' } | null,
+  interviewRounds: readonly number[],
+): { n: number; name: string | null } | null {
+  const latest = Math.max(0, ...interviewRounds);
+  const next = plan?.rounds[latest];
+  if (!plan || !next || (plan.source === 'built_in' && latest === 0)) return null;
+  return { n: latest + 1, name: next.name };
+}
 
 /** What separates a member from the one listed above them, in one line: the gap in backed score, or none. */
 export type Standing =

@@ -1,6 +1,9 @@
+import type { HistoryStep } from '@credalent/assessment';
 import { describe, expect, it } from 'vitest';
 import {
   byBackedScore,
+  nextRound,
+  scoreNow,
   byNeed,
   copyToEmptyReasons,
   NOTE_MAX,
@@ -163,5 +166,61 @@ describe('Give each candidate their own reason', () => {
     const members = [{ candidateId: SARA }, { candidateId: HUDA }];
     expect(unreasoned(members, { [HUDA]: ' ' })).toEqual([SARA, HUDA]);
     expect(unreasoned(members, { [SARA]: 'a', [HUDA]: 'b' })).toEqual([]);
+  });
+});
+
+const own = (name: string) => ({ rounds: [{ name }], source: 'job' as const });
+
+// AIV-P1-287 "Round wording follows the round plan".
+describe('nextRound', () => {
+  const builtIn = { rounds: [{ name: null }, { name: null }, { name: null }], source: 'built_in' as const };
+  it.each([
+    ['Round 1 done, Round 2 planned', builtIn, [1], { n: 2, name: null }],
+    ['no rounds planned and no interview', builtIn, [], null],
+    ["the job's own plan, no interview yet", own('Phone screen'), [], { n: 1, name: 'Phone screen' }],
+    ["the plan's last round already held", own('Panel'), [1], null],
+    ['no plan the reader may see', null, [1], null],
+  ] as const)('%s', (_, plan, rounds, next) => {
+    expect(nextRound(plan, rounds)).toEqual(next);
+  });
+});
+
+// AIV-P1-287 "Current scores beside the snapshot": the "now vs when added" rule.
+describe('scoreNow', () => {
+  const joined = { assessmentId: 'a1', backedScore: 0, upperBound: 67 };
+  const latest = { id: 'a2', rubricVersionId: 'v2', backedScore: 31, upperBound: 70 };
+  const rounds = new Map([['i1', { round: 1, roundName: null }]]);
+  const at = new Date(0);
+  const interview: HistoryStep = {
+    kind: 'interview',
+    interviewId: 'i1',
+    at,
+    actorId: null,
+    from: 0,
+    to: 31,
+    changes: [],
+  };
+
+  it('a newer result with other scores: now, with the Round 1 scorecard as its cause', () => {
+    expect(scoreNow(joined, latest, 'v2', interview, rounds)).toEqual({
+      backedScore: 31,
+      upperBound: 70,
+      cause: { kind: 'interview', round: 1, roundName: null },
+    });
+  });
+
+  it('a reassessment on new evidence names that cause; with none recorded, no cause', () => {
+    const assessed = { kind: 'assessed', at, actorId: null, from: 0, to: 31, cause: 'evidence', count: 1 } as const;
+    expect(scoreNow(joined, latest, 'v2', assessed, rounds)?.cause).toEqual({ kind: 'evidence' });
+    expect(scoreNow(joined, latest, 'v2', undefined, rounds)?.cause).toBeNull();
+  });
+
+  it.each([
+    ['the result they joined with', { ...latest, id: 'a1' }],
+    ['the same scores', { ...latest, backedScore: 0, upperBound: 67 }],
+    ['another rubric version', { ...latest, rubricVersionId: 'v3' }],
+    ['no result', null],
+  ])('nothing beside the snapshot for %s', (_, current) => {
+    expect(scoreNow(joined, current, 'v2', interview, rounds)).toBeNull();
   });
 });

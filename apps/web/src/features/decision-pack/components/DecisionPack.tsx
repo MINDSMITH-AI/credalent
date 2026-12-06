@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { evidenceAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { MAX_COMPARE, MIN_COMPARE, compareHref } from '@/features/compare/domain/compare.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type {
   ClientLinks,
@@ -19,6 +20,7 @@ import type {
   NoteView,
   PackPage,
   RecordView,
+  ScoreNow,
   ShareView,
 } from '../domain/pack.ts';
 import { Needs, SummaryText } from './CardSummary.tsx';
@@ -43,6 +45,10 @@ import { TopSummary } from './TopSummary.tsx';
 // AIV-P1-165 section 13 adds: the cards in order of backed score under a top summary (TopSummary.tsx); "Prepared for
 // <client>" on an agency's job; an empty pack that says how to add candidates and offers "Go to ranking"; one cited
 // excerpt and numbered sources per section, and no empty "Round 1 finding" (CardSummary.tsx).
+// AIV-P1-287 adds, beyond the artboard: under the score, the current one when it differs from the snapshot ("31 now, up
+// to 70 · 0 when added on 6 Dec"), its cause and the Observed marker; under each name, the submitted scorecards by
+// round, each linked to its scorecard by its interviewer's name (no overall rating: a scorecard has none); and under
+// "What the job needs", the must-haves with the level each needs, or "This job has no must-haves".
 // Deviations:
 // - the name is an h2 under the shared job header, whose h1 is the job and whose breadcrumb is Jobs / job (AIV-P1-011),
 //   and each member's name an h3;
@@ -50,8 +56,8 @@ import { TopSummary } from './TopSummary.tsx';
 // - "What the role needs" reads "What the job needs": the copy rules never call a job a role (packages/i18n copy test);
 // - the card's sentences are the model's (decisions.summariseMember), cited and checked in code, so they word things
 //   their own way rather than as the artboard's examples;
-// - the Round 1 finding is what the interview notes say, with no score change ("rose from 58 to 68"): the card reads
-//   only the snapshot the member joined with, not an earlier one to compare it with;
+// - the Round 1 finding is what the interview notes say; the score change sits under the score instead ("31 now · 0
+//   when added", AIV-P1-287), comparing the snapshot with the current result rather than with an earlier one;
 // - the recommendation reads "advance" or "hold" (decided in code from the snapshot), then "and look into <focus> next"
 //   with the gap the model names ("Product judgement"), not "probe cost in Round 2"; "hold" is not on the artboard,
 //   which only shows advance (Credalent never recommends rejecting: AGENTS.md 1.6);
@@ -188,7 +194,17 @@ function Pack({
           <div className="flex flex-wrap gap-x-10 gap-y-5">
             <div className="flex min-w-0 flex-[2_1_380px] flex-col gap-2">
               <h3 className="text-section text-text">{t('decisionPack.role.needs')}</h3>
-              <p className="text-body text-text-2">{pack.role.successStatement}</p>
+              {pack.role.successStatement && <p className="text-body text-text-2">{pack.role.successStatement}</p>}
+              {/* The must-haves and the level each needs (AIV-P1-287), so the box is never empty. */}
+              {pack.role.mustHaves.length ? (
+                <ul aria-label={t('decisionPack.role.mustHaves')} className="flex flex-col gap-1 text-body text-text">
+                  {pack.role.mustHaves.map((c) => (
+                    <li key={c.name}>{t('decisionPack.role.mustHave', { name: c.name, level: c.levelNeeded })}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-body text-text-2">{t('decisionPack.role.noMustHaves')}</p>
+              )}
             </div>
             <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">
               <h3 className="text-section text-text">{t('decisionPack.role.weights')}</h3>
@@ -216,7 +232,13 @@ function Pack({
                 <MemberFacts view={facts} member={m} name={names.get(m.candidateId) ?? ''} />
               )}
               {share && <ClientSaid links={share.links} candidateId={m.candidateId} />}
-              <DecisionChoice member={m} name={names.get(m.candidateId) ?? ''} record={record} readOnly={readOnly} />
+              <DecisionChoice
+                member={m}
+                name={names.get(m.candidateId) ?? ''}
+                record={record}
+                readOnly={readOnly}
+                next={pack.nextRound}
+              />
             </Member>
           ))}
         </>
@@ -276,8 +298,10 @@ function Member({
                 scaleLabel={(score) => t('score.ofHundred', { score })}
                 unavailableLabel={t('score.unavailable')}
               />
+              {m.now && <ScoreNowLine now={m.now} joined={m.backedScore} added={m.added?.at ?? null} />}
             </span>
           </div>
+          <Interviews scorecards={m.scorecards} />
           {m.summary.status === 'ready' ? (
             <SummaryText
               summary={m.summary.summary}
@@ -305,5 +329,64 @@ function Member({
         </div>
       </Card>
     </section>
+  );
+}
+
+/**
+ * The member's interview result (AIV-P1-287): per round, its submitted scorecards and who submitted each, linked to the
+ * scorecard. Deviation: no overall rating, which a scorecard does not have (it rates each competency).
+ */
+function Interviews({ scorecards }: { scorecards: PackPage['members'][number]['scorecards'] }) {
+  const t = useTranslations('decisionPack.interviews');
+  const tRound = useTranslations('interviews');
+  const rounds = [...new Set(scorecards.map((s) => s.round))];
+  if (!rounds.length) return <p className="text-meta text-text-2">{t('none')}</p>;
+  return (
+    <ul aria-label={t('label')} className="flex flex-col gap-1 text-body text-text">
+      {rounds.map((round) => {
+        const inRound = scorecards.filter((s) => s.round === round);
+        const name = inRound[0]?.roundName ?? tRound('roundNumber', { n: round });
+        return (
+          <li key={round}>
+            {t('round', { round: name, count: inRound.length })}
+            {inRound.map((s) => (
+              // A separator before each interviewer, so a screen reader never runs the names together.
+              <span key={s.interviewId}>
+                {t('separator')}
+                {/* scorecardHref builds the path from an opaque id, which typed routes cannot check. */}
+                <Link href={scorecardHref(s.interviewId) as Route} className="underline underline-offset-2">
+                  {s.by ?? t('unknown')}
+                </Link>
+              </span>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * "31 now, up to 70 · 0 when added on 6 Dec · Changed by: Round 1 scorecard" (AIV-P1-287): the current backed score beside the snapshot the
+ * card draws, and what changed it. The snapshot stays the pack's record; the current one is observed now.
+ */
+function ScoreNowLine({ now, joined, added }: { now: ScoreNow; joined: number; added: Date | null }) {
+  const t = useTranslations('decisionPack.now');
+  const tRound = useTranslations('interviews');
+  const cause =
+    now.cause &&
+    (now.cause.kind === 'interview'
+      ? t('cause.interview', { round: now.cause.roundName ?? tRound('roundNumber', { n: now.cause.round }) })
+      : t(`cause.${now.cause.kind}`));
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-meta text-text-2">
+      <span className="font-semibold text-text tabular-nums">
+        {added
+          ? t('line', { now: now.backedScore, upTo: now.upperBound, joined, date: added })
+          : t('lineUndated', { now: now.backedScore, upTo: now.upperBound, joined })}
+      </span>
+      {cause && <span>{t('because', { cause })}</span>}
+      <ValueBasis basis="observed" label={t('observed')} />
+    </p>
   );
 }

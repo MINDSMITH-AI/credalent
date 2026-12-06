@@ -55,7 +55,18 @@ const member = (
   name: string,
   summary: CardSummary,
   added: PackPage['members'][number]['added'] = null,
-) => ({ candidateId, name, backedScore: 68, upperBound: 84, added, summary, decision: null, facts: null });
+) => ({
+  candidateId,
+  name,
+  backedScore: 68,
+  upperBound: 84,
+  added,
+  summary,
+  decision: null,
+  facts: null,
+  scorecards: [] as PackPage['members'][number]['scorecards'],
+  now: null as PackPage['members'][number]['now'],
+});
 const page = (members: PackPage['members'], client: string | null = null): PackPage => ({
   jobId: JOB,
   packId: PACK,
@@ -74,9 +85,14 @@ const page = (members: PackPage['members'], client: string | null = null): PackP
       { name: 'Product judgement', weightPercent: 15 },
       { name: 'Arabic and bilingual NLP', weightPercent: 10 },
     ],
+    mustHaves: [
+      { name: 'LLM systems in production', levelNeeded: 4 },
+      { name: 'Retrieval and evaluation', levelNeeded: 3 },
+    ],
   },
   members,
   hires: [],
+  nextRound: { n: 2, name: null },
   others: 4,
   mayDecide: false,
   decided: null,
@@ -122,10 +138,50 @@ describe('DecisionPack', () => {
     );
   });
 
+  it('AIV-P1-287: the card reads the current score beside the snapshot, its cause, and the Round 1 scorecard', () => {
+    const youssef = {
+      ...member('p1', 'Youssef Aziz', { status: 'preparing' }, { by: 'Ayesha Perera', at }),
+      backedScore: 0,
+      now: { backedScore: 31, upperBound: 70, cause: { kind: 'interview' as const, round: 1, roundName: null } },
+      scorecards: [{ interviewId: 'i1', round: 1, roundName: null, by: 'Ayesha Perera' }],
+    };
+    show(page([youssef]));
+    const card = screen.getByRole('region', { name: 'Youssef Aziz' });
+    expect(within(card).getByText(/^31 now, up to 70 · 0 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    expect(within(card).getByText('Changed by: Round 1 scorecard')).toBeTruthy();
+    const results = within(card).getByRole('list', { name: 'Interview results' });
+    expect(results.textContent).toBe('Round 1 · 1 scorecard · Ayesha Perera');
+    expect(within(results).getByRole('link', { name: 'Ayesha Perera' }).getAttribute('href')).toBe(
+      '/app/interviews/i1',
+    );
+  });
+
+  it('AIV-P1-287: "Advance" names the next round, or the next stage when the job has none', () => {
+    show(page([member('p1', 'Youssef Aziz', { status: 'preparing' })]));
+    expect(screen.getByRole('radio', { name: 'Advance to Round 2' })).toBeTruthy();
+    cleanup();
+    show({ ...page([member('p1', 'Youssef Aziz', { status: 'preparing' })]), nextRound: null });
+    expect(screen.getByRole('radio', { name: 'Advance to the next stage' })).toBeTruthy();
+    expect(screen.getByText('No scorecard submitted yet')).toBeTruthy();
+  });
+
+  it('AIV-P1-287: a scoring guide with no mandatory competency says so, and no success statement draws no empty line', () => {
+    const base = page([]);
+    show({ ...base, role: base.role && { ...base.role, successStatement: '', mustHaves: [] } });
+    expect(screen.getByText('This job has no must-haves')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Must-haves' })).toBeNull();
+  });
+
   it('Scenario: The role and its weights', () => {
     show(page([]));
     expect(screen.getByRole('heading', { name: 'What the job needs' })).toBeTruthy();
     expect(screen.getByText('A bilingual assistant for merchants, live within six months.')).toBeTruthy();
+    // AIV-P1-287 "What the job needs is filled": the must-haves with their levels needed.
+    expect(
+      within(screen.getByRole('list', { name: 'Must-haves' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['LLM systems in production · level 4 needed', 'Retrieval and evaluation · level 3 needed']);
     expect(screen.getByRole('heading', { name: 'Competencies and weights' }).nextElementSibling?.textContent).toBe(
       'LLM systems in production 25% · Retrieval and evaluation 20% · Python services 15% · Cost and reliability 15% · Product judgement 15% · Arabic and bilingual NLP 10%',
     );

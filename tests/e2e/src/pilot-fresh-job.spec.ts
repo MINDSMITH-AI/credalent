@@ -423,7 +423,7 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
   await expect(page.getByRole('button', { name: 'Record decisions yourself' })).toHaveCount(0);
   const advance = page
     .getByRole('radiogroup', { name: 'Your decision for Daniel Novak' })
-    .getByRole('radio', { name: 'Advance to Round 2' });
+    .getByRole('radio', { name: 'Advance to the next stage' });
   await expect(advance).toBeEnabled();
   await expect(async () => {
     await advance.focus();
