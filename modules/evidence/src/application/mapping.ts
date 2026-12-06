@@ -9,6 +9,7 @@ import {
   type Comparison,
   type ComparisonMethod,
   type ComparisonOutcome,
+  heldBack,
   type OriginSource,
   type Resolution,
   type RuleLink,
@@ -434,12 +435,19 @@ export async function mapEvidence(
         ? resolutions.get(pairKey(guarded.links[pair.a] as MappedLink, guarded.links[pair.b] as MappedLink))
         : undefined,
   }));
-  // A source in an open contradiction vouches for nothing until a person resolves it, nor does one a person's
-  // resolution set aside (AIV-P2-063).
+  // A source in an open contradiction vouches for nothing until a person resolves it (only the answer, when one side is
+  // the candidate's answer to a request, AIV-P1-275), nor does one a person's resolution set aside (AIV-P2-063).
+  const answers = new Set(mapSources.filter((s) => s.kind === 'portal_submission').map((s) => s.id));
+  // Answers in a contradiction nobody resolved: shown as they are stored (AIV-P1-275), so stored as claims, on every
+  // competency they link to.
+  const disputed = new Set<string>();
   const open = pairs.flatMap((p) => {
     if (p.outcome !== 'contradiction') return [];
     const sourceIds = [guarded.links[p.a]?.sourceId ?? '', guarded.links[p.b]?.sourceId ?? ''];
-    return p.resolved ? [setAside(p.resolved, sourceIds)] : [sourceIds];
+    if (p.resolved) return [setAside(p.resolved, sourceIds)];
+    const held = heldBack(sourceIds, answers);
+    for (const id of held) if (answers.has(id)) disputed.add(id);
+    return [held];
   });
   const withheld = new Set(open.flat());
   const rules = { links: guarded.links, sources: originSources, originGroups, logins };
@@ -448,6 +456,11 @@ export async function mapEvidence(
   // after a resolution: so it is stored as it settles once its own contradictions are resolved, every other open one
   // still withheld (never as the claim its withholding made it, never vouched for by a source still in dispute).
   const settled = guarded.links.map((l) => {
+    // SAFETY: an answer in an open contradiction is a claim that counts zero (AGENTS.md 1.6): nothing corroborates it,
+    // not even the source that disputes it, until a person resolves it.
+    // shortcut: a resolution that sets a source aside re-maps at once (AIV-P2-063); one where both stand leaves the
+    // answer a claim until the candidate's next mapping run; re-map on every resolution if recruiters see it lag.
+    if (disputed.has(l.sourceId)) return settleProvenance([l], mapSources, new Set())[0] ?? l;
     if (!withheld.has(l.sourceId)) return settleProvenance([l], mapSources, corroborated)[0] ?? l;
     const stillHeld = new Set(open.filter((p) => !p.includes(l.sourceId)).flat());
     return settleProvenance([l], mapSources, corroboratedCompetencies({ ...rules, withheld: stillHeld }))[0] ?? l;

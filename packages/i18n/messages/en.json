@@ -3399,6 +3399,7 @@
     "evidenceIntro": "Highlighted text is the exact evidence the assessment rests on.",
     "weight": "· weight {weight}%",
     "noEvidence": "No evidence is cited for this competency yet.",
+    "contradictionCheck": "Contradiction: check",
     "showEvidence": "Show the evidence for {competency}",
     "hideEvidence": "Hide the evidence for {competency}",
     "sources": "Sources",

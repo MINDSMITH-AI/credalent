@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, EvidenceHighlight } from '@credalent/ui';
+import { Card, EvidenceHighlight, StatusBadge } from '@credalent/ui';
 import { useRef, useState, type MouseEvent } from 'react';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { EvidenceCard, SourceChip, SourceNoteView } from '../domain/evidenceCards.ts';
@@ -23,6 +23,8 @@ import { LimitLine, Standing } from './Standing.tsx';
 //   sentence around them;
 // - a competency the assessment cites nothing for says "No evidence is cited for this competency yet.", with no
 //   strength or tag: the artboard draws no such row (AGENTS.md 1.6: a gap to close, never a reason to reject);
+// - AIV-P1-275: a competency citing an item in a contradiction nobody resolved carries the shared StatusBadge
+//   "Contradiction: check" on its row, both sides still cited below; the artboard draws no contradiction state;
 // - only an item behind the proven level is highlighted. The artboard highlights "cut cost per request by 40%" on a row
 //   that rests on a claim; here a claim is never highlighted, whatever its strength (AGENTS.md 1.6);
 // - an item whose strength or provenance differs from the row's (the strongest proven item's) carries its own
@@ -215,6 +217,10 @@ export function EvidenceCards({
                   </span>
                 </h3>
                 {card.lead && <Standing {...card.lead} />}
+                {/* Icon, words and colour together (DESIGN.md); both sides stay cited below until a person resolves it. */}
+                {card.contradiction && (
+                  <StatusBadge status="contradiction" label={t('candidateProfile.contradictionCheck')} />
+                )}
               </div>
               {card.items.length === 0 && <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>}
               {shown && card.items.length > 0 && (

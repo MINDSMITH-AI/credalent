@@ -55,6 +55,13 @@ const PDF = 'application/pdf';
 const COST_CLAIM = 'I cut cost per request by 40%.';
 const ARABIC_CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
 const EXPORT_LINE = 'Cost per request fell from 0.042 to 0.025 USD after caching';
+// AIV-P1-275: Lukas's CV line, and the document he sends that disagrees with it on the team's size.
+const LUKAS_CV_LINE = 'Led a team of 4 engineers that built the checkout end-to-end suite.';
+const LUKAS_DOC_LINE = 'The checkout end-to-end suite was built by a team of 9 engineers.';
+// A reference call on the same competency: an independent source, no number to compare.
+const LUKAS_REFERENCE = 'His manager confirmed he owned the checkout end-to-end suite';
+/** What Document Intelligence reads from the next uploaded file. */
+let docLine = EXPORT_LINE;
 
 const competencies = [
   { id: LLM, name: 'LLM systems in production', weightPercent: 50 },
@@ -111,6 +118,34 @@ const exportAnswer = JSON.stringify({
   changes: [],
 });
 
+/** The model's links for one source sent alone, as S1: Lukas's CV, then his document (AIV-P1-275). */
+const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted', level: number) =>
+  JSON.stringify({
+    links: [
+      {
+        competencyId,
+        strength: label === 'claim' ? 'supporting' : 'medium',
+        label,
+        level,
+        limit: 'A claim until a document or a second source supports it.',
+        citations: [{ sourceId: 'S1', quote }],
+      },
+      ...(quote === LUKAS_CV_LINE
+        ? [
+            {
+              competencyId: ARABIC,
+              strength: 'supporting',
+              label: 'claim',
+              level: 3,
+              limit: 'A claim until a document or a second source supports it.',
+              citations: [{ sourceId: 'S1', quote: ARABIC_CLAIM }],
+            },
+          ]
+        : []),
+    ],
+    changes: [],
+  });
+
 /** Before she sends anything, or after it is deleted, the model sees her CV alone. */
 const cvAnswer = JSON.stringify({
   links: JSON.parse(mapAnswer).links.slice(2),
@@ -132,7 +167,7 @@ const docintel = setupServer(
       analyzeResult: {
         apiVersion: '2024-11-30',
         modelId: 'prebuilt-layout',
-        content: EXPORT_LINE,
+        content: docLine,
         pages: [
           {
             pageNumber: 1,
@@ -143,12 +178,12 @@ const docintel = setupServer(
             words: [],
             lines: [
               {
-                content: EXPORT_LINE,
+                content: docLine,
                 polygon: [1, 0, 7, 0, 7, 0.15, 1, 0.15],
-                spans: [{ offset: 0, length: EXPORT_LINE.length }],
+                spans: [{ offset: 0, length: docLine.length }],
               },
             ],
-            spans: [{ offset: 0, length: EXPORT_LINE.length }],
+            spans: [{ offset: 0, length: docLine.length }],
           },
         ],
         styles: [],
@@ -283,10 +318,11 @@ const count = (workspaceId: string) =>
 const results = (candidateId: string) =>
   rows<{
     backed_score: number;
-    competencies: { competencyId: string; proven: { level: number }; claimedLevel: number }[];
+    upper_bound: number;
+    competencies: { competencyId: string; proven: { level: number }; claimedLevel: number; claimItemIds: string[] }[];
   }>(
     w1,
-    sql`select backed_score, competencies from assessment.result where candidate_id = ${candidateId}
+    sql`select backed_score, upper_bound, competencies from assessment.result where candidate_id = ${candidateId}
       order by assessed_at, id`,
   );
 
@@ -345,7 +381,15 @@ beforeAll(async () => {
     ...createEvidenceMappingHandlers({
       db: app,
       ai: createAiClient({
-        provider: fakeProvider({ completion: cvAnswer, fixtures: [{ when: EXPORT_LINE, completion: exportAnswer }] }),
+        provider: fakeProvider({
+          completion: cvAnswer,
+          fixtures: [
+            { when: EXPORT_LINE, completion: exportAnswer },
+            { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
+            { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
+            { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
+          ],
+        }),
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
         sleep: async () => {},
       }),
@@ -688,5 +732,147 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
         where action = 'evidence.retried' and subject_id = ${kristine}`,
     );
     expect(retried).toEqual(Array.from({ length: 7 }, () => ({ actor_id: ALEX, reason: 're-assess' })));
+  });
+});
+
+describe('Feature: Answering an evidence request never makes a candidate look worse (AIV-P1-275)', () => {
+  // SAFETY: mutation check: let an open contradiction with an answer to a request withhold both items (dropped the
+  // `withSubmission` condition in shownAs) -> this test failed (the CV claim left "up to")
+  // SAFETY: mutation check: settled the disputed answer like any withheld link (dropped the `disputed` branch in
+  // mapEvidence) -> this test failed (the answer was "Independently corroborated" by the reference call and counted)
+  it('Scenario: A submission that disagrees with the CV is shown as a contradiction to check, and keeps the range', async () => {
+    const lukas = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Lukas Schmidt',
+        identifiers: [{ type: 'email', value: 'lukas.schmidt@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, {
+        ...claims(created.personId),
+        items: [LUKAS_CV_LINE, ARABIC_CLAIM].map((excerpt) => ({
+          excerpt,
+          excerptSpan: null,
+          provenance: 'claim' as const,
+          strength: 'supporting' as const,
+          limit: 'A claim until a document or a second source supports it.',
+        })),
+      });
+      return created.personId;
+    });
+    await pump();
+    // His manager's reference call, recorded before he answers: an independent source on the same competency, mapped
+    // on its own (his CV is reused, AIV-P1-260).
+    await as(w1, (ctx) =>
+      evidence.recordReferenceCall(ctx, {
+        candidateId: lukas,
+        calledOn: '2026-11-11',
+        calledRole: 'manager',
+        notes: LUKAS_REFERENCE,
+        synthetic: true,
+      }),
+    );
+    await pump();
+    const before = (await results(lukas)).at(-1);
+    expect(before?.backed_score).toBe(0);
+    const cvItem = (before?.competencies.find((c) => c.competencyId === COST)?.claimItemIds ?? [])[0];
+    expect(cvItem).toBeDefined();
+
+    const request = await sent(lukas);
+    const file = await upload(request.token);
+    docLine = LUKAS_DOC_LINE;
+    try {
+      expect(
+        await portal.saveAnswers(
+          request.token,
+          [
+            { competencyId: COST, link: null, fileId: file, interview: false },
+            // "I cannot share this" for Arabic.
+            { competencyId: ARABIC, link: null, fileId: null, interview: true },
+          ],
+          true,
+        ),
+      ).toBe('sent');
+      await pump();
+    } finally {
+      docLine = EXPORT_LINE;
+    }
+
+    // The two lines disagree on the team's size: an open contradiction, recorded.
+    const compared = await rows<{ outcome: string; resolved_at: Date | null }>(
+      w1,
+      sql`select outcome, resolved_at from evidence.comparison where candidate_id = ${lukas}
+        and mapping_id = (select id from evidence.mapping where candidate_id = ${lukas} order by created_at desc, id desc limit 1)`,
+    );
+    expect(compared).toEqual([{ outcome: 'contradiction', resolved_at: null }]);
+
+    // His backed score is 0 or more, his range is the same or wider, and the CV line is still cited as a claim.
+    const after = (await results(lukas)).at(-1);
+    expect(after?.backed_score).toBeGreaterThanOrEqual(before?.backed_score ?? 0);
+    expect(after?.upper_bound).toBeGreaterThanOrEqual(before?.upper_bound ?? 0);
+    const cost = after?.competencies.find((c) => c.competencyId === COST);
+    expect(cost?.claimedLevel).toBeGreaterThanOrEqual(3);
+    // "I cannot share this" changed nothing on Arabic: the same claimed level, still 0 backed.
+    const arabic = (r: typeof after) => r?.competencies.find((c) => c.competencyId === ARABIC);
+    expect(arabic(after)?.claimedLevel).toBe(arabic(before)?.claimedLevel);
+
+    // Both sides are cited, each a claim that counts zero, and each reads "Contradiction: check".
+    const listed = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, lukas, JOB));
+    // The answer is a claim that counts zero while the contradiction is open: the reference call does not corroborate
+    // it, so nothing on the competency is backed (AGENTS.md 1.6).
+    expect(cost?.proven.level).toBe(0);
+    expect(listed.some((i) => i.source.kind === 'reference_call' && i.competencies.length > 0)).toBe(true);
+    const cited = listed.filter((i) => cost?.claimItemIds.includes(i.id) && i.source.kind !== 'reference_call');
+    expect(cited.map((i) => [i.excerpt, i.provenance, i.openContradiction]).toSorted()).toEqual(
+      [
+        // The citation contract cites the sentence without its full stop.
+        [LUKAS_CV_LINE.slice(0, -1), 'claim', true],
+        [LUKAS_DOC_LINE.slice(0, -1), 'claim', true],
+      ].toSorted(),
+    );
+    expect(cited.find((i) => LUKAS_DOC_LINE.startsWith(i.excerpt))?.source.kind).toBe('portal_submission');
+    // No score change lowered his range, and none came from the contradiction alone.
+    const changes = await rows<{ upper: number; cause: string | null }>(
+      w1,
+      sql`select (after->>'upperBound')::int as upper, after->>'cause' as cause from audit.entry
+        where action = 'score.changed' and subject_id = ${lukas} order by seq`,
+    );
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.map((c) => c.upper)).toEqual(changes.map((c) => c.upper).toSorted((a, b) => a - b));
+    expect(changes.some((c) => c.cause === 'contradiction')).toBe(false);
+  });
+
+  it('Scenario: "I cannot share this" changes no score', async () => {
+    const daniel = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Daniel Novak',
+        identifiers: [{ type: 'email', value: 'daniel.novak@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const [before] = (await results(daniel)).slice(-1);
+    const request = await sent(daniel);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        // Every ask must be answered; he can share none of it.
+        [COST, ARABIC].map((competencyId) => ({ competencyId, link: null, fileId: null, interview: true })),
+        true,
+      ),
+    ).toBe('sent');
+    // It was mapped and re-assessed: his claims now wait for the interview.
+    expect([...(await pump())]).toEqual(expect.arrayContaining(['EvidenceMapped.v1']));
+    const waiting = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, daniel, JOB));
+    const linked = waiting.filter((i) => i.competencies.length > 0);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((i) => i.provenance === 'awaiting-defence')).toBe(true);
+    const [after] = (await results(daniel)).slice(-1);
+    expect(after?.backed_score).toBe(before?.backed_score);
+    expect(after?.upper_bound).toBe(before?.upper_bound);
+    expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
+      before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
+    );
   });
 });

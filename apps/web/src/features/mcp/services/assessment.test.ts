@@ -420,6 +420,21 @@ describe('get_candidate_evidence', () => {
     expect(llm?.evidence[1]).toMatchObject({ counts: 'nothing', provenance: 'Sources disagree' });
   });
 
+  // AIV-P1-275: a contradiction with the candidate's answer keeps both items claims; the assistant still sees it.
+  it('a competency citing an item in an open contradiction says so, as the profile does', async () => {
+    const items = (await h.evidence.listEvidenceForCandidate()) as EvidenceItemView[];
+    h.evidence.listEvidenceForCandidate.mockResolvedValue(
+      items.map((i) => (i.id === 'item-llm' ? { ...i, openContradiction: true } : i)),
+    );
+    const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
+    const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
+    expect(out.competencies.find((c) => c.name === 'LLM systems')?.contradiction).toBe(true);
+    // The text the assistant reads says it too.
+    expect(text(result)).toContain('LLM systems: ');
+    expect(text(result)).toContain('  Contradiction: check');
+    expect(out.competencies.find((c) => c.name === 'Evaluation design')).not.toHaveProperty('contradiction');
+  });
+
   // SAFETY: mutation check: ignored `inspected` (always the "N short" detail) -> this test failed
   it('a competency with nothing inspected reads "Not inspected yet", never "N short", and stays a gap', async () => {
     seedSara();

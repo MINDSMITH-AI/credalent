@@ -34,6 +34,8 @@ import {
 export type EvidenceItemView = EvidenceItem & {
   source: EvidenceSource & { via: RepositoryVia | null };
   competencies: CompetencyLink[];
+  /** A contradiction on the item no person has resolved yet: "Contradiction: check" (AIV-P1-275). Absent reads false. */
+  openContradiction?: boolean;
 };
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
