@@ -1,0 +1,42 @@
+name: dev-journeys
+# AIV-P2-034: a walk over the J0 to J4 recruiter screens on the deployed dev web app with real Entra sign-in; the pilot
+# gate's recorded run (docs/runbooks/pilot-gate-run.md). Manual only. It writes no workspace data (sign-in upserts the
+# user and the theme toggle sets a cookie). Everything it needs is in the GitHub environment "dev": the variable
+# DEV_WEB_URL (https://<web fqdn>) and the secrets E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD. The URL is not an
+# input, so the password can only be sent to the URL the owner set.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: parallel sign-ins could trip Entra's smart lockout.
+concurrency:
+  group: dev-journeys
+
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev
+    env:
+      E2E_BASE_URL: ${{ vars.DEV_WEB_URL }}
+      E2E_RECRUITER_EMAIL: ${{ secrets.E2E_RECRUITER_EMAIL }}
+      E2E_RECRUITER_PASSWORD: ${{ secrets.E2E_RECRUITER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @credalent/tests-e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @credalent/tests-e2e e2e:deployed
+      # The report only: test-results and .auth hold the saved session.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-journeys-report
+          path: tests/e2e/playwright-report
+          retention-days: 14
