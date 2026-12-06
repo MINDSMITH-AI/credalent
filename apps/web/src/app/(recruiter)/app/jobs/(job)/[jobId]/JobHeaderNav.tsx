@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
+import { Button, buttonClassName } from '@credalent/ui';
 import { AddApplicantsDialog, useAddApplicantsController } from '@/features/add-applicants';
 import { ChangeHiringOwner } from '@/features/job-header/components/ChangeHiringOwner.tsx';
 import { CloseJob } from '@/features/job-header/components/CloseJob.tsx';
@@ -68,13 +68,18 @@ export function JobHeaderNav({
       view={view}
       current={current}
       invitedOwner={invitedOwner?.name ?? null}
-      // Adding CVs, editing and closing are all for admins and recruiters (`candidate.create`, `job.edit_details`,
-      // `job.change_stage`); each action checks its own again.
+      // Adding CVs, editing, closing and exporting are all for admins and recruiters (`candidate.create`,
+      // `job.edit_details`, `job.change_stage`, `audit.export`); each checks its own again on the server.
       jobActions={
         canImport && (
           <>
             <EditJobDetails view={details} jobId={view.jobId} published={view.published} />
             <CloseJob view={close} reopen={view.closed} />
+            {/* Deviation (AIV-P2-133): no artboard draws it; it is the pilot gate's evidence (#148). Not a Next Link: a
+                prefetch would write an export to the audit log. */}
+            <a href={`/app/jobs/${view.jobId}/audit/export`} className={buttonClassName()}>
+              {t('exportAudit')}
+            </a>
           </>
         )
       }

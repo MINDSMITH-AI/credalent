@@ -429,6 +429,14 @@ export function assessmentUseCases(ports: Ports) {
       return ids.length === 0 ? [] : scoreHistory(new Set(ids), await scoreChanges(ctx, candidateId));
     },
 
+    async resultIdsForJob(ctx: WorkspaceContext, jobId: string): Promise<string[]> {
+      const job = await rankingJob(ctx, jobId);
+      if (!job) throw new ForbiddenError();
+      await authorize(ctx, 'candidate.view', job.resource);
+      // Never narrowed to current applicants: a merged person's score changes stay in the job's trail.
+      return (await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId)).map((r) => r.id);
+    },
+
     async interviewGaps(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<string[]> {
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
       const job = await rankingJob(ctx, jobId);

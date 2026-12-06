@@ -19,6 +19,7 @@ import {
   type Stage,
 } from './contracts/index.ts';
 import {
+  applicationPeople,
   applicationRecords,
   candidatesForJob,
   findApplication,
@@ -160,6 +161,12 @@ export { applicationRecords };
  * returns before writing anything. Not authorised itself.
  */
 export { findApplication };
+
+/**
+ * Every application to a job with its person, merged ones included (AIV-P2-133): the web app names the candidates of the
+ * job's exported audit trail with it, after `audit.export` on the job. Not authorised itself.
+ */
+export { applicationPeople };
 
 /**
  * The demo seed's interviews (AIV-P1-114): moves an application the seed gave an interview to `interview`, as

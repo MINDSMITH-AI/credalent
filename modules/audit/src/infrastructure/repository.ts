@@ -1,7 +1,16 @@
 import type { Tx } from '@credalent/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { AuditStore } from '../application/audit.ts';
-import type { Actor, AuditEntry, PlatformAction, PlatformEntry, PlatformEntryFilter, Values } from '../domain/entry.ts';
+import {
+  JOB_TRAIL_ACTIONS,
+  type Actor,
+  type AuditEntry,
+  type JobTrailEntry,
+  type PlatformAction,
+  type PlatformEntry,
+  type PlatformEntryFilter,
+  type Values,
+} from '../domain/entry.ts';
 import { entry, platformEntry } from './schema.ts';
 
 type Row = typeof entry.$inferSelect;
@@ -42,6 +51,26 @@ export function auditStore(tx: Tx): AuditStore {
         )
         .orderBy(asc(entry.occurredAt), asc(entry.seq));
       return rows.map(toEntry);
+    },
+    // shortcut: reads through the workspace's whole log; add an index on after->>'jobId' if an export gets slow.
+    async listForJob(workspaceId, { jobId, resultIds }) {
+      const rows = await tx
+        .select()
+        .from(entry)
+        .where(
+          and(
+            eq(entry.workspaceId, workspaceId),
+            inArray(entry.action, [...JOB_TRAIL_ACTIONS]),
+            or(
+              and(eq(entry.subjectType, 'job'), eq(entry.subjectId, jobId)),
+              sql`${entry.after} ->> 'jobId' = ${jobId}`,
+              // One JSON parameter: a list of ids would meet PostgreSQL's limit of 65,535 parameters.
+              sql`${entry.after} ->> 'resultId' in (select jsonb_array_elements_text(${JSON.stringify(resultIds)}::jsonb))`,
+            ),
+          ),
+        )
+        .orderBy(asc(entry.occurredAt), asc(entry.seq));
+      return rows.map(toEntry) as JobTrailEntry[];
     },
     async listFor(workspaceId, subject) {
       const rows = await tx
