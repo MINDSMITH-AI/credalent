@@ -1,0 +1,111 @@
+# Pilot report
+
+AIV-P2-034 (pilot gate, #148). One section per exit criterion of the gate. This is a template filled with what is known on **7 Dec 2026**; the pilot team has not yet run a role, so every pilot figure reads "not yet available". Rules that apply to every figure here (AGENTS.md 1.7): it states its basis, one of **observed** (measured in the pilot), **baseline** (the team's own figure, entered by them), **projection**, or **not yet available**; nothing is estimated to fill a gap. Synthetic or consented data only; no candidate name, contact detail or document text goes in this file (AGENTS.md 1.1, 1.2).
+
+The gate stays open until every section below says "met" with its evidence linked. Gate failure: this ticket stays open with the failing criterion named, and P3 tickets stay in Todo.
+
+## Summary
+
+| Criterion                                       | Status as of 7 Dec 2026                                         | Basis                  | Evidence     |
+| ----------------------------------------------- | --------------------------------------------------------------- | ---------------------- | ------------ |
+| 1. One role end to end by a pilot team          | Not met: only a solo run by one tester, with 5 blockers         | observed (solo run)    | to be filled |
+| 2. J0 to J4 green on Azure dev                  | Not met: green in CI only; no recorded run against dev          | not yet available      | to be filled |
+| 3. Interviews per completed hire, with baseline | Not met: no hire completed by a pilot team; no baseline entered | not yet available      | to be filled |
+| 4. Audit trail complete for every decision      | Not met: export check not run                                   | not yet available      | to be filled |
+| 5. No open MUST bug                             | Met on 6 Dec for the board's issues; re-check at the gate       | observed (6 Dec board) | to be filled |
+| 6. Restore of the dev database tested           | Not met: [drill](restore-drill.md) written, not run             | not yet available      | to be filled |
+
+Open owner decision: whether Calibrate and decision-email send are exit criteria (#148 comment, 6 Dec 2026).
+
+## 1. One role, from Add a job to a recorded hire
+
+**Criterion.** One role taken from Add a job to a recorded hire on Azure dev, by a recruiter and a hiring owner from a pilot team, using synthetic or consented data, with every step done in Credalent.
+
+**Status.** Not met. The pilot team has not run a role. Nothing here counts as the team's run.
+
+**Basis.** Observed, solo run only (below). Pilot team run: not yet available.
+
+**Evidence.** to be filled (the team's run: job, hire record, date; no candidate values).
+
+### The 6 Dec 2026 solo run (observed, not the pilot team's run)
+
+On 6 Dec 2026 one tester, signed in as a test recruiter, ran the whole recruiter flow on Azure dev (build `9c377511`) in one workspace: a synthetic job, 20 synthetic CVs, ranking, evidence request, interview and decision, ending closed with one hire recorded. One person played every role, so this shows the flow can be driven to the end; it does not show a recruiter and a hiring owner doing it. It found five blockers. Their tickets: to be filled (none filed when this was written).
+
+| #   | Blocker found                                                                                               | Ticket       | Status        |
+| --- | ----------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
+| 1   | A candidate who answered an evidence request dropped from rank 1 to rank 20 (a contradiction hid the claim) | to be filled | not yet filed |
+| 2   | The profile had no section for the evidence a candidate sent back                                           | to be filled | not yet filed |
+| 3   | Every CV-only candidate scored 0 with no next step shown                                                    | to be filled | not yet filed |
+| 4   | Calibrate was a dead end                                                                                    | to be filled | not yet filed |
+| 5   | The hiring owner could not act as an interviewer, and a hiring owner could not be invited from Add a job    | to be filled | not yet filed |
+
+Since the run, merged work touches the first two: a candidate's answers now show on the profile (#1052), and the decision pack shows current scores and interview results with rank tests for evidence answers (#1064). Whether blocker 1 is fixed has not been re-run on dev: **not yet available**.
+
+## 2. Journeys J0 to J4 against Azure dev
+
+**Criterion.** J0, J1, J2, J3 and J4 run against Azure dev with no serious or critical axe violation ([journeys](../01-design/journeys.md)).
+
+**Status.** Not met. J3 and J4 journey specs are merged (#147) and run in CI; no run against the Azure dev environment is recorded.
+
+**Basis.** CI results are observed in CI only. Against dev: not yet available.
+
+**Evidence.** to be filled (link to the recorded run against dev, with its date and build).
+
+## 3. North Star: interviews per completed hire
+
+**Criterion.** "Interviews per completed hire" shows an Observed value beside the team's baseline and the pass line. The pass line is 70% of the baseline, that is, 30% fewer interviews per hire ([PRODUCT.md](../../PRODUCT.md); the pass line is a workspace setting, AIV-P1-051).
+
+**Status.** Not met. No hire has completed in a pilot workspace, so the metric reads "not yet available" by design; the team has not entered a baseline.
+
+| Figure                                    | Value             | Basis                                |
+| ----------------------------------------- | ----------------- | ------------------------------------ |
+| Team's baseline, interviews per hire      | not yet available | baseline (to be entered by the team) |
+| Interviews per completed hire, pilot role | not yet available | observed                             |
+| Pass line (70% of baseline)               | not yet available | projection from the baseline         |
+| Hires completed in the pilot              | not yet available | observed                             |
+
+The 6 Dec solo run recorded one hire. It is not used here: it was one person, with no team baseline.
+
+**Evidence.** to be filled (workspace dashboard on the date read, without candidate values).
+
+## 4. Audit trail complete for every decision
+
+**Criterion.** Export the audit trail for the pilot role: every rubric approval, score change, decision and hire names a person, a time and a reason, and no candidate was rejected without a person's decision (AGENTS.md 1.5, 3.6).
+
+**Status.** Not met: the export check has not been run on the pilot role.
+
+**How to check.** On the pilot role's workspace, read `audit.entry` for the role's subjects and count rows of the actions above whose `actor_id` is empty or whose `note` (the reason) is empty. Expect zero. Record counts only.
+
+| Figure                                            | Value             | Basis    |
+| ------------------------------------------------- | ----------------- | -------- |
+| Decision, approval, score-change and hire entries | not yet available | observed |
+| Of those, without a named person                  | not yet available | observed |
+| Of those, without a reason                        | not yet available | observed |
+| Candidates rejected without a person's decision   | not yet available | observed |
+
+**Evidence.** to be filled.
+
+## 5. No open MUST bug
+
+**Criterion.** The board shows no open issue labelled `bug` and `priority: MUST`.
+
+**Status.** On 6 Dec 2026 no such issue was left on the board (#1065). The five blockers above are not yet issues; once filed, any labelled MUST reopens this criterion. Re-read the board at the gate.
+
+**Basis.** Observed on 6 Dec 2026; re-check on the gate date: not yet available.
+
+**Evidence.** to be filled (saved board filter or `gh issue list` count on the gate date).
+
+## 6. Restore of the dev database tested
+
+**Criterion.** A restore drill of the dev PostgreSQL server, recorded in the runbook.
+
+**Status.** Not met. The procedure is written in [restore drill](restore-drill.md): a point-in-time restore into a new server in `rg-credalent-nonprod`, UAE North, checks of row counts, forced row-level security and the latest audit row, and clean-up. The owner runs it. Backups are in region with retention 7 days (set in `infra/dev.bicepparam`); that a restore works has not been shown.
+
+**Basis.** Configuration read from the repository; drill result not yet available.
+
+**Evidence.** The filled row in the record table of [restore drill](restore-drill.md): to be filled.
+
+## Notes
+
+- **Not claimed.** Nothing in this report is a verified pilot result until its evidence link is filled and its basis reads observed.
+- **Update rule.** Change a status only with its evidence link in the same edit; leave a row at "not yet available" rather than write a figure that was not measured.
