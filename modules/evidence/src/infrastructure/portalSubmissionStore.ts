@@ -212,6 +212,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         answered,
         rows: asked.map((a) => ({
           competencyId: a.competencyId,
+          // shortcut: one kind per row (cannot share, then file, link, note), though the page lets her give several; show
+          // "A link and a note" if recruiters miss the second.
           answer: !answered
             ? null
             : a.interview

@@ -100,6 +100,25 @@ describe('answerRows', () => {
     expect(row).toMatchObject({ answer: 'note', status: 'used', href: null });
   });
 
+  // SAFETY: mutation check: dropped `r.sourceIds.length > 0` from the status rule -> this test failed (no status)
+  it('"I cannot share this" beside a note that became evidence still shows what the note became', () => {
+    const both = {
+      ...answers,
+      rows: [
+        {
+          competencyId: 'api',
+          answer: 'cannot_share' as const,
+          fileId: null,
+          link: null,
+          answeredAt: AT,
+          sourceIds: ['s-api'],
+        },
+      ],
+    };
+    const [row] = answerRows(both, names, [], [item('i-api', 's-api', true)], files).rows;
+    expect(row).toMatchObject({ answer: 'cannot_share', status: 'contradicts' });
+  });
+
   it('a scoring guide approved since her answer names none of it: still answered, never "Waiting"', () => {
     expect(answerRows(answers, new Map([['other', 'Other']]), [], [], files)).toEqual({
       sentAt: SENT,

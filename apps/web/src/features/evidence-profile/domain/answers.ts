@@ -42,7 +42,8 @@ export function answerRows(
       const sources = new Set(r.sourceIds);
       const made = evidence.filter((i) => sources.has(i.source.id));
       const status: AnswerStatus =
-        r.answer === 'file' || r.answer === 'link' || r.answer === 'note'
+        // Any answer that became evidence has a status, even beside "I cannot share this" (a note with it, say).
+        r.answer === 'file' || r.answer === 'link' || r.answer === 'note' || r.sourceIds.length > 0
           ? made.some((i) => i.openContradiction)
             ? 'contradicts'
             : made.some((i) => cited.has(i.id))
