@@ -453,6 +453,5 @@ describe('Feature: the value dashboard', () => {
       value: 0.5,
       sample: { n: 1, of: 1 },
     });
-    expect(d.coverageByJob).toEqual({ [SENIOR_AI]: 50 });
   });
 });

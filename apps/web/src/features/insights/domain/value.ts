@@ -31,8 +31,6 @@ export type Metrics =
       supporting: MetricReading[];
       declined: number;
       thin: ThinRow[];
-      /** Each approved job's own coverage in whole percent, for the Active jobs table. */
-      coverageByJob: Record<string, number | null>;
     }
   | { status: 'error' };
 

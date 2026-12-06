@@ -3,7 +3,7 @@
 import type { AuditContract } from '@credalent/audit';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { z } from 'zod';
-import { roleCoveragePercent, thinCompetencies, type ThinCompetency } from '../domain/evidence.ts';
+import { thinCompetencies, type ThinCompetency } from '../domain/evidence.ts';
 import { METRIC_KEYS, type MetricKey, type MetricReading, type MetricValue } from '../domain/metrics.ts';
 import type { metricUseCases, Ports } from './metrics.ts';
 
@@ -25,8 +25,6 @@ export type Dashboard = {
   declined: number;
   /** Competencies backed by real work for 3 or fewer of the top 10, fewest first. */
   thin: ThinCompetency[];
-  /** Each approved job's own evidence coverage in whole percent, null while nobody is ranked. */
-  coverageByJob: Record<string, number | null>;
 };
 
 /** A positive figure and where it came from, in the workspace's words (never a candidate's data). */
@@ -66,7 +64,6 @@ export function dashboardUseCases(
         supporting,
         declined: shortlist.declined,
         thin: thinCompetencies(roles),
-        coverageByJob: Object.fromEntries(roles.map((role) => [role.jobId, roleCoveragePercent(role)])),
       };
     },
 
