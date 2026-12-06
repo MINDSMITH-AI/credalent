@@ -45,7 +45,7 @@ az postgres flexible-server restore -g $RG -n $NEW --source-server $SRC \
 
 Notes:
 
-- `--source-server` is the only required parameter; `--name` and `--resource-group` name the new server. `--restore-time` defaults to now. Do not pass `--geo-redundant-backup Enabled`: backups stay in region (the default is `Disabled`).
+- `--source-server`, `--name` and `--resource-group` are all given here: `--name` is the new server and `--resource-group` its group (the reference marks only `--source-server` required, but the new server needs both). `--restore-time` defaults to now. Do not pass `--geo-redundant-backup Enabled`: backups stay in region (the default is `Disabled`).
 - `--private-dns-zone` is required when `--subnet` is given. The command reuses the source server's zone, `<SRC>.private.postgres.database.azure.com`, which the source's A record already uses; the new server adds its own record under a different name. If Azure refuses the shared zone, create a second private DNS zone linked to the VNet and pass its id instead, and record that here.
 - Do not pass `--zone`, `--sku-name` or `--tier`: the new server takes the source's size (Burstable `Standard_B2ats_v2`), which is what a recovery would need.
 - Expect minutes to a few hours; the time depends on the log to replay, not on the data size. Record the duration.
@@ -64,18 +64,18 @@ az postgres flexible-server microsoft-entra-admin create -g $RG -s $NEW -i <your
 
 The server is reachable only from inside the VNet, with an Entra token as the password. Run the queries from a one-off execution of the migrate job with a `postgres:17-alpine` container, the way [`infra/scripts/bootstrap-db.sh`](../../infra/scripts/bootstrap-db.sh) does it (it takes the SQL file as its fourth argument but also needs the role ids; for the drill, copy its template and set `PGHOST` to the new server's `fqdn`, `PGDATABASE` to `credalent_dev`, then again to `credalent_test`). Take the output from Log Analytics (`ContainerAppConsoleLogs_CL`). Run **the same queries on the source** at the same time, as the same role, so the two outputs compare. Counts from the source will be higher by whatever was written after the restore point.
 
-The Entra admin is not the app role. If a count on a workspace table reads 0 on both servers, the role is held back by row-level security (FORCE is on): that is the protection working, not a lost table; use `audit.entry` and the schema list below to judge, and record that.
+The Entra admin is neither superuser nor `BYPASSRLS`, and every workspace table (`audit.entry` included) has FORCE ROW LEVEL SECURITY. So as the admin, `count(*)` on a workspace table returns 0 or fails with "permission denied": it proves nothing, and the admin cannot read `audit.entry`. Checks 1 to 2 below use the catalog, which row-level security does not filter; they prove the tables, their size and the protection came back, not that every row did. Check 3 reads rows as the app role and proves the data. Do not grant the admin more rights to make a count work.
 
-1. **Row counts per schema** (exact, every table):
+1. **Tables, estimated rows and size per schema** (catalog only):
 
    ```sql
-   SELECT schemaname AS schema, relname AS table,
-          (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, relname), false, true, '')))[1]::text::bigint AS rows
-   FROM pg_stat_user_tables
+   SELECT n.nspname AS schema, c.relname AS "table", c.reltuples::bigint AS estimated_rows, pg_total_relation_size(c.oid) AS bytes
+   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
    ORDER BY 1, 2;
    ```
 
-   Pass: every table that exists on the source exists on the restored server, and each count is at most the source's count (writes after the restore point account for the rest).
+   Proves: every table of the source exists on the restored server, and its size and planner estimate are of the same order. `reltuples` is an estimate (it is -1 for a table never analysed) and the source has moved on since the restore point, so read it for orders of magnitude, not for equality.
 
 2. **Row-level security still forced on every workspace table** (AGENTS.md 3.4): none may appear.
 
@@ -88,13 +88,17 @@ The Entra admin is not the app role. If a count on a workspace table reads 0 on 
 
    Pass: zero rows. Also run it without the `WHERE` line once and record the number of workspace tables, the same on both servers.
 
-3. **Latest audit row** (the audit log is append-only; the newest row should sit just before the restore point):
+3. **Rows and latest audit row, per workspace, as the app role** (this is the only check that reads rows). Connect with the app identity's token as the app role (the way the migrate job does, with the app identity), pick one workspace id from the source, and run it on both servers:
 
    ```sql
-   SELECT max(occurred_at) AS latest_audit, count(*) AS entries FROM audit.entry;
+   BEGIN;
+   SELECT set_config('app.workspace_id', '<workspace id>', true);
+   SELECT count(*) AS entries, max(occurred_at) AS latest_audit FROM audit.entry;
+   -- add one count(*) per workspace table you want to compare
+   COMMIT;
    ```
 
-   Pass: `latest_audit` is at or before `RESTORE_TIME` (plus clock skew of seconds), and close to it when the environment was in use. Note the gap.
+   Proves: with the workspace filter set, the restored server returns that workspace's rows, so row-level security works on it. Pass: `latest_audit` is at or before `RESTORE_TIME` (plus clock skew of seconds) and close to it when the environment was in use; `entries` is at most the source's. Note the gap. The audit log is append-only, so the newest row should sit just before the restore point.
 
 4. **Roles and extension** (the roles live in the server, so the restore should carry them):
 
@@ -111,7 +115,7 @@ Do not copy rows, names or text from the restored server into a ticket or the re
 
 One row per drill. A drill whose result is "not run" or "fail" stays in the table; do not delete it.
 
-| Date (UTC)   | Who          | Source server | Restore point (UTC) | Duration     | Row counts   | RLS forced   | Latest audit row (UTC) | Result      | Notes        |
+| Date (UTC)   | Who          | Source server | Restore point (UTC) | Duration     | Tables, rows | RLS forced   | Latest audit row (UTC) | Result      | Notes        |
 | ------------ | ------------ | ------------- | ------------------- | ------------ | ------------ | ------------ | ---------------------- | ----------- | ------------ |
 | to be filled | to be filled | to be filled  | to be filled        | to be filled | to be filled | to be filled | to be filled           | not yet run | to be filled |
 
@@ -122,7 +126,10 @@ Basis of every figure: observed in the drill, once it has run. Until then each c
 Only after the record is written. This deletes the **restored** server, never the source; check the name twice.
 
 ```sh
-test "$NEW" != "$SRC" && az postgres flexible-server delete -g $RG -n $NEW --yes
+case "$NEW" in
+  *-drill) az postgres flexible-server delete -g $RG -n $NEW --yes ;;
+  *) echo "refusing: $NEW does not end in -drill" ;;
+esac
 az postgres flexible-server list -g $RG --query "[].name" -o tsv
 ```
 

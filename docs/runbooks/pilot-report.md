@@ -1,12 +1,12 @@
 # Pilot report
 
-AIV-P2-034 (pilot gate, #148). One section per exit criterion of the gate. This is a template filled with what is known on **7 Dec 2026**; the pilot team has not yet run a role, so every pilot figure reads "not yet available". Rules that apply to every figure here (AGENTS.md 1.7): it states its basis, one of **observed** (measured in the pilot), **baseline** (the team's own figure, entered by them), **projection**, or **not yet available**; nothing is estimated to fill a gap. Synthetic or consented data only; no candidate name, contact detail or document text goes in this file (AGENTS.md 1.1, 1.2).
+AIV-P2-034 (pilot gate, #148). One section per exit criterion of the gate. This is a template filled with what is known on **6 Dec 2026**; the pilot team has not yet run a role, so every pilot figure reads "not yet available". Rules that apply to every figure here (AGENTS.md 1.7): it states its basis, one of **observed** (measured in the pilot), **baseline** (the team's own figure, entered by them), **projection**, or **not yet available**; nothing is estimated to fill a gap. Synthetic or consented data only; no candidate name, contact detail or document text goes in this file (AGENTS.md 1.1, 1.2).
 
 The gate stays open until every section below says "met" with its evidence linked. Gate failure: this ticket stays open with the failing criterion named, and P3 tickets stay in Todo.
 
 ## Summary
 
-| Criterion                                       | Status as of 7 Dec 2026                                         | Basis                  | Evidence     |
+| Criterion                                       | Status as of 6 Dec 2026                                         | Basis                  | Evidence     |
 | ----------------------------------------------- | --------------------------------------------------------------- | ---------------------- | ------------ |
 | 1. One role end to end by a pilot team          | Not met: only a solo run by one tester, with 5 blockers         | observed (solo run)    | to be filled |
 | 2. J0 to J4 green on Azure dev                  | Not met: green in CI only; no recorded run against dev          | not yet available      | to be filled |
@@ -29,7 +29,7 @@ Open owner decision: whether Calibrate and decision-email send are exit criteria
 
 ### The 6 Dec 2026 solo run (observed, not the pilot team's run)
 
-On 6 Dec 2026 one tester, signed in as a test recruiter, ran the whole recruiter flow on Azure dev (build `9c377511`) in one workspace: a synthetic job, 20 synthetic CVs, ranking, evidence request, interview and decision, ending closed with one hire recorded. One person played every role, so this shows the flow can be driven to the end; it does not show a recruiter and a hiring owner doing it. It found five blockers. Their tickets: to be filled (none filed when this was written).
+On 6 Dec 2026 one tester, signed in as a test recruiter, ran the whole recruiter flow on Azure dev (build `9c377511`) in one workspace: a synthetic job, 20 synthetic CVs, ranking, evidence request, interview and decision, ending closed with one hire recorded. One person played every role, so this shows the flow can be driven to the end; it does not show a recruiter and a hiring owner doing it. It found five blockers. Their tickets are in the table below.
 
 | #   | Blocker found                                                                                               | Ticket                                                      | Status                               |
 | --- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
@@ -99,7 +99,7 @@ The 6 Dec solo run recorded one hire. It is not used here: it was one person, wi
 
 **Criterion.** A restore drill of the dev PostgreSQL server, recorded in the runbook.
 
-**Status.** Not met. The procedure is written in [restore drill](restore-drill.md): a point-in-time restore into a new server in `rg-credalent-nonprod`, UAE North, checks of row counts, forced row-level security and the latest audit row, and clean-up. The owner runs it. Backups are in region with retention 7 days (set in `infra/dev.bicepparam`); that a restore works has not been shown.
+**Status.** Not met. The procedure is written in [restore drill](restore-drill.md): a point-in-time restore into a new server in `rg-credalent-nonprod`, UAE North, checks of table sizes, forced row-level security and the latest audit row, and clean-up. The owner runs it. Backups are in region with retention 7 days (set in `infra/dev.bicepparam`); that a restore works has not been shown.
 
 **Basis.** Configuration read from the repository; drill result not yet available.
 
