@@ -72,16 +72,17 @@ The 6 Dec solo run recorded one hire. It is not used here: it was one person, wi
 
 **Criterion.** Export the audit trail for the pilot role: every rubric approval, score change, decision and hire names a person, a time and a reason, and no candidate was rejected without a person's decision (AGENTS.md 1.5, 3.6).
 
-**Status.** Not met: the check has not been run on the pilot role's dev data. In CI, `tests/integration/src/audit-trail-pilot.test.ts` drives a role through the real contracts, reads its trail as the job's CSV export does (AIV-P2-133) and asserts that each rubric approval, score change, decision and hire names a person, a time and a reason, and that the only move to "not advanced" traces to a person's decision. Score changes made by the system (the worker and the owner-run rescore jobs) are checked too, and read "System assessment" in the export: each must carry a cause and a reason, and never a person's id (AIV-P2-134). Rubric approvals now require a reason in the jobs module and the database (#1070, migration 0056), but approvals stored before 0056 may have no note: the database never checked them, and the append-only log is not backfilled.
+**Status.** Not met: the check has not been run on the pilot role's dev data. In CI, `tests/integration/src/audit-trail-pilot.test.ts` drives a role through the real contracts, reads its trail as the job's CSV export does (AIV-P2-133) and asserts that each rubric approval, decision and hire names a person, a time and a reason, that each score change is either that or a system assessment (below), and that the only move to "not advanced" traces to a person's decision. Score changes made by the system (the worker and the owner-run rescore jobs) are checked as a separate kind: each reads "System assessment" in the export, with a cause and a reason, and never a person's id (AIV-P2-134); every other action must name a person. Rubric approvals now require a reason in the jobs module and the database (#1070, migration 0056), but approvals stored before 0056 may have no note: the database never checked them, and the append-only log is not backfilled.
 
-**How to check.** As an admin or recruiter, open the pilot role's job and choose "Export audit trail (CSV)" in its header. In the file, count the rows of the actions above whose Actor type is not `user`, and those whose Reason starts with "No reason recorded". Expect zero; an approval older than migration 0056 may legitimately read "No reason recorded (approved before a reason was required)", so count those apart. The file names candidates: keep it out of the repository and of issues, and record counts only.
+**How to check.** As an admin or recruiter, open the pilot role's job and choose "Export audit trail (CSV)" in its header. In the file, for scoring guide approvals, decisions and hires, count the rows whose Actor type is not `user`, and those whose Reason starts with "No reason recorded". Expect zero; an approval older than migration 0056 may legitimately read "No reason recorded (approved before a reason was required)", so count those apart. For "Score changed", every row must read Kind "Person decision" or "System assessment" with a reason; count the system assessments separately, and expect each to name a cause in Change ("New evidence", "Contradiction check", "Scoring guide approved" or a rescore job's own sentence). System rows stored before AIV-P1-172 have no cause and read as the score alone: count them apart. A first assessment stored after a scoring guide approval may read "New evidence" with mapping on. The file names candidates: keep it out of the repository and of issues, and record counts only.
 
-| Figure                                            | Value             | Basis    |
-| ------------------------------------------------- | ----------------- | -------- |
-| Decision, approval, score-change and hire entries | not yet available | observed |
-| Of those, without a named person                  | not yet available | observed |
-| Of those, without a reason                        | not yet available | observed |
-| Candidates rejected without a person's decision   | not yet available | observed |
+| Figure                                                        | Value             | Basis    |
+| ------------------------------------------------------------- | ----------------- | -------- |
+| Decision, approval, score-change and hire entries             | not yet available | observed |
+| Of those, system assessments (score changes)                  | not yet available | observed |
+| Of those, without a named person, system assessments left out | not yet available | observed |
+| Of those, without a reason                                    | not yet available | observed |
+| Candidates rejected without a person's decision               | not yet available | observed |
 
 **Evidence.** to be filled.
 

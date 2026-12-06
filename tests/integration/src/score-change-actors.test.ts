@@ -317,24 +317,55 @@ describe('Scenario Outline: Each writer records the actor it should', () => {
     const arjun = await applicant();
     await deliver(mapped(arjun));
     const before = (await scoreEntries(arjun)).length;
-    await confirmRating(arjun, 'Clearly shown in Round 1 on Retrieval');
+    await confirmRating(arjun, 'Clearly shown in Round 1 on Cost');
     const added = await addedSince(arjun, before);
     expect(added).toHaveLength(1);
     expect(added[0]?.actor).toEqual({ type: 'user', id: AYESHA });
-    expect(added[0]?.note).toBe('Clearly shown in Round 1 on Retrieval');
+    expect(added[0]?.note).toBe('Clearly shown in Round 1 on Cost');
   });
 });
 
 describe('Scenario: A system run never borrows a person', () => {
-  // SAFETY: mutation check: auditWith recorded the user Ayesha for a null userId -> this test and the four worker cases above failed (the actor was a user)
+  // SAFETY: mutation check: auditWith recorded the user Ayesha for a null userId -> this test and the three worker cases and the rescore job above failed (the actor was a user)
   it("Ayesha acted last on the job; the worker's next assessment after new evidence carries no person", async () => {
     const arjun = await applicant();
     await deliver(mapped(arjun));
     await confirmRating(arjun, 'Shown in Round 1');
+    // Ayesha really is the last person to have acted on this candidate's score.
+    expect((await scoreEntries(arjun)).at(-1)?.actor).toEqual({ type: 'user', id: AYESHA });
     const before = (await scoreEntries(arjun)).length;
     await record(arjun, retrieval, 'corroborated', 'strong', 'a second repository, also authored');
     const next = uuidv7();
     await deliver(mapped(arjun, next));
     expectSystem(await addedSince(arjun, before), 'evidence', next);
+  });
+});
+
+describe('Scenario: A new scoring guide version is in the stored entry', () => {
+  // The export reads "Scoring guide approved" from these two ids when mapping is on and the cause stored is `evidence`.
+  it('a worker run on a newly approved version stores both versions, whatever its cause', async () => {
+    const arjun = await applicant();
+    await deliver(mapped(arjun));
+    const saved = await as(ALEX, (ctx) =>
+      jobs.saveRubric(ctx, jobId, {
+        successStatement: 'Ships.',
+        competencies: [competency('Retrieval', 50), competency('Cost', 50)],
+      }),
+    );
+    const sent = await as(ALEX, (ctx) => jobs.submitRubric(ctx, saved.id));
+    await as(ALEX, (ctx) =>
+      jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision }),
+    );
+    const before = (await scoreEntries(arjun)).length;
+    const mappingOfNew = newEnvelope(EvidenceMappedV1, {
+      workspaceId: w1,
+      payload: { candidateId: arjun, jobId, rubricVersionId: sent.id, mappingId: uuidv7() },
+      occurredAt: NOW,
+    });
+    expect(await deliver(mappingOfNew)).toEqual(['complete']);
+    const added = await addedSince(arjun, before);
+    expect(added).toHaveLength(1);
+    expect(added[0]?.after).toMatchObject({ cause: 'evidence', rubricVersionId: sent.id });
+    expect(added[0]?.before).toMatchObject({ rubricVersionId: versionId });
   });
 });

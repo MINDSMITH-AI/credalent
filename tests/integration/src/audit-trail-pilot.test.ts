@@ -80,15 +80,13 @@ const trail = () => trailOf(jobId);
 const ofAction = (rows: JobTrailEntry[], ...actions: string[]) => rows.filter((r) => actions.includes(r.action));
 const named = (r: JobTrailEntry) => r.actor.type === 'user' && !!r.actor.id && !!r.occurredAt;
 const reasoned = (r: JobTrailEntry) => !!r.note?.trim();
-/** AIV-P2-134: a system assessment is no person, and says what caused it and why (its note). */
+/** AIV-P2-134: a system assessment is no person, has a time, and says what caused it. */
 const systemAssessment = (r: JobTrailEntry) =>
-  r.action === 'score.changed' &&
   r.actor.type === 'system' &&
   !('id' in r.actor) &&
-  typeof r.after?.['cause'] === 'string' &&
   !!r.occurredAt &&
-  reasoned(r);
-/** The rule of the pilot gate: a score change is a person with a reason or a system assessment; the rest are people. */
+  ['evidence', 'contradiction', 'rubric'].includes(String(r.after?.['cause']));
+/** The rule of the pilot gate: every entry has a reason, and is a person's; a score change may be a system assessment. */
 const accepted = (r: JobTrailEntry) =>
   reasoned(r) && (named(r) || (r.action === 'score.changed' && systemAssessment(r)));
 

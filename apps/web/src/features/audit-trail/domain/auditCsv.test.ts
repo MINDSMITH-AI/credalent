@@ -205,7 +205,15 @@ describe('auditCsv', () => {
       { cause: 'rubric', causeId: JOB },
       'System assessment',
       'Credalent (system)',
-      'Re-assessed with the capped scoring. Evidence score 41 to 55',
+      'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for. Evidence score 41 to 55',
+    ],
+    [
+      'a system run with no cause (stored before causes)',
+      { type: 'system' },
+      {},
+      'System assessment',
+      'Credalent (system)',
+      'Evidence score 41 to 55',
     ],
     [
       'a person confirming an interview rating',
@@ -218,7 +226,8 @@ describe('auditCsv', () => {
   ])(
     'Scenario: A score change from %s says whether a system or a person made it',
     (_what, actor, extra, kind, by, words) => {
-      const note = 'Re-assessed with the capped scoring';
+      // The real note of the rescore-capped job (reassess.ts): it ends in a full stop.
+      const note = 'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for.';
       expect(
         rows([
           entry({
@@ -232,6 +241,27 @@ describe('auditCsv', () => {
       ).toEqual([by, kind, words]);
     },
   );
+
+  // SAFETY: mutation check: ignored the stored rubric versions -> the approval case failed (read "New evidence")
+  it.each([
+    [
+      'a new rubric version is a scoring guide approval, whatever the stored cause',
+      'v1',
+      'v2',
+      'Scoring guide approved',
+    ],
+    ['the same version stays new evidence', 'v2', 'v2', 'New evidence'],
+  ])('Scenario: With evidence mapping on, %s', (_what, was, now, words) => {
+    const [row] = rows([
+      entry({
+        action: 'score.changed',
+        actor: { type: 'system' },
+        before: { resultId: 'r1', rubricVersionId: was, backedScore: 41 },
+        after: { resultId: 'r2', rubricVersionId: now, backedScore: 55, cause: 'evidence', causeId: 'm1' },
+      }),
+    ]);
+    expect(row?.[7]).toBe(`${words}. Evidence score 41 to 55`);
+  });
 
   it('keeps the row of a candidate not on record and of a value the app has no word for', () => {
     const [gone, old] = rows([

@@ -54,10 +54,20 @@ function change(t: T, jobId: string, { action, actor, note, before, after }: Job
       if (rating !== undefined)
         return t('auditTrail.change.rated', { score, rating: word(t, 'scorecard.ratings', rating) });
       const cause = causeOf(after?.['cause']);
-      if (actor.type !== 'system' || !cause) return score;
-      // An owner-run rescore names the job as its cause and says in its note what it did; a rubric approval names the version.
-      const said = cause === 'rubric' && after?.['causeId'] === jobId && note ? note : t(`auditTrail.cause.${cause}`);
-      return t('auditTrail.change.system', { cause: said, score });
+      if (actor.type !== 'system') return score;
+      // A new rubric version in the stored before and after is a scoring guide approval, however the worker was reached:
+      // with evidence mapping on, an approval arrives as EvidenceMapped and is stored with cause `evidence`.
+      // shortcut: a first assessment has no before, so one stored after an approval reads by its stored cause; add the
+      // approval's id to the cause when the pilot shows the difference matters.
+      const approved = !!before?.['rubricVersionId'] && before['rubricVersionId'] !== after?.['rubricVersionId'];
+      // An owner-run rescore names the job as its cause and says in its note what it did; the note ends in a full stop.
+      const rescore = cause === 'rubric' && after?.['causeId'] === jobId && note;
+      const said = approved
+        ? t('auditTrail.cause.rubric')
+        : rescore
+          ? rescore.replace(/\.$/, '')
+          : cause && t(`auditTrail.cause.${cause}`);
+      return said ? t('auditTrail.change.system', { cause: said, score }) : score;
     }
     case 'decision.recorded':
       return word(t, 'auditTrail.decisions', after?.['decision']);
@@ -84,6 +94,8 @@ export function auditCsv(t: T, { jobId, exportedAt, exportedBy, entries, members
     return people.get(personId ?? '') ?? t('auditTrail.about.unknown', { id: subject.id });
   };
   // Only a score change says whether a person or the system made it; no row ever names a person who did not act.
+  // shortcut: a plain assessment a person runs (`assessCandidate`, only tests and the demo seed call it) reads "Person
+  // decision" too; give it a cause and a word of its own if a screen ever calls it.
   const kind = ({ action, actor }: JobTrailEntry) =>
     action !== 'score.changed' || (actor.type !== 'user' && actor.type !== 'system')
       ? ''
