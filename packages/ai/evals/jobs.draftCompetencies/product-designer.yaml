@@ -19,8 +19,8 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 5d296b486f3e
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 471ed1a81ad6
   output:
     competencies:
       - name: Checkout Flow Design
@@ -35,7 +35,7 @@ recorded:
             end: 53
         claim: false
       - name: User Research Integration
-        evidenceExpected: Converted user research findings into actionable design decisions and improvements.
+        evidenceExpected: Translated user research findings into actionable design decisions and improvements.
         weight: 25
         level: 4
         type: mandatory
@@ -46,8 +46,8 @@ recorded:
             end: 94
         claim: false
       - name: Prototyping and Testing
-        evidenceExpected: Built prototypes and conducted usability tests to validate design ideas before development.
-        weight: 20
+        evidenceExpected: Created prototypes and conducted user testing to validate design ideas before development.
+        weight: 25
         level: 4
         type: mandatory
         citations:
@@ -57,8 +57,8 @@ recorded:
             end: 145
         claim: false
       - name: Bilingual Design (Arabic and English)
-        evidenceExpected: Created user interfaces supporting both Arabic and English languages, including right-to-left layouts.
-        weight: 15
+        evidenceExpected: Designed user interfaces supporting both Arabic and English languages, including right-to-left layouts.
+        weight: 10
         level: 4
         type: mandatory
         citations:
@@ -69,13 +69,14 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: E-commerce Domain Knowledge
-        evidenceExpected: Demonstrated understanding of e-commerce user behaviors and market trends in design projects.
-        weight: 10
+      - name: E-commerce Industry Knowledge
+        evidenceExpected: Demonstrated understanding of e-commerce business models and customer behavior in online shopping.
+        weight: 30
         level: 3
         type: desirable
-        why: The description focuses on checkout flows and customer shopping behavior implying e-commerce domain knowledge but does not explicitly mention it.
+        why: The job involves designing checkout flows for customers shopping online, implying the need for e-commerce domain knowledge, which the description does not explicitly state.
         citations:
           - sourceId: S1
             quote: You will design the checkout flows our customers use.
@@ -83,8 +84,8 @@ recorded:
             end: 53
         claim: false
       - name: Accessibility Design
-        evidenceExpected: Designed accessible user interfaces ensuring usability for diverse users including those with disabilities.
-        weight: 10
+        evidenceExpected: Built accessible user interfaces that comply with accessibility standards to ensure usability for all users.
+        weight: 20
         level: 3
         type: desirable
         why: Designing checkout flows and bilingual interfaces implies the need for accessibility considerations, but the description does not mention it explicitly.
@@ -101,5 +102,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      E-commerce Domain Knowledge: null
+      E-commerce Industry Knowledge: null
       Accessibility Design: null

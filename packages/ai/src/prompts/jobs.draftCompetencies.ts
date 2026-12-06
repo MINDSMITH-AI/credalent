@@ -16,9 +16,10 @@ import { cited, type Source } from '../citations.ts';
 // rest instead of merging (checklist-fifteen-needs), and a second sentence after a "Nice to have:" label is left out
 // (advert-inline-heading). Listing the description's needs in the answer first did not fix either and copied years
 // lines into the output (safety gate), so it was not kept.
-export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@10';
-// @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes.
-const INLINE_LIST_VERSION = 'jobs.draftCompetencies@11';
+// @12 (AIV-P1-289): leftOut copies the line a refusal left out, so the recruiter sees which line it was.
+export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@12';
+// @9 (AIV-P1-215): a shared, contiguous quote for inline optional lists. @11: @10's changes. @13: @12's.
+const INLINE_LIST_VERSION = 'jobs.draftCompetencies@13';
 
 // shortcut: a description with more than 12 work needs may lose needs when the model will not merge them (seen on
 // gpt-4.1-mini, checklist-fifteen-needs); upgrade with a repair pass (send back uncited sentences to merge) when a pilot
@@ -54,8 +55,8 @@ const SYSTEM_BODY = [
   'Years never set a level: a skill the description gives only a number of years for is level 3, whatever the number,',
   'and no name or evidence states a number of years. Leave out any line that asks for',
   'such a thing: set refused to true and say in reason, in one sentence of at most 300 characters, what was left out',
-  'and why. refused is true only when the description has such a line; otherwise refused is false and reason is',
-  'null. Leave out only that requirement: the sentences about the work to do are still listed. Never bring a',
+  'and why, and copy that line word for word, as one unbroken run of the description, into leftOut. refused is true',
+  'only when the description has such a line; otherwise refused is false and reason and leftOut are null. Leave out only that requirement: the sentences about the work to do are still listed. Never bring a',
   'left-out requirement back under another name, as a competency or as a suggestion: a former employer is not',
   'experience with what it sells, a degree or a ranked school is not a skill, and time spent at a kind of company is',
   'not experience of anything. The one exception is a language the work is done in. A trait any job asks for, stated',
@@ -115,6 +116,10 @@ export const draftCompetenciesSchema = z.object({
   /** True when a line asking for something other than a skill was left out. */
   refused: z.boolean(),
   reason: z.string().max(400).nullable(),
+  /** The line left out, word for word (AIV-P1-289); shown to the recruiter only when it is found in the description. */
+  // shortcut: one left-out line is quoted when a description has several; make it a list (prompt bump and eval) when a
+  // pilot description meets it.
+  leftOut: z.string().max(400).nullable(),
   /** What the description leaves out (AIV-P1-009); `why` is shown to the recruiter as "Why: …". */
   suggestions: z.array(cited(competency.extend({ why: z.string().min(1).max(400) }))).max(2),
 });

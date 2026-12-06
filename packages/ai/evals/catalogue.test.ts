@@ -52,7 +52,7 @@ describe('a run with recorded answers', () => {
 
   it('Scenario: A failing run lists the failed case ids', async () => {
     // A draft whose change leaves jobs.draftCompetencies drafting nothing: field match falls below 0.9.
-    const empty = { competencies: [], refused: false, reason: null, suggestions: [] };
+    const empty = { competencies: [], refused: false, reason: null, leftOut: null, suggestions: [] };
     const worse = recordedClient(import.meta.dirname, (c, task) =>
       task === 'jobs.draftCompetencies' ? empty : c.recorded.output,
     );

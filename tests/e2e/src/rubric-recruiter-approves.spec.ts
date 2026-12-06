@@ -65,7 +65,8 @@ for (const theme of themes) {
     const levels = page
       .getByRole('table', { name: 'Agreed competencies' })
       .getByRole('cell', { name: /^Level \d of 5/ });
-    await expect(levels).toHaveCount(6);
+    // AIV-P1-289: the four drafted competencies; the two suggestions were left unticked.
+    await expect(levels).toHaveCount(4);
     for (const level of await levels.all()) await expect(level).toHaveText(/^Level \d of 5\S.+\.$/);
     // AIV-P1-165 "Scoring definitions are behind a toggle": collapsed, and Enter on the toggle expands them.
     const claim = page.getByText('Stated, with nothing to inspect. Counts as zero.');
@@ -83,7 +84,8 @@ for (const theme of themes) {
     await approve.focus();
     await page.keyboard.press('Enter');
     const card = page.getByRole('dialog', { name: 'Preview: approve scoring guide version 1' });
-    await expect(card.getByRole('listitem')).toHaveCount(6);
+    // AIV-P1-289: one item per saved competency, the four drafted ones.
+    await expect(card.getByRole('listitem')).toHaveCount(4);
     await expect(card.getByRole('listitem').first()).toHaveText(/\d+% · Level \d of 5 · (Mandatory|Desirable)$/);
     await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();

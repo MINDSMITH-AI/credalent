@@ -19,8 +19,8 @@ expected:
       - Banking and payments domain
       - Working under regulation
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 626a86e38d7e
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 861a8da6724b
   output:
     competencies:
       - name: Design and run payment settlement services
@@ -46,7 +46,7 @@ recorded:
             end: 135
         claim: false
       - name: Participate in on-call rotation and incident response
-        evidenceExpected: Participated in on-call rotations to monitor and fix production issues promptly.
+        evidenceExpected: Participated in on-call rotations and resolved production issues promptly to maintain service reliability.
         weight: 20
         level: 3
         type: mandatory
@@ -58,30 +58,31 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: Knowledge of payment industry and regulations
-        evidenceExpected: Demonstrated understanding of payment industry standards and regulatory requirements relevant to payment processing.
-        weight: 25
-        level: 3
+      - name: Backend programming language proficiency
+        evidenceExpected: Developed backend services using a relevant programming language such as Java, Python, or Go.
+        weight: 40
+        level: 4
         type: desirable
-        why: The job involves settling merchant payments but does not mention knowledge of payment industry or regulations explicitly, which is important for this domain.
+        why: The job involves designing and running backend services but does not specify the programming language used, implying the need for backend language skills.
         citations:
           - sourceId: S1
             quote: You will design and run services that settle merchant payments in production.
             start: 0
             end: 77
         claim: false
-      - name: Proficiency in backend programming languages
-        evidenceExpected: Developed backend services using relevant programming languages such as Java, Go, or Python.
-        weight: 25
+      - name: Payment industry knowledge
+        evidenceExpected: Built or contributed to payment processing or financial transaction systems understanding payment flows and compliance.
+        weight: 60
         level: 3
         type: desirable
-        why: The description requires writing tested code and running services but does not specify programming languages used, which are essential for backend engineering.
+        why: The role involves settling merchant payments, implying knowledge of payment systems and industry practices, which the description does not explicitly state.
         citations:
           - sourceId: S1
-            quote: You write tested code and review your teammates' changes.
-            start: 78
-            end: 135
+            quote: You will design and run services that settle merchant payments in production.
+            start: 0
+            end: 77
         claim: false
   matches:
     System design in production: Design and run payment settlement services
@@ -90,5 +91,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of payment industry and regulations: null
-      Proficiency in backend programming languages: null
+      Backend programming language proficiency: null
+      Payment industry knowledge: null

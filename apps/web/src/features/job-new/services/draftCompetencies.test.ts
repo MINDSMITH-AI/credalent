@@ -57,6 +57,7 @@ beforeEach(() => {
   detect.mockResolvedValue({ domain: 'none', citations: [], regions: [] });
   draft.mockResolvedValue({
     leftOutNonSkill: false,
+    leftOut: null,
     competencies: [
       {
         name: 'Retrieval and evaluation',
@@ -104,6 +105,7 @@ describe('draftCompetencies (server action)', () => {
         }),
       ],
       leftOutNonSkill: false,
+      leftOutLine: null,
       jobType: 'ai_llm_engineering',
       industry: null,
       regions: [],

@@ -19,13 +19,13 @@ expected:
       - Editing other writers
       - Docs tooling
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: af690064c907
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 7b94ec6d4072
   output:
     competencies:
-      - name: Technical writing for product documentation
-        evidenceExpected: Candidate has written clear, structured task documentation explaining product features or functions.
-        weight: 70
+      - name: Technical Documentation Writing
+        evidenceExpected: A portfolio of clear, well-structured task documentation for software products, such as a merchant dashboard.
+        weight: 60
         level: 4
         type: mandatory
         citations:
@@ -34,8 +34,8 @@ recorded:
             start: 0
             end: 61
         claim: false
-      - name: Product knowledge acquisition and explanation
-        evidenceExpected: Candidate has learned a product in depth and produced explanatory content that clarifies its use.
+      - name: Product Understanding for Documentation
+        evidenceExpected: Demonstrated ability to learn and understand a product sufficiently to explain its features and usage in documentation.
         weight: 20
         level: 3
         type: mandatory
@@ -45,9 +45,9 @@ recorded:
             start: 62
             end: 110
         claim: false
-      - name: Help centre content organization
-        evidenceExpected: Candidate has organized help centre or knowledge base content to ensure answers are easy to find and logically structured.
-        weight: 10
+      - name: Help Centre Content Organization
+        evidenceExpected: Experience organizing help centre or knowledge base content to ensure answers are easy to find and navigate.
+        weight: 20
         level: 3
         type: mandatory
         citations:
@@ -58,25 +58,26 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: Collaboration with support agents
-        evidenceExpected: Candidate has worked closely with support agents to draft or review help centre articles, ensuring accuracy and usability.
-        weight: 15
+      - name: Collaboration with Support Teams
+        evidenceExpected: Examples of working closely with support agents or customer service teams to draft or review help articles.
+        weight: 30
         level: 3
         type: desirable
-        why: The description states support agents also draft articles for the help centre, implying collaboration is needed but does not explicitly require it.
+        why: The description states support agents draft articles for the help centre, implying collaboration with support teams is beneficial but not explicitly required.
         citations:
           - sourceId: S1
             quote: Support agents also draft articles for the help centre.
             start: 169
             end: 224
         claim: false
-      - name: User experience (UX) writing
-        evidenceExpected: Candidate has crafted user-focused content that enhances usability and accessibility of product documentation and help centres.
-        weight: 10
+      - name: User Experience (UX) Writing
+        evidenceExpected: Samples of writing that enhance user experience by making technical content clear and user-friendly.
+        weight: 20
         level: 3
         type: desirable
-        why: Organizing the help centre so answers are easy to find implies a need for user-friendly writing and content design, though not explicitly stated.
+        why: Organizing help content for ease of finding answers implies a need for user-focused writing skills, though not explicitly stated.
         citations:
           - sourceId: S1
             quote: You organise the help centre so answers are easy to find.
@@ -84,11 +85,11 @@ recorded:
             end: 168
         claim: false
   matches:
-    Clear task documentation: Technical writing for product documentation
-    Understanding the product: Product knowledge acquisition and explanation
-    Information structure: Help centre content organization
+    Clear task documentation: Technical Documentation Writing
+    Understanding the product: Product Understanding for Documentation
+    Information structure: Help Centre Content Organization
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Collaboration with support agents: null
-      User experience (UX) writing: null
+      Collaboration with Support Teams: null
+      User Experience (UX) Writing: null

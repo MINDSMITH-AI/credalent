@@ -65,7 +65,8 @@ for (const theme of themes) {
       [
         'LLM systems in production',
         'A shipped assistant or RAG system with real users, and their part in it',
-        '25%',
+        // AIV-P1-289: the drafted ones alone total 100 (25, 20, 15 and 15 of 75), in steps of 5.
+        '35%',
         '4 of 5',
         'Mandatory',
         'ship and run LLM assistants and retrieval systems that real merchants use every day',
@@ -73,7 +74,7 @@ for (const theme of themes) {
       [
         'Retrieval and evaluation',
         'Eval sets and retrieval metrics, and how they changed decisions',
-        '20%',
+        '25%',
         '4 of 5',
         'Mandatory',
         'build the eval sets and retrieval metrics that decide what we ship',
@@ -81,7 +82,7 @@ for (const theme of themes) {
       [
         'Python service engineering',
         'Production Python they wrote: services, tests, deployment',
-        '15%',
+        '20%',
         '3 of 5',
         'Mandatory',
         'write production Python services, with tests, and deploy them yourself',
@@ -89,7 +90,7 @@ for (const theme of themes) {
       [
         'Cost and reliability',
         'Numbers on latency, cost per request and incidents handled',
-        '15%',
+        '20%',
         '2 of 5',
         'Desirable',
         'You keep latency, cost per request and incidents in check',
@@ -211,7 +212,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await draftLong(page, title);
   await expect(
     page.getByText(
-      'Competencies are the skills and knowledge the job needs. The drafted ones are suggestions: keep, edit or remove each. Nothing is saved until you choose Save job and scoring guide.',
+      'Competencies are the skills and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.',
     ),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();
@@ -224,7 +225,8 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
   await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
 
-  // Version 1, a draft, with exactly the rows she kept (nine drafted, two suggested) and weights totalling 100.
+  // Version 1, a draft, with exactly the rows she kept (the drafted ones; the two suggestions were left unticked,
+  // AIV-P1-289) and weights totalling 100.
   await jobs.reload();
   await expect(jobs.getByRole('row').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
     'Draft, needs approval',
@@ -232,7 +234,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await jobs.getByRole('link', { name: title }).click();
   await expect(jobs.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
   const rows = jobs.getByRole('row').filter({ hasText: /\d+%/ });
-  await expect(rows).toHaveCount(11);
+  await expect(rows).toHaveCount(9);
   const weights = (await rows.allInnerTexts()).map((text) => Number(/(\d+)%/.exec(text)?.[1]));
   expect(weights.reduce((sum, weight) => sum + weight, 0)).toBe(100);
   await expect(rows.filter({ hasText: 'Mentoring Junior Testers' })).toHaveCount(1);
