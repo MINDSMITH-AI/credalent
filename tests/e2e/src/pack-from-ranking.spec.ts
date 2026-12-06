@@ -777,10 +777,11 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
   await expect(claimedBar).toHaveText('0 / 4');
   // Keyboard: Tab from the top reaches the first bar, scrolling it into view, and its sentence opens and stays.
   const first = table.getByRole('img').first();
+  // No wait between Tabs: toPass's default waits up to a second each, past the test's 30 s on a slow runner (run 47697417265).
   await expect(async () => {
     await page.keyboard.press('Tab');
     await expect(first).toBeFocused({ timeout: 250 });
-  }).toPass();
+  }).toPass({ intervals: [0] });
   await expect(page.getByRole('tooltip')).toHaveText(
     'Proven 5 of 5. Up to 5 if claims hold. The job needs 4: above the level needed.',
   );
@@ -982,10 +983,11 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     const back = page.getByRole('link', { name: 'Back to the pack' });
+    // No wait between Tabs: toPass's default waits up to a second each, past the test's 30 s on a slow runner (run 47697417265).
     await expect(async () => {
       await page.keyboard.press('Tab');
       await expect(back).toBeFocused({ timeout: 250 });
-    }).toPass();
+    }).toPass({ intervals: [0] });
     expect(await css(back, 'outline-style')).toBe('solid');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL((url) => url.pathname === packPath);
