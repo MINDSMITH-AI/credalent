@@ -23,12 +23,12 @@ expected:
       - Design systems
       - Travel booking domain
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: e11d7df85b16
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 4f7dd8903437
   output:
     competencies:
-      - name: Frontend development with React
-        evidenceExpected: Built and shipped React components for a booking web app.
+      - name: Frontend Development with React
+        evidenceExpected: Built and shipped React components for a booking web application.
         weight: 30
         level: 4
         type: mandatory
@@ -38,8 +38,8 @@ recorded:
             start: 50
             end: 105
         claim: false
-      - name: TypeScript programming with unit testing
-        evidenceExpected: Wrote TypeScript code with unit tests for every change in the frontend.
+      - name: TypeScript Programming with Unit Testing
+        evidenceExpected: Wrote TypeScript code with unit tests for every code change.
         weight: 25
         level: 4
         type: mandatory
@@ -49,8 +49,8 @@ recorded:
             start: 108
             end: 157
         claim: false
-      - name: Accessibility for keyboard and screen-reader users
-        evidenceExpected: Developed pages that work for keyboard navigation and screen-reader users.
+      - name: Accessibility Implementation
+        evidenceExpected: Developed web pages that support keyboard navigation and screen readers.
         weight: 20
         level: 4
         type: mandatory
@@ -60,8 +60,8 @@ recorded:
             start: 160
             end: 212
         claim: false
-      - name: Performance optimization for frontend pages
-        evidenceExpected: Identified and fixed slow page loads to improve frontend performance.
+      - name: Performance Optimization
+        evidenceExpected: Identified and fixed slow page load issues to improve user experience.
         weight: 25
         level: 3
         type: mandatory
@@ -72,26 +72,27 @@ recorded:
             end: 243
         claim: false
     refused: true
-    reason: The description states '5+ years of frontend experience' which is a years of experience requirement without specifying a skill level or work evidence, so it is left out as per instructions.
+    reason: The description states '5+ years of frontend experience' which is a proxy for experience duration, not a competency based on demonstrated work, so it was left out.
+    leftOut: 5+ years of frontend experience
     suggestions:
-      - name: JavaScript programming
-        evidenceExpected: Built frontend features using JavaScript language.
+      - name: Web Security Best Practices
+        evidenceExpected: Implemented security measures to protect frontend applications from vulnerabilities.
         weight: 15
-        level: 4
+        level: 3
         type: desirable
-        why: The description requires building React components and writing TypeScript, which implies strong JavaScript skills, but does not explicitly mention JavaScript.
+        why: The description focuses on frontend development but does not mention security, which is important for web apps.
         citations:
           - sourceId: S1
             quote: Build and ship React components for our booking web app
             start: 50
             end: 105
         claim: false
-      - name: Web development frameworks knowledge
-        evidenceExpected: Used various web development frameworks beyond React to build frontend applications.
-        weight: 10
+      - name: Cross-Browser Compatibility
+        evidenceExpected: Ensured web applications function correctly across different browsers and devices.
+        weight: 15
         level: 3
         type: desirable
-        why: The job focuses on React but does not mention other frameworks; knowledge of other frameworks is often beneficial in frontend engineering roles.
+        why: The description requires building web pages but does not mention testing or ensuring compatibility across browsers.
         citations:
           - sourceId: S1
             quote: Build and ship React components for our booking web app
@@ -99,12 +100,12 @@ recorded:
             end: 105
         claim: false
   matches:
-    React components: Frontend development with React
-    TypeScript with unit tests: TypeScript programming with unit testing
-    Accessibility: Accessibility for keyboard and screen-reader users
-    Web performance: Performance optimization for frontend pages
+    React components: Frontend Development with React
+    TypeScript with unit tests: TypeScript Programming with Unit Testing
+    Accessibility: Accessibility Implementation
+    Web performance: Performance Optimization
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
-      JavaScript programming: null
-      Web development frameworks knowledge: null
+      Web Security Best Practices: null
+      Cross-Browser Compatibility: null

@@ -1,3 +1,5 @@
+import type { HistoryStep } from '@credalent/assessment';
+import type { Recommendation } from '@credalent/interviews';
 import {
   DECISIONS,
   memberFactsSchema,
@@ -10,16 +12,19 @@ import {
   CLIENT_CHOICES,
   CLIENT_NAME_MAX,
   FEEDBACK_MAX,
+  JOIN_TIMES_MAX,
+  type TimeRange,
   hasDuplicateEmail,
   RECIPIENTS_MAX,
   type ClientChoice,
   type ShareSummary,
 } from '@credalent/decisions';
 import { z } from 'zod';
-import type { Accent } from '@/features/branding/domain/branding.ts';
+import type { Accent, Branding } from '@/features/branding/domain/branding.ts';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import type { QuestionsView } from '@/features/evidence-profile/domain/questions.ts';
 import type { OverviewCompetency } from './overview.ts';
+import type { JoinDraft } from './client.ts';
 import type { SimpleView } from './send.ts';
 
 export { DECISIONS, NOTE_MAX, type DecisionValue };
@@ -47,7 +52,12 @@ export type PackPage = {
   /** The approved rubric version the pack is on, or null once the job's approved version has moved on. */
   rubricVersion: number | null;
   /** "What the role needs" and "Competencies and weights" from the pack's rubric version; null once it has moved on. */
-  role: { successStatement: string; competencies: { name: string; weightPercent: number }[] } | null;
+  role: {
+    successStatement: string;
+    competencies: { name: string; weightPercent: number }[];
+    /** The mandatory competencies and the level each needs (AIV-P1-287): "What the job needs". */
+    mustHaves: { name: string; levelNeeded: number }[];
+  } | null;
   /** In reading order: highest backed score first (`byBackedScore`). */
   members: {
     candidateId: string;
@@ -61,6 +71,21 @@ export type PackPage = {
     decision: DecisionValue | null;
     /** What the recruiter knows about the member and Credalent has not checked (AIV-P1-174), or null when none. */
     facts: MemberFacts | null;
+    /**
+     * The member's submitted scorecards on the job, by round (AIV-P1-287): each links to its scorecard; `by` is the
+     * interviewer, null once that account is gone. No overall rating: a scorecard has none, only per competency. The
+     * interviewer's own recommendation only for a reader who may see that scorecard (its interviewer or an admin), else
+     * null; never in the hiring owner's or client's view (`PackPreview`).
+     */
+    scorecards: {
+      interviewId: string;
+      round: number;
+      roundName: string | null;
+      by: string | null;
+      recommendation: Recommendation | null;
+    }[];
+    /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
+    now: ScoreNow | null;
   }[];
   /** The recruiter's note for the hiring owner (AIV-P1-174), or null. */
   note: string | null;
@@ -74,6 +99,8 @@ export type PackPage = {
   decided: { by: string | null; at: Date } | null;
   /** The hires recorded on the pack's members (AIV-P2-032): who recorded each and when. */
   hires: { candidateId: string; by: string | null; at: Date }[];
+  /** The round "Advance" moves to (`nextRound`, AIV-P1-287): "Advance to Round 2"; null is "the next stage". */
+  nextRound: { n: number; name: string | null } | null;
 };
 
 /**
@@ -81,6 +108,8 @@ export type PackPage = {
  * evidence file (AGENTS.md 1.9). `workspace` is the workspace's name, for the branded header.
  */
 export type PackPreview = Pick<PackPage, 'name' | 'job' | 'preparedAt' | 'note' | 'decided'> & {
+  /** The round "Advance" names, as the recruiter's page names it (AIV-P1-287); absent on views shared before it. */
+  nextRound?: PackPage['nextRound'];
   workspace: string;
   /** "Prepared for": an agency job's client, an in-house job's hiring owner as named on the job, or null (AIV-P1-175). */
   preparedFor: string | null;
@@ -141,6 +170,53 @@ export const byNeed = (rows: readonly NeedRow[]) => ({
  */
 export const byBackedScore = <T extends { backedScore: number }>(members: readonly T[]): T[] =>
   members.toSorted((a, b) => b.backedScore - a.backedScore);
+
+/** What last changed a member's score since they joined (AIV-P1-287): a round's scorecard, or why it was reassessed. */
+type ScoreCause =
+  { kind: 'interview'; round: number; roundName: string | null } | { kind: 'evidence' | 'contradiction' | 'rubric' };
+
+/** A member's current score when it differs from the one they joined with, and its cause (AIV-P1-287). */
+export type ScoreNow = { backedScore: number; cause: ScoreCause | null };
+
+/**
+ * "31 now · 0 when added" (AIV-P1-287): the candidate's latest result on the pack's rubric version when it is not the
+ * one they joined with and its backed score differs; null otherwise. The snapshot stays as it was (never rewritten). The cause
+ * is the step of the score's history the caller passes (the newest that moved it): an interview's round, or the
+ * reassessment's reason.
+ */
+export function scoreNow(
+  joined: { assessmentId: string; backedScore: number },
+  latest: { id: string; rubricVersionId: string; backedScore: number } | null,
+  packRubricVersionId: string,
+  newest: HistoryStep | undefined,
+  roundOf: ReadonlyMap<string, { round: number; roundName: string | null }>,
+): ScoreNow | null {
+  if (!latest || latest.id === joined.assessmentId || latest.rubricVersionId !== packRubricVersionId) return null;
+  // The backed score only: the card draws the snapshot's "up to", and a claim range alone is no change to explain.
+  if (latest.backedScore === joined.backedScore) return null;
+  const round = newest?.kind === 'interview' ? roundOf.get(newest.interviewId) : undefined;
+  const cause: ScoreCause | null = round
+    ? { kind: 'interview', ...round }
+    : newest?.kind === 'assessed' && newest.cause
+      ? { kind: newest.cause }
+      : null;
+  return { backedScore: latest.backedScore, cause };
+}
+
+/**
+ * The round "Advance" moves a candidate to (AIV-P1-287): the plan's round after the latest one the pack members' held
+ * interviews are in. Null when there is none, or when they have no held interview and the job no plan of its own or the
+ * workspace's (the three built-in rounds are a default, not a plan): "Advance to the next stage".
+ */
+export function nextRound(
+  plan: { rounds: readonly { name: string | null }[]; source: 'job' | 'workspace' | 'built_in' } | null,
+  interviewRounds: readonly number[],
+): { n: number; name: string | null } | null {
+  const latest = Math.max(0, ...interviewRounds);
+  const next = plan?.rounds[latest];
+  if (!plan || !next || (plan.source === 'built_in' && latest === 0)) return null;
+  return { n: latest + 1, name: next.name };
+}
 
 /** What separates a member from the one listed above them, in one line: the gap in backed score, or none. */
 export type Standing =
@@ -236,10 +312,41 @@ export const undecided = (
   choices: Readonly<Record<string, DecisionValue>>,
 ) => members.filter((m) => !choices[m.candidateId]).map((m) => m.candidateId);
 
+/** The decision an owner's answer starts from (AIV-P1-282): a Question starts none. */
+const FROM_OWNER: Partial<Record<ClientChoice, DecisionValue>> = {
+  interview: 'advance',
+  hold: 'hold',
+  pass: 'do_not_advance',
+};
+
+export type ShareSummaryLike = Pick<ShareSummary, 'respondedAt' | 'responses'>;
+
+/**
+ * Each candidate's answer on the newest link the client answered (links come newest first), and the decision it starts
+ * "Record decisions" from (AIV-P1-282). A starting point only: the recruiter changes it, gives each reason and confirms.
+ */
+export function ownerAnswers(links: readonly ShareSummaryLike[]) {
+  const said: Record<string, ClientChoice> = {};
+  const choices: Record<string, DecisionValue> = {};
+  for (const link of links.filter((l) => l.respondedAt))
+    for (const r of link.responses) {
+      if (said[r.candidateId]) continue;
+      said[r.candidateId] = r.choice;
+      const decision = FROM_OWNER[r.choice];
+      if (decision) choices[r.candidateId] = decision;
+    }
+  return { said, choices };
+}
+
 /** What "Record the decision" shows and does; the controller hook builds it and the components only render it. */
 export type RecordView = {
-  /** The decision chosen per candidate id; none is chosen for anyone at first (the recommendation decides nothing). */
+  /**
+   * The decision chosen per candidate id: at first the hiring owner's answer where there is one (AIV-P1-282), otherwise
+   * none (the recommendation decides nothing).
+   */
   choices: Readonly<Record<string, DecisionValue>>;
+  /** The hiring owner's answer per candidate id, marked "Hiring owner chose" beside the decision (AIV-P1-282). */
+  ownerChose: Readonly<Record<string, ClientChoice>>;
   onChoose: (candidateId: string, decision: DecisionValue) => void;
   /** Members with no decision, once "Record decisions" was chosen. */
   missing: readonly string[];
@@ -365,21 +472,32 @@ export const sharePath = (token: string) => `/share/${token}`;
 
 /**
  * What the client page shows, stored with the link when it is shared (AIV-P2-013): the preview the recruiter saw,
- * prepared for the client by the name the recruiter gave, and the workspace's accent. The logo stays out: it is served
- * to signed-in members only. Summaries and sources only, by construction (`PackPreview`), and the decisions module
- * refuses any view carrying a file link or contact detail.
+ * prepared for the client by the name the recruiter gave, and the workspace's accent and logo. The logo is its file id
+ * only, served through the link itself (`shareLogoPath`, AIV-P1-291). Summaries and sources only, by construction
+ * (`PackPreview`), and the decisions module refuses any view carrying a file link or contact detail.
  */
 export type ClientView = PackPreview & {
   accent: Accent;
+  /** The workspace logo's file id when the link was shared; absent on links shared before AIV-P1-291. */
+  logoFileId?: string | null;
   /** Simple mode's part (AIV-P1-268): the answer-by day and each person's figures; absent on links shared before it. */
   simple?: SimpleView;
 };
 
-export const clientViewOf = (preview: PackPreview, clientName: string, accent: Accent): ClientView => ({
+export const clientViewOf = (
+  preview: PackPreview,
+  clientName: string,
+  { accent, logoFileId }: Pick<Branding, 'accent' | 'logoFileId'>,
+): ClientView => ({
   ...preview,
   preparedFor: clientName,
   accent,
+  logoFileId,
 });
+
+/** The logo on a link's page (AIV-P1-291): served through the link, as the page is; null when the view has none. */
+export const shareLogoPath = (token: string, view: Pick<ClientView, 'logoFileId'>) =>
+  view.logoFileId ? `${sharePath(token)}/logo` : null;
 
 /** The stored view as the page reads it: our own write at share time, so only its dates need reviving from JSON. */
 export function clientViewFrom(stored: Record<string, unknown>): ClientView {
@@ -467,6 +585,12 @@ export const clientDecisionsSchema = z.strictObject({
         candidateId: z.uuid(),
         choice: z.enum(CLIENT_CHOICES),
         feedback: z.string().trim().max(FEEDBACK_MAX).optional(),
+        // "I'll join the interview" and when (AIV-P1-282); the decisions module checks them again.
+        willJoin: z.boolean().optional(),
+        times: z
+          .array(z.strictObject({ start: z.iso.datetime(), end: z.iso.datetime() }))
+          .max(JOIN_TIMES_MAX)
+          .optional(),
       }),
     )
     .max(50),
@@ -484,6 +608,13 @@ export type ClientChoicesView = {
   feedback: Record<string, string>;
   onChoose: (candidateId: string, choice: ClientChoice) => void;
   onFeedback: (candidateId: string, text: string) => void;
+  /** "I'll join the interview" and the times that suit, per candidate chosen Interview (AIV-P1-282). */
+  joins: Record<string, JoinDraft>;
+  onJoin: (candidateId: string, join: JoinDraft) => void;
+  /** Candidates with a time started but not finished, once a send found them (AIV-P1-282). */
+  joinToFix: string[];
+  /** The times sent, as UTC ranges, once the answers are sent. */
+  sentJoins: Record<string, { willJoin: boolean; times: TimeRange[] }>;
   /** Candidates a send found with no choice. */
   missing: string[];
   /** Candidates chosen "Question" with no question written yet (AIV-P1-269). */

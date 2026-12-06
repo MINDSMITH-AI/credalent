@@ -224,6 +224,17 @@ export interface JobsContract {
     options?: { reason?: string; alongside?: (changed: Job) => Promise<void> },
   ): Promise<void>;
   /**
+   * The new member accepting a one-job hiring-owner invitation (AIV-P1-297), in the acceptance's transaction: makes them
+   * the job's hiring owner when it has none (true), otherwise changes nothing (false). `job.accept_owner` (a hiring owner
+   * granted the job; anyone else `ForbiddenError`). Audited `job.hiring_owner_changed` with the inviter as actor and the
+   * invitation id. Only the accept flow calls it.
+   */
+  assignInvitedOwner(
+    ctx: WorkspaceContext,
+    jobId: string,
+    from: { invitationId: string; invitedBy: string },
+  ): Promise<boolean>;
+  /**
    * Admins and recruiters (AIV-P1-067): moves the job to `stage`; the same stage does nothing. Any stage past "defining
    * rubric" needs an approved rubric (`JobError('stage_needs_rubric')`). Audited as `job.stage_changed`.
    */

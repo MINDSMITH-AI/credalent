@@ -221,9 +221,12 @@ test('Scenario: Filter by missing evidence', async ({ page }) => {
   await page
     .getByRole('combobox', { name: 'Missing evidence' })
     .selectOption({ label: 'Missing evidence: Retrieval and evaluation' });
+  // AIV-P1-278: missing evidence on a competency is proven below its need, so Daniel and Maria are listed too.
   await expect(bodyRows(table)).toHaveText([
     /^Select Arjun Menon2Arjun Menon/,
     /^Select Huda Al Mansoori4Huda Al Mansoori/,
+    /^Select Daniel Novak5Daniel Novak/,
+    /^Select Maria Santos8Maria Santos/,
   ]);
 });
 

@@ -2,6 +2,7 @@ import type { JobRanking } from '@credalent/assessment';
 import { ageInDays, oldestFirst } from '@credalent/insights';
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
+import type { MyWorkspace } from '@credalent/workspaces';
 import { SUGGESTIONS, suggestion, type Suggestion } from '@/features/ranking/domain/simple.ts';
 
 // My desk in Simple mode (AIV-P1-266, board S.1; before it AIV-P2-016 to AIV-P2-018). The age and order rules are the
@@ -117,6 +118,22 @@ export type JobCard = {
   next: NextStep;
 };
 
+/** The demo workspace an empty workspace's My desk points to (AIV-P1-295). */
+export type DemoWorkspace = { workspaceId: string; name: string };
+
+/**
+ * The oldest of the member's own active workspaces flagged synthetic (the seeded demo, never a sign-up), when the open
+ * one is not; null otherwise (a suspended or waiting demo would land on its banner, not a filled job). `mine` is the
+ * session user's active memberships, oldest first (`listMyWorkspaces`): never a workspace they cannot reach.
+ */
+export function demoWorkspace(
+  openSynthetic: boolean,
+  mine: readonly Pick<MyWorkspace, 'id' | 'name' | 'synthetic' | 'status'>[],
+): DemoWorkspace | null {
+  const demo = openSynthetic ? undefined : mine.find((w) => w.synthetic && w.status === 'active');
+  return demo ? { workspaceId: demo.id, name: demo.name } : null;
+}
+
 /** What My desk shows. */
 export type Desk = {
   today: Date;
@@ -132,11 +149,27 @@ export type Desk = {
   jobs: JobCard[] | null;
   /** Admins and recruiters add jobs and CVs (`job.create`); the server refuses the rest. */
   canAddJob: boolean;
+  /** Only with "Your jobs" empty (AIV-P1-295). */
+  demo: DemoWorkspace | null;
 };
 
 /** How many things need the member today: one per action card. */
 export const needsYou = (desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'>) =>
   desk.you.length + desk.answered.length + desk.clientsReceived.length;
+
+/**
+ * The action cards `needsYou` counts that one job holds up, for the Jobs list's "Needs your action" (AIV-P1-283): by
+ * the job's id where the card carries it, else by its title. The Inbox's triage card names no job.
+ * shortcut: scorecard, undelivered, answered and client cards name their job by title only, so two open jobs with one
+ * title share those; carry the job id on every card when a workspace reuses titles.
+ */
+export const needsYouFor = (
+  desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'>,
+  job: { id: string; title: string },
+) =>
+  [...desk.you, ...desk.answered, ...desk.clientsReceived].filter((card) =>
+    'jobId' in card ? card.jobId === job.id : card.job === job.title,
+  ).length;
 
 export type DayPart = 'morning' | 'afternoon' | 'evening';
 

@@ -60,6 +60,11 @@ export type MapSource = {
   authorship: AuthorshipClass | null;
   /** Whether the repository read matched commits by a GitHub login the candidate supplied; false for other kinds. */
   hasLogin: boolean;
+  /**
+   * A note the candidate wrote on the upload page (AIV-P1-286): their own words with nothing to inspect, so every link
+   * from it is a claim whatever the model labels it, and never an origin that corroborates (AGENTS.md 1.6).
+   */
+  claimOnly: boolean;
   /** Spans of the text the model saw that are declaration-level skill signals only (a manifest, a README, tests/). */
   declarationSpans: { start: number; end: number }[];
   /** Spans of a repository's text that are a document the candidate wrote (a test plan, AIV-P1-186): Medium at most. */
@@ -91,6 +96,44 @@ export type ModelLink = {
   limit: string;
   citations: { sourceId: string; quote: string; start: number; end: number }[];
 };
+
+/** One citation of a model link, its span indexing the text the model saw for its source (AIV-P1-260). */
+export type SourceLink = Omit<ModelLink, 'citations'> & { start: number; end: number };
+
+/**
+ * One source a mapping run sent to the model (AIV-P1-260): a hash of exactly what the model saw for it and what it was
+ * mapped against, and the links the model gave for it. The quote is not stored again: it is cut from the same text.
+ */
+export type RunSource = { sourceId: string; fingerprint: string; links: SourceLink[] };
+
+/**
+ * A source's fingerprint: its text as `sourceText` built it (label, excerpts, grade lines, citation lines, test files),
+ * the rubric version and the mapping prompt version. Any change to one maps the source again.
+ */
+export const sourceFingerprint = (
+  hash: (input: string) => string,
+  text: string,
+  rubricVersionId: string,
+  promptVersion: string,
+) => hash(JSON.stringify([rubricVersionId, promptVersion, text]));
+
+/** The model's links one per citation, by the source each cites, in the answer's order. */
+export function linksBySource(links: readonly ModelLink[]): Map<string, SourceLink[]> {
+  const by = new Map<string, SourceLink[]>();
+  for (const { citations, ...link } of links)
+    for (const { sourceId, start, end } of citations)
+      by.set(sourceId, [...(by.get(sourceId) ?? []), { ...link, start, end }]);
+  return by;
+}
+
+/** A run's stored links as the guards take them, source by source, each quote cut again from its source's text. */
+export const modelLinksOf = (sources: readonly RunSource[], textOf: (sourceId: string) => string): ModelLink[] =>
+  sources.flatMap(({ sourceId, links }) =>
+    links.map(({ start, end, ...link }) => ({
+      ...link,
+      citations: [{ sourceId, quote: textOf(sourceId).slice(start, end), start, end }],
+    })),
+  );
 
 export type MappedLink = {
   competencyId: string;
@@ -213,6 +256,7 @@ export function guardLinks(input: {
       // if pilot data shows the model labels a candidate's comment as submitted.
       const claim =
         cv ||
+        source.claimOnly ||
         (source.kind === 'repository'
           ? overlaps(source.declarationSpans, citation.start, citation.end) ||
             (link.label === 'claim' && overlaps(source.fileSpans, citation.start, citation.end))
@@ -394,6 +438,8 @@ export function rankChanges(input: {
   gaps: readonly Pick<EvidenceGap, 'competencyId'>[];
   links: readonly (Pick<MappedLink, 'competencyId' | 'ceiling'> & Partial<Pick<MappedLink, 'limit'>>)[];
   suggested: readonly { competencyId: string; text: string }[];
+  /** Checks of the run whose links were reused (AIV-P1-260): a target's text when the model named none; never counted. */
+  earlier?: readonly { competencyId: string; text: string | null }[];
 }): { changes: { competencyId: string; closes: ChangeTarget; text: string | null }[]; uncited: number } {
   const order = (id: string) => input.competencies.findIndex((c) => c.id === id);
   const weight = (id: string) => input.competencies[order(id)]?.weight ?? 0;
@@ -426,6 +472,9 @@ export function rankChanges(input: {
   for (const s of input.suggested)
     if (!targets.some((t) => t.competencyId === s.competencyId)) uncited++;
     else if (!texts.has(s.competencyId)) texts.set(s.competencyId, s.text);
+  // The second-source wording is this function's own, decided again below from the links.
+  for (const s of input.earlier ?? [])
+    if (s.text && s.text !== SECOND_SOURCE_CHANGE && !texts.has(s.competencyId)) texts.set(s.competencyId, s.text);
   const changes = targets
     .toSorted((a, b) => b.score - a.score || order(a.competencyId) - order(b.competencyId))
     .slice(0, MAX_CHANGES)

@@ -5,6 +5,7 @@ import {
   isRegionalHint,
   nameKey,
   packForJobType,
+  rebalanceWeights,
   type CatalogueCompetency,
   type CatalogueHint,
   type CatalogueContent,
@@ -47,12 +48,13 @@ export type DraftResult =
   | { status: 'empty' }
   /**
    * The drafted competencies, then the suggestions. `leftOutNonSkill`: a line asking for something that is not a skill
-   * (a nationality, an age) was left out.
+   * (a nationality, an age) was left out; `leftOutLine` is that line as the description writes it, or null (AIV-P1-289).
    */
   | {
       status: 'drafted';
       competencies: DraftCompetency[];
       leftOutNonSkill: boolean;
+      leftOutLine: string | null;
       /** The job type drafted for, which picks each pack's suggestions. */
       jobType: string;
       /** The hiring company's industry and the description sentence it rests on; null when none is clear. */
@@ -243,9 +245,42 @@ export const blankCompetency = (): DraftCompetency => ({
   pack: null,
 });
 
-/** What the weights of the competencies still in the rubric add up to; anything but 100 rebalances on save. */
+/** What the weights of the competencies still in the rubric add up to. */
 export const weightsTotal = (rows: readonly DraftRow[]) =>
   rows.reduce((sum, row) => (row.removed ? sum : sum + row.weightPercent), 0);
+
+/**
+ * A suggestion: from Credalent, a domain pack or a regional hint. It starts out of the rubric, unticked, for the
+ * recruiter to add (AIV-P1-289); while out, it is listed in full rather than as removed.
+ */
+export const isSuggestion = (row: Pick<DraftCompetency, 'origin'>) =>
+  row.origin === 'suggested_by_aivera' || row.origin === 'domain_pack';
+
+const validWeight = (weight: number) => Number.isInteger(weight) && weight >= 1 && weight <= 100;
+
+/**
+ * The rows with the kept ones' weights totalling 100 at once (AIV-P1-289): on a tick, a removal or a new row they
+ * rebalance in proportion. The weights the recruiter typed (`typed`, latest last) hold their current value and the
+ * other rows share the rest; when those rows cannot each get 1%, the oldest typed weight is let go, one at a time, and
+ * with none held all are scaled. A weight that is not a whole percent from 1 to 100 changes nothing until it is
+ * fixed (rowErrors names it).
+ */
+export function balanced<T extends DraftRow>(rows: readonly T[], typed: readonly string[] = []): T[] {
+  const kept = rows.filter((row) => !row.removed);
+  if (kept.length === 0 || !kept.every((row) => validWeight(row.weightPercent))) return [...rows];
+  const fits = (ids: readonly string[]) => {
+    const free = kept.filter((row) => !ids.includes(row.id));
+    const room = 100 - kept.reduce((sum, row) => (ids.includes(row.id) ? sum + row.weightPercent : sum), 0);
+    return free.length > 0 && room >= free.length ? { free, room } : null;
+  };
+  const ids = typed.filter((id) => kept.some((row) => row.id === id));
+  let hold: ReturnType<typeof fits> = null;
+  for (let i = 0; i < ids.length && !hold; i++) hold = fits(ids.slice(i));
+  // The save's rule (rebalanceWeights), to the room the typed weights leave.
+  const scaled = hold ? rebalanceWeights(hold.free, hold.room) : rebalanceWeights(kept);
+  const byId = new Map(scaled.map((row) => [row.id, row]));
+  return rows.map((row) => byId.get(row.id) ?? row);
+}
 
 /** At most this many competencies in a rubric: 12 drafted, 2 suggested, a pack's core and regional hints, and room. */
 export const RUBRIC_MAX = 30;
@@ -300,7 +335,7 @@ export function rowErrors(rows: readonly DraftRow[]): RowErrors {
   const errors: RowErrors = {};
   for (const row of rows) {
     if (row.removed) continue;
-    const weight = Number.isInteger(row.weightPercent) && row.weightPercent >= 1 && row.weightPercent <= 100;
+    const weight = validWeight(row.weightPercent);
     if (!row.name.trim() || !weight)
       errors[row.id] = { ...(!row.name.trim() && { name: true }), ...(!weight && { weight: true }) };
   }

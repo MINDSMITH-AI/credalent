@@ -24,7 +24,7 @@ import { bulkActionsFor } from '../domain/selection.ts';
  * The applicants' duplicates (AIV-P1-018), for admins and recruiters only: the merged count, the newest undoable merge
  * (admins), and the possible duplicate with the preview of what a merge combines. Keyed by person id.
  */
-async function duplicatesOf(ctx: WorkspaceContext, personIds: string[]) {
+async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
   const found = new Map<string, RowDuplicates>();
   if (ctx.role !== 'admin' && ctx.role !== 'recruiter') return found;
   const candidates = getCandidates();
@@ -54,17 +54,22 @@ async function duplicatesOf(ctx: WorkspaceContext, personIds: string[]) {
     const undoable = ctx.role === 'admin' ? report.merged.findLast((m) => m.undoable) : undefined;
     if (!possible && report.merged.length === 0) continue;
     const preview = possible && (await candidates.previewMerge(ctx, possible.personId, report.personId));
+    const survivor = preview && (await side(preview.survivor));
     found.set(report.personId, {
       personId: report.personId,
       mergedCount: report.merged.length,
       undo: undoable ? { mergeId: undoable.mergeId, name: undoable.displayName } : null,
       possible:
-        possible && preview
+        possible && preview && survivor
           ? {
               personId: possible.personId,
               name: possible.displayName,
               reason: possible.reason,
-              survivor: await side(preview.survivor),
+              // Where the earlier record is (AIV-P1-284): its first other job this member can see, never this one.
+              from:
+                survivor.applications.find((a, i) => a.job && preview.survivor.applications[i]?.jobId !== jobId)?.job ??
+                null,
+              survivor,
               merged: await side(preview.merged, preview.survivor),
             }
           : null,
@@ -127,13 +132,14 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
     const result = await inActiveWorkspace(async (ctx) => {
       const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
       const ranking = await getAssessment().listRanking(ctx, jobId);
-      const duplicates = await duplicatesOf(ctx, [...new Set(applicants.map((a) => a.personId))]);
+      const duplicates = await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))]);
       const interviews = await interviewsOf(ctx);
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3).
       const bulkActions = bulkActionsFor(ctx.role, enabledFlags());
       const cvs = await cvsOf(ctx, { jobId, rubricApproved: ranking.status !== 'awaiting_rubric' }, applicants);
       // "Re-assess" on a scored row, as evidence's `reassess` authorises (AGENTS.md 1.3).
-      // The title an evidence request's message names, for members who may request evidence (AIV-P1-036).
+      // The title an evidence request's message names (AIV-P1-036) and a new pack's default name (AIV-P1-290), for
+      // members who may request evidence (the same roles who add to a pack).
       const jobTitle = bulkActions.includes('requestEvidence')
         ? (await getJobs().getJob(ctx, jobId))?.title
         : undefined;
@@ -161,12 +167,15 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             .filter((p) => p.status === 'ready')
             .map(({ id, name, candidateIds }) => ({ id, name, candidateIds }))
         : [];
-      return { ...base, ranking, names, packs };
+      // The same version guard as the names: a newer guide's competencies are never listed against this ranking.
+      const competencies = rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => c.name) : undefined;
+      return { ...base, ranking, names, packs, competencies };
     });
     if (!result) return null;
     const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle } =
       result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
+    const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
     const inPack = new Set(packs.flatMap((p) => p.candidateIds));
     const ranked = ranking.status === 'ranked' ? ranking.rows : [];
     log.info(
@@ -193,6 +202,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       bulkActions,
       ...(bulkActions.includes('addToPack') && { packs }),
       ...(jobTitle !== undefined && { jobTitle }),
+      ...(competencies && { competencies }),
     };
   } catch (error) {
     if (error instanceof IntakeError || error instanceof ForbiddenError) return 'notFound';

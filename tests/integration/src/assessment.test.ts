@@ -361,15 +361,17 @@ describe('Claims-only candidates rank in tied bands (AIV-P1-244)', () => {
       ] as const;
       for (const [candidateId, make, levels] of people) {
         const input = make(RETRIEVAL, 5);
-        const competencies = levels.map(([i, level]) => ({
-          jobId: job.id,
-          competencyId: rubric.competencies[i]?.id ?? '',
-          level,
-        }));
+        // One line per competency: one CV line cited for several would widen "up to" once (AIV-P1-285).
         await evidence.recordEvidence(ctx, {
           ...input,
           candidateId,
-          items: input.items.map((item) => ({ ...item, competencies })),
+          items: levels.flatMap(([i, level], n) =>
+            input.items.map((item) => ({
+              ...item,
+              excerpt: `${item.excerpt} (${n + 1})`,
+              competencies: [{ jobId: job.id, competencyId: rubric.competencies[i]?.id ?? '', level }],
+            })),
+          ),
         });
         await assessment.assessCandidate(ctx, {
           candidateId,

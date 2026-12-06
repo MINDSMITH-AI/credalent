@@ -140,7 +140,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(fake.send).toHaveBeenCalledExactlyOnceWith({
       token: TOKEN,
       responses: [
-        { candidateId: id(1), choice: 'interview' },
+        { candidateId: id(1), choice: 'interview', willJoin: false, times: [] },
         { candidateId: id(2), choice: 'hold' },
         { candidateId: id(3), choice: 'question', feedback: 'Has she led a payments test plan?' },
       ],
@@ -191,6 +191,21 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(answer('Daniel Novak', 'Not now')).toHaveProperty('checked', true);
     expect(answer('Daniel Novak', 'Not now').matches(':disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: /Send my answers/ })).toBeNull();
+  });
+
+  // AIV-P1-291 Scenario: The share page shows the logo; with none stored, the letter placeholder.
+  it.each([false, true])('the header shows the logo stored with the link, served through it (decided: %s)', (done) => {
+    show({ ...view(), logoFileId: '0190d4a2-0000-7000-8000-000000001291' }, undefined, done);
+    const logo = screen.getAllByRole('img', { name: 'Gulf Talent Partners logo' })[0];
+    expect(logo?.tagName).toBe('IMG');
+    expect(logo?.getAttribute('src')).toBe(`/share/${TOKEN}/logo`);
+  });
+
+  it('with no logo stored with the link, the header shows the initials', () => {
+    show();
+    const tile = screen.getAllByRole('img', { name: 'Gulf Talent Partners logo' })[0];
+    expect(tile?.tagName).toBe('SPAN');
+    expect(tile?.textContent).toBe('GT');
   });
 
   // SAFETY: mutation check: dropped `renderChoice={() => null}` from ClientPack's decided branch -> this test failed (the

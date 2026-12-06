@@ -1,4 +1,4 @@
-import { MEETING_URL_MAX } from '@credalent/interviews';
+import { MEETING_URL_MAX, PANEL_MAX } from '@credalent/interviews';
 import { z } from 'zod';
 import type { InterviewRow } from './interviews.ts';
 import type { InvitationDraft, InvitationError } from './invitation.ts';
@@ -14,6 +14,8 @@ export const scheduleSchema = z.strictObject({
   interviewId: z.uuid(),
   scheduledAt: z.iso.datetime(),
   interviewerUserId: z.uuid(),
+  /** The round's other interviewers, each with an interview of their own at the same time (AIV-P1-281). */
+  panel: z.array(z.uuid()).max(PANEL_MAX).optional(),
   keepClash: z.boolean(),
   /** The call's link (AIV-P1-197); the interviews module's meetingUrlSchema decides. One past the bound so it refuses. */
   meetingUrl: z
@@ -25,7 +27,7 @@ export const scheduleSchema = z.strictObject({
 export type ScheduleInput = z.infer<typeof scheduleSchema>;
 
 export type ScheduleError =
-  'pastTime' | 'noInterviewer' | 'notOnJob' | 'hasDraft' | 'changed' | 'failed' | 'linkRefused';
+  'pastTime' | 'noInterviewer' | 'notOnJob' | 'hasDraft' | 'changed' | 'failed' | 'linkRefused' | 'onPanel';
 export type ScheduleResult =
   | { ok: true }
   | { ok: false; error: ScheduleError }
@@ -57,6 +59,21 @@ export function zonedToUtc(date: string, time: string, timeZone: string): Date |
   return new Date(wall.getTime() - offset(first));
 }
 
+/** The wall-clock date (YYYY-MM-DD) and time (HH:MM) of a UTC instant in `timeZone`, as the dialog's fields take them. */
+export function zonedParts(iso: string, timeZone: string): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(iso));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` };
+}
+
 /** What the dialog says before posting: an interviewer and a future time are required ("Validation" scenario). */
 export function scheduleProblem(at: Date | null, interviewerUserId: string, now: Date): ScheduleError | null {
   if (!interviewerUserId) return 'noInterviewer';
@@ -77,6 +94,9 @@ export type ScheduleView = {
   timeZone: string;
   interviewerUserId: string;
   onInterviewerChange: (userId: string) => void;
+  /** The round's other interviewers (AIV-P1-281): ticked people besides `interviewerUserId`. */
+  panel: string[];
+  onPanelToggle: (userId: string) => void;
   /** The optional meeting link (AIV-P1-197). */
   meetingUrl: string;
   onMeetingUrlChange: (url: string) => void;

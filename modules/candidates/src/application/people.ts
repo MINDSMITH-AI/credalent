@@ -11,6 +11,7 @@ import {
   type IdentifierType,
   type Person,
 } from '../domain/person.ts';
+import type { MergeStore } from './merge.ts';
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type CandidateStore = {
@@ -50,7 +51,7 @@ export type CandidateStore = {
 };
 
 export type Ports = {
-  storeFor(tx: Tx): CandidateStore;
+  storeFor(tx: Tx): CandidateStore & Pick<MergeStore, 'activeMergesInto'>;
   /** Writes `PersonCreated.v1` to the outbox in `tx`, so it commits only with the person (AIV-P0-014). */
   publishPersonCreated(tx: Tx, person: Person): Promise<void>;
   /** The workspaces contract's `authorize`: role, and for job-scoped roles a job grant (ADR-005 point 6). */
@@ -200,6 +201,23 @@ export function peopleUseCases({
     async getPerson(ctx: WorkspaceContext, personId: string): Promise<Person | null> {
       await authorize(ctx, 'candidate.view');
       return storeFor(ctx.tx).getPerson(ctx.workspaceId, personId);
+    },
+
+    /**
+     * The person's own emails, then those of each record merged into them while the merge stands, oldest merge first
+     * and through chains, without repeats (AIV-P1-296). Derived at read time, so an undo needs nothing.
+     */
+    async contactEmails(ctx: WorkspaceContext, personId: string): Promise<string[]> {
+      await authorize(ctx, 'candidate.view');
+      const store = storeFor(ctx.tx);
+      const emails: string[] = [];
+      // Merges never form a cycle: neither side of a merge may already be merged (merge.ts).
+      const visit = async (id: string): Promise<void> => {
+        emails.push(...((await store.getPerson(ctx.workspaceId, id))?.emails ?? []));
+        for (const { mergedId } of await store.activeMergesInto(ctx.workspaceId, [id])) await visit(mergedId);
+      };
+      await visit(personId);
+      return [...new Set(emails)];
     },
 
     /** The demo seed's reset (AIV-P0-031): admins; refuses a workspace holding anyone not synthetic. */

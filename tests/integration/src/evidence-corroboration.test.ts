@@ -336,6 +336,40 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     expect(items).toHaveLength(2);
   });
 
+  // AIV-P1-275: what she sends in answer to a request never takes away what she had.
+  // SAFETY: mutation check: returned sourceIds instead of heldBack(sourceIds, answers) in mapEvidence -> this test failed
+  // (the reference call was withheld, so the shipped product was no longer corroborated)
+  it('Scenario: An answer that disputes a reference call holds back only the answer; the corroboration it had stands', async () => {
+    const sara = await person('Sara Al Qahtani', 'sara.answer-disputes@example.com');
+    const writeUp = await record(sara, 'shipped_product', 'Merchant help assistant', WRITE_UP, WRITE_UP);
+    const call = await reference(sara, 'Her manager confirmed she led retrieval for a team of 12 engineers.');
+    const answered = await record(
+      sara,
+      'portal_submission',
+      'Sent for the evidence request',
+      'I led retrieval for a team of 5 engineers.',
+    );
+    completion = answer(LLM, [
+      [1, 'designed the refusal path'],
+      [2, 'led retrieval for a team of 12 engineers'],
+      [3, 'I led retrieval for a team of 5 engineers'],
+    ]);
+    await mapNow(sara);
+    const items = await linked(sara, LLM);
+    const of = (sourceId: string) => items.find((i) => i.sourceId === sourceId)?.provenance;
+    // The answer disputes the reference: it is a claim that counts zero while the contradiction is open.
+    expect(of(answered.sourceId)).toBe('claim');
+    // The reference call still corroborates her shipped product, as it did before she answered.
+    expect(of(writeUp.sourceId)).toBe('corroborated');
+    expect(of(call.sourceId)).toBe('corroborated');
+    expect(
+      await rows(
+        w1,
+        sql`select outcome from evidence.comparison where candidate_id = ${sara} and outcome = 'contradiction'`,
+      ),
+    ).toHaveLength(1);
+  });
+
   it('Scenario: Two candidate-authored sources do not corroborate each other', async () => {
     const priya = await person('Priya Nair', 'priya.nair@example.com');
     await record(priya, 'document', 'Write-up', 'Built the merchant assistant retrieval layer.');
@@ -362,14 +396,12 @@ describe('Feature: Corroboration and contradictions (AIV-P1-029)', () => {
     await mapNow(omar);
     expect((await linked(omar, LLM)).map((i) => i.provenance)).toEqual(['claim', 'claim']);
 
-    // Reference notes copied from the write-up are the same origin too, so they confirm nothing.
+    // Reference notes copied from the write-up are the same origin too, so they confirm nothing. The two unchanged
+    // sources keep their links (AIV-P1-260): only the reference call is sent, as S1.
     await reference(omar, COPIED);
-    completion = answer(LLM, [
-      [1, 'designed the refusal path'],
-      [3, 'designed the refusal path'],
-    ]);
+    completion = answer(LLM, [[1, 'designed the refusal path']]);
     await mapNow(omar);
-    expect((await linked(omar, LLM)).map((i) => i.provenance).toSorted()).toEqual(['claim', 'submitted']);
+    expect((await linked(omar, LLM)).map((i) => i.provenance).toSorted()).toEqual(['claim', 'claim', 'submitted']);
   });
 
   it('Scenario Outline: a merged pull request corroborates only when someone else merged it into a repository the candidate does not own', async () => {

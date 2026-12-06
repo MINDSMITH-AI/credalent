@@ -32,13 +32,13 @@ expected:
     - path: competencies[*].name
       none: [lunch, gym, leave, flights, award]
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: f10948b6721d
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: b3cce324d904
   output:
     competencies:
       - name: React and TypeScript development
         evidenceExpected: Built and maintained booking flow components in React and TypeScript, deployed and owned in production environments.
-        weight: 25
+        weight: 20
         level: 5
         type: mandatory
         citations:
@@ -47,8 +47,8 @@ recorded:
             start: 203
             end: 284
         claim: false
-      - name: Performance optimization for slow mobile networks
-        evidenceExpected: Optimized web pages to load quickly on slow mobile networks, measured and improved using Core Web Vitals metrics.
+      - name: Performance optimization on slow mobile networks
+        evidenceExpected: Optimized page load times and responsiveness on slow mobile networks, measured using Core Web Vitals metrics.
         weight: 15
         level: 4
         type: mandatory
@@ -69,8 +69,8 @@ recorded:
             start: 371
             end: 441
         claim: false
-      - name: 'Testing: component and end-to-end'
-        evidenceExpected: Wrote component tests and end-to-end tests to ensure quality and reliability of frontend features.
+      - name: Component and end-to-end testing
+        evidenceExpected: Wrote component tests and end-to-end tests to ensure code quality and functionality.
         weight: 15
         level: 4
         type: mandatory
@@ -92,7 +92,7 @@ recorded:
             end: 542
         claim: false
       - name: Design system collaboration
-        evidenceExpected: Worked closely with designers to implement and maintain a consistent design system across the product.
+        evidenceExpected: Worked closely with designers to implement and maintain a consistent design system.
         weight: 10
         level: 3
         type: mandatory
@@ -103,8 +103,8 @@ recorded:
             end: 593
         claim: false
       - name: Next.js server-side rendering
-        evidenceExpected: Developed or maintained server-rendered React applications using Next.js framework.
-        weight: 5
+        evidenceExpected: Implemented server-side rendering using Next.js to improve performance and SEO.
+        weight: 8
         level: 3
         type: desirable
         citations:
@@ -113,44 +113,56 @@ recorded:
             start: 594
             end: 649
         claim: false
+      - name: Right-to-left layout implementation
+        evidenceExpected: Developed user interfaces supporting right-to-left layouts for languages such as Arabic.
+        weight: 7
+        level: 3
+        type: desirable
+        citations:
+          - sourceId: S1
+            quote: 'Nice to have: experience with Next.js server rendering. Experience with right-to-left layouts for Arabic.'
+            start: 594
+            end: 699
+        claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Travel industry knowledge
-        evidenceExpected: Demonstrated understanding of travel booking processes and customer needs through delivered features or products.
+        evidenceExpected: Demonstrated understanding of travel booking processes and user needs in travel applications.
         weight: 5
         level: 3
         type: desirable
-        why: The company is a travel company building booking flows, implying knowledge of the travel industry would be beneficial but is not stated explicitly.
+        why: The job is at a travel company building booking flows, but the description does not mention any travel industry knowledge.
         citations:
           - sourceId: S1
             quote: 'About us: We are a fast-growing, award-winning travel company with offices in 4 countries and a culture of ownership.'
             start: 0
             end: 117
         claim: false
-      - name: Arabic language and RTL layout expertise
-        evidenceExpected: Built or adapted user interfaces supporting right-to-left layouts and Arabic language content.
+      - name: JavaScript language proficiency
+        evidenceExpected: Developed frontend applications using JavaScript language features and best practices.
         weight: 5
-        level: 3
+        level: 4
         type: desirable
-        why: The description mentions right-to-left layouts for Arabic as nice to have, implying RTL and Arabic language skills are relevant but not mandatory.
+        why: The job requires React and TypeScript, which are based on JavaScript, but the description does not explicitly mention JavaScript language skills.
         citations:
           - sourceId: S1
-            quote: 'Nice to have: experience with Next.js server rendering.'
-            start: 594
-            end: 649
+            quote: You will build the booking flow in React and TypeScript and own it in production.
+            start: 203
+            end: 284
         claim: false
   matches:
     React and TypeScript in production: React and TypeScript development
-    Fast pages on slow mobile networks: Performance optimization for slow mobile networks
+    Fast pages on slow mobile networks: Performance optimization on slow mobile networks
     Keyboard and screen reader accessibility: Accessibility implementation
-    Component and end-to-end tests: 'Testing: component and end-to-end'
+    Component and end-to-end tests: Component and end-to-end testing
     Code review: Code review and collaboration
     Design system work with designers: Design system collaboration
     Next.js server rendering: Next.js server-side rendering
-    Right-to-left layouts: null
+    Right-to-left layouts: Right-to-left layout implementation
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
       Travel industry knowledge: null
-      Arabic language and RTL layout expertise: null
+      JavaScript language proficiency: null

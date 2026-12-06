@@ -165,25 +165,27 @@ test.beforeAll(async () => {
                   checkedAt: null,
                   checkMethod: null,
                 },
-          items: [
+          items:
             kind === 'work'
-              ? {
-                  excerpt: 'authored 148 of 171 test cases',
-                  excerptSpan: null,
-                  provenance: 'corroborated',
-                  strength: 'strong',
-                  limit: 'Shows the tests, not how they were used.',
-                  competencies,
-                }
-              : {
-                  excerpt: 'built the regression suite for the checkout flow',
+              ? [
+                  {
+                    excerpt: 'authored 148 of 171 test cases',
+                    excerptSpan: null,
+                    provenance: 'corroborated',
+                    strength: 'strong',
+                    limit: 'Shows the tests, not how they were used.',
+                    competencies,
+                  },
+                ]
+              : // One CV line per competency: one line cited for several widens "up to" once (AIV-P1-285).
+                competencies.map((competency, n) => ({
+                  excerpt: `built the regression suite for the checkout flow (${n + 1})`,
                   excerptSpan: 'page 1',
-                  provenance: 'claim',
-                  strength: 'supporting',
+                  provenance: 'claim' as const,
+                  strength: 'supporting' as const,
                   limit: 'A line in the CV; nothing to inspect yet.',
-                  competencies,
-                },
-          ],
+                  competencies: [competency],
+                })),
           synthetic: true,
         });
         // AIV-P1-256: the rest of Kristine's CV as CV parsing stores it, linked to no competency of this job: two
@@ -297,19 +299,19 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
   // The first seven show; no band header sits above the backed candidates.
   expect(await named(boxes(page))).toEqual(ORDER.slice(0, 7));
   await expect(table(page).getByRole('rowgroup').nth(1).getByRole('rowheader')).toHaveCount(0);
-  // The # column: each band shares its first position.
+  // The # column: a shared band reads its first and last positions; one alone in its band reads "Claims only" (AIV-P1-277).
   for (const [name, rank] of [
     ['Hessa Al Mazrouei', '1'],
     ['Maria Santos', '3'],
-    ['Kristine Dela Cruz', '4'],
-    ['Noura Al Ketbi', '4'],
-    ['Imran Qureshi', '4'],
-    ['Lukas Schmidt', '7'],
+    ['Kristine Dela Cruz', 'Tied #4–6'],
+    ['Noura Al Ketbi', 'Tied #4–6'],
+    ['Imran Qureshi', 'Tied #4–6'],
+    ['Lukas Schmidt', 'Claims only'],
   ] as const)
     await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(rank);
-  // Each row keeps its own score: a claim counts 0 (AGENTS.md 1.6).
-  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0%up to 45 if claims hold');
-  await expect(row(page, 'Kristine Dela Cruz')).toContainText('up to 45 if claims hold');
+  // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and states its band's range, not its exact "up to".
+  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0%up to 40–49 if claims hold');
+  await expect(row(page, 'Kristine Dela Cruz')).not.toContainText('up to 45');
 });
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
@@ -369,16 +371,17 @@ test('Scenario: Each step is one line with its short label and count, all seven 
     'Candidates · 8 Done',
     'Evidence · 8 assessed Done',
     '4Ranking Done',
-    'Calibrate Not started',
-    'Interviews Not started',
+    'Calibrate Blocked: not available in the pilot',
+    'Interviews Current',
     'Decision Not started',
   ]);
-  // A state is an icon and words, never colour alone: the name ends on the state, and only Ranking is current.
+  // A state is an icon and words, never colour alone: the name ends on the state, and only Ranking is the current page.
   for (const [i, name, icon] of [
     [0, 'Scoring guide Done', 'tick'],
     [1, 'Candidates · 8 Done', 'tick'],
     [3, 'Ranking Done', '4'],
-    [4, 'Calibrate Not started', ''],
+    [4, 'Calibrate Blocked: not available in the pilot', ''],
+    [6, 'Decision Not started', ''],
   ] as const) {
     await expect(stages(page).nth(i)).toHaveAccessibleName(name);
     const mark = stages(page).nth(i).locator('[aria-hidden="true"]').first();
@@ -418,7 +421,7 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   await expect(boxes(page)).toHaveCount(8);
   expect(await named(boxes(page))).toEqual(ORDER);
   expect(await named(band(page, '0–9').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
-  await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('8');
+  await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
   await expect(page.getByText(/^8 of 8 assessed\./)).toBeVisible();
   // The address carries no band, score or name.
   expect(new URL(page.url()).pathname).toBe(`/app/jobs/${jobId}/candidates`);

@@ -141,6 +141,7 @@ export function CandidateProfile({
   children,
   history,
   notes,
+  answers,
   roles,
   feedback,
   glance = { row: null, rows: [] },
@@ -170,6 +171,8 @@ export function CandidateProfile({
   history?: HistoryView | null | undefined;
   /** "Notes" (AIV-P1-208), the job's team notes on the candidate; absent with no workspace. */
   notes?: ReactNode;
+  /** "Answers to your request" (AIV-P1-276), under "The proof behind it"; absent when no request was sent. */
+  answers?: ReactNode;
   /** "Across your jobs" (AIV-P1-046): the jobs the member may see that the person applied to. */
   roles?: RolesView | null | undefined;
   /** Feedback on the rank line and the explanation (AIV-P1-126); absent for a member who may not give it. */
@@ -284,6 +287,7 @@ export function CandidateProfile({
                 shortlist={actions.shortlist}
                 requestEvidence={actions.requestEvidence}
                 focusRequestEvidence={actions.focusRequestEvidence}
+                nothingBacked={score?.backedScore === 0}
               />
             )
           }
@@ -305,6 +309,7 @@ export function CandidateProfile({
                 onTargetClosed={onTargetClosed}
               />
             )}
+            {answers}
           </div>
         </div>
         <section aria-labelledby="detail" className="flex flex-col gap-6 border-t border-border pt-6">

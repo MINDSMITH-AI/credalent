@@ -26,8 +26,8 @@ expected:
       - Arabic and bilingual NLP
       - Product judgement
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 4c75d9eda1a3
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 0740c858c842
   output:
     competencies:
       - name: LLM systems in production
@@ -64,6 +64,7 @@ recorded:
             quote: You keep latency, cost per request and incidents in check
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Arabic and bilingual NLP
         evidenceExpected: 'Work on Arabic or bilingual text: models, evals, tokenisation'
@@ -84,7 +85,7 @@ recorded:
           - sourceId: S1
             quote: build the eval sets and retrieval metrics that decide what we ship
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
       Arabic and bilingual NLP: null
       Communication and Interpersonal Skills: generic

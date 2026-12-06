@@ -358,6 +358,9 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(preview(page).getByRole('radio', { name: 'New pack' })).toBeChecked();
   await page.keyboard.press('Tab');
   await expect(preview(page).getByRole('textbox', { name: 'Pack name' })).toBeFocused();
+  // AIV-P1-290: a new pack is named "{job title} shortlist" until edited.
+  await expect(preview(page).getByRole('textbox', { name: 'Pack name' })).toHaveValue('Senior AI Engineer shortlist');
+  await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.type('Round 2 shortlist');
   await page.keyboard.press('Tab');
   const reason = preview(page).getByRole('textbox', { name: 'Reason, recorded in the audit log' });
@@ -395,6 +398,9 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(preview(page).getByRole('radio', { name: 'Round 2 shortlist (3 candidates)' })).toBeChecked();
   await preview(page).getByRole('button', { name: 'Add 1 to the pack' }).click();
   await expect(page.getByText('1 candidate added to Round 2 shortlist.')).toBeVisible();
+  // AIV-P1-287 "One link to the pack": "Open the pack", to the pack's own page, and no second link.
+  await expect(page.getByRole('link', { name: /^Open (the|decision) pack$/ })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Open the pack' })).toHaveAttribute('href', /\/packs\/[0-9a-f-]+$/);
 
   await page.getByRole('link', { name: 'Open the pack' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
@@ -428,8 +434,9 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
     .getByRole('navigation', { name: 'Stages of this job' })
     .getByRole('link', { name: /^Decision/ });
   await expect(decision).toHaveAttribute('aria-current', 'page');
-  // AIV-P2-011: the Decision stage reports the undecided pack, as a tick read out as "Done" (AIV-P1-255).
-  await expect(decision).toHaveAccessibleName('Decision Done');
+  // AIV-P1-279: a pack waiting for decisions makes Decision the job's current step (no longer "Done" before any
+  // decision is recorded).
+  await expect(decision).toHaveAccessibleName('Decision Current');
   await decision.click();
   await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();

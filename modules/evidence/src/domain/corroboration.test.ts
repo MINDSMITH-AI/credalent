@@ -4,6 +4,8 @@ import {
   isIndependent,
   pairKey,
   comparablePairs,
+  heldBack,
+  openContradictions,
   shownAs,
   type Comparison,
   type OriginSource,
@@ -313,6 +315,35 @@ describe('shownAs and pairKey', () => {
     expect(shownAs(item, [resolvedWith('s1')])).toEqual({ provenance: 'corroborated', limit });
     expect(shownAs(item, [resolvedWith('s2')])).toEqual({ provenance: 'contradictory', limit });
     expect(shownAs(item, [resolvedWith(null)])).toEqual({ provenance: 'corroborated', limit });
+  });
+
+  // SAFETY: mutation check: let an open contradiction with an answer to a request withhold the CV claim (dropped the
+  // `withSubmission` condition in shownAs) -> this test failed
+  it('Scenario: A submission that disagrees with the CV is a contradiction to check, and takes nothing away (AIV-P1-275)', () => {
+    const cvClaim = { id: 'i1', sourceId: 'cv', provenance: 'claim' as const, limit: 'A claim.' };
+    const answer = { id: 'i2', sourceId: 'portal', provenance: 'claim' as const, limit: 'Her own account.' };
+    const open = { ...contradiction({}), withSubmission: true };
+    // Both still count as they did: the CV claim widens "up to", the answer is a claim that counts zero.
+    expect(shownAs(cvClaim, [open])).toEqual({ provenance: 'claim', limit: 'A claim.' });
+    expect(shownAs(answer, [open])).toEqual({ provenance: 'claim', limit: 'Her own account.' });
+    // Backed work she had is not withheld by what she sent either.
+    expect(shownAs(item, [open])).toEqual({ provenance: 'corroborated', limit: 'Own limit.' });
+    expect(openContradictions('i1', [open]).map((c) => c.id)).toEqual(['c1']);
+    // Once a person resolves it against the CV, the CV line counts nowhere, as any resolution decides.
+    const resolved = { ...resolvedWith('portal'), withSubmission: true };
+    expect(shownAs(cvClaim, [resolved]).provenance).toBe('contradictory');
+    expect(openContradictions('i1', [resolved])).toEqual([]);
+    // Between two sources she did not send in answer to a request, an open contradiction still withholds both.
+    expect(shownAs(cvClaim, [{ ...contradiction({}), withSubmission: false }]).provenance).toBe('contradictory');
+  });
+
+  // SAFETY: mutation check: held back both sources of a contradiction with an answer (heldBack returned sourceIds) ->
+  // this test failed
+  it('a contradiction with an answer to a request holds back only the answer from corroborating (AIV-P1-275)', () => {
+    const answers = new Set(['portal']);
+    // Her reference call keeps corroborating her repository though her answer disagrees with it.
+    expect(heldBack(['reference', 'portal'], answers)).toEqual(['portal']);
+    expect(heldBack(['reference', 'repository'], answers)).toEqual(['reference', 'repository']);
   });
 
   it('pairs two excerpts the same way in either order', () => {

@@ -130,3 +130,40 @@ describe('findPerson', () => {
     expect(findPeople).not.toHaveBeenCalled();
   });
 });
+
+/** `c`'s contact emails over the store's view: who holds which emails, and the merges not undone into each, oldest first. */
+const contactEmails = (emails: Record<string, string[]>, mergesInto: Record<string, string[]>) =>
+  peopleUseCases({
+    storeFor: () =>
+      ({
+        getPerson: async (_w: string, id: string) => {
+          const own = emails[id];
+          return own ? { ...person(id, 'Arjun Menon'), emails: own } : null;
+        },
+        activeMergesInto: async (_w: string, [id]: string[]) =>
+          (mergesInto[id ?? ''] ?? []).map((mergedId) => ({ mergedId })),
+      }) as never,
+    authorize: async () => {},
+  } as unknown as Ports).contactEmails(ctx, 'c');
+
+describe('contactEmails (AIV-P1-296)', () => {
+  it('his own email first, then each merged record by merge order, through a chain, without repeats', async () => {
+    // b merged into c, then d into c; a had been merged into b before b was merged into c.
+    expect(
+      await contactEmails(
+        {
+          c: ['arjun.menon@example.com'],
+          b: ['arjun.m@example.com', 'arjun.menon@example.com'],
+          a: ['a.menon@example.com'],
+          d: ['arjun.d@example.com'],
+        },
+        { c: ['b', 'd'], b: ['a'] },
+      ),
+    ).toEqual(['arjun.menon@example.com', 'arjun.m@example.com', 'a.menon@example.com', 'arjun.d@example.com']);
+  });
+
+  it('a person with no email and nothing merged, or no such person, has none', async () => {
+    expect(await contactEmails({ c: [] }, {})).toEqual([]);
+    expect(await contactEmails({}, {})).toEqual([]);
+  });
+});

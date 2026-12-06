@@ -12,6 +12,9 @@ import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFo
 import { loadRanking } from '@/features/ranking/services/loadRanking.ts';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
+import { Suspense } from 'react';
+import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
+import { ProfileAnswers } from './ProfileAnswers.tsx';
 import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
 import { ProfileNotes } from './ProfileNotes.tsx';
 import { ProfileQuestions } from './ProfileQuestions.tsx';
@@ -74,6 +77,12 @@ export default async function CandidateProfilePage({
       history={await loadHistory(candidateId, profile.jobId)}
       roles={await loadRoles(candidateId)}
       openRequest={request === 'open'}
+      // "Answers to your request" (AIV-P1-276): streamed in, so the profile never waits on it.
+      answers={
+        <Suspense fallback={<RequestAnswersLoading />}>
+          <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
+        </Suspense>
+      }
       // "Not delivered" (AIV-P1-170) and the candidate-confirmed login (AIV-P1-187): only for the members who send
       // requests, whom the evidence module authorises.
       requestStatus={profile.canRequestEvidence ? await loadRequestStatus(candidateId, profile.jobId) : undefined}

@@ -50,7 +50,13 @@ vi.mock('@/server/workspace', () => ({
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }) }));
 const person = vi.hoisted(() => ({ value: { emails: ['sara.al.qahtani@example.com'] } as { emails: string[] } }));
-vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: async () => person.value }) }));
+// AIV-P1-296: her own record holds no email; `person.value.emails` is what `contactEmails` finds on a record merged into
+// hers, so every send here reaches that address only through it.
+// SAFETY: mutation check: read `person.emails[0]` again in the send, the resend and the preview -> the send, resend and
+// open tests below failed (no email: copied link, `noEmail`).
+vi.mock('@/server/people', () => ({
+  getCandidates: () => ({ getPerson: async () => ({ emails: [] }), contactEmails: async () => person.value.emails }),
+}));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     outbound.on
@@ -107,10 +113,21 @@ describe('openEvidenceRequest', () => {
         drafted: null,
         listedProfile: false,
         confirmLogin: false,
+        noEmail: false,
       },
     });
     expect(evidence.createDraftRequest).toHaveBeenCalledWith(ctx, { candidateId: CANDIDATE, jobId: JOB });
     expect(evidence.sendRequests).not.toHaveBeenCalled();
+  });
+
+  it('AIV-P1-286: a candidate with no email on file opens a preview that offers the copied link', async () => {
+    person.value = { emails: [] };
+    evidence.getOpenRequest.mockResolvedValue(null);
+    evidence.createDraftRequest.mockResolvedValue(draft);
+    expect(await openEvidenceRequest({ candidateId: CANDIDATE, jobId: JOB })).toMatchObject({
+      status: 'ready',
+      draft: { noEmail: true },
+    });
   });
 
   it('Scenario: The listed profile alone can be requested (AIV-P1-210): a draft with only that item, nothing sent', async () => {
@@ -245,11 +262,27 @@ describe('sendEvidenceRequests', () => {
     expect(queueEmail).not.toHaveBeenCalled();
   });
 
-  it('no email on file sends nothing; with sending off, a bulk send is refused', async () => {
+  it('Scenario: A copied link says why: one request to a candidate with no email goes by link, nothing queued (AIV-P1-286)', async () => {
     person.value = { emails: [] };
-    expect(await sendEvidenceRequests(input())).toEqual({ status: 'noEmail' });
-    outbound.on = false;
+    expect(await sendEvidenceRequests(input())).toEqual({
+      status: 'linked',
+      path: `/r/tok_${REQUEST}`,
+      message,
+      reason: 'noEmail',
+    });
+    // A link is never followed up by Credalent: the module schedules reminders for emailed requests only.
+    expect(evidence.sendRequests).toHaveBeenCalledWith(ctx, [
+      { requestId: REQUEST, message, followUp: true, withoutListedProfile: false, channel: 'link' },
+    ]);
+    expect(queueEmail).not.toHaveBeenCalled();
+  });
+
+  it('a bulk send with a candidate who has no email sends nothing; with sending off, a bulk send is refused', async () => {
+    person.value = { emails: [] };
     const requests = [REQUEST, OTHER].map((requestId) => ({ requestId, message }));
+    expect(await sendEvidenceRequests(input({ requests }))).toEqual({ status: 'noEmail' });
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+    outbound.on = false;
     expect(await sendEvidenceRequests(input({ requests }))).toEqual({ status: 'failed' });
     expect(evidence.sendRequests).not.toHaveBeenCalled();
   });
@@ -266,6 +299,7 @@ describe('sendEvidenceRequests', () => {
         status: 'linked',
         path: `/r/tok_${REQUEST}`,
         message,
+        reason: 'off',
       });
       expect(evidence.sendRequests).toHaveBeenCalledWith(ctx, [
         { requestId: REQUEST, message, followUp: true, withoutListedProfile: false, channel: 'link' },

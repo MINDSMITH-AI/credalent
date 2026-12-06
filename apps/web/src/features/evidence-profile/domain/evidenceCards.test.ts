@@ -137,6 +137,35 @@ describe('evidenceCards', () => {
     ]);
   });
 
+  it('AIV-P1-275: a card citing an item in an open contradiction is flagged "Contradiction: check"; one without is not', () => {
+    const disputed = { ...cost, openContradiction: true };
+    const [flagged, plain] = evidenceCards(
+      [result('cost', 30, [], ['cost']), result('retrieval', 20, ['harness'])],
+      names,
+      [harness, review, disputed, arabic],
+      true,
+    );
+    expect(flagged).toMatchObject({ competencyId: 'cost', claimOnly: true, contradiction: true });
+    expect(flagged?.items.map((i) => i.id)).toEqual(['cost']);
+    expect(plain).not.toHaveProperty('contradiction');
+  });
+
+  it('AIV-P1-285: a CV line counted on another competency is still cited here, naming where it counts', () => {
+    const shared = { ...result('retrieval', 20, [], ['cost']), sameLine: [{ itemId: 'cost', countedFor: 'cost' }] };
+    const [card] = evidenceCards([shared], names, evidence, true);
+    expect(card).toMatchObject({ lead: { strength: 'supporting', provenance: 'claim' }, claimOnly: true });
+    expect(card?.items).toEqual([
+      {
+        id: 'cost',
+        excerpt: 'cut cost per request by 40%',
+        date: null,
+        highlighted: false,
+        own: null,
+        countedFor: 'Cost and reliability',
+      },
+    ]);
+  });
+
   it('cards are ordered by weight, heaviest first, and equal weights keep the scoring guide order', () => {
     const cards = evidenceCards(
       [result('arabic', 10, []), result('cost', 15, []), result('retrieval', 20, []), result('llm', 25, [])],

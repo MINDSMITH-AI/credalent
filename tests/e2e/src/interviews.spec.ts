@@ -54,7 +54,8 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     /^\d{1,2} [A-Z][a-z]{2}, 11:00$/,
     'Scheduled',
     'Retrieval and evaluation',
-    'Start interviewGuide readyAdd meeting link',
+    // A scheduled round takes more interviewers (AIV-P1-281).
+    'Start interviewGuide readyAdd meeting linkAdd interviewer',
   ]);
   await expect(
     row(page, 'Arjun Menon').getByRole('button', { name: 'Start interview with Arjun Menon' }),

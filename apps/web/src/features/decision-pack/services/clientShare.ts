@@ -32,7 +32,7 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
     result = await inActiveWorkspace(async (ctx): Promise<ShareResult | 'notFound'> => {
       const preview = await previewIn(ctx, jobId, packId);
       if (preview === 'notFound') return 'notFound';
-      const { accent } = await getWorkspaces().getBranding(ctx);
+      const branding = await getWorkspaces().getBranding(ctx);
       const email = getNotifications();
       const sender = email && (await senderFor(ctx));
       const { links } = await getDecisions().sharePack(
@@ -42,7 +42,7 @@ export async function shareWithClient(input: unknown): Promise<ShareResult> {
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,
-            view: clientViewOf(preview, name, accent),
+            view: clientViewOf(preview, name, branding),
           })),
         },
         email && sender

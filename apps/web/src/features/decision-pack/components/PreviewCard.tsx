@@ -4,8 +4,9 @@ import { defaultLocale, formatAmount, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Label, ScoreWithUncertainty, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
-import { standing, type PackPreview, type PackQuestions } from '../domain/pack.ts';
+import { standing, type PackPage, type PackPreview, type PackQuestions } from '../domain/pack.ts';
 import { Needs, SummaryText } from './CardSummary.tsx';
+import { roundLabels } from './RecordDecisions.tsx';
 
 // AIV-P1-176: one candidate's card on the hiring owner's shortlist, from the owner's redesign of the ClientPack
 // artboard (29 Nov 2026; the canvas does not draw it yet, so the spec is AIV-P1-175 and AIV-P1-176): rank, name and
@@ -33,9 +34,12 @@ export function PreviewCard({
   workspace,
   choice,
   decided = null,
+  nextRound = null,
 }: {
   /** Who recorded the pack's decisions and when (AIV-P1-218); null while undecided. */
   decided?: PackPreview['decided'];
+  /** The round "Advance" names (AIV-P1-287); null reads "the next stage". */
+  nextRound?: PackPage['nextRound'];
   /** The client's live choice on the shared link (AIV-P2-014); without it, the disabled preview of it. */
   choice?: ((name: string) => ReactNode) | undefined;
   /** The pack's members in reading order (`byBackedScore`); this card is `members[index]`. */
@@ -120,7 +124,7 @@ export function PreviewCard({
           )}
           <Facts facts={member.facts} />
           {member.decision ? (
-            <Decided decision={member.decision} decided={decided} />
+            <Decided decision={member.decision} decided={decided} next={nextRound} />
           ) : choice ? (
             choice(nameOf(member))
           ) : (
@@ -228,15 +232,22 @@ const CHOICES = ['interview', 'hold', 'pass'] as const;
 function Decided({
   decision,
   decided,
+  next,
 }: {
   decision: NonNullable<Member['decision']>;
   decided: PackPreview['decided'];
+  next: PackPage['nextRound'];
 }) {
   const t = useTranslations('decisionPack');
+  const tRecord = useTranslations('decisionPack.record');
+  const tRound = useTranslations('interviews');
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-4">
       <span className="text-body font-semibold text-text">
-        {t('preview.decision', { decision: t(`record.options.${decision}`) })}
+        {t('preview.decision', {
+          decision:
+            decision === 'advance' ? roundLabels(tRecord, tRound, next).advance : t(`record.options.${decision}`),
+        })}
       </span>
       {decided && (
         <span className="text-meta text-text-2">

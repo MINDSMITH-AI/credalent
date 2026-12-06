@@ -110,7 +110,17 @@ const HELD: readonly string[] = ['to_schedule', 'in_progress', 'scorecard_due', 
 // A result without its two scores, which follow from its levels: a snapshot stored under the formula before AIV-P1-271
 // (not capped at the level needed) then compares equal to today's result for the same evidence, so its scorecard is
 // not refused before the one-off re-score, and its change is previewed in the scores of today's formula.
-const unscored = (a: Assessment) => ({ ...a, backedScore: 0, upperBound: 0 });
+// Without the scores and AIV-P1-285's once-per-line marks, which follow from the rest: a snapshot stored before that rule
+// still compares equal to a fresh assessment of the same evidence.
+const unscored = (a: Assessment) => ({
+  ...a,
+  backedScore: 0,
+  upperBound: 0,
+  competencies: a.competencies.map((c) => {
+    const { sameLine: _, countedLevel: __, ...rest } = c;
+    return rest;
+  }),
+});
 
 // Everything of a result but which items it cites.
 const levels = (a: Assessment) =>

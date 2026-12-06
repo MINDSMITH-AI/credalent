@@ -9,7 +9,8 @@ import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // The job header's own actions: close and reopen (AIV-P1-206), edit the job's details (AIV-P1-207). Each test gets a fresh
-// workspace of its own with one job at "Round 1 interviews", so the seed's jobs stay as they are. The audit entries, the
+// workspace of its own with one job stored at "Round 1 interviews" (the Jobs list reads the header's step, "Bring in
+// candidates", AIV-P1-283), so the seed's jobs stay as they are. The audit entries, the
 // unpublish, the unchanged scoring guide and the roles are proven against PostgreSQL in tests/integration/src/jobs.test.ts.
 
 async function jobAtRound1(tag: string) {
@@ -60,10 +61,17 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await page.getByRole('button', { name: 'Close job' }).click();
   const dialog = page.getByRole('dialog', { name: 'Close this job' });
   await expect(dialog.getByText('No candidate is moved or contacted', { exact: false })).toBeVisible();
+  // AIV-P1-290: the reason starts from an editable default naming the action.
+  const reason = dialog.getByLabel('Why is the job closing?', { exact: false });
+  await expect(reason).toHaveValue('Closed Senior AI Engineer');
   // Scenario: A reason is required.
+  await reason.fill('');
   await dialog.getByRole('button', { name: 'Close job' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Say why the job is closing.');
-  await dialog.getByLabel('Why is the job closing?', { exact: false }).fill('Position filled');
+  // Opened again with the reason cleared, the default is back; the job closes with it.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Close job' }).click();
+  await expect(reason).toHaveValue('Closed Senior AI Engineer');
   await dialog.getByRole('button', { name: 'Close job' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Closed', { exact: true })).toBeVisible();
@@ -84,15 +92,19 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   await row.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await page.getByRole('button', { name: 'Reopen job' }).click();
   const reopen = page.getByRole('dialog', { name: 'Reopen this job' });
+  await expect(reopen.getByLabel('Why is the job reopening?', { exact: false })).toHaveValue(
+    'Reopened Senior AI Engineer',
+  );
   await reopen.getByLabel('Why is the job reopening?', { exact: false }).fill('Offer declined');
   await reopen.getByRole('button', { name: 'Reopen job' }).click();
   await expect(reopen).toBeHidden();
   await expect(page.getByText('Closed', { exact: true })).toHaveCount(0);
 
   await page.goto('/app/jobs');
+  // AIV-P1-283: the row reads the job header's current step: approved, with nobody brought in yet.
   await expect(
     page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) }),
-  ).toContainText('Round 1 interviews');
+  ).toContainText('Bring in candidates');
   await expect(page.getByRole('radio', { name: 'Closed 0' })).toBeVisible();
 });
 

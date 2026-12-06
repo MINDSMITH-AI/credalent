@@ -4,7 +4,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { jobHeaderView, type JobPage } from '../domain/jobHeader.ts';
+import { jobHeaderView, type JobFacts, type JobPage } from '../domain/jobHeader.ts';
 import { JobHeader } from './JobHeader.tsx';
 
 afterEach(cleanup);
@@ -26,12 +26,18 @@ const qa = header('QA Automation Engineer', version(1, 'approved'), version(1, '
 
 const show = (
   client: string | null,
-  { h = qa, imported = 11, assessed = 10, submitted = 0, current = 'candidates' as JobPage } = {},
+  { h = qa, imported = 11, assessed = 10, round = null as JobFacts['round'], current = 'candidates' as JobPage } = {},
 ) =>
   render(
     <IntlProvider {...intl}>
       <JobHeader
-        view={jobHeaderView(h, 'Head of Engineering', assessed, null, imported, false, client, submitted)}
+        view={jobHeaderView(h, 'Head of Engineering', null, client, {
+          imported,
+          assessed,
+          round,
+          packReady: false,
+          decided: false,
+        })}
         current={current}
       />
     </IntlProvider>,
@@ -53,8 +59,8 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
       'Candidates · 11 Done',
       'Evidence · 10 assessed Done',
       '4Ranking Done',
-      'Calibrate Not started',
-      'Interviews Not started',
+      'Calibrate Blocked: not available in the pilot',
+      'Interviews Current',
       'Decision Not started',
     ]);
     expect(links.map(drawn)).toEqual([
@@ -78,20 +84,28 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
   });
 
-  it('a submitted scorecard is counted on Interviews', () => {
-    show(null, { submitted: 1 });
-    expect(steps()[5]?.textContent).toBe('Interviews · 1 submitted Done');
+  it("AIV-P1-279: the job's current step draws an ink dot and Calibrate a bar, each with its word", () => {
+    show(null);
+    const [calibrate, interviews] = [steps()[4], steps()[5]];
+    expect(calibrate?.querySelector('[data-state="blocked"] > span')).toBeTruthy();
+    expect(interviews?.querySelector('[data-state="current"] > span')).toBeTruthy();
+  });
+
+  it('AIV-P1-279: Interviews is named after the latest round; its only scorecard in, Round 1 is done and Decision current', () => {
+    show(null, { round: { n: 1, name: null, submitted: 1, done: true } });
+    expect(steps()[5]?.textContent).toBe('Round 1 · 1 submitted Done');
+    expect(steps()[6]?.textContent).toBe('Decision Current');
   });
 
   it('a draft scoring guide: no "Draft, version 1" line, and later steps say why they wait, in words', () => {
     const draft = header('Senior Product Designer', null, version(1, 'draft'));
     show(null, { h: draft, imported: 0, assessed: 0, current: 'rubric' });
     expect(steps().map((l) => l.textContent)).toEqual([
-      '1Scoring guide Not started',
+      '1Scoring guide Current',
       'Candidates Not started',
       'Evidence Starts after scoring guide approval',
       'Ranking Starts after scoring guide approval',
-      'Calibrate Starts after scoring guide approval',
+      'Calibrate Blocked: not available in the pilot',
       'Interviews Not started',
       'Decision Not started',
     ]);
@@ -109,5 +123,59 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
     expect(
       screen.getByText('Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · Client: Falcon Pay'),
     ).toBeTruthy();
+  });
+
+  it('a job with no hiring owner and an open invitation reads "invited …, not yet accepted" (AIV-P1-280)', () => {
+    const view = jobHeaderView(qa, null, null, null, {
+      imported: 11,
+      assessed: 10,
+      round: null,
+      packReady: false,
+      decided: false,
+    });
+    render(
+      <IntlProvider {...intl}>
+        <JobHeader view={view} current="rubric" invitedOwner="Huda Client" />
+      </IntlProvider>,
+    );
+    expect(
+      screen.getByText(
+        'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed',
+      ),
+    ).toBeTruthy();
+  });
+});
+
+// AIV-P1-278 "Add CVs stays in the header", on every step of the job but Add CVs itself.
+const withAddCvs = (current: JobPage) =>
+  render(
+    <IntlProvider {...intl}>
+      <JobHeader
+        view={jobHeaderView(qa, 'Head of Engineering', null, null, {
+          imported: 11,
+          assessed: 10,
+          round: null,
+          packReady: false,
+          decided: false,
+        })}
+        current={current}
+        addCvs={<button type="button">Add CVs</button>}
+      />
+    </IntlProvider>,
+  );
+
+describe('JobHeader: Add CVs on every step', () => {
+  // SAFETY: mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
+  it.each(['rubric', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const)(
+    'shows it on %s',
+    (page) => {
+      withAddCvs(page);
+      expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
+    },
+  );
+
+  it('leaves it out on the Add CVs page itself', () => {
+    withAddCvs('import');
+    expect(screen.queryByRole('button', { name: 'Add CVs' })).toBeNull();
   });
 });

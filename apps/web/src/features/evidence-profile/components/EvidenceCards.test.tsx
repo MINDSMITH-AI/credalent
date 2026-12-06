@@ -215,3 +215,73 @@ describe('EvidenceCards: collapsed per competency', () => {
     expect(closed).not.toHaveBeenCalled();
   });
 });
+
+// AIV-P1-275: a CV claim and the candidate's answer that disagrees with it are both still cited, under one label.
+describe('EvidenceCards: a contradiction to check', () => {
+  it('Scenario: the competency reads "Contradiction: check" and cites both sides, never "No evidence is cited"', () => {
+    const disputed: EvidenceCard = {
+      ...card('c4', 'End-to-end testing'),
+      lead: { strength: 'supporting', provenance: 'claim' },
+      items: [
+        { id: 'cv', excerpt: 'Led a team of 4 engineers', date: null, highlighted: false, own: null },
+        { id: 'doc', excerpt: 'built by a team of 9 engineers', date: null, highlighted: false, own: null },
+      ],
+      sources: [
+        { key: 'cv', kind: 'text', text: 'CV' },
+        { key: 'doc', kind: 'text', text: 'e2e-approach.docx' },
+      ],
+      claimOnly: true,
+      limits: [],
+      duplicates: [],
+      contradiction: true,
+    };
+    render(
+      <IntlProvider {...intl}>
+        <EvidenceCards cards={[disputed, { ...card('c1', 'Retrieval and evaluation'), duplicates: [] }]} notes={[]} />
+      </IntlProvider>,
+    );
+    const row = within(screen.getByRole('article', { name: 'End-to-end testing' }));
+    // Icon, words and colour together, visible while the competency is closed.
+    expect(row.getByText('Contradiction: check')).toBeTruthy();
+    expect(row.queryByText('No evidence is cited for this competency yet.')).toBeNull();
+    fireEvent.click(row.getByRole('button', { name: 'Show the evidence for End-to-end testing' }));
+    expect(row.getByText('Led a team of 4 engineers')).toBeTruthy();
+    expect(row.getByText('built by a team of 9 engineers')).toBeTruthy();
+    expect(within(row.getByRole('list', { name: 'Sources' })).getAllByRole('listitem')).toHaveLength(2);
+    // A competency with no contradiction carries no such label.
+    expect(
+      within(screen.getByRole('article', { name: 'Retrieval and evaluation' })).queryByText('Contradiction: check'),
+    ).toBeNull();
+  });
+});
+
+// AIV-P1-285: one CV sentence widens "up to" once; the other competencies still show it, saying where it counts.
+describe('EvidenceCards: a CV line counted once', () => {
+  it('Scenario: The line shows on API testing labelled "Same CV line as End-to-end testing: counted once"', () => {
+    const api: EvidenceCard = {
+      ...card('c5', 'API testing'),
+      lead: { strength: 'supporting', provenance: 'claim' },
+      items: [
+        {
+          id: 'line',
+          excerpt: 'Built the end-to-end suite for the checkout flow',
+          date: null,
+          highlighted: false,
+          own: null,
+          countedFor: 'End-to-end testing',
+        },
+      ],
+      claimOnly: true,
+      limits: [],
+      duplicates: [],
+    };
+    render(
+      <IntlProvider {...intl}>
+        <EvidenceCards cards={[api]} notes={[]} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show the evidence for API testing' }));
+    expect(screen.getByText('Same CV line as End-to-end testing: counted once')).toBeTruthy();
+    expect(screen.getByText('Built the end-to-end suite for the checkout flow')).toBeTruthy();
+  });
+});

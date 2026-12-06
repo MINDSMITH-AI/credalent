@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
-// AIV-P1-064 J1, Add a job step 2: the detected industry's pack suggestions, kept, edited or removed by the recruiter.
+// AIV-P1-064 J1, Add a job step 2: the detected industry's pack suggestions, added, edited or removed by the recruiter;
+// they start unticked (AIV-P1-289).
 // The fake model answers from tests/e2e/ai-fixtures.json: detection by the job's location, drafting by its description.
 // What is stored (origin domain_pack, pack key and version) is tests/integration jobs.test.ts; the duplicate filter and
 // the regional guard are unit tests (features/job-new/domain/draft.test.ts, modules/jobs job.test.ts).
@@ -54,7 +55,9 @@ for (const theme of themes) {
         .filter({ hasText: name })
         .getByRole('cell');
       await expect(cells.nth(0)).toContainText('From the Payments and fintech pack');
-      await expect(cells.nth(3)).toHaveText('Desirable');
+      // AIV-P1-289: unticked, out of the scoring guide until the recruiter adds it.
+      await expect(cells.nth(1)).toHaveText('');
+      await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
     }
     const uae = page.getByRole('table', { name: 'Regional suggestions for the UAE' });
     await expect(page.getByRole('heading', { name: 'In the UAE' })).toBeVisible();
@@ -64,19 +67,19 @@ for (const theme of themes) {
     await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
     await expectAccessible(page);
 
-    // Scenario: I decide what stays.
-    await page.getByRole('button', { name: 'Remove Reconciliation and settlement' }).focus();
+    // Scenario: I decide what stays. Added, it gets its share at once and the weights still total 100.
+    await page.getByRole('button', { name: 'Add Reconciliation and settlement' }).focus();
     await page.keyboard.press('Enter');
-    await expect(rowOf(page, 'Reconciliation and settlement')).toContainText(
-      'Reconciliation and settlement removed from this scoring guide.',
-    );
-    await expect(page.getByRole('button', { name: 'Restore Reconciliation and settlement' })).toBeFocused();
+    await expect(rowOf(page, 'Reconciliation and settlement').getByRole('cell').nth(3)).toHaveText('Desirable');
+    await expect(page.getByRole('button', { name: 'Remove Reconciliation and settlement' })).toBeFocused();
+    await expect(page.getByText('Weights total 100%')).toBeVisible();
     await page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' }).focus();
     await page.keyboard.press('Enter');
     await expect(packTable(page, 'Payments and fintech')).toContainText('3-D Secure and SCA flows');
     await expect(page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' })).toHaveCount(0);
 
     // Scenario: Regional knowledge never becomes mandatory or a location filter.
+    await page.getByRole('button', { name: 'Add Aani instant payments' }).click();
     await page.getByRole('button', { name: 'Edit Aani instant payments' }).focus();
     await page.keyboard.press('Enter');
     const type = page.getByLabel('Type, Aani instant payments');
@@ -124,6 +127,11 @@ test('Scenario: Wrong industry', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'Suggested competencies' })).toContainText(
     'Banking and payments domain',
   );
+  // AIV-P1-289: added, then hidden by a pack again, it leaves the scoring guide, so the weights shown still total 100.
+  await page.getByRole('button', { name: 'Add Banking and payments domain' }).click();
+  await page.getByRole('button', { name: 'Payments and fintech' }).click();
+  await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
 });
 
 test('Scenario: No clear domain, and nothing changes until I save', async ({ page }) => {

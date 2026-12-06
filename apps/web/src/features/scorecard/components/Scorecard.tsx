@@ -85,7 +85,8 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 // - a member who is not the interviewer or an admin, and anyone once the interview is completed or cancelled, reads the
 //   page with every control disabled and a line saying why: the artboard draws only the interviewer's view;
 // - "Evidence assessed" carries its basis marker, "Observed" or "Not yet available" (AGENTS.md 1.7), and a round before
-//   the current one reads "Earlier round": the artboard draws Round 1 only;
+//   the current one reads "Earlier round": the artboard draws Round 1 only; once this scorecard is submitted its round
+//   reads "Done: scorecard submitted" with a tick, not "Current round" (AIV-P1-279);
 // - the time reads "Today, 14:00" or "18 Nov, 14:00", the catalogue's one format (`interviews.when`), not "today, 14:00";
 // - the recommendations name the round after this one ("Round 2 shortlist" on Round 1), or "the next stage";
 // - `children` is a slot for a sibling panel on this page (the meeting summary, AIV-P1-115), at the foot of the left column;
@@ -93,7 +94,11 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 //   "Apply" is the view's one primary button (DESIGN.md);
 // - the subtitle is the 14/20 px body size, not 15/22 px, and the card padding is the shared Card's 16 px, not 20 px:
 //   the tokens and @credalent/ui have neither;
-// - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's.
+// - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
+// - AIV-P1-288: under each rating scale, one line per rating says what it does, from the assessment's rule
+//   (RATING_TARGET); a refused submit reads "Not submitted: N to fix" under the button with a list whose items take
+//   the focus to each note, and "Draft saved" beside it: the artboard draws neither. The ticket's "recorded on the
+//   scorecard; it does not raise…" reads with a full stop: the catalogue has no semicolons.
 
 export type ScorecardHandlers = {
   draft: ScorecardDraft;
@@ -258,7 +263,7 @@ export function Scorecard({
             {t('scorecard.linkSaved', { tool: t(`interviews.meetingTool.${view.meetingTool}`) })}
           </p>
         )}
-        <Rounds view={view} />
+        <Rounds view={view} submitted={submitted} />
         {view.guide && (
           <p className="text-body text-text-2">
             {view.guide.status === 'ready'
@@ -340,8 +345,9 @@ export function Scorecard({
                 )}
                 {/* Both stay mounted, outside the editable state the submit ends, so a result is announced. */}
                 <output className="text-body font-medium text-text">
-                  {view.outcome && !done && t(`scorecard.outcome.${view.outcome}`, { name })}
+                  {view.outcome && !done && t(`scorecard.outcome.${view.outcome}`, { name, count: view.noNote.length })}
                 </output>
+                {view.outcome === 'incomplete' && view.noNote.length > 0 && <ErrorSummary view={view} />}
                 <SuccessBanner>
                   {done && view.outcome && (
                     <>
@@ -362,7 +368,7 @@ export function Scorecard({
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
 
-function Rounds({ view }: { view: Ready }) {
+function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
   const t = useTranslations();
   const step = 'flex flex-[1_1_200px] items-center gap-2.5 rounded-control border px-3.5 py-2.5';
   const dot = 'grid size-6 flex-none place-items-center rounded-full';
@@ -389,26 +395,71 @@ function Rounds({ view }: { view: Ready }) {
           </span>
         </span>
       </li>
-      {plan.map((name, i) => (
-        <li
-          key={i}
-          aria-current={i === current ? 'step' : undefined}
-          className={`${step} ${i === current ? 'border-action bg-surface-subtle' : 'border-border bg-surface'}`}
-        >
-          <span className={`${dot} border border-border-strong`} />
-          <span className="flex flex-col">
-            <span className="font-semibold text-text">{name ?? t('interviews.roundNumber', { n: i + 1 })}</span>
-            <span className="text-meta text-text-2">
-              {t(i === current ? 'scorecard.current' : i < current ? 'scorecard.earlier' : 'scorecard.later')}
+      {plan.map((name, i) => {
+        // This interview's round, once its scorecard is in, is done for this candidate (AIV-P1-279).
+        const done = i === current && submitted;
+        return (
+          <li
+            key={i}
+            aria-current={i === current ? 'step' : undefined}
+            className={`${step} ${i === current ? 'border-action bg-surface-subtle' : 'border-border bg-surface'}`}
+          >
+            <span className={`${dot} ${done ? 'bg-action text-on-action' : 'border border-border-strong'}`}>
+              {done && tick}
             </span>
-          </span>
-        </li>
-      ))}
+            <span className="flex flex-col">
+              <span className="font-semibold text-text">{name ?? t('interviews.roundNumber', { n: i + 1 })}</span>
+              <span className="text-meta text-text-2">
+                {t(
+                  done
+                    ? 'scorecard.roundDone'
+                    : i === current
+                      ? 'scorecard.current'
+                      : i < current
+                        ? 'scorecard.earlier'
+                        : 'scorecard.later',
+                )}
+              </span>
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-const focusNow = (element: HTMLElement | null) => element?.focus();
+/** Moves the focus to a field and brings it into view (AIV-P1-288); jsdom has no scrollIntoView. */
+const focusNow = (element: HTMLElement | null) => {
+  element?.focus();
+  element?.scrollIntoView?.({ block: 'center' });
+};
+
+/**
+ * A refused submit's fixes (AIV-P1-288): each rated competency with no note, as a button that takes the focus to its
+ * note; and that the draft is saved, beside the error rather than instead of it.
+ */
+function ErrorSummary({ view }: { view: Ready }) {
+  const t = useTranslations();
+  const names = new Map(view.competencies.map((c) => [c.competencyId, c.name]));
+  return (
+    <div className="flex flex-col gap-2 rounded-control border border-border-strong p-3">
+      <ul aria-label={t('scorecard.toFix')} className="flex flex-col gap-1.5">
+        {view.noNote.map((id) => (
+          <li key={id}>
+            <button
+              type="button"
+              className="inline-flex min-h-10 items-center text-start text-body text-text underline underline-offset-2"
+              onClick={() => focusNow(document.getElementById(`note-${id}`))}
+            >
+              {t('scorecard.fixNote', { name: names.get(id) ?? '' })}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {view.saving === 'saved' && <p className="text-meta text-text-2">{t('scorecard.saved')}</p>}
+    </div>
+  );
+}
 
 export function Competency({ competency, view }: { competency: ScorecardCompetency; view: Ready }) {
   const t = useTranslations();
@@ -579,8 +630,19 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
             value={untested ? '' : (draft.rating ?? '')}
             onValueChange={(value) => view.onRate(id, value as Rating)}
             disabled={untested || !view.canEdit}
-            {...(untested && { 'aria-describedby': `untested-${id}` })}
+            aria-describedby={untested ? `untested-${id} effects-${id}` : `effects-${id}`}
           />
+          {/* What each rating does, from the assessment's rule (RATING_TARGET; AIV-P1-288). */}
+          <ul id={`effects-${id}`} className="flex flex-col gap-0.5 text-meta text-text-2">
+            {RATINGS.map((rating) => (
+              <li key={rating}>
+                <span className="font-semibold text-text">
+                  {t('scorecard.ratingLabel', { rating: t(`scorecard.ratings.${rating}`) })}
+                </span>{' '}
+                {t(`scorecard.ratingEffects.${rating}`)}
+              </li>
+            ))}
+          </ul>
           {untested && (
             <p id={`untested-${id}`} className="text-body font-medium text-text">
               {t('scorecard.notAssessed')}

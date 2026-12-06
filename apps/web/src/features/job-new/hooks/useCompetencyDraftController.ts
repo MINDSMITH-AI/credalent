@@ -2,9 +2,11 @@ import { useState, useTransition } from 'react';
 import type { CatalogueContent } from '@credalent/jobs';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import {
+  balanced,
   blankCompetency,
   catalogueChoices,
   changeRow,
+  isSuggestion,
   morePackCompetencies,
   packCompetencies,
   rowErrors,
@@ -20,6 +22,8 @@ import { draftCompetencies } from '../services/draftCompetencies.ts';
 import { duplicateRubric } from '../services/duplicateRubric.ts';
 
 const withId = (c: DraftCompetency): DraftRow => ({ ...c, id: crypto.randomUUID(), removed: false });
+/** A drafted or pack row as the draft first shows it: a suggestion starts unticked, out of the rubric (AIV-P1-289). */
+const offered = (c: DraftCompetency): DraftRow => ({ ...withId(c), removed: isSuggestion(c) });
 
 /**
  * Steps 2 and 3 of Add a job: drafts competencies and suggestions from step 1's form, holds the rows the recruiter
@@ -29,14 +33,19 @@ const withId = (c: DraftCompetency): DraftRow => ({ ...c, id: crypto.randomUUID(
  */
 export function useCompetencyDraftController(catalogue: CatalogueContent) {
   const [result, setResult] = useState<DraftResult>({ status: 'idle' });
-  const [allRows, setRows] = useState<DraftRow[]>([]);
+  const [allRows, setAllRows] = useState<DraftRow[]>([]);
+  // The rows whose weight the recruiter typed, latest last: they stay as typed while the others rebalance.
+  const [typed, setTyped] = useState<string[]>([]);
+  // Every change keeps the kept rows' weights at 100 (AIV-P1-289).
+  const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) =>
+    setAllRows((current) => balanced(next(current), held));
   const [industry, setIndustry] = useState<string | null>(null);
   // A regional hint the recruiter tried to make mandatory, until the next accepted change.
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const rows = visibleRows(allRows, industry);
   const drafted = result.status === 'drafted' ? result : null;
   const pack = (key: string | null) =>
-    key && drafted ? packCompetencies(catalogue, key, drafted.jobType, drafted.regions).map(withId) : [];
+    key && drafted ? packCompetencies(catalogue, key, drafted.jobType, drafted.regions).map(offered) : [];
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drafting, startDrafting] = useTransition();
   const [removedId, setRemovedId] = useState<string | null>(null);
@@ -58,8 +67,9 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       setResult(next);
       if (next.status === 'drafted') {
         const key = next.industry?.key ?? null;
-        const suggested = key ? packCompetencies(catalogue, key, next.jobType, next.regions).map(withId) : [];
-        setRows(withPack(next.competencies.map(withId), suggested));
+        const suggested = key ? packCompetencies(catalogue, key, next.jobType, next.regions).map(offered) : [];
+        setTyped([]);
+        setRows(() => withPack(next.competencies.map(offered), suggested), []);
         setIndustry(key);
         setEditingId(null);
         setRefusedId(null);
@@ -112,7 +122,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
           return setResult({ status: failure === 'saveForbidden' ? failure : 'copyFailed' });
         }
         if (!copied) return setResult({ status: 'copyFailed' });
-        setRows(copied.map(withId));
+        setRows(() => copied.map(withId));
         setIndustry(null);
         setResult({ status: 'copied', from });
       }),
@@ -135,12 +145,20 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       const row = allRows.find((r) => r.id === id);
       const next = row && changeRow(catalogue, row, change);
       setRefusedId(row && !next ? id : null);
-      if (next) setRows((current) => current.map((r) => (r.id === id ? next : r)));
+      if (!next) return;
+      const held = change.weightPercent === undefined ? typed : [...typed.filter((t) => t !== id), id];
+      setTyped(held);
+      setRows((current) => current.map((r) => (r.id === id ? next : r)), held);
     },
     /** "Not this industry" or "Add industry skills": the previous pack's suggestions give way to this one's, or none. */
     onIndustry: (key: string | null) => {
       setIndustry(key);
-      setRows((current) => withPack(current, pack(key)));
+      // AIV-P1-289: the generic industry suggestion the pack replaces is hidden, so it leaves the guide too.
+      setRows((current) => {
+        const next = withPack(current, pack(key));
+        const shown = new Set(visibleRows(next, key).map((row) => row.id));
+        return next.map((row) => (shown.has(row.id) ? row : { ...row, removed: true }));
+      });
       setEditingId(null);
     },
     onAddFromPack: (competency: DraftCompetency) => setRows((current) => [...current, withId(competency)]),

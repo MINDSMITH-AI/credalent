@@ -161,6 +161,11 @@ describe('Scenario: Weights rebalance when a suggestion was removed (AIV-P1-010)
     expect(weights(rebalanceWeights(rubric([25, 20, 15, 15, 10])))).toEqual([29, 23, 18, 18, 12]);
   });
 
+  it('AIV-P1-289: scales to another total the same way, for the weights beside one the recruiter is typing', () => {
+    expect(weights(rebalanceWeights(rubric([30, 20]), 40))).toEqual([24, 16]);
+    expect(weights(rebalanceWeights(rubric([98, 1, 1]), 3))).toEqual([1, 1, 1]);
+  });
+
   it("AIV-P1-165: a draft's weights go to steps of 5 that still total 100, a heavier weight never ending lighter", () => {
     const fives = (list: number[]) => weights(roundWeightsToFives(rubric(list)));
     expect(fives([29, 23, 18, 18, 12])).toEqual([30, 25, 20, 15, 10]);

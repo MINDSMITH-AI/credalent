@@ -41,10 +41,12 @@ async function openPreview(page: Page) {
   await expect(message).toHaveValue(
     /^Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share anything that shows \(1\) the (?:Gulf Arabic evaluation set you described and \(2\) the merchant help assistant you shipped|merchant help assistant you shipped and \(2\) the Gulf Arabic evaluation set you described), for example a dashboard export, a document, or a short write-up\?\n\nA link or file is fine\. Please remove anything confidential to your employer\.$/,
   );
+  // Sending is on here (OUTBOUND). Sara's own record holds no email, but her address arrived on a second record merged
+  // into hers (seed.ts), so the request is emailed (AIV-P1-296); only a press sends (evidence-request-send.spec.ts).
+  // The copied-link preview for a candidate with no email anywhere is evidence-request-merged-email.spec.ts.
   await expect(card).toContainText(
-    'Covers the 2 competencies that rest on claims. The candidate sees only this message.',
+    'Sends by email, with replies to you. Covers the 2 competencies that rest on claims. The candidate sees only this message.',
   );
-  // Sending is on here (OUTBOUND): only a press sends (evidence-request-send.spec.ts).
   await expect(card.getByRole('button', { name: 'Send request' })).toBeEnabled();
   return card;
 }

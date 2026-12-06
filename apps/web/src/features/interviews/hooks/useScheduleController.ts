@@ -5,6 +5,7 @@ import type { InterviewRow } from '../domain/interviews.ts';
 import type { InvitationDraft, InvitationError } from '../domain/invitation.ts';
 import {
   scheduleProblem,
+  zonedParts,
   zonedToUtc,
   type InterviewerOption,
   type ScheduleError,
@@ -34,6 +35,7 @@ export function useScheduleController(
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [interviewerUserId, setInterviewer] = useState('');
+  const [panel, setPanel] = useState<string[]>([]);
   const [meetingUrl, setMeetingUrl] = useState('');
   const [error, setError] = useState<ScheduleError | null>(null);
   const [clashAt, setClashAt] = useState<string | null>(null);
@@ -59,9 +61,14 @@ export function useScheduleController(
     row,
     onOpen(opened) {
       setRow(opened);
-      setDate('');
-      setTime('');
+      // The hiring owner who said they will join (AIV-P1-282): on the panel, at the first time that suits them; the
+      // recruiter confirms by scheduling.
+      const join = opened.ownerJoin;
+      const first = join?.times[0] ? zonedParts(join.times[0].start, timeZone) : null;
+      setDate(first?.date ?? '');
+      setTime(first?.time ?? '');
       setInterviewer(opened.interviewerUserId);
+      setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
       setMeetingUrl('');
       setError(null);
       setClashAt(null);
@@ -78,6 +85,10 @@ export function useScheduleController(
     timeZone,
     interviewerUserId,
     onInterviewerChange: edited(setInterviewer),
+    panel,
+    onPanelToggle: edited((userId: string) =>
+      setPanel((now) => (now.includes(userId) ? now.filter((id) => id !== userId) : [...now, userId])),
+    ),
     meetingUrl,
     onMeetingUrlChange: edited(setMeetingUrl),
     error,
@@ -103,6 +114,8 @@ export function useScheduleController(
           interviewId: row.id,
           scheduledAt: at.toISOString(),
           interviewerUserId,
+          // The first interviewer is never also on the panel.
+          panel: panel.filter((id) => id !== interviewerUserId),
           keepClash,
           ...(link && { meetingUrl: link }),
         });

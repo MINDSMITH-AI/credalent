@@ -58,6 +58,7 @@ export function ProfileLive({
   history,
   roles,
   notes,
+  answers,
   openRequest = false,
   requestStatus,
   children,
@@ -74,6 +75,8 @@ export function ProfileLive({
   roles: RolesView | null;
   /** "Notes" (AIV-P1-208), below the interview history. */
   notes?: ReactNode;
+  /** "Answers to your request" (AIV-P1-276), under "The proof behind it". */
+  answers?: ReactNode;
   /** My desk's "Step in" (AIV-P2-017): focus "Request evidence" on arrival; a URL never opens or creates anything. */
   openRequest?: boolean;
   /**
@@ -90,7 +93,12 @@ export function ProfileLive({
   const { jobId } = profile;
   const rows = next.row ? [next.row] : [];
   const choose = useChooseController({ jobId, rows }, t('choose.defaultReason'), nothing);
-  const pack = usePackController({ jobId, rows, packs: next.packs }, t('pack.defaultReason'), nothing);
+  const pack = usePackController(
+    { jobId, rows, packs: next.packs },
+    t('pack.defaultReason'),
+    t('pack.defaultName', { job: profile.jobTitle }),
+    nothing,
+  );
   const start = useStartController();
   const feedback = useFeedbackController();
   const rename = useNameController({ candidateId, jobId }, profile.name ?? '');
@@ -110,6 +118,7 @@ export function ProfileLive({
       history={history}
       roles={roles}
       notes={notes}
+      answers={answers}
       feedback={profile.canRateAi ? feedback : undefined}
       retry={retry}
       rename={profile.canRename ? rename : undefined}

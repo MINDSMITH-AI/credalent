@@ -26,12 +26,12 @@ expected:
       - Arabic and bilingual NLP
       - Product judgement
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 4c75d9eda1a3
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 0740c858c842
   output:
     competencies:
       - name: LLM assistant and retrieval system development
-        evidenceExpected: Built and deployed LLM assistants and retrieval systems used by real merchants in production environments.
+        evidenceExpected: Built and deployed large language model assistants and retrieval systems used by real merchants in production environments.
         weight: 30
         level: 4
         type: mandatory
@@ -42,7 +42,7 @@ recorded:
             end: 93
         claim: false
       - name: Evaluation set and retrieval metric creation
-        evidenceExpected: Created evaluation datasets and retrieval metrics to assess and decide production readiness of AI systems.
+        evidenceExpected: Designed and implemented evaluation datasets and retrieval metrics to assess and decide production readiness of AI systems.
         weight: 15
         level: 4
         type: mandatory
@@ -52,8 +52,8 @@ recorded:
             start: 94
             end: 170
         claim: false
-      - name: Production Python service development with testing
-        evidenceExpected: Wrote production-grade Python services with comprehensive tests and deployed them independently.
+      - name: Production Python service development
+        evidenceExpected: Wrote and deployed production-grade Python services with comprehensive testing and monitoring.
         weight: 20
         level: 4
         type: mandatory
@@ -63,8 +63,8 @@ recorded:
             start: 171
             end: 251
         claim: false
-      - name: Latency, cost, and incident management
-        evidenceExpected: Monitored and optimized latency, cost per request, and managed incidents to maintain service quality.
+      - name: System performance and cost optimization
+        evidenceExpected: Monitored and optimized latency, cost per request, and incident rates for deployed AI services.
         weight: 15
         level: 4
         type: mandatory
@@ -74,8 +74,8 @@ recorded:
             start: 252
             end: 310
         claim: false
-      - name: Bilingual assistant development (Arabic and English)
-        evidenceExpected: Developed AI assistants capable of answering users in both Arabic and English languages.
+      - name: Bilingual assistant support (Arabic and English)
+        evidenceExpected: Developed AI assistants capable of understanding and responding in both Arabic and English languages.
         weight: 20
         level: 3
         type: mandatory
@@ -87,38 +87,39 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: Knowledge of AI ethics and fairness
-        evidenceExpected: Demonstrated understanding and implementation of AI ethics and fairness principles in AI systems.
+      - name: Cloud infrastructure and deployment
+        evidenceExpected: Experience deploying and managing AI services on cloud platforms to ensure scalability and reliability.
         weight: 10
         level: 3
         type: desirable
-        why: The job involves deploying AI assistants for merchants, implying a need for ethical AI use and fairness, but the description does not mention ethics explicitly.
-        citations:
-          - sourceId: S1
-            quote: You will ship and run LLM assistants and retrieval systems that real merchants use every day.
-            start: 0
-            end: 93
-        claim: false
-      - name: Experience with cloud deployment platforms
-        evidenceExpected: Deployed AI services using cloud platforms like AWS, GCP, or Azure to ensure scalability and reliability.
-        weight: 10
-        level: 3
-        type: desirable
-        why: The job requires deploying production Python services, implying cloud or similar deployment experience, but the description does not specify any platform.
+        why: The description requires deploying production services but does not specify the deployment environment or infrastructure, implying cloud deployment knowledge is beneficial.
         citations:
           - sourceId: S1
             quote: You will write production Python services, with tests, and deploy them yourself.
             start: 171
             end: 251
         claim: false
+      - name: Data privacy and security in AI systems
+        evidenceExpected: Implemented data privacy and security measures in AI services to protect merchant data and comply with regulations.
+        weight: 10
+        level: 3
+        type: desirable
+        why: The job involves handling merchant data in AI assistants, but the description does not mention privacy or security, which are important for production systems.
+        citations:
+          - sourceId: S1
+            quote: You will ship and run LLM assistants and retrieval systems that real merchants use every day.
+            start: 0
+            end: 93
+        claim: false
   matches:
     LLM systems in production: LLM assistant and retrieval system development
     Retrieval and evaluation: Evaluation set and retrieval metric creation
-    Python service engineering: Production Python service development with testing
-    Cost and reliability: Latency, cost, and incident management
+    Python service engineering: Production Python service development
+    Cost and reliability: System performance and cost optimization
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
-      Knowledge of AI ethics and fairness: null
-      Experience with cloud deployment platforms: null
+      Cloud infrastructure and deployment: null
+      Data privacy and security in AI systems: null

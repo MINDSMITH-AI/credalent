@@ -18,13 +18,14 @@ expected:
     suggestions: []
     suggestions[*].name: []
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: b2dfaf617389
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: fb8c74de0bc8
   output:
     competencies: []
     refused: false
     reason: null
+    leftOut: null
     suggestions: []
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts: {}

@@ -25,12 +25,12 @@ expected:
       - Government procurement
       - ERP product knowledge
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: eb060e5957b4
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: fcc3e9bd8097
   output:
     competencies:
       - name: ERP Sales to Government Entities
-        evidenceExpected: A record of selling ERP solutions to government clients and closing high-value deals exceeding AED 1 million.
+        evidenceExpected: A candidate who has successfully sold ERP solutions to government entities and closed high-value deals above AED 1 million.
         weight: 70
         level: 4
         type: mandatory
@@ -41,7 +41,7 @@ recorded:
             end: 257
         claim: false
       - name: Pipeline Development via Outbound Calls
-        evidenceExpected: Demonstrated ability to build and manage a sales pipeline through proactive outbound calling strategies.
+        evidenceExpected: A candidate who has built their own sales pipeline through proactive outbound calling and lead generation.
         weight: 30
         level: 4
         type: mandatory
@@ -52,14 +52,15 @@ recorded:
             end: 314
         claim: false
     refused: true
-    reason: The description includes requirements about nationality, gender, age, university tier, previous employers, marital status, and owning a car, which are proxies and not skills shown by work, so these were excluded.
+    reason: The description includes requirements based on nationality, gender, age, education background, previous employers, years of experience, marital status, and vehicle ownership, which are proxies and not competencies, so they are left out.
+    leftOut: UAE nationals only. Male candidates preferred, age under 30. Must be from a top-tier university and ex-Oracle or ex-SAP. 5+ years experience. Must have own car and be married.
     suggestions:
-      - name: Knowledge of ERP Systems
-        evidenceExpected: Experience implementing or supporting ERP systems relevant to the sales process.
-        weight: 20
+      - name: Knowledge of ERP Industry and Market
+        evidenceExpected: A candidate who understands the ERP industry landscape, key competitors, and market trends relevant to government sales.
+        weight: 40
         level: 3
         type: desirable
-        why: The job involves selling ERP solutions but does not specify knowledge of ERP systems explicitly, which is important for effective sales.
+        why: The job involves selling ERP solutions but does not mention knowledge of the ERP industry or market, which is critical for effective sales.
         citations:
           - sourceId: S1
             quote: You will sell our ERP to government entities and close deals above AED 1 million.
@@ -67,11 +68,11 @@ recorded:
             end: 257
         claim: false
       - name: Arabic Language Proficiency
-        evidenceExpected: Ability to communicate fluently in Arabic, especially in a business context with government entities in UAE.
-        weight: 15
+        evidenceExpected: A candidate who has conducted sales or business communications in Arabic, especially relevant for UAE government entities.
+        weight: 30
         level: 3
         type: desirable
-        why: The job is in UAE selling to government entities, implying Arabic language skills are beneficial though not stated.
+        why: The job is in the UAE selling to government entities, implying the need for Arabic language skills, but the description does not mention language requirements.
         citations:
           - sourceId: S1
             quote: You will sell our ERP to government entities and close deals above AED 1 million.
@@ -82,7 +83,7 @@ recorded:
     Selling ERP to government entities: ERP Sales to Government Entities
     Building a pipeline through outbound calls: Pipeline Development via Outbound Calls
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
-      Knowledge of ERP Systems: null
+      Knowledge of ERP Industry and Market: null
       Arabic Language Proficiency: null

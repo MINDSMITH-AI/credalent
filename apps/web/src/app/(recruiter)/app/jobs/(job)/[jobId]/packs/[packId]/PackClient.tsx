@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from '@credalent/i18n/react';
 import { DecisionPack } from '@/features/decision-pack/components/DecisionPack.tsx';
 import type { ClientLinks, PackPage } from '@/features/decision-pack/domain/pack.ts';
 import { useMemberFactsController } from '@/features/decision-pack/hooks/useMemberFactsController.ts';
@@ -14,11 +15,12 @@ import { useRecordHireController } from '@/features/decision-pack/hooks/useRecor
  * decided, the recruiter records the hire (AIV-P2-032).
  */
 export function PackClient({ pack, links = null }: { pack: PackPage; links?: ClientLinks | null }) {
-  const record = useRecordDecisionsController(pack);
+  const record = useRecordDecisionsController(pack, undefined, links?.links);
   const note = usePackNoteController(pack);
   const facts = useMemberFactsController(pack);
   const share = useShareController(pack, links?.hiringOwner ?? null);
-  const hire = useRecordHireController(pack);
+  const t = useTranslations('decisionPack.hire.preview');
+  const hire = useRecordHireController(pack, t('defaultReason', { job: pack.job }));
   return (
     <DecisionPack
       view={{ status: 'ready', pack }}

@@ -11,17 +11,19 @@ export type InviteLinkPanelProps = {
   url: string;
   copied: 'copied' | 'failed' | null;
   onCopy: () => void;
+  /** Its title's heading level: under the members page's h2, 3; on a page with only its h1 above (AIV-P1-280), 2. */
+  level?: 2 | 3;
 };
 
 // Focus lands on the link, so the keyboard path to "Copy" is one Tab.
 const focusOnOpen = (element: HTMLElement | null) => element?.focus();
 
 /** The single-use invitation link, shown once, with "Copy". */
-export function InviteLinkPanel({ email, expiresAt, url, copied, onCopy }: InviteLinkPanelProps) {
+export function InviteLinkPanel({ email, expiresAt, url, copied, onCopy, level = 3 }: InviteLinkPanelProps) {
   const t = useTranslations('members.link');
   const id = useId();
   return (
-    <Card title={t('title', { email })} className="flex max-w-lg flex-col gap-3">
+    <Card title={t('title', { email })} level={level} className="flex max-w-lg flex-col gap-3">
       <p className="text-body">{t('once', { email, expiresAt: new Date(expiresAt) })}</p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={id}>{t('label')}</Label>

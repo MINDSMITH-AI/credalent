@@ -65,7 +65,8 @@ for (const theme of themes) {
     const levels = page
       .getByRole('table', { name: 'Agreed competencies' })
       .getByRole('cell', { name: /^Level \d of 5/ });
-    await expect(levels).toHaveCount(6);
+    // AIV-P1-289: the four drafted competencies; the two suggestions were left unticked.
+    await expect(levels).toHaveCount(4);
     for (const level of await levels.all()) await expect(level).toHaveText(/^Level \d of 5\S.+\.$/);
     // AIV-P1-165 "Scoring definitions are behind a toggle": collapsed, and Enter on the toggle expands them.
     const claim = page.getByText('Stated, with nothing to inspect. Counts as zero.');
@@ -83,11 +84,14 @@ for (const theme of themes) {
     await approve.focus();
     await page.keyboard.press('Enter');
     const card = page.getByRole('dialog', { name: 'Preview: approve scoring guide version 1' });
-    await expect(card.getByRole('listitem')).toHaveCount(6);
+    // AIV-P1-289: one item per saved competency, the four drafted ones.
+    await expect(card.getByRole('listitem')).toHaveCount(4);
     await expect(card.getByRole('listitem').first()).toHaveText(/\d+% · Level \d of 5 · (Mandatory|Desirable)$/);
     await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expect(card.getByRole('button', { name: 'Confirm approval' })).toBeDisabled();
+    // AIV-P1-290: the reason starts from an editable default naming the action.
+    const reason = card.getByRole('textbox', { name: 'Reason, recorded in the audit log' });
+    await expect(reason).toHaveValue(`Approved scoring guide version 1 for ${title}`);
     await expectAccessible(page);
     // Cancel: the scoring guide stays a draft (what cancelling writes, nothing, is the controller's unit test).
     await page.keyboard.press('Enter');
@@ -95,13 +99,13 @@ for (const theme of themes) {
     await expect(approve).toBeFocused();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Scoring guide/ })).toHaveAccessibleName('Scoring guide Not started');
+    await expect(page.getByRole('link', { name: /^Scoring guide/ })).toHaveAccessibleName('Scoring guide Current');
 
-    // Confirm with a reason.
+    // Confirm with the default reason (AIV-P1-290), from the keyboard.
     await approve.focus();
     await page.keyboard.press('Enter');
-    await card.getByRole('textbox', { name: 'Reason, recorded in the audit log' }).focus();
-    await page.keyboard.type('Matches the job description');
+    await reason.focus();
+    await expect(reason).toHaveValue(`Approved scoring guide version 1 for ${title}`);
     await card.getByRole('button', { name: 'Confirm approval' }).focus();
     await page.keyboard.press('Enter');
     await expect(
@@ -110,6 +114,10 @@ for (const theme of themes) {
     await expect(card).toBeHidden();
     await expect(approve).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^Scoring guide/ })).toHaveAccessibleName('Scoring guide Done');
+    // AIV-P1-279 "The stepper follows the job": approved with no candidates, adding them is the job's current step.
+    await expect(
+      page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { name: /^Candidates/ }),
+    ).toHaveAccessibleName('Candidates Current');
     // AIV-P1-165 "After approval, one next step": "Add CVs" is the page's one primary button.
     await expect(primaryButtons(page)).toHaveText(['Add CVs']);
     await expectAccessible(page);

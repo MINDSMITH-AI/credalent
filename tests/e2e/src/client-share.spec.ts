@@ -58,7 +58,7 @@ function modules(db: Db, now: () => Date = () => new Date()) {
  * Another link at `at` to the view "Send link" stored, made through the decisions contract as the action makes it: its
  * token, which the email carries and this spec cannot read back from the sealed message.
  */
-async function linkMadeAt(at: Date): Promise<string> {
+async function linkMadeAt(at: Date, more: Partial<ClientView> = {}): Promise<string> {
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const { workspaces, decisions } = modules(db, () => at);
@@ -69,7 +69,7 @@ async function linkMadeAt(at: Date): Promise<string> {
       if (!latest) throw new Error('Nothing was shared yet.');
       const input = {
         packId,
-        recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: latest.view }],
+        recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: { ...latest.view, ...more } }],
       };
       const [link] = (await decisions.sharePack(ctx, input)).links;
       if (!link) throw new Error('No link was made.');
@@ -271,9 +271,30 @@ test('Scenario: Summaries and sources, not raw files: the client page carries no
   await expect(page.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
   await expect(page.getByText(/^Answer by/)).toHaveCount(0);
   await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();
+  // AIV-P1-291 Scenario: No logo: with none stored, the header shows the workspace's initials. A stored logo needs Blob
+  // storage, which this harness has not: its image is ClientShare.test.tsx, the route logo/route.test.ts, and the
+  // live-link check client-share.test.ts against PostgreSQL.
+  const tile = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
+  await expect(tile).toHaveText(/^[A-Z0-9]{1,2}$/);
   await expectAccessible(page);
   await context.close();
 });
+
+// AIV-P1-291 Scenario: The share page shows the logo stored with the link, served through the link. This harness has no
+// Blob storage, so the image itself is a 404 here (its bytes and headers are logo/route.test.ts); the page draws it from
+// the stored id, with its name, axe clean.
+for (const theme of themes)
+  test(`Scenario: The share page shows the logo, not the letter (${theme})`, async ({ browser, baseURL }) => {
+    const token = await linkMadeAt(new Date(), { logoFileId: crypto.randomUUID() });
+    const context = await browser.newContext();
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const page = await context.newPage();
+    await page.goto(shareUrl(token));
+    const logo = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
+    await expect(logo).toHaveAttribute('src', `${shareUrl(token)}/logo`);
+    await expectAccessible(page);
+    await context.close();
+  });
 
 test('Scenario Outline: Invalid links: expired and unknown links show only why', async ({ browser }) => {
   const expired = await linkMadeAt(new Date(Date.now() - 15 * DAY));
@@ -309,7 +330,21 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
     }).toPass();
   };
   await choose('Sara Al Qahtani', 'Interview');
+  // AIV-P1-282 Scenario: Choose Interview and join: "I'll join the interview" and a time that suits, for Sara only.
+  const sara = page.getByRole('article').filter({ hasText: 'Sara Al Qahtani' });
+  await sara.getByRole('checkbox', { name: "I'll join the interview with Sara Al Qahtani" }).check();
+  await sara.getByLabel('Date, time 1').fill('2026-12-09');
+  await sara.getByLabel('From, time 1').fill('10:00');
+  await sara.getByLabel('To, time 1').fill('12:00');
+  // The join fields in light and dark.
+  for (const theme of themes) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset['theme'] = value;
+    }, theme);
+    await expectAccessible(page);
+  }
   await choose('Huda Al Mansoori', 'Interview');
+  // Scenario: The fields are optional: Huda's Interview is sent with no join line.
   await send.click();
   await expect(page.getByRole('contentinfo').getByRole('alert')).toHaveText(
     '2 of 3 decided. Choose an answer for everyone before you send.',
@@ -339,6 +374,9 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await expect(group('Arjun Menon').getByRole('radio', { name: 'Question' })).toBeChecked();
   await expect(group('Arjun Menon').getByRole('radio', { name: 'Question' })).toBeDisabled();
   await expect(send).toHaveCount(0);
+  await expect(sara.getByText('You will join the interview.')).toBeVisible();
+  await expect(sara.getByText(/^Suits .*9.* 10:00–12:00 \(Asia\/Dubai\)$/)).toBeVisible();
+  await expect(page.getByText('You will join the interview.')).toHaveCount(1);
   await context.close();
 });
 
@@ -353,6 +391,13 @@ test('Scenarios: Desk, and Pack shows the client view: the recruiter sees what t
   await expect(page.getByText('Client said: Interview').first()).toBeVisible();
   await expect(page.getByText('Client said: Question')).toBeVisible();
   await expect(page.getByText('Arjun: ask about on-call')).toBeVisible();
+  // AIV-P1-282: "Huda Client will join · suits Tue 9 Dec 10:00–12:00 (Asia/Dubai)", for Sara only.
+  await expect(page.getByText(/ will join · suits .*9.* 10:00–12:00 \(Asia\/Dubai\)$/)).toHaveCount(1);
+  // Scenario: Recording decisions starts from the owner's choice: Sara's Interview pre-fills Advance, marked.
+  const saraDecision = page.getByRole('radiogroup', { name: 'Your decision for Sara Al Qahtani' });
+  // AIV-P1-287: no interview is held on this job, so "Advance" names the next stage, not a round.
+  await expect(saraDecision.getByRole('radio', { name: 'Advance to the next stage' })).toBeChecked();
+  await expect(page.getByText('Hiring owner chose: Interview').first()).toBeVisible();
 });
 
 test('Scenario: Accessible and usable on a phone: no horizontal scroll at 375 px, axe clean in light and dark', async ({
@@ -464,7 +509,8 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   // Each card's strengths, risks and cited sources come from the worker's summaries, which this app does not run: the
   // cards render them as PackPreview.test.tsx proves; here the decided view keeps the cards and the summaries line.
   await expect(client.getByText("You see summaries and sources, not candidates' raw files.")).toBeVisible();
-  for (const decision of ['Decision: Advance to Round 2', 'Decision: Hold', 'Decision: Do not advance'])
+  // AIV-P1-287: no interview is held on this job, so the shared view reads "the next stage", as the recruiter's page.
+  for (const decision of ['Decision: Advance to the next stage', 'Decision: Hold', 'Decision: Do not advance'])
     await expect(client.getByText(decision)).toBeVisible();
   await expect(client.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
   await expect(client.getByRole('contentinfo')).toHaveCount(0);

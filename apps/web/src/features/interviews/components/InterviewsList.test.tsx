@@ -42,6 +42,8 @@ const row = (over: Partial<InterviewRow>): InterviewRow => ({
   meetingTool: null,
   applicationId: 'a1',
   jobId: 'j1',
+  panel: null,
+  ownerJoin: null,
   ...over,
 });
 const daniel = row({});
@@ -80,6 +82,7 @@ const ready = (over: Partial<Extract<InterviewsListView, { status: 'ready' }>> =
   meetingLink: null,
   start: { pending: false, onStart: () => {} },
   planNext: { pending: false, outcome: null, onPlan: () => {} },
+  panel: null,
   ...over,
 });
 

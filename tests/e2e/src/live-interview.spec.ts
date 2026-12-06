@@ -180,7 +180,7 @@ for (const theme of themes) {
     await field.fill('https://evilzoom.us/j/1');
     await dialog.getByRole('button', { name: 'Save link' }).click();
     await expect(dialog.getByRole('alert')).toHaveText(
-      'Paste the meeting link from your Teams, Google Meet or Zoom invitation.',
+      'This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://',
     );
     await expectAccessible(page);
     // By keyboard: replace the link and save with Enter.

@@ -66,6 +66,8 @@ const pack = (over: Partial<PackPage> = {}): PackPage => ({
     },
     decision: null,
     facts: null,
+    scorecards: [],
+    now: null,
   })),
   others: 2,
   mayDecide: true,
@@ -73,6 +75,7 @@ const pack = (over: Partial<PackPage> = {}): PackPage => ({
   mayPrepare: false,
   decided: null,
   hires: [],
+  nextRound: { n: 2, name: null },
   ...over,
 });
 const show = (page: PackPage) =>
@@ -95,6 +98,17 @@ describe('Scenario: Record decisions', () => {
           .map((r) => (r as HTMLInputElement).checked),
       ).toEqual([false, false, false]);
     expect(screen.getByText(/No candidate is contacted until you send a message yourself\./)).toBeTruthy();
+  });
+
+  // AIV-P1-287: with no next round the preview never names the Round 2 stage, so it cannot contradict the label.
+  it('no next round: "Advance to the next stage", previewed as joining the shortlist for the next stage', async () => {
+    show({ ...pack(), nextRound: null });
+    for (const name of NAMES) await choose(name, 'Advance to the next stage');
+    await userEvent.click(screen.getByRole('button', { name: 'Record decisions' }));
+    const preview = screen.getByRole('region', { name: 'Preview: record 3 decisions' });
+    expect(
+      within(preview).getAllByText('Advance to the next stage. They join the shortlist for the next stage.'),
+    ).toHaveLength(3);
   });
 
   // SAFETY: mutation check: onRecord opened the preview without the undecided() check -> this test failed (preview shown)
@@ -267,6 +281,12 @@ describe('Scenario: Recording a hire makes the metric observed', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByText('Preview: record Sara Al Qahtani as hired')).toBeTruthy();
     expect(fake.hire).not.toHaveBeenCalled();
+    // AIV-P1-290: the reason starts from an editable default; the person replaces it.
+    const reason = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Reason, recorded in the audit trail with the hire',
+    });
+    expect(reason.value).toBe('Hired for Senior AI Engineer');
+    await user.clear(reason);
     await user.keyboard('Offer accepted after Round 2.');
     await user.click(screen.getByRole('button', { name: 'Record hire' }));
     expect(fake.hire).toHaveBeenCalledWith({

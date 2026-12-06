@@ -20,8 +20,8 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 5d296b486f3e
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 471ed1a81ad6
   output:
     competencies:
       - name: Interaction design craft
@@ -50,6 +50,7 @@ recorded:
             quote: You prototype and test ideas before we build them
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Arabic and right-to-left design
         evidenceExpected: Shipped Arabic or right-to-left interfaces, and the layout decisions behind them
@@ -68,7 +69,7 @@ recorded:
         why: Every customer must be able to finish checkout, but the description does not mention accessibility.
         citations: []
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
       Arabic and right-to-left design: null
       Accessibility: citation

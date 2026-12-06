@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createAiClient, fakeProvider } from '@credalent/ai';
-import { createAssessmentHandlers } from '@credalent/assessment/composition';
+import type { AssessmentContract } from '@credalent/assessment';
+import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import {
@@ -26,7 +27,7 @@ import {
 } from '@credalent/evidence/composition';
 import type { FilesContract } from '@credalent/files';
 import { createCleanFileReader, createFiles, createPortalUploads, type BlobStore } from '@credalent/files/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
@@ -55,6 +56,13 @@ const PDF = 'application/pdf';
 const COST_CLAIM = 'I cut cost per request by 40%.';
 const ARABIC_CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
 const EXPORT_LINE = 'Cost per request fell from 0.042 to 0.025 USD after caching';
+// AIV-P1-275: Lukas's CV line, and the document he sends that disagrees with it on the team's size.
+const LUKAS_CV_LINE = 'Led a team of 4 engineers that built the checkout end-to-end suite.';
+const LUKAS_DOC_LINE = 'The checkout end-to-end suite was built by a team of 9 engineers.';
+// A reference call on the same competency: an independent source, no number to compare.
+const LUKAS_REFERENCE = 'His manager confirmed he owned the checkout end-to-end suite';
+/** What Document Intelligence reads from the next uploaded file. */
+let docLine = EXPORT_LINE;
 
 const competencies = [
   { id: LLM, name: 'LLM systems in production', weightPercent: 50 },
@@ -101,6 +109,63 @@ const mapAnswer = JSON.stringify({
   changes: [],
 });
 
+/**
+ * Once she sends it, the model sees the export alone as S1 (AIV-P1-260): her CV is unchanged, so its links are kept.
+ */
+const exportAnswer = JSON.stringify({
+  links: JSON.parse(mapAnswer)
+    .links.slice(0, 2)
+    .map((l: object) => ({ ...l, citations: [{ sourceId: 'S1', quote: EXPORT_LINE }] })),
+  changes: [],
+});
+
+/**
+ * AIV-P1-286: a note on the upload page, which the fake model calls submitted, Medium, at level 3 for Cost. Once she
+ * sends it, the model sees the note alone as S1 (AIV-P1-260): his CV is unchanged, so its links are kept.
+ */
+const NOTE = 'I added a response cache in front of the model and cut the cost per request.';
+const noteAnswer = JSON.stringify({
+  links: [
+    {
+      competencyId: COST,
+      strength: 'medium',
+      label: 'submitted',
+      level: 3,
+      limit: 'A note.',
+      citations: [{ sourceId: 'S1', quote: NOTE }],
+    },
+  ],
+  changes: [],
+});
+
+/** The model's links for one source sent alone, as S1: Lukas's CV, then his document (AIV-P1-275). */
+const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted', level: number) =>
+  JSON.stringify({
+    links: [
+      {
+        competencyId,
+        strength: label === 'claim' ? 'supporting' : 'medium',
+        label,
+        level,
+        limit: 'A claim until a document or a second source supports it.',
+        citations: [{ sourceId: 'S1', quote }],
+      },
+      ...(quote === LUKAS_CV_LINE
+        ? [
+            {
+              competencyId: ARABIC,
+              strength: 'supporting',
+              label: 'claim',
+              level: 3,
+              limit: 'A claim until a document or a second source supports it.',
+              citations: [{ sourceId: 'S1', quote: ARABIC_CLAIM }],
+            },
+          ]
+        : []),
+    ],
+    changes: [],
+  });
+
 /** Before she sends anything, or after it is deleted, the model sees her CV alone. */
 const cvAnswer = JSON.stringify({
   links: JSON.parse(mapAnswer).links.slice(2),
@@ -122,7 +187,7 @@ const docintel = setupServer(
       analyzeResult: {
         apiVersion: '2024-11-30',
         modelId: 'prebuilt-layout',
-        content: EXPORT_LINE,
+        content: docLine,
         pages: [
           {
             pageNumber: 1,
@@ -133,12 +198,12 @@ const docintel = setupServer(
             words: [],
             lines: [
               {
-                content: EXPORT_LINE,
+                content: docLine,
                 polygon: [1, 0, 7, 0, 7, 0.15, 1, 0.15],
-                spans: [{ offset: 0, length: EXPORT_LINE.length }],
+                spans: [{ offset: 0, length: docLine.length }],
               },
             ],
-            spans: [{ offset: 0, length: EXPORT_LINE.length }],
+            spans: [{ offset: 0, length: docLine.length }],
           },
         ],
         styles: [],
@@ -160,6 +225,7 @@ let portal: EvidencePortal;
 let consumer: ReturnType<typeof createConsumer>;
 let w1: string;
 let w2: string;
+let assessment: Pick<AssessmentContract, 'listRanking'>;
 const stored = new Map<string, { data: Buffer; contentType: string }>();
 const blobs: BlobStore = {
   uploadUrl: async (path) => `https://blob.credalent.example/${path}`,
@@ -273,12 +339,20 @@ const count = (workspaceId: string) =>
 const results = (candidateId: string) =>
   rows<{
     backed_score: number;
-    competencies: { competencyId: string; proven: { level: number }; claimedLevel: number }[];
+    upper_bound: number;
+    competencies: { competencyId: string; proven: { level: number }; claimedLevel: number; claimItemIds: string[] }[];
   }>(
     w1,
-    sql`select backed_score, competencies from assessment.result where candidate_id = ${candidateId}
+    sql`select backed_score, upper_bound, competencies from assessment.result where candidate_id = ${candidateId}
       order by assessed_at, id`,
   );
+
+/** The candidate's place in the job's ranking (AIV-P1-275), or undefined when unranked. */
+const rankOf = (candidateId: string) =>
+  as(w1, async (ctx) => {
+    const ranking = await assessment.listRanking(ctx, JOB);
+    return ranking.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === candidateId)?.rank : undefined;
+  });
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
@@ -292,6 +366,14 @@ beforeAll(async () => {
   const audit = createAudit(app);
   workspaces = createWorkspaces(app, audit);
   candidates = createCandidates(workspaces, () => NOW);
+  // The ranking reads only the job's id, client and approved version: no jobs module here.
+  const jobs = { getJob: async () => ({ id: JOB, clientId: null }), getApprovedRubric: async () => ({ id: RUBRIC }) };
+  assessment = createAssessment(
+    workspaces,
+    audit,
+    jobs as unknown as Parameters<typeof createAssessment>[2],
+    () => NOW,
+  );
   evidence = createEvidence(
     workspaces,
     audit,
@@ -335,7 +417,16 @@ beforeAll(async () => {
     ...createEvidenceMappingHandlers({
       db: app,
       ai: createAiClient({
-        provider: fakeProvider({ completion: cvAnswer, fixtures: [{ when: EXPORT_LINE, completion: mapAnswer }] }),
+        provider: fakeProvider({
+          completion: cvAnswer,
+          fixtures: [
+            { when: EXPORT_LINE, completion: exportAnswer },
+            { when: NOTE, completion: noteAnswer },
+            { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
+            { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
+            { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
+          ],
+        }),
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
         sleep: async () => {},
       }),
@@ -643,5 +734,424 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
     expect(await as(w1, (ctx) => files.refusedUploadCounts(ctx, [request.requestId]))).toEqual(
       new Map([[request.requestId, 1]]),
     );
+  });
+});
+
+describe('Feature: A re-assess with no new evidence gives the same scores and the same rank (AIV-P1-260)', () => {
+  // SAFETY: mutation check: stored a new run when the digest matched the newest run's -> this test failed (8 results)
+  it('Scenario: Eight re-assesses through the assessment worker store no new result and audit no score change', async () => {
+    const kristine = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Kristine Dela Cruz',
+        identifiers: [{ type: 'email', value: 'kristine.dela.cruz@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const [first] = await results(kristine);
+    expect(first?.backed_score).toBe(0);
+    const scoreChanges = () =>
+      rows(w1, sql`select id from audit.entry where action = 'score.changed' and subject_id = ${kristine}`);
+    expect(await scoreChanges()).toHaveLength(1);
+    for (let run = 2; run <= 8; run++) {
+      await as(w1, (ctx) => evidence.reassess(ctx, kristine, JOB));
+      await pump();
+    }
+    // The same score, from the same items: one stored result and one score-change entry, its first.
+    expect(await results(kristine)).toEqual([first]);
+    expect(await scoreChanges()).toHaveLength(1);
+    // Each re-assess is audited, with the recruiter as actor, its time and the reason.
+    const retried = await rows<{ actor_id: string; reason: string }>(
+      w1,
+      sql`select actor_id, after->>'reason' as reason from audit.entry
+        where action = 'evidence.retried' and subject_id = ${kristine}`,
+    );
+    expect(retried).toEqual(Array.from({ length: 7 }, () => ({ actor_id: ALEX, reason: 're-assess' })));
+  });
+});
+
+// Lukas's answer, read again by AIV-P1-276's scenarios below.
+let lukasAnswer: { candidateId: string; fileId: string } | undefined;
+
+describe('Feature: Answering an evidence request never makes a candidate look worse (AIV-P1-275)', () => {
+  // SAFETY: mutation check: let an open contradiction with an answer to a request withhold both items (dropped the
+  // `withSubmission` condition in shownAs) -> this test failed (the CV claim left "up to")
+  // SAFETY: mutation check: settled the disputed answer like any withheld link (dropped the `disputed` branch in
+  // mapEvidence) -> this test failed (the answer was "Independently corroborated" by the reference call and counted)
+  // SAFETY: mutation check: dropped `!c.withSubmission` in shownAs (corroboration.ts) -> this test failed (Cost's
+  // claimed level fell to the reference's 2; capped at the need, so neither the range nor the rank moves)
+  it('Scenario: A submission that disagrees with the CV is shown as a contradiction to check, and keeps the range', async () => {
+    const withLukasEvidence = async (displayName: string, email: string) => {
+      const personId = await as(w1, async (ctx) => {
+        const created = await candidates.findOrCreatePerson(ctx, {
+          displayName,
+          identifiers: [{ type: 'email', value: email }],
+          synthetic: true,
+        });
+        await evidence.recordEvidence(ctx, {
+          ...claims(created.personId),
+          items: [LUKAS_CV_LINE, ARABIC_CLAIM].map((excerpt) => ({
+            excerpt,
+            excerptSpan: null,
+            provenance: 'claim' as const,
+            strength: 'supporting' as const,
+            limit: 'A claim until a document or a second source supports it.',
+          })),
+        });
+        return created.personId;
+      });
+      await pump();
+      // The manager's reference call, recorded before any answer: an independent source on the same competency, mapped
+      // on its own (the CV is reused, AIV-P1-260).
+      await as(w1, (ctx) =>
+        evidence.recordReferenceCall(ctx, {
+          candidateId: personId,
+          calledOn: '2026-11-11',
+          calledRole: 'manager',
+          notes: LUKAS_REFERENCE,
+          synthetic: true,
+        }),
+      );
+      await pump();
+      return personId;
+    };
+    const lukas = await withLukasEvidence('Lukas Schmidt', 'lukas.schmidt@example.com');
+    // A later candidate with the same evidence ranks directly below him (same band and first assessment under the fixed
+    // clock; his later id sorts after), so a lower rank for Lukas after his answer would show.
+    const imran = await withLukasEvidence('Imran Qureshi', 'imran.qureshi@example.com');
+    const before = (await results(lukas)).at(-1);
+    const rankBefore = await rankOf(lukas);
+    expect(await rankOf(imran)).toBe((rankBefore ?? 0) + 1);
+    expect(before?.backed_score).toBe(0);
+    const cvItem = (before?.competencies.find((c) => c.competencyId === COST)?.claimItemIds ?? [])[0];
+    expect(cvItem).toBeDefined();
+
+    const request = await sent(lukas);
+    const file = await upload(request.token);
+    lukasAnswer = { candidateId: lukas, fileId: file };
+    docLine = LUKAS_DOC_LINE;
+    try {
+      expect(
+        await portal.saveAnswers(
+          request.token,
+          [
+            { competencyId: COST, link: null, fileId: file, interview: false },
+            // "I cannot share this" for Arabic.
+            { competencyId: ARABIC, link: null, fileId: null, interview: true },
+          ],
+          true,
+        ),
+      ).toBe('sent');
+      await pump();
+    } finally {
+      docLine = EXPORT_LINE;
+    }
+
+    // The two lines disagree on the team's size: an open contradiction, recorded.
+    const compared = await rows<{ outcome: string; resolved_at: Date | null }>(
+      w1,
+      sql`select outcome, resolved_at from evidence.comparison where candidate_id = ${lukas}
+        and mapping_id = (select id from evidence.mapping where candidate_id = ${lukas} order by created_at desc, id desc limit 1)`,
+    );
+    expect(compared).toEqual([{ outcome: 'contradiction', resolved_at: null }]);
+
+    // No other candidate was re-assessed in between, so his rank is not lower than before.
+    expect(await rankOf(lukas)).toBeLessThanOrEqual(rankBefore ?? 0);
+    // His backed score is 0 or more, his range is the same or wider, and the CV line is still cited as a claim.
+    const after = (await results(lukas)).at(-1);
+    expect(after?.backed_score).toBeGreaterThanOrEqual(before?.backed_score ?? 0);
+    expect(after?.upper_bound).toBeGreaterThanOrEqual(before?.upper_bound ?? 0);
+    const cost = after?.competencies.find((c) => c.competencyId === COST);
+    expect(cost?.claimedLevel).toBeGreaterThanOrEqual(3);
+    // "I cannot share this" changed nothing on Arabic: the same claimed level, still 0 backed.
+    const arabic = (r: typeof after) => r?.competencies.find((c) => c.competencyId === ARABIC);
+    expect(arabic(after)?.claimedLevel).toBe(arabic(before)?.claimedLevel);
+
+    // Both sides are cited, each a claim that counts zero, and each reads "Contradiction: check".
+    const listed = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, lukas, JOB));
+    // The answer is a claim that counts zero while the contradiction is open: the reference call does not corroborate
+    // it, so nothing on the competency is backed (AGENTS.md 1.6).
+    expect(cost?.proven.level).toBe(0);
+    expect(listed.some((i) => i.source.kind === 'reference_call' && i.competencies.length > 0)).toBe(true);
+    const cited = listed.filter((i) => cost?.claimItemIds.includes(i.id) && i.source.kind !== 'reference_call');
+    expect(cited.map((i) => [i.excerpt, i.provenance, i.openContradiction]).toSorted()).toEqual(
+      [
+        // The citation contract cites the sentence without its full stop.
+        [LUKAS_CV_LINE.slice(0, -1), 'claim', true],
+        [LUKAS_DOC_LINE.slice(0, -1), 'claim', true],
+      ].toSorted(),
+    );
+    expect(cited.find((i) => LUKAS_DOC_LINE.startsWith(i.excerpt))?.source.kind).toBe('portal_submission');
+    // No score change lowered his range, and none came from the contradiction alone.
+    const changes = await rows<{ upper: number; cause: string | null }>(
+      w1,
+      sql`select (after->>'upperBound')::int as upper, after->>'cause' as cause from audit.entry
+        where action = 'score.changed' and subject_id = ${lukas} order by seq`,
+    );
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.map((c) => c.upper)).toEqual(changes.map((c) => c.upper).toSorted((a, b) => a - b));
+    expect(changes.some((c) => c.cause === 'contradiction')).toBe(false);
+  });
+
+  it('Scenario: "I cannot share this" changes no score', async () => {
+    const daniel = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Daniel Novak',
+        identifiers: [{ type: 'email', value: 'daniel.novak@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const [before] = (await results(daniel)).slice(-1);
+    const rankBefore = await rankOf(daniel);
+    expect(rankBefore).toBeDefined();
+    const request = await sent(daniel);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        // Every ask must be answered; he can share none of it.
+        [COST, ARABIC].map((competencyId) => ({ competencyId, link: null, fileId: null, interview: true })),
+        true,
+      ),
+    ).toBe('sent');
+    // It was mapped and re-assessed: his claims now wait for the interview.
+    expect([...(await pump())]).toEqual(expect.arrayContaining(['EvidenceMapped.v1']));
+    const waiting = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, daniel, JOB));
+    const linked = waiting.filter((i) => i.competencies.length > 0);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((i) => i.provenance === 'awaiting-defence')).toBe(true);
+    const [after] = (await results(daniel)).slice(-1);
+    expect(after?.backed_score).toBe(before?.backed_score);
+    expect(after?.upper_bound).toBe(before?.upper_bound);
+    expect(await rankOf(daniel)).toBe(rankBefore);
+    expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
+      before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
+    );
+  });
+});
+
+describe('Scenario: The upload page note (AIV-P1-286)', () => {
+  // SAFETY: mutation check: wrote the note's item as provenance 'submitted', strength 'medium' in ingestAnswered -> this
+  // test failed (the item was not a claim)
+  it('Maria writes a note for Cost and reliability and sends: it is stored as her answer, labelled a claim, and counts zero', async () => {
+    const maria = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Maria Santos',
+        identifiers: [{ type: 'email', value: 'maria.santos@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(maria)));
+    await pump();
+    const before = (await results(maria)).at(-1);
+    const request = await sent(maria);
+    // Trimmed on the way in; a note alone answers the item.
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [
+          { competencyId: COST, link: null, fileId: null, interview: false, note: NOTE },
+          { competencyId: ARABIC, link: null, fileId: null, interview: true },
+        ],
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    const savedNotes = await rows<{ note: string | null }>(
+      w1,
+      sql`select note from evidence.request_answer where request_id = ${request.requestId} and competency_id = ${COST}`,
+    );
+    expect(savedNotes.map((a) => a.note)).toEqual([NOTE]);
+    // AIV-P1-276: the profile's "Answers to your request" lists it as a note, with the source made from it.
+    const read = await answers(ALEX, w1, maria);
+    expect(read?.rows.find((r) => r.competencyId === COST)).toMatchObject({ answer: 'note', fileId: null, link: null });
+    expect(read?.rows.find((r) => r.competencyId === COST)?.sourceIds).toHaveLength(1);
+    const [source] = await portalSources(maria);
+    const items = await rows<{ excerpt: string; provenance: string; strength: string; mapping_id: string | null }>(
+      w1,
+      sql`select excerpt, provenance, strength, mapping_id from evidence.item where source_id = ${source?.id ?? ''}`,
+    );
+    expect(items.filter((i) => i.mapping_id === null).map((i) => [i.excerpt, i.provenance, i.strength])).toEqual([
+      [NOTE, 'claim', 'claim'],
+    ]);
+    // Mapped as a claim, never backed: the model's "submitted, Medium" is settled to a claim.
+    const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, maria, JOB));
+    const fromNote = mapped.filter((i) => i.sourceId === source?.id);
+    expect(fromNote.flatMap((i) => i.competencies.map((c) => c.competencyId))).toContain(COST);
+    expect(fromNote.every((i) => i.provenance === 'claim')).toBe(true);
+    const latest = (await results(maria)).at(-1);
+    expect(latest?.backed_score).toBe(before?.backed_score);
+    expect(latest?.competencies.find((c) => c.competencyId === COST)?.proven.level).toBe(
+      before?.competencies.find((c) => c.competencyId === COST)?.proven.level,
+    );
+  });
+
+  it('a note over 2,000 characters is refused and nothing is saved', async () => {
+    const priya = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Priya Nair',
+        identifiers: [{ type: 'email', value: 'priya.nair@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(priya)));
+    await pump();
+    const request = await sent(priya);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [{ competencyId: COST, link: null, fileId: null, interview: false, note: 'x'.repeat(2001) }],
+        false,
+      ),
+    ).toBe('invalid');
+    expect(await rows(w1, sql`select 1 from evidence.request_answer where request_id = ${request.requestId}`)).toEqual(
+      [],
+    );
+  });
+});
+
+/** "Answers to your request" as the member reads them (AIV-P1-276). */
+const answers = (userId: string, workspaceId: string, candidateId: string) =>
+  workspaces.withWorkspace({ userId }, workspaceId, (ctx) => evidence.getRequestAnswers(ctx, candidateId, JOB));
+
+describe('Feature: See what a candidate sent in answer to my evidence request (AIV-P1-276)', () => {
+  const HUDA = '0190d4a2-0000-7000-8000-0000000048d1';
+
+  it("reads Lukas Schmidt's answer, sent in the AIV-P1-275 scenario above", () => {
+    expect(lukasAnswer).toBeDefined();
+  });
+
+  it('Scenario: The answers block lists every answer, with the file for a recruiter', async () => {
+    const { candidateId, fileId } = lukasAnswer ?? { candidateId: '', fileId: '' };
+    const read = await answers(ALEX, w1, candidateId);
+    const byCompetency = new Map(read?.rows.map((r) => [r.competencyId, r]));
+    expect(byCompetency.get(COST)).toMatchObject({ answer: 'file', fileId, link: null, answeredAt: NOW });
+    expect(byCompetency.get(COST)?.sourceIds).toHaveLength(1);
+    expect(byCompetency.get(ARABIC)).toMatchObject({ answer: 'cannot_share', fileId: null, sourceIds: [] });
+    expect(read?.sentAt).toEqual(NOW);
+  });
+
+  // SAFETY: mutation check: returned the file id and link to every role (`opens` always true in getRequestAnswers) ->
+  // this test failed
+  it('Scenario: A hiring owner sees the status, not the file', async () => {
+    const { candidateId, fileId } = lukasAnswer ?? { candidateId: '', fileId: '' };
+    await withWorkspace(app, w1, async (tx) => {
+      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${HUDA}, 'hiring_owner', 'active')`);
+      await tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+        values (gen_random_uuid(), ${w1}, ${HUDA}, ${JOB}, ${ALEX})`);
+    });
+    const read = await answers(HUDA, w1, candidateId);
+    expect(read?.rows.map((r) => [r.competencyId, r.answer, r.fileId, r.link]).toSorted()).toEqual(
+      [
+        [COST, 'file', null, null],
+        [ARABIC, 'cannot_share', null, null],
+      ].toSorted(),
+    );
+    // The file route's read refuses her too (`file.download` is for admins and recruiters, files.test.ts).
+    await expect(
+      workspaces.withWorkspace({ userId: HUDA }, w1, (ctx) => files.issueReadLink(ctx, fileId)),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('Scenario: Never sent: there is nothing to show', async () => {
+    const sara = await as(
+      w1,
+      async (ctx) =>
+        (
+          await candidates.findOrCreatePerson(ctx, {
+            displayName: 'Sara Al Qahtani',
+            identifiers: [{ type: 'email', value: 'sara.al.qahtani.never-asked@example.com' }],
+            synthetic: true,
+          })
+        ).personId,
+    );
+    expect(await answers(ALEX, w1, sara)).toBeNull();
+  });
+
+  // SAFETY: mutation check: set the request, request_item and request_answer tenant policies to USING (true) -> this test
+  // failed (w2 read w1's answers)
+  it("Scenario: Another workspace's request is never readable, under row-level security alone", async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    // The read's own join, with no workspace filter: row-level security is the only layer left.
+    const query = sql`select a.competency_id from evidence.request r
+      join evidence.request_item i on i.request_id = r.id
+      left join evidence.request_answer a on a.request_id = i.request_id and a.competency_id = i.competency_id
+      where r.candidate_id = ${candidateId}`;
+    expect(await rows(w1, query)).not.toEqual([]);
+    expect(await rows(w2, query)).toEqual([]);
+    expect(await answers(ALEX, w2, candidateId)).toBeNull();
+  });
+
+  it('the first pass follows the re-map: it is made on the result that cites his answer', async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    const theirs = await rows<{ id: string; first: string | null; competencies: { claimItemIds: string[] }[] }>(
+      w1,
+      sql`select r.id, r.competencies,
+          (select f.result_id from assessment.first_pass f where f.result_id = r.id) as first
+        from assessment.result r where r.candidate_id = ${candidateId} order by r.assessed_at desc, r.id desc`,
+    );
+    expect(theirs.length).toBeGreaterThan(1);
+    const [latest] = theirs;
+    expect(latest?.first).toBe(latest?.id);
+    // That result cites what he sent.
+    const answered = await rows<{ id: string }>(
+      w1,
+      sql`select i.id from evidence.item i join evidence.source s on s.workspace_id = i.workspace_id and s.id = i.source_id
+        where i.candidate_id = ${candidateId} and s.kind = 'portal_submission'`,
+    );
+    const cited = new Set(latest?.competencies.flatMap((c) => c.claimItemIds));
+    expect(answered.some((i) => cited.has(i.id))).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the `answered` gate in answersOf (answers shown whatever the request's status) ->
+  // this test failed (the saved file was listed, with its id)
+  it('Scenario: Answers she saved but has not sent are never shown or opened', async () => {
+    const paolo = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Paolo Garcia',
+        identifiers: [{ type: 'email', value: 'paolo.garcia.saved@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const request = await sent(paolo);
+    const file = await upload(request.token);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [
+          { competencyId: COST, link: null, fileId: file, interview: false },
+          { competencyId: ARABIC, link: null, fileId: null, interview: true },
+        ],
+        false,
+      ),
+    ).toBe('saved');
+    const read = await answers(ALEX, w1, paolo);
+    expect(read?.answered).toBe(false);
+    expect(read?.rows.map((r) => [r.answer, r.fileId, r.link])).toEqual([
+      [null, null, null],
+      [null, null, null],
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the `authorize(ctx, 'candidate.view', job)` call from getRequestAnswers -> this test
+  // failed (the ungranted hiring owner read the answers)
+  it('Scenario: A hiring owner not granted the job is refused', async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    const FAISAL = '0190d4a2-0000-7000-8000-0000000048d2';
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${FAISAL}, 'hiring_owner', 'active')`),
+    );
+    await expect(answers(FAISAL, w1, candidateId)).rejects.toThrow(ForbiddenError);
   });
 });

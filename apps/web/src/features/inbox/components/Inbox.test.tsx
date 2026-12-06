@@ -33,6 +33,7 @@ const row = (personId: string, name: string, firstPass: InboxRow['firstPass']): 
   submittedAt: null,
   latest: new Date('2026-11-16T08:00:00.000Z'),
   needsLook: false,
+  answered: false,
 });
 const done = (backed: number, restsOn: Extract<InboxRow['firstPass'], { status: 'done' }>['restsOn']) =>
   ({ status: 'done', backed, of: 3, nextStep: backed >= 2 ? 'assess_fully' : 'request_evidence', restsOn }) as const;
@@ -151,6 +152,16 @@ describe('Inbox', () => {
     expect(within(rowOf('Mark Reyes')).getByText('Summary not available yet')).toBeTruthy();
     expect(within(rowOf('Youssef Aziz')).getByText('Waiting for scoring guide approval')).toBeTruthy();
     expect(within(rowOf('Youssef Aziz')).queryByRole('link')).toBeNull();
+  });
+
+  // AIV-P1-276. SAFETY: mutation check: ignored `answered` in NextStepCell -> this test failed (Request evidence shown)
+  it('Scenario: The Inbox follows the answer: "Answered your request: review the answer", never "Request evidence"', () => {
+    const cvOnly = { source: 'cv_only' } as const;
+    const answered = { ...row('p-lukas', 'Lukas Schmidt', done(0, cvOnly)), answered: true };
+    show(<Inbox view={ready({ rows: [answered] })} />);
+    const link = within(rowOf('Lukas Schmidt')).getByRole('link', { name: 'Answered your request: review the answer' });
+    expect(link.getAttribute('href')).toBe('/app/candidates/p-lukas?job=j-qa#answers');
+    expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 
   it('Scenario: Strongest first, nobody rejected: the footer, and Show more while rows are left', async () => {

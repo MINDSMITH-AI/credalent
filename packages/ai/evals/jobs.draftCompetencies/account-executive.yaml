@@ -18,12 +18,12 @@ expected:
       - Retail industry knowledge
       - CRM and forecasting
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: be08c9a300c7
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 903361090ef2
   output:
     competencies:
-      - name: New business closing with mid-size retailers
-        evidenceExpected: A record of successfully closing deals with mid-size retail clients, demonstrating ability to convert prospects into customers.
+      - name: New Business Closing
+        evidenceExpected: A candidate who has successfully closed deals with mid-size retailers, demonstrating the ability to finalize sales agreements.
         weight: 50
         level: 4
         type: mandatory
@@ -33,8 +33,8 @@ recorded:
             start: 0
             end: 52
         claim: false
-      - name: Pipeline building and prospecting
-        evidenceExpected: Demonstrated experience in independently building and managing a sales pipeline of potential clients.
+      - name: Pipeline Building
+        evidenceExpected: A candidate who has built and managed their own sales pipeline, identifying and qualifying prospects independently.
         weight: 30
         level: 4
         type: mandatory
@@ -44,8 +44,8 @@ recorded:
             start: 53
             end: 94
         claim: false
-      - name: Contract negotiation with procurement teams
-        evidenceExpected: Experience in negotiating contracts and terms with procurement teams to close sales agreements.
+      - name: Contract Negotiation
+        evidenceExpected: A candidate who has negotiated contracts with procurement teams, showing skill in reaching mutually beneficial agreements.
         weight: 20
         level: 4
         type: mandatory
@@ -57,25 +57,26 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: Retail industry knowledge
-        evidenceExpected: Demonstrated understanding of retail industry dynamics and challenges relevant to mid-size retailers.
+      - name: Retail Industry Knowledge
+        evidenceExpected: A candidate who understands the retail market dynamics and challenges, enabling tailored sales strategies.
         weight: 15
         level: 3
         type: desirable
-        why: The job involves closing business with mid-size retailers but does not explicitly mention industry knowledge, which is important for effective sales.
+        why: The job involves closing business with mid-size retailers but does not mention knowledge of the retail industry explicitly.
         citations:
           - sourceId: S1
             quote: You will close new business with mid-size retailers.
             start: 0
             end: 52
         claim: false
-      - name: Sales CRM software proficiency
-        evidenceExpected: Experience using CRM software to manage sales pipelines and customer relationships effectively.
+      - name: Sales CRM Software Proficiency
+        evidenceExpected: A candidate who has used CRM tools to manage sales pipelines and customer interactions effectively.
         weight: 10
         level: 3
         type: desirable
-        why: Building and managing a sales pipeline implies use of CRM tools, but the description does not specify any software skills.
+        why: Building and managing a pipeline implies the use of CRM software, but the description does not mention any specific tools.
         citations:
           - sourceId: S1
             quote: You build your own pipeline of prospects.
@@ -83,11 +84,11 @@ recorded:
             end: 94
         claim: false
   matches:
-    Closing sales: New business closing with mid-size retailers
-    Prospecting and pipeline: Pipeline building and prospecting
-    Negotiation: Contract negotiation with procurement teams
+    Closing sales: New Business Closing
+    Prospecting and pipeline: Pipeline Building
+    Negotiation: Contract Negotiation
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
-      Retail industry knowledge: null
-      Sales CRM software proficiency: null
+      Retail Industry Knowledge: null
+      Sales CRM Software Proficiency: null

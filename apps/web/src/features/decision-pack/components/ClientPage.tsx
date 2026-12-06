@@ -6,14 +6,17 @@ import { BrandStrip, BrandTile, Button, Label, MatchRing, SegmentedControl, Text
 import Image from 'next/image';
 import { useId, type ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
-import { PAGE_CHOICES, type ClientPage as Page } from '../domain/client.ts';
+import { emptyJoin, PAGE_CHOICES, type ClientPage as Page } from '../domain/client.ts';
 import type { ClientChoicesView } from '../domain/pack.ts';
 import type { ShortlistMember } from '../domain/send.ts';
+import { JoinFields } from './JoinFields.tsx';
 
 // AIV-P1-269: the client's shortlist page in Simple mode, from board S.7 (docs/01-design/artboards/SimpleClient.dc.html),
 // drawn only from the view stored with the link. Deviations, each with its reason:
-// - the header is the workspace's accent band (ADR-016, 4.5:1 text on every accent) with its initials tile: the
-//   uploaded logo is served to signed-in members only. "Answer by" is left out for links shared before AIV-P1-268;
+// - the header is the workspace's accent band (ADR-016, 4.5:1 text on every accent) with its logo, served through the
+//   link (AIV-P1-291), or its initials tile when none was stored with the link; the recruiter's preview shows the
+//   saved logo. "Answer
+//   by" is left out for links shared before AIV-P1-268;
 // - the cards' Interview / Not now / Question is a radio group per person (one Tab stop, arrow keys), not three toggle
 //   buttons; Question opens a required field for the question, the board draws no field;
 // - each card's verified share is words ("72% verified"), not the five-segment meter, so it is never the only signal;
@@ -39,8 +42,11 @@ import type { ShortlistMember } from '../domain/send.ts';
 export function ClientPage({
   page,
   choices,
+  logoSrc = null,
 }: {
   page: Page;
+  /** The workspace logo, served through the link (AIV-P1-291); null shows the initials. */
+  logoSrc?: string | null;
   /** Null in the recruiter's preview: the answers are drawn, disabled, and nothing sends. */
   choices: ClientChoicesView | null;
 }) {
@@ -63,7 +69,7 @@ export function ClientPage({
               size="md"
               label={tr('branding.logo.alt', { name: page.workspace })}
               initials={initials(page.workspace)}
-              logoSrc={null}
+              logoSrc={logoSrc}
               accent={page.accent}
             />
           </span>
@@ -173,7 +179,9 @@ export function ClientPage({
                 ? t('missing', { decided: choices.decided, count })
                 : choices.needsText.length > 0
                   ? t('questionRequired')
-                  : null}
+                  : choices.joinToFix.length > 0
+                    ? t('join.timeToFix')
+                    : null}
           </p>
         </footer>
       )}
@@ -270,6 +278,16 @@ function Card({
               </span>
             )}
           </>
+        )}
+        {chosen === 'interview' && choices && (
+          <JoinFields
+            name={name}
+            join={choices.joins[m.candidateId] ?? emptyJoin()}
+            sent={choices.sentJoins[m.candidateId]}
+            readOnly={readOnly}
+            toFix={choices.joinToFix.includes(m.candidateId)}
+            onChange={(join) => choices.onJoin(m.candidateId, join)}
+          />
         )}
       </div>
     </article>

@@ -10,6 +10,8 @@ export type NeedRow = {
   name: string;
   proven: number;
   claimed: number;
+  /** "Up to" here when it is below the claimed level: a CV line counted on another competency (AIV-P1-285). */
+  upTo?: number;
   needed: number;
   /**
    * Whether any work was looked at for the competency (AIV-P1-257): something backs the proven level, or an item
@@ -44,6 +46,7 @@ export const needRows = (
             name,
             proven: r.proven.level,
             claimed: r.claimedLevel,
+            ...(r.countedLevel !== undefined && { upTo: r.countedLevel }),
             needed: r.levelNeeded,
             // SAFETY: only a row with nothing but the candidate's word is "not inspected". Work that was looked at
             // stays a shortfall even when the result cites it nowhere: an item linked at level 0, or a contradicted

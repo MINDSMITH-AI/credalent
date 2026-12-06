@@ -39,7 +39,15 @@ export type EvidenceCard = {
    * differs from the lead's, so no item reads under a stronger label than its own (AGENTS.md 1.6). `date` is a CV
    * role's dates as the CV writes them, their own cited excerpt (AIV-P1-251); null on any other item.
    */
-  items: { id: string; excerpt: string; date?: string | null; highlighted: boolean; own: EvidenceCard['lead'] }[];
+  items: {
+    id: string;
+    excerpt: string;
+    date?: string | null;
+    highlighted: boolean;
+    own: EvidenceCard['lead'];
+    /** The competency this CV line counts for instead (AIV-P1-285): "Same CV line as {competency}: counted once". */
+    countedFor?: string;
+  }[];
   sources: SourceChip[];
   /**
    * Nothing behind the proven level, only claims: the competency is backed at zero, whatever strength a claim is
@@ -50,6 +58,11 @@ export type EvidenceCard = {
   limits: string[];
   /** "Also submitted by another applicant" on a cited source (AIV-P1-133); absent when none is flagged. */
   duplicates?: DuplicateNote[];
+  /**
+   * A cited item is in a contradiction no person has resolved (AIV-P1-275): "Contradiction: check", both sides still
+   * cited and linked. Absent when none is.
+   */
+  contradiction?: true;
 };
 
 /**
@@ -155,6 +168,8 @@ export function evidenceCards(
       if (name === undefined) return [];
       const proven = pick(result.proven.itemIds);
       const claims = pick(result.claimItemIds);
+      // AIV-P1-285: a CV line that widens "up to" on another competency is still cited here, labelled counted once.
+      const countedFor = new Map((result.sameLine ?? []).map((s) => [s.itemId, names.get(s.countedFor)]));
       const items = [...proven, ...claims];
       const flagged = [...new Set(items.map((i) => i.source.id))].flatMap((id) => duplicates.get(id) ?? []);
       const [lead] = (proven.length ? proven : claims).toSorted(stronger);
@@ -175,11 +190,18 @@ export function evidenceCards(
         name,
         weightPercent: result.weightPercent,
         lead: lead ? { strength: lead.strength, provenance: shown(lead) } : null,
-        items: [...proven.map((i) => view(i, true)), ...claims.map((i) => view(i, false))],
+        items: [
+          ...proven.map((i) => view(i, true)),
+          ...claims.map((i) => {
+            const elsewhere = countedFor.get(i.id);
+            return { ...view(i, false), ...(elsewhere && { countedFor: elsewhere }) };
+          }),
+        ],
         sources: chips(items, canOpenFiles),
         claimOnly: proven.length === 0 && claims.length > 0,
         limits: [...new Set(items.filter((i) => i.strength !== 'claim').map((i) => i.limit))],
         ...(flagged.length > 0 && { duplicates: flagged }),
+        ...(items.some((i) => i.openContradiction) && { contradiction: true as const }),
       };
     });
 }

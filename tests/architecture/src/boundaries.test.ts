@@ -125,6 +125,15 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['apps/web/src/server/y.ts', 'apps/web/src/server/z.ts', 'modules/workspaces/src/application/x.ts']);
   });
 
+  // SAFETY: mutation check: removed the invited-owner-from-accept check -> this test failed
+  it('a call to assignInvitedOwner outside the accept action is reported (AIV-P1-297)', () => {
+    expect(
+      findViolations(fixture('invited-owner'))
+        .filter((v) => v.rule === 'invited-owner-from-accept')
+        .map((v) => v.file),
+    ).toEqual(['apps/web/src/features/job-header/services/x.ts']);
+  });
+
   // SAFETY: mutation check: removed the job-owner-from-jobs check -> this test failed
   it('a call to setJobOwner outside the jobs module is reported (AIV-P1-056)', () => {
     expect(

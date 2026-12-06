@@ -385,12 +385,13 @@ describe('Undo send and the email send never interleave', () => {
       await tx.execute(sql`update notifications.message set status = 'sent' where caused_by = ${shareId}`);
     });
     await isLocked;
-    const undoing = undo(packId);
+    // Handled from the start: once the send commits the undo rejects, and a rejection with no handler yet fails the run.
+    const undone = expect(undo(packId)).rejects.toThrow('can no longer be taken back');
     // The undo is waiting on the lock: let the send finish.
     await new Promise((resolve) => setTimeout(resolve, 300));
     release();
     await sending;
-    await expect(undoing).rejects.toThrow('can no longer be taken back');
+    await undone;
     expect((await shareRow(shareId))?.revoked_at).toBeNull();
     expect(await emails(shareId)).toEqual([{ template: 'pack-shared', status: 'sent' }]);
   });

@@ -8,7 +8,7 @@ import type { DirectorySearch, PendingApproval } from '../application/directory.
 import type { ChangeStatusInput } from '../application/status.ts';
 import type { Branding } from '../domain/branding.ts';
 import type { ConnectorChange, SettingsPatch, WorkspaceSettings } from '../domain/settings.ts';
-import type { InvitationView, InviteMemberInput, JobAccess } from '../application/invitations.ts';
+import type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
 import type { Invitation } from '../domain/invitation.ts';
 import type {
   AiTokenUse,
@@ -47,8 +47,8 @@ export type {
   WorkspaceType,
 } from '../domain/workspace.ts';
 export type { ChangeStatusInput } from '../application/status.ts';
-export type { InvitationView, InviteMemberInput, JobAccess } from '../application/invitations.ts';
-export { invitationState } from '../domain/invitation.ts';
+export type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
+export { invitationState, invitesOwnerOf } from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
 export type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 export type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
@@ -255,13 +255,30 @@ export interface WorkspacesContract {
     alongside?: (invitation: Invitation, token: string) => Promise<void>,
   ): Promise<{ invitation: Invitation; token: string }>;
   /**
+   * Admins and recruiters: `inviteMember` with role hiring owner (AIV-P1-280, Add a job and the job header) or
+   * interviewer (a guest interviewer, AIV-P1-281) and a grant to `jobId` only; `member.invited` records the job id and
+   * `reason` as its note. The caller checks the job is the workspace's.
+   */
+  inviteToJob(
+    ctx: WorkspaceContext,
+    input: InviteToJobInput,
+    alongside?: (invitation: Invitation, token: string) => Promise<void>,
+  ): Promise<{ invitation: Invitation; token: string }>;
+  /**
+   * Admins and recruiters (AIV-P1-280): this job's hiring-owner invitations neither accepted nor revoked, expired ones
+   * included, newest first. An expired one still reads "invited, not yet accepted": "Copy the link again" restarts it.
+   */
+  listJobInvitations(ctx: WorkspaceContext, jobId: string): Promise<Invitation[]>;
+  /**
    * Admins (AIV-P1-205). Replaces the link of an invitation neither accepted nor revoked: the old one opens nothing, the
    * expiry restarts, `invitation.link_reissued` is audited last, and the new token is returned once. Throws
-   * `invitation_invalid` for an unknown, accepted or revoked invitation, or one of another workspace.
+   * `invitation_invalid` for an unknown, accepted or revoked invitation, or one of another workspace. With `jobId`,
+   * admins and recruiters, for that job's hiring-owner invitation only (AIV-P1-280).
    */
   reissueInvitationLink(
     ctx: WorkspaceContext,
     invitationId: string,
+    jobId?: string,
   ): Promise<{ invitation: Invitation; token: string }>;
   /** Admins. Invitations neither accepted nor revoked, newest first, expired ones included. */
   listInvitations(ctx: WorkspaceContext): Promise<Invitation[]>;
@@ -274,7 +291,12 @@ export interface WorkspacesContract {
    * and job grants (each audited; an archived client's is skipped) and lands in the workspace, in one transaction.
    * Throws `invitation_invalid`, `already_member`, or `WorkspacePausedError` while the workspace is not active.
    */
-  acceptInvitation(user: { userId: string; email: string }, token: string): Promise<{ workspaceId: string }>;
+  acceptInvitation(
+    user: { userId: string; email: string },
+    token: string,
+    /** Runs as the new member, in the acceptance's transaction, before its audit entry (AIV-P1-297). */
+    alongside?: (ctx: WorkspaceContext, invitation: Invitation) => Promise<void>,
+  ): Promise<{ workspaceId: string }>;
   /** Admins. The member's grants become exactly `access` (each change audited); next request onwards. */
   changeJobAccess(ctx: WorkspaceContext, userId: string, access: JobAccess): Promise<void>;
   /**

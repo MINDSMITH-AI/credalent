@@ -212,6 +212,7 @@ describe('Scenario: The confirm call creates the job and starts drafting', () =>
       ],
       suggestions: [{ name: 'Cost control', weightPercent: 40 }],
       leftOutNonSkill: false,
+      leftOut: null,
     });
     await call({ ...input, confirmationId: await preview() });
     await afterTask(0)();

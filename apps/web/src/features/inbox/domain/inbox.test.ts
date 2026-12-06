@@ -97,6 +97,15 @@ describe('Scenario: Header and views', () => {
     expect(names('severalJobs')).toEqual(['Youssef Aziz']);
     expect(names('submitted')).toEqual(['Anna Schmidt']);
   });
+
+  // AIV-P1-276. SAFETY: mutation check: kept answered rows in "Needs evidence" -> this test failed
+  it('someone who answered the request reviews the answer: out of "Needs evidence", no longer asked again', () => {
+    const answered = toInbox([QA, { ...AI, answered: new Set(['p-paolo']) }, BACKEND], worthYourTime, NOW);
+    const paolo = answered.rows.find((row) => row.personId === 'p-paolo');
+    expect(paolo?.answered).toBe(true);
+    expect(rowsInView(answered, 'needsEvidence').map((row) => row.name)).not.toContain('Paolo Garcia');
+    expect(rowsInView(answered, 'everyone').map((row) => row.name)).toContain('Paolo Garcia');
+  });
 });
 
 describe('Scenario: A row shows what the first pass rests on', () => {

@@ -106,6 +106,10 @@ const PLATFORM_AUDIT_READ = /\.listPlatformEntries\(/;
 // AIV-P1-056: setJobOwner trusts the job id and the previous owner it is given, so only the jobs module, which passes
 // the job it is saving, calls it.
 const JOB_OWNER_CALL = /\.setJobOwner\(/;
+// AIV-P1-297: assignInvitedOwner trusts the invitation it is given (its inviter becomes the audit actor), so only the
+// accept action, which passes the invitation the workspaces module just accepted, calls it.
+const INVITED_OWNER_CALL = /\.assignInvitedOwner\(/;
+const INVITED_OWNER_CALLER = /apps[/\\]web[/\\]src[/\\]features[/\\]members[/\\]services[/\\]acceptInvitation\.ts$/;
 // AIV-P2-044 (ADR-013 point 15): the catalogue is read from the database; its old code constants must not come back.
 const CODE_CATALOGUE =
   /\b(?:JOB_TYPES|JOB_TYPE_CATALOGUE|JOB_TYPE_CATALOGUE_VERSION|DOMAIN_KEYS|DOMAIN_PACK_CATALOGUE_VERSION|listDomainPacks|getDomainPack)\b/;
@@ -253,6 +257,19 @@ export function findViolations(root: string): Violation[] {
           file: rel,
           detail:
             'listPlatformEntries is called only from app/(ops), features/ops*, server/ops*, server/operator.ts or modules/ops (ADR-012)',
+        });
+
+      if (
+        unit !== 'modules/jobs' &&
+        !INVITED_OWNER_CALLER.test(file) &&
+        !/\.test\.tsx?$/.test(file) &&
+        INVITED_OWNER_CALL.test(readFileSync(file, 'utf8'))
+      )
+        violations.push({
+          rule: 'invited-owner-from-accept',
+          file: rel,
+          detail:
+            'assignInvitedOwner is called only by the accept action, for the invitation just accepted (AIV-P1-297)',
         });
 
       if (

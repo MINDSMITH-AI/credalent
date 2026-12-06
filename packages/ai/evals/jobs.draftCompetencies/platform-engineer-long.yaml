@@ -28,13 +28,13 @@ expected:
       - Platform security
       - Location data at scale
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 0d8d61937bd1
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 7da4a38fae30
   output:
     competencies:
       - name: Kubernetes Cluster Management
         evidenceExpected: Built and maintained Kubernetes clusters hosting production services, ensuring stability and routine upgrades.
-        weight: 25
+        weight: 20
         level: 4
         type: mandatory
         citations:
@@ -44,7 +44,7 @@ recorded:
             end: 87
         claim: false
       - name: Infrastructure as Code with Terraform
-        evidenceExpected: Managed cluster networking and infrastructure using Terraform scripts to automate deployment and configuration.
+        evidenceExpected: Managed cluster infrastructure and networking using Terraform scripts to automate deployment and configuration.
         weight: 15
         level: 4
         type: mandatory
@@ -54,8 +54,8 @@ recorded:
             start: 88
             end: 147
         claim: false
-      - name: CI/CD Pipeline Development
-        evidenceExpected: Built deployment pipelines enabling multiple daily releases with safe rollback capabilities.
+      - name: Deployment Pipeline Development
+        evidenceExpected: Built deployment pipelines enabling multiple daily releases with safe rollback mechanisms.
         weight: 15
         level: 4
         type: mandatory
@@ -65,9 +65,9 @@ recorded:
             start: 175
             end: 271
         claim: false
-      - name: Monitoring and Alerting Setup
-        evidenceExpected: Defined metrics, logs, and alerts to detect unhealthy services and maintain platform health.
-        weight: 10
+      - name: Monitoring and Alerting Configuration
+        evidenceExpected: Defined metrics, logs, and alerts to detect service health issues effectively.
+        weight: 12
         level: 4
         type: mandatory
         citations:
@@ -76,9 +76,9 @@ recorded:
             start: 272
             end: 347
         claim: false
-      - name: Runbook Creation and Documentation
-        evidenceExpected: Authored runbooks for incident response and operational procedures to guide teams during outages.
-        weight: 10
+      - name: Runbook Authoring
+        evidenceExpected: Wrote runbooks detailing procedures for handling alerts and incidents.
+        weight: 8
         level: 3
         type: mandatory
         citations:
@@ -87,8 +87,8 @@ recorded:
             start: 353
             end: 385
         claim: false
-      - name: Incident Management and On-call Participation
-        evidenceExpected: Participated in on-call rotations and led incident reviews fostering a blameless culture.
+      - name: Incident Management and Review Leadership
+        evidenceExpected: Participated in on-call rotations and led blameless incident reviews to improve platform reliability.
         weight: 10
         level: 4
         type: mandatory
@@ -99,8 +99,8 @@ recorded:
             end: 460
         claim: false
       - name: Cloud Cost Management and Reporting
-        evidenceExpected: Monitored and controlled cloud spending, providing cost visibility to service teams.
-        weight: 15
+        evidenceExpected: Monitored and controlled monthly cloud expenses, providing cost visibility to teams.
+        weight: 10
         level: 3
         type: mandatory
         citations:
@@ -111,40 +111,41 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: Log Analysis and Troubleshooting
-        evidenceExpected: Analyzed logs to diagnose and resolve platform issues proactively.
-        weight: 10
+      - name: Cloud Platform Expertise
+        evidenceExpected: Experience building and operating services on cloud platforms like AWS, GCP, or Azure.
+        weight: 8
         level: 3
         type: desirable
-        why: The description mentions defining logs and alerts but does not explicitly state log analysis or troubleshooting skills, which are implied for effective incident management.
+        why: The job involves managing Kubernetes clusters and cloud costs, implying cloud platform knowledge though not explicitly stated.
         citations:
           - sourceId: S1
-            quote: You define the metrics, logs and alerts that tell us a service is unhealthy
-            start: 272
-            end: 347
+            quote: You will run the Kubernetes clusters that host every service of our logistics platform.
+            start: 0
+            end: 87
         claim: false
-      - name: Networking Fundamentals
-        evidenceExpected: Designed and troubleshot network configurations to ensure cluster connectivity and performance.
-        weight: 10
+      - name: Containerization and Docker
+        evidenceExpected: Experience building, managing, and deploying containerized applications using Docker.
+        weight: 7
         level: 3
         type: desirable
-        why: Managing cluster networking with Terraform implies a need for networking knowledge, but the description does not explicitly state networking skills.
+        why: Managing Kubernetes clusters implies container orchestration and container knowledge, but Docker is not explicitly mentioned.
         citations:
           - sourceId: S1
-            quote: You manage the clusters and their networking with Terraform
-            start: 88
-            end: 147
+            quote: You will run the Kubernetes clusters that host every service of our logistics platform.
+            start: 0
+            end: 87
         claim: false
   matches:
     Kubernetes operations: Kubernetes Cluster Management
     Infrastructure as code: Infrastructure as Code with Terraform
-    Deployment pipelines: CI/CD Pipeline Development
-    Observability and alerting: Monitoring and Alerting Setup
-    Incident response: Incident Management and On-call Participation
+    Deployment pipelines: Deployment Pipeline Development
+    Observability and alerting: Monitoring and Alerting Configuration
+    Incident response: Incident Management and Review Leadership
     Cloud cost management: Cloud Cost Management and Reporting
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts:
-      Log Analysis and Troubleshooting: null
-      Networking Fundamentals: null
+      Cloud Platform Expertise: null
+      Containerization and Docker: null

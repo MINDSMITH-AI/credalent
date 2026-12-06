@@ -5,7 +5,8 @@ import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
-import { createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
+import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
+import { createInterviews } from '@credalent/interviews/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Page } from '@playwright/test';
@@ -58,6 +59,7 @@ test.beforeAll(async () => {
     const evidence = createEvidence(workspaces, audit, undefined, applied);
     const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
     const decisions = createDecisions(workspaces, jobs, assessment, audit);
+    const interviews = createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
       await ctx.tx.execute(
         sql`insert into workspaces.member (workspace_id, user_id, role, status) values
@@ -99,7 +101,7 @@ test.beforeAll(async () => {
       if (!rubric) throw new Error('The rubric was not approved.');
       const members: { candidateId: string }[] = [];
       for (const [i, name] of NAMES.entries()) {
-        const { personId } = await receiveConfirmed(intake, ctx, {
+        const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
             displayName: name,
@@ -139,6 +141,19 @@ test.beforeAll(async () => {
           evidence: await evidence.listEvidenceForCandidate(ctx, personId, job.id),
         });
         members.push({ candidateId: personId });
+        // AIV-P1-287: Sara's Round 1 interview is held, so "Advance" names Round 2 and her card shows the scorecard.
+        if (i === 0) {
+          const competency = rubric.competencies[0];
+          if (!competency) throw new Error('The rubric has no competency to interview on.');
+          const { interviewId } = await interviews.createInterview(ctx, {
+            applicationId,
+            round: 1,
+            interviewerUserId: made.creatorUserId,
+            competencyIds: [competency.id],
+          });
+          // Set up as held: the scorecard's own submit is submit-scorecard.spec.ts.
+          await ctx.tx.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
+        }
       }
       const { packId } = await decisions.createPack(ctx, {
         reason: 'Shortlist for the hiring decision',
@@ -391,6 +406,13 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   expect(before.decisions).toBe(0);
   await openPack(page, zaid);
   await expect(page.getByText(/^You record the decision for this job\./)).toBeVisible();
+  // AIV-P1-287: the job's must-have with its level, and Sara's Round 1 scorecard on her card, linked to it.
+  await expect(page.getByRole('list', { name: 'Must-haves' })).toHaveText(
+    'Python service engineering · level 3 needed',
+  );
+  const sara = page.getByRole('region', { name: 'Sara Al Qahtani' }).getByRole('list', { name: 'Interview results' });
+  await expect(sara).toContainText(/^Round 1 · 1 scorecard ·/);
+  await expect(sara.getByRole('link')).toHaveAttribute('href', /^\/app\/interviews\/[0-9a-f-]+$/);
   // Nothing is chosen for anyone at first: Credalent's recommendation decides nothing.
   for (const name of NAMES)
     for (const radio of await group(page, name).getByRole('radio').all()) await expect(radio).not.toBeChecked();

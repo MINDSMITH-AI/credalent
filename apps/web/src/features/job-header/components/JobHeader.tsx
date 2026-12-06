@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
 import { PageHeader } from '@/features/shell';
-import { jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
+import { JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
 
 const check = (
   <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -14,8 +14,9 @@ const check = (
 );
 
 // "Add CVs" in the header's actions (AIV-P1-101, AIV-P1-165): the Rubric artboard's "Import candidates" and the
-// Candidates artboard's "Add candidates", one name for the action. It opens the Add CVs dialog over the job page.
-const ADD_CVS_PAGES: readonly JobPage[] = ['rubric', 'candidates'];
+// Candidates artboard's "Add candidates", one name for the action. It opens the Add CVs dialog over the job page. It
+// stays on every step of the job but Add CVs itself, which is the same action as a page (AIV-P1-278).
+const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
  * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Primary
@@ -31,17 +32,23 @@ export function AddCvsButton({ primary, ...props }: ButtonProps & { primary: boo
   );
 }
 
-/** Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. */
+/**
+ * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviation: the
+ * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" nor "Invite someone new" (AIV-P1-280).
+ */
 export function JobHeader({
   view,
   current,
   ownerAction,
   addCvs,
   jobActions,
+  invitedOwner = null,
 }: {
   view: JobHeaderView;
+  /** The invitee's name while the job has no hiring owner and an invitation is open (AIV-P1-280). */
+  invitedOwner?: string | null;
   current: JobPage | null;
-  /** The admin's "Change hiring owner" control, shown beside the meta line (AIV-P1-097). */
+  /** The hiring-owner controls under the meta line: "Change hiring owner" (AIV-P1-097), "Invite someone new" (AIV-P1-280). */
   ownerAction?: ReactNode;
   /** The Add CVs dialog and its button, for admins and recruiters only; the add-applicants action checks it again. */
   addCvs?: ReactNode;
@@ -56,7 +63,11 @@ export function JobHeader({
   const meta = [
     view.team,
     view.location,
-    view.hiringOwner ? t('jobHeader.hiringOwner', { name: view.hiringOwner }) : t('jobHeader.noHiringOwner'),
+    view.hiringOwner
+      ? t('jobHeader.hiringOwner', { name: view.hiringOwner })
+      : invitedOwner
+        ? t('jobHeader.invitedOwner', { name: invitedOwner })
+        : t('jobHeader.noHiringOwner'),
     // An agency job ends on its client (Import, Evidence and Calibrate artboards), in-house on the assessed count
     // (Rubric artboard); the artboards disagree, so open question 5 of AIV-P1-100 stands.
     view.client ? t('jobHeader.client', { name: view.client }) : t('jobHeader.assessed', { count: view.assessed }),
@@ -100,9 +111,12 @@ export function JobHeader({
             approval" and "Done" are read to a screen reader, not drawn; "Top 10 ready" and "Shortlist ready" are a
             tick. Steps are as wide as their text and wrap whole, where the artboard's cards share the row equally. */}
         {/* Meta size and tight gaps: the seven fit one row at 1280 px with all three counts shown. */}
+        {/* Where the job stands (AIV-P1-279): its current step draws an ink dot, a blocked one a bar, each with its
+            word for a screen reader. */}
         <ol className="flex flex-wrap gap-1.5">
-          {view.stages.map(({ page, count, done, waits }, index) => {
+          {view.stages.map(({ page, count, state, waits, round }, index) => {
             const isCurrent = page === current;
+            const done = state === 'done';
             return (
               <li key={page}>
                 <Link
@@ -113,24 +127,38 @@ export function JobHeader({
                   {/* The current stage carries its number, a done one its tick (Candidates artboard). */}
                   <span
                     aria-hidden="true"
+                    data-state={state}
                     className={`grid size-5 flex-none place-items-center rounded-full ${done || isCurrent ? 'bg-action text-on-action' : 'border-[1.5px] border-border-strong'}`}
                   >
                     {isCurrent ? (
                       <span className="text-meta font-semibold tabular-nums">{index + 1}</span>
+                    ) : done ? (
+                      check
+                    ) : state === 'current' ? (
+                      <span className="size-2 rounded-full bg-text" />
                     ) : (
-                      done && check
+                      state === 'blocked' && <span className="h-0.5 w-2.5 rounded-full bg-text-2" />
                     )}
                   </span>
-                  {t(`jobHeader.compact.${page}`, { count })}
+                  {round
+                    ? t('jobHeader.compact.round', {
+                        round: round.name ?? t('interviews.roundNumber', { n: round.n }),
+                        count,
+                      })
+                    : t(`jobHeader.compact.${page}`, { count })}
                   {/* The state in words after the visible label (WCAG 2.5.3): never the icon or colour alone. */}
                   <span className="sr-only">
                     {' '}
                     {t(
                       done
                         ? 'jobHeader.done'
-                        : waits
-                          ? 'jobHeader.status.afterApproval'
-                          : 'jobHeader.status.notStarted',
+                        : state === 'current'
+                          ? 'jobHeader.status.current'
+                          : state === 'blocked'
+                            ? 'jobHeader.status.blocked'
+                            : waits
+                              ? 'jobHeader.status.afterApproval'
+                              : 'jobHeader.status.notStarted',
                     )}
                   </span>
                 </Link>

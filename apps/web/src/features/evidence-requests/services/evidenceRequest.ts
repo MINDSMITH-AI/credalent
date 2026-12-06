@@ -18,6 +18,7 @@ import {
   sendInput,
   sendsTemplateUnedited,
   templateAsk,
+  type LinkReason,
   type MessageText,
   type OpenOutcome,
   type ReissueOutcome,
@@ -46,13 +47,16 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   const { candidateId, jobId } = parsed.data;
   try {
     const evidence = getEvidence();
-    const opened = await inActiveWorkspace(
-      async (ctx) =>
+    const opened = await inActiveWorkspace(async (ctx) => ({
+      // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
+      // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
+      noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
+      request:
         (await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
         (await evidence.createDraftRequest(ctx, { candidateId, jobId })),
-    );
+    }));
     if (!opened) forbidden();
-    const { status, sentChannel, id: requestId } = opened.value;
+    const { status, sentChannel, id: requestId } = opened.value.request;
     if (status !== 'draft')
       // A copied link still waiting for the candidate can be replaced (AIV-P1-204); anything else was sent already.
       return sentChannel === 'link' && REISSUABLE.includes(status)
@@ -64,7 +68,15 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
     const confirmLogin = !!request.loginSourceId;
     return {
       status: 'ready',
-      draft: { requestId: request.id, saved: request.message, claims, drafted, listedProfile, confirmLogin },
+      draft: {
+        requestId: request.id,
+        saved: request.message,
+        claims,
+        drafted,
+        listedProfile,
+        confirmLogin,
+        noEmail: opened.value.noEmail,
+      },
     };
   } catch (error) {
     unstable_rethrow(error);
@@ -114,6 +126,7 @@ const send = workspaceAction(
     const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);
     const sender = await senderFor(ctx);
     const sends: RequestSend[] = [];
+    let reason: LinkReason | null = email ? null : 'off';
     for (const { requestId, message, withoutListedProfile = false } of requests) {
       const request = await getEvidence().getRequest(ctx, requestId);
       if (!request) throw new Refused('failed');
@@ -128,8 +141,15 @@ const send = workspaceAction(
         sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
         continue;
       }
-      // shortcut: the first email on record; let the recruiter choose when a pilot candidate has several.
-      const to = person.emails[0];
+      // shortcut: the first email on record (hers, then a merged record's, AIV-P1-296); let the recruiter choose when a
+      // pilot candidate has several.
+      const [to] = await getCandidates().contactEmails(ctx, person.id);
+      // One request to a candidate with no email goes by a link to copy, saying why (AIV-P1-286); a bulk send cannot.
+      if (!to && requests.length === 1) {
+        reason = 'noEmail';
+        sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
+        continue;
+      }
       if (!to) throw new Refused('noEmail');
       sends.push({
         requestId,
@@ -149,8 +169,8 @@ const send = workspaceAction(
     const sent = await getEvidence().sendRequests(ctx, sends);
     const [linked] = sent;
     // The token leaves the server once, in this answer to the person who sent it; never logged (AGENTS.md 1.2).
-    if (!email && linked)
-      return { status: 'linked', path: portalPath(linked.portalToken), message: requests[0]?.message ?? '' };
+    if (reason && linked)
+      return { status: 'linked', path: portalPath(linked.portalToken), message: requests[0]?.message ?? '', reason };
     return { status: 'sent', count: requests.length };
   },
   { input: sendInput },
@@ -213,9 +233,9 @@ const resend = workspaceAction(
     const job = await getJobs().getJob(ctx, request.jobId);
     const person = await getCandidates().getPerson(ctx, request.candidateId);
     if (!job || !person) return { status: 'failed' };
-    // shortcut: the first email on record, as the first send; let the recruiter choose another once a pilot candidate
-    // has several (AIV-P1-170 "Not in this ticket").
-    const address = person.emails[0];
+    // shortcut: the first email on record (hers, then a merged record's), as the first send; let the recruiter choose
+    // another once a pilot candidate has several (AIV-P1-170 "Not in this ticket").
+    const [address] = await getCandidates().contactEmails(ctx, person.id);
     if (!address) return { status: 'noEmail' };
     await getEvidence().resendRequest(
       ctx,

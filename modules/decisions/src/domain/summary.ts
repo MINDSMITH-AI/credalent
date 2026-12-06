@@ -98,7 +98,7 @@ export const recommendedAction = (competencies: readonly Need[]): 'advance' | 'h
 
 type Competency = Pick<
   CompetencyResult,
-  'competencyId' | 'weightPercent' | 'levelNeeded' | 'proven' | 'claimedLevel' | 'mandatory'
+  'competencyId' | 'weightPercent' | 'levelNeeded' | 'proven' | 'claimedLevel' | 'countedLevel' | 'mandatory'
 > & {
   claimItemIds: readonly string[];
 };
@@ -144,7 +144,9 @@ export function sourcesOf(
       if (c.proven.level > 0) {
         const work = workOf(c);
         const level = `level ${c.proven.level}, ${meetsNeed(c) ? 'which meets the need' : 'short of the need'}`;
-        const claims = c.claimedLevel > c.proven.level ? `; claims would take it to level ${c.claimedLevel}` : '';
+        // "Up to", a CV line counted once (AIV-P1-285): the same figure as the pack's overview.
+        const upTo = c.countedLevel ?? c.claimedLevel;
+        const claims = upTo > c.proven.level ? `; claims would take it to level ${upTo}` : '';
         // AGENTS.md 1.6: a level no work backs is never called work, and says what was not inspected.
         if (work.length === 0)
           return interviewOnly.includes(c)

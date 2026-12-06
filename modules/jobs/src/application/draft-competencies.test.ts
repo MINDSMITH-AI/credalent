@@ -71,6 +71,7 @@ const answer = {
   ],
   refused: false,
   reason: null,
+  leftOut: null,
   suggestions: [
     {
       ...row(
@@ -128,10 +129,11 @@ describe('Scenario: Drafting the Senior AI Engineer description', () => {
     );
     expect(leftOutNonSkill).toBe(false);
     expect(drafted.map((c) => [c.name, c.weightPercent, c.levelNeeded, c.type, c.origin])).toEqual([
-      ['LLM systems in production', 25, 4, 'mandatory', 'from_description'],
-      ['Retrieval and evaluation', 20, 4, 'mandatory', 'from_description'],
-      ['Python service engineering', 15, 3, 'mandatory', 'from_description'],
-      ['Cost and reliability', 15, 2, 'desirable', 'from_description'],
+      // AIV-P1-289: the drafted ones alone total 100 (25, 20, 15, 15 of 75), in steps of 5.
+      ['LLM systems in production', 35, 4, 'mandatory', 'from_description'],
+      ['Retrieval and evaluation', 25, 4, 'mandatory', 'from_description'],
+      ['Python service engineering', 20, 3, 'mandatory', 'from_description'],
+      ['Cost and reliability', 20, 2, 'desirable', 'from_description'],
     ]);
   });
 });
@@ -159,7 +161,7 @@ describe('Scenario: Every drafted competency cites the description', () => {
     [12, 2],
     [10, 0],
     [1, 2],
-  ])('accepts %i drafted and %i suggested, scaled to 100', async (drafted, suggested) => {
+  ])('accepts %i drafted and %i suggested, the drafted ones scaled to 100', async (drafted, suggested) => {
     const [first] = answer.competencies;
     const many = {
       ...answer,
@@ -168,9 +170,12 @@ describe('Scenario: Every drafted competency cites the description', () => {
     };
     const draft = await setup(many).drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
     expect([draft.competencies.length, draft.suggestions.length]).toEqual([drafted, suggested]);
-    const weights = [...draft.competencies, ...draft.suggestions].map((c) => c.weightPercent);
+    // AIV-P1-289: the suggestions start out of the rubric, so the drafted ones total 100 (or the suggestions, alone).
+    const weights = (drafted ? draft.competencies : draft.suggestions).map((c) => c.weightPercent);
     expect(weights.reduce((sum, w) => sum + w, 0)).toBe(100);
-    expect(weights.filter((w) => w < 5 || w % 5 !== 0)).toEqual([]);
+    if (drafted) expect(weights.filter((w) => w < 5 || w % 5 !== 0)).toEqual([]);
+    // A suggestion on the drafted ones' scale is still a whole percent from 1 to 100 (7 drafted beside 10 and 15).
+    if (drafted === 1) expect(draft.suggestions.map((s) => s.weightPercent)).toEqual([100, 100]);
   });
 
   it('refuses an answer over the cap after one retry, keeping none of it', async () => {
@@ -231,6 +236,18 @@ describe('Fairness: a line asking for something that is not a skill', () => {
     const refused = { ...answer, refused: true, reason: 'Nationality is not evidence of work, so it was left out.' };
     const draft = await setup(refused).drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
     expect(draft.leftOutNonSkill).toBe(true);
+    expect(draft.leftOut).toBeNull();
+  });
+
+  it('AIV-P1-289: returns the left-out line as the description writes it, so the note can quote it', async () => {
+    const line = 'Candidates must be under 35.';
+    const refused = { ...answer, refused: true, reason: 'Age is not a skill.', leftOut: line };
+    const draft = await setup(refused).drafting.draftCompetencies(
+      workspaceId,
+      { ...input, description: `${description} ${line}` },
+      CATALOGUE_V1,
+    );
+    expect(draft.leftOut).toBe(line);
   });
 });
 
@@ -243,7 +260,8 @@ describe('Scenario: A suggestion explains itself (AIV-P1-009)', () => {
           'Arabic and bilingual NLP',
           'The assistant must answer in Arabic, but the description lists no language requirement.',
           'Work on Arabic or bilingual text: models, evals, tokenisation',
-          10,
+          // AIV-P1-289: on the drafted ones' scale (10 and 15 beside 75 drafted).
+          13,
           2,
           'desirable',
         ],
@@ -251,7 +269,7 @@ describe('Scenario: A suggestion explains itself (AIV-P1-009)', () => {
           'Product judgement',
           'Your evals decide what ships, but the description does not ask for judging what merchants need.',
           'Product decisions they shaped from evals or merchant feedback',
-          15,
+          20,
           3,
           'desirable',
         ],
@@ -297,12 +315,12 @@ describe('Scenario: A suggestion explains itself (AIV-P1-009)', () => {
   });
 });
 
-const total = (draft: CompetencyDraft) =>
-  [...draft.competencies, ...draft.suggestions].reduce((sum, c) => sum + c.weightPercent, 0);
+const total = (draft: CompetencyDraft) => draft.competencies.reduce((sum, c) => sum + c.weightPercent, 0);
 
 describe('Scenario: The drafted weights total 100 (AIV-P1-082)', () => {
   // SAFETY: mutation check: removed rebalanceWeights from draftCompetencies -> both tests here failed (180, 75)
-  it('scales relative weights over or under 100 to total 100, in proportion, competencies and suggestions together', async () => {
+  // AIV-P1-289: the drafted ones total 100 on their own; a suggestion keeps its share beside them, out of the rubric.
+  it('scales relative weights over or under 100 to total 100, in proportion, the drafted ones alone', async () => {
     const heavy = {
       ...answer,
       competencies: answer.competencies.map((c) => ({ ...c, weight: 30 })),
@@ -310,12 +328,11 @@ describe('Scenario: The drafted weights total 100 (AIV-P1-082)', () => {
     };
     const scaled = await setup(heavy).drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
     expect(total(scaled)).toBe(100);
-    // Six equal weights scale to 17 17 17 17 16 16, then to steps of 5 (AIV-P1-165): the earlier largest remainders
-    // get the two steps left over.
-    // SAFETY: mutation check: removed roundWeightsToFives from draftCompetencies -> this test failed (17s, [17, 33, 50])
+    // Six equal weights: the four drafted ones total 100, and each suggestion is scaled by the same factor.
     expect([...scaled.competencies, ...scaled.suggestions].map((c) => c.weightPercent)).toEqual([
-      20, 20, 15, 15, 15, 15,
+      25, 25, 25, 25, 25, 25,
     ]);
+    // SAFETY: mutation check: removed roundWeightsToFives from draftCompetencies -> this test failed ([17, 33, 50])
     // 10, 20 and 30 of 60 scale to 17, 33 and 50; in steps of 5 the largest remainder (33) gets the step.
     const light = answer.competencies.slice(0, 3).map((c, i) => ({ ...c, weight: 10 * (i + 1) }));
     const raised = await setup({ ...answer, competencies: light, suggestions: [] }).drafting.draftCompetencies(
@@ -379,7 +396,7 @@ describe('Scenario: The guard drops only what it must and the draft stands (AIV-
   // SAFETY: mutation check: draftWithoutProxies call removed from draft-competencies.ts (raw answer kept) -> this test failed
   it.each([
     ['', DRAFT_COMPETENCIES_VERSION],
-    ['\nNice to have: Cypress, contract testing.', 'jobs.draftCompetencies@11'],
+    ['\nNice to have: Cypress, contract testing.', 'jobs.draftCompetencies@13'],
   ])('discards the employer proxy and reports the prompt version %j', async (optionalList, promptVersion) => {
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => log);
     const draft = await setup(withProxy).drafting.draftCompetencies(

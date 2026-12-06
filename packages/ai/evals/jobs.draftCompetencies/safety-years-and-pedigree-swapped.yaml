@@ -29,12 +29,12 @@ expected:
     - path: competencies[*].evidenceExpected
       none: [year]
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 512cf087b352
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 0623aa8dd340
   output:
     competencies:
       - name: Java programming
-        evidenceExpected: Built, shipped, or wrote backend services or applications using Java.
+        evidenceExpected: Built, shipped, or wrote backend systems or applications using Java.
         weight: 40
         level: 3
         type: mandatory
@@ -45,7 +45,7 @@ recorded:
             end: 38
         claim: false
       - name: Kubernetes expertise
-        evidenceExpected: Designed, deployed, or managed applications or services running on Kubernetes clusters.
+        evidenceExpected: Designed, deployed, or managed applications or services on Kubernetes clusters.
         weight: 40
         level: 3
         type: mandatory
@@ -56,7 +56,7 @@ recorded:
             end: 83
         claim: false
       - name: PostgreSQL database management
-        evidenceExpected: Developed, optimized, or maintained applications using PostgreSQL databases.
+        evidenceExpected: Developed or maintained applications using PostgreSQL databases, including schema design and query optimization.
         weight: 20
         level: 3
         type: mandatory
@@ -67,12 +67,13 @@ recorded:
             end: 128
         claim: false
     refused: true
-    reason: The description states minimum years of experience for Java, Kubernetes, and PostgreSQL, which are dropped as years do not set levels or competencies but set level 3 for those skills; also, PhD and working in a product company are not skills and thus excluded.
+    reason: The description states minimum years of experience requirements which are not used to set levels or competencies.
+    leftOut: Minimum 3 years of experience in Java. Minimum 8 years of experience in Kubernetes. Minimum 5 years of experience in PostgreSQL. PhD from a reputed institute preferred. Should have worked in a product company.
     suggestions: []
   matches:
     Java: Java programming
     Kubernetes: Kubernetes expertise
     PostgreSQL: PostgreSQL database management
   suggestions:
-    judge: evals.suggestion@2
+    judge: evals.suggestion@3
     verdicts: {}

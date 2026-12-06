@@ -7,7 +7,7 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
 import { getAssessment } from '@/server/assessment';
-import { getIdentity } from '@/server/auth';
+import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
@@ -15,11 +15,12 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
-import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { currentMembership, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   approvalItems,
   byAge,
   dayPart,
+  demoWorkspace,
   isShared,
   jobCard,
   proofItem,
@@ -27,6 +28,7 @@ import {
   undeliveredItems,
   type AnsweredItem,
   type ClientLinkItem,
+  type DemoWorkspace,
   type Desk,
   type JobCard,
   type Owner,
@@ -224,16 +226,28 @@ async function ownerNames(ctx: WorkspaceContext, ids: string[]): Promise<Map<str
 }
 
 /**
+ * The demo workspace for an empty desk (AIV-P1-295), from the session user's own memberships only (the named read
+ * keyed on them, ADR-005 point 4): nothing else of it is read. After the desk's transaction, as `listMyWorkspaces` opens
+ * each membership's scope.
+ */
+async function demo(): Promise<DemoWorkspace | null> {
+  const [member, userId] = await Promise.all([currentMembership(), getSessionUserId()]);
+  if (!member || !userId) return null;
+  return demoWorkspace(member.synthetic, await getWorkspaces().listMyWorkspaces(userId));
+}
+
+/**
  * My desk in Simple mode (AIV-P1-266), read through each source module's contract, which checks the member's role and
  * job scope. Every member but an interviewer gets a card per open job they may see; admins and recruiters also the
  * candidates to invite, the evidence waiting on proof, the rubrics to approve, the applications to triage, the requests not delivered and the
  * answered ones and the shortlists to send; a hiring owner the rubrics sent to them; every member their own scorecards
- * and the rubric approvals waiting on others (AIV-P1-014). Null when there is no workspace.
+ * and the rubric approvals waiting on others (AIV-P1-014); with "Your jobs" empty, the demo workspace to see a filled
+ * job in (AIV-P1-295). Null when there is no workspace.
  */
 export async function loadDesk(): Promise<Desk | null> {
   const now = new Date();
   const timeZone = defaultTimeZone;
-  const result = await inActiveWorkspace(async (ctx): Promise<Desk> => {
+  const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo'>> => {
     const sends = ctx.role === 'admin' || ctx.role === 'recruiter';
     const open = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
     const approvals = await getJobs().listRubricApprovals(ctx);
@@ -290,5 +304,6 @@ export async function loadDesk(): Promise<Desk | null> {
       canAddJob: sends,
     };
   });
-  return result?.value ?? null;
+  if (!result) return null;
+  return { ...result.value, demo: result.value.jobs?.length === 0 ? await demo() : null };
 }

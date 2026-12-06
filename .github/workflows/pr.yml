@@ -15,19 +15,56 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The required check "web" (ruleset "Required CI on main"): green only when "checks" and "integration" both succeeded;
-  # a failed, cancelled or skipped one fails it (AIV-P0-936).
+  # Decides whether the heavy jobs (e2e shards, integration, tenancy, images) run. Pushes to main and every workflow or
+  # code change run everything; a pull request that touches only docs, Markdown or infra/ skips them. Plain git diff, no
+  # third-party action. A skipped heavy job counts as success in "web" and "e2e" only when this says "false".
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Only a pull request has a base: a push to main runs everything, and diffing an empty base fails the job.
+          # Its own statement: a failed diff (an unreachable base) fails the job, so "web" and "e2e" go red, never green.
+          app=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only --no-renames "$BASE" HEAD)
+            if ! printf '%s\n' "$files" | grep -qvE '^(docs/|infra/)|\.md$'; then
+              app=false
+            fi
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+  # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, infra and
+  # integration all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration may be skipped only
+  # when "changes" says the pull request touched no code.
   web:
-    needs: [checks, integration]
+    needs: [changes, lint, typecheck, unit, infra, integration]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      APP: ${{ needs.changes.outputs.app }}
+      INTEGRATION: ${{ needs.integration.result }}
     steps:
-      - run: test "${{ needs.checks.result }}" = success && test "${{ needs.integration.result }}" = success
+      - run: |
+          for r in ${{ join(needs.*.result, ' ') }}; do
+            test "$r" = success || { test "$r" = skipped && test "$APP" = false && test "$INTEGRATION" = skipped; } || exit 1
+          done
 
-  checks:
+  # The former single "checks" job, split in four so each part starts at once and a lint error fails in seconds. "web" requires
+  # every one of them.
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -38,18 +75,54 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       # AIV-P2-061: a schema change without its generated migration leaves new or changed files here, and fails.
       - run: pnpm db:generate && git status --porcelain && test -z "$(git status --porcelain)"
       # AIV-P1-238: the committed MCP Apps widget bundle matches a fresh build of its source, UI package and messages.
       - run: pnpm --filter web widgets --check
-      # Unit and architecture tests, one package at a time (root package.json): each Vitest run already starts a worker
-      # for every core but one, and running them beside each other and the integration suite timed tests out at 5 s (AIV-P0-936).
+
+  # Unit and architecture tests, one package at a time (root package.json): each Vitest run already starts a worker
+  # for every core but one, and running them beside each other and the integration suite timed tests out at 5 s (AIV-P0-936).
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm test --filter='!@credalent/tests-integration'
+      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs
+      - run: pnpm check:guard
       - run: pnpm build
       - run: pnpm check:links
-      - run: node --test 'infra/scripts/*.test.mjs'
-      - run: pnpm check:guard
+
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level high
       # Bicep (infra/): build and lint with the runner's Azure CLI; any linter warning fails (AIV-P0-003).
       - name: bicep
@@ -69,7 +142,7 @@ jobs:
           done
 
   # The Python AI service (AIV-P2-068, AGENTS.md 3.15): lint, format, strict types and tests, from the committed uv.lock.
-  # Its contract drift check is a test on each side: tests/test_contract.py here, packages/ai service.test.ts in "checks".
+  # Its contract drift check is a test on each side: tests/test_contract.py here, packages/ai service.test.ts in "unit".
   # Make "ai-service" a required check (owner setting, ruleset "Required CI on main") so a red run blocks a merge.
   ai-service:
     runs-on: ubuntu-latest
@@ -88,12 +161,16 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest
 
-  # Playwright on the @credalent/ui gallery: axe and visual snapshots in light and dark (AIV-P0-025), in twelve parallel
+  # Playwright on the @credalent/ui gallery: axe and visual snapshots in light and dark (AIV-P0-025), in sixteen parallel
   # jobs (AIV-P0-929). Each has its own database, so "publish" runs without waiting for "gallery" (playwright.config.ts).
-  # Ten gallery shards and 30 minutes each (AIV-P5-030, owner 30 Nov 2026): the repository is private since it moved to
-  # MINDSMITH-AI and runners are slower; three shards ran past 20 minutes, and with six one took 19 min 22 s. Each shard
-  # runs one Playwright worker (playwright.config.ts).
+  # Fourteen gallery shards, balanced by measured duration (AIV-P1-300; twenty by test count in AIV-P1-299, ten before in
+  # AIV-P5-030). A shard's fixed cost is about a minute (containers, install, server start) and the account allows 20
+  # concurrent jobs, so fewer, evenly loaded shards beat many uneven ones when several runs overlap: shard-timings.json
+  # puts about 5.4 minutes of tests in each. Refresh the file from the e2e-timings artifacts when the slowest shard passes
+  # 8 minutes. The 30-minute timeout stays (AIV-P5-030, owner 30 Nov 2026): the repository is private and runners are slower.
   e2e-shard:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     name: e2e-shard (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -101,16 +178,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: gallery-1, args: --project=gallery --shard=1/10 }
-          - { name: gallery-2, args: --project=gallery --shard=2/10 }
-          - { name: gallery-3, args: --project=gallery --shard=3/10 }
-          - { name: gallery-4, args: --project=gallery --shard=4/10 }
-          - { name: gallery-5, args: --project=gallery --shard=5/10 }
-          - { name: gallery-6, args: --project=gallery --shard=6/10 }
-          - { name: gallery-7, args: --project=gallery --shard=7/10 }
-          - { name: gallery-8, args: --project=gallery --shard=8/10 }
-          - { name: gallery-9, args: --project=gallery --shard=9/10 }
-          - { name: gallery-10, args: --project=gallery --shard=10/10 }
+          - { name: gallery-1, shard: 1 }
+          - { name: gallery-2, shard: 2 }
+          - { name: gallery-3, shard: 3 }
+          - { name: gallery-4, shard: 4 }
+          - { name: gallery-5, shard: 5 }
+          - { name: gallery-6, shard: 6 }
+          - { name: gallery-7, shard: 7 }
+          - { name: gallery-8, shard: 8 }
+          - { name: gallery-9, shard: 9 }
+          - { name: gallery-10, shard: 10 }
+          - { name: gallery-11, shard: 11 }
+          - { name: gallery-12, shard: 12 }
+          - { name: gallery-13, shard: 13 }
+          - { name: gallery-14, shard: 14 }
           - {
               name: publish-unconfigured,
               args: --project=publish --project=catalogue-publish --project=unconfigured --no-deps,
@@ -152,10 +233,25 @@ jobs:
         env:
           ADMIN_URL: postgres://aivera:local_dev_only@postgres:5432/aivera
           DATABASE_MIGRATOR_URL: postgres://aivera_migrator:local_dev_only@postgres:5432/aivera
-      - run: pnpm e2e ${{ matrix.args }}
+      - name: e2e
+        run: |
+          if [ -n "${{ matrix.shard }}" ]; then
+            files=$(node tests/e2e/shard.mjs ${{ matrix.shard }} 14)
+            test -n "$files"
+            pnpm e2e --project=gallery $files
+          else
+            pnpm e2e ${{ matrix.args }}
+          fi
       # AIV-P1-092: the built app under the production content security policy, once, in the lightest shard.
       - run: pnpm --filter @credalent/tests-e2e e2e:production
         if: matrix.name == 'publish-unconfigured'
+      # Per-test durations, to refresh tests/e2e/shard-timings.json (AIV-P1-300).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-timings-${{ matrix.name }}
+          path: tests/e2e/timings/report.json
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -164,18 +260,23 @@ jobs:
           retention-days: 14
 
   # The required check "e2e" (ruleset "Required CI on main"): green only when every shard succeeded; a failed, cancelled
-  # or skipped shard fails it.
+  # or skipped shard fails it, except when "changes" says the pull request touched no code.
   e2e:
-    needs: e2e-shard
+    needs: [changes, e2e-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      APP: ${{ needs.changes.outputs.app }}
+      SHARDS: ${{ needs.e2e-shard.result }}
     steps:
-      - run: test "${{ needs.e2e-shard.result }}" = success
+      - run: test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$APP" = false; }
 
   # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on a runner of their own so they do not
-  # share its cores with the unit tests in "checks" (AIV-P0-936). Required through "web".
+  # share its cores with the unit tests in "unit" (AIV-P0-936). Required through "web".
   integration:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -206,6 +307,8 @@ jobs:
 
   # The deploy images build on every pull request, without pushing (AIV-P0-006).
   images:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

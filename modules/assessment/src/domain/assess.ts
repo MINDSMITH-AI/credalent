@@ -26,6 +26,11 @@ export type EvidenceLink = {
   level: number;
   strength: Strength;
   provenance: Provenance;
+  /**
+   * The CV line the item cites, as a key (its source and excerpt): one line is one claim (AIV-P1-285). Only the
+   * line's identity is read, never its words. Absent for any other source.
+   */
+  cvLine?: string;
 };
 
 /**
@@ -52,6 +57,14 @@ export type CompetencyResult = {
    * but is never verified (AGENTS.md 1.6). Absent on results stored before it, which then have no verified score.
    */
   verifiedLevel?: Level;
+  /**
+   * CV lines cited here that widen "up to N if claims hold" on another competency instead (AIV-P1-285, owner decision
+   * of 6 Dec 2026): "Same CV line as {competency}: counted once". Their level stays in `claimedLevel`, visible, but they
+   * widen nothing here. Absent when there are none.
+   */
+  sameLine?: { itemId: string; countedFor: string }[];
+  /** The level "up to N if claims hold" counts here, when the CV lines counted elsewhere make it lower than claimed. */
+  countedLevel?: Level;
 };
 
 export type Confidence = 'High' | 'Medium' | 'Low';
@@ -60,7 +73,7 @@ export type Assessment = {
   rubricVersionId: string;
   /** 0–100: the weighted share of the level the job needs that proven levels reach; 100 meets every need. */
   backedScore: number;
-  /** 0–100: the same formula with claimed levels ("up to N if claims hold"). */
+  /** 0–100: the same formula with the levels claims would reach, a CV line counted once ("up to N if claims hold"). */
   upperBound: number;
   /** Competencies whose proven level reaches the level the job needs ("meets the need on X of N"). */
   meetsNeed: number;
@@ -122,11 +135,67 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** The two scores of a result's competencies: what `assess` stores, and what a stored result is checked against. */
 export const scoresOf = ({ competencies }: Pick<Assessment, 'competencies'>) => ({
   backedScore: score(competencies, (c) => c.proven.level),
-  upperBound: score(competencies, (c) => c.claimedLevel),
+  upperBound: score(competencies, (c) => c.countedLevel ?? c.claimedLevel),
 });
+
+// A contradicted item is not a claim that could hold: a second source said otherwise, so it widens nothing.
+const isClaim = (l: EvidenceLink) => !counts(l) && l.provenance !== 'contradictory';
+
+/**
+ * Each cited CV line's one claim (AIV-P1-285): the link the mapping rates highest, the heavier competency on a tie,
+ * then the scoring guide's order. Only it widens "up to N if claims hold"; one broad sentence never does so twice.
+ * A link whose competency other work already reaches as high (capped at the need, as the score is) comes after every
+ * link where the line still adds (owner decision of 6 Dec 2026): counting it there would shrink "up to" for nothing.
+ * Other work is proven links, claims from no CV line, and the lines already placed: a line cited for fewer
+ * competencies has less choice, so it is placed first, then by its earliest item id (never by its words, nor by the order
+ * the links arrive in).
+ */
+// shortcut: placed one line at a time, so overlapping lines can leave "up to" below the best placement (line A cited
+// for X3 and Z1, line B for X3 and Y3: if B is placed first it takes X, A takes Z1, and Y3 counts nowhere). A matching
+// over lines and competencies would fix it, overriding the per-line order only there; kept greedy (rare, deterministic,
+// recorded), upgrade if pilot CVs show overlapping lines.
+function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<string, EvidenceLink> {
+  const order = new Map(rubric.competencies.map((c, i) => [c.id, i] as const));
+  const rubricOf = (l: EvidenceLink) => {
+    const i = order.get(l.competencyId);
+    return i === undefined ? undefined : rubric.competencies[i];
+  };
+  const reached = new Map<string, number>();
+  const raise = (l: EvidenceLink) => reached.set(l.competencyId, Math.max(reached.get(l.competencyId) ?? 0, l.level));
+  for (const l of links) if (counts(l) || (!l.cvLine && isClaim(l))) raise(l);
+  const adds = (l: EvidenceLink) => {
+    const c = rubricOf(l);
+    return c !== undefined && sixtieths(c, l.level) > sixtieths(c, reached.get(l.competencyId) ?? 0);
+  };
+  const before = (a: EvidenceLink, b: EvidenceLink) =>
+    Number(adds(a)) - Number(adds(b)) ||
+    a.level - b.level ||
+    (rubricOf(a)?.weightPercent ?? 0) - (rubricOf(b)?.weightPercent ?? 0) ||
+    (order.get(b.competencyId) ?? 0) - (order.get(a.competencyId) ?? 0);
+  const lines = Map.groupBy(
+    links.filter((l) => l.cvLine && isClaim(l) && order.has(l.competencyId)),
+    (l) => l.cvLine ?? '',
+  );
+  const placing = [...lines].map(([line, cited]) => ({
+    line,
+    cited,
+    choices: new Set(cited.map((l) => l.competencyId)).size,
+    first: cited.map((l) => l.itemId).toSorted(byText)[0] ?? '',
+  }));
+  const owners = new Map<string, EvidenceLink>();
+  for (const { line, cited } of placing.toSorted((a, b) => a.choices - b.choices || byText(a.first, b.first))) {
+    const owner = cited.reduce((held, l) => (before(l, held) > 0 ? l : held));
+    owners.set(line, owner);
+    raise(owner);
+  }
+  return owners;
+}
 
 /** Assesses one candidate against one approved rubric version. Links to competencies outside it are ignored. */
 export function assess(rubric: RubricInput, links: readonly EvidenceLink[]): Assessment {
+  const owners = lineClaims(rubric, links);
+  // SAFETY: one CV sentence widens "up to" once (AIV-P1-285); a claim still counts zero in the backed score.
+  const countsOnce = (l: EvidenceLink) => !l.cvLine || owners.get(l.cvLine) === l;
   const competencies = rubric.competencies.map((c): CompetencyResult => {
     const own = links.filter((l) => l.competencyId === c.id);
     const proven = own.filter(counts);
@@ -141,9 +210,15 @@ export function assess(rubric: RubricInput, links: readonly EvidenceLink[]): Ass
       .filter((l) => l.level > 0)
       .toSorted((a, b) => toLevel(b.level) - toLevel(a.level) || byText(a.itemId, b.itemId))
       .map((l) => l.itemId);
-    // A contradicted item is not a claim that could hold: a second source said otherwise, so it widens nothing.
-    const claims = own.filter((l) => !counts(l) && l.provenance !== 'contradictory');
+    const claims = own.filter(isClaim);
+    const sameLine = own
+      .flatMap((l) => {
+        const owner = l.cvLine && isClaim(l) && !countsOnce(l) ? owners.get(l.cvLine) : undefined;
+        return owner && owner.competencyId !== c.id ? [{ itemId: l.itemId, countedFor: owner.competencyId }] : [];
+      })
+      .toSorted((a, b) => byText(a.itemId, b.itemId));
     const claimedLevel = Math.max(provenLevel, ...claims.map((l) => toLevel(l.level))) as Level;
+    const countedLevel = Math.max(provenLevel, ...claims.filter(countsOnce).map((l) => toLevel(l.level))) as Level;
     const [first, ...rest] = cited;
     return {
       competencyId: c.id,
@@ -159,6 +234,9 @@ export function assess(rubric: RubricInput, links: readonly EvidenceLink[]): Ass
         .toSorted((a, b) => toLevel(b.level) - toLevel(a.level) || byText(a.itemId, b.itemId))
         .map((l) => l.itemId),
       verifiedLevel,
+      // Only when there is one, so a result stored before AIV-P1-285 compares equal to a fresh one (sameResult).
+      ...(sameLine.length > 0 && { sameLine }),
+      ...(countedLevel !== claimedLevel && { countedLevel }),
     };
   });
 

@@ -30,6 +30,16 @@ const row = (proven: number, claimed: number, needed: number): NeedRow => ({
 });
 
 describe('needRows', () => {
+  // AIV-P1-285. SAFETY: mutation check: dropped `upTo` from needRows -> this test failed
+  it('carries "up to" where a CV line counted elsewhere makes it lower than claimed, and only there', () => {
+    const [cost, arabic] = needRows(
+      [{ ...result(SARA[4] as (typeof SARA)[number]), countedLevel: 1 }, result(SARA[5] as (typeof SARA)[number])],
+      names,
+    );
+    expect(cost).toMatchObject({ claimed: 4, upTo: 1 });
+    expect(arabic).not.toHaveProperty('upTo');
+  });
+
   it('gives one row per named competency, heaviest first, with the proven, claimed and needed levels', () => {
     const rows = needRows(SARA.toReversed().map(result), names);
     // Equal weights keep the order they arrive in, as the evidence cards do.

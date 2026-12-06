@@ -1,4 +1,6 @@
-import type { GuideStatus, InterviewStatus, MeetingTool } from '@credalent/interviews';
+import type { TimeRange } from '@credalent/decisions';
+import { PANEL_REASON_MAX, type GuideStatus, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
+import { z } from 'zod';
 import type { InterviewerOption } from './schedule.ts';
 
 /** One row of the Interviews list (AIV-P2-002): names for people to read, joined on the server from opaque ids. */
@@ -39,6 +41,54 @@ export type InterviewRow = {
   /** The application and job the interview is of: whether its next round is planned, and on which plan. */
   applicationId: string;
   jobId: string;
+  /**
+   * A round with several interviewers (AIV-P1-281): how many of its interviews have their scorecard in, of those not
+   * cancelled ("not taking part"); null for a round of one, and for an interviewer, who sees only their own.
+   */
+  panel: { submitted: number; of: number } | null;
+  /**
+   * The hiring owner said on the shortlist link they will join (AIV-P1-282), for admins and recruiters on an interview
+   * not scheduled yet: the client's name, the job's hiring owner to pre-add to the panel (null with none), and the times
+   * that suit them. Null otherwise.
+   */
+  ownerJoin: { client: string; userId: string | null; times: TimeRange[] } | null;
+};
+
+/** Each row's round progress among `among` (ongoing and completed; cancelled ones are not listed): `panel`. */
+export const withPanels = <R extends InterviewRow>(rows: R[], among: InterviewRow[]): R[] =>
+  rows.map((row) => {
+    const round = among.filter((r) => r.applicationId === row.applicationId && r.round === row.round);
+    const submitted = round.filter((r) => r.status === 'completed').length;
+    return { ...row, panel: round.length > 1 ? { submitted, of: round.length } : null };
+  });
+
+export { PANEL_REASON_MAX };
+/**
+ * A panel change (AIV-P1-281): with `interviewerUserId`, add them to the interview's round; without, the interview's
+ * interviewer is not taking part. The dialog checks it before Confirm; the server action again.
+ */
+export const panelChangeSchema = z.strictObject({
+  interviewId: z.uuid(),
+  interviewerUserId: z.uuid().optional(),
+  reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
+});
+export type PanelError = 'onPanel' | 'notOnJob' | 'changed' | 'panelLast' | 'failed';
+export type PanelChangeResult = { ok: true } | { ok: false; error: PanelError };
+
+/** "Add interviewer" or "Not taking part" on one row of a round (AIV-P1-281); the controller builds it. */
+export type PanelView = {
+  row: InterviewRow | null;
+  mode: 'add' | 'withdraw';
+  onOpen: (row: InterviewRow, mode: 'add' | 'withdraw') => void;
+  onClose: () => void;
+  interviewerUserId: string;
+  onInterviewerChange: (userId: string) => void;
+  reason: string;
+  onReasonChange: (reason: string) => void;
+  canConfirm: boolean;
+  /** Rejects when nothing changed, so the card says why. */
+  onConfirm: () => Promise<void>;
+  error: PanelError | null;
 };
 
 export const VIEWS = ['ongoing', 'completed'] as const;
