@@ -218,7 +218,7 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
       ? row(id, i + 1, 63 - i, 83 - i, `ev-${i}`)
       : i < 6
         ? row(id, i + 1, 0, 47 - 3 * (i - 3), `ev-${i}`, band)
-        : row(id, i + 1, 0, 30 - i, `ev-${i}`, { from: 20, to: 39, width: 20 }),
+        : row(id, i + 1, 0, 30 - i, `ev-${i}`, { from: 20, to: 29, width: 10 }),
   );
   const cast = [
     'Anjali Iyer',
@@ -261,7 +261,7 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     });
     await t
       .use(answer({}))
-      .ask(ctx, asked('Where does he rank?', { page: 'candidates', jobId: JOB, candidateId: ids[6] }));
+      .ask(ctx, asked('Where does this candidate rank?', { page: 'candidates', jobId: JOB, candidateId: ids[6] }));
     expect(sent(t)).toContain(
       'C1: claims only, in the band up to 30–39 of the \\"up to\\" score (position 7 of 10); 0 of 100 backed by evidence, up to 35 if claims hold.',
     );
@@ -272,7 +272,7 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     const t = withRanking();
     await t
       .use(answer({}))
-      .ask(ctx, asked('Where does he rank?', { page: 'candidates', jobId: JOB, candidateId: ids[0] }));
+      .ask(ctx, asked('Where does this candidate rank?', { page: 'candidates', jobId: JOB, candidateId: ids[0] }));
     expect(sent(t)).toContain('C1: ranked 1 of 10, 63 of 100 backed by evidence, up to 83 if claims hold.');
   });
 

@@ -286,22 +286,24 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
 }
 
 /** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
+/** Where a claims-only band sits in the whole ranking; a band of one reads as its own position, like the ranking page (`tiedRank`). */
+function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
+  const ranks = ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to).map((r) => r.rank);
+  const first = Math.min(...ranks);
+  const last = Math.max(...ranks);
+  return first === last
+    ? `(position ${first} of ${ranking.length}); `
+    : `(positions ${first} to ${last} of ${ranking.length}), listed in application order, not ranked within the band; `;
+}
+
 function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[]) {
   const gaps = row.gaps.map((id) => names.get(id)).filter(Boolean);
   const { band } = row;
   // A claims-only candidate is described by its tied band, never by a position inside it (AIV-P1-253, ADR-006 point 8).
-  const inBand = band ? ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to) : [];
-  const first = Math.min(...inBand.map((r) => r.rank));
-  const last = Math.max(...inBand.map((r) => r.rank));
-  // A band of one has no order inside it, so it reads as its own position, like the ranking page (`tiedRank`).
-  const where =
-    first === last
-      ? `(position ${first} of ${ranking.length}); `
-      : `(positions ${first} to ${last} of ${ranking.length}), listed in application order, not ranked within the band; `;
   const basis = `${row.backedScore} of 100 backed by evidence, up to ${row.upperBound} if claims hold.`;
   return [
     band
-      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${where}${basis}`
+      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${placeOf(band, ranking)}${basis}`
       : `${key}: ranked ${row.rank} of ${ranking.length}, ${basis}`,
     `Meets the need on ${row.meetsNeed} of ${row.competencyCount} competencies; confidence ${row.confidence}.`,
     ...(gaps.length ? [`To check in interview: ${gaps.join(', ')}.`] : []),

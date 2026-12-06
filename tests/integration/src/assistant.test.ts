@@ -280,18 +280,21 @@ describe('Scenario: A claims-only candidate is described by the tied band (AIV-P
 });
 
 describe('Scenario: Someone not granted the job learns nothing about bands (AIV-P1-253)', () => {
-  // SAFETY: mutation check: removed the assistant.ask role gate (hiring_owner added to its roles), the `grants.covers`
-  // job-grant check and gather's three 403 throws together -> 'a hiring owner with no job grant asking about a banded
-  // candidate gets 403 and no model call' failed (single layers are each covered by the others: with the gate and the
+  // SAFETY: mutation check: removed the assistant.ask role gate (hiring_owner added to its roles), the job-scoped check in
+  // authorize (`!resource || !grants.covers`, workspaces context.ts:104) and gather's job, candidate and job-of-page 403
+  // throws together -> 'a hiring owner with no job grant asking about a banded
+  // candidate or the ranking gets 403 and no model call' failed (single layers are each covered by the others: with the gate and the
   // grant check removed, gather's null job from row-level security still refuses; with the throws and the grant check
   // removed, the role gate still refuses).
-  it('a hiring owner with no job grant asking about a banded candidate gets 403 and no model call', async () => {
+  it('a hiring owner with no job grant asking about a banded candidate or the ranking gets 403 and no model call', async () => {
     sent.length = 0;
     rankBand = { from: 80, to: 100, width: 20, measured: NOW };
     try {
-      await expect(
-        ask(HANA, 'Where does she rank?', { page: 'candidate', candidateId: sara, jobId: job }),
-      ).rejects.toThrow(ForbiddenError);
+      for (const context of [
+        { page: 'candidate', candidateId: sara, jobId: job },
+        { page: 'candidates', jobId: job },
+      ])
+        await expect(ask(HANA, 'Where does she rank?', context)).rejects.toThrow(ForbiddenError);
     } finally {
       rankBand = null;
     }
