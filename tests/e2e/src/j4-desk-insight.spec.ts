@@ -1,0 +1,281 @@
+import { createAssessment } from '@credalent/assessment/composition';
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { withWorkspace } from '@credalent/db';
+import { createDb } from '@credalent/db/client';
+import { createEvidence } from '@credalent/evidence/composition';
+import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
+import { createInterviews } from '@credalent/interviews/composition';
+import type { Competency } from '@credalent/jobs';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import type { Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { receiveConfirmed } from '../confirmedBatch.ts';
+import { databaseUrl } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
+import { signIn } from './auth.ts';
+import { AP, inDemo } from './demo.ts';
+import { expect, test } from './csp.ts';
+import { expectAccessible } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
+
+// AIV-P2-033, journey J4 (desk and insight), in a workspace of its own so the desk's cards are the ones set up here and
+// no other spec's rows move; the assistant's ranking question runs read-only on the harness "Demo" workspace, where the
+// recorded fixtures (ai-fixtures.json, "Sara is C1") match. Sara Al Qahtani is assessed at 55 with a held Round 1;
+// Hala Saleh has a Round 1 with no time yet and an evidence request unanswered for 2 days.
+//
+// Where the app differs from the ticket's illustrative Gherkin:
+//  - My desk reads "N things need you today" (Simple mode, AIV-P1-266), not "4 things waiting on you"; "queues and pace"
+//    are now the "What needs you today" cards, and "step in on a quiet request" is the "waiting on proof" card.
+//  - The Talent pool screen is a placeholder (apps/web .../app/pool): there are no pool matches. The invitation with
+//    its preview is the interview invitation, which Hala Saleh gets when her Round 1 is scheduled.
+// Serial: the assistant's move changes Sara's interviews after the desk and invitation steps have read them.
+test.describe.configure({ mode: 'serial' });
+
+let recruiter: string;
+let workspaceId: string;
+let jobId: string;
+let sara: string;
+
+const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
+  name,
+  evidenceExpected: `Evidence of ${name.toLowerCase()}`,
+  weightPercent,
+  levelNeeded,
+  type: 'mandatory',
+  origin: 'from_description',
+});
+
+test.beforeAll(async () => {
+  const stamp = Date.now();
+  recruiter = `alex+j4-${stamp}@example.com`;
+  const made = await approvedWorkspace(recruiter, `J4 ${stamp}`);
+  workspaceId = made.workspaceId;
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const applied = createCandidateJobResolver(jobs);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    const evidence = createEvidence(workspaces, audit, undefined, applied);
+    const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
+    const { approvedRubric } = createApprovedRubricReads();
+    const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
+    await workspaces.withWorkspace({ userId: made.creatorUserId }, workspaceId, async (ctx) => {
+      const job = await jobs.createJob(ctx, {
+        title: 'Senior AI Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Senior AI Engineer, synthetic e2e job for the J4 journey.',
+        synthetic: true,
+      });
+      jobId = job.id;
+      const saved = await jobs.saveRubric(ctx, job.id, {
+        successStatement: 'Ships reliable AI features.',
+        competencies: [competency('Retrieval and evaluation', 60, 3), competency('Cost and reliability', 40, 3)],
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      const rubric = await approvedRubric(ctx.tx, workspaceId, job.id);
+      if (!rubric) throw new Error('The rubric was not approved.');
+      for (const [i, displayName] of ['Sara Al Qahtani', 'Hala Saleh'].entries()) {
+        const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
+          jobId: job.id,
+          person: {
+            displayName,
+            identifiers: [
+              { type: 'email', value: `${displayName.toLowerCase().replaceAll(' ', '.')}+${stamp}@example.com` },
+              { type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') },
+            ],
+            synthetic: true,
+          },
+          source: 'linkedin',
+          fileIds: [crypto.randomUUID()],
+        });
+        const { interviewId } = await interviews.createInterview(ctx, {
+          applicationId,
+          round: 1,
+          interviewerUserId: made.creatorUserId,
+          competencyIds: rubric.competencies.map((c) => c.id),
+        });
+        if (displayName === 'Sara Al Qahtani') {
+          sara = personId;
+          await evidence.recordEvidence(ctx, {
+            candidateId: personId,
+            source: {
+              kind: 'repository',
+              label: 'rag-service',
+              url: 'https://code.credalent.example/sara/rag-service',
+              blobFileId: null,
+              capturedAt: new Date('2026-11-10T08:00:00.000Z'),
+              checkedAt: new Date('2026-11-12T08:00:00.000Z'),
+              checkMethod: 'Commit history',
+            },
+            items: [
+              {
+                excerpt: 'authored 301 of 340 commits',
+                excerptSpan: null,
+                provenance: 'corroborated',
+                strength: 'strong',
+                limit: 'Shows the code, not its use.',
+                competencies: rubric.competencies.map((c) => ({ jobId: job.id, competencyId: c.id, level: 4 })),
+              },
+            ],
+            synthetic: true,
+          });
+          await assessment.assessCandidate(ctx, {
+            candidateId: personId,
+            jobId: job.id,
+            rubric: { versionId: rubric.id, competencies: rubric.competencies },
+            evidence: await evidence.listEvidenceForCandidate(ctx, personId, job.id),
+          });
+          // Held, as record-decisions.spec.ts sets it up: the scorecard's own submit is not this journey's.
+          await ctx.tx.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
+        } else {
+          // Her request went out 2 days ago, unanswered: hand-written, as desk.spec.ts writes its own (no contract
+          // records a sent request without the email worker).
+          await ctx.tx.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by,
+              message, status, sent_at, created_at)
+            values (${crypto.randomUUID()}, ${workspaceId}, ${personId}, ${job.id}, ${made.creatorUserId},
+              'Synthetic evidence request.', 'sent', now() - interval '2 days', now() - interval '2 days')`);
+        }
+      }
+    });
+  } finally {
+    await db.$client.end();
+  }
+});
+
+/** Emails queued in this spec's workspace, by template: nothing is sent before a send action is confirmed. */
+async function queued(template: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const [row] = await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute<{ n: number }>(sql`select count(*)::int as n from notifications.message where template = ${template}`),
+    );
+    return row?.n ?? 0;
+  } finally {
+    await db.$client.end();
+  }
+}
+
+async function interviewRounds(candidateId: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    return (
+      await withWorkspace(db, workspaceId, (tx) =>
+        tx.execute<{ round: number }>(
+          sql`select round from interviews.interview where candidate_id = ${candidateId} order by round`,
+        ),
+      )
+    ).map((r) => r.round);
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/** Opens the drawer from the top bar, once the page has hydrated (a click before that is lost). */
+async function openDrawer(page: Page) {
+  const drawer = page.getByRole('dialog', { name: 'Credalent assistant' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Ask Credalent' }).click();
+    await expect(drawer).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return drawer;
+}
+
+test('Scenario: J4 desk and insight', async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, { email: recruiter });
+  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // My desk: the lead counts the cards under "What needs you today", one for each thing waiting.
+  const cards = page.getByRole('region', { name: 'What needs you today' }).getByRole('listitem');
+  const lead = page.getByText(/^\w+day \d{1,2} \w+\. \d+ things? need(s)? you today\./);
+  await expect(lead).toBeVisible();
+  const count = await cards.count();
+  expect(count).toBeGreaterThan(0);
+  await expect(lead).toContainText(`${count} thing${count === 1 ? ' needs' : 's need'} you today`);
+  // The quiet request: Hala's, asked 2 days ago.
+  const quiet = cards.filter({ hasText: 'waiting on proof' });
+  await expect(quiet).toContainText('Requested 2 days ago');
+  await expectAccessible(page);
+
+  // Step in on it: "Send a reminder" opens the job's Evidence page, where the request is followed up. Nothing is sent.
+  await quiet.getByRole('link', { name: 'Send a reminder: Senior AI Engineer' }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/evidence$`));
+  await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent', { timeout: 15_000 });
+  await expectAccessible(page);
+  expect(await queued('evidence-request')).toBe(0);
+
+  // Invite Hala Saleh: scheduling her Round 1 drafts the invitation as a preview, "Not sent yet", before anything is queued.
+  await page.goto('/app/interviews');
+  const schedule = page.getByRole('button', { name: 'Schedule Hala Saleh' });
+  await expect(() => schedule.click({ timeout: 1000 })).toPass();
+  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
+  await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
+  await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
+  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+  const invitation = dialog.getByRole('region', { name: 'Preview: invitation to Hala Saleh' });
+  await expect(invitation).toContainText('Not sent yet');
+  await expect(invitation).toContainText('Nothing changes until you confirm.');
+  await expectAccessible(page);
+  expect(await queued('interview-invitation')).toBe(0);
+  await invitation.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeVisible();
+  expect(await queued('interview-invitation')).toBe(1);
+
+  // The value dashboard: no hire has completed, so interviews per completed hire is not yet available.
+  await page.goto('/app/value');
+  await expect(page.getByRole('heading', { level: 1, name: 'Value dashboard' })).toBeVisible();
+  const northStar = page.getByRole('region', { name: /Interviews per completed hire/ });
+  await expect(northStar.getByText('Not yet available').first()).toBeVisible();
+  await expect(
+    northStar.getByText('No hire has completed, so there is no actual figure. It appears when the first hire closes.'),
+  ).toBeVisible();
+  await expect(page.getByText(/no completed hires yet\. As of /)).toBeVisible();
+  await expectAccessible(page);
+
+  // Ask the assistant for a move: a preview first, then the round is planned and nobody is contacted.
+  expect(await interviewRounds(sara)).toEqual([1]);
+  await page.goto(`/app/candidates/${sara}?job=${jobId}`);
+  await openDrawer(page);
+  const drawer = page.getByRole('dialog', { name: 'Credalent assistant' });
+  await drawer.getByLabel('Ask about what is on this page').fill('Move Sara to Round 2');
+  await drawer.getByRole('button', { name: 'Ask', exact: true }).click();
+  const move = drawer.getByRole('region', { name: 'Preview: move Sara Al Qahtani to Round 2' });
+  await expect(move.getByText('Nothing changes until you confirm.')).toBeVisible();
+  await expect(move.getByText('Round 1 complete')).toBeVisible();
+  expect(await interviewRounds(sara)).toEqual([1]);
+  await expectAccessibleInBothThemes(page);
+  const before = await queued('interview-invitation');
+  await move.getByRole('button', { name: 'Confirm move' }).click();
+  await expect(drawer.getByText('Sara Al Qahtani is planned for Round 2. Nobody was contacted.')).toBeVisible();
+  expect(await interviewRounds(sara)).toEqual([1, 2]);
+  expect(await queued('interview-invitation')).toBe(before);
+});
+
+test('Scenario: Ask the assistant on the ranking, answered from the recorded fixtures, each citation a link', async ({
+  page,
+}) => {
+  const { job, sara: demoSara } = await inDemo(async (tx) => {
+    const [row] = await tx.execute<{ job: string; sara: string }>(sql`select i.job_id as job, p.id as sara
+      from interviews.interview i join candidates.person p on p.id = i.candidate_id
+      where p.display_name = 'Sara Al Qahtani' and i.round = 1 limit 1`);
+    if (!row) throw new Error('seed.ts has no Senior AI Engineer Round 1 for Sara Al Qahtani');
+    return row;
+  });
+  await signIn(page, { email: AP });
+  await page.goto(`/app/jobs/${job}/candidates`);
+  const drawer = await openDrawer(page);
+  await drawer.getByRole('button', { name: 'Why is the first candidate ranked above the second?' }).click();
+  await expect(drawer.getByText('Sara Al Qahtani authored 412 of 460 commits in an eval harness.')).toBeVisible();
+  await expect(drawer.getByRole('link', { name: /^Sara Al Qahtani · / })).toHaveAttribute(
+    'href',
+    `/app/candidates/${demoSara}?job=${job}#evidence`,
+  );
+  await expectAccessibleInBothThemes(page);
+});
