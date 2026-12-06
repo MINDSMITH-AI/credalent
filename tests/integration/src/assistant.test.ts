@@ -280,10 +280,11 @@ describe('Scenario: A claims-only candidate is described by the tied band (AIV-P
 });
 
 describe('Scenario: Someone not granted the job learns nothing about bands (AIV-P1-253)', () => {
-  // SAFETY: mutation check: no single guard removal fails this test, because the refusal is layered (the assistant.ask
-  // role gate, the job grant, the jobs and candidates authorize calls, gather's 403 throws, row-level security): with
-  // each of those removed in turn it still passed. Asking as the recruiter ZAID instead of HANA -> this test failed
-  // (the banded facts reached the model), so it does tell a refused member from an allowed one.
+  // SAFETY: mutation check: removed the assistant.ask role gate (hiring_owner added to its roles), the `grants.covers`
+  // job-grant check and gather's three 403 throws together -> 'a hiring owner with no job grant asking about a banded
+  // candidate gets 403 and no model call' failed (single layers are each covered by the others: with the gate and the
+  // grant check removed, gather's null job from row-level security still refuses; with the throws and the grant check
+  // removed, the role gate still refuses).
   it('a hiring owner with no job grant asking about a banded candidate gets 403 and no model call', async () => {
     sent.length = 0;
     rankBand = { from: 80, to: 100, width: 20, measured: NOW };
