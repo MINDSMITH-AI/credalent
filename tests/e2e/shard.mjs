@@ -1,6 +1,6 @@
 // Picks the gallery spec files for one CI shard, balanced by measured duration (AIV-P1-300). Playwright's own --shard
 // splits by test count, which left the slowest shard twice the fastest. Usage: node shard.mjs <index> <total>; prints
-// one anchored file filter per line, for `pnpm e2e --project=gallery $(node shard.mjs 3 20)`.
+// one anchored file filter per line, for `pnpm e2e --project=gallery $(node shard.mjs 3 14)`.
 // shortcut: shard-timings.json is refreshed by hand from a CI run's e2e-timings artifacts; a new spec file weighs its
 // test count times the average seconds per test until it is added. Refresh when the slowest shard passes 8 minutes.
 import { execFileSync } from 'node:child_process';
@@ -16,6 +16,17 @@ export function assign(weights, total) {
     lightest.files.push(file);
   }
   return shards;
+}
+
+/**
+ * Seconds per spec file: its measured time, or for a file with no timing its test count times the average seconds per
+ * test of the timed files that still exist (a timing for a deleted file is ignored). 7 s per test when nothing is timed.
+ */
+export function weigh(timings, counts) {
+  const known = Object.entries(timings).filter(([file]) => counts.has(file));
+  const tests = known.reduce((sum, [file]) => sum + counts.get(file), 0);
+  const perTest = tests > 0 ? known.reduce((sum, [, seconds]) => sum + seconds, 0) / tests : 7;
+  return [...counts].map(([file, n]) => [file, timings[file] ?? n * perTest]);
 }
 
 /** Test count per spec file of the gallery project, from Playwright's own list (no server, no database). */
@@ -45,12 +56,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     throw new Error('usage: node shard.mjs <index> <total>');
   }
   const timings = JSON.parse(readFileSync(new URL('shard-timings.json', import.meta.url), 'utf8'));
-  const counts = listGallery();
-  const known = Object.entries(timings).filter(([file]) => counts.has(file));
-  const perTest =
-    known.reduce((sum, [, s]) => sum + s, 0) / known.reduce((sum, [file]) => sum + counts.get(file), 0) || 7;
-  const weights = [...counts].map(([file, n]) => [file, timings[file] ?? n * perTest]);
+  const weights = weigh(timings, listGallery());
   for (const file of assign(weights, total)[index - 1].files.toSorted()) {
-    process.stdout.write(`src/${file.replaceAll('.', '\\.')}$\n`);
+    process.stdout.write(`src/${file.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')}$\n`);
   }
 }

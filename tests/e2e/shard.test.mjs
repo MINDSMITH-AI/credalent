@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assign } from './shard.mjs';
+import { assign, weigh } from './shard.mjs';
 
 const weights = [
   ['a', 9],
@@ -29,4 +29,23 @@ test('the load is balanced: 26 over 3 shards, the heaviest being the largest fil
 
 test('the same input gives the same shards, whatever its order', () => {
   assert.deepEqual(assign(weights, 4), assign(weights.toReversed(), 4));
+});
+
+test('a file with no timing weighs its test count times the average seconds per test', () => {
+  const weighed = new Map(
+    weigh(
+      { a: 10, b: 30 },
+      new Map([
+        ['a', 1],
+        ['b', 3],
+        ['new', 2],
+      ]),
+    ),
+  );
+  assert.equal(weighed.get('new'), 20); // (10 + 30) s over 4 timed tests is 10 s a test
+  assert.equal(weighed.get('a'), 10);
+});
+
+test('a timing for a deleted file is ignored, and nothing timed gives 7 s a test', () => {
+  assert.deepEqual(weigh({ gone: 99 }, new Map([['x', 2]])), [['x', 14]]);
 });

@@ -35,7 +35,7 @@ export default defineConfig({
   retries: ci ? 1 : 0,
   // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
   // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
-  // The twenty shards in pr.yml carry the parallelism.
+  // The fourteen shards in pr.yml carry the parallelism.
   ...(ci && { workers: 1 }),
   reporter: ci
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
