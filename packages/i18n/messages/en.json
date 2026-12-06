@@ -3883,7 +3883,7 @@
       "unchanged": "Scorecard submitted. {name}'s assessment is unchanged.",
       "already": "Already submitted",
       "changed": "The assessment changed since this preview. Check the new preview, then submit again.",
-      "incomplete": "Not submitted: {count, plural, =0 {rate at least one competency and write a note for each rating} other {# to fix}}",
+      "incomplete": "Not submitted: {count, plural, =0 {rate at least one competency and write a note for each rating, then submit again} other {# to fix}}",
       "failed": "Not submitted. Your ratings are saved. Try again.",
       "notAssessed": "Not submitted. {name} has no assessment to change yet.",
       "rubricChanged": "Not submitted. The job's scoring guide changed after this interview was planned.",

@@ -420,8 +420,17 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
       within(fixes).getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' }),
     );
     expect(document.activeElement).toBe(note);
+    // Saved, and it says so beside the error, not instead of it.
+    await waitFor(() =>
+      expect(fixes.parentElement?.textContent).toContain(
+        'Draft saved. Nothing changes the assessment until a scorecard is submitted.',
+      ),
+    );
+    expect(screen.getByText(INCOMPLETE)).toBeTruthy();
 
     await user.type(note, 'Asked how she measured retrieval quality; she gave no recall figures');
+    // Nothing left to fix: the list goes, and the line still says how to finish.
+    expect(screen.queryByRole('list', { name: 'To fix before submitting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();

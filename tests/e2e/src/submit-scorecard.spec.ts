@@ -189,6 +189,10 @@ for (const theme of themes) {
     const fix = page
       .getByRole('list', { name: 'To fix before submitting' })
       .getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' });
+    // The draft is saved, and says so beside the error rather than instead of it.
+    await expect(fix.locator('xpath=ancestor::ul/..')).toContainText(
+      'Draft saved. Nothing changes the assessment until a scorecard is submitted.',
+    );
     await fix.focus();
     await page.keyboard.press('Enter');
     await expect(note).toBeFocused();

@@ -97,7 +97,8 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 // - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
 // - AIV-P1-288: under each rating scale, one line per rating says what it does, from the assessment's rule
 //   (RATING_TARGET); a refused submit reads "Not submitted: N to fix" under the button with a list whose items take
-//   the focus to each note, and "Draft saved" beside it: the artboard draws neither.
+//   the focus to each note, and "Draft saved" beside it: the artboard draws neither. The ticket's "recorded on the
+//   scorecard; it does not raise…" reads with a full stop: the catalogue has no semicolons.
 
 export type ScorecardHandlers = {
   draft: ScorecardDraft;
@@ -447,7 +448,7 @@ function ErrorSummary({ view }: { view: Ready }) {
           <li key={id}>
             <button
               type="button"
-              className="text-start text-body text-text underline underline-offset-2"
+              className="inline-flex min-h-10 items-center text-start text-body text-text underline underline-offset-2"
               onClick={() => focusNow(document.getElementById(`note-${id}`))}
             >
               {t('scorecard.fixNote', { name: names.get(id) ?? '' })}
