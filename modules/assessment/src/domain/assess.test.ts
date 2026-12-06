@@ -539,9 +539,9 @@ describe('Feature: One CV sentence widens the claim range once (AIV-P1-285)', ()
   });
 
   // SAFETY: mutation check: dropped `raise(owner)` (a placed line is not other work) -> this test failed; placed lines
-  // by key alone (no fewer-competencies-first) -> this test failed
+  // by earliest item id alone (no fewer-competencies-first) -> this test failed
   it('two lines: the second counts where the first has not already claimed as high', () => {
-    // The broad line sorts first by key, yet the narrow one, with less choice, is placed first.
+    // The broad line's items sort first, yet the narrow one, with less choice, is placed first.
     const broad = 'cv-1\u0000a: E2E, API and TypeScript';
     const narrow = 'cv-1\u0000b: E2E and TypeScript';
     const two = assess(SAE_V2, [
@@ -556,6 +556,24 @@ describe('Feature: One CV sentence widens the claim range once (AIV-P1-285)', ()
     expect(two.upperBound).toBe(
       assess(SAE_V2, [cvClaim('b-llm', LLM, 3, narrow), cvClaim('a-retrieval', RETRIEVAL, 2, broad)]).upperBound,
     );
+  });
+
+  // SAFETY: mutation check: placed lines by their key (source and excerpt) instead of their earliest item id -> this test
+  // failed (the words decided which competency counted)
+  it('the words of a line never decide where it counts: the same items under swapped excerpts give the same result', () => {
+    const [apexFirst, zephyrFirst] = [
+      ['cv-1\u0000Apex checkout suite', 'cv-1\u0000Zephyr payments suite'],
+      ['cv-1\u0000Zephyr payments suite', 'cv-1\u0000Apex checkout suite'],
+    ].map(([first = '', second = '']) =>
+      assess(SAE_V2, [
+        cvClaim('a-llm', LLM, 3, first),
+        cvClaim('a-retrieval', RETRIEVAL, 3, first),
+        cvClaim('b-llm', LLM, 3, second),
+        cvClaim('b-python', PYTHON, 3, second),
+      ]),
+    );
+    expect(zephyrFirst?.competencies).toEqual(apexFirst?.competencies);
+    expect(zephyrFirst?.upperBound).toBe(apexFirst?.upperBound);
   });
 
   it('a line that adds nowhere stays with its top-rated competency and widens nothing', () => {

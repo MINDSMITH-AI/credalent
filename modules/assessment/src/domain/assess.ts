@@ -147,8 +147,12 @@ const isClaim = (l: EvidenceLink) => !counts(l) && l.provenance !== 'contradicto
  * A link whose competency other work already reaches as high (capped at the need, as the score is) comes after every
  * link where the line still adds (owner decision of 6 Dec 2026): counting it there would shrink "up to" for nothing.
  * Other work is proven links, claims from no CV line, and the lines already placed: a line cited for fewer
- * competencies has less choice, so it is placed first, then by its key, never by the order the links arrive in.
+ * competencies has less choice, so it is placed first, then by its earliest item id (never by its words, nor by the order
+ * the links arrive in).
  */
+// shortcut: placed one line at a time, so overlapping lines can leave "up to" below the best placement (line A cited
+// for X3 and Z1, line B for X3 and Y3: if B is placed first it takes X, A takes Z1, and Y3 counts nowhere). A matching
+// over lines and competencies would fix it but drop the owner's per-line order; revisit if pilot CVs show it.
 function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<string, EvidenceLink> {
   const order = new Map(rubric.competencies.map((c, i) => [c.id, i] as const));
   const rubricOf = (l: EvidenceLink) => {
@@ -171,8 +175,14 @@ function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<st
     links.filter((l) => l.cvLine && isClaim(l) && order.has(l.competencyId)),
     (l) => l.cvLine ?? '',
   );
+  const placing = [...lines].map(([line, cited]) => ({
+    line,
+    cited,
+    choices: new Set(cited.map((l) => l.competencyId)).size,
+    first: cited.map((l) => l.itemId).toSorted(byText)[0] ?? '',
+  }));
   const owners = new Map<string, EvidenceLink>();
-  for (const [line, cited] of [...lines].toSorted(([a, x], [b, y]) => x.length - y.length || byText(a, b))) {
+  for (const { line, cited } of placing.toSorted((a, b) => a.choices - b.choices || byText(a.first, b.first))) {
     const owner = cited.reduce((held, l) => (before(l, held) > 0 ? l : held));
     owners.set(line, owner);
     raise(owner);
@@ -200,10 +210,12 @@ export function assess(rubric: RubricInput, links: readonly EvidenceLink[]): Ass
       .toSorted((a, b) => toLevel(b.level) - toLevel(a.level) || byText(a.itemId, b.itemId))
       .map((l) => l.itemId);
     const claims = own.filter(isClaim);
-    const sameLine = own.flatMap((l) => {
-      const owner = l.cvLine && isClaim(l) && !countsOnce(l) ? owners.get(l.cvLine) : undefined;
-      return owner && owner.competencyId !== c.id ? [{ itemId: l.itemId, countedFor: owner.competencyId }] : [];
-    });
+    const sameLine = own
+      .flatMap((l) => {
+        const owner = l.cvLine && isClaim(l) && !countsOnce(l) ? owners.get(l.cvLine) : undefined;
+        return owner && owner.competencyId !== c.id ? [{ itemId: l.itemId, countedFor: owner.competencyId }] : [];
+      })
+      .toSorted((a, b) => byText(a.itemId, b.itemId));
     const claimedLevel = Math.max(provenLevel, ...claims.map((l) => toLevel(l.level))) as Level;
     const countedLevel = Math.max(provenLevel, ...claims.filter(countsOnce).map((l) => toLevel(l.level))) as Level;
     const [first, ...rest] = cited;

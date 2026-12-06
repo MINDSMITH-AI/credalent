@@ -32,7 +32,7 @@ export type Fit =
     > & {
         /** How many candidates the job's ranking lists: "rank 1 of N". */
         ranked: number;
-        /** Competencies whose claimed level is above the proven one: "if their two open claims hold". */
+        /** Competencies whose "up to" level (a CV line counted once) is above the proven one: "if their two open claims hold". */
         openClaims: number;
         /** The one status line, the same as on the candidate's ranking row (AIV-P1-256). */
         glance?: Glance;

@@ -269,10 +269,11 @@ function Cell({ row }: { row: NeedRow | undefined }) {
   const t = useTranslations();
   if (!row) return <span className="text-meta text-text-2">{t('decisionPack.overview.notAvailable')}</span>;
   const { proven, claimed, needed } = row;
+  // "Up to" counts a CV line once (AIV-P1-285); the bar still shows what is claimed.
+  const upTo = row.upTo ?? claimed;
   const detail = t('decisionPack.overview.detail', {
     proven,
-    // "Up to" counts a CV line once (AIV-P1-285); the bar still shows what is claimed.
-    upTo: row.upTo ?? claimed,
+    upTo,
     needed,
     state: proven > needed ? 'above' : proven === needed ? 'meets' : 'short',
     short: needed - proven,
@@ -284,7 +285,7 @@ function Cell({ row }: { row: NeedRow | undefined }) {
         proven={proven}
         claimed={claimed}
         needed={needed}
-        text={t('decisionPack.overview.cell', { proven, upTo: claimed })}
+        text={t('decisionPack.overview.cell', { proven, upTo })}
         label={detail}
         unavailableLabel={t('score.unavailable')}
       />

@@ -9,6 +9,7 @@ import {
   createAssessment,
   createAssessmentHandlers,
   createCappedRescoreJob,
+  createCvLineRescoreJob,
   createVerifiedBackfillJob,
 } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
@@ -827,6 +828,74 @@ describe('AIV-P1-271: the one-off re-score after the cap at the level needed', (
     // failed (jobs checked again on the rerun).
     expect(await rescore()).toEqual({ workspaces: 2, jobsChecked: 0 });
     expect((await results(sae)).length - storedBefore).toBe(added);
+    expect((await resultsUnderRls(w2, sae)).length).toBe(0);
+  });
+});
+
+describe('AIV-P1-285: the one-off re-score after one CV line counts once', () => {
+  it('re-assesses every candidate, stores only the result that changes, audited, and a rerun writes nothing', async () => {
+    const before = await ranking(RANA, w1, sae);
+    if (before.status !== 'ranked') throw new Error('not ranked');
+    const candidateId = before.rows[0]?.candidateId as string;
+    const [latest] = (await results(sae)).toReversed();
+    const [first, second] = await competencyIds(latest?.rubric_version_id as string);
+    // One CV sentence the mapping cited for two competencies, recorded with no re-assessment yet: as a result stored
+    // before the rule, which counted it twice.
+    await as(ALEX, w1, (ctx) =>
+      evidence.recordEvidence(ctx, {
+        candidateId,
+        source: {
+          kind: 'cv',
+          label: 'CV',
+          url: null,
+          blobFileId: null,
+          capturedAt: NOW,
+          checkedAt: null,
+          checkMethod: null,
+        },
+        items: [first, second].map((competencyId) => ({
+          excerpt: 'Built the evaluation harness and the retrieval service behind it',
+          excerptSpan: null,
+          provenance: 'claim' as const,
+          strength: 'supporting' as const,
+          limit: 'A line in the CV; nothing to inspect yet.',
+          competencies: [{ jobId: sae, competencyId: competencyId as string, level: 5 }],
+        })),
+        synthetic: true,
+      }),
+    );
+    const storedBefore = (await results(sae)).length;
+
+    const rescore = createCvLineRescoreJob({
+      db: app,
+      workspaceIds: async () => [w1, w2],
+      audit,
+      ...createApprovedRubricReads(),
+      evidenceForJob: readEvidenceForJobAsSystem,
+      applications: {
+        jobsForCandidate: async () => [],
+        candidatesForJob: async () => [],
+        submittedToClient: async () => false,
+      },
+      identifiersOf: async () => null,
+      now: () => new Date(NOW.getTime() + 180_000),
+    });
+    await rescore();
+
+    // Only the candidate with the shared line changed; everyone else's stored result already matched.
+    const afterRun = await results(sae);
+    expect(afterRun.slice(storedBefore).map((r) => r.candidate_id)).toEqual([candidateId]);
+    const entries = await audit.listFor(w1, { type: 'candidate', id: candidateId });
+    expect(entries.find((e) => e.note === 'Re-assessed so one CV line widens "up to" once.')).toMatchObject({
+      action: 'score.changed',
+      actor: { type: 'system' },
+    });
+    const fresh = await as(ALEX, w1, (ctx) => assessment.getLatestAssessment(ctx, candidateId, sae));
+    expect(fresh?.competencies.flatMap((c) => c.sameLine ?? [])).toHaveLength(1);
+
+    // SAFETY: mutation check: stored every re-assessed result, changed or not -> this failed (new rows on the rerun).
+    await rescore();
+    expect((await results(sae)).length).toBe(afterRun.length);
     expect((await resultsUnderRls(w2, sae)).length).toBe(0);
   });
 });

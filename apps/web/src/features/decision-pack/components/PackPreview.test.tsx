@@ -380,6 +380,19 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     expect(screen.getByText('Counts as of 29 Nov 2026.')).toBeTruthy();
   });
 
+  // AIV-P1-285. SAFETY: mutation check: the cell text read `claimed` again -> this test failed ('1 / 3')
+  it('a CV line counted on another competency: the cell and its sentence read the counted "up to"', () => {
+    const [sara, arjun] = meridian.members;
+    const [first, ...others] = sara?.levels ?? [];
+    if (!sara || !arjun || !first) throw new Error('The fixture has two members with levels.');
+    show({ members: [{ ...sara, levels: [{ ...first, upTo: 1 }, ...others] }, arjun] });
+    const table = screen.getByRole('table', { name: 'Side by side, competency by competency' });
+    const [, saraRetrieval] = within(table).getAllByRole('row');
+    const [bar] = within(saraRetrieval as HTMLElement).getAllByRole('img');
+    expect(bar?.textContent).toBe('1 / 1');
+    expect(bar?.getAttribute('aria-label')).toBe('Proven 1 of 5. Up to 1 if claims hold. The job needs 3: 2 short.');
+  });
+
   it('Scenario: Side by side, with the numbers for every input method', async () => {
     show();
     const table = screen.getByRole('table', { name: 'Side by side, competency by competency' });
