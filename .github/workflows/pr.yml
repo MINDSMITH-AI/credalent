@@ -32,11 +32,14 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          # Only a pull request has a base: a push to main runs everything, and diffing an empty base fails the job.
           # Its own statement: a failed diff (an unreachable base) fails the job, so "web" and "e2e" go red, never green.
-          files=$(git diff --name-only --no-renames "$BASE" HEAD)
           app=true
-          if [ "$EVENT" = pull_request ] && ! printf '%s\n' "$files" | grep -qvE '^(docs/|infra/)|\.md$'; then
-            app=false
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only --no-renames "$BASE" HEAD)
+            if ! printf '%s\n' "$files" | grep -qvE '^(docs/|infra/)|\.md$'; then
+              app=false
+            fi
           fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
 
