@@ -775,7 +775,7 @@ async function seniorAiEngineer() {
       ],
     });
     await jobs.submitRubric(ctx, rubric.id);
-    await jobs.approveRubric(ctx, rubric.id);
+    await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
     return { id: created.id, rubricVersionId: rubric.id };
   });
   return job;
@@ -1142,7 +1142,7 @@ const qaAutomationEngineer = (workspaceId: string) =>
       ],
     });
     await jobs.submitRubric(ctx, rubric.id);
-    await jobs.approveRubric(ctx, rubric.id);
+    await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
     return { id: created.id, rubricVersionId: rubric.id };
   });
 
@@ -1385,7 +1385,7 @@ describe('AIV-P1-185: a GitLab CI pipeline is read from its hidden path', () => 
         competencies: [competency('Continuous Integration test management', 'Suites that run in the pipeline.', 100)],
       });
       await jobs.submitRubric(ctx, rubric.id);
-      await jobs.approveRubric(ctx, rubric.id);
+      await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
       return { id: created.id, rubricVersionId: rubric.id };
     });
     const noura = await person('Noura Al Ketbi');
@@ -1491,7 +1491,7 @@ describe('Feature: Read a test plan and a sample of spec files for testing compe
         });
         const rubric = await jobs.saveRubric(ctx, created.id, { successStatement: 'Ships safely.', competencies });
         await jobs.submitRubric(ctx, rubric.id);
-        await jobs.approveRubric(ctx, rubric.id);
+        await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
         return { id: created.id, rubricVersionId: rubric.id };
       });
     ({ id: testingJob, rubricVersionId: testingRubric } = await approvedJob('QA Automation Engineer', [

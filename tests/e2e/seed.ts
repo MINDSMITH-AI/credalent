@@ -173,7 +173,7 @@ export default async function seed() {
         });
         if (!approve) continue;
         await tariqJobs.submitRubric(ctx, version.id);
-        await tariqJobs.approveRubric(ctx, version.id);
+        await tariqJobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
       }
     });
     const gulf = await workspaceOf('Gulf Talent Partners', await person('omar.agency@example.com', 'Omar Agency'));
@@ -373,7 +373,7 @@ export default async function seed() {
         });
         if (stage === 'defining_rubric') return;
         await jobs.submitRubric(ctx, version.id);
-        await jobs.approveRubric(ctx, version.id);
+        await jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
         await jobs.changeStage(ctx, job.id, stage);
       });
     }
@@ -1087,7 +1087,9 @@ export default async function seed() {
       );
       await as((ctx) => clocked.submitRubric(ctx, version.id));
       clock = new Date(approved);
-      await workspaces.withWorkspace({ userId: head }, workspaceId, (ctx) => clocked.approveRubric(ctx, version.id));
+      await workspaces.withWorkspace({ userId: head }, workspaceId, (ctx) =>
+        clocked.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'),
+      );
     }
   }
 
@@ -1202,7 +1204,7 @@ export default async function seed() {
         }));
         const version = await jobs.saveRubric(ctx, job.id, { successStatement: 'Ships reliable work.', competencies });
         await jobs.submitRubric(ctx, version.id);
-        await jobs.approveRubric(ctx, version.id);
+        await jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
         await jobs.publishJob(ctx, job.id, { publicDescriptor: descriptor });
         await ctx.tx.execute(
           sql`update jobs.public_job set posted_at = now() - make_interval(days => ${daysAgo}) where job_id = ${job.id}`,
@@ -1250,7 +1252,7 @@ export default async function seed() {
           })),
         });
         await jobs.submitRubric(ctx, version.id);
-        await jobs.approveRubric(ctx, version.id);
+        await jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
         jobIds.set(title, job.id);
       });
     let received = new Date();

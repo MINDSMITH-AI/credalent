@@ -29,6 +29,7 @@ import {
   validPublicDescriptor,
   validDeadline,
   validReason,
+  validApprovalReason,
   validReturnNote,
   type Competency,
   type DeskJob,
@@ -732,16 +733,17 @@ export function jobsUseCases({
      * An admin or recruiter approves the job's open version (draft, returned or awaiting approval), or the job's hiring
      * owner the version sent to them (AIV-P1-014, ADR-014); `actingAs` records which. The previously approved version becomes superseded and RubricApproved.v1 is written to the outbox,
      * which starts assessment, in this transaction. `revision` is the copy the approver read; an older copy throws
-     * `JobError('stale')`. `reason` is what the approver wrote when confirming (AIV-P1-165), kept as the audit note.
+     * `JobError('stale')`. `reason` is required (AIV-P1-165, AIV-P2-132), kept as the audit note.
      */
     async approveRubric(
       ctx: WorkspaceContext,
       versionId: string,
-      revision?: number,
-      alongside?: () => Promise<void>,
-      reason?: string,
+      reason: string,
+      { revision, alongside }: { revision?: number | undefined; alongside?: () => Promise<void> } = {},
     ): Promise<void> {
+      // Authorised first: a refused caller gets 403, never a reason error.
       const { job, version, actingAs } = await decidable(ctx, versionId, 'approved', revision);
+      const approvalReason = validApprovalReason(reason);
       const store = storeFor(ctx.tx);
       const previous = await store.approvedVersion(ctx.workspaceId, job.id);
       // Superseded first: the partial unique index allows one approved version per job at any moment.
@@ -761,7 +763,7 @@ export function jobsUseCases({
       await audit(ctx, {
         action: 'rubric.approved',
         subject: { type: 'rubric_version', id: versionId },
-        ...(reason?.trim() && { note: reason.trim() }),
+        note: approvalReason,
         before: { status: version.status, approvedVersionId: previous?.id ?? null },
         after: { status: 'approved', jobId: job.id, version: version.version, actingAs },
       });

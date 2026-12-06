@@ -131,7 +131,7 @@ test.beforeAll(async () => {
         competencies: [competency('Python service engineering', 60), competency('Retrieval and evaluation', 40)],
       });
       const sent = await m.jobs.submitRubric(ctx, saved.id);
-      await m.jobs.approveRubric(ctx, sent.id, sent.revision);
+      await m.jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       for (const [i, key] of ['Sara', 'A', 'B', 'C', 'D', 'F', 'R', 'M'].entries()) {
         const { personId } = await receiveConfirmed(m.intake, ctx, {
           jobId: job.id,

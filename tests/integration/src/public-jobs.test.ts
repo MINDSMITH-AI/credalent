@@ -58,7 +58,7 @@ async function rubric(jobId: string, competencies: Competency[], draft = false) 
   const version = await as((ctx) => jobs.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies }));
   if (draft) return;
   await as((ctx) => jobs.submitRubric(ctx, version.id));
-  await as((ctx) => jobs.approveRubric(ctx, version.id));
+  await as((ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
 }
 
 /** Runs `query` as aivera_public, as the public reads do, and returns the PostgreSQL error code ('none' if allowed). */

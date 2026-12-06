@@ -207,7 +207,9 @@ beforeAll(async () => {
       }),
     );
     const submitted = await as(AYESHA, workspaceId, (ctx) => jobs.submitRubric(ctx, saved.id));
-    await as(AYESHA, workspaceId, (ctx) => jobs.approveRubric(ctx, submitted.id, submitted.revision));
+    await as(AYESHA, workspaceId, (ctx) =>
+      jobs.approveRubric(ctx, submitted.id, 'Synthetic: approved for the test.', { revision: submitted.revision }),
+    );
     return created.id;
   };
   job = await newJob(w1);

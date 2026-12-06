@@ -97,7 +97,7 @@ test.beforeAll(async () => {
             competency('API testing', 20),
           ],
         });
-        await jobs.approveRubric(ctx, saved.id, saved.revision);
+        await jobs.approveRubric(ctx, saved.id, 'Synthetic: approved for the test.', { revision: saved.revision });
         return job.id;
       };
       qaJob = await approvedJob('QA Automation Engineer', falcon.id);

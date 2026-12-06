@@ -91,7 +91,7 @@ const rubric = async (workspaceId: string, jobId: string, approver: string | nul
   );
   if (approver) {
     await as(ALEX, workspaceId, (ctx) => jobs.submitRubric(ctx, version.id));
-    await as(approver, workspaceId, (ctx) => jobs.approveRubric(ctx, version.id));
+    await as(approver, workspaceId, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
   }
   return version;
 };
@@ -326,7 +326,7 @@ describe('Scenario: Approving a version supersedes the previous one', () => {
       { version: 2, status: 'awaiting_approval' },
     ]);
 
-    await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, v2?.id ?? ''));
+    await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, v2?.id ?? '', 'Synthetic: approved for the test.'));
 
     expect(await statuses(demo, sae)).toEqual([
       { version: 1, status: 'superseded' },
@@ -351,9 +351,9 @@ describe('Scenario: Approving a version supersedes the previous one', () => {
   // ADR-014: a draft may now be approved directly by an admin or recruiter; an approved version still cannot be again.
   it('a version already approved cannot be approved again', async () => {
     const approved = await as(ALEX, demo, (ctx) => jobs.getApprovedRubric(ctx, demoJobs['Senior AI Engineer'] ?? ''));
-    await expect(as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, approved?.id ?? ''))).rejects.toThrow(
-      new JobError('version_status'),
-    );
+    await expect(
+      as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, approved?.id ?? '', 'Synthetic: approved for the test.')),
+    ).rejects.toThrow(new JobError('version_status'));
   });
 
   it("admins, recruiters and the job's own hiring owner approve; a hiring owner may not edit (ADR-014)", async () => {
@@ -501,7 +501,9 @@ describe('Scenario: A hiring owner sees only granted jobs, even at the database'
       jobs.saveRubric(ctx, j2, { successStatement: 'Owns payments.', competencies: competencies(SIX) }),
     );
     await as(ALEX, gulf, (ctx) => jobs.submitRubric(ctx, v.id));
-    await expect(as(FAISAL, gulf, (ctx) => jobs.approveRubric(ctx, v.id))).rejects.toThrow(new JobError('not_found'));
+    await expect(
+      as(FAISAL, gulf, (ctx) => jobs.approveRubric(ctx, v.id, 'Synthetic: approved for the test.')),
+    ).rejects.toThrow(new JobError('not_found'));
   });
 });
 
@@ -511,7 +513,9 @@ describe('An interviewer sees only the job granted to them', () => {
     expect(await rows(LINA, gulf, sql`select job_id from jobs.rubric_version where job_id <> ${j1}`)).toEqual([]);
     expect(await as(LINA, gulf, (ctx) => jobs.getApprovedRubric(ctx, j0))).toBeNull();
     const [v] = await rows<{ id: string }>(ALEX, gulf, sql`select id from jobs.rubric_version where job_id = ${j1}`);
-    await expect(as(LINA, gulf, (ctx) => jobs.approveRubric(ctx, v?.id ?? ''))).rejects.toThrow(ForbiddenError);
+    await expect(
+      as(LINA, gulf, (ctx) => jobs.approveRubric(ctx, v?.id ?? '', 'Synthetic: approved for the test.')),
+    ).rejects.toThrow(ForbiddenError);
   });
 });
 
@@ -1147,7 +1151,9 @@ describe("My desk: the rubrics waiting for the recruiter's approval", () => {
 
   it('an approved draft leaves the list, and was never waiting on others', async () => {
     const [v1] = (await as(RANA, demo, (ctx) => jobs.listRubricVersions(ctx, deskJob))) ?? [];
-    await as(RANA, demo, (ctx) => jobs.approveRubric(ctx, v1?.id ?? '', v1?.revision));
+    await as(RANA, demo, (ctx) =>
+      jobs.approveRubric(ctx, v1?.id ?? '', 'Synthetic: approved for the test.', { revision: v1?.revision }),
+    );
     expect((await toApprove(RANA, demo)).map((r) => r.jobId)).not.toContain(deskJob);
     expect((await as(RANA, demo, (ctx) => jobs.listRubricApprovals(ctx))).map((r) => r.jobId)).not.toContain(deskJob);
   });
@@ -1168,7 +1174,7 @@ describe("My desk: the rubrics waiting for the recruiter's approval", () => {
       jobs.saveRubric(ctx, deskJob, { successStatement: 'Ships more.', competencies: competencies([50, 50]) }),
     );
     await as(RANA, demo, (ctx) => jobs.submitRubric(ctx, v2.id));
-    await as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, v2.id));
+    await as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, v2.id, 'Synthetic: approved for the test.'));
     const approvals = await as(RANA, demo, (ctx) => jobs.listRubricApprovals(ctx));
     expect(approvals.filter((r) => r.jobId === deskJob)).toEqual([]);
   });

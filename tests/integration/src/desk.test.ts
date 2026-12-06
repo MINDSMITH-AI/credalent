@@ -111,7 +111,7 @@ describe('AIV-P2-018: days in stage, the next deadline and the pace', () => {
       ).pace,
     ).toBe('blocked');
     daysLater(6);
-    await as(RANA, demo, (ctx) => jobs.approveRubric(ctx, version.id));
+    await as(RANA, demo, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
     await as(RANA, demo, (ctx) => jobs.changeStage(ctx, staffBackend, 'collecting_evidence'));
     const moved = await deskJob(staffBackend);
     expect(moved).toMatchObject({ stage: 'collecting_evidence', createdAt: created, stageChangedAt: now });
@@ -264,7 +264,7 @@ describe('AIV-P2-017 Scenario: An item leaves the queue when it is done', () => 
     await as(RANA, demo, (ctx) => jobs.submitRubric(ctx, version.id));
     expect(await toApprove()).not.toContain(owned);
     expect(await approval()).toMatchObject({ status: 'awaiting_approval', hiringOwnerUserId: HEAD });
-    await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, version.id));
+    await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
     expect(await toApprove()).not.toContain(owned);
     expect(await approval()).toMatchObject({ status: 'approved' });
   });

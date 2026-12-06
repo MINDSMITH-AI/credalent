@@ -192,7 +192,7 @@ describe('Feature: Publish or discard a catalogue draft', () => {
       }),
     );
     const [open] = (await as((ctx) => jobs.listRubricVersions(ctx, job.id))) ?? [];
-    await as((ctx) => jobs.approveRubric(ctx, open?.id ?? ''));
+    await as((ctx) => jobs.approveRubric(ctx, open?.id ?? '', 'Synthetic: approved for the test.'));
     const rubricBefore = await as((ctx) => jobs.listRubricVersions(ctx, job.id));
 
     // Version 3 also retires the competency the approved rubric kept.

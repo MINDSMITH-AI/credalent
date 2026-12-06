@@ -16,6 +16,7 @@ import {
   JobError,
   validDeadline,
   validPublicDescriptor,
+  validApprovalReason,
   validReturnNote,
   type Competency,
   type Job,
@@ -457,5 +458,16 @@ describe('validDeadline (AIV-P2-018)', () => {
     for (const on of ['2026-02-30', '2026-11-5', '21 Nov', ''])
       expect(() => validDeadline({ on, kind: 'shortlist' }), on).toThrow(JobError);
     expect(() => validDeadline({ on: '2026-11-21', kind: 'offer' as never })).toThrow(JobError);
+  });
+});
+
+describe('Scenario: an approval reason is 1 to 500 characters', () => {
+  // SAFETY: mutation check: removed the length check from validApprovalReason -> the 501-character case failed (nothing thrown)
+  it.each(['', '   ', 'x'.repeat(501)])('refuses %j', (reason) => {
+    expect(() => validApprovalReason(reason)).toThrow(new JobError('approve_reason'));
+  });
+
+  it('accepts 500 characters and trims', () => {
+    expect(validApprovalReason(` ${'x'.repeat(500)} `)).toBe('x'.repeat(500));
   });
 });

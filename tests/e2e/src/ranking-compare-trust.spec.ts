@@ -71,7 +71,7 @@ test.beforeAll(async () => {
         competencies: [competency('LLM systems in production', 60, 4), competency('Evaluation design', 40, 3)],
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, made.workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';

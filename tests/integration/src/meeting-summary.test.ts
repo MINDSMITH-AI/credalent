@@ -353,7 +353,9 @@ beforeAll(async () => {
     }),
   );
   const sent = await as(AYESHA, w1, (ctx) => jobs.submitRubric(ctx, saved.id));
-  await as(AYESHA, w1, (ctx) => jobs.approveRubric(ctx, sent.id, sent.revision));
+  await as(AYESHA, w1, (ctx) =>
+    jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision }),
+  );
   const approved = await withWorkspace(app, w1, (tx) => approvedRubric(tx, w1, sae));
   if (!approved) throw new Error('The rubric was not approved');
   rubric = approved;

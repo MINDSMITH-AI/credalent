@@ -57,7 +57,7 @@ test.beforeAll(async () => {
         competencies: [competency('Retrieval and evaluation', 60), competency('Cost and reliability', 40)],
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const rubric = await approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       for (const [i, displayName] of ['Daniel Novak', 'Priya Nair'].entries())

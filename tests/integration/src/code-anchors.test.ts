@@ -117,7 +117,9 @@ beforeAll(async () => {
   );
   qaJob = created.job.id;
   qaVersion = created.rubricVersion.id;
-  await as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, qaVersion, 0));
+  await as(ALEX, demo, (ctx) =>
+    jobs.approveRubric(ctx, qaVersion, 'Synthetic: approved for the test.', { revision: 0 }),
+  );
   const backend = await as(ALEX, demo, (ctx) =>
     jobs.createJob(ctx, {
       title: 'Staff Backend Engineer',

@@ -104,7 +104,7 @@ const QA_RUBRIC = rubricOf([
 async function approved(jobId: string, competencies: Competency[]) {
   const version = await as((ctx) => jobs.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies }));
   await as((ctx) => jobs.submitRubric(ctx, version.id));
-  await as((ctx) => jobs.approveRubric(ctx, version.id));
+  await as((ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
 }
 
 /** The browser's part: ask for a ticket as this form's key, PUT the file; settled clean (scanning is off). */
