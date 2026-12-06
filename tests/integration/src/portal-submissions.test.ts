@@ -119,7 +119,7 @@ const exportAnswer = JSON.stringify({
 });
 
 /**
- * AIV-P1-286: a note on the upload page, which the fake model calls submitted, Medium, at level 3 for Cost. Once he
+ * AIV-P1-286: a note on the upload page, which the fake model calls submitted, Medium, at level 3 for Cost. Once she
  * sends it, the model sees the note alone as S1 (AIV-P1-260): his CV is unchanged, so its links are kept.
  */
 const NOTE = 'I added a response cache in front of the model and cut the cost per request.';
@@ -134,6 +134,8 @@ const noteAnswer = JSON.stringify({
       citations: [{ sourceId: 'S1', quote: NOTE }],
     },
   ],
+  changes: [],
+});
 
 /** The model's links for one source sent alone, as S1: Lukas's CV, then his document (AIV-P1-275). */
 const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted', level: number) =>
@@ -898,19 +900,19 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
 describe('Scenario: The upload page note (AIV-P1-286)', () => {
   // SAFETY: mutation check: wrote the note's item as provenance 'submitted', strength 'medium' in ingestAnswered -> this
   // test failed (the item was not a claim)
-  it('Lukas writes a note for Cost and reliability and sends: it is stored as his answer, labelled a claim, and counts zero', async () => {
-    const lukas = await as(w1, async (ctx) => {
+  it('Maria writes a note for Cost and reliability and sends: it is stored as her answer, labelled a claim, and counts zero', async () => {
+    const maria = await as(w1, async (ctx) => {
       const created = await candidates.findOrCreatePerson(ctx, {
-        displayName: 'Lukas Schmidt',
-        identifiers: [{ type: 'email', value: 'lukas.schmidt@example.com' }],
+        displayName: 'Maria Santos',
+        identifiers: [{ type: 'email', value: 'maria.santos@example.com' }],
         synthetic: true,
       });
       return created.personId;
     });
-    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(lukas)));
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(maria)));
     await pump();
-    const before = (await results(lukas)).at(-1);
-    const request = await sent(lukas);
+    const before = (await results(maria)).at(-1);
+    const request = await sent(maria);
     // Trimmed on the way in; a note alone answers the item.
     expect(
       await portal.saveAnswers(
@@ -928,7 +930,7 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
       sql`select note from evidence.request_answer where request_id = ${request.requestId} and competency_id = ${COST}`,
     );
     expect(answers.map((a) => a.note)).toEqual([NOTE]);
-    const [source] = await portalSources(lukas);
+    const [source] = await portalSources(maria);
     const items = await rows<{ excerpt: string; provenance: string; strength: string; mapping_id: string | null }>(
       w1,
       sql`select excerpt, provenance, strength, mapping_id from evidence.item where source_id = ${source?.id ?? ''}`,
@@ -937,11 +939,11 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
       [NOTE, 'claim', 'claim'],
     ]);
     // Mapped as a claim, never backed: the model's "submitted, Medium" is settled to a claim.
-    const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, lukas, JOB));
+    const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, maria, JOB));
     const fromNote = mapped.filter((i) => i.sourceId === source?.id);
     expect(fromNote.flatMap((i) => i.competencies.map((c) => c.competencyId))).toContain(COST);
     expect(fromNote.every((i) => i.provenance === 'claim')).toBe(true);
-    const latest = (await results(lukas)).at(-1);
+    const latest = (await results(maria)).at(-1);
     expect(latest?.backed_score).toBe(before?.backed_score);
     expect(latest?.competencies.find((c) => c.competencyId === COST)?.proven.level).toBe(
       before?.competencies.find((c) => c.competencyId === COST)?.proven.level,
