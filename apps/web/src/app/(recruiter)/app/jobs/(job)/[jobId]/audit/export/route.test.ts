@@ -111,7 +111,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
     });
     const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
     expect(body.startsWith('﻿"Time (UTC)"')).toBe(true);
-    expect(body).toContain('"Ayesha Perera","user","Arjun Menon","Decision recorded in Round 2 shortlist"');
+    expect(body).toContain('"Ayesha Perera","user","","Arjun Menon","Decision recorded in Round 2 shortlist"');
     expect(body).not.toContain('@');
   });
 
@@ -119,7 +119,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
   it('a member whose sign-in name is an email address reads as a member with no name', async () => {
     displayName = 'ayesha.perera@example.com';
     const body = await (await get()).text();
-    expect(body).toContain('"Member with no name (ayesha)","user","Arjun Menon"');
+    expect(body).toContain('"Member with no name (ayesha)","user","","Arjun Menon"');
     expect(body).toContain(' UTC by Member with no name (ayesha). ');
     expect(body).not.toContain('@');
   });

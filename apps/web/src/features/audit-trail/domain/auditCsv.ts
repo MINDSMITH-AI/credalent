@@ -36,7 +36,10 @@ const word = (
   return t.has(key) ? t(key) : String(value);
 };
 
-function change(t: T, { action, before, after }: JobTrailEntry): string {
+const CAUSES = ['evidence', 'contradiction', 'rubric'] as const;
+const causeOf = (value: unknown) => CAUSES.find((c) => c === value);
+
+function change(t: T, jobId: string, { action, actor, note, before, after }: JobTrailEntry): string {
   switch (action) {
     case 'rubric.approved':
       return t('auditTrail.change.approved', { version: String(after?.['version']) });
@@ -48,9 +51,27 @@ function change(t: T, { action, before, after }: JobTrailEntry): string {
           ? t('auditTrail.change.firstScore', { to })
           : t('auditTrail.change.score', { from: String(from), to });
       const rating = after?.['rating'];
-      return rating === undefined
-        ? score
-        : t('auditTrail.change.rated', { score, rating: word(t, 'scorecard.ratings', rating) });
+      if (rating !== undefined)
+        return t('auditTrail.change.rated', { score, rating: word(t, 'scorecard.ratings', rating) });
+      const cause = causeOf(after?.['cause']);
+      if (actor.type !== 'system') return score;
+      // With evidence mapping on, a scoring guide approval arrives as EvidenceMapped and is stored with cause `evidence`:
+      // for that cause alone, a new rubric version in the stored before and after says it was an approval. Any other
+      // cause keeps its own words, and a row with no cause stays the score alone, so a missing cause shows.
+      // shortcut: a first assessment has no before, so one stored after an approval reads by its stored cause; add the
+      // approval's id to the cause when the pilot shows the difference matters.
+      const approved =
+        cause === 'evidence' &&
+        !!before?.['rubricVersionId'] &&
+        before['rubricVersionId'] !== after?.['rubricVersionId'];
+      // An owner-run rescore names the job as its cause and says in its note what it did; the note ends in a full stop.
+      const rescore = cause === 'rubric' && after?.['causeId'] === jobId && note;
+      const said = approved
+        ? t('auditTrail.cause.rubric')
+        : rescore
+          ? rescore.replace(/\.$/, '')
+          : cause && t(`auditTrail.cause.${cause}`);
+      return said ? t('auditTrail.change.system', { cause: said, score }) : score;
     }
     case 'decision.recorded':
       return word(t, 'auditTrail.decisions', after?.['decision']);
@@ -76,10 +97,17 @@ export function auditCsv(t: T, { jobId, exportedAt, exportedBy, entries, members
     // A candidate no longer on record keeps their rows; the opaque id tells them apart.
     return people.get(personId ?? '') ?? t('auditTrail.about.unknown', { id: subject.id });
   };
+  // Only a score change says whether a person or the system made it; no row ever names a person who did not act.
+  // shortcut: a plain assessment a person runs (`assessCandidate`, only tests and the demo seed call it) reads "Person
+  // decision" too; give it a cause and a word of its own if a screen ever calls it.
+  const kind = ({ action, actor }: JobTrailEntry) =>
+    action !== 'score.changed' || (actor.type !== 'user' && actor.type !== 'system')
+      ? ''
+      : t(`auditTrail.kind.${actor.type}`);
   const reason = ({ action, note }: JobTrailEntry) =>
     note?.trim() ? note : t(action === 'rubric.approved' ? 'auditTrail.noReasonApproval' : 'auditTrail.noReason');
   const rows = [
-    (['time', 'action', 'madeBy', 'actorType', 'about', 'reason', 'change', 'entryId'] as const).map((column) =>
+    (['time', 'action', 'madeBy', 'actorType', 'kind', 'about', 'reason', 'change', 'entryId'] as const).map((column) =>
       t(`auditTrail.columns.${column}`),
     ),
     [
@@ -94,9 +122,10 @@ export function auditCsv(t: T, { jobId, exportedAt, exportedBy, entries, members
       t(`auditTrail.actions.${entry.action}`),
       entry.actor.type === 'user' ? member(entry.actor.id) : t(`auditTrail.madeBy.${entry.actor.type}`),
       entry.actor.type,
+      kind(entry),
       about(entry),
       reason(entry),
-      change(t, entry),
+      change(t, jobId, entry),
       entry.id,
     ]),
   ];
