@@ -929,11 +929,11 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
       ),
     ).toBe('sent');
     await pump();
-    const stored = await rows<{ note: string | null }>(
+    const savedNotes = await rows<{ note: string | null }>(
       w1,
       sql`select note from evidence.request_answer where request_id = ${request.requestId} and competency_id = ${COST}`,
     );
-    expect(stored.map((a) => a.note)).toEqual([NOTE]);
+    expect(savedNotes.map((a) => a.note)).toEqual([NOTE]);
     const [source] = await portalSources(maria);
     const items = await rows<{ excerpt: string; provenance: string; strength: string; mapping_id: string | null }>(
       w1,
