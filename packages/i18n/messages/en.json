@@ -2794,8 +2794,8 @@
       "unknown": "A former member"
     },
     "now": {
-      "line": "{now, number} now, up to {upTo, number} · {joined, number} when added on {date, date, ::d MMM}",
-      "lineUndated": "{now, number} now, up to {upTo, number} · {joined, number} when added",
+      "line": "{now, number} now · {joined, number} when added on {date, date, ::d MMM}",
+      "lineUndated": "{now, number} now · {joined, number} when added",
       "because": "Changed by: {cause}",
       "observed": "Observed",
       "cause": {

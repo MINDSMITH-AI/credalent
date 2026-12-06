@@ -316,7 +316,7 @@ for (const theme of themes) {
     // interview and is an admin, so may see it).
     await page.goto(packPath);
     const member = page.getByRole('region', { name: `Daniel Novak ${theme}` });
-    await expect(member.getByText(/^75 now, up to \d+ · 55 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+    await expect(member.getByText(/^75 now · 55 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
     await expect(member.getByText('Changed by: Round 1 scorecard')).toBeVisible();
     await expect(member.getByRole('list', { name: 'Interview results' })).toHaveText(
       /^Round 1 · 1 scorecard · .+ · Recommendation: Do not recommend for Round 2$/,

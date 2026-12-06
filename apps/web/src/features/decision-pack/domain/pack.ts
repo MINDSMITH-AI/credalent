@@ -108,6 +108,8 @@ export type PackPage = {
  * evidence file (AGENTS.md 1.9). `workspace` is the workspace's name, for the branded header.
  */
 export type PackPreview = Pick<PackPage, 'name' | 'job' | 'preparedAt' | 'note' | 'decided'> & {
+  /** The round "Advance" names, as the recruiter's page names it (AIV-P1-287); absent on views shared before it. */
+  nextRound?: PackPage['nextRound'];
   workspace: string;
   /** "Prepared for": an agency job's client, an in-house job's hiring owner as named on the job, or null (AIV-P1-175). */
   preparedFor: string | null;
@@ -170,34 +172,35 @@ export const byBackedScore = <T extends { backedScore: number }>(members: readon
   members.toSorted((a, b) => b.backedScore - a.backedScore);
 
 /** What last changed a member's score since they joined (AIV-P1-287): a round's scorecard, or why it was reassessed. */
-export type ScoreCause =
+type ScoreCause =
   { kind: 'interview'; round: number; roundName: string | null } | { kind: 'evidence' | 'contradiction' | 'rubric' };
 
 /** A member's current score when it differs from the one they joined with, and its cause (AIV-P1-287). */
-export type ScoreNow = { backedScore: number; upperBound: number; cause: ScoreCause | null };
+export type ScoreNow = { backedScore: number; cause: ScoreCause | null };
 
 /**
  * "31 now · 0 when added" (AIV-P1-287): the candidate's latest result on the pack's rubric version when it is not the
- * one they joined with and its scores differ; null otherwise. The snapshot stays as it was (never rewritten). The cause
+ * one they joined with and its backed score differs; null otherwise. The snapshot stays as it was (never rewritten). The cause
  * is the step of the score's history the caller passes (the newest that moved it): an interview's round, or the
  * reassessment's reason.
  */
 export function scoreNow(
-  joined: { assessmentId: string; backedScore: number; upperBound: number },
-  latest: { id: string; rubricVersionId: string; backedScore: number; upperBound: number } | null,
+  joined: { assessmentId: string; backedScore: number },
+  latest: { id: string; rubricVersionId: string; backedScore: number } | null,
   packRubricVersionId: string,
   newest: HistoryStep | undefined,
   roundOf: ReadonlyMap<string, { round: number; roundName: string | null }>,
 ): ScoreNow | null {
   if (!latest || latest.id === joined.assessmentId || latest.rubricVersionId !== packRubricVersionId) return null;
-  if (latest.backedScore === joined.backedScore && latest.upperBound === joined.upperBound) return null;
+  // The backed score only: the card draws the snapshot's "up to", and a claim range alone is no change to explain.
+  if (latest.backedScore === joined.backedScore) return null;
   const round = newest?.kind === 'interview' ? roundOf.get(newest.interviewId) : undefined;
   const cause: ScoreCause | null = round
     ? { kind: 'interview', ...round }
     : newest?.kind === 'assessed' && newest.cause
       ? { kind: newest.cause }
       : null;
-  return { backedScore: latest.backedScore, upperBound: latest.upperBound, cause };
+  return { backedScore: latest.backedScore, cause };
 }
 
 /**

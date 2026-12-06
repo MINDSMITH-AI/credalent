@@ -156,6 +156,8 @@ describe('jobSteps', () => {
     ['20 candidates assessed', assessed, 'calibrate', 'blocked'],
     ['20 candidates assessed', assessed, 'interviews', 'current'],
     ["Round 1's scorecard to come", { ...assessed, round: round1(false) }, 'interviews', 'current'],
+    // AIV-P1-287 moved this from submit-scorecard.spec.ts, whose job now has a pack.
+    ["Round 1's scorecard to come and no pack", { ...assessed, round: round1(false) }, 'pack', 'notStarted'],
     ["Round 1's only scorecard submitted and no Round 2", { ...assessed, round: round1(true) }, 'interviews', 'done'],
     ["Round 1's only scorecard submitted and no Round 2", { ...assessed, round: round1(true) }, 'pack', 'current'],
     ['its pack shared and no decision recorded', { ...assessed, packReady: true }, 'pack', 'current'],

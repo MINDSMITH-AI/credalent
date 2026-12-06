@@ -204,7 +204,6 @@ describe('scoreNow', () => {
   it('a newer result with other scores: now, with the Round 1 scorecard as its cause', () => {
     expect(scoreNow(joined, latest, 'v2', interview, rounds)).toEqual({
       backedScore: 31,
-      upperBound: 70,
       cause: { kind: 'interview', round: 1, roundName: null },
     });
   });
@@ -217,7 +216,7 @@ describe('scoreNow', () => {
 
   it.each([
     ['the result they joined with', { ...latest, id: 'a1' }],
-    ['the same scores', { ...latest, backedScore: 0, upperBound: 67 }],
+    ['the same backed score', { ...latest, backedScore: 0 }],
     ['another rubric version', { ...latest, rubricVersionId: 'v3' }],
     ['no result', null],
   ])('nothing beside the snapshot for %s', (_, current) => {

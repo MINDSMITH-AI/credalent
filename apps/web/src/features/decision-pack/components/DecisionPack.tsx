@@ -45,10 +45,10 @@ import { TopSummary } from './TopSummary.tsx';
 // AIV-P1-165 section 13 adds: the cards in order of backed score under a top summary (TopSummary.tsx); "Prepared for
 // <client>" on an agency's job; an empty pack that says how to add candidates and offers "Go to ranking"; one cited
 // excerpt and numbered sources per section, and no empty "Round 1 finding" (CardSummary.tsx).
-// AIV-P1-287 adds, beyond the artboard: under the score, the current one when it differs from the snapshot ("31 now, up
-// to 70 · 0 when added on 6 Dec"), its cause and the Observed marker; under each name, the submitted scorecards by
+// AIV-P1-287 adds, beyond the artboard: under the score, the current backed score when it differs from the snapshot
+// ("31 now · 0 when added on 6 Dec"), its cause and the Observed marker; under each name, the submitted scorecards by
 // round, each linked to its scorecard by its interviewer's name, with their recommendation for a reader who may see
-// that scorecard (no overall rating: a scorecard has none); and under
+// that scorecard (no overall rating: a scorecard has none), or "No scorecard submitted yet"; and under
 // "What the job needs", the must-haves with the level each needs, or "This job has no must-haves".
 // Deviations:
 // - the name is an h2 under the shared job header, whose h1 is the job and whose breadcrumb is Jobs / job (AIV-P1-011),
@@ -374,7 +374,7 @@ function Interviews({ scorecards }: { scorecards: PackPage['members'][number]['s
 }
 
 /**
- * "31 now, up to 70 · 0 when added on 6 Dec · Changed by: Round 1 scorecard" (AIV-P1-287): the current backed score beside the snapshot the
+ * "31 now · 0 when added on 6 Dec · Changed by: Round 1 scorecard" (AIV-P1-287): the current backed score beside the snapshot the
  * card draws, and what changed it. The snapshot stays the pack's record; the current one is observed now.
  */
 function ScoreNowLine({ now, joined, added }: { now: ScoreNow; joined: number; added: Date | null }) {
@@ -386,14 +386,14 @@ function ScoreNowLine({ now, joined, added }: { now: ScoreNow; joined: number; a
       ? t('cause.interview', { round: now.cause.roundName ?? tRound('roundNumber', { n: now.cause.round }) })
       : t(`cause.${now.cause.kind}`));
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-meta text-text-2">
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 text-meta text-text-2">
       <span className="font-semibold text-text tabular-nums">
         {added
-          ? t('line', { now: now.backedScore, upTo: now.upperBound, joined, date: added })
-          : t('lineUndated', { now: now.backedScore, upTo: now.upperBound, joined })}
+          ? t('line', { now: now.backedScore, joined, date: added })
+          : t('lineUndated', { now: now.backedScore, joined })}
       </span>
       {cause && <span>{t('because', { cause })}</span>}
       <ValueBasis basis="observed" label={t('observed')} />
-    </p>
+    </span>
   );
 }

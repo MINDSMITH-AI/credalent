@@ -142,7 +142,7 @@ describe('DecisionPack', () => {
     const youssef = {
       ...member('p1', 'Youssef Aziz', { status: 'preparing' }, { by: 'Ayesha Perera', at }),
       backedScore: 0,
-      now: { backedScore: 31, upperBound: 70, cause: { kind: 'interview' as const, round: 1, roundName: null } },
+      now: { backedScore: 31, cause: { kind: 'interview' as const, round: 1, roundName: null } },
       scorecards: [
         { interviewId: 'i1', round: 1, roundName: null, by: 'Ayesha Perera', recommendation: 'shortlist' as const },
         // A scorecard whose recommendation the reader may not see (not theirs, not an admin) shows none.
@@ -151,7 +151,7 @@ describe('DecisionPack', () => {
     };
     show(page([youssef]));
     const card = screen.getByRole('region', { name: 'Youssef Aziz' });
-    expect(within(card).getByText(/^31 now, up to 70 · 0 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    expect(within(card).getByText(/^31 now · 0 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
     expect(within(card).getByText('Changed by: Round 1 scorecard')).toBeTruthy();
     const results = within(card).getByRole('list', { name: 'Interview results' });
     expect(results.textContent).toBe(

@@ -40,7 +40,7 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 /** "Advance to Round 2" and its "Schedule" link, from the job's next round (AIV-P1-287), or the next stage. */
-function roundLabels(
+export function roundLabels(
   t: ReturnType<typeof useTranslations<'decisionPack.record'>>,
   tRound: ReturnType<typeof useTranslations<'interviews'>>,
   next: PackPage['nextRound'],
@@ -67,7 +67,8 @@ export function DecisionChoice({
   next: PackPage['nextRound'];
 }) {
   const t = useTranslations('decisionPack.record');
-  const { advance } = roundLabels(t, useTranslations('interviews'), next);
+  const tRound = useTranslations('interviews');
+  const { advance } = roundLabels(t, tRound, next);
   const errorId = useId();
   const missing = record?.missing.includes(member.candidateId) ?? false;
   const value = member.decision ?? record?.choices[member.candidateId];
@@ -114,7 +115,8 @@ export function RecordSection({
   const t = useTranslations('decisionPack.record');
   const tStage = useTranslations('ranking.stages');
   const fieldId = useId();
-  const labels = roundLabels(t, useTranslations('interviews'), pack.nextRound);
+  const tRound = useTranslations('interviews');
+  const labels = roundLabels(t, tRound, pack.nextRound);
   const schedule = (
     // jobPageHref builds the path from the job id, which typed routes cannot check.
     <Link href={jobPageHref(pack.jobId, 'interviews') as Route} className="underline underline-offset-2">

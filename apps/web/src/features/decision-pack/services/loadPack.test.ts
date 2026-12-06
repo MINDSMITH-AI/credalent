@@ -191,7 +191,7 @@ describe('loadPack', () => {
     const page = await loadPack(JOB, PACK);
     expect(page !== 'notFound' && page?.members[0]).toMatchObject({
       backedScore: 0,
-      now: { backedScore: 31, upperBound: 70, cause: { kind: 'interview', round: 1, roundName: null } },
+      now: { backedScore: 31, cause: { kind: 'interview', round: 1, roundName: null } },
       scorecards: [{ interviewId: R1, round: 1, roundName: null, by: 'Ayesha Perera', recommendation: null }],
     });
     expect(page !== 'notFound' && page?.nextRound).toEqual({ n: 2, name: null });
@@ -272,6 +272,34 @@ describe('loadPack', () => {
       nextRound: null,
     });
     expect(fake.getUser).toHaveBeenCalledWith(AYESHA);
+  });
+
+  // AIV-P1-287: a recorded "Advance to Round 2" keeps its name once Round 2 is held, and the shared view names it too.
+  it('a decided pack names the round after the interviews planned by its decision, not one held since', async () => {
+    const decidedAt = new Date('2026-12-06T09:00:00.000Z');
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      decisions: [{ candidateId: 'p1', decision: 'advance', decidedBy: AYESHA, decidedAt }],
+    });
+    const held = (n: number, createdAt: Date) => ({
+      id: id(40 + n),
+      jobId: JOB,
+      candidateId: 'p1',
+      round: n,
+      roundName: null,
+      status: 'completed',
+      interviewerUserId: AYESHA,
+      createdAt,
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed'
+        ? [held(1, new Date('2026-12-01T09:00:00.000Z')), held(2, new Date('2026-12-08T09:00:00.000Z'))]
+        : [],
+    );
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.nextRound).toEqual({ n: 2, name: null });
+    const preview = await loadPackPreview(JOB, PACK);
+    expect(preview !== 'notFound' && preview?.nextRound).toEqual({ n: 2, name: null });
   });
 
   // AIV-P1-165 section 13: the cards read in order of evidence score, and an agency's pack names the job's client.
@@ -462,6 +490,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
       preparedAt: at,
       note: 'Huda needs a Sunday slot.',
       decided: null,
+      nextRound: null,
       competencies: [
         { competencyId: LLM, name: 'LLM systems in production', weightPercent: 60, needed: 3 },
         { competencyId: COST, name: 'Cost and reliability', weightPercent: 40, needed: 2 },
