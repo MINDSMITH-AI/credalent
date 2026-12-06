@@ -31,7 +31,7 @@ All checks below are read-only and select ids and counts only. Set `RG=rg-credal
 
 ### `alert-credalent-github-reader-app-unavailable-<env>`: the GitHub reader app cannot get a token (AIV-P1-259)
 
-Repository reads and profile expansions wait, retried every 15 minutes, and the profile says "Credalent's GitHub access is unavailable". The app was deleted, its installation removed or its private key revoked. Count and status: `traces | where timestamp > ago(1h) and message == "github reader app unavailable" | summarize n = sum(itemCount) by tostring(customDimensions["http.status"])`. Restore or re-install the app (AIV-P1-074, owner-run); the next delivery reads with no recruiter action.
+Repository reads and profile expansions wait, retried every 15 minutes, and the profile says "Credalent's GitHub access is unavailable". The app was deleted, its installation removed or its private key revoked. Count and status: `traces | where timestamp > ago(1h) and tostring(customDimensions["code"]) == "reader_app_unavailable" | summarize n = sum(itemCount) by tostring(customDimensions["http.status"])`. Restore or re-install the app (AIV-P1-074, owner-run); the next delivery reads with no recruiter action.
 
 ### `alert-credalent-web-readiness-<env>` and `alert-credalent-availability-<env>`: `/api/ready` failing
 

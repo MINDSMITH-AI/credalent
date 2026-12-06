@@ -573,7 +573,7 @@ describe('AIV-P1-259: Scenario: A GitHub reader app that cannot get a token is a
       const lines = warn.mock.calls.filter((call) => call[1] === 'github reader app unavailable');
       warn.mockRestore();
       expect(lines).toHaveLength(1);
-      expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['http.status', 'outbox.event_id']);
+      expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['code', 'http.status', 'outbox.event_id']);
       expect(JSON.stringify(lines)).not.toMatch(/lina|ledger|github\.com/i);
       const [again] = scheduled.slice(before);
       expect(again).toMatchObject({
@@ -973,7 +973,7 @@ describe('Scenario Outline: A repository source goes stale', () => {
     warn.mockRestore();
     if (repo && pushedAt) repo.pushedAt = pushedAt;
     expect(lines).toHaveLength(1);
-    expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['http.status', 'outbox.event_id']);
+    expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['code', 'http.status', 'outbox.event_id']);
     expect(JSON.stringify(lines)).not.toMatch(new RegExp(`${SARA}|llm-eval|github\\.com`, 'i'));
     expect(scheduled.slice(before)).toMatchObject([{ envelope: { type: RepositoryRefreshRequestedV1.type } }]);
   });

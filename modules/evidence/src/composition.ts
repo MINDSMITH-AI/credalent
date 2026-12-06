@@ -601,7 +601,10 @@ async function rescheduleForReaderApp<P>(
   error: GitHubAppUnavailable,
   now: () => Date,
 ) {
-  log.warn({ 'http.status': error.status, 'outbox.event_id': envelope.id }, 'github reader app unavailable');
+  log.warn(
+    { code: 'reader_app_unavailable', 'http.status': error.status, 'outbox.event_id': envelope.id },
+    'github reader app unavailable',
+  );
   const next = newEnvelope(event, { workspaceId: envelope.workspaceId, payload, occurredAt: now() });
   await scheduler.schedule(EVIDENCE_QUEUE, next, new Date(now().getTime() + READER_APP_RETRY_MS));
 }

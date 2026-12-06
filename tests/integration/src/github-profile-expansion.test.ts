@@ -526,7 +526,7 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     const lines = warn.mock.calls.filter((call) => call[1] === 'github reader app unavailable');
     warn.mockRestore();
     expect(lines).toHaveLength(1);
-    expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['http.status', 'outbox.event_id']);
+    expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['code', 'http.status', 'outbox.event_id']);
     expect(JSON.stringify(lines)).not.toMatch(/lina|github\.com/i);
     expect(scheduled.map((s) => [s.queue, s.envelope.type, s.at])).toEqual([
       [EVIDENCE_QUEUE, GitHubProfileExpandRequestedV1.type, new Date(NOW.getTime() + 15 * 60_000)],

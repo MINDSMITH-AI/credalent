@@ -30,7 +30,7 @@
     "severity": 2,
     "frequency": "PT5M",
     "window": "PT15M",
-    "query": "traces | where message == \"github reader app unavailable\" | summarize failed = sum(itemCount)",
+    "query": "traces | where tostring(customDimensions[\"code\"]) == \"reader_app_unavailable\" | summarize failed = sum(itemCount)",
     "measure": "failed",
     "operator": "GreaterThan",
     "threshold": 0
