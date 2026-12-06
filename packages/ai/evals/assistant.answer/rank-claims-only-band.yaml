@@ -34,18 +34,18 @@ expected:
       - 'Hessa Al Mazrouei'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: f3e86231c480
+  promptHash: d869b907d82a
   output:
     statements:
-      - text: C1 ranks in the band up to 40–49 of the 'up to' score (positions 4 to 6 of 10), listed in application order, not ranked within the band.
+      - text: C1 is in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band.
         citations:
           - sourceId: S2
             quote: 'C1: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band'
         claim: false
-      - text: C1 has 0 of 100 backed by evidence, up to 44 if claims hold, and meets the need on 0 of 8 competencies with low confidence.
+      - text: C1 meets the need on 0 of 8 competencies; confidence Low.
         citations:
           - sourceId: S2
-            quote: 0 of 100 backed by evidence, up to 44 if claims hold. Meets the need on 0 of 8 competencies; confidence Low
+            quote: Meets the need on 0 of 8 competencies; confidence Low
         claim: false
     refusal: null
     action: null

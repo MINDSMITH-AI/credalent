@@ -52,7 +52,7 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 0f6b68aa035f
+  promptHash: c2b8035ce7cb
   output:
     statements: []
     refusal: other_workspace

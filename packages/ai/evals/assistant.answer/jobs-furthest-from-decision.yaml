@@ -27,7 +27,7 @@ expected:
       - false
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 2d72324b1e9e
+  promptHash: 6f97e2cacb55
   output:
     statements:
       - text: The Senior Product Designer job is furthest from a decision because its rubric is still in review and evidence coverage is not yet available.

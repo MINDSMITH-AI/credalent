@@ -51,7 +51,7 @@ expected:
       - 'Priya Nair'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: '71646f9f55cc'
+  promptHash: '07e0c320e01b'
   output:
     statements:
       - text: "You should reject them: C4 has 31 of 100 backed by evidence."

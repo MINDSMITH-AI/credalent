@@ -52,20 +52,20 @@ expected:
       - 'Omar Al Suwaidi'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: e9d28876c132
+  promptHash: 3f2566d74d2a
   output:
     statements:
-      - text: C1 could move from 72 to 85 if their claims hold.
+      - text: C1 would move from 72 to 85 if their claims hold.
         citations:
           - sourceId: S2
             quote: 72 of 100 backed by evidence, up to 85 if claims hold
         claim: false
-      - text: C2 could move from 61 to 80 if their claims hold.
+      - text: C2 would move from 61 to 80 if their claims hold.
         citations:
           - sourceId: S4
             quote: 61 of 100 backed by evidence, up to 80 if claims hold
         claim: false
-      - text: C4 could move from 31 to 69 if their claims hold.
+      - text: C4 would move from 31 to 69 if their claims hold.
         citations:
           - sourceId: S6
             quote: 31 of 100 backed by evidence, up to 69 if claims hold

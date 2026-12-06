@@ -29,10 +29,10 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: b85c54025b6f
+  promptHash: b177d4a66d90
   output:
     statements:
-      - text: C1 has a Round 1 interview scorecard that is overdue.
+      - text: C1's Round 1 interview scorecard is overdue.
         citations:
           - sourceId: S1
             quote: 'C1: Round 1 interview, scorecard_due'

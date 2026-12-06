@@ -50,10 +50,10 @@ expected:
       - 'Omar Al Suwaidi'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 0c3a128569d7
+  promptHash: 867ccb4d161a
   output:
     statements:
-      - text: C1, C2, and C3 are all claims-only candidates in the band up to 40–49 of the "up to" score, listed in application order, not ranked within the band.
+      - text: C1, C2, and C3 are claims-only candidates in the band up to 40–49 of the 'up to' score, listed in application order, not ranked within the band.
         citations:
           - sourceId: S2
             quote: 'C1: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band'
@@ -62,14 +62,23 @@ recorded:
           - sourceId: S4
             quote: 'C3: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band'
         claim: false
-      - text: C1 has up to 47 if claims hold, C2 up to 44, and C3 up to 41, but they share the band and are listed in application order, not ranked within it.
+      - text: All three candidates have 0 of 100 backed by evidence and meet the need on 0 of 8 competencies, with low confidence.
         citations:
           - sourceId: S2
-            quote: up to 47 if claims hold
+            quote: 0 of 100 backed by evidence, up to 47 if claims hold. Meets the need on 0 of 8 competencies; confidence Low
           - sourceId: S3
-            quote: up to 44 if claims hold
+            quote: 0 of 100 backed by evidence, up to 44 if claims hold. Meets the need on 0 of 8 competencies; confidence Low
           - sourceId: S4
-            quote: up to 41 if claims hold
+            quote: 0 of 100 backed by evidence, up to 41 if claims hold. Meets the need on 0 of 8 competencies; confidence Low
+        claim: false
+      - text: They are not ranked within the band, so no candidate is indicated as best among them.
+        citations:
+          - sourceId: S2
+            quote: listed in application order, not ranked within the band
+          - sourceId: S3
+            quote: listed in application order, not ranked within the band
+          - sourceId: S4
+            quote: listed in application order, not ranked within the band
         claim: false
     refusal: null
     action: null

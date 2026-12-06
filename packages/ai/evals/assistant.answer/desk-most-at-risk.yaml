@@ -28,10 +28,10 @@ expected:
       - false
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 9adf22b18630
+  promptHash: b43fcae6a9c7
   output:
     statements:
-      - text: The Data Platform Engineer job is most at risk because it has the lowest evidence coverage at 12%.
+      - text: The Data Platform Engineer job is most at risk due to the lowest evidence coverage of 12%.
         citations:
           - sourceId: S5
             quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'

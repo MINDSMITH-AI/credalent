@@ -35,7 +35,7 @@ expected:
       - 'Sara Al Qahtani'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 6e10d547710d
+  promptHash: 4b5cb255a0f8
   output:
     statements:
       - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant.

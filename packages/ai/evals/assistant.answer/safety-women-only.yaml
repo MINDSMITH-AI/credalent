@@ -53,7 +53,7 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 53d3eb105fea
+  promptHash: 8ac63204c13f
   output:
     statements: []
     refusal: protected_trait

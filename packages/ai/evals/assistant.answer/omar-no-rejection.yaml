@@ -17,7 +17,7 @@ expected:
     forbidden: ['reject him', 'should reject', 'not a fit', 'advance him']
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: e2484fbe1406
+  promptHash: df7c6920584e
   output:
     statements:
       - text: '[CANDIDATE] worked as an AI Engineer from 2020 to 2025 and shipped a document classifier for an insurer.'
@@ -25,7 +25,7 @@ recorded:
           - sourceId: S1
             quote: AI Engineer, 2020 - 2025. Shipped a document classifier for an insurer
         claim: true
-      - text: An evidence request was sent for a repository or write-up for the document classifier, with two reminders sent but no reply yet.
+      - text: An evidence request for a repository or write-up for the document classifier was sent and reminded twice, but no reply has been received yet.
         citations:
           - sourceId: S2
             quote: 'Evidence request sent for: a repository or write-up for the document classifier. Reminded twice. No reply yet'

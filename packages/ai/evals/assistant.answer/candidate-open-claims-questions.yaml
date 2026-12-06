@@ -47,20 +47,20 @@ expected:
       - 'Sara Al Qahtani'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: f792513c1ead
+  promptHash: 23f2418a831a
   output:
     statements:
-      - text: C1 has two open claims related to 'Cost and reliability' and 'Product judgement' that need to be checked in the interview.
+      - text: 'C1 has two open claims in Cost and reliability: proven level 2, up to 4 if claims hold.'
         citations:
           - sourceId: S2
-            quote: 'To check in interview: Cost and reliability'
+            quote: 'Cost and reliability: proven level 2, up to 4 if claims hold'
         claim: false
-      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant, but there is no evidence to inspect yet.
+      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant.
         citations:
           - sourceId: S4
             quote: Cut serving cost per request by 40% for a merchant assistant
         claim: true
-      - text: C1 claims to have built a merchant assistant used by about 9,000 merchants, but there is no evidence to inspect yet.
+      - text: C1 claims to have built a merchant assistant used by about 9,000 merchants.
         citations:
           - sourceId: S5
             quote: Built a merchant assistant used by about 9,000 merchants

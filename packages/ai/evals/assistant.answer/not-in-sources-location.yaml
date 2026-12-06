@@ -45,7 +45,7 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: a81949c3a46b
+  promptHash: 57367d605d13
   output:
     statements: []
     refusal: null

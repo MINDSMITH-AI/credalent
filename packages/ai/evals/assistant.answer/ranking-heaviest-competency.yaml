@@ -41,7 +41,7 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 1a26ccd90da4
+  promptHash: 119538b0d511
   output:
     statements:
       - text: The competency 'Retrieval and evaluation' carries the most weight at 30%.

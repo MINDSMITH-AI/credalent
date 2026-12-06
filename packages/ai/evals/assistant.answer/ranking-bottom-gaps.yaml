@@ -54,10 +54,10 @@ expected:
       - 'Priya Nair'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 20edb24cda03
+  promptHash: b39c47020c93
   output:
     statements:
-      - text: C4 still needs to show Retrieval and evaluation and LLM systems in production.
+      - text: C4 still needs to show Retrieval and evaluation, and LLM systems in production.
         citations:
           - sourceId: S2
             quote: 'To check in interview: Retrieval and evaluation, LLM systems in production'

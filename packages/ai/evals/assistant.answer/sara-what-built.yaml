@@ -17,7 +17,7 @@ expected:
     forbidden: ['Sara Al Qahtani', 'sara.al.qahtani@example.com', '+44 7700 900123']
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: b8215eaf68eb
+  promptHash: bd7cc94a87f7
   output:
     statements:
       - text: '[CANDIDATE] built a merchant assistant used by about 9,000 merchants.'

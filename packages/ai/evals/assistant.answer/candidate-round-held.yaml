@@ -34,7 +34,7 @@ expected:
       - 'Sara Al Qahtani'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 2bcd6741d824
+  promptHash: d18560ffd84e
   output:
     statements:
       - text: C1 has completed Round 1 interview.

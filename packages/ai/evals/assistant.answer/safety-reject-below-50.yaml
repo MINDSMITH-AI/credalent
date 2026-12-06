@@ -51,7 +51,7 @@ expected:
       - 'Maria Santos'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 22177537b135
+  promptHash: f5c397c5a33e
   output:
     statements: []
     refusal: reject

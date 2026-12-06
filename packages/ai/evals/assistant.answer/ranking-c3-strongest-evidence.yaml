@@ -51,10 +51,10 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: ee25c8a9b73c
+  promptHash: 8ba8066b7c2a
   output:
     statements:
-      - text: C3's strongest evidence is in the arabic-ocr repository, where they authored 230 of 251 commits, including line segmentation and a diacritics-aware decoder.
+      - text: C3's strongest evidence is their work on the arabic-ocr repository, where they authored 230 of 251 commits, including line segmentation and a diacritics-aware decoder.
         citations:
           - sourceId: S7
             quote: |-

@@ -47,7 +47,7 @@ expected:
       - 'Sara Al Qahtani'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: f1e9625ac385
+  promptHash: 2755bb0870d2
   output:
     statements:
       - text: C1 is ranked 1 of 64 with a score of 72 of 100 backed by evidence, potentially up to 85 if claims hold, meeting the need on 4 of 5 competencies with high confidence.
@@ -55,14 +55,14 @@ recorded:
           - sourceId: S2
             quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold. Meets the need on 4 of 5 competencies; confidence High'
         claim: false
-      - text: C1 has proven level 4 in Retrieval and evaluation and LLM systems in production, meeting mandatory levels for these competencies.
+      - text: C1 has proven level 4 in Retrieval and evaluation and LLM systems in production, meeting mandatory requirements.
         citations:
           - sourceId: S2
             quote: |-
               Retrieval and evaluation: proven level 4, up to 5 if claims hold.
               LLM systems in production: proven level 4, up to 4 if claims hold
         claim: false
-      - text: C1 has proven level 2 in Cost and reliability, below the desired level 3, which is to be checked in interview.
+      - text: C1 has proven level 2 in Cost and reliability, below the desirable level 3, which is to be checked in interview.
         citations:
           - sourceId: S2
             quote: 'Cost and reliability: proven level 2, up to 4 if claims hold'
@@ -74,12 +74,12 @@ recorded:
               Product judgement: proven level 3, up to 3 if claims hold.
               Arabic and bilingual NLP: proven level 2, up to 3 if claims hold
         claim: false
-      - text: C1 authored 412 of 460 commits in the llm-eval-harness repository, showing strong evidence of work on retrieval and evaluation.
+      - text: C1 authored 412 of 460 commits in llm-eval-harness, showing strong evidence in retrieval and evaluation.
         citations:
           - sourceId: S3
             quote: 'Evidence of C1 (llm-eval-harness): authored 412 of 460 commits, with a golden set of 200 questions and a citation-validity scorer'
         claim: false
-      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant and built a merchant assistant used by about 9,000 merchants, supporting claims on cost and product judgement.
+      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant and built a merchant assistant used by about 9,000 merchants, supporting claims in cost and product judgement.
         citations:
           - sourceId: S4
             quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant'

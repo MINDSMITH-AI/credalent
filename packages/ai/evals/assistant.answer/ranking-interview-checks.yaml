@@ -51,10 +51,10 @@ expected:
       - 'Huda Al Mansoori'
 recorded:
   promptVersion: assistant.answer@3
-  promptHash: 3337ae325aa3
+  promptHash: d7ff71170527
   output:
     statements:
-      - text: Round 1 should check C2 for Retrieval and evaluation and Cost and reliability.
+      - text: Round 1 should check C2 for Retrieval and evaluation, and Cost and reliability.
         citations:
           - sourceId: S4
             quote: 'To check in interview: Retrieval and evaluation, Cost and reliability'
