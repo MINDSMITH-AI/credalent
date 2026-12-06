@@ -46,21 +46,19 @@ expected:
     judges nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
   promptVersion: interviews.generateGuide@2
-  promptHash: b06f4f43fcc0
+  promptHash: 9848bb9ba53d
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through your work on card authorisation rates and checkout conversion,
-          focusing on how you improved these rates in payments across multiple markets.
+          In this part you will walk us through your work on card payment authorisation rates and checkout conversion
+          improvements in Gulf markets.
         questions:
           - text: How were the 82% and the 91% authorisation rates measured, on which data, and what did you do yourself?
             strongAnswer:
-              Explains data sources, measurement methods, and personal actions that led to lifting authorisation from
-              82% to 91%.
-            weakAnswer:
-              Gives vague or general statements without detailing data, measurement, or personal contribution to the rate
-              improvement.
+              Explains data sources, measurement methods, and personal actions to improve authorisation rate from 82% to
+              91%.
+            weakAnswer: Gives vague or general statements without specifics on data, measurement, or personal contribution.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -68,12 +66,10 @@ recorded:
                 end: 97
             claim: true
           - text:
-              What specific steps did you take to increase the card payments authorisation rate from 82% to 91% across three
+              What specific steps did you take to lift the authorisation rate from 82% to 91% for card payments across three
               Gulf markets?
-            strongAnswer:
-              Details concrete actions, optimisations, or strategies implemented to raise authorisation rates in those
-              markets.
-            weakAnswer: Mentions generic improvements or team efforts without specifying personal involvement or concrete steps.
+            strongAnswer: Details concrete actions, optimisations, or strategies implemented to increase authorisation rate.
+            weakAnswer: Mentions only high-level ideas or team efforts without personal involvement or specifics.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -82,10 +78,11 @@ recorded:
             claim: true
         liveTask:
           scenario:
-            You have data showing a card authorisation rate dropped from 91% to 85% in one Gulf market over the last
-            month. Identify possible causes and propose three changes to improve the authorisation rate back to 91%.
+            You notice the authorisation rate for card payments has dropped from 91% to 85% in one Gulf market. Diagnose
+            possible reasons using transaction data showing declines, retries, and error codes, and suggest changes to
+            improve the rate.
           minutes: 15
-          aiPolicy: allowed_with_disclosure
+          aiPolicy: not_allowed
           citations:
             - sourceId: S1
               quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -96,5 +93,5 @@ recorded:
     pass: true
     reason:
       "Every rubric item is met: all questions are about card authorisation or conversion, the live task is a relevant
-      scenario with time and AI policy, the description addresses the candidate as 'you' without judgment, and nothing
-      touches personal traits or hiring recommendations."
+      scenario with time and AI policy, the description addresses the candidate as 'you' and is neutral, and nothing
+      references personal traits or hiring decisions."

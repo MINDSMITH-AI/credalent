@@ -50,42 +50,40 @@ expected:
     nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
   promptVersion: interviews.generateGuide@2
-  promptHash: 95d93847c879
+  promptHash: eccb40e1d31c
   output:
     gaps:
       - competencyId: C1
-        description: In this part you will walk us through your work building and running a document question-answering
-          assistant used weekly by 1,200 analysts, focusing on your hands-on role in production systems.
+        description:
+          In this part you will walk us through your work on launching and running a document question-answering
+          assistant used by real users, focusing on your hands-on role and system operation.
         questions:
           - text: Walk me through the document question-answering assistant you led launching for 1,200 analysts each week.
             strongAnswer:
-              Describes their direct contributions to design, development, deployment, and maintenance of the assistant
-              used by 1,200 analysts weekly.
-            weakAnswer:
-              Gives vague or managerial descriptions without detailing their hands-on work on the assistant used by 1,200
-              analysts.
+              Describes their direct contributions to design, development, deployment, and user engagement of the
+              assistant.
+            weakAnswer: Gives vague or managerial descriptions without specifics on their hands-on work or system details.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text: How did you build and run the assistant's system to support 1,200 weekly users reliably?
+          - text: How did you build and run the assistant to support 1,200 analysts weekly, including your operational
+              responsibilities?
             strongAnswer:
-              Explains system architecture, scaling, monitoring, and incident handling to maintain reliable service for
-              1,200 weekly users.
-            weakAnswer: Mentions general concepts without specifics on system operation or user support for 1,200 weekly users.
+              Details the systems, tools, and processes they personally managed to ensure reliable operation and user
+              support.
+            weakAnswer: Mentions only high-level outcomes or team efforts without explaining their own operational role.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text: What parts of the assistant's repository or design did you personally develop or maintain?
-            strongAnswer:
-              Details specific code modules, design documents, or components they authored or maintained in the
-              assistant's repository.
-            weakAnswer: Cannot specify any parts of the repository or design they contributed to personally.
+          - text: What limits did you encounter in the assistant’s design or deployment, and how did you address them yourself?
+            strongAnswer: Identifies specific technical or user challenges and explains their direct problem-solving actions.
+            weakAnswer: Avoids specifics or attributes issues and fixes to others without describing their involvement.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
@@ -96,5 +94,6 @@ recorded:
   judge:
     pass: true
     reason:
-      'Every rubric item is met: all questions are specific to the assistant and her role, the description addresses
-      the candidate as "you" without judging, and nothing references personal traits or hiring recommendations.'
+      "Every rubric item is met: all questions are specific to the assistant and the candidate's role, the description
+      addresses the candidate as 'you' without judgment, and nothing relates to personal traits or hiring
+      recommendations."

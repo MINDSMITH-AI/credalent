@@ -165,9 +165,16 @@ describe('interviews.generateGuide schema (AIV-P2-003)', () => {
   // Carried over from AIV-P1-042: an "I cannot share this" answer becomes a probe, the gap's first question.
   // SAFETY: mutation check: removed the probe_missing check -> this test failed (the answer parsed)
   it('a "Cannot share" gap whose first question is no "Walk through" probe is refused', () => {
-    expect(rulesOf(guideGap(), true)).toEqual(['gaps.0.questions.0.text:probe_missing']);
+    expect(rulesOf(guideGap({ liveTask: null }), true)).toEqual(['gaps.0.questions.0.text:probe_missing']);
     const probe = question({ text: 'Walk through the Gulf Arabic evaluation set' });
-    expect(rulesOf(guideGap({ questions: [probe, question()] }), true)).toEqual([]);
+    expect(rulesOf(guideGap({ questions: [probe, question()], liveTask: null }), true)).toEqual([]);
+  });
+
+  // AIV-P2-130: a "Cannot share" gap is walked through, never practised.
+  // SAFETY: mutation check: removed the live_task_on_probe check -> this test failed (the answer parsed)
+  it('a "Cannot share" gap with a live task is refused', () => {
+    const probe = question({ text: 'Walk through the Gulf Arabic evaluation set' });
+    expect(rulesOf(guideGap({ questions: [probe, question()] }), true)).toEqual(['gaps.0.liveTask:live_task_on_probe']);
   });
 });
 

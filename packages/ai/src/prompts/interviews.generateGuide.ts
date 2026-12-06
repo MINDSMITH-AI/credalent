@@ -39,7 +39,7 @@ export const GENERATE_GUIDE_SYSTEM = [
   'which is never written from what the competency means alone ("What retrieval metrics did you build?", "How did you',
   'monitor cost or latency?") but from the line\'s own figure, tool, system or task. A question never asks about a',
   'thing the line does not state: when the line holds only one or two things to ask about, write two questions, never a',
-  "third from the competency's meaning. At least one question asks for the thing the",
+  "third from the competency's meaning; a third question is only for a further figure, tool or task the line states (never how something was monitored, measured or decided before or after what the line says). A figure the line states is asked about as such: how it was measured, on which data, and what the candidate did themselves, not about metrics or decisions the line does not name. At least one question asks for the thing the",
   'gap\'s notes say would change the evidence and still names the work of its cited line (for the notes "the evaluation',
   'set and how its answers were graded" on a line about raising answer accuracy from 71% to 88%: "How was the',
   'evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"), or, with no such',
@@ -53,10 +53,11 @@ export const GENERATE_GUIDE_SYSTEM = [
   'through ..."), saying what this part of the interview covers in the job\'s domain. It never states a score, a',
   'strength, a level, a source label, the words "gap", "claim", "proven" or "verified", or any judgement.',
   'liveTask, one short task the candidate can work through in the interview. Give one for every gap whose work can be',
-  'practised in 5 to 20 minutes: a rate, a latency or a design the line states can be worked on with made-up numbers',
-  '(a line "lifted authorisation rate from 82% to 91%" gets a task on finding why authorisation fell and what to change).',
-  'It is null only when the work cannot be practised in that time, as for a "Cannot share" gap, whose first question is',
-  'a probe and which gets no task, or work that rests on a past event nobody can rehearse. Never null by default:',
+  'practised in 5 to 20 minutes: a rate or a latency the line states can be diagnosed with made-up numbers (a line',
+  '"lifted authorisation rate from 82% to 91%" gets a task on finding why authorisation fell and what to change). It is',
+  'null when the work is a thing built and not something to diagnose or operate (an evaluation set, a dataset, a model),',
+  'when it rests on a past event nobody can rehearse, and always for a "Cannot share" gap, whose first question is a',
+  'probe: such a gap gets no task, never one. Never null by default. liveTask fields:',
   `scenario, at most ${MAX_TASK_WORDS} words, about this job's domain and the cited evidence, with made-up data only and never`,
   `real or unpaid production work for anyone; minutes, a whole number from ${TASK_MINUTES.min} to ${TASK_MINUTES.max}; aiPolicy,`,
   '"allowed_with_disclosure" when using an AI assistant would not hide what the task tests, else "not_allowed";',
@@ -129,7 +130,8 @@ const liveTask = cited(
  * structure rule (`question_too_long`, `question_not_open`, `description_too_long`, `description_judgement`,
  * `task_too_long`, `protected_trait`), a competency that is no listed gap (`competency_not_gap`), a listed gap left out
  * (`gap_missing`) or answered twice (`gap_repeated`), a question or task citing another gap's evidence or its notes
- * (`citation_not_gap`), and a "Cannot share" gap whose first question is no "Walk through" probe (`probe_missing`).
+ * (`citation_not_gap`), and a "Cannot share" gap whose first question is no "Walk through" probe (`probe_missing`) or that has a live task
+ * (`live_task_on_probe`).
  * Azure strict mode needs every property present: nothing here is optional (client.ts generateStructured).
  */
 export const generateGuideSchema = (
@@ -177,6 +179,7 @@ export const generateGuideSchema = (
           ctx.addIssue(issue(['gaps', i, 'questions', 0, 'text'], 'probe_missing'));
         else if (probes.has(competencyId) && words(probe) > MAX_PROBE_WORDS)
           ctx.addIssue(issue(['gaps', i, 'questions', 0, 'text'], 'probe_too_long'));
+        if (probes.has(competencyId) && task) ctx.addIssue(issue(['gaps', i, 'liveTask'], 'live_task_on_probe'));
       });
       if ([...own.keys()].some((id) => !seen.has(id))) ctx.addIssue(issue(['gaps'], 'gap_missing'));
     });
