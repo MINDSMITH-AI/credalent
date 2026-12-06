@@ -392,6 +392,17 @@ describe('loadProfile', () => {
     });
   });
 
+  // AIV-P1-285. SAFETY: mutation check: counted `claimedLevel` again for openClaims -> this test failed (2 claims)
+  it('a CV line counted on another competency is one open claim, not two', async () => {
+    assessed();
+    fake.latest.mockResolvedValue({
+      id: 'result-sara',
+      rubricVersionId: VERSION,
+      competencies: [competency(5, 5, 'llm', ['i1']), competency(1, 4), { ...competency(0, 4), countedLevel: 0 }],
+    });
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ fit: { openClaims: 1 } });
+  });
+
   it('a result on another rubric version than the approved one shows no cards and counts no claims', async () => {
     assessed();
     fake.latest.mockResolvedValue({ rubricVersionId: 'older', competencies: [competency(1, 4, 'llm', ['i1'])] });

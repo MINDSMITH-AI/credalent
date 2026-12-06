@@ -110,6 +110,14 @@ describe('sourcesOf: the facts and excerpts a pack member is summarised from', (
     ]);
   });
 
+  // AIV-P1-285. SAFETY: mutation check: read `claimedLevel` again for "claims would take it" -> this test failed
+  it('a CV line counted on another competency adds nothing here: the facts say the level "up to" counts', () => {
+    const shared = { ...competency('rag', 100, 4, 2, [id(4)], 4, [id(5)]), countedLevel: 3 as never };
+    expect(sourcesOf([shared], NAMES, EVIDENCE)[0]?.text).toContain('; claims would take it to level 3.');
+    const none = { ...competency('rag', 100, 4, 2, [id(4)], 4, [id(5)]), countedLevel: 2 as never };
+    expect(sourcesOf([none], NAMES, EVIDENCE)[0]?.text).not.toContain('claims would take it');
+  });
+
   // AIV-P1-270: the facts mark each mandatory competency and name the ones short of the need, so the facts and the
   // stored action agree and the hold's focus names the evidence to ask for. A desirable gap is not named there.
   it("Scenario: The facts name the mandatory gap the action rests on (Huda Al Mansoori's snapshot)", () => {
