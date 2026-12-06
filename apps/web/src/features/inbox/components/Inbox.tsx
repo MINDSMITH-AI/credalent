@@ -18,7 +18,7 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { VIEWS, rowsInView, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
+import { VIEWS, reviewsAnswer, rowsInView, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
 import { InboxBulk } from './InboxBulk.tsx';
 
@@ -234,10 +234,14 @@ function RestsOnCell({ row }: { row: InboxRow }) {
 function NextStepCell({ row }: { row: InboxRow }) {
   const t = useTranslations('inbox');
   if (row.firstPass.status !== 'done') return null;
+  const review = reviewsAnswer(row);
   return (
     // profileHref builds the path from opaque ids, which typed routes cannot check.
-    <Link href={profileHref(row.personId, row.jobId) as Route} className={buttonClassName('secondary', 'compact')}>
-      {t(`nextSteps.${row.firstPass.nextStep}`)}
+    <Link
+      href={`${profileHref(row.personId, row.jobId)}${review ? '#answers' : ''}` as Route}
+      className={buttonClassName('secondary', 'compact')}
+    >
+      {review ? t('answered') : t(`nextSteps.${row.firstPass.nextStep}`)}
     </Link>
   );
 }

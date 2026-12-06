@@ -13,7 +13,8 @@ import { toInbox, type InboxData, type InboxJob } from '../domain/inbox.ts';
  * The Inbox (AIV-P1-021): each open job's applications not yet assessed, with their first passes, folded into one row
  * per person. Only the active workspace's jobs and people are read: the request context sets the workspace, and
  * row-level security and each contract's job scope hold it (ADR-005). Null with no workspace. `needsLook`: also read
- * each job's CV statuses for "CV needs a look" (AIV-P1-267); the Inbox page asks for it, the sidebar's count does not.
+ * each job's CV statuses for "CV needs a look" (AIV-P1-267) and who answered its evidence request (AIV-P1-276); the
+ * Inbox page asks for it, the sidebar's count does not.
  */
 export async function loadInbox({ needsLook = false } = {}): Promise<InboxData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
@@ -30,12 +31,18 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
       const statuses = needsLook
         ? await getEvidence().listCvStatuses(ctx, job.id, [...new Set(applications.map((a) => a.personId))])
         : [];
+      // AIV-P1-276: who answered the job's request, so their row reviews the answer instead of asking again.
+      // shortcut: open requests only, so once a person closes an answered request the row asks for evidence again while
+      // the profile still lists the answers; read the newest sent request per candidate (as `getRequestAnswers` does) if
+      // recruiters close requests before acting on them.
+      const requests = needsLook ? await getEvidence().listOpenRequests(ctx, job.id) : [];
       loaded.push({
         id: job.id,
         title: job.title,
         applications,
         firstPasses: await getAssessment().listFirstPasses(ctx, job.id),
         needsLook: new Set(statuses.filter(needsPerson).map((s) => s.candidateId)),
+        answered: new Set(requests.filter((r) => r.status === 'answered').map((r) => r.candidateId)),
       });
     }
     return loaded;

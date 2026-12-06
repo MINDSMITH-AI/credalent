@@ -9,12 +9,15 @@ const fake = vi.hoisted(() => ({
   list: vi.fn(),
   firstPasses: vi.fn(),
   cvs: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
+  requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
 }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listNewApplications: fake.list }) }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listFirstPasses: fake.firstPasses }) }));
-vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ listCvStatuses: fake.cvs }) }));
+vi.mock('@/server/evidence', () => ({
+  getEvidence: () => ({ listCvStatuses: fake.cvs, listOpenRequests: fake.requests }),
+}));
 vi.mock('@credalent/observability', () => ({ log: { error: vi.fn() } }));
 
 const fatima = {
@@ -69,6 +72,21 @@ describe('loadInbox', () => {
     const data = await loadInbox({ needsLook: true });
     expect(fake.cvs.mock.calls.map(([, jobId, ids]) => [jobId, ids])).toEqual([['j-qa', ['p-fatima']]]);
     expect(data?.rows[0]?.needsLook).toBe(true);
+  });
+
+  // AIV-P1-276: the Inbox follows the answer.
+  it("marks a person who answered the job's evidence request; the sidebar count does not read requests", async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
+    fake.list.mockResolvedValue([fatima]);
+    fake.firstPasses.mockResolvedValue(passed);
+    fake.requests.mockResolvedValueOnce([
+      { candidateId: 'p-fatima', status: 'answered', sentAt: null, followUpsSent: 0 },
+    ]);
+    expect((await loadInbox({ needsLook: true }))?.rows[0]?.answered).toBe(true);
+    fake.requests.mockClear();
+    expect((await loadInbox())?.rows[0]?.answered).toBe(false);
+    expect(fake.requests).not.toHaveBeenCalled();
   });
 
   it('is null with no workspace', async () => {

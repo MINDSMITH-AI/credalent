@@ -1015,6 +1015,7 @@
       "sameCv": "The same CV sent to {count, plural, =2 {both jobs} =3 {all three jobs} =4 {all four jobs} =5 {all five jobs} other {all # jobs}}. Nothing to inspect yet.",
       "unavailable": "Summary not available yet"
     },
+    "answered": "Answered your request: review the answer",
     "nextSteps": {
       "assess_fully": "Assess fully",
       "request_evidence": "Request evidence",
@@ -3436,6 +3437,27 @@
     "evidenceIntro": "Highlighted text is the exact evidence the assessment rests on.",
     "weight": "· weight {weight}%",
     "noEvidence": "No evidence is cited for this competency yet.",
+    "answers": {
+      "title": "Answers to your request",
+      "waiting": "Waiting for an answer, sent {sent, date, medium}",
+      "given": "{what} · {at, date, medium}",
+      "file": "A file",
+      "link": "A link",
+      "note": "A note",
+      "cannotShare": "I cannot share this",
+      "none": "No answer",
+      "status": {
+        "used": "Used as evidence",
+        "contradicts": "Contradicts the CV: check",
+        "not_inspected": "Not inspected yet"
+      },
+      "seeCard": "See {competency}",
+      "inspect": "Inspect",
+      "inspectWhat": "the answer for {competency}, opens in a new tab",
+      "failed": "We could not load the answers to your request. Try again.",
+      "retry": "Try again",
+      "loading": "Loading the answers to your request…"
+    },
     "contradictionCheck": "Contradiction: check",
     "showEvidence": "Show the evidence for {competency}",
     "hideEvidence": "Hide the evidence for {competency}",

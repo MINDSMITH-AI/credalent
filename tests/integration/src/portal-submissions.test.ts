@@ -26,7 +26,7 @@ import {
 } from '@credalent/evidence/composition';
 import type { FilesContract } from '@credalent/files';
 import { createCleanFileReader, createFiles, createPortalUploads, type BlobStore } from '@credalent/files/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
@@ -755,6 +755,9 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
   });
 });
 
+// Lukas's answer, read again by AIV-P1-276's scenarios below.
+let lukasAnswer: { candidateId: string; fileId: string } | undefined;
+
 describe('Feature: Answering an evidence request never makes a candidate look worse (AIV-P1-275)', () => {
   // SAFETY: mutation check: let an open contradiction with an answer to a request withhold both items (dropped the
   // `withSubmission` condition in shownAs) -> this test failed (the CV claim left "up to")
@@ -799,6 +802,7 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
 
     const request = await sent(lukas);
     const file = await upload(request.token);
+    lukasAnswer = { candidateId: lukas, fileId: file };
     docLine = LUKAS_DOC_LINE;
     try {
       expect(
@@ -925,11 +929,15 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
       ),
     ).toBe('sent');
     await pump();
-    const answers = await rows<{ note: string | null }>(
+    const savedNotes = await rows<{ note: string | null }>(
       w1,
       sql`select note from evidence.request_answer where request_id = ${request.requestId} and competency_id = ${COST}`,
     );
-    expect(answers.map((a) => a.note)).toEqual([NOTE]);
+    expect(savedNotes.map((a) => a.note)).toEqual([NOTE]);
+    // AIV-P1-276: the profile's "Answers to your request" lists it as a note, with the source made from it.
+    const read = await answers(ALEX, w1, maria);
+    expect(read?.rows.find((r) => r.competencyId === COST)).toMatchObject({ answer: 'note', fileId: null, link: null });
+    expect(read?.rows.find((r) => r.competencyId === COST)?.sourceIds).toHaveLength(1);
     const [source] = await portalSources(maria);
     const items = await rows<{ excerpt: string; provenance: string; strength: string; mapping_id: string | null }>(
       w1,
@@ -972,5 +980,145 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
     expect(await rows(w1, sql`select 1 from evidence.request_answer where request_id = ${request.requestId}`)).toEqual(
       [],
     );
+  });
+});
+
+/** "Answers to your request" as the member reads them (AIV-P1-276). */
+const answers = (userId: string, workspaceId: string, candidateId: string) =>
+  workspaces.withWorkspace({ userId }, workspaceId, (ctx) => evidence.getRequestAnswers(ctx, candidateId, JOB));
+
+describe('Feature: See what a candidate sent in answer to my evidence request (AIV-P1-276)', () => {
+  const HUDA = '0190d4a2-0000-7000-8000-0000000048d1';
+
+  it("reads Lukas Schmidt's answer, sent in the AIV-P1-275 scenario above", () => {
+    expect(lukasAnswer).toBeDefined();
+  });
+
+  it('Scenario: The answers block lists every answer, with the file for a recruiter', async () => {
+    const { candidateId, fileId } = lukasAnswer ?? { candidateId: '', fileId: '' };
+    const read = await answers(ALEX, w1, candidateId);
+    const byCompetency = new Map(read?.rows.map((r) => [r.competencyId, r]));
+    expect(byCompetency.get(COST)).toMatchObject({ answer: 'file', fileId, link: null, answeredAt: NOW });
+    expect(byCompetency.get(COST)?.sourceIds).toHaveLength(1);
+    expect(byCompetency.get(ARABIC)).toMatchObject({ answer: 'cannot_share', fileId: null, sourceIds: [] });
+    expect(read?.sentAt).toEqual(NOW);
+  });
+
+  // SAFETY: mutation check: returned the file id and link to every role (`opens` always true in getRequestAnswers) ->
+  // this test failed
+  it('Scenario: A hiring owner sees the status, not the file', async () => {
+    const { candidateId, fileId } = lukasAnswer ?? { candidateId: '', fileId: '' };
+    await withWorkspace(app, w1, async (tx) => {
+      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${HUDA}, 'hiring_owner', 'active')`);
+      await tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+        values (gen_random_uuid(), ${w1}, ${HUDA}, ${JOB}, ${ALEX})`);
+    });
+    const read = await answers(HUDA, w1, candidateId);
+    expect(read?.rows.map((r) => [r.competencyId, r.answer, r.fileId, r.link]).toSorted()).toEqual(
+      [
+        [COST, 'file', null, null],
+        [ARABIC, 'cannot_share', null, null],
+      ].toSorted(),
+    );
+    // The file route's read refuses her too (`file.download` is for admins and recruiters, files.test.ts).
+    await expect(
+      workspaces.withWorkspace({ userId: HUDA }, w1, (ctx) => files.issueReadLink(ctx, fileId)),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('Scenario: Never sent: there is nothing to show', async () => {
+    const sara = await as(
+      w1,
+      async (ctx) =>
+        (
+          await candidates.findOrCreatePerson(ctx, {
+            displayName: 'Sara Al Qahtani',
+            identifiers: [{ type: 'email', value: 'sara.al.qahtani.never-asked@example.com' }],
+            synthetic: true,
+          })
+        ).personId,
+    );
+    expect(await answers(ALEX, w1, sara)).toBeNull();
+  });
+
+  // SAFETY: mutation check: set the request, request_item and request_answer tenant policies to USING (true) -> this test
+  // failed (w2 read w1's answers)
+  it("Scenario: Another workspace's request is never readable, under row-level security alone", async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    // The read's own join, with no workspace filter: row-level security is the only layer left.
+    const query = sql`select a.competency_id from evidence.request r
+      join evidence.request_item i on i.request_id = r.id
+      left join evidence.request_answer a on a.request_id = i.request_id and a.competency_id = i.competency_id
+      where r.candidate_id = ${candidateId}`;
+    expect(await rows(w1, query)).not.toEqual([]);
+    expect(await rows(w2, query)).toEqual([]);
+    expect(await answers(ALEX, w2, candidateId)).toBeNull();
+  });
+
+  it('the first pass follows the re-map: it is made on the result that cites his answer', async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    const theirs = await rows<{ id: string; first: string | null; competencies: { claimItemIds: string[] }[] }>(
+      w1,
+      sql`select r.id, r.competencies,
+          (select f.result_id from assessment.first_pass f where f.result_id = r.id) as first
+        from assessment.result r where r.candidate_id = ${candidateId} order by r.assessed_at desc, r.id desc`,
+    );
+    expect(theirs.length).toBeGreaterThan(1);
+    const [latest] = theirs;
+    expect(latest?.first).toBe(latest?.id);
+    // That result cites what he sent.
+    const answered = await rows<{ id: string }>(
+      w1,
+      sql`select i.id from evidence.item i join evidence.source s on s.workspace_id = i.workspace_id and s.id = i.source_id
+        where i.candidate_id = ${candidateId} and s.kind = 'portal_submission'`,
+    );
+    const cited = new Set(latest?.competencies.flatMap((c) => c.claimItemIds));
+    expect(answered.some((i) => cited.has(i.id))).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the `answered` gate in answersOf (answers shown whatever the request's status) ->
+  // this test failed (the saved file was listed, with its id)
+  it('Scenario: Answers she saved but has not sent are never shown or opened', async () => {
+    const paolo = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Paolo Garcia',
+        identifiers: [{ type: 'email', value: 'paolo.garcia.saved@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const request = await sent(paolo);
+    const file = await upload(request.token);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [
+          { competencyId: COST, link: null, fileId: file, interview: false },
+          { competencyId: ARABIC, link: null, fileId: null, interview: true },
+        ],
+        false,
+      ),
+    ).toBe('saved');
+    const read = await answers(ALEX, w1, paolo);
+    expect(read?.answered).toBe(false);
+    expect(read?.rows.map((r) => [r.answer, r.fileId, r.link])).toEqual([
+      [null, null, null],
+      [null, null, null],
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the `authorize(ctx, 'candidate.view', job)` call from getRequestAnswers -> this test
+  // failed (the ungranted hiring owner read the answers)
+  it('Scenario: A hiring owner not granted the job is refused', async () => {
+    const { candidateId } = lukasAnswer ?? { candidateId: '' };
+    const FAISAL = '0190d4a2-0000-7000-8000-0000000048d2';
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${FAISAL}, 'hiring_owner', 'active')`),
+    );
+    await expect(answers(FAISAL, w1, candidateId)).rejects.toThrow(ForbiddenError);
   });
 });

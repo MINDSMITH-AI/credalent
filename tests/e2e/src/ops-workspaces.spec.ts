@@ -72,8 +72,10 @@ test('Scenario: Searching by name', async ({ page }) => {
   await openList(page);
   await search(page, 'gulf');
   const links = table(page).getByRole('row').getByRole('link');
-  await expect(links.first()).toHaveText('Gulf Talent Partners');
-  expect(new Set(await links.allTextContents())).toEqual(new Set(['Gulf Talent Partners']));
+  // Other specs of the same shard add "Gulf Talent Partners <stamp>" workspaces (branding, desk): the seeded one is
+  // among the matches and every match is a Gulf Talent Partners.
+  await expect(links.filter({ hasText: /^Gulf Talent Partners$/ })).toHaveCount(1);
+  expect((await links.allTextContents()).filter((name) => !/^Gulf Talent Partners( \d+)?$/.test(name))).toEqual([]);
   // The search went in the request body: neither the page URL nor any request URL holds it.
   expect(page.url()).not.toContain('gulf');
   expect(requested.filter((url) => /gulf/i.test(decodeURIComponent(url)))).toEqual([]);
@@ -94,7 +96,10 @@ test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Search' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Gulf Talent Partners' }).first()).toBeFocused();
+  // The first link in the table takes focus; with other specs' "Gulf Talent Partners <stamp>" rows listed first, the
+  // seeded one is then focused by name and opened with Enter.
+  await expect(table(page).getByRole('link').first()).toBeFocused();
+  await page.getByRole('link', { name: 'Gulf Talent Partners', exact: true }).focus();
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(ID);
