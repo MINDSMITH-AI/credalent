@@ -244,7 +244,12 @@ describe('Scenario: Audit entries are workspace-isolated', () => {
   beforeAll(async () => {
     await withWorkspace(app, W2, async (tx) => {
       for (let i = 0; i < 10; i++)
-        await audit.record(as(tx, W2), { action: 'rubric.approved', subject: DANIEL, after: { version: i } });
+        await audit.record(as(tx, W2), {
+          action: 'rubric.approved',
+          subject: DANIEL,
+          note: 'Synthetic.',
+          after: { version: i },
+        });
     });
   });
 
@@ -268,7 +273,9 @@ describe('Scenario: Audit entries are workspace-isolated', () => {
 
   it("a W1 transaction cannot write an entry into W2 (the policy's WITH CHECK)", async () => {
     await expect(
-      withWorkspace(app, W1, (tx) => audit.record(as(tx, W2), { action: 'rubric.approved', subject: DANIEL })),
+      withWorkspace(app, W1, (tx) =>
+        audit.record(as(tx, W2), { action: 'rubric.approved', subject: DANIEL, note: 'Synthetic.' }),
+      ),
     ).rejects.toThrow(expect.objectContaining({ code: '42501' }));
   });
 });

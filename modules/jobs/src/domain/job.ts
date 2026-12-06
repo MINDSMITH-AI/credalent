@@ -118,6 +118,7 @@ const MESSAGES = {
   version_status: 'This rubric version cannot move to that status.',
   stale: 'This rubric changed since you opened it. Reload to see the latest.',
   return_note: 'Write a note of up to 1,000 characters saying what to change.',
+  approve_reason: 'Write why you are approving this scoring guide, in up to 500 characters.',
   rubric_not_approved: 'Publish after the rubric is approved.',
   stage_needs_rubric: 'Approve the rubric before moving the job on.',
   not_synthetic: 'Only a synthetic workspace holding only synthetic jobs can be purged.',
@@ -302,6 +303,16 @@ export function validReturnNote(value: string): string {
 }
 
 /** The fields a recruiter corrects after adding the job (AIV-P1-207). */
+/** The longest reason an approver gives; the web form repeats it. */
+export const APPROVAL_REASON_MAX = 500;
+
+/** Throws unless the reason is 1 to 500 characters after trimming; returns it trimmed. */
+export function validApprovalReason(value: string): string {
+  const reason = value.trim();
+  if (!reason || reason.length > APPROVAL_REASON_MAX) throw new JobError('approve_reason');
+  return reason;
+}
+
 /** The details a job page edits; `nextDeadline` left out keeps the job's (AIV-P2-018). */
 export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & { nextDeadline?: NextDeadline | null };
 

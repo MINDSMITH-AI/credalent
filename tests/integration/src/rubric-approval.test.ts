@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -129,10 +129,14 @@ afterAll(async () => {
 describe('Scenario: Approve', () => {
   it('version 2 approved by the Head of Engineering supersedes version 1 and writes RubricApproved.v1, audited', async () => {
     const v1 = await sent(sae, [60, 40]);
-    await as(HEAD, (ctx) => jobs.approveRubric(ctx, v1.id, v1.revision));
+    await as(HEAD, (ctx) =>
+      jobs.approveRubric(ctx, v1.id, 'Synthetic: approved for the test.', { revision: v1.revision }),
+    );
     const v2 = await sent(sae, [50, 50]);
 
-    await as(HEAD, (ctx) => jobs.approveRubric(ctx, v2.id, v2.revision));
+    await as(HEAD, (ctx) =>
+      jobs.approveRubric(ctx, v2.id, 'Synthetic: approved for the test.', { revision: v2.revision }),
+    );
 
     expect(await versions(sae)).toMatchObject([
       { version: 1, status: 'superseded' },
@@ -158,7 +162,7 @@ describe('Scenario: Approve', () => {
     const v3 = await sent(sae, [40, 60]);
     await expect(
       as(HEAD, async (ctx) => {
-        await jobs.approveRubric(ctx, v3.id, v3.revision);
+        await jobs.approveRubric(ctx, v3.id, 'Synthetic: approved for the test.', { revision: v3.revision });
         throw new Error('rolled back after the approval');
       }),
     ).rejects.toThrow('rolled back');
@@ -168,7 +172,7 @@ describe('Scenario: Approve', () => {
 
   it('an admin who is not the hiring owner approves as the recruiter (ADR-014)', async () => {
     const [v3] = (await as(ALEX, (ctx) => jobs.listRubricVersions(ctx, sae))) ?? [];
-    await as(ALEX, (ctx) => jobs.approveRubric(ctx, v3?.id ?? ''));
+    await as(ALEX, (ctx) => jobs.approveRubric(ctx, v3?.id ?? '', 'Synthetic: approved for the test.'));
     const entries = await audit.listFor(demo, { type: 'rubric_version', id: v3?.id ?? '' });
     expect(entries.at(-1)).toMatchObject({ actor: { id: ALEX }, after: { actingAs: 'recruiter' } });
   });
@@ -206,7 +210,9 @@ describe("Scenario: A hiring owner who is not the job's owner cannot decide", ()
   it('a hiring owner granted the job who is not its owner gets 403 and the version is unchanged', async () => {
     const [v4] = (await as(ALEX, (ctx) => jobs.listRubricVersions(ctx, sae))) ?? [];
     for (const user of [DESIGN]) {
-      await expect(as(user, (ctx) => jobs.approveRubric(ctx, v4?.id ?? ''))).rejects.toThrow(ForbiddenError);
+      await expect(
+        as(user, (ctx) => jobs.approveRubric(ctx, v4?.id ?? '', 'Synthetic: approved for the test.')),
+      ).rejects.toThrow(ForbiddenError);
       await expect(as(user, (ctx) => jobs.returnRubric(ctx, v4?.id ?? '', 'No'))).rejects.toThrow(ForbiddenError);
     }
     expect((await versions(sae)).at(-1)).toMatchObject({ version: 4, status: 'awaiting_approval' });
@@ -219,7 +225,9 @@ describe('Scenario: Approving an outdated version is refused', () => {
     const read = v4?.revision ?? 0;
     // The recruiter edits it after the email went out: back to draft, then sent again with a new revision.
     await sent(sae, [20, 80]);
-    await expect(as(HEAD, (ctx) => jobs.approveRubric(ctx, v4?.id ?? '', read))).rejects.toThrow(new JobError('stale'));
+    await expect(
+      as(HEAD, (ctx) => jobs.approveRubric(ctx, v4?.id ?? '', 'Synthetic: approved for the test.', { revision: read })),
+    ).rejects.toThrow(new JobError('stale'));
     expect((await versions(sae)).at(-1)).toMatchObject({ version: 4, status: 'awaiting_approval' });
   });
 });
@@ -231,7 +239,9 @@ describe('Scenario: Nothing is assessed before approval', () => {
     const draft = await as(RANA, (ctx) =>
       jobs.saveRubric(ctx, spd, { successStatement: 'Designs.', competencies: competencies([100]) }),
     );
-    await expect(as(DESIGN, (ctx) => jobs.approveRubric(ctx, draft.id))).rejects.toThrow(ForbiddenError);
+    await expect(
+      as(DESIGN, (ctx) => jobs.approveRubric(ctx, draft.id, 'Synthetic: approved for the test.')),
+    ).rejects.toThrow(ForbiddenError);
     expect(await approvedEvents(spd)).toEqual([]);
     expect(await as(RANA, (ctx) => jobs.getApprovedRubric(ctx, spd))).toBeNull();
   });
@@ -299,7 +309,9 @@ describe('Scenario: A recruiter approves a draft rubric directly', () => {
     const draft = await as(RANA, (ctx) =>
       jobs.saveRubric(ctx, solo, { successStatement: 'Tests.', competencies: competencies([100]) }),
     );
-    await expect(as(RAMI, (ctx) => jobs.approveRubric(ctx, draft.id))).rejects.toThrow(ForbiddenError);
+    await expect(
+      as(RAMI, (ctx) => jobs.approveRubric(ctx, draft.id, 'Synthetic: approved for the test.')),
+    ).rejects.toThrow(ForbiddenError);
     expect(await approvedEvents(solo)).toEqual([]);
   });
 
@@ -307,7 +319,9 @@ describe('Scenario: A recruiter approves a draft rubric directly', () => {
   it('a recruiter approves version 1 straight from draft: RubricApproved.v1 written, audited as the recruiter', async () => {
     const [draft] = (await as(RANA, (ctx) => jobs.listRubricVersions(ctx, solo))) ?? [];
     expect(draft).toMatchObject({ version: 1, status: 'draft' });
-    await as(RANA, (ctx) => jobs.approveRubric(ctx, draft?.id ?? '', draft?.revision));
+    await as(RANA, (ctx) =>
+      jobs.approveRubric(ctx, draft?.id ?? '', 'Synthetic: approved for the test.', { revision: draft?.revision }),
+    );
     expect((await versions(solo)).at(-1)).toMatchObject({ version: 1, status: 'approved' });
     expect(await approvedEvents(solo)).toHaveLength(1);
     const entries = await audit.listFor(demo, { type: 'rubric_version', id: draft?.id ?? '' });
@@ -327,7 +341,9 @@ describe('Scenario: A recruiter approves a draft rubric directly', () => {
 
   it('an admin approves version 2, which a colleague wrote and sent: version 1 is superseded and the event names it', async () => {
     const [v2, v1] = (await as(ALEX, (ctx) => jobs.listRubricVersions(ctx, solo))) ?? [];
-    await as(ALEX, (ctx) => jobs.approveRubric(ctx, v2?.id ?? '', v2?.revision));
+    await as(ALEX, (ctx) =>
+      jobs.approveRubric(ctx, v2?.id ?? '', 'Synthetic: approved for the test.', { revision: v2?.revision }),
+    );
     expect(await versions(solo)).toEqual([
       expect.objectContaining({ version: 1, status: 'superseded' }),
       expect.objectContaining({ version: 2, status: 'approved' }),
@@ -342,7 +358,9 @@ describe('Scenario: A recruiter approves a draft rubric directly', () => {
     const v3 = await as(RANA, (ctx) =>
       jobs.saveRubric(ctx, solo, { successStatement: 'Tests most.', competencies: competencies([40, 60]) }),
     );
-    await as(ALEX, (ctx) => jobs.approveRubric(ctx, v3.id, v3.revision));
+    await as(ALEX, (ctx) =>
+      jobs.approveRubric(ctx, v3.id, 'Synthetic: approved for the test.', { revision: v3.revision }),
+    );
     expect((await versions(solo)).at(-1)).toMatchObject({ version: 3, status: 'approved' });
   });
 
@@ -357,16 +375,13 @@ describe('Scenario: A recruiter approves a draft rubric directly', () => {
     expect(before.map((e) => e.action)).not.toContain('rubric.approved');
     let statusAlongside: string | undefined;
     await as(ALEX, (ctx) =>
-      jobs.approveRubric(
-        ctx,
-        v4.id,
-        v4.revision,
+      jobs.approveRubric(ctx, v4.id, ' Matches the job description ', {
+        revision: v4.revision,
         // Runs just before the audit write: every other write of the approval is already made.
-        async () => {
+        alongside: async () => {
           statusAlongside = (await jobs.listRubricVersions(ctx, solo))?.find((v) => v.id === v4.id)?.status;
         },
-        ' Matches the job description ',
-      ),
+      }),
     );
     expect(statusAlongside).toBe('approved');
     const entries = await audit.listFor(demo, { type: 'rubric_version', id: v4.id });
@@ -410,7 +425,71 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
     expect(entries.map((e) => e.action).slice(-2)).toEqual(['job_access.revoked', 'member.removed']);
     // Its rubric now goes to the job's recruiters and admins (ADR-014): an admin approves what the recruiter sent.
     const v1 = await sent(job.id, [100]);
-    await as(ALEX, (ctx) => jobs.approveRubric(ctx, v1.id, v1.revision));
+    await as(ALEX, (ctx) =>
+      jobs.approveRubric(ctx, v1.id, 'Synthetic: approved for the test.', { revision: v1.revision }),
+    );
     expect((await versions(job.id)).at(-1)).toMatchObject({ version: 1, status: 'approved' });
+  });
+});
+
+// AIV-P2-132: every approval carries a reason, whichever caller makes it.
+describe('Scenario: The jobs module refuses an approval without a usable reason', () => {
+  // SAFETY: mutation check: removed validApprovalReason from approveRubric -> the three refusals below failed (nothing thrown)
+  it.each([
+    ['empty', ''],
+    ['blank', '   '],
+    ['501 characters', 'x'.repeat(501)],
+  ])('a %s reason throws approve_reason and writes nothing', async (_name, reason) => {
+    const v = await sent(sae, [50, 50]);
+    const events = (await approvedEvents(sae)).length;
+    const entries = (await audit.listFor(demo, { type: 'rubric_version', id: v.id })).length;
+    await expect(as(HEAD, (ctx) => jobs.approveRubric(ctx, v.id, reason, { revision: v.revision }))).rejects.toThrow(
+      new JobError('approve_reason'),
+    );
+    expect((await versions(sae)).at(-1)).toMatchObject({ status: 'awaiting_approval' });
+    expect(await approvedEvents(sae)).toHaveLength(events);
+    expect(await audit.listFor(demo, { type: 'rubric_version', id: v.id })).toHaveLength(entries);
+  });
+
+  it('a 500-character reason is accepted, trimmed', async () => {
+    const v = await sent(sae, [50, 50]);
+    await as(HEAD, (ctx) => jobs.approveRubric(ctx, v.id, ` ${'x'.repeat(500)} `, { revision: v.revision }));
+    const entries = await audit.listFor(demo, { type: 'rubric_version', id: v.id });
+    expect(entries.at(-1)?.note).toBe('x'.repeat(500));
+  });
+});
+
+const insertApproved = (id: string, note: string | null) =>
+  admin.execute(
+    sql`insert into audit.entry (id, workspace_id, occurred_at, actor_type, actor_id, action, subject_type, subject_id, note)
+        values (${id}, ${demo}, ${NOW.toISOString()}, 'user', ${ALEX}, 'rubric.approved', 'rubric_version', ${id}, ${note})`,
+  );
+
+describe('Scenario: The database refuses and the migration keeps old rows', () => {
+  // SAFETY: mutation check: removed 'rubric.approved' from entry_note_check -> this test failed (insert accepted)
+  it.each([[null], ['  ']])('a new rubric.approved row with note %j fails entry_note_check', async (note) => {
+    await expect(insertApproved('0190d4a2-0000-7000-8000-0000000d0001', note)).rejects.toThrow(/entry_note_check/);
+  });
+
+  it('the migration runs over an existing note-less rubric.approved row and leaves it unchanged', async () => {
+    const id = '0190d4a2-0000-7000-8000-0000000d0002';
+    const file = readdirSync(join(import.meta.dirname, '../../../modules/audit/src/infrastructure/migrations')).find(
+      (f) => f.endsWith('_rubric_approved_note.sql'),
+    );
+    const statements = readFileSync(
+      join(import.meta.dirname, '../../../modules/audit/src/infrastructure/migrations', file ?? ''),
+      'utf8',
+    ).split('--> statement-breakpoint');
+    // The state before the migration: the constraint without rubric.approved, and a row written under it.
+    const oldAdd = (statements[1] ?? '').replace(", 'rubric.approved'", '').replace(' NOT VALID', '');
+    await admin.$client.unsafe(statements[0] ?? '');
+    await admin.$client.unsafe(oldAdd);
+    await insertApproved(id, null);
+    for (const statement of statements) await admin.$client.unsafe(statement);
+    const [row] = await admin.execute<{ note: string | null; action: string }>(
+      sql`select note, action from audit.entry where id = ${id}`,
+    );
+    expect(row).toEqual({ note: null, action: 'rubric.approved' });
+    await expect(insertApproved('0190d4a2-0000-7000-8000-0000000d0003', null)).rejects.toThrow(/entry_note_check/);
   });
 });

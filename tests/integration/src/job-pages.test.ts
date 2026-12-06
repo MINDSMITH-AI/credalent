@@ -83,7 +83,7 @@ const approvedVersion = async (jobId: string, weights: number[]) => {
     jobs.saveRubric(ctx, jobId, { successStatement: 'Ships reliable work.', competencies: competencies(weights) }),
   );
   await as(ALEX, demo, (ctx) => jobs.submitRubric(ctx, version.id));
-  await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, version.id));
+  await as(HEAD, demo, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
   return version;
 };
 

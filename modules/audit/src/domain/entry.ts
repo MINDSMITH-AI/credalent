@@ -186,6 +186,7 @@ export const NOTE_REQUIRED: readonly Action[] = [
   'hire.recorded',
   'workspace.connector_enabled',
   'workspace.connector_disabled',
+  'rubric.approved',
 ];
 
 /** `operator` is a Credalent operator acting on a workspace from the console, by identity user id (ADR-012 point 8). */

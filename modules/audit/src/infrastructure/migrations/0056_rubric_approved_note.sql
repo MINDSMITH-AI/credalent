@@ -1,0 +1,3 @@
+-- NOT VALID: audit.entry is append-only, so earlier note-less rubric.approved rows stay; only new rows are checked. Never VALIDATE (AIV-P2-132).
+ALTER TABLE "audit"."entry" DROP CONSTRAINT "entry_note_check";--> statement-breakpoint
+ALTER TABLE "audit"."entry" ADD CONSTRAINT "entry_note_check" CHECK ("audit"."entry"."action" not in ('score.changed', 'decision.recorded', 'ai_budget.changed', 'evidence.contradiction_resolved', 'evidence.level_changed', 'application.stage_changed', 'job.closed', 'job.reopened', 'hire.recorded', 'workspace.connector_enabled', 'workspace.connector_disabled', 'rubric.approved') or coalesce(btrim("audit"."entry"."note"), '') <> '') NOT VALID;

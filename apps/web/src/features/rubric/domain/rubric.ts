@@ -93,9 +93,6 @@ export type RubricDecisionView = {
   onSend: () => void;
 };
 
-/** The longest reason an approver may give; the server action checks it again. */
-export const APPROVAL_REASON_MAX = 500;
-
 /** What a decision returns to the page. */
 export type DecisionResult = { ok: true } | { error: 'stale' | 'failed' };
 

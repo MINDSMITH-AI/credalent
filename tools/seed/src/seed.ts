@@ -215,7 +215,9 @@ export async function seedDemo(
       at(approvedOn, hour + 1);
       await asRecruiter((ctx) => designJobs.submitRubric(ctx, saved.id));
       at(approvedOn, hour + 3);
-      await workspaces.withWorkspace({ userId: owner }, workspaceId, (ctx) => designJobs.approveRubric(ctx, saved.id));
+      await workspaces.withWorkspace({ userId: owner }, workspaceId, (ctx) =>
+        designJobs.approveRubric(ctx, saved.id, 'Seed: approved for the demo job.'),
+      );
     }
     await asRecruiter((ctx) => designJobs.changeStage(ctx, created.id, job.stage));
   }

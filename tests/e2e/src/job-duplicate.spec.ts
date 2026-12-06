@@ -75,7 +75,7 @@ test.beforeAll(async () => {
         synthetic: true,
       });
       const saved = await jobs.saveRubric(ctx, job.id, { successStatement: 'Ships the ledger.', competencies: RUBRIC });
-      await jobs.approveRubric(ctx, saved.id, saved.revision);
+      await jobs.approveRubric(ctx, saved.id, 'Synthetic: approved for the test.', { revision: saved.revision });
     });
   } finally {
     await db.$client.end();

@@ -102,6 +102,7 @@ export type {
   RetireEntryInput,
 } from '../domain/catalogue-draft.ts';
 export {
+  APPROVAL_REASON_MAX,
   approvesAs,
   COMPETENCY_ORIGINS,
   COMPETENCY_TYPES,
@@ -299,15 +300,15 @@ export interface JobsContract {
    * and RubricApproved.v1, which starts assessment, is written to the outbox in the same transaction. Anyone else throws
    * `ForbiddenError`. `revision` is the copy the approver read: an older one throws `JobError('stale')`; a version that
    * cannot be approved (already approved, superseded) `version_status`.
-   * `alongside` runs in the same transaction before the audit write: the caller queues the decision email there.
-   * `reason` is the approver's own words from the confirm step (AIV-P1-165), recorded as the audit entry's note.
+   * `options.alongside` runs in the same transaction before the audit write: the caller queues the decision email there.
+   * `reason` is required: the approver's own words (AIV-P1-165), trimmed to 1 to 500 characters or `JobError('approve_reason')`
+   * before any write, recorded as the audit entry's note (AIV-P2-132).
    */
   approveRubric(
     ctx: WorkspaceContext,
     rubricVersionId: string,
-    revision?: number,
-    alongside?: () => Promise<void>,
-    reason?: string,
+    reason: string,
+    options?: { revision?: number | undefined; alongside?: () => Promise<void> },
   ): Promise<void>;
   /**
    * As `approveRubric`, but returns the version with a note of 1 to 1,000 characters (`JobError('return_note')`); the

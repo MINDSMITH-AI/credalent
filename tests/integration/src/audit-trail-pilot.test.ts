@@ -88,7 +88,7 @@ const competency = (name: string, weightPercent: number, type: 'mandatory' | 'de
   origin: 'from_description' as const,
 });
 /** Save, send and approve a two-competency rubric through the contract, as the recruiter, with the given reason. */
-const approve = async (reason?: string) => {
+const approve = async (reason: string) => {
   const saved = await as(ZAID, w1, (ctx) =>
     jobs.saveRubric(ctx, jobId, {
       successStatement: 'Ships reliable AI features.',
@@ -96,7 +96,7 @@ const approve = async (reason?: string) => {
     }),
   );
   const sent = await as(ZAID, w1, (ctx) => jobs.submitRubric(ctx, saved.id));
-  await as(ZAID, w1, (ctx) => jobs.approveRubric(ctx, sent.id, sent.revision, undefined, reason));
+  await as(ZAID, w1, (ctx) => jobs.approveRubric(ctx, sent.id, reason, { revision: sent.revision }));
 };
 
 beforeAll(async () => {
@@ -330,13 +330,8 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     expect(Number(stored?.n)).toBe(rejected.length);
   });
 
-  // FINDING (AIV-P2-034): rubric.approved is not in NOTE_REQUIRED (modules/audit/src/domain/entry.ts), and neither the jobs
-  // module nor entry_note_check enforces a reason, so an approval through the contract is stored with no reason. Only the
-  // web server action (decideRubric.ts) insists on one.
-  // shortcut: the gap is open, `it.fails` passes while it is; when #1070 (AIV-P2-132) adds rubric.approved to
-  // NOTE_REQUIRED (and the migration) this starts failing: then make it a plain `it`.
-  // It expects the audit module's own refusal, so an unrelated failure (save, submit) keeps it red.
-  it.fails('a rubric approval without a reason is refused with note_required', async () => {
-    await expect(approve()).rejects.toMatchObject({ code: 'note_required' });
+  // Closes the AIV-P2-034 finding (AIV-P2-132): the jobs module refuses the approval first, before any write.
+  it('a rubric approval without a reason is refused by the module or the database', async () => {
+    await expect(approve('')).rejects.toMatchObject({ code: 'approve_reason' });
   });
 });

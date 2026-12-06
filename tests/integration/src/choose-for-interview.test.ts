@@ -172,7 +172,9 @@ beforeAll(async () => {
       }),
     );
     const sent = await as(AYESHA, workspaceId, (ctx) => jobs.submitRubric(ctx, saved.id));
-    await as(AYESHA, workspaceId, (ctx) => jobs.approveRubric(ctx, sent.id, sent.revision));
+    await as(AYESHA, workspaceId, (ctx) =>
+      jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision }),
+    );
     return job.id;
   };
   seniorAi = await newJob(w1, 'Senior AI Engineer');

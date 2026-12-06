@@ -1,13 +1,13 @@
 'use server';
 
-import { JobError, RETURN_NOTE_MAX } from '@credalent/jobs';
+import { APPROVAL_REASON_MAX, JobError, RETURN_NOTE_MAX } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { APPROVAL_REASON_MAX, type DecisionResult } from '../domain/rubric.ts';
+import type { DecisionResult } from '../domain/rubric.ts';
 import { queueDecisionEmail } from './rubricEmails.ts';
 
 const input = z.object({
@@ -37,7 +37,8 @@ export async function decideRubric(raw: z.input<typeof input>): Promise<Decision
     result = await inActiveWorkspace(async (ctx) => {
       // The email is queued before the module's audit write, which stays last (AGENTS.md 3.6).
       const email = () => queueDecisionEmail(ctx, jobId, versionId);
-      if (note === undefined) await getJobs().approveRubric(ctx, versionId, revision, email, reason);
+      if (note === undefined)
+        await getJobs().approveRubric(ctx, versionId, reason ?? '', { revision, alongside: email });
       else await getJobs().returnRubric(ctx, versionId, note, revision, email);
     });
   } catch (error) {
