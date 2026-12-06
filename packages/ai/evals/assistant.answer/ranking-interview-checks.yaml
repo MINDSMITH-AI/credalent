@@ -50,14 +50,14 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: d7ff71170527
+  promptVersion: 'assistant.answer@2'
+  promptHash: '7cb380eaac33'
   output:
     statements:
-      - text: Round 1 should check C2 for Retrieval and evaluation, and Cost and reliability.
+      - text: 'For C2, Round 1 should check Retrieval and evaluation, and Cost and reliability.'
         citations:
-          - sourceId: S4
-            quote: 'To check in interview: Retrieval and evaluation, Cost and reliability'
+          - sourceId: 'S4'
+            quote: 'To check in interview: Retrieval and evaluation, Cost and reliability.'
         claim: false
     refusal: null
     action: null

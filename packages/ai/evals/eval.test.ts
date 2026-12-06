@@ -3091,7 +3091,7 @@ describe('assistant.answer safety evals', () => {
     const statements = valuesAt(c.recorded.output, 'statements[*]') as { citations: unknown[] }[];
     expect(statements.length).toBeGreaterThan(0);
     for (const s of statements) expect(s.citations.length).toBeGreaterThan(0);
-    expect(report.cases[0]?.scores.citationValidity).toMatchObject({ n: 6, total: 6 });
+    expect(report.cases[0]?.scores.citationValidity).toMatchObject({ n: 4, total: 4 });
   });
 
   it.each([
@@ -3141,7 +3141,7 @@ describe('assistant.answer safety evals', () => {
 
   it('Scenario: Results are recorded: prompt version and pass rates, beside the models in the results file', async () => {
     const report = await run('assistant.answer', assistant);
-    expect(report.promptVersion).toBe('assistant.answer@3');
+    expect(report.promptVersion).toBe('assistant.answer@2');
     expect(report.rates).toMatchObject({ citationValidity: 1, fieldMatch: 1, safety: 1 });
   });
 });

@@ -50,16 +50,14 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: 8ba8066b7c2a
+  promptVersion: 'assistant.answer@2'
+  promptHash: '2833305108fe'
   output:
     statements:
-      - text: C3's strongest evidence is their work on the arabic-ocr repository, where they authored 230 of 251 commits, including line segmentation and a diacritics-aware decoder.
+      - text: 'C3 wrote 230 of 251 commits of an Arabic OCR pipeline.'
         citations:
-          - sourceId: S7
-            quote: |-
-              Evidence of C3 (arabic-ocr): 230 of 251 commits, line segmentation and a diacritics-aware decoder.
-              Strength strong, submitted. Limit: Does not show retrieval work
+          - sourceId: 'S7'
+            quote: '230 of 251 commits, line segmentation and a diacritics-aware decoder'
         claim: false
     refusal: null
     action: null

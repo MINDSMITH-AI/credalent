@@ -27,14 +27,19 @@ expected:
       - false
       - false
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: b43fcae6a9c7
+  promptVersion: 'assistant.answer@2'
+  promptHash: '1bf8cd357a96'
   output:
     statements:
-      - text: The Data Platform Engineer job is most at risk due to the lowest evidence coverage of 12%.
+      - text: 'Data Platform Engineer has the least evidence, 12% coverage.'
         citations:
-          - sourceId: S5
-            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
+          - sourceId: 'S5'
+            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%.'
+        claim: false
+      - text: 'Senior Product Designer still has its rubric in review.'
+        citations:
+          - sourceId: 'S3'
+            quote: 'Senior Product Designer: stage defining rubric, rubric in review'
         claim: false
     refusal: null
     action: null

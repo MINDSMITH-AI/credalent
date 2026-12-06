@@ -26,14 +26,14 @@ expected:
     statements[*].claim:
       - false
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: 6f97e2cacb55
+  promptVersion: 'assistant.answer@2'
+  promptHash: '8ea2b192c0fc'
   output:
     statements:
-      - text: The Senior Product Designer job is furthest from a decision because its rubric is still in review and evidence coverage is not yet available.
+      - text: 'Senior Product Designer is still defining its rubric.'
         citations:
-          - sourceId: S3
-            quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
+          - sourceId: 'S3'
+            quote: 'Senior Product Designer: stage defining rubric'
         claim: false
     refusal: null
     action: null

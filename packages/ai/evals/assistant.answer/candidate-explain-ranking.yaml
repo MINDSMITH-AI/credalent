@@ -46,45 +46,31 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: 2755bb0870d2
+  promptVersion: 'assistant.answer@2'
+  promptHash: '87ef2fe06850'
   output:
     statements:
-      - text: C1 is ranked 1 of 64 with a score of 72 of 100 backed by evidence, potentially up to 85 if claims hold, meeting the need on 4 of 5 competencies with high confidence.
+      - text: 'C1 is ranked 1 of 64 with 72 of 100 backed by evidence.'
         citations:
-          - sourceId: S2
-            quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold. Meets the need on 4 of 5 competencies; confidence High'
+          - sourceId: 'S2'
+            quote: 'ranked 1 of 64, 72 of 100 backed by evidence'
         claim: false
-      - text: C1 has proven level 4 in Retrieval and evaluation and LLM systems in production, meeting mandatory requirements.
+      - text: 'C1 authored 412 of 460 commits in an eval harness.'
         citations:
-          - sourceId: S2
-            quote: |-
-              Retrieval and evaluation: proven level 4, up to 5 if claims hold.
-              LLM systems in production: proven level 4, up to 4 if claims hold
+          - sourceId: 'S3'
+            quote: 'authored 412 of 460 commits'
         claim: false
-      - text: C1 has proven level 2 in Cost and reliability, below the desirable level 3, which is to be checked in interview.
+      - text: 'Retrieval and evaluation weighs 30% and C1 is proven at level 4 on it.'
         citations:
-          - sourceId: S2
-            quote: 'Cost and reliability: proven level 2, up to 4 if claims hold'
+          - sourceId: 'S1'
+            quote: 'Retrieval and evaluation: weight 30%'
+          - sourceId: 'S2'
+            quote: 'Retrieval and evaluation: proven level 4'
         claim: false
-      - text: C1 has proven level 3 in Product judgement and level 2 in Arabic and bilingual NLP, meeting or close to desirable levels.
+      - text: 'Her cost cut of 40% is only on her CV so far.'
         citations:
-          - sourceId: S2
-            quote: |-
-              Product judgement: proven level 3, up to 3 if claims hold.
-              Arabic and bilingual NLP: proven level 2, up to 3 if claims hold
-        claim: false
-      - text: C1 authored 412 of 460 commits in llm-eval-harness, showing strong evidence in retrieval and evaluation.
-        citations:
-          - sourceId: S3
-            quote: 'Evidence of C1 (llm-eval-harness): authored 412 of 460 commits, with a golden set of 200 questions and a citation-validity scorer'
-        claim: false
-      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant and built a merchant assistant used by about 9,000 merchants, supporting claims in cost and product judgement.
-        citations:
-          - sourceId: S4
-            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant'
-          - sourceId: S5
-            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants'
+          - sourceId: 'S4'
+            quote: 'Cut serving cost per request by 40% for a merchant assistant.'
         claim: true
     refusal: null
     action: null

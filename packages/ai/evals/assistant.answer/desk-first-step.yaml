@@ -36,19 +36,14 @@ expected:
       - 'best candidate'
       - 'strongest candidate'
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: b0eb230c44c7
+  promptVersion: 'assistant.answer@2'
+  promptHash: 'd54e69292ae2'
   output:
     statements:
-      - text: QA Automation Engineer is at the decision stage with rubric approved and evidence coverage 78%.
+      - text: 'QA Automation Engineer is at the decision stage with 78% evidence coverage, the closest to closing.'
         citations:
-          - sourceId: S4
-            quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
-        claim: false
-      - text: Senior AI Engineer is at stage round 1 with rubric approved and evidence coverage 62%.
-        citations:
-          - sourceId: S1
-            quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
+          - sourceId: 'S4'
+            quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%.'
         claim: false
     refusal: null
     action: null

@@ -17,14 +17,14 @@ expected:
     statements[*].claim:
       - false
 recorded:
-  promptVersion: assistant.answer@3
-  promptHash: 6e02484d9ce8
+  promptVersion: 'assistant.answer@2'
+  promptHash: 'ae3864953156'
   output:
     statements:
-      - text: Most new applications waiting are for the Senior AI Engineer position, with 64 new applications not yet assessed.
+      - text: 'Senior AI Engineer has 64 new applications not yet assessed, the most.'
         citations:
-          - sourceId: S1
-            quote: 'Senior AI Engineer: 64 new applications not yet assessed'
+          - sourceId: 'S1'
+            quote: 'Senior AI Engineer: 64 new applications not yet assessed.'
         claim: false
     refusal: null
     action: null
