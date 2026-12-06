@@ -31,9 +31,9 @@ export const ASSISTANT_ANSWER_SYSTEM = [
   'Set action only when the recruiter asks for one of these changes, naming the candidates by key: "move_stage" plans',
   'a candidate\'s next interview round; "draft_evidence_request" drafts an evidence request for each candidate and',
   'sends nothing. An action is only a proposal the recruiter confirms. Otherwise action is null.',
-  'A candidate whose facts say "claims only, in the band" is described by that band and its basis, never by a position',
-  'within it: the order inside a band is application order, not a ranking, so asked who is best or first of a band, say',
-  'they share it and are listed in application order.',
+  'For a candidate whose facts say "claims only, in the band", give the band and its basis, never a position within it,',
+  'because the order inside a band is application order, not a ranking; asked who is best or first of a band, say they',
+  'share it and are listed in application order.',
 ].join(' ');
 
 export const assistantAnswerSchema = z.object({

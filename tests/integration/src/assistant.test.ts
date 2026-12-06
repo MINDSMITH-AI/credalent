@@ -74,6 +74,9 @@ const unused = async () => {
   throw new Error('not in this suite');
 };
 
+/** The tied band the stubbed ranking gives every row (AIV-P1-253); null: backed rows ranked by position. */
+let rankBand: { from: number; to: number; width: number; measured: Date } | null = null;
+
 const service: AiService = async (_task, request) => {
   sent.push(request.prompt);
   return { output: reply, usage: { inputTokens: 900, outputTokens: 100 } };
@@ -93,7 +96,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
         rows: [sara, w2Sara].map((candidateId, i) => ({
           candidateId,
           rank: i + 1,
-          backedScore: 72,
+          backedScore: rankBand ? 0 : 72,
           upperBound: 85,
           verifiedScore: null,
           skills: [],
@@ -103,7 +106,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
           missingCritical: [],
           gaps: [],
           cited: null,
-          band: null,
+          band: rankBand,
           assessedAt: NOW,
         })),
       }),
@@ -256,6 +259,22 @@ describe('Scenario: Context outside my workspace is refused', () => {
       ForbiddenError,
     );
     expect(sent).toEqual([]);
+  });
+});
+
+describe('Scenario: A claims-only candidate is described by the tied band (AIV-P1-253)', () => {
+  it('the ranking read carries the band through createAssistant to the facts the model reads', async () => {
+    sent.length = 0;
+    reply = answer({});
+    rankBand = { from: 80, to: 100, width: 20, measured: NOW };
+    try {
+      await ask(ZAID, 'Where does she rank?', { page: 'candidate', candidateId: sara, jobId: job });
+    } finally {
+      rankBand = null;
+    }
+    expect(sent[0]).toContain('in the band up to 80–100 of the');
+    expect(sent[0]).toContain('(positions 1 to 2 of 2)');
+    expect(sent[0]).not.toContain('ranked 1 of 2');
   });
 });
 

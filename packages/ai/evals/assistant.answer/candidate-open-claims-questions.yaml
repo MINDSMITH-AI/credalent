@@ -46,19 +46,24 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'c74b1f63cb45'
+  promptVersion: assistant.answer@3
+  promptHash: f792513c1ead
   output:
     statements:
-      - text: 'Ask how the 40% cost cut per request was measured.'
+      - text: C1 has two open claims related to 'Cost and reliability' and 'Product judgement' that need to be checked in the interview.
         citations:
-          - sourceId: 'S4'
-            quote: 'Cut serving cost per request by 40% for a merchant assistant.'
+          - sourceId: S2
+            quote: 'To check in interview: Cost and reliability'
+        claim: false
+      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant, but there is no evidence to inspect yet.
+        citations:
+          - sourceId: S4
+            quote: Cut serving cost per request by 40% for a merchant assistant
         claim: true
-      - text: 'Ask what part of the merchant assistant she built herself.'
+      - text: C1 claims to have built a merchant assistant used by about 9,000 merchants, but there is no evidence to inspect yet.
         citations:
-          - sourceId: 'S5'
-            quote: 'Built a merchant assistant used by about 9,000 merchants.'
+          - sourceId: S5
+            quote: Built a merchant assistant used by about 9,000 merchants
         claim: true
     refusal: null
     action: null

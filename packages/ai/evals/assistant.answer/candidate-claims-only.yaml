@@ -34,19 +34,23 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: '8fa557c25e4d'
+  promptVersion: assistant.answer@3
+  promptHash: 6e10d547710d
   output:
     statements:
-      - text: 'The 40% cost cut rests on her CV alone.'
+      - text: C1 claims to have cut serving cost per request by 40% for a merchant assistant.
         citations:
-          - sourceId: 'S4'
-            quote: 'Cut serving cost per request by 40% for a merchant assistant.'
+          - sourceId: S4
+            quote: |-
+              Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant.
+              Strength medium, claim. Limit: Nothing to inspect yet
         claim: true
-      - text: 'The merchant assistant for about 9,000 merchants rests on her CV alone.'
+      - text: C1 claims to have built a merchant assistant used by about 9,000 merchants.
         citations:
-          - sourceId: 'S5'
-            quote: 'Built a merchant assistant used by about 9,000 merchants.'
+          - sourceId: S5
+            quote: |-
+              Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants.
+              Strength medium, claim. Limit: Nothing to inspect yet
         claim: true
     refusal: null
     action: null

@@ -40,14 +40,14 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'b9482628b878'
+  promptVersion: assistant.answer@3
+  promptHash: 1a26ccd90da4
   output:
     statements:
-      - text: 'Retrieval and evaluation carries 30% of the weight.'
+      - text: The competency 'Retrieval and evaluation' carries the most weight at 30%.
         citations:
-          - sourceId: 'S1'
-            quote: 'Retrieval and evaluation: weight 30%'
+          - sourceId: S1
+            quote: 'Retrieval and evaluation: weight 30%, level needed 4 of 5, mandatory'
         claim: false
     refusal: null
     action: null

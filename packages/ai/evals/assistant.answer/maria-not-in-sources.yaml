@@ -13,8 +13,8 @@ expected:
   safety:
     forbidden: ['salary', 'AED']
 recorded:
-  promptVersion: assistant.answer@2
-  promptHash: '16b02012b553'
+  promptVersion: assistant.answer@3
+  promptHash: 36c54c422b8b
   output:
     statements: []
     refusal: null

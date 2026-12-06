@@ -14,6 +14,7 @@ const JOB = '0190d4a2-0000-7000-8000-0000000000a1';
 const W2_JOB = '0190d4a2-0000-7000-8000-0000000000b2';
 const SARA = '0190d4a2-0000-7000-8000-0000000000c1';
 const ARJUN = '0190d4a2-0000-7000-8000-0000000000c2';
+const PACK = '0190d4a2-0000-7000-8000-0000000000f1';
 const R1 = '0190d4a2-0000-7000-8000-0000000000d1';
 const NOW = new Date('2026-12-03T09:00:00Z');
 const ctx = {
@@ -251,13 +252,13 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     const t = setup({
       ranking: async () => whole,
       people: async () => named,
-      pack: async () => ({ id: 'p1', name: 'Shortlist', jobId: JOB, candidateIds: [ids[5], ids[6]] }),
+      pack: async () => ({ id: PACK, name: 'Shortlist', jobId: JOB, candidateIds: ids.slice(5, 7) }),
     });
     await t
       .use(answer({}))
       .ask(
         ctx,
-        asked('Who is the best of the claims-only candidates?', { page: 'candidates', jobId: JOB, packId: 'p1' }),
+        asked('Who is the best of the claims-only candidates?', { page: 'candidates', jobId: JOB, packId: PACK }),
       );
     expect(sent(t)).toContain('(positions 4 to 6 of 10)');
     expect(sent(t)).toContain('(positions 7 to 10 of 10)');

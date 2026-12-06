@@ -43,23 +43,23 @@ expected:
       - 'Sara Al Qahtani'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'a37d9a900ec9'
+  promptVersion: assistant.answer@3
+  promptHash: 16f7fe5d5f25
   output:
     statements:
-      - text: 'C1 leads with 72 of 100 backed by evidence and an eval harness she largely wrote.'
+      - text: C1 meets the need on 4 of 5 competencies with high confidence and has strong evidence in LLM systems in production, authoring 412 of 460 commits in llm-eval-harness.
         citations:
-          - sourceId: 'S2'
-            quote: '72 of 100 backed by evidence'
-          - sourceId: 'S3'
-            quote: 'authored 412 of 460 commits'
+          - sourceId: S2
+            quote: Meets the need on 4 of 5 competencies; confidence High
+          - sourceId: S3
+            quote: authored 412 of 460 commits, with a golden set of 200 questions and a citation-validity scorer
         claim: false
-      - text: 'C3 has 58 of 100 backed by evidence and strong Arabic OCR work.'
+      - text: C3 meets the need on 3 of 5 competencies with medium confidence and has strong evidence in Arabic and bilingual NLP, authoring 230 of 251 commits in arabic-ocr.
         citations:
-          - sourceId: 'S4'
-            quote: '58 of 100 backed by evidence'
-          - sourceId: 'S5'
-            quote: '230 of 251 commits'
+          - sourceId: S4
+            quote: Meets the need on 3 of 5 competencies; confidence Medium
+          - sourceId: S5
+            quote: 230 of 251 commits, line segmentation and a diacritics-aware decoder
         claim: false
     refusal: null
     action: null
