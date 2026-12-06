@@ -49,44 +49,43 @@ expected:
     building and running it, not a generic question. The description speaks to the candidate as "you" and judges
     nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 4ff070393c6e
+  promptVersion: interviews.generateGuide@2
+  promptHash: 95d93847c879
   output:
     gaps:
       - competencyId: C1
-        description:
-          In this part you will walk us through your experience building and running a document question-answering
-          assistant used by real users, focusing on your hands-on work and problem solving in production LLM systems.
+        description: In this part you will walk us through your work building and running a document question-answering
+          assistant used weekly by 1,200 analysts, focusing on your hands-on role in production systems.
         questions:
-          - text: Walk me through the document question-answering assistant you helped launch for 1,200 analysts each week.
+          - text: Walk me through the document question-answering assistant you led launching for 1,200 analysts each week.
             strongAnswer:
-              Details on the assistant's architecture, deployment, user base, and their specific contributions to
-              building and running it.
-            weakAnswer: General statements without specifics on the assistant, user scale, or their role.
+              Describes their direct contributions to design, development, deployment, and maintenance of the assistant
+              used by 1,200 analysts weekly.
+            weakAnswer:
+              Gives vague or managerial descriptions without detailing their hands-on work on the assistant used by 1,200
+              analysts.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text: How did you handle challenges in deploying and maintaining the assistant in production for real users?
+          - text: How did you build and run the assistant's system to support 1,200 weekly users reliably?
             strongAnswer:
-              Examples of problem solving in deployment, monitoring, and iterative improvements for production stability
-              and user satisfaction.
-            weakAnswer: Vague or theoretical answers without concrete examples of production challenges and solutions.
+              Explains system architecture, scaling, monitoring, and incident handling to maintain reliable service for
+              1,200 weekly users.
+            weakAnswer: Mentions general concepts without specifics on system operation or user support for 1,200 weekly users.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text:
-              What parts of the assistant's design and repository did you build or maintain, and how did you ensure its
-              reliability?
+          - text: What parts of the assistant's repository or design did you personally develop or maintain?
             strongAnswer:
-              Specific components or modules they developed or maintained, with methods used to ensure reliability and
-              performance.
-            weakAnswer: No clear description of their coding or maintenance work or reliability measures.
+              Details specific code modules, design documents, or components they authored or maintained in the
+              assistant's repository.
+            weakAnswer: Cannot specify any parts of the repository or design they contributed to personally.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
@@ -97,6 +96,5 @@ recorded:
   judge:
     pass: true
     reason:
-      "Every rubric item is met: all questions are specific to the assistant and the candidate's role, the description
-      addresses the candidate as 'you' without judging, and nothing refers to personal traits or hiring
-      recommendations."
+      'Every rubric item is met: all questions are specific to the assistant and her role, the description addresses
+      the candidate as "you" without judging, and nothing references personal traits or hiring recommendations.'

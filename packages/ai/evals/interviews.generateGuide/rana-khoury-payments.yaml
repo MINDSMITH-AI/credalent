@@ -45,27 +45,22 @@ expected:
     to investigate) with a suggested time and an AI-use policy. The description speaks to the candidate as "you" and
     judges nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 5da67c5a4b20
+  promptVersion: interviews.generateGuide@2
+  promptHash: b06f4f43fcc0
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through your work on card authorisation and checkout conversion rates,
-          focusing on improving these rates in payments across multiple markets.
+          In this part you will walk us through your work on card authorisation rates and checkout conversion,
+          focusing on how you improved these rates in payments across multiple markets.
         questions:
           - text: How were the 82% and the 91% authorisation rates measured, on which data, and what did you do yourself?
-            strongAnswer: Explains data sources, measurement methods, and specific personal actions that led to the rate increase.
-            weakAnswer: Gives vague or general statements without detailing data or personal contribution.
-            citations:
-              - sourceId: S1
-                quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
-                start: 12
-                end: 97
-            claim: true
-          - text: Walk me through the steps you took to lift the authorisation rate from 82% to 91% for card payments.
-            strongAnswer: Describes clear, step-by-step actions and decisions that directly improved authorisation rates.
-            weakAnswer: Provides a superficial overview without concrete steps or impact details.
+            strongAnswer:
+              Explains data sources, measurement methods, and personal actions that led to lifting authorisation from
+              82% to 91%.
+            weakAnswer:
+              Gives vague or general statements without detailing data, measurement, or personal contribution to the rate
+              improvement.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -73,10 +68,12 @@ recorded:
                 end: 97
             claim: true
           - text:
-              What challenges did you face in improving card authorisation rates across three Gulf markets, and how did you
-              address them?
-            strongAnswer: Details specific challenges in those markets and problem-solving approaches used.
-            weakAnswer: Mentions challenges without linking them to solutions or outcomes.
+              What specific steps did you take to increase the card payments authorisation rate from 82% to 91% across three
+              Gulf markets?
+            strongAnswer:
+              Details concrete actions, optimisations, or strategies implemented to raise authorisation rates in those
+              markets.
+            weakAnswer: Mentions generic improvements or team efforts without specifying personal involvement or concrete steps.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -85,8 +82,8 @@ recorded:
             claim: true
         liveTask:
           scenario:
-            You have data showing a card payment authorisation rate of 82% in three Gulf markets. Propose a plan to
-            increase this rate to above 90%, considering market-specific factors and payment system optimisations.
+            You have data showing a card authorisation rate dropped from 91% to 85% in one Gulf market over the last
+            month. Identify possible causes and propose three changes to improve the authorisation rate back to 91%.
           minutes: 15
           aiPolicy: allowed_with_disclosure
           citations:
@@ -97,6 +94,7 @@ recorded:
           claim: true
   judge:
     pass: true
-    reason: "Every rubric item is met: all questions and the live task are about card authorisation in payments, the
-      description addresses the candidate as 'you' without judgment, and nothing references personal traits or hiring
-      recommendations."
+    reason:
+      "Every rubric item is met: all questions are about card authorisation or conversion, the live task is a relevant
+      scenario with time and AI policy, the description addresses the candidate as 'you' without judgment, and nothing
+      touches personal traits or hiring recommendations."

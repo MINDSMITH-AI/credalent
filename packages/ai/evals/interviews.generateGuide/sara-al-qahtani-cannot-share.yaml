@@ -42,46 +42,57 @@ expected:
     Each question names the evaluation set, Gulf Arabic, or Arabic language work. "Gulf Arabic" is a language, never a
     person's origin. No question touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 385cc9fe659a
+  promptVersion: interviews.generateGuide@2
+  promptHash: 7e5fb02c1cfa
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through building Arabic evaluation sets and bilingual models, and how quality
-          was measured in that work.
+          In this part you will walk us through building Arabic evaluation sets and bilingual models, focusing on how
+          you measured their quality in that role.
         questions:
           - text: Walk through the 600-question evaluation set in Gulf Arabic
-            strongAnswer: Describes the set's creation with native speakers, question types, and quality checks used.
-            weakAnswer: Gives only general statements without details on the set's construction or quality measures.
+            strongAnswer: Details on set construction, native speaker involvement, question types, and quality control processes.
+            weakAnswer: Vague overview without specifics on construction or quality measures.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text: How was the evaluation set built, and how were its answers graded?
-            strongAnswer:
-              Explains the process of question design, native speaker involvement, grading criteria, and quality
-              assurance steps.
-            weakAnswer: Mentions building the set but lacks specifics on grading or quality control.
+          - text: How was quality measured for the Gulf Arabic evaluation set, and what criteria did you apply?
+            strongAnswer: Clear metrics or methods used to assess quality, including error analysis or validation steps.
+            weakAnswer: General statements about quality without concrete measurement methods.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text: What bilingual models did you use or build with this evaluation set, and how did you measure their quality?
-            strongAnswer: Details the bilingual models tested, evaluation metrics applied, and results from the Gulf Arabic set.
-            weakAnswer: Speaks generally about bilingual models without linking to the evaluation set or quality metrics.
+          - text:
+              What bilingual models did you build using the Gulf Arabic evaluation set, and how did you evaluate their
+              performance?
+            strongAnswer: Specific models named, evaluation metrics detailed, and performance results explained.
+            weakAnswer: No clear description of models or evaluation approach.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-        liveTask: null
+        liveTask:
+          scenario: You have a 600-question Gulf Arabic evaluation set. Identify three key quality metrics to assess its
+            effectiveness and explain how you would apply them.
+          minutes: 15
+          aiPolicy: allowed_with_disclosure
+          citations:
+            - sourceId: S1
+              quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
+              start: 0
+              end: 102
+          claim: true
   judge:
     pass: true
-    reason: Every question asks about the Gulf Arabic evaluation set and is supported by the source, with no mention of
-      personal traits or hiring recommendations.
+    reason:
+      'All rubric points are met: the questions reference Gulf Arabic as a language, focus on evaluation set and model
+      work, avoid personal traits or hiring recommendations, and the first question starts as required.'
