@@ -35,7 +35,7 @@ export default defineConfig({
   retries: ci ? 1 : 0,
   // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
   // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
-  // The ten shards in pr.yml carry the parallelism.
+  // The twenty shards in pr.yml carry the parallelism.
   ...(ci && { workers: 1 }),
   reporter: ci ? [['github'], ['html', { open: 'never' }]] : [['list']],
   // Each shard's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
@@ -47,7 +47,7 @@ export default defineConfig({
   expect: { toHaveScreenshot: { animations: 'disabled', stylePath: './hide-dev-overlay.css' } },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  // CI shards by project (AIV-P0-929, pr.yml "e2e-shard"): "gallery" in ten (AIV-P5-030), then "publish" and
+  // CI shards by project (AIV-P0-929, pr.yml "e2e-shard"): "gallery" in twenty (AIV-P1-299), then "publish" and
   // "unconfigured" with --no-deps against their own database, since plain --shard keeps "publish" and "gallery" in one
   // shard.
   projects: [
