@@ -22,6 +22,8 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
   // The stored id from here on: the log's values compare as text, and the address may spell the id in capitals.
   const jobId = job.id;
   const audit = createAudit(getDb());
+  // shortcut: result ids and entries are two statements, so a score change committed between them is only in the next
+  // export; read both from one snapshot (repeatable read) if an export must be exact to the moment.
   const resultIds = await getAssessment().resultIdsForJob(ctx, jobId);
   const entries = await audit.listForJob(ctx.workspaceId, { jobId, resultIds }, ctx);
 
@@ -39,7 +41,8 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
     ...entries.flatMap((e) => (e.actor.type === 'user' ? [e.actor.id] : [])),
   ])) {
     const user = await getIdentity().getUser(userId, ctx);
-    if (user?.displayName) members.set(userId, user.displayName);
+    // The name is the sign-in's claim, which may be an email address: the file holds none, so that counts as no name.
+    if (user?.displayName && !user.displayName.includes('@')) members.set(userId, user.displayName);
   }
 
   const csv = auditCsv(await getTranslations(defaultLocale, defaultTimeZone), {

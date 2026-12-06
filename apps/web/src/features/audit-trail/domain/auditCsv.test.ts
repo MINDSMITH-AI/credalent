@@ -140,8 +140,8 @@ describe('auditCsv', () => {
     expect(reasonOf({ note: '  ' })).toBe('No reason recorded');
   });
 
-  // SAFETY: mutation check: dropped the apostrophe from `cell` -> every case of this test failed
-  it.each(['=HYPERLINK("https://x.example","open")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1'])(
+  // SAFETY: mutation check: dropped the apostrophe from `cell` -> every case of this test failed; dropped "\n" from its pattern -> the new line case failed
+  it.each(['=HYPERLINK("https://x.example","open")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1', '\n=1'])(
     'Scenario: A cell cannot run as a formula: %j',
     (text) => {
       expect(rows([entry({ note: text })])[0]?.[5]).toBe(`'${text}`);

@@ -38,6 +38,7 @@ const listForJob = vi.fn();
 const record = vi.fn();
 const info = vi.fn();
 let member = true;
+let displayName = 'Ayesha Perera';
 
 vi.mock('@credalent/observability', () => ({ log: { info: (...args: unknown[]) => info(...args) } }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({ listForJob, record }) }));
@@ -56,7 +57,7 @@ vi.mock('@/server/assessment', () => ({
 }));
 vi.mock('@/server/auth', () => ({
   getIdentity: () => ({
-    getUser: called('member', { displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' }),
+    getUser: async () => called('member', { displayName, email: 'ayesha.perera@example.com' })(),
   }),
 }));
 vi.mock('@/server/workspace', async () => {
@@ -90,6 +91,7 @@ const get = (jobId = JOB) =>
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-06T10:15:00.000Z') });
   member = true;
+  displayName = 'Ayesha Perera';
   calls.length = 0;
   for (const mock of [getJob, authorize, listForJob, record, info]) mock.mockReset();
   getJob.mockResolvedValue({ id: JOB, clientId: 'client-1' });
@@ -110,6 +112,15 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
     const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
     expect(body.startsWith('﻿"Time (UTC)"')).toBe(true);
     expect(body).toContain('"Ayesha Perera","user","Arjun Menon","Decision recorded in Round 2 shortlist"');
+    expect(body).not.toContain('@');
+  });
+
+  // SAFETY: mutation check: dropped the "@" check on the display name -> this test failed (the email in Made by)
+  it('a member whose sign-in name is an email address reads as a member with no name', async () => {
+    displayName = 'ayesha.perera@example.com';
+    const body = await (await get()).text();
+    expect(body).toContain('"Member with no name (ayesha)","user","Arjun Menon"');
+    expect(body).toContain(' UTC by Member with no name (ayesha). ');
     expect(body).not.toContain('@');
   });
 
