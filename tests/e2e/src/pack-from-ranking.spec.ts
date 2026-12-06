@@ -601,6 +601,14 @@ async function openPreview(page: Page) {
   expect(new URL(page.url()).pathname).toBe(`${packPath}/preview`);
 }
 
+/**
+ * Puts keyboard focus on the job's last stage link, the stop before the preview. From the top of the page Tab crosses the
+ * sidebar, the job header and the stages first, and toPass waits up to a second between tries: about the whole 30 s of a
+ * test on a slow runner (runs 47691302962, 47697417265), as in the AIV-P2-011 test above.
+ */
+const focusBeforePreview = (page: Page) =>
+  page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link').last().focus();
+
 /** What leaving Credalent would write: a message to send and a stored file, in this spec's workspace. */
 async function sentAndStored() {
   const db = createDb(databaseUrl, { max: 1 });
@@ -777,6 +785,7 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
   await expect(claimedBar).toHaveText('0 / 4');
   // Keyboard: Tab from the top reaches the first bar, scrolling it into view, and its sentence opens and stays.
   const first = table.getByRole('img').first();
+  await focusBeforePreview(page);
   await expect(async () => {
     await page.keyboard.press('Tab');
     await expect(first).toBeFocused({ timeout: 250 });
@@ -982,6 +991,7 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     const back = page.getByRole('link', { name: 'Back to the pack' });
+    await focusBeforePreview(page);
     await expect(async () => {
       await page.keyboard.press('Tab');
       await expect(back).toBeFocused({ timeout: 250 });
