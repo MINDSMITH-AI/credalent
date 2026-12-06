@@ -7,7 +7,7 @@ import { loadInterviews } from '@/features/interviews/services/loadInterviews.ts
 import { loadRoundPlan } from '@/features/round-plan/services/loadRoundPlan.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { InterviewsClient } from '../../../../interviews/(list)/InterviewsClient.tsx';
-import { RoundPlanClient } from '../../../../settings/rounds/RoundPlanClient.tsx';
+import { JobRoundPlanClient } from '../../../../settings/rounds/RoundPlanClient.tsx';
 import { jobPageMetadata } from '../metadata.ts';
 
 export const generateMetadata = jobPageMetadata('interviews');
@@ -15,8 +15,9 @@ export const generateMetadata = jobPageMetadata('interviews');
 // A job's Interviews tab (AIV-P1-165 §12): this job's interviews in the Interviews list, each with "Start interview"
 // or its scorecard. With none, it says how to choose candidates and offers "Go to ranking", the page's one primary
 // action. The job layout has checked the member may see the job; the interviews contract narrows the list again.
-// Deviation: no artboard draws a job's Interviews tab; it reuses the Interviews list (Interviews.dc.html), under the
-// job's interview rounds (AIV-P2-096), which every member who sees the job reads and admins and recruiters change.
+// Deviation: no artboard draws a job's Interviews tab; it reuses the Interviews list (Interviews.dc.html), above the
+// job's interview rounds (AIV-P2-096) folded to one line with "Edit rounds" (AIV-P1-292), which every member who sees
+// the job reads and admins and recruiters change.
 export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs/[jobId]/interviews'>) {
   const { jobId } = await params;
   const [t, data] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), loadInterviews(jobId)]);
@@ -24,7 +25,6 @@ export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs
   if (!data || !plan) notFound();
   return (
     <div className="flex flex-col gap-6">
-      <RoundPlanClient {...plan} />
       <InterviewsClient
         {...data}
         empty={
@@ -37,6 +37,7 @@ export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs
           </div>
         }
       />
+      <JobRoundPlanClient {...plan} />
     </div>
   );
 }

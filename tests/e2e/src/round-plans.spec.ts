@@ -110,8 +110,30 @@ for (const theme of themes) {
     await page.goto(`/app/jobs/${jobOf.get(theme)}/interviews`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-    // Scenario: A job with no plan of its own starts from three rounds on the candidate's evidence gaps.
+    // AIV-P1-292 Scenario: Interviews list first; the rounds read as one line with "Edit rounds". The job's one interview
+    // is held, so it is on the Completed tab.
+    await showTab(page, 'Completed');
+    const list = page.getByRole('row').filter({ hasText: `Priya Nair ${theme}` });
+    await expect(list).toBeVisible();
+    const summary = page.getByText('3 rounds: Round 1, Round 2, Round 3', { exact: true });
+    await expect(summary).toBeVisible();
+    const editRounds = page.getByRole('button', { name: 'Edit rounds' });
+    await expect(editRounds).toHaveAttribute('aria-expanded', 'false');
+    const below = await summary.evaluate(
+      (line, table) => Boolean(table && table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await list.elementHandle(),
+    );
+    expect(below).toBe(true);
     const editor = page.getByRole('region', { name: 'Interview rounds' });
+    await expect(editor).toBeHidden();
+    await expectAccessible(page);
+    // AIV-P1-292 Scenario: Edit rounds expands in place, by keyboard; the focus moves to the editor's heading.
+    await editRounds.focus();
+    await page.keyboard.press('Enter');
+    await expect(editRounds).toHaveAttribute('aria-expanded', 'true');
+    await expect(editor.getByRole('heading', { level: 2, name: 'Interview rounds' })).toBeFocused();
+
+    // Scenario: A job with no plan of its own starts from three rounds on the candidate's evidence gaps.
     await expect(editor.getByText('Three standard rounds until you change them.')).toBeVisible();
     await expect(editor.getByRole('listitem')).toHaveCount(3);
     await expectAccessible(page);
@@ -154,6 +176,8 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
     await page.reload();
+    await expect(page.getByText('4 rounds: Phone screen, Technical, Panel, Round 4', { exact: true })).toBeVisible();
+    await editRounds.click();
     await expect(editor.getByText("This job's own rounds.")).toBeVisible();
     await expect(round(page, 2).getByLabel('Name')).toHaveValue('Technical');
     await expect(round(page, 2).getByRole('checkbox', { name: 'System design' })).toBeChecked();
@@ -175,6 +199,7 @@ for (const theme of themes) {
 
     // Scenario: A round that already has interviews cannot be removed or moved: Round 2 has one now.
     await page.reload();
+    await editRounds.click();
     await expect(round(page, 2).getByRole('button', { name: 'Remove Round 2' })).toBeDisabled();
     await expect(round(page, 3).getByRole('button', { name: 'Move up, Round 3' })).toBeDisabled();
     await expect(round(page, 4).getByRole('button', { name: 'Remove Round 4' })).toBeEnabled();
