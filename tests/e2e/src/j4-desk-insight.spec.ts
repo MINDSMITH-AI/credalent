@@ -351,13 +351,13 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
     expect(download.suggestedFilename()).toMatch(new RegExp(`^audit-${jobId}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
     const file = await readFile(await download.path(), 'utf8');
     const [header, intro, ...rows] = file.trimEnd().split('\r\n');
-    expect(header).toBe('﻿"Time (UTC)","Action","Made by","Actor type","About","Reason","Change","Entry id"');
+    expect(header).toBe('﻿"Time (UTC)","Action","Made by","Actor type","Kind","About","Reason","Change","Entry id"');
     const zaidName = zaid.slice(0, zaid.indexOf('@'));
     expect(intro).toContain(`Audit trail for job ${jobId}, exported `);
     expect(intro).toContain(` UTC by ${zaidName}. `);
     expect(rows.filter((r) => r.includes('"Decision recorded"'))).toEqual([
       expect.stringContaining(
-        `,"Decision recorded","${zaidName}","user","Sara Al Qahtani","${reason.replaceAll('"', '""')}","Advance",`,
+        `,"Decision recorded","${zaidName}","user","","Sara Al Qahtani","${reason.replaceAll('"', '""')}","Advance",`,
       ),
     ]);
     for (const action of ['Scoring guide approved', 'Score changed'])

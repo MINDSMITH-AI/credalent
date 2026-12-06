@@ -2019,6 +2019,7 @@
       "action": "Action",
       "madeBy": "Made by",
       "actorType": "Actor type",
+      "kind": "Kind",
       "about": "About",
       "reason": "Reason",
       "change": "Change",
@@ -2053,6 +2054,15 @@
       "client": "Client",
       "operator": "Credalent operator"
     },
+    "kind": {
+      "user": "Person decision",
+      "system": "System assessment"
+    },
+    "cause": {
+      "evidence": "New evidence",
+      "contradiction": "Contradiction check",
+      "rubric": "Scoring guide approved"
+    },
     "unnamedMember": "Member with no name ({id})",
     "about": {
       "job": "Job",
@@ -2071,6 +2081,7 @@
       "firstScore": "Evidence score {to}, first assessment",
       "score": "Evidence score {from} to {to}",
       "rated": "{score}. Interview rating: {rating}",
+      "system": "{cause}. {score}",
       "hired": "Hired",
       "stage": "{from} to {to}"
     }

@@ -111,7 +111,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
     });
     const body = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
     expect(body.startsWith('﻿"Time (UTC)"')).toBe(true);
-    expect(body).toContain('"Ayesha Perera","user","Arjun Menon","Decision recorded in Round 2 shortlist"');
+    expect(body).toContain('"Ayesha Perera","user","","Arjun Menon","Decision recorded in Round 2 shortlist"');
     expect(body).not.toContain('@');
   });
 
