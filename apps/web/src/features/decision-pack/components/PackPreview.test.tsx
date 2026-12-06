@@ -714,4 +714,15 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
     for (const group of screen.getAllByRole('group', { name: /^The hiring owner’s choice for / }))
       expect(group.className).toContain('print:hidden');
   });
+
+  // AIV-P1-287 "Round wording follows the round plan": the recipient reads the round the recruiter's page names.
+  it('a decided "advance" names the next round, or the next stage with none (or on a view shared before it)', () => {
+    const decided = { by: 'Ayesha Perera', at: new Date('2026-12-06T09:00:00.000Z') };
+    const members = meridian.members.map((m) => ({ ...m, decision: 'advance' as const }));
+    show({ decided, members, nextRound: { n: 2, name: null } });
+    expect(screen.getAllByText('Decision: Advance to Round 2')).toHaveLength(2);
+    cleanup();
+    show({ decided, members });
+    expect(screen.getAllByText('Decision: Advance to the next stage')).toHaveLength(2);
+  });
 });

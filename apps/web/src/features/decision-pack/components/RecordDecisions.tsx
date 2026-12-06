@@ -31,11 +31,25 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 // - "Back to ranking" stays at the foot of the pack, where AIV-P2-010 put it, not beside "Record decisions";
 // - a hiring owner or an interviewer sees the choices read-only with "Only the job's recruiters and admins can record
 //   decisions" (AIV-P1-217: the recruiter records, the hiring owner reviews); a decided pack shows them read-only with
-//   who recorded them and when (the ticket's scenarios).
+//   who recorded them and when (the ticket's scenarios);
+// - "Advance to Round 2" and "Schedule Round 2 interviews" name the job's next round from its round plan (AIV-P1-287),
+//   or read "Advance to the next stage" and "Plan the next interviews" when there is none.
 
 // - "Hiring owner chose: …" under a choice pre-filled from the shortlist link (AIV-P1-282) is on no artboard.
 
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
+/** "Advance to Round 2" and its "Schedule" link, from the job's next round (AIV-P1-287), or the next stage. */
+export function roundLabels(
+  t: ReturnType<typeof useTranslations<'decisionPack.record'>>,
+  tRound: ReturnType<typeof useTranslations<'interviews'>>,
+  next: PackPage['nextRound'],
+) {
+  const round = next && (next.name ?? tRound('roundNumber', { n: next.n }));
+  return round
+    ? { advance: t('options.advance', { round }), schedule: t('schedule', { round }) }
+    : { advance: t('advanceNext'), schedule: t('scheduleNext') };
+}
 
 /** One member's decision: chosen by a recruiter or an admin, or read-only (recorded, or anyone else). */
 export function DecisionChoice({
@@ -43,13 +57,18 @@ export function DecisionChoice({
   name,
   record,
   readOnly,
+  next,
 }: {
   member: PackPage['members'][number];
   name: string;
   record: RecordView | undefined;
   readOnly: boolean;
+  /** The job's next round, which names "Advance". */
+  next: PackPage['nextRound'];
 }) {
   const t = useTranslations('decisionPack.record');
+  const tRound = useTranslations('interviews');
+  const { advance } = roundLabels(t, tRound, next);
   const errorId = useId();
   const missing = record?.missing.includes(member.candidateId) ?? false;
   const value = member.decision ?? record?.choices[member.candidateId];
@@ -58,7 +77,10 @@ export function DecisionChoice({
     <div className="flex flex-col gap-2 border-t border-border pt-4">
       <SegmentedControl
         legend={t('legend', { name })}
-        options={DECISIONS.map((decision) => ({ value: decision, label: t(`options.${decision}`) }))}
+        options={DECISIONS.map((decision) => ({
+          value: decision,
+          label: decision === 'advance' ? advance : t(`options.${decision}`),
+        }))}
         // '' checks no option: the group stays controlled before anything is chosen.
         value={value ?? ''}
         disabled={readOnly || !record}
@@ -93,10 +115,12 @@ export function RecordSection({
   const t = useTranslations('decisionPack.record');
   const tStage = useTranslations('ranking.stages');
   const fieldId = useId();
+  const tRound = useTranslations('interviews');
+  const labels = roundLabels(t, tRound, pack.nextRound);
   const schedule = (
     // jobPageHref builds the path from the job id, which typed routes cannot check.
     <Link href={jobPageHref(pack.jobId, 'interviews') as Route} className="underline underline-offset-2">
-      {t('schedule')}
+      {labels.schedule}
     </Link>
   );
   const recordedAt = record?.recordedAt ?? null;
@@ -165,11 +189,13 @@ export function RecordSection({
                         <li key={m.candidateId} className="flex flex-col gap-1 py-2">
                           <span className="font-semibold">{name}</span>
                           <span className="text-meta text-text-2">
+                            {/* shortcut: intake has one advance stage, named for Round 2; the line names it only when
+                                Round 2 is the next round, so it never contradicts the label. Name the stage by round
+                                when intake keeps one per round. */}
                             {decision === 'advance'
-                              ? t('preview.stage', {
-                                  decision: t('options.advance'),
-                                  stage: tStage('round2_shortlist'),
-                                })
+                              ? pack.nextRound?.n === 2
+                                ? t('preview.stage', { decision: labels.advance, stage: tStage('round2_shortlist') })
+                                : t('preview.advanceShortlist', { decision: labels.advance })
                               : decision === 'do_not_advance'
                                 ? t('preview.stage', {
                                     decision: t('options.do_not_advance'),

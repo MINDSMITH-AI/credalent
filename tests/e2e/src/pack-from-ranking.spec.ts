@@ -398,6 +398,9 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(preview(page).getByRole('radio', { name: 'Round 2 shortlist (3 candidates)' })).toBeChecked();
   await preview(page).getByRole('button', { name: 'Add 1 to the pack' }).click();
   await expect(page.getByText('1 candidate added to Round 2 shortlist.')).toBeVisible();
+  // AIV-P1-287 "One link to the pack": "Open the pack", to the pack's own page, and no second link.
+  await expect(page.getByRole('link', { name: /^Open (the|decision) pack$/ })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Open the pack' })).toHaveAttribute('href', /\/packs\/[0-9a-f-]+$/);
 
   await page.getByRole('link', { name: 'Open the pack' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();

@@ -2,6 +2,7 @@ import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
+import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import { createInterviews } from '@credalent/interviews/composition';
@@ -24,6 +25,8 @@ import { approvedWorkspace } from './workspaces.ts';
 let creator: string;
 let workspaceId: string;
 const interviewOf = new Map<string, string>();
+// AIV-P1-287: both Daniels join a decision pack at 55 before their scorecards, so the pack shows the change.
+let packPath: string;
 const NOTE = 'Walked through the 200-question set he built';
 
 const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
@@ -51,6 +54,7 @@ test.beforeAll(async () => {
     const assessment = createAssessment(workspaces, audit, jobs, undefined, applied);
     const { approvedRubric } = createApprovedRubricReads();
     const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
+    const decisions = createDecisions(workspaces, jobs, assessment, audit);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, workspaceId, async (ctx) => {
       const job = await jobs.createJob(ctx, {
         title: 'Senior AI Engineer',
@@ -71,6 +75,7 @@ test.beforeAll(async () => {
       const rubric = await approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
+      const members: { candidateId: string }[] = [];
       for (const [i, theme] of themes.entries()) {
         const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
@@ -124,7 +129,15 @@ test.beforeAll(async () => {
           competencyIds: [idOf('Retrieval and evaluation'), idOf('Cost and reliability')],
         });
         interviewOf.set(theme, interviewId);
+        members.push({ candidateId: personId });
       }
+      const { packId } = await decisions.createPack(ctx, {
+        reason: 'Shortlist for the hiring decision',
+        jobId: job.id,
+        name: 'Round 2 shortlist',
+        members,
+      });
+      packPath = `/app/jobs/${job.id}/packs/${packId}`;
     });
   } finally {
     await db.$client.end();
@@ -286,7 +299,7 @@ for (const theme of themes) {
 
     // AIV-P1-279 "The stepper follows the job": the Interviews step names Round 1 and counts the round's scorecards in,
     // as the ranking's rows show them (each theme submits one of the round's two, in either order). With both in,
-    // Round 1 is done and Decision is current, as no pack is made yet; with one, Round 1 is current.
+    // Round 1 is done; with one, Round 1 is current. Decision is current either way: the pack waits for decisions.
     const stages = page.getByRole('navigation', { name: 'Stages of this job' });
     const complete = await page
       .getByRole('table', { name: 'Ranked candidates' })
@@ -296,8 +309,18 @@ for (const theme of themes) {
     await expect(stages.getByRole('link', { name: /^Round 1/ })).toHaveAccessibleName(
       `Round 1 · ${complete} submitted ${complete === 2 ? 'Done' : 'Current'}`,
     );
-    await expect(stages.getByRole('link', { name: /^Decision/ })).toHaveAccessibleName(
-      complete === 2 ? 'Decision Current' : 'Decision Not started',
+    await expect(stages.getByRole('link', { name: /^Decision/ })).toHaveAccessibleName('Decision Current');
+
+    // AIV-P1-287 "Current scores beside the snapshot" and "Interview results on the card": the pack keeps the 55 he
+    // joined with and shows the 75 now, changed by this scorecard, with its recommendation (the creator ran the
+    // interview and is an admin, so may see it).
+    await page.goto(packPath);
+    const member = page.getByRole('region', { name: `Daniel Novak ${theme}` });
+    await expect(member.getByText(/^75 now · 55 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+    await expect(member.getByText('Changed by: Round 1 scorecard')).toBeVisible();
+    await expect(member.getByRole('list', { name: 'Interview results' })).toHaveText(
+      /^Round 1 · 1 scorecard · .+ · Recommendation: Do not recommend for Round 2$/,
     );
+    await expectAccessible(page);
   });
 }

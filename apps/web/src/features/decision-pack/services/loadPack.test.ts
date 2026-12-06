@@ -25,6 +25,10 @@ const fake = vi.hoisted(() => ({
   cvStatuses: vi.fn(),
   questions: vi.fn(),
   evidence: vi.fn(),
+  history: vi.fn(),
+  interviews: vi.fn(),
+  roundPlan: vi.fn(),
+  scorecard: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => Promise<unknown>) =>
@@ -43,6 +47,14 @@ vi.mock('@/server/assessment', () => ({
     getLatestAssessment: fake.latest,
     countAssessed: fake.countAssessed,
     getSuggestedQuestions: fake.questions,
+    scoreHistory: fake.history,
+  }),
+}));
+vi.mock('@/server/interviews', () => ({
+  getInterviews: () => ({
+    listInterviews: fake.interviews,
+    getRoundPlan: fake.roundPlan,
+    getScorecard: fake.scorecard,
   }),
 }));
 vi.mock('@/server/evidence', () => ({
@@ -83,8 +95,8 @@ const [LLM, COST] = [id(10), id(11)];
 const RUBRIC = {
   id: V2,
   competencies: [
-    { id: LLM, name: 'LLM systems in production', weightPercent: 60, levelNeeded: 3 },
-    { id: COST, name: 'Cost and reliability', weightPercent: 40, levelNeeded: 2 },
+    { id: LLM, name: 'LLM systems in production', weightPercent: 60, levelNeeded: 3, type: 'mandatory' },
+    { id: COST, name: 'Cost and reliability', weightPercent: 40, levelNeeded: 2, type: 'desirable' },
   ],
 };
 
@@ -108,6 +120,11 @@ beforeEach(() => {
   fake.cvStatuses.mockResolvedValue([]);
   fake.questions.mockResolvedValue(null);
   fake.evidence.mockResolvedValue([]);
+  fake.history.mockResolvedValue([]);
+  fake.interviews.mockResolvedValue([]);
+  // As the interviews module answers a reader who neither ran the interview nor is an admin: no scorecard.
+  fake.scorecard.mockResolvedValue({ canEdit: false, draft: null });
+  fake.roundPlan.mockResolvedValue({ rounds: [{ name: null }, { name: null }, { name: null }], source: 'built_in' });
 });
 
 const joined = (candidateId: string, backedScore: number, upperBound: number) => ({
@@ -119,6 +136,100 @@ const joined = (candidateId: string, backedScore: number, upperBound: number) =>
 });
 
 describe('loadPack', () => {
+  // AIV-P1-287 "Current scores beside the snapshot", "Interview results on the card", "Round wording follows the plan".
+  it("Sara's Round 1 scorecard raised her from 0 to 31: the card reads both, the cause, the scorecard, and Round 2 next", async () => {
+    const SNAP = id(30);
+    const R1 = id(31);
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      members: [
+        { candidateId: 'p1', assessmentId: SNAP, backedScore: 0, upperBound: 67, addedBy: AYESHA, addedAt: at },
+      ],
+    });
+    fake.latest.mockResolvedValue({ id: id(32), rubricVersionId: V2, backedScore: 31, upperBound: 70 });
+    fake.history.mockResolvedValue([
+      // A later re-assessment that changed nothing is not the cause.
+      { kind: 'assessed', at, actorId: null, from: 31, to: 31, cause: 'evidence', count: 1 },
+      { kind: 'interview', interviewId: R1, at, actorId: AYESHA, from: 0, to: 31, changes: [] },
+    ]);
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed'
+        ? [
+            {
+              id: R1,
+              jobId: JOB,
+              candidateId: 'p1',
+              round: 1,
+              roundName: null,
+              status: 'completed',
+              interviewerUserId: AYESHA,
+            },
+            // Another job's interview is not this pack's.
+            {
+              id: id(33),
+              jobId: OTHER_JOB,
+              candidateId: 'p1',
+              round: 2,
+              roundName: null,
+              status: 'completed',
+              interviewerUserId: AYESHA,
+            },
+            // Another candidate's later round on this job is not the pack's next round.
+            {
+              id: id(34),
+              jobId: JOB,
+              candidateId: 'p9',
+              round: 3,
+              roundName: null,
+              status: 'completed',
+              interviewerUserId: AYESHA,
+            },
+          ]
+        : // Sara's Round 2 is planned, not held: Advance still names Round 2.
+          [{ id: id(35), jobId: JOB, candidateId: 'p1', round: 2, roundName: null, status: 'to_schedule' }],
+    );
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]).toMatchObject({
+      backedScore: 0,
+      now: { backedScore: 31, cause: { kind: 'interview', round: 1, roundName: null } },
+      scorecards: [{ interviewId: R1, round: 1, roundName: null, by: 'Ayesha Perera', recommendation: null }],
+    });
+    expect(page !== 'notFound' && page?.nextRound).toEqual({ n: 2, name: null });
+  });
+
+  // AIV-P1-287 "Interview results on the card", decision of 6 Dec 2026: each scorecard's own recommendation, only for a
+  // reader the interviews module lets see that scorecard (its interviewer or an admin), never in the shared view.
+  // SAFETY: mutation check: passed `scorecards` through to readPreview's members -> this test failed (the hiring
+  // owner's and client's view carried the recommendation)
+  it("each scorecard's recommendation as getScorecard returns it to the reader, and never in the shared view", async () => {
+    const [MINE, THEIRS] = [id(36), id(37)];
+    const held = (interviewId: string, interviewerUserId: string) => ({
+      id: interviewId,
+      jobId: JOB,
+      candidateId: 'p1',
+      round: 1,
+      roundName: null,
+      status: 'completed',
+      interviewerUserId,
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed' ? [held(MINE, AYESHA), held(THEIRS, id(38))] : [],
+    );
+    fake.scorecard.mockImplementation(async (_ctx: object, interviewId: string) => ({
+      canEdit: false,
+      draft: interviewId === MINE ? { competencies: [], recommendation: 'more_evidence' } : null,
+    }));
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]?.scorecards.map((s) => s.recommendation)).toEqual([
+      'more_evidence',
+      null,
+    ]);
+    expect(fake.scorecard).toHaveBeenCalledWith(fake.ctx, MINE);
+    const preview = await loadPackPreview(JOB, PACK);
+    expect(preview !== 'notFound' && preview?.members[0]).not.toHaveProperty('scorecards');
+    expect(JSON.stringify(preview)).not.toContain('more_evidence');
+  });
+
   it('the pack with the job, its scoring guide version, each member by name, and how many others stay in the ranking', async () => {
     expect(await loadPack(JOB, PACK)).toEqual({
       jobId: JOB,
@@ -134,6 +245,8 @@ describe('loadPack', () => {
           { name: 'LLM systems in production', weightPercent: 60 },
           { name: 'Cost and reliability', weightPercent: 40 },
         ],
+        // AIV-P1-287: the mandatory competencies with their level needed.
+        mustHaves: [{ name: 'LLM systems in production', levelNeeded: 3 }],
       },
       members: [
         {
@@ -145,6 +258,8 @@ describe('loadPack', () => {
           summary: { status: 'preparing' },
           decision: null,
           facts: SARA_FACTS,
+          scorecards: [],
+          now: null,
         },
       ],
       note: 'Huda needs a Sunday slot.',
@@ -153,8 +268,38 @@ describe('loadPack', () => {
       mayDecide: false,
       decided: null,
       hires: [],
+      // The built-in rounds and no interview yet: "Advance to the next stage" (AIV-P1-287).
+      nextRound: null,
     });
     expect(fake.getUser).toHaveBeenCalledWith(AYESHA);
+  });
+
+  // AIV-P1-287: a recorded "Advance to Round 2" keeps its name once Round 2 is held, and the shared view names it too.
+  it('a decided pack names the round after the interviews planned by its decision, not one held since', async () => {
+    const decidedAt = new Date('2026-12-06T09:00:00.000Z');
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      decisions: [{ candidateId: 'p1', decision: 'advance', decidedBy: AYESHA, decidedAt }],
+    });
+    const held = (n: number, createdAt: Date) => ({
+      id: id(40 + n),
+      jobId: JOB,
+      candidateId: 'p1',
+      round: n,
+      roundName: null,
+      status: 'completed',
+      interviewerUserId: AYESHA,
+      createdAt,
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed'
+        ? [held(1, new Date('2026-12-01T09:00:00.000Z')), held(2, new Date('2026-12-08T09:00:00.000Z'))]
+        : [],
+    );
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.nextRound).toEqual({ n: 2, name: null });
+    const preview = await loadPackPreview(JOB, PACK);
+    expect(preview !== 'notFound' && preview?.nextRound).toEqual({ n: 2, name: null });
   });
 
   // AIV-P1-165 section 13: the cards read in order of evidence score, and an agency's pack names the job's client.
@@ -345,6 +490,7 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
       preparedAt: at,
       note: 'Huda needs a Sunday slot.',
       decided: null,
+      nextRound: null,
       competencies: [
         { competencyId: LLM, name: 'LLM systems in production', weightPercent: 60, needed: 3 },
         { competencyId: COST, name: 'Cost and reliability', weightPercent: 40, needed: 2 },
@@ -386,7 +532,10 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
     // The counts and levels are this job's, for the pack's members only.
     expect(fake.countAssessed).toHaveBeenCalledWith(fake.ctx, [JOB]);
     expect(fake.cvStatuses).toHaveBeenCalledWith(fake.ctx, JOB, ['p1', 'p2']);
+    // Once for the page's current scores (AIV-P1-287), once for the preview's levels.
     expect(fake.latest.mock.calls.map(([, c, j]) => [c, j])).toEqual([
+      ['p1', JOB],
+      ['p2', JOB],
       ['p1', JOB],
       ['p2', JOB],
     ]);

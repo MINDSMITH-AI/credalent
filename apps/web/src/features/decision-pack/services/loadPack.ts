@@ -10,10 +10,13 @@ import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
+import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
+  nextRound,
+  scoreNow,
   byNeed,
   type CardSummary,
   packQuestions,
@@ -87,6 +90,8 @@ const readPreview = async (
     // AIV-P1-218: the decisions travel with the pack, with who recorded them and when; never the reason (audit text).
     // The recorder by display name only: an address would make the view unshareable (`raw_data_in_view`).
     decided: page.decided && { by: await displayName(pack.decisions[0]?.decidedBy), at: page.decided.at },
+    // AIV-P1-287: "Advance to Round 2" in the recipient's view as on the recruiter's page.
+    nextRound: page.nextRound,
     competencies:
       rubric?.competencies
         .toSorted((a, b) => b.weightPercent - a.weightPercent)
@@ -139,6 +144,32 @@ async function cardOf(
   return { status: 'unavailable', strengths: rows?.strengths ?? [], risks: rows?.risks ?? [] };
 }
 
+/**
+ * `scoreNow` for one member (AIV-P1-287), reading the score's history only when there is a change to explain.
+ * shortcut: two assessment reads per member with a change, and the preview reads the latest result again; add a
+ * per-pack read to the assessment contract when packs hold dozens of members.
+ */
+async function nowOf(
+  ctx: WorkspaceContext,
+  member: PackView['members'][number],
+  jobId: string,
+  rubricVersionId: string,
+  roundOf: ReadonlyMap<string, { round: number; roundName: string | null }>,
+) {
+  const latest = await visible(() => getAssessment().getLatestAssessment(ctx, member.candidateId, jobId));
+  if (!scoreNow(member, latest, rubricVersionId, undefined, roundOf)) return null;
+  const history = await visible(() => getAssessment().scoreHistory(ctx, member.candidateId, jobId));
+  // The newest step that moved the score: a re-assessment that changed nothing is not its cause.
+  return scoreNow(
+    member,
+    latest,
+    rubricVersionId,
+    // Only a step since they joined explains the difference; an older one is not its cause.
+    history?.find((step) => step.from !== step.to && (!member.addedAt || step.at >= member.addedAt)),
+    roundOf,
+  );
+}
+
 /** What `withPack` read on the way, for a reader that needs more than the page: the stored pack, the job, its rubric. */
 type Opened = {
   pack: PackView;
@@ -180,6 +211,14 @@ async function openPack<T>(
   const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
   const decidedBy = pack.decisions[0]?.decidedBy;
+  // The pack members' held interviews on the job (AIV-P1-287): their submitted scorecards, and the round "Advance" moves
+  // to. Every role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed
+  // interviews and reads each scorecard one by one; add a per-job read to the interviews contract when a workspace holds
+  // thousands.
+  const submitted = (await getInterviews().listInterviews(ctx, 'completed')).filter(
+    (i) => i.jobId === jobId && pack.members.some((m) => m.candidateId === i.candidateId),
+  );
+  const roundOf = new Map(submitted.map((i) => [i.id, { round: i.round, roundName: i.roundName }] as const));
   const adders = new Map(
     await Promise.all(
       [
@@ -187,6 +226,7 @@ async function openPack<T>(
           ...pack.members.flatMap((m) => m.addedBy ?? []),
           ...(decidedBy ? [decidedBy] : []),
           ...pack.hires.map((h) => h.recordedBy),
+          ...submitted.map((i) => i.interviewerUserId),
         ]),
       ].map(async (userId) => {
         const user = await getIdentity().getUser(userId);
@@ -215,6 +255,23 @@ async function openPack<T>(
       summary: await cardOf(ctx, m, summaries.get(m.candidateId), competencies),
       decision: decisions.get(m.candidateId) ?? null,
       facts: facts.get(m.candidateId) ?? null,
+      // Their current score beside the snapshot, and what changed it (AIV-P1-287); the snapshot is never rewritten.
+      // Only on the pack's rubric version, and not for a member the reader may no longer see.
+      now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf) : null,
+      // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the
+      // recommendation comes from `getScorecard`, which returns the scorecard only to its interviewer and admins.
+      scorecards: await Promise.all(
+        submitted
+          .filter((i) => i.candidateId === m.candidateId)
+          .toSorted((a, b) => a.round - b.round)
+          .map(async (i) => ({
+            interviewId: i.id,
+            round: i.round,
+            roundName: i.roundName,
+            by: adders.get(i.interviewerUserId) ?? null,
+            recommendation: (await getInterviews().getScorecard(ctx, i.id))?.draft?.recommendation ?? null,
+          })),
+      ),
     });
   }
   return read(
@@ -230,6 +287,9 @@ async function openPack<T>(
       role: onPack && {
         successStatement: header?.approved?.successStatement ?? '',
         competencies: onPack.competencies.map(({ name, weightPercent }) => ({ name, weightPercent })),
+        mustHaves: onPack.competencies
+          .filter((c) => c.type === 'mandatory')
+          .map(({ name, levelNeeded }) => ({ name, levelNeeded })),
       },
       members,
       note: pack.note,
@@ -245,6 +305,16 @@ async function openPack<T>(
         by: adders.get(h.recordedBy) ?? null,
         at: h.recordedAt,
       })),
+      // From the pack members' held interviews: another candidate's round, or one planned and not held, is not theirs.
+      // Once decided, only the interviews held by then (by their time, or when planned with none), so a recorded
+      // "Advance to Round 2" keeps its name after Round 2 is held. shortcut: an unscheduled interview planned before the
+      // decision and held after it still counts; store the round name with the decision if that happens.
+      nextRound: nextRound(
+        await getInterviews().getRoundPlan(ctx, jobId),
+        submitted
+          .filter((i) => !pack.decisions[0] || (i.scheduledAt ?? i.createdAt) <= pack.decisions[0].decidedAt)
+          .map((i) => i.round),
+      ),
     },
     { pack, header, rubric: onPack, applicants },
   );

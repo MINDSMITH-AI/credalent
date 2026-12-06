@@ -2780,7 +2780,30 @@
     "role": {
       "needs": "What the job needs",
       "weights": "Competencies and weights",
-      "weight": "{name} {weight, number}%"
+      "weight": "{name} {weight, number}%",
+      "mustHaves": "Must-haves",
+      "mustHave": "{name} · level {level, number} needed",
+      "noMustHaves": "This job has no must-haves"
+    },
+    "interviews": {
+      "label": "Interview results",
+      "none": "No scorecard submitted yet",
+      "round": "{round} · {count, plural, one {# scorecard} other {# scorecards}}",
+      "separator": " · ",
+      "recommendation": " · Recommendation: {recommendation}",
+      "unknown": "A former member"
+    },
+    "now": {
+      "line": "{now, number} now · {joined, number} when added on {date, date, ::d MMM}",
+      "lineUndated": "{now, number} now · {joined, number} when added",
+      "because": "Changed by: {cause}",
+      "observed": "Observed",
+      "cause": {
+        "interview": "{round} scorecard",
+        "evidence": "new evidence",
+        "contradiction": "a checked contradiction",
+        "rubric": "a newly approved scoring guide"
+      }
     },
     "summary": {
       "strengths": "Strengths shown by evidence",
@@ -2854,7 +2877,7 @@
       "lead": "You record the decision for this job. Recording a decision updates stages in Credalent only. No candidate is contacted until you send a message yourself.",
       "legend": "Your decision for {name}",
       "options": {
-        "advance": "Advance to Round 2",
+        "advance": "Advance to {round}",
         "hold": "Hold",
         "do_not_advance": "Do not advance"
       },
@@ -2864,10 +2887,13 @@
       "done": "Decisions recorded by you on {date, date, ::d MMM yyyy} and added to the audit trail.",
       "recorded": "Decisions recorded by {name} on {date, date, ::d MMM yyyy} and added to the audit trail.",
       "recordedUnknown": "Decisions recorded on {date, date, ::d MMM yyyy} and added to the audit trail.",
-      "schedule": "Schedule Round 2 interviews",
+      "schedule": "Schedule {round} interviews",
+      "scheduleNext": "Plan the next interviews",
+      "advanceNext": "Advance to the next stage",
       "preview": {
         "title": "{count, plural, one {Preview: record # decision} other {Preview: record # decisions}}",
         "stage": "{decision}. The stage becomes {stage}.",
+        "advanceShortlist": "{decision}. They join the shortlist for the next stage.",
         "hold": "Hold. The stage stays as it is.",
         "starting": "Starting reason for everyone (optional)",
         "copy": "Copy to each reason",

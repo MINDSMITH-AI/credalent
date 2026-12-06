@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createAiClient, fakeProvider } from '@credalent/ai';
-import { createAssessmentHandlers } from '@credalent/assessment/composition';
+import type { AssessmentContract } from '@credalent/assessment';
+import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import {
@@ -224,6 +225,7 @@ let portal: EvidencePortal;
 let consumer: ReturnType<typeof createConsumer>;
 let w1: string;
 let w2: string;
+let assessment: Pick<AssessmentContract, 'listRanking'>;
 const stored = new Map<string, { data: Buffer; contentType: string }>();
 const blobs: BlobStore = {
   uploadUrl: async (path) => `https://blob.credalent.example/${path}`,
@@ -345,6 +347,13 @@ const results = (candidateId: string) =>
       order by assessed_at, id`,
   );
 
+/** The candidate's place in the job's ranking (AIV-P1-275), or undefined when unranked. */
+const rankOf = (candidateId: string) =>
+  as(w1, async (ctx) => {
+    const ranking = await assessment.listRanking(ctx, JOB);
+    return ranking.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === candidateId)?.rank : undefined;
+  });
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -357,6 +366,14 @@ beforeAll(async () => {
   const audit = createAudit(app);
   workspaces = createWorkspaces(app, audit);
   candidates = createCandidates(workspaces, () => NOW);
+  // The ranking reads only the job's id, client and approved version: no jobs module here.
+  const jobs = { getJob: async () => ({ id: JOB, clientId: null }), getApprovedRubric: async () => ({ id: RUBRIC }) };
+  assessment = createAssessment(
+    workspaces,
+    audit,
+    jobs as unknown as Parameters<typeof createAssessment>[2],
+    () => NOW,
+  );
   evidence = createEvidence(
     workspaces,
     audit,
@@ -763,39 +780,50 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
   // `withSubmission` condition in shownAs) -> this test failed (the CV claim left "up to")
   // SAFETY: mutation check: settled the disputed answer like any withheld link (dropped the `disputed` branch in
   // mapEvidence) -> this test failed (the answer was "Independently corroborated" by the reference call and counted)
+  // SAFETY: mutation check: dropped `!c.withSubmission` in shownAs (corroboration.ts) -> this test failed (Cost's
+  // claimed level fell to the reference's 2; capped at the need, so neither the range nor the rank moves)
   it('Scenario: A submission that disagrees with the CV is shown as a contradiction to check, and keeps the range', async () => {
-    const lukas = await as(w1, async (ctx) => {
-      const created = await candidates.findOrCreatePerson(ctx, {
-        displayName: 'Lukas Schmidt',
-        identifiers: [{ type: 'email', value: 'lukas.schmidt@example.com' }],
-        synthetic: true,
+    const withLukasEvidence = async (displayName: string, email: string) => {
+      const personId = await as(w1, async (ctx) => {
+        const created = await candidates.findOrCreatePerson(ctx, {
+          displayName,
+          identifiers: [{ type: 'email', value: email }],
+          synthetic: true,
+        });
+        await evidence.recordEvidence(ctx, {
+          ...claims(created.personId),
+          items: [LUKAS_CV_LINE, ARABIC_CLAIM].map((excerpt) => ({
+            excerpt,
+            excerptSpan: null,
+            provenance: 'claim' as const,
+            strength: 'supporting' as const,
+            limit: 'A claim until a document or a second source supports it.',
+          })),
+        });
+        return created.personId;
       });
-      await evidence.recordEvidence(ctx, {
-        ...claims(created.personId),
-        items: [LUKAS_CV_LINE, ARABIC_CLAIM].map((excerpt) => ({
-          excerpt,
-          excerptSpan: null,
-          provenance: 'claim' as const,
-          strength: 'supporting' as const,
-          limit: 'A claim until a document or a second source supports it.',
-        })),
-      });
-      return created.personId;
-    });
-    await pump();
-    // His manager's reference call, recorded before he answers: an independent source on the same competency, mapped
-    // on its own (his CV is reused, AIV-P1-260).
-    await as(w1, (ctx) =>
-      evidence.recordReferenceCall(ctx, {
-        candidateId: lukas,
-        calledOn: '2026-11-11',
-        calledRole: 'manager',
-        notes: LUKAS_REFERENCE,
-        synthetic: true,
-      }),
-    );
-    await pump();
+      await pump();
+      // The manager's reference call, recorded before any answer: an independent source on the same competency, mapped
+      // on its own (the CV is reused, AIV-P1-260).
+      await as(w1, (ctx) =>
+        evidence.recordReferenceCall(ctx, {
+          candidateId: personId,
+          calledOn: '2026-11-11',
+          calledRole: 'manager',
+          notes: LUKAS_REFERENCE,
+          synthetic: true,
+        }),
+      );
+      await pump();
+      return personId;
+    };
+    const lukas = await withLukasEvidence('Lukas Schmidt', 'lukas.schmidt@example.com');
+    // A later candidate with the same evidence ranks directly below him (same band and first assessment under the fixed
+    // clock; his later id sorts after), so a lower rank for Lukas after his answer would show.
+    const imran = await withLukasEvidence('Imran Qureshi', 'imran.qureshi@example.com');
     const before = (await results(lukas)).at(-1);
+    const rankBefore = await rankOf(lukas);
+    expect(await rankOf(imran)).toBe((rankBefore ?? 0) + 1);
     expect(before?.backed_score).toBe(0);
     const cvItem = (before?.competencies.find((c) => c.competencyId === COST)?.claimItemIds ?? [])[0];
     expect(cvItem).toBeDefined();
@@ -829,6 +857,8 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     );
     expect(compared).toEqual([{ outcome: 'contradiction', resolved_at: null }]);
 
+    // No other candidate was re-assessed in between, so his rank is not lower than before.
+    expect(await rankOf(lukas)).toBeLessThanOrEqual(rankBefore ?? 0);
     // His backed score is 0 or more, his range is the same or wider, and the CV line is still cited as a claim.
     const after = (await results(lukas)).at(-1);
     expect(after?.backed_score).toBeGreaterThanOrEqual(before?.backed_score ?? 0);
@@ -877,6 +907,8 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     });
     await pump();
     const [before] = (await results(daniel)).slice(-1);
+    const rankBefore = await rankOf(daniel);
+    expect(rankBefore).toBeDefined();
     const request = await sent(daniel);
     expect(
       await portal.saveAnswers(
@@ -895,6 +927,7 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     const [after] = (await results(daniel)).slice(-1);
     expect(after?.backed_score).toBe(before?.backed_score);
     expect(after?.upper_bound).toBe(before?.upper_bound);
+    expect(await rankOf(daniel)).toBe(rankBefore);
     expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
       before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
     );
