@@ -4,10 +4,12 @@ import { InterviewError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
-import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
+import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
+import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import type { PlanNextOutcome } from '../domain/interviews.ts';
 
 /**
@@ -21,13 +23,14 @@ export async function planNextRound(interviewId: unknown): Promise<PlanNextOutco
   if (!id.success) notFound();
   try {
     const result = await inActiveWorkspace((ctx) => getInterviews().planNextRound(ctx, id.data));
-    if (!result) forbidden();
+    if (!result) redirect(NO_ACCESS);
     log.info({ area: 'interviews', interviewId: id.data, planned: result.value.interviewId }, 'next round planned');
     revalidatePath('/app', 'layout');
     return 'planned';
   } catch (error) {
+    refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof ForbiddenError) forbidden();
+    if (error instanceof ForbiddenError) redirect(NO_ACCESS);
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
     if (!(error instanceof InterviewError)) throw error;
     revalidatePath('/app', 'layout');

@@ -78,4 +78,25 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     await expect(read(true)).rejects.toBeInstanceOf(ForbiddenError);
     expect(calls).toEqual([['candidate.view', resource]]);
   });
+
+  // SAFETY: mutation check: removed the authorize call from listUnavailableRepositoryReads -> this test failed
+  it('listUnavailableRepositoryReads checks candidate.view on the job before reading any row', async () => {
+    const calls: unknown[] = [];
+    const resource = { jobId: JOB };
+    const read = (refuse: boolean) =>
+      listedProfileUseCases({
+        authorize: async (_ctx, action, on) => {
+          calls.push([action, on]);
+          if (refuse) throw new ForbiddenError();
+        },
+        candidateJob: async () => resource,
+        readStoreFor: () => ({ listReaderAppUnavailable: async () => (calls.push('read'), []) }),
+        profileStoreFor: () => ({}) as never,
+      }).listUnavailableRepositoryReads({ workspaceId: W, tx: {} as Tx } as WorkspaceContext, MARIA, JOB);
+    await read(false);
+    expect(calls).toEqual([['candidate.view', resource], 'read']);
+    calls.length = 0;
+    await expect(read(true)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(calls).toEqual([['candidate.view', resource]]);
+  });
 });

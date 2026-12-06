@@ -522,7 +522,7 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     scheduled.length = 0;
     const candidate = await apply('Lina Haddad', ['Code: github.com/lina-credalent-example']);
     expect(scheduled.map((s) => [s.queue, s.envelope.type, s.at])).toEqual([
-      [EVIDENCE_QUEUE, GitHubProfileExpandRequestedV1.type, resetAt],
+      [EVIDENCE_QUEUE, GitHubProfileExpandRequestedV1.type, new Date(NOW.getTime() + 15 * 60_000)],
     ]);
     expect(await expansionsOf(candidate)).toEqual([{ status: 'pending', queued: null }]);
     const flagged = await withWorkspace(app, w1, (tx) =>

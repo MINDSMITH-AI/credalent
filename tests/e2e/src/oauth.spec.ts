@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { createDb } from '@credalent/db/client';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn, test } from './auth.ts';
@@ -138,6 +141,19 @@ test('Scenario: The person declines', async ({ recruiter: page, baseURL }) => {
   expect(callback.searchParams.has('code')).toBe(false);
 });
 
+/** The authorisation codes and grants stored for a user. */
+const grantCount = async (email: string) => {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const rows = await db.execute<{ n: string }>(
+      sql`select count(*) n from identity.oauth_grant where user_id = (select id from identity."user" where email = ${email})`,
+    );
+    return Number(rows[0]?.n);
+  } finally {
+    await db.$client.end();
+  }
+};
+
 // AIV-P1-301: a refused consent post shows the 403 page, whichever button was chosen, and goes to no callback.
 // SAFETY: mutation check: skipped the checkAuthorize re-check in decideConsent -> this test failed (the browser was sent to the callback)
 for (const button of ['Allow', 'Cancel'])
@@ -151,6 +167,7 @@ for (const button of ['Allow', 'Cancel'])
     await page
       .locator('input[name="redirect_uri"]')
       .evaluate((input) => ((input as HTMLInputElement).value = 'https://evil.credalent.example/cb'));
+    const before = await grantCount('ap@example.com');
     let leaked = false;
     await page.route('https://*.credalent.example/**', (route) => {
       leaked = true;
@@ -163,6 +180,7 @@ for (const button of ['Allow', 'Cancel'])
     await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
     expect((await page.reload())?.status()).toBe(403);
     expect(leaked).toBe(false);
+    expect(await grantCount('ap@example.com')).toBe(before); // no authorisation code stored
     expect(page.url()).not.toMatch(/client|code|state|redirect/i);
     await expectAccessibleInBothThemes(page);
   });

@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
+import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { SaveOutcome } from '../domain/roundPlan.ts';
 
@@ -27,6 +28,7 @@ export async function saveRoundPlan(jobId: unknown, rounds: unknown): Promise<Sa
     revalidatePath('/app', 'layout');
     return 'saved';
   } catch (error) {
+    refusedToNoAccess(error);
     unstable_rethrow(error);
     if (error instanceof InterviewError) {
       if (error.code === 'round_in_use' || error.code === 'competency_not_in_rubric') return error.code;

@@ -2,14 +2,14 @@
 
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
-import { forbidden, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
+import { DESK } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getCatalogue } from '@/server/jobs';
 import { getPlatformSettings } from '@/server/platformSettings';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
-import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
-import { DESK } from '@/features/sign-in/domain/signIn.ts';
 import { parseCreateWorkspaceForm, workspaceName, type CreateWorkspaceState } from '../domain/signup.ts';
 
 /**
@@ -26,7 +26,7 @@ export const createWorkspace = sessionEntry(
     // shortcut: one workspace per creator; creating a second needs its own ticket (switching is AIV-P1-055).
     if (await getWorkspaces().activeWorkspace(userId)) redirect(NO_ACCESS);
     const user = await getIdentity().getUser(userId);
-    if (!user) forbidden();
+    if (!user) redirect(NO_ACCESS);
     const failed: CreateWorkspaceState = {
       error: 'failed',
       values: { company: String(form.get('company') ?? ''), hiringFocus: String(form.get('hiringFocus') ?? '') },

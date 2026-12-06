@@ -563,11 +563,18 @@ describe('AIV-P1-259: Scenario: A GitHub reader app that cannot get a token is a
       repos.set('lina-credalent-example/ledger-sync', { commits: commits(5, { login: 'lina-credalent-example' }) });
       tokenStatusNext = status;
       const before = scheduled.length;
+      const warn = vi.spyOn(log, 'warn');
       const first = await read(lina, 'lina-credalent-example', 'lina-credalent-example', 'ledger-sync');
       // SAFETY: mutation check: removed the GitHubAppUnavailable branch from the repository-read handler -> this test failed
       expect(first.settled).toEqual(['complete']);
       expect(first.view).toMatchObject({ status: 'pending' });
       expect(first.items).toEqual([]);
+      // SAFETY: mutation check: added the repository URL to the log line -> this test failed
+      const lines = warn.mock.calls.filter((call) => call[1] === 'github reader app unavailable');
+      warn.mockRestore();
+      expect(lines).toHaveLength(1);
+      expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['http.status', 'outbox.event_id']);
+      expect(JSON.stringify(lines)).not.toMatch(/lina|ledger|github\.com/i);
       const [again] = scheduled.slice(before);
       expect(again).toMatchObject({
         queue: EVIDENCE_QUEUE,

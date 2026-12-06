@@ -20,7 +20,7 @@ const answer = (status: number, body: unknown = {}) =>
 const failure = (status: number) => {
   answer(status);
   return github()
-    .repository('lina-haddad', 'ledger-sync')
+    .repository('lina-credalent-example', 'ledger-sync')
     .catch((e: unknown) => e);
 };
 
@@ -38,12 +38,12 @@ describe('Feature: A GitHub reader app that cannot get a token is a typed failur
   // SAFETY: mutation check: put the request URL in the error message -> this test failed
   it('the error carries no repository, login or URL', async () => {
     const error = await failure(404);
-    expect((error as Error).message).not.toMatch(/lina|haddad|ledger|installations|credalent/i);
+    expect((error as Error).message).not.toMatch(/lina|ledger|installations|credalent/i);
   });
 
   it('a malformed answer to a successful token call is still rejected by its schema', async () => {
     answer(201, { expires_at: '2026-11-12T10:00:00Z' });
-    await expect(github().repository('lina-haddad', 'ledger-sync')).rejects.toBeInstanceOf(ZodError);
+    await expect(github().repository('lina-credalent-example', 'ledger-sync')).rejects.toBeInstanceOf(ZodError);
   });
 
   it('a 404 on the repository itself, with a good token, is still null', async () => {
@@ -55,6 +55,6 @@ describe('Feature: A GitHub reader app that cannot get a token is a typed failur
       'fetch',
       vi.fn(async () => calls.shift()),
     );
-    expect(await github().repository('lina-haddad', 'ledger-sync')).toBeNull();
+    expect(await github().repository('lina-credalent-example', 'ledger-sync')).toBeNull();
   });
 });

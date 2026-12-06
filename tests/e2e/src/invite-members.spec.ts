@@ -87,38 +87,84 @@ test('Scenario: The last admin cannot be removed', async ({ page }) => {
   await expect(row(page, 'tariq.agency@example.com').getByRole('cell').nth(1)).toHaveText('Workspace admin');
 });
 
-// AIV-P1-301: Tariq's role is changed after the page loaded; the Members form then redirects to the 403 page.
-// SAFETY: mutation check: removed refusedToNoAccess from inviteMember -> this test failed (the page stayed on Members)
-test('Scenario: A refused invitation shows the No access page and stores nothing', async ({ page }) => {
-  await openMembers(page);
-  await invite(page, 'refused@example.com', 'Recruiter');
-  const db = createDb(databaseUrl, { max: 1 });
-  const [user] = await db.execute<{ id: string }>(
-    sql`select id from identity."user" where email = 'tariq.agency@example.com'`,
-  );
-  const [harbour] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
-  const setRole = (role: string) =>
-    withWorkspace(db, harbour?.id ?? '', (tx) =>
-      tx.execute(
-        sql`update workspaces.member set role = ${role} where workspace_id = ${harbour?.id} and user_id = ${user?.id}`,
-      ),
+// AIV-P1-301: Tariq's role is changed to recruiter after the page loaded; each Members form then redirects to the 403
+// page, writes no audit row and queues no email.
+// SAFETY: mutation check: removed refusedToNoAccess from inviteMember and manageMember -> both tests failed (the page stayed on Members)
+// SAFETY: mutation check: skipped the module's member.invite authorisation -> the invitation and audit assertions failed
+const refused = (title: string, act: (page: Page) => Promise<void>, audited: string) =>
+  test(`Scenario: ${title} shows the No access page and changes nothing`, async ({ page }) => {
+    await openMembers(page);
+    const db = createDb(databaseUrl, { max: 1 });
+    const [user] = await db.execute<{ id: string }>(
+      sql`select id from identity."user" where email = 'tariq.agency@example.com'`,
     );
-  try {
-    await setRole('recruiter');
-    const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(MEMBERS));
+    const [harbour] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
+    const inHarbour = <T>(fn: (tx: Parameters<Parameters<typeof withWorkspace>[2]>[0]) => Promise<T>) =>
+      withWorkspace(db, harbour?.id ?? '', fn);
+    const setRole = (role: string) =>
+      inHarbour((tx) =>
+        tx.execute(
+          sql`update workspaces.member set role = ${role} where workspace_id = ${harbour?.id} and user_id = ${user?.id}`,
+        ),
+      );
+    const count = (query: ReturnType<typeof sql>) =>
+      inHarbour(async (tx) => Number((await tx.execute<{ n: string }>(query))[0]?.n));
+    const before = {
+      audit: await count(sql`select count(*) n from audit.entry where action = ${audited}`),
+      invitations: await count(sql`select count(*) n from workspaces.invitation where email = 'refused@example.com'`),
+      queued: await count(sql`select count(*) n from notifications.message where template = 'member-invitation'`),
+    };
+    try {
+      await setRole('recruiter');
+      const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(MEMBERS));
+      await act(page);
+      expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
+      await expect(page).toHaveURL(/\/no-access$/);
+      await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+      expect((await page.reload())?.status()).toBe(403);
+      expect(page.url()).not.toMatch(/Harbour|tariq|refused|[0-9a-f]{8}-[0-9a-f]{4}-/i);
+      await expectAccessibleInBothThemes(page);
+      // Nothing changed: no audit row, no invitation, no email queued, and the role is what the DB set.
+      expect(await count(sql`select count(*) n from audit.entry where action = ${audited}`)).toBe(before.audit);
+      expect(await count(sql`select count(*) n from workspaces.invitation where email = 'refused@example.com'`)).toBe(
+        before.invitations,
+      );
+      expect(await count(sql`select count(*) n from notifications.message where template = 'member-invitation'`)).toBe(
+        before.queued,
+      );
+      expect(
+        await inHarbour(
+          async (tx) =>
+            (
+              await tx.execute<{ role: string }>(
+                sql`select role from workspaces.member where workspace_id = ${harbour?.id} and user_id = ${user?.id}`,
+              )
+            )[0]?.role,
+        ),
+      ).toBe('recruiter');
+    } finally {
+      await setRole('admin');
+      await db.$client.end();
+    }
+  });
+
+refused(
+  'A refused invitation',
+  async (page) => {
+    await invite(page, 'refused@example.com', 'Recruiter');
     await send(page);
-    expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
-    await expect(page).toHaveURL(/\/no-access$/);
-    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
-    expect((await page.reload())?.status()).toBe(403);
-    await expectAccessibleInBothThemes(page);
-  } finally {
-    await setRole('admin');
-    await db.$client.end();
-  }
-  await page.goto(MEMBERS);
-  await expect(row(page, 'refused@example.com')).toHaveCount(0);
-});
+  },
+  'member.invited',
+);
+refused(
+  'A refused role change',
+  async (page) => {
+    const own = row(page, 'tariq.agency@example.com');
+    await own.getByLabel('Role for tariq.agency@example.com').selectOption({ label: 'Hiring owner' });
+    await own.getByRole('button', { name: 'Change role' }).click();
+  },
+  'member.role_changed',
+);
 
 test('Settings leads an admin to Members', async ({ page }) => {
   await signIn(page, { email: 'tariq.agency@example.com' });

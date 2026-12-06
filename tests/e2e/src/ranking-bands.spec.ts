@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { css, expectAccessible, primaryButtons, themes } from './gallery.ts';
@@ -229,6 +230,16 @@ test.beforeAll(async () => {
               synthetic, status, queued, reader_app_unavailable)
             values (${made.workspaceId}, ${crypto.randomUUID()}, ${personId}, 'kristine-dela-cruz-credalent-example',
               true, 'pending', 0, true)`);
+          // And a repository whose read waits for the same reason: a pending source with no items, which scores nothing.
+          const sourceId = crypto.randomUUID();
+          await ctx.tx.execute(sql`insert into evidence.source (id, workspace_id, candidate_id, kind, label, url,
+              captured_at, synthetic, created_at)
+            values (${sourceId}, ${made.workspaceId}, ${personId}, 'repository', 'ledger-sync',
+              'https://github.com/kristine-dela-cruz-credalent-example/ledger-sync', now(), true, now())`);
+          await ctx.tx.execute(sql`insert into evidence.repository_read (workspace_id, source_id, candidate_id, url,
+              emails, status, reader_app_unavailable)
+            values (${made.workspaceId}, ${sourceId}, ${personId},
+              'https://github.com/kristine-dela-cruz-credalent-example/ledger-sync', '{}', 'pending', true)`);
         }
         await assessment.assessCandidate(ctx, {
           candidateId: personId,
@@ -579,7 +590,16 @@ for (const theme of themes) {
         "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
       ),
     ).toBeVisible();
-    await expectAccessible(page);
+    const repository = page.getByRole('article', { name: 'Repository not read yet' });
+    await expect(
+      repository.getByText('https://github.com/kristine-dela-cruz-credalent-example/ledger-sync'),
+    ).toBeVisible();
+    await expect(
+      repository.getByText(
+        "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
+      ),
+    ).toBeVisible();
+    await expectAccessibleInBothThemes(page);
     // 200% zoom on the profile: the status overlaps neither the facts above it nor the score under it.
     await page.setViewportSize({ width: 640, height: 400 });
     await status2.scrollIntoViewIfNeeded();

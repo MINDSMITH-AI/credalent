@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, ProvenanceTag } from '@credalent/ui';
 import type { ProfileData } from '../domain/profile.ts';
+import { icon } from './icon.tsx';
 
 // AIV-P1-179: a GitHub profile the CV lists that Credalent could not read, as a claim on the candidate evidence profile.
 // Deviation: the Candidate artboard (docs/01-design/artboards/Candidate.dc.html) draws no such row; it reuses the
@@ -85,16 +86,8 @@ export function ListedProfiles({
 function AppUnavailableLine() {
   const t = useTranslations();
   return (
-    <p className="flex max-w-[72ch] items-start gap-2 text-meta text-text-2">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className="mt-0.5 size-3.5 shrink-0"
-        fill="none"
-        stroke="currentColor"
-      >
-        <path strokeWidth="1.75" d="M8 7v4.5M8 4.5v.25M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0" />
-      </svg>
+    <p className="flex max-w-[72ch] items-start gap-2 text-meta text-text-2 [&>svg]:mt-0.5">
+      {icon(<path d="M12 8v5m0 3.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" />)}
       {t('candidateProfile.listedProfile.appUnavailable')}
     </p>
   );

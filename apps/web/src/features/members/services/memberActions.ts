@@ -5,10 +5,11 @@ import { log } from '@credalent/observability';
 import { WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
-import { NO_ACCESS, saveFailure } from '@/features/shell/domain/saveFailure.ts';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { getOAuth } from '@/server/oauth';
+import { refusedToNoAccess } from '@/server/noAccess';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import { inviteQuery } from '../domain/accept.ts';
@@ -96,14 +97,6 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
     });
   await getWorkspaces().removeMember(ctx, userId);
 }
-
-/**
- * A form action's rejection never reaches the browser's 403 boundary (AIV-P1-298), but its redirect is always followed:
- * the 403 `inActiveWorkspace` raised inside the action's own try becomes a redirect to the 403 page (AIV-P1-301).
- */
-const refusedToNoAccess = (error: unknown) => {
-  if (saveFailure(error) === 'saveForbidden') redirect(NO_ACCESS);
-};
 
 const logFailure = (area: string, error: unknown) =>
   // The name only: an error's detail can repeat the email typed (AGENTS.md 1.2).

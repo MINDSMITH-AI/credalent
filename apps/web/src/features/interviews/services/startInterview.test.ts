@@ -41,10 +41,11 @@ describe('the "Start interview" action', () => {
     await expect(startInterview(INTERVIEW)).rejects.toThrow(`NEXT_REDIRECT;/app/interviews/${INTERVIEW}`);
   });
 
-  // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) forbidden()` -> this test failed (rethrown as an error page)
-  it('a member who may not hold the interview gets the 403 page, not its scorecard', async () => {
+  // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) redirect(NO_ACCESS)` -> this test failed (rethrown as an error page)
+  // AIV-P1-301: a redirect, not forbidden(): a rejected transition never shows the 403 page.
+  it('a member who may not hold the interview is sent to the 403 page, not its scorecard', async () => {
     interviews.startInterview.mockRejectedValueOnce(new ForbiddenError());
-    await expect(startInterview(INTERVIEW)).rejects.toThrow('403');
+    await expect(startInterview(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
   it("another workspace's interview, or a malformed id, is not found", async () => {

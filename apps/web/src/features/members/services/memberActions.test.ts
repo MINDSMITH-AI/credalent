@@ -24,6 +24,9 @@ const workspaces = {
   authorize: vi.fn(async (_ctx: unknown, action: string) => {
     calls.push(`authorize ${action}`);
   }),
+  changeRole: vi.fn(async (input: { targetUserId: string; role: string }) => {
+    calls.push(`role ${input.targetUserId} ${input.role}`);
+  }),
   removeMember: vi.fn(async (_ctx: unknown, userId: string) => {
     calls.push(`remove ${userId}`);
   }),
@@ -261,5 +264,34 @@ describe('Scenario: A refused member action shows the No access page', () => {
       digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access'),
     });
     expect(workspaces.removeMember).not.toHaveBeenCalled();
+  });
+});
+
+const role = () => {
+  const form = new FormData();
+  form.set('intent', 'role');
+  form.set('userId', HEAD);
+  form.set('role', 'recruiter');
+  return manageMember(initialManageState, form);
+};
+
+describe('Scenario: Changing a role', () => {
+  // SAFETY: mutation check: dropped the changeRole call -> this test failed (the role was never changed)
+  it('authorises the admin, then changes the role of the member named, in the workspace the server holds', async () => {
+    expect(await role()).toEqual({ error: null, done: 1, link: null });
+    expect(calls).toEqual(['authorize member.invite', `role ${HEAD} recruiter`]);
+    expect(workspaces.changeRole).toHaveBeenCalledWith({
+      workspaceId: 'w1',
+      actorUserId: 'admin',
+      targetUserId: HEAD,
+      role: 'recruiter',
+    });
+  });
+
+  // SAFETY: mutation check: removed refusedToNoAccess from manageMember -> this test failed (the 403 digest was rethrown)
+  it('a refused admin is sent to /no-access and no role changes', async () => {
+    refused = true;
+    await expect(role()).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access') });
+    expect(workspaces.changeRole).not.toHaveBeenCalled();
   });
 });

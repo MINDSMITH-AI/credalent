@@ -779,7 +779,8 @@ export function createRepositoryRereadJob(config: {
 
 /**
  * The worker job `evidence.github.profile-expand` on the evidence queue (AIV-P1-112): lists a CV's GitHub profile and
- * queues an ordinary repository read for its best few own repositories. An unavailable reader app marks it pending for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
+ * queues an ordinary repository read for its best few own repositories. An unavailable reader app marks it pending
+ * for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
  * reset and settles nothing. The log line carries ids, the number queued and the outcome: never the login or a name.
  */
 export function createProfileExpansionHandler(config: {

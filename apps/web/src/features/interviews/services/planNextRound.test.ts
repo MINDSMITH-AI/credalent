@@ -1,4 +1,5 @@
 import { InterviewError } from '@credalent/interviews';
+import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { planNextRound } from './planNextRound.ts';
 
@@ -15,6 +16,9 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT;${to}`);
   },
   notFound: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;404');
@@ -41,6 +45,12 @@ describe('the "Plan the next round" action', () => {
   ] as const)('a refusal (%s) is said, not swallowed', async (code, outcome) => {
     interviews.planNextRound.mockRejectedValueOnce(new InterviewError(code));
     expect(await planNextRound(INTERVIEW)).toBe(outcome);
+  });
+
+  // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) redirect(NO_ACCESS)` -> this test failed
+  it('a member who may not plan it is sent to the 403 page (AIV-P1-301)', async () => {
+    interviews.planNextRound.mockRejectedValueOnce(new ForbiddenError());
+    await expect(planNextRound(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
   it('another workspace’s interview, or a malformed id, is not found', async () => {
