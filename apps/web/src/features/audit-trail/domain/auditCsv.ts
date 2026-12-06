@@ -36,7 +36,8 @@ const word = (
   return t.has(key) ? t(key) : String(value);
 };
 
-const CAUSES = ['evidence', 'contradiction', 'rubric'];
+const CAUSES = ['evidence', 'contradiction', 'rubric'] as const;
+const causeOf = (value: unknown) => CAUSES.find((c) => c === value);
 
 function change(t: T, jobId: string, { action, actor, note, before, after }: JobTrailEntry): string {
   switch (action) {
@@ -52,8 +53,8 @@ function change(t: T, jobId: string, { action, actor, note, before, after }: Job
       const rating = after?.['rating'];
       if (rating !== undefined)
         return t('auditTrail.change.rated', { score, rating: word(t, 'scorecard.ratings', rating) });
-      const cause = after?.['cause'];
-      if (actor.type !== 'system' || typeof cause !== 'string' || !CAUSES.includes(cause)) return score;
+      const cause = causeOf(after?.['cause']);
+      if (actor.type !== 'system' || !cause) return score;
       // An owner-run rescore names the job as its cause and says in its note what it did; a rubric approval names the version.
       const said = cause === 'rubric' && after?.['causeId'] === jobId && note ? note : t(`auditTrail.cause.${cause}`);
       return t('auditTrail.change.system', { cause: said, score });

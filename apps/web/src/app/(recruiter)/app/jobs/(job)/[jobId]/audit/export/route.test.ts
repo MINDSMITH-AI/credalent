@@ -119,7 +119,7 @@ describe('GET /app/jobs/[jobId]/audit/export', () => {
   it('a member whose sign-in name is an email address reads as a member with no name', async () => {
     displayName = 'ayesha.perera@example.com';
     const body = await (await get()).text();
-    expect(body).toContain('"Member with no name (ayesha)","user","Arjun Menon"');
+    expect(body).toContain('"Member with no name (ayesha)","user","","Arjun Menon"');
     expect(body).toContain(' UTC by Member with no name (ayesha). ');
     expect(body).not.toContain('@');
   });
