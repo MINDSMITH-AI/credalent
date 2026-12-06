@@ -90,10 +90,11 @@ jobs:
 
   # Playwright on the @credalent/ui gallery: axe and visual snapshots in light and dark (AIV-P0-025), in twenty-two parallel
   # jobs (AIV-P0-929). Each has its own database, so "publish" runs without waiting for "gallery" (playwright.config.ts).
-  # Twenty gallery shards (AIV-P1-299; ten before, AIV-P5-030): a shard's fixed cost is about a minute (containers, install, server start)
-  # and the rest is test time on one Playwright worker (playwright.config.ts), so with ten the slowest ran 13 min 52 s
-  # (gallery-1 holds the three slowest spec files) and the fastest 6 min 21 s. Shards split by test count, not duration;
-  # re-measure when the slowest passes 8 minutes.
+  # Twenty gallery shards (AIV-P1-299; ten before, AIV-P5-030). A shard's fixed cost is about a minute (containers,
+  # install, server start); the rest is test time on one Playwright worker (playwright.config.ts). With ten, the slowest
+  # ran 13 min 52 s (gallery-1 holds the three slowest spec files) and the fastest 6 min 21 s. Shards split by test count,
+  # not duration; split by duration if the slowest passes 9 minutes. The 30-minute timeout stays (AIV-P5-030, owner
+  # 30 Nov 2026): the repository is private since it moved to MINDSMITH-AI and runners are slower.
   e2e-shard:
     name: e2e-shard (${{ matrix.name }})
     runs-on: ubuntu-latest
