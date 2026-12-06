@@ -1105,6 +1105,7 @@ const repoSource = (id: string): MapSource => ({
   kind: 'repository',
   authorship: null,
   hasLogin: false,
+  claimOnly: false,
   declarationSpans: [],
   documentSpans: [],
   noEvidenceSpans: [],
