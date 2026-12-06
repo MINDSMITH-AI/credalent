@@ -31,11 +31,11 @@ describe('switchWorkspace (server action)', () => {
   // SAFETY: mutation check: swallowed the module's ForbiddenError in switchWorkspace -> this test failed (it redirected to /app); re-run for AIV-P1-298 with the same result
   it('Scenario: a removed membership returns 403', async () => {
     workspaces.switchWorkspace.mockRejectedValue(new ForbiddenError());
-    await expect(switchWorkspace(GULF)).rejects.toThrow(/^NEXT_REDIRECT;\/app\/no-access$/);
+    await expect(switchWorkspace(GULF)).rejects.toThrow(/^NEXT_REDIRECT;\/no-access$/);
   });
 
   it('refuses an id that is not a workspace id, and no session goes to sign-in', async () => {
-    await expect(switchWorkspace('not-an-id')).rejects.toThrow(/^NEXT_REDIRECT;\/app\/no-access$/);
+    await expect(switchWorkspace('not-an-id')).rejects.toThrow(/^NEXT_REDIRECT;\/no-access$/);
     session.mockResolvedValue(null);
     await expect(switchWorkspace(GULF)).rejects.toThrow('NEXT_REDIRECT;/sign-in');
     expect(workspaces.switchWorkspace).not.toHaveBeenCalled();

@@ -144,10 +144,12 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   const before = new Date();
   const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
   await line.click();
-  await action;
-  // The module refused: the pointer stayed on Pilot Hiring Co, nothing was audited, and the 403 page shows.
+  const response = await action;
+  // The module refused: the pointer stayed on Pilot Hiring Co, nothing was audited, and the action sent her to the 403
+  // page by a path that names no workspace.
   expect(await afterSwitch(before)).toEqual({ switched: [], pointer: pilot });
-  await expect(page).toHaveURL(/\/app\/no-access$/);
+  expect(response.headers()['x-action-redirect']).toBe('/no-access;push');
+  await expect(page).toHaveURL(/\/no-access$/);
   await expect(page.getByRole('heading', { level: 1, name: 'No access' })).toBeVisible();
   await expect(page.getByText(FORBIDDEN)).toBeVisible();
   // The page it landed on answers 403, and the address bar and browser storage name neither workspace.
@@ -163,6 +165,7 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   // Her membership is gone: the desk names no other workspace.
   await expect(page.getByText('No open jobs yet.')).toBeVisible();
   await expect(page.getByText('See a filled job in the demo workspace')).toHaveCount(0);
+  await expect(page.getByText('Meridian Talent')).toHaveCount(0);
 });
 
 test('Scenario: The line works from the keyboard', async ({ page }) => {

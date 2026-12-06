@@ -9,8 +9,8 @@ import { getSessionUserId } from '@/server/auth';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
 
-/** The 403 page at a path that names no workspace (app/(recruiter)/app/no-access). */
-const NO_ACCESS = '/app/no-access';
+/** The 403 page at a path that names no workspace (app/no-access). */
+const NO_ACCESS = '/no-access';
 
 /**
  * Session only: the target is the workspace being switched to, not the one open, so there is no role to check here.
