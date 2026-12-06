@@ -146,17 +146,18 @@ const isClaim = (l: EvidenceLink) => !counts(l) && l.provenance !== 'contradicto
  * then the scoring guide's order. Only it widens "up to N if claims hold"; one broad sentence never does so twice.
  * A link whose competency other work already reaches as high (capped at the need, as the score is) comes after every
  * link where the line still adds (owner decision of 6 Dec 2026): counting it there would shrink "up to" for nothing.
+ * Other work is proven links, claims from no CV line, and the lines already placed: a line cited for fewer
+ * competencies has less choice, so it is placed first, then by its key, never by the order the links arrive in.
  */
-// shortcut: "other work" is proven links and claims from no CV line; another CV line's claim on the same competency is
-// not weighed, so a line can still count where a second line already claims as high. Upgrade if pilot CVs show it.
 function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<string, EvidenceLink> {
-  const order = new Map(rubric.competencies.map((c, i) => [c.id, i]));
+  const order = new Map(rubric.competencies.map((c, i) => [c.id, i] as const));
+  const rubricOf = (l: EvidenceLink) => {
+    const i = order.get(l.competencyId);
+    return i === undefined ? undefined : rubric.competencies[i];
+  };
   const reached = new Map<string, number>();
-  for (const l of links)
-    if (counts(l) || (!l.cvLine && isClaim(l)))
-      reached.set(l.competencyId, Math.max(reached.get(l.competencyId) ?? 0, l.level));
-  const rubricOf = (l: EvidenceLink) => rubric.competencies[order.get(l.competencyId) ?? 0];
-  const weight = (l: EvidenceLink) => rubricOf(l)?.weightPercent ?? 0;
+  const raise = (l: EvidenceLink) => reached.set(l.competencyId, Math.max(reached.get(l.competencyId) ?? 0, l.level));
+  for (const l of links) if (counts(l) || (!l.cvLine && isClaim(l))) raise(l);
   const adds = (l: EvidenceLink) => {
     const c = rubricOf(l);
     return c !== undefined && sixtieths(c, l.level) > sixtieths(c, reached.get(l.competencyId) ?? 0);
@@ -164,13 +165,17 @@ function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<st
   const before = (a: EvidenceLink, b: EvidenceLink) =>
     Number(adds(a)) - Number(adds(b)) ||
     a.level - b.level ||
-    weight(a) - weight(b) ||
+    (rubricOf(a)?.weightPercent ?? 0) - (rubricOf(b)?.weightPercent ?? 0) ||
     (order.get(b.competencyId) ?? 0) - (order.get(a.competencyId) ?? 0);
+  const lines = Map.groupBy(
+    links.filter((l) => l.cvLine && isClaim(l) && order.has(l.competencyId)),
+    (l) => l.cvLine ?? '',
+  );
   const owners = new Map<string, EvidenceLink>();
-  for (const l of links) {
-    if (!l.cvLine || !isClaim(l) || !order.has(l.competencyId)) continue;
-    const held = owners.get(l.cvLine);
-    if (!held || before(l, held) > 0) owners.set(l.cvLine, l);
+  for (const [line, cited] of [...lines].toSorted(([a, x], [b, y]) => x.length - y.length || byText(a, b))) {
+    const owner = cited.reduce((held, l) => (before(l, held) > 0 ? l : held));
+    owners.set(line, owner);
+    raise(owner);
   }
   return owners;
 }

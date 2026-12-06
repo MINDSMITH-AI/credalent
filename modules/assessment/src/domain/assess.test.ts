@@ -529,12 +529,60 @@ describe('Feature: One CV sentence widens the claim range once (AIV-P1-285)', ()
     expect(where.upperBound).toBeGreaterThan(where.backedScore);
   });
 
-  it('a level above the need adds nothing, and a claim from another source is other work too', () => {
+  // SAFETY: mutation check: compared raw levels instead of `sixtieths` (no cap at the need) -> this test failed
+  it('a level above the need adds nothing, and a claim from no CV line is other work too', () => {
     // LLM needs 4: a reference's claim at 4 already reaches it, so the line's 5 there adds nothing to "up to".
     const reference = link('llm-reference', LLM, 4, 'supporting', 'claim');
     const where = assess(SAE_V2, [reference, cvClaim('e2e', LLM, 5), cvClaim('ts', PYTHON, 2)]);
     expect(competency(where, PYTHON)).not.toHaveProperty('sameLine');
     expect(competency(where, LLM)?.sameLine).toEqual([{ itemId: 'e2e', countedFor: PYTHON }]);
+  });
+
+  // SAFETY: mutation check: dropped `raise(owner)` (a placed line is not other work) -> this test failed; placed lines
+  // by key alone (no fewer-competencies-first) -> this test failed
+  it('two lines: the second counts where the first has not already claimed as high', () => {
+    // The broad line sorts first by key, yet the narrow one, with less choice, is placed first.
+    const broad = 'cv-1\u0000a: E2E, API and TypeScript';
+    const narrow = 'cv-1\u0000b: E2E and TypeScript';
+    const two = assess(SAE_V2, [
+      cvClaim('a-llm', LLM, 3, broad),
+      cvClaim('a-retrieval', RETRIEVAL, 2, broad),
+      cvClaim('a-python', PYTHON, 2, broad),
+      cvClaim('b-llm', LLM, 3, narrow),
+      cvClaim('b-python', PYTHON, 2, narrow),
+    ]);
+    expect(competency(two, LLM)?.sameLine).toEqual([{ itemId: 'a-llm', countedFor: RETRIEVAL }]);
+    expect(competency(two, RETRIEVAL)).not.toHaveProperty('sameLine');
+    expect(two.upperBound).toBe(
+      assess(SAE_V2, [cvClaim('b-llm', LLM, 3, narrow), cvClaim('a-retrieval', RETRIEVAL, 2, broad)]).upperBound,
+    );
+  });
+
+  it('a line that adds nowhere stays with its top-rated competency and widens nothing', () => {
+    const work = [
+      link('llm-work', LLM, 4, 'strong', 'corroborated'),
+      link('py-work', PYTHON, 3, 'medium', 'submitted'),
+    ];
+    const none = assess(SAE_V2, [...work, cvClaim('e2e', LLM, 3), cvClaim('ts', PYTHON, 2)]);
+    expect(competency(none, PYTHON)?.sameLine).toEqual([{ itemId: 'ts', countedFor: LLM }]);
+    expect(none.upperBound).toBe(assess(SAE_V2, work).upperBound);
+  });
+
+  // SAFETY: mutation check: dropped `order.has` from the line filter -> this test failed (the link outside the rubric
+  // took the line)
+  it('a link to a competency outside the rubric never takes the line', () => {
+    // Python is already proven at its need, so the line adds nowhere: the level 5 outside would otherwise win.
+    const work = link('py-work', PYTHON, 3, 'medium', 'submitted');
+    const outside = assess(SAE_V2, [work, cvClaim('old', 'c-retired', 5), cvClaim('py', PYTHON, 2)]);
+    expect(competency(outside, PYTHON)).not.toHaveProperty('sameLine');
+  });
+
+  // SAFETY: mutation check: dropped `isClaim` from the line filter -> this test failed (the contradicted link took it)
+  it('a contradicted link never takes the line', () => {
+    const contradicted = { ...link('llm-x', LLM, 4, 'supporting', 'contradictory'), cvLine: line };
+    const result = assess(SAE_V2, [contradicted, cvClaim('py', PYTHON, 2)]);
+    expect(competency(result, PYTHON)).toMatchObject({ claimedLevel: 2 });
+    expect(competency(result, PYTHON)).not.toHaveProperty('countedLevel');
   });
 
   it('a result with no shared line carries no sameLine or countedLevel, so results stored before compare equal', () => {

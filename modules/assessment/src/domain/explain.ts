@@ -75,7 +75,7 @@ export function citedLead({ competencies }: Pick<Assessment, 'competencies'>): C
   const itemId = claimed?.claimItemIds.find((id) => !elsewhere.has(id));
   // SAFETY: an item that counts only toward the claimed level is never cited as backing (AGENTS.md 1.6).
   return claimed && itemId
-    ? { competencyId: claimed.competencyId, itemId, level: claimed.claimedLevel, claim: true }
+    ? { competencyId: claimed.competencyId, itemId, level: claimed.countedLevel ?? claimed.claimedLevel, claim: true }
     : null;
 }
 

@@ -41,6 +41,23 @@ describe('citedLead', () => {
     expect(citedLead(snapshot)).toEqual({ competencyId: 'c-llm', itemId: 'repo-llm', level: 3, claim: false });
   });
 
+  // AIV-P1-285. SAFETY: mutation check: cited `claimedLevel` again -> this test failed (level 4 beside an item at 3);
+  // dropped the `sameLine` skip -> this test failed (it cited the line counted for Arabic)
+  it('a CV line counted on another competency is not the lead, and the level is the one "up to" counts', () => {
+    const line = 'cv-1\u0000Built and evaluated the Arabic model';
+    const shared = (itemId: string, competencyId: string, level: number): EvidenceLink => ({
+      ...link(itemId, competencyId, level, 'claim', 'supporting'),
+      cvLine: line,
+    });
+    const snapshot = assess(RUBRIC, [
+      shared('cv-arabic', 'c-arabic', 5),
+      shared('cv-llm-shared', 'c-llm', 4),
+      { ...link('cv-llm-own', 'c-llm', 3, 'claim', 'supporting'), cvLine: 'cv-1\u0000Fine-tuned an LLM' },
+    ]);
+    // 40 x 3 of 4 (the line counted for Arabic adds nothing here) outweighs 25 in full.
+    expect(citedLead(snapshot)).toEqual({ competencyId: 'c-llm', itemId: 'cv-llm-own', level: 3, claim: true });
+  });
+
   // SAFETY: mutation check: `claim: true` written as `claim: false` in citedLead -> this test failed.
   it('labels the line a claim when nothing is proven: a claim counts zero and is never cited as backing', () => {
     const snapshot = assess(RUBRIC, [
