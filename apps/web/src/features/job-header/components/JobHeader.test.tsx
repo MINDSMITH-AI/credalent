@@ -131,7 +131,13 @@ const withAddCvs = (current: JobPage) =>
   render(
     <IntlProvider {...intl}>
       <JobHeader
-        view={jobHeaderView(qa, 'Head of Engineering', 10, null, 11, false, null, 0)}
+        view={jobHeaderView(qa, 'Head of Engineering', null, null, {
+          imported: 11,
+          assessed: 10,
+          round: null,
+          packReady: false,
+          decided: false,
+        })}
         current={current}
         addCvs={<button type="button">Add CVs</button>}
       />
