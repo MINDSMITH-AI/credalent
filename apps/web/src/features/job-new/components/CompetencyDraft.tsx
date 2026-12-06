@@ -2,7 +2,11 @@
 // - A suggestion's "Why:" sentence and the description lines it rests on sit behind "Why suggested?"; the artboard
 //   shows them open. The list of competencies leads.
 // - "Duplicate an earlier job or rubric" is not on the artboard: it copies an earlier job's competencies into the draft.
-// - Weights that do not total 100 state their total; the artboard shows only "Weights rebalance when you save".
+// - AIV-P1-289: suggestions (Credalent's, a pack's, regional hints) start unticked, with Add, where the artboard shows
+//   them kept with Remove; the drafted ones alone start in the scoring guide.
+// - AIV-P1-289: weights rebalance to 100% at once on every tick and edit, so the artboard's "Weights rebalance when you
+//   save" is not shown; the total is stated instead.
+// - AIV-P1-289: the left-out note quotes the line it left out, which the artboard does not show.
 import type { ReactNode } from 'react';
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -18,6 +22,7 @@ import {
 } from '@credalent/ui';
 import {
   RUBRIC_MAX,
+  isSuggestion,
   weightsTotal,
   type Choice,
   type DraftCompetency,
@@ -193,7 +198,11 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
           {t('fromDescription', { count: kept('from_description') })}
         </h3>
       )}
-      {drafted && result.leftOutNonSkill && <p className="text-body text-text">{t('leftOut')}</p>}
+      {drafted && result.leftOutNonSkill && (
+        <p className="text-body text-text">
+          {result.leftOutLine ? t('leftOutLine', { line: result.leftOutLine }) : t('leftOut')}
+        </p>
+      )}
       {(own.length > 0 || drafted) && (
         <DataTable
           caption={t('caption')}
@@ -204,9 +213,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         />
       )}
       {drafted && (
-        <h3 className="mt-3 text-body font-semibold text-text">
-          {t('suggestions', { count: kept('suggested_by_aivera') })}
-        </h3>
+        <h3 className="mt-3 text-body font-semibold text-text">{t('suggestions', { count: suggested.length })}</h3>
       )}
       {drafted && suggested.length === 0 && <p className="text-body text-text-2">{t('noSuggestions')}</p>}
       {suggested.length > 0 && (
@@ -283,7 +290,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                 {t('packSuggestions', {
                   key: industry,
                   industry: industryLabel,
-                  count: fromPack.filter((row) => !row.removed).length,
+                  count: fromPack.length,
                 })}
               </h3>
               {fromPack.length > 0 && (
@@ -344,9 +351,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
         </>
       )}
       {rows.some((row) => !row.removed) && (
-        <p className="text-meta font-semibold text-text">
-          {total === 100 ? t('weightsTotal', { total }) : t('rebalance', { total })}
-        </p>
+        <p className="text-meta font-semibold text-text">{t('weightsTotal', { total })}</p>
       )}
       {props.evidence && (
         <dl className="flex flex-wrap gap-x-2 text-meta">
@@ -410,7 +415,9 @@ function CompetencyCell({ row }: { row: Row }) {
         />
       </div>
     );
-  if (row.removed) return <span className="text-text-2">{t('removed', { name: row.name || t('newCompetency') })}</span>;
+  // An unticked suggestion is listed in full, to be added (AIV-P1-289); any other removed row is named as removed.
+  if (row.removed && !isSuggestion(row))
+    return <span className="text-text-2">{t('removed', { name: row.name || t('newCompetency') })}</span>;
   const excerpts = row.excerpts.map((excerpt) => (
     <p key={`${excerpt.start}-${excerpt.end}`} className="text-meta text-text-2">
       {t('citedFrom')}{' '}
@@ -542,14 +549,16 @@ function ActionsCell({ row }: { row: Row }) {
           {row.editing ? t('done') : t('editAction')}
         </Button>
       )}
-      {/* One button for Remove and Restore, in the same place, so focus stays on it. */}
+      {/* One button for Remove and Restore (Add for a suggestion), in the same place, so focus stays on it. */}
       <Button
         size="compact"
         variant="ghost"
-        aria-label={row.removed ? t('restore', { name }) : t('remove', { name })}
+        aria-label={
+          !row.removed ? t('remove', { name }) : isSuggestion(row) ? t('addFromPack', { name }) : t('restore', { name })
+        }
         onClick={() => (row.removed ? row.on.onRestore(row.id) : row.on.onRemove(row.id))}
       >
-        {row.removed ? t('restoreAction') : t('removeAction')}
+        {!row.removed ? t('removeAction') : isSuggestion(row) ? t('addAction') : t('restoreAction')}
       </Button>
     </div>
   );

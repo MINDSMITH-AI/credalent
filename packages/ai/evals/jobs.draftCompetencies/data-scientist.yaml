@@ -19,13 +19,13 @@ expected:
       - Credit risk regulation
       - Explaining results to decision makers
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: c7cfa801f4db
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 85097cf9e3f1
   output:
     competencies:
-      - name: Credit risk model building and evaluation
-        evidenceExpected: Built, tested, and evaluated credit risk models used for decision-making or policy assessment.
-        weight: 40
+      - name: Credit risk model development and evaluation
+        evidenceExpected: Built and evaluated credit risk models used for decision making in financial contexts.
+        weight: 50
         level: 4
         type: mandatory
         citations:
@@ -35,8 +35,8 @@ recorded:
             end: 47
         claim: false
       - name: Data pipeline ownership and management
-        evidenceExpected: Designed, implemented, and maintained data pipelines that supply data to models or systems.
-        weight: 35
+        evidenceExpected: Designed, built, and maintained data pipelines that feed credit risk models ensuring data quality and availability.
+        weight: 30
         level: 4
         type: mandatory
         citations:
@@ -46,8 +46,8 @@ recorded:
             end: 90
         claim: false
       - name: Experimental design for policy testing
-        evidenceExpected: Designed and conducted experiments to test the impact of policy changes using data-driven methods.
-        weight: 25
+        evidenceExpected: Designed and executed experiments to test the impact of policy changes on credit risk outcomes.
+        weight: 20
         level: 3
         type: mandatory
         citations:
@@ -58,25 +58,26 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Statistical programming in Python or R
-        evidenceExpected: Developed data science projects using Python or R for statistical analysis and modeling.
-        weight: 20
+        evidenceExpected: Developed scripts and models using Python or R to analyze data and build predictive models, supporting credit risk analysis.
+        weight: 40
         level: 3
         type: desirable
-        why: The job involves building and evaluating models and designing experiments, which typically require statistical programming, but the description does not specify any language.
+        why: The job involves building and evaluating credit risk models and designing experiments, which typically require statistical programming skills, but the description does not explicitly mention any programming language.
         citations:
           - sourceId: S1
             quote: You will build and evaluate credit risk models.
             start: 0
             end: 47
         claim: false
-      - name: Knowledge of financial services industry
-        evidenceExpected: Applied data science techniques specifically in financial services or credit risk contexts.
-        weight: 15
+      - name: Financial industry knowledge
+        evidenceExpected: Applied knowledge of financial products, credit risk concepts, and regulatory environment in building risk models and interpreting results.
+        weight: 30
         level: 3
         type: desirable
-        why: The role focuses on credit risk and policy changes, implying work in financial services, but the description does not explicitly mention industry knowledge.
+        why: The role focuses on credit risk models and policy testing, implying a need for understanding financial industry context, which the description does not explicitly state.
         citations:
           - sourceId: S1
             quote: You will build and evaluate credit risk models.
@@ -84,11 +85,11 @@ recorded:
             end: 47
         claim: false
   matches:
-    Modelling and evaluation: Credit risk model building and evaluation
+    Modelling and evaluation: Credit risk model development and evaluation
     Data quality and pipelines: Data pipeline ownership and management
     Experimentation: Experimental design for policy testing
   suggestions:
     judge: evals.suggestion@3
     verdicts:
       Statistical programming in Python or R: null
-      Knowledge of financial services industry: null
+      Financial industry knowledge: null

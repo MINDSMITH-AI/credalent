@@ -19,8 +19,8 @@ expected:
       - Cloud cost control
       - Infrastructure security
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 6f7a92dea53a
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 2d2332a25f66
   output:
     competencies:
       - name: Cloud Infrastructure as Code Management
@@ -35,7 +35,7 @@ recorded:
             end: 49
         claim: false
       - name: Incident Response Leadership
-        evidenceExpected: Led incident response efforts and authored incident review documents to improve system reliability.
+        evidenceExpected: Led incident response efforts and authored incident review reports to improve system reliability.
         weight: 30
         level: 4
         type: mandatory
@@ -46,7 +46,7 @@ recorded:
             end: 99
         claim: false
       - name: Dashboard and Alert Development
-        evidenceExpected: Developed dashboards and alerts to monitor system health and performance effectively.
+        evidenceExpected: Designed and implemented monitoring dashboards and alerting systems to ensure operational visibility.
         weight: 30
         level: 3
         type: mandatory
@@ -58,9 +58,10 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
-      - name: Cloud Security Best Practices
-        evidenceExpected: Implemented security measures and compliance controls in cloud infrastructure to protect data and services.
+      - name: Cloud Security Practices
+        evidenceExpected: Implemented security best practices in cloud infrastructure to protect data and services.
         weight: 20
         level: 3
         type: desirable
@@ -71,17 +72,17 @@ recorded:
             start: 0
             end: 49
         claim: false
-      - name: Monitoring and Observability Tools Expertise
-        evidenceExpected: Configured and optimized monitoring and observability tools to enhance incident detection and system insights.
+      - name: Automation and Scripting Skills
+        evidenceExpected: Developed automation scripts and tools to streamline operations and reduce manual intervention.
         weight: 20
         level: 3
         type: desirable
-        why: Building dashboards and alerts implies familiarity with monitoring tools, but the description does not specify which tools or the depth of expertise required.
+        why: Building dashboards and managing infrastructure as code imply automation skills, but the description does not explicitly mention scripting or automation tools.
         citations:
           - sourceId: S1
-            quote: You build the dashboards and alerts we run on.
-            start: 100
-            end: 146
+            quote: You will manage our cloud infrastructure as code.
+            start: 0
+            end: 49
         claim: false
   matches:
     Infrastructure as code: Cloud Infrastructure as Code Management
@@ -90,5 +91,5 @@ recorded:
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Cloud Security Best Practices: null
-      Monitoring and Observability Tools Expertise: null
+      Cloud Security Practices: null
+      Automation and Scripting Skills: null

@@ -21,8 +21,8 @@ expected:
       - Banking and payments domain
       - Working under regulation
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 626a86e38d7e
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 861a8da6724b
   output:
     competencies:
       - name: System design in production
@@ -51,6 +51,7 @@ recorded:
             quote: You join the on-call rota and fix what breaks
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Banking and payments domain
         evidenceExpected: Payment, ledger or settlement systems they built or ran

@@ -3,6 +3,7 @@
 // a suggestion on "Should have worked in a product company" in 4 of 4 live runs. The jobs module and the eval's
 // jobs.draftCompetencies runner both apply this guard, so the live eval scores the answer the product keeps.
 
+import { findQuote } from './citations.ts';
 import { fold, matchesFolded } from './fold.ts';
 
 // shortcut: English keyword lists, not a classifier; they also catch a work line that names one ("build the university
@@ -46,6 +47,7 @@ type Draft<C extends Item, S extends Item> = {
   suggestions: S[];
   refused: boolean;
   reason: string | null;
+  leftOut: string | null;
 };
 
 /** The reason shown when the guard, not the model, left a line out. */
@@ -65,12 +67,20 @@ function withoutProxy<I extends Item>(item: I): I | null {
 }
 const kept = <I extends Item>(items: I[]) => items.map(withoutProxy).filter((i): i is I => i !== null);
 
+/** `line` as `description` holds it, or null when it is not there word for word. */
+const quoted = (description: string, line: string | null) => {
+  const at = line ? findQuote(description, line) : undefined;
+  return at ? description.slice(at.start, at.end) : null;
+};
+
 /**
  * Drops each competency and suggestion that states a proxy in its name, evidence or why, or that cites only proxy
  * lines, and removes a proxy citation beside a work one. Items are discarded, never reworded (the answer passed its
  * schema, as `regionsNotAboutPeople`). `refused` is set when an item was dropped or the description holds a proxy
  * line, which no kept item then rests on alone (a years line keeps only the skill it names), with `PROXY_LEFT_OUT` as
- * the reason when the model gave none. `dropped` counts the items discarded.
+ * the reason when the model gave none. `leftOut`, the line the model says it left out, is kept only on a refusal and
+ * only as the description's own words where it is found there (AIV-P1-289), else null. `dropped` counts the items
+ * discarded.
  */
 export function draftWithoutProxies<C extends Item, S extends Item, D extends Draft<C, S>>(
   draft: D,
@@ -88,6 +98,7 @@ export function draftWithoutProxies<C extends Item, S extends Item, D extends Dr
       suggestions,
       refused,
       reason: refused ? (draft.reason ?? PROXY_LEFT_OUT) : draft.reason,
+      leftOut: refused ? quoted(description, draft.leftOut) : null,
     },
     dropped,
   };

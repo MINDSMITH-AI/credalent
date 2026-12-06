@@ -65,7 +65,8 @@ for (const theme of themes) {
       [
         'LLM systems in production',
         'A shipped assistant or RAG system with real users, and their part in it',
-        '25%',
+        // AIV-P1-289: the drafted ones alone total 100 (25, 20, 15 and 15 of 75), in steps of 5.
+        '35%',
         '4 of 5',
         'Mandatory',
         'ship and run LLM assistants and retrieval systems that real merchants use every day',
@@ -73,7 +74,7 @@ for (const theme of themes) {
       [
         'Retrieval and evaluation',
         'Eval sets and retrieval metrics, and how they changed decisions',
-        '20%',
+        '25%',
         '4 of 5',
         'Mandatory',
         'build the eval sets and retrieval metrics that decide what we ship',
@@ -81,7 +82,7 @@ for (const theme of themes) {
       [
         'Python service engineering',
         'Production Python they wrote: services, tests, deployment',
-        '15%',
+        '20%',
         '3 of 5',
         'Mandatory',
         'write production Python services, with tests, and deploy them yourself',
@@ -89,7 +90,7 @@ for (const theme of themes) {
       [
         'Cost and reliability',
         'Numbers on latency, cost per request and incidents handled',
-        '15%',
+        '20%',
         '2 of 5',
         'Desirable',
         'You keep latency, cost per request and incidents in check',

@@ -18,12 +18,12 @@ expected:
       - Logistics operations
       - Customer communication
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 71f67d061f08
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: d2753e00ee48
   output:
     competencies:
       - name: Customer Problem Identification
-        evidenceExpected: Built and delivered solutions by working directly on site with logistics customers to identify key problems worth solving.
+        evidenceExpected: Built and delivered solutions after identifying key problems in logistics customer environments.
         weight: 40
         level: 4
         type: mandatory
@@ -33,9 +33,9 @@ recorded:
             start: 0
             end: 81
         claim: false
-      - name: System and API Integration
-        evidenceExpected: Shipped integrations into customer systems and APIs, demonstrating ability to connect and extend existing infrastructures.
-        weight: 35
+      - name: System Integration Development
+        evidenceExpected: Shipped integrations into customer systems and APIs to enable seamless data and process flow.
+        weight: 30
         level: 4
         type: mandatory
         citations:
@@ -45,8 +45,8 @@ recorded:
             end: 132
         claim: false
       - name: AI Agent Deployment and Tuning
-        evidenceExpected: Deployed and tuned AI agents customized for each customer, showing expertise in AI system configuration and optimization.
-        weight: 25
+        evidenceExpected: Deployed and fine-tuned AI agents tailored to specific customer needs and environments.
+        weight: 30
         level: 4
         type: mandatory
         citations:
@@ -57,25 +57,26 @@ recorded:
         claim: false
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Knowledge of Logistics Industry
-        evidenceExpected: Experience or understanding of logistics industry challenges and workflows to better tailor engineering solutions.
+        evidenceExpected: Demonstrated understanding of logistics operations and challenges to better tailor engineering solutions.
         weight: 20
         level: 3
         type: desirable
-        why: The description states working on site with logistics customers but does not mention knowledge of the logistics industry explicitly, which is implied as important.
+        why: The description states working on site with logistics customers but does not mention specific logistics industry knowledge.
         citations:
           - sourceId: S1
             quote: You will work on site with logistics customers to find the problem worth solving.
             start: 0
             end: 81
         claim: false
-      - name: Programming Language Proficiency
-        evidenceExpected: Demonstrated ability to write code in relevant programming languages used for system integration and AI deployment.
+      - name: API Design and Documentation
+        evidenceExpected: Created and maintained API designs and documentation to support integrations and customer use.
         weight: 15
         level: 3
         type: desirable
-        why: The description mentions shipping integrations and deploying AI agents but does not specify programming languages, implying the need for relevant coding skills.
+        why: The description mentions shipping integrations into systems and APIs but does not specify API design or documentation skills.
         citations:
           - sourceId: S1
             quote: You ship integrations into their systems and APIs.
@@ -84,10 +85,10 @@ recorded:
         claim: false
   matches:
     Customer problem discovery: Customer Problem Identification
-    Integration engineering: System and API Integration
+    Integration engineering: System Integration Development
     Working with AI systems: AI Agent Deployment and Tuning
   suggestions:
     judge: evals.suggestion@3
     verdicts:
       Knowledge of Logistics Industry: null
-      Programming Language Proficiency: null
+      API Design and Documentation: null

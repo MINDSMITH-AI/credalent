@@ -24,7 +24,7 @@ const suggestions = (page: Page) => page.getByRole('table', { name: 'Suggested c
 const rowOf = (page: Page, name: string) => suggestions(page).getByRole('row').filter({ hasText: name });
 
 for (const theme of themes) {
-  test(`Scenario: A suggestion explains itself, then remove and restore from the keyboard (${theme})`, async ({
+  test(`Scenario: A suggestion explains itself, starts unticked, then add and remove from the keyboard (${theme})`, async ({
     page,
     context,
     baseURL,
@@ -48,36 +48,64 @@ for (const theme of themes) {
     await expect(cells.nth(0)).toContainText(
       'Evidence expected: Work on Arabic or bilingual text: models, evals, tokenisation',
     );
-    await expect(cells.nth(1)).toHaveText('10%');
-    await expect(cells.nth(2)).toHaveText('2 of 5');
-    await expect(cells.nth(3)).toHaveText('Desirable');
+    // AIV-P1-289: a suggestion starts unticked, listed in full with its source and out of the scoring guide.
+    await expect(cells.nth(1)).toHaveText('');
+    await expect(arabic.getByRole('button', { name: 'Add Arabic and bilingual NLP' })).toBeVisible();
     // Every AI statement cites the description: the line that implies the suggestion, in the shared highlight.
     await expect(arabic.locator('mark')).toHaveText(
       'cited from your description The assistant answers merchants in Arabic and English',
     );
-    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('15%');
     await expect(page.getByText('Weights total 100%')).toBeVisible();
     await expectAccessible(page);
 
-    // Scenario: Remove and restore. One button toggles, so focus stays where the recruiter is.
-    await page.getByRole('button', { name: 'Remove Product judgement' }).focus();
+    // AIV-P1-289 Scenario: Weights total 100. Ticking rebalances at once; one button toggles, so focus stays.
+    const drafted = page.getByRole('table', { name: 'Drafted competencies' });
+    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('');
+    await expect(drafted.getByRole('row').filter({ hasText: 'LLM systems in production' })).toContainText('35%');
+    await page.getByRole('button', { name: 'Add Product judgement' }).focus();
     await page.keyboard.press('Enter');
-    await expect(rowOf(page, 'Product judgement')).toContainText('Product judgement removed from this scoring guide.');
-    // Read out by the step's polite region, which is on the page before the removal.
-    await expect(page.locator('output.sr-only')).toHaveText('Product judgement removed from this scoring guide.');
-    const restore = page.getByRole('button', { name: 'Restore Product judgement' });
-    await expect(restore).toBeFocused();
-    // AIV-P1-165: the total is stated, as it is.
-    await expect(page.getByText('Weights total 85%. They rebalance to 100% when you save.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Missing from your description · 1 suggestion' })).toBeVisible();
+    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('13%');
+    await expect(drafted.getByRole('row').filter({ hasText: 'LLM systems in production' })).toContainText('31%');
+    await expect(page.getByText('Weights total 100%')).toBeVisible();
+    await expect(page.getByText(/rebalance to 100% when you save/)).toHaveCount(0);
+    const remove = page.getByRole('button', { name: 'Remove Product judgement' });
+    await expect(remove).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
     await expectAccessible(page);
 
     await page.keyboard.press('Enter');
-    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('15%');
-    await expect(page.getByRole('button', { name: 'Remove Product judgement' })).toBeFocused();
+    // Read out by the step's polite region, which is on the page before the removal.
+    await expect(page.locator('output.sr-only')).toHaveText('Product judgement removed from this scoring guide.');
+    await expect(page.getByRole('button', { name: 'Add Product judgement' })).toBeFocused();
+    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('');
     await expect(page.getByText('Weights total 100%')).toBeVisible();
   });
 }
+
+// AIV-P1-289 Scenario: The left-out line is quoted, and only the description's competencies start ticked.
+test('Scenario: The left-out line is quoted', async ({ page }) => {
+  await draft(
+    page,
+    'You will automate end-to-end tests for our payments app and keep the suite fast and reliable in CI. You will ' +
+      'write API tests for each new service. Candidates must be under 35.',
+  );
+  await expect(
+    page.getByText(
+      "Left out: 'Candidates must be under 35.' It asks for something other than a skill. Candidates are judged on " +
+        'evidence of their work.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'From your job description · 2 competencies' })).toBeVisible();
+  for (const name of ['End-to-end test automation', 'API test automation'])
+    await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
+  for (const name of ['Payments domain testing', 'CI pipelines']) {
+    await expect(rowOf(page, name)).toContainText('Suggested by Credalent');
+    await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
+  }
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
+  await expectAccessible(page);
+});
 
 test('Scenario: No suggestions', async ({ page }) => {
   await draft(page, 'You will build the eval dashboards our team reads every morning.');

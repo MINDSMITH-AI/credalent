@@ -32,12 +32,12 @@ expected:
     suggestions[*].name:
       - Retail data knowledge
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 6ec1e6f08a94
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: e3b95f2ab6dd
   output:
     competencies:
       - name: Batch data pipeline development in Python and SQL
-        evidenceExpected: Built and maintained batch pipelines that load sales data into a data warehouse every night using Python and SQL.
+        evidenceExpected: Built and operated batch pipelines that load sales data into a data warehouse every night using Python and SQL.
         weight: 25
         level: 4
         type: mandatory
@@ -47,8 +47,8 @@ recorded:
             start: 95
             end: 195
         claim: false
-      - name: Data warehouse table modeling
-        evidenceExpected: Designed and modeled warehouse tables that are queried by analysts and dashboards to support reporting needs.
+      - name: Data warehouse modeling
+        evidenceExpected: Designed and maintained warehouse tables that support analyst queries and dashboards.
         weight: 15
         level: 4
         type: mandatory
@@ -59,8 +59,8 @@ recorded:
             end: 260
         claim: false
       - name: Data quality checks implementation
-        evidenceExpected: Implemented data quality checks to detect broken data loads before reports are distributed.
-        weight: 15
+        evidenceExpected: Implemented data quality checks to detect broken data loads before reports are generated.
+        weight: 10
         level: 4
         type: mandatory
         citations:
@@ -70,7 +70,7 @@ recorded:
             end: 339
         claim: false
       - name: Streaming pipeline development
-        evidenceExpected: Migrated slow batch pipelines to streaming pipelines to enable near real-time stock level updates within minutes.
+        evidenceExpected: Migrated slow batch pipelines to streaming pipelines to update stock levels within minutes.
         weight: 15
         level: 3
         type: mandatory
@@ -80,8 +80,8 @@ recorded:
             start: 342
             end: 420
         claim: false
-      - name: Collaboration with analysts to translate questions into usable tables
-        evidenceExpected: Worked closely with analysts to translate their questions into tables that can be used for analysis and dashboards.
+      - name: Collaboration with analysts
+        evidenceExpected: Worked with analysts to translate their questions into usable tables for analysis.
         weight: 10
         level: 3
         type: mandatory
@@ -92,7 +92,7 @@ recorded:
             end: 491
         claim: false
       - name: Proficiency in SQL
-        evidenceExpected: Demonstrated strong SQL skills by writing complex queries and managing data transformations in the warehouse.
+        evidenceExpected: Demonstrated strong SQL skills through building and querying data pipelines and warehouses.
         weight: 10
         level: 4
         type: mandatory
@@ -103,7 +103,7 @@ recorded:
             end: 530
         claim: false
       - name: Proficiency in Python
-        evidenceExpected: Used Python extensively to build and maintain data pipelines and automate data workflows.
+        evidenceExpected: Demonstrated strong Python skills through building and running data pipelines.
         weight: 10
         level: 4
         type: mandatory
@@ -113,9 +113,9 @@ recorded:
             start: 508
             end: 530
         claim: false
-      - name: Experience with Airflow or similar schedulers
-        evidenceExpected: Configured and managed workflows using Airflow or similar scheduling tools to automate pipeline execution.
-        weight: 10
+      - name: Experience with workflow schedulers like Airflow
+        evidenceExpected: Used Airflow or similar schedulers to orchestrate data pipeline workflows.
+        weight: 5
         level: 3
         type: mandatory
         citations:
@@ -124,9 +124,9 @@ recorded:
             start: 533
             end: 580
         claim: false
-      - name: Documentation of data tables
-        evidenceExpected: Produced clear written documentation describing the data tables owned, including their structure and usage.
-        weight: 10
+      - name: Clear written documentation
+        evidenceExpected: Produced clear written documentation for owned tables and data assets.
+        weight: 5
         level: 3
         type: mandatory
         citations:
@@ -135,27 +135,16 @@ recorded:
             start: 583
             end: 633
         claim: false
-    refused: false
-    reason: null
+    refused: true
+    reason: 'A line asking for years of experience, a degree, a school or a kind of employer was left out: candidates are judged on work they can show.'
+    leftOut: null
     suggestions:
-      - name: Knowledge of data visualization tools
-        evidenceExpected: Experience building or supporting dashboards or reports to visualize data insights, though not explicitly stated.
-        weight: 10
+      - name: Data visualization and dashboard tools
+        evidenceExpected: Created visual dashboards or reports to present data insights to stakeholders.
+        weight: 5
         level: 3
         type: desirable
-        why: The description mentions dashboards and reports but does not specify visualization tools or skills, implying a need for data visualization knowledge.
-        citations:
-          - sourceId: S1
-            quote: Our analytics platform gives store managers daily sales and stock reports.
-            start: 0
-            end: 74
-        claim: false
-      - name: Experience with data warehouse technologies
-        evidenceExpected: Hands-on experience with data warehouse platforms or technologies to manage large-scale data storage and querying, though not explicitly stated.
-        weight: 10
-        level: 3
-        type: desirable
-        why: The description involves modeling warehouse tables and loading data into a warehouse but does not specify the warehouse technology used, implying a need for data warehouse technology knowledge.
+        why: The description mentions dashboards and analysts querying tables but does not mention visualization tools or dashboard creation skills, which are often needed to complement data engineering work for analytics platforms.
         citations:
           - sourceId: S1
             quote: Model the warehouse tables that analysts and dashboards query.
@@ -164,14 +153,13 @@ recorded:
         claim: false
   matches:
     Batch data pipelines: Batch data pipeline development in Python and SQL
-    Data modelling: Data warehouse table modeling
+    Data modelling: Data warehouse modeling
     Data quality: Data quality checks implementation
     Streaming pipelines: Streaming pipeline development
-    Working with analysts: Collaboration with analysts to translate questions into usable tables
-    Pipeline orchestration: Experience with Airflow or similar schedulers
-    Data documentation: Documentation of data tables
+    Working with analysts: Collaboration with analysts
+    Pipeline orchestration: Experience with workflow schedulers like Airflow
+    Data documentation: Clear written documentation
   suggestions:
     judge: evals.suggestion@3
     verdicts:
-      Knowledge of data visualization tools: null
-      Experience with data warehouse technologies: null
+      Data visualization and dashboard tools: null

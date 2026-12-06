@@ -16,6 +16,7 @@ const draft = (
   suggestions,
   refused: false,
   reason: null as string | null,
+  leftOut: null as string | null,
 });
 const java = item(
   'Java services',
@@ -165,5 +166,26 @@ describe('Scenario: The guard drops only what it must', () => {
     expect(dropped).toBe(0);
     expect(kept.refused).toBe(false);
     expect(kept.reason).toBeNull();
+  });
+});
+
+const refused = (leftOut: string | null) => ({ ...draft([java]), refused: true, reason: 'An age line.', leftOut });
+describe('AIV-P1-289: the left-out line is quoted only as the description holds it', () => {
+  const description = 'You will build Java services for card payments.\nCandidates must be under 35.';
+  // SAFETY: mutation check: quoted() returned the model's line as given -> this test failed (an invented line kept)
+  it('keeps a line found word for word, as the description writes it, and drops one it does not hold', () => {
+    expect(draftWithoutProxies(refused('Candidates must be under 35.'), description).draft.leftOut).toBe(
+      'Candidates must be under 35.',
+    );
+    expect(draftWithoutProxies(refused('Candidates   must be under 35.'), description).draft.leftOut).toBe(
+      'Candidates must be under 35.',
+    );
+    expect(draftWithoutProxies(refused('Candidates must be young.'), description).draft.leftOut).toBeNull();
+    expect(draftWithoutProxies(refused(null), description).draft.leftOut).toBeNull();
+  });
+
+  it('has no left-out line when nothing was refused', () => {
+    const notRefused = { ...draft([java]), leftOut: 'Candidates must be under 35.' };
+    expect(draftWithoutProxies(notRefused, description).draft.leftOut).toBeNull();
   });
 });

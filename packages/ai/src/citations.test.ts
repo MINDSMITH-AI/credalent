@@ -567,6 +567,7 @@ const draft = (competencies: unknown[], suggestions: unknown[] = []) => ({
   competencies: competencies.map((c) => ({ ...(c as object), citations: [{ sourceId: 'S1', quote: 'search' }] })),
   refused: false,
   reason: null,
+  leftOut: null,
   suggestions: suggestions.map((c) => ({ ...(c as object), citations: [{ sourceId: 'S1', quote: 'search' }] })),
 });
 const rulesOf = (value: unknown) => {

@@ -21,8 +21,8 @@ expected:
       - Arabic and right-to-left design
       - Accessibility
 recorded:
-  promptVersion: jobs.draftCompetencies@10
-  promptHash: 5d296b486f3e
+  promptVersion: jobs.draftCompetencies@12
+  promptHash: 471ed1a81ad6
   output:
     competencies:
       - name: Interaction design craft
@@ -43,6 +43,7 @@ recorded:
             quote: You turn research into design decisions
     refused: false
     reason: null
+    leftOut: null
     suggestions:
       - name: Arabic and right-to-left design
         evidenceExpected: Shipped Arabic or right-to-left interfaces, and the layout decisions behind them

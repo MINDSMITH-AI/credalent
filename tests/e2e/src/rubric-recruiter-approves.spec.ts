@@ -65,7 +65,8 @@ for (const theme of themes) {
     const levels = page
       .getByRole('table', { name: 'Agreed competencies' })
       .getByRole('cell', { name: /^Level \d of 5/ });
-    await expect(levels).toHaveCount(6);
+    // AIV-P1-289: the four drafted competencies; the two suggestions were left unticked.
+    await expect(levels).toHaveCount(4);
     for (const level of await levels.all()) await expect(level).toHaveText(/^Level \d of 5\S.+\.$/);
     // AIV-P1-165 "Scoring definitions are behind a toggle": collapsed, and Enter on the toggle expands them.
     const claim = page.getByText('Stated, with nothing to inspect. Counts as zero.');

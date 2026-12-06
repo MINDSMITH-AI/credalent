@@ -26,6 +26,8 @@ export type CompetencyDraft = {
   suggestions: SuggestedCompetency[];
   /** The description asked for something that is not a skill (a nationality, an age), and it was left out. */
   leftOutNonSkill: boolean;
+  /** That line, as the description writes it (AIV-P1-289); null when the model did not give it word for word. */
+  leftOut: string | null;
 };
 
 type Answered = Pick<Competency, 'name' | 'evidenceExpected' | 'type'> & {
@@ -46,8 +48,8 @@ const fields = (c: Answered) => ({
  * Drafts from the job type, title and description only: no candidate data and nothing else from the workspace reaches
  * the prompt. The job type must be one `catalogue` (the published version) offers, else `JobError('job_type')` before any
  * model call. Throws `@credalent/ai`'s errors: `BudgetExceeded`, `AiUnavailable`, or, when the answer fails its schema or
- * cites nothing twice, `SchemaMismatch`, `UncitedOutput` or `InvalidCitation`. The returned weights total 100, in
- * steps of 5.
+ * cites nothing twice, `SchemaMismatch`, `UncitedOutput` or `InvalidCitation`. The drafted competencies' weights total
+ * 100, in steps of 5; the suggestions start out of the rubric (AIV-P1-289), weighed on the same scale.
  */
 export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
   return {
@@ -68,7 +70,7 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       // The prompt forbids a proxy (a kind of employer, a school, years on their own); code enforces it too
       // (AIV-P1-152), before the weights are scaled, so the kept ones still total 100.
       const { draft, dropped } = draftWithoutProxies(answer, input.description);
-      const { competencies, suggestions, refused } = draft;
+      const { competencies, suggestions, refused, leftOut } = draft;
       // The count, the task and its prompt only: never a name or a quote (AGENTS.md 1.2).
       if (dropped)
         log.warn(
@@ -80,23 +82,25 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
           'ai proxy dropped',
         );
       // The model weighs each competency on its own (jobs.draftCompetencies@3). Drafted and suggested ones are scaled
-      // together to total 100 by the save's rule, so the draft shows the weights the recruiter would save.
-      // A draft with no stated competency and only suggestions is scaled the same way: the suggestions total 100.
-      // Then to steps of 5 (AIV-P1-165), so no drafted weight reads more exact than the draft is.
-      const weighed = roundWeightsToFives(
-        rebalanceWeights<DraftedCompetency | SuggestedCompetency>([
-          ...competencies.map((c) => ({ ...fields(c), origin: 'from_description' as const })),
-          ...newSuggestions(competencies, suggestions).map((s) => ({
-            ...fields(s),
-            origin: 'suggested_by_aivera' as const,
-            why: s.why,
-          })),
-        ]),
-      );
+      // together to total 100 by the save's rule, so a suggestion keeps its weight beside the drafted ones. A draft with
+      // no stated competency and only suggestions is scaled the same way: the suggestions total 100.
+      const weighed = rebalanceWeights<DraftedCompetency | SuggestedCompetency>([
+        ...competencies.map((c) => ({ ...fields(c), origin: 'from_description' as const })),
+        ...newSuggestions(competencies, suggestions).map((s) => ({
+          ...fields(s),
+          origin: 'suggested_by_aivera' as const,
+          why: s.why,
+        })),
+      ]);
+      // AIV-P1-289: only the drafted ones start in the rubric, so they alone total 100, in steps of 5 (AIV-P1-165)
+      // so no drafted weight reads more exact than the draft is. A suggestion the recruiter ticks rebalances them.
       return {
-        competencies: weighed.filter((c): c is DraftedCompetency => c.origin === 'from_description'),
+        competencies: roundWeightsToFives(
+          rebalanceWeights(weighed.filter((c): c is DraftedCompetency => c.origin === 'from_description')),
+        ),
         suggestions: weighed.filter((c): c is SuggestedCompetency => c.origin === 'suggested_by_aivera'),
         leftOutNonSkill: refused,
+        leftOut,
       };
     },
   };

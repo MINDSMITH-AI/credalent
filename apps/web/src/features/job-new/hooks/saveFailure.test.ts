@@ -36,6 +36,7 @@ const drafted = (names: string[]): DraftResult => ({
     pack: null,
   })),
   leftOutNonSkill: false,
+  leftOutLine: null,
   jobType,
   industry: null,
   regions: [],
