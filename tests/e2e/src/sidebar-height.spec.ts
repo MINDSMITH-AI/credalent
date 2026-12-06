@@ -6,7 +6,7 @@ import { themes } from './gallery.ts';
 // nav stays in view to the viewport's bottom, and the sidebar's panel runs the length of the page, so the page
 // background never shows under it (a full-page capture included). Alex Recruiter (Demo Hiring Co) opens Settings and
 // Add a job; AP opens Sara Al Qahtani's profile from the Senior AI Engineer ranking (seed.ts, personas.md).
-// mutation check: removed the sidebar's full-height panel in AppShell -> these tests failed (panel ended at 900 px)
+// mutation check: removed the sidebar's full-height panel in AppShell -> all six failed (no panel to the page bottom)
 
 const AP = 'ap@example.com';
 

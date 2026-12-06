@@ -22,7 +22,9 @@ function Tab({ rounds, canEdit = true }: { rounds: PlanRound[]; canEdit?: boolea
   const disclosure = useRoundsDisclosure(rounds.length);
   return (
     <RoundPlanSummary rounds={rounds} canEdit={canEdit} {...disclosure}>
-      <h2 tabIndex={-1}>Interview rounds editor</h2>
+      <h2 id="round-plan-title" tabIndex={-1}>
+        Interview rounds editor
+      </h2>
     </RoundPlanSummary>
   );
 }

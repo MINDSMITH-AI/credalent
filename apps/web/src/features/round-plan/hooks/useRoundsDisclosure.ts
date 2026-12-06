@@ -11,7 +11,7 @@ export function useRoundsDisclosure(roundCount: number) {
   const asked = useRef(false);
   const regionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (expanded && asked.current) regionRef.current?.querySelector<HTMLElement>('h2[tabindex="-1"]')?.focus();
+    if (expanded && asked.current) regionRef.current?.querySelector<HTMLElement>('#round-plan-title')?.focus();
   }, [expanded]);
   return {
     expanded,
