@@ -123,8 +123,8 @@ export type DemoWorkspace = { workspaceId: string; name: string };
 
 /**
  * The oldest of the member's own active workspaces flagged synthetic (the seeded demo, never a sign-up), when the open
- * one is not; null otherwise (a suspended or waiting demo would land on its banner, not a filled job). `mine` is the session user's active memberships, oldest first (`listMyWorkspaces`): never a
- * workspace they cannot reach.
+ * one is not; null otherwise (a suspended or waiting demo would land on its banner, not a filled job). `mine` is the
+ * session user's active memberships, oldest first (`listMyWorkspaces`): never a workspace they cannot reach.
  */
 export function demoWorkspace(
   openSynthetic: boolean,

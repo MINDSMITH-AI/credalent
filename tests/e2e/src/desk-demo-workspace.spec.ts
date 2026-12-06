@@ -76,6 +76,26 @@ test.beforeAll(async () => {
   }
 });
 
+/** The `workspace.switched` rows in Meridian Talent since `since`, and Salma's raw active-workspace pointer. */
+const afterSwitch = async (since: Date) => {
+  const client = db();
+  try {
+    const switched = await withWorkspace(client, meridian, (tx) =>
+      tx.execute<{ actor: string; via: string }>(
+        sql`select actor_id as actor, after->>'via' as via from audit.entry
+          where action = 'workspace.switched' and workspace_id = ${meridian} and occurred_at >= ${since.toISOString()}`,
+      ),
+    );
+    // Raw, not activeWorkspace(): that read would move a pointer left on a workspace she was removed from.
+    const [pointer] = await client.execute<{ id: string }>(
+      sql`select workspace_id as id from workspaces.active_workspace where user_id = ${salmaId}`,
+    );
+    return { switched: switched.map((e) => ({ ...e })), pointer: pointer?.id };
+  } finally {
+    await client.$client.end();
+  }
+};
+
 test.beforeEach(async () => {
   await setMembership('active');
   const client = db();
@@ -109,18 +129,7 @@ test('Scenario: Choosing the line switches to the demo workspace through the exi
   await workspaceShown(page, 'Meridian Talent');
   await expect(page.getByRole('heading', { level: 3, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(page).toHaveURL(/\/app$/);
-  const client = db();
-  try {
-    const entries = await withWorkspace(client, meridian, (tx) =>
-      tx.execute<{ actor: string; via: string }>(
-        sql`select actor_id as actor, after->>'via' as via from audit.entry
-          where action = 'workspace.switched' and workspace_id = ${meridian} and occurred_at >= ${before.toISOString()}`,
-      ),
-    );
-    expect(entries.map((e) => ({ ...e }))).toEqual([{ actor: salmaId, via: 'app' }]);
-  } finally {
-    await client.$client.end();
-  }
+  expect(await afterSwitch(before)).toEqual({ switched: [{ actor: salmaId, via: 'app' }], pointer: meridian });
   // Nothing about either workspace in browser storage.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);
@@ -131,13 +140,16 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   const line = page.getByRole('button', { name: LINE });
   await expect(line).toBeVisible();
   await setMembership('removed');
+  const before = new Date();
   const refused = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
   await line.click();
-  // The action answers 403 with the forbidden page in its payload, and keeps her workspace.
-  // shortcut: the browser does not show that page after a client-invoked action (the top bar's switcher behaves the
-  // same); the follow-up on #1030 renders it, then assert `page.getByText(FORBIDDEN)` here.
+  // Only forbidden() answers 403: the module refused, the pointer stayed on Pilot Hiring Co and nothing was audited.
   expect((await refused).status()).toBe(403);
-  expect(await (await refused).text()).toContain(FORBIDDEN);
+  expect(await afterSwitch(before)).toEqual({ switched: [], pointer: pilot });
+  // shortcut: the browser shows the desk again, not the 403 page, after a client-invoked action (the top bar's
+  // switcher too); AIV-P1-298 (#1048) renders it, then assert `page.getByText(FORBIDDEN)` here instead.
+  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByText(FORBIDDEN)).toHaveCount(0);
   await page.goto('/app');
   // Still in Pilot Hiring Co, now her only workspace, so the top bar names it without a switcher.
   await expect(page.getByRole('banner').getByText('Pilot Hiring Co', { exact: true })).toBeVisible();
