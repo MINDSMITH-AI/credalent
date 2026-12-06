@@ -520,6 +520,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     ).rejects.toMatchObject({ code: 'summary_decided' });
   });
 
+  // SAFETY: mutation check: auditWith recorded the system for every entry -> this test failed (actor was the system, not Lina)
   // AIV-P2-134, the meeting summary's writer of a score change: the summary only fills the draft, and the score changes
   // when the interviewer submits the scorecard, so the entry names her and carries the quoted excerpt as its reason.
   it("submitting the filled scorecard writes one score.changed entry with Lina's id and a note", async () => {
@@ -537,7 +538,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     // Exactly one, so the checks below read a real entry.
     expect(added).toHaveLength(1);
     expect(added[0]?.actor).toEqual({ type: 'user', id: LINA });
-    expect(added[0]?.note?.trim()).toBeTruthy();
+    expect(added[0]?.note).toContain(QUOTE);
   });
 
   it('a competency the summary does not cover is refused, and nothing is written', async () => {

@@ -226,7 +226,7 @@ describe('auditCsv', () => {
   ])(
     'Scenario: A score change from %s says whether a system or a person made it',
     (_what, actor, extra, kind, by, words) => {
-      // The real note of the rescore-capped job (reassess.ts): it ends in a full stop.
+      // The real note of the rescore-capped job (`createCappedRescoreJob`, modules/assessment/src/composition.ts): it ends in a full stop.
       const note = 'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for.';
       expect(
         rows([
@@ -261,6 +261,33 @@ describe('auditCsv', () => {
       }),
     ]);
     expect(row?.[7]).toBe(`${words}. Evidence score 41 to 55`);
+  });
+
+  // SAFETY: mutation check: dropped the `cause === 'evidence'` condition -> these three cases failed (the rescore, the
+  // contradiction check and the row with no cause were all read as "Scoring guide approved")
+  it.each([
+    [
+      'an owner-run rescore keeps its own note',
+      { cause: 'rubric', causeId: JOB },
+      'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for. Evidence score 41 to 55',
+    ],
+    [
+      'a contradiction check keeps its words',
+      { cause: 'contradiction', causeId: 'c1' },
+      'Contradiction check. Evidence score 41 to 55',
+    ],
+    ['a row with no cause stays the score alone', {}, 'Evidence score 41 to 55'],
+  ])('Scenario: With a new rubric version, %s', (_what, cause, words) => {
+    const [row] = rows([
+      entry({
+        action: 'score.changed',
+        actor: { type: 'system' },
+        note: 'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for.',
+        before: { resultId: 'r1', rubricVersionId: 'v1', backedScore: 41 },
+        after: { resultId: 'r2', rubricVersionId: 'v2', backedScore: 55, ...cause },
+      }),
+    ]);
+    expect(row?.[7]).toBe(words);
   });
 
   it('keeps the row of a candidate not on record and of a value the app has no word for', () => {

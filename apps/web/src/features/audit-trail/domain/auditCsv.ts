@@ -55,11 +55,15 @@ function change(t: T, jobId: string, { action, actor, note, before, after }: Job
         return t('auditTrail.change.rated', { score, rating: word(t, 'scorecard.ratings', rating) });
       const cause = causeOf(after?.['cause']);
       if (actor.type !== 'system') return score;
-      // A new rubric version in the stored before and after is a scoring guide approval, however the worker was reached:
-      // with evidence mapping on, an approval arrives as EvidenceMapped and is stored with cause `evidence`.
+      // With evidence mapping on, a scoring guide approval arrives as EvidenceMapped and is stored with cause `evidence`:
+      // for that cause alone, a new rubric version in the stored before and after says it was an approval. Any other
+      // cause keeps its own words, and a row with no cause stays the score alone, so a missing cause shows.
       // shortcut: a first assessment has no before, so one stored after an approval reads by its stored cause; add the
       // approval's id to the cause when the pilot shows the difference matters.
-      const approved = !!before?.['rubricVersionId'] && before['rubricVersionId'] !== after?.['rubricVersionId'];
+      const approved =
+        cause === 'evidence' &&
+        !!before?.['rubricVersionId'] &&
+        before['rubricVersionId'] !== after?.['rubricVersionId'];
       // An owner-run rescore names the job as its cause and says in its note what it did; the note ends in a full stop.
       const rescore = cause === 'rubric' && after?.['causeId'] === jobId && note;
       const said = approved
