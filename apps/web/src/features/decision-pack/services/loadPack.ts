@@ -306,12 +306,14 @@ async function openPack<T>(
         at: h.recordedAt,
       })),
       // From the pack members' held interviews: another candidate's round, or one planned and not held, is not theirs.
-      // Once decided, only the interviews planned by then, so a recorded "Advance to Round 2" keeps its name after Round
-      // 2 is held. shortcut: an interview planned before the decision and held after it still counts; store the round
-      // name with the decision if that happens.
+      // Once decided, only the interviews held by then (by their time, or when planned with none), so a recorded
+      // "Advance to Round 2" keeps its name after Round 2 is held. shortcut: an unscheduled interview planned before the
+      // decision and held after it still counts; store the round name with the decision if that happens.
       nextRound: nextRound(
         await getInterviews().getRoundPlan(ctx, jobId),
-        submitted.filter((i) => !pack.decisions[0] || i.createdAt <= pack.decisions[0].decidedAt).map((i) => i.round),
+        submitted
+          .filter((i) => !pack.decisions[0] || (i.scheduledAt ?? i.createdAt) <= pack.decisions[0].decidedAt)
+          .map((i) => i.round),
       ),
     },
     { pack, header, rubric: onPack, applicants },

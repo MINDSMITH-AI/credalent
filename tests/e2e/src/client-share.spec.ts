@@ -395,7 +395,8 @@ test('Scenarios: Desk, and Pack shows the client view: the recruiter sees what t
   await expect(page.getByText(/ will join · suits .*9.* 10:00–12:00 \(Asia\/Dubai\)$/)).toHaveCount(1);
   // Scenario: Recording decisions starts from the owner's choice: Sara's Interview pre-fills Advance, marked.
   const saraDecision = page.getByRole('radiogroup', { name: 'Your decision for Sara Al Qahtani' });
-  await expect(saraDecision.getByRole('radio', { name: 'Advance to Round 2' })).toBeChecked();
+  // AIV-P1-287: no interview is held on this job, so "Advance" names the next stage, not a round.
+  await expect(saraDecision.getByRole('radio', { name: 'Advance to the next stage' })).toBeChecked();
   await expect(page.getByText('Hiring owner chose: Interview').first()).toBeVisible();
 });
 
@@ -508,7 +509,7 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   // Each card's strengths, risks and cited sources come from the worker's summaries, which this app does not run: the
   // cards render them as PackPreview.test.tsx proves; here the decided view keeps the cards and the summaries line.
   await expect(client.getByText("You see summaries and sources, not candidates' raw files.")).toBeVisible();
-  // AIV-P1-287: the shared view names no round it cannot know: "the next stage".
+  // AIV-P1-287: no interview is held on this job, so the shared view reads "the next stage", as the recruiter's page.
   for (const decision of ['Decision: Advance to the next stage', 'Decision: Hold', 'Decision: Do not advance'])
     await expect(client.getByText(decision)).toBeVisible();
   await expect(client.getByRole('button', { name: /^Send my answers/ })).toHaveCount(0);
