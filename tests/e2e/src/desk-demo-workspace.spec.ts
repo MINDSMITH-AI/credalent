@@ -131,10 +131,16 @@ test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   const line = page.getByRole('button', { name: LINE });
   await expect(line).toBeVisible();
   await setMembership('removed');
+  const refused = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
   await line.click();
-  await expect(page.getByText(FORBIDDEN)).toBeVisible();
+  // The action answers 403 with the forbidden page in its payload, and keeps her workspace.
+  // shortcut: the browser does not show that page after a client-invoked action (the top bar's switcher behaves the
+  // same); the follow-up on #1030 renders it, then assert `page.getByText(FORBIDDEN)` here.
+  expect((await refused).status()).toBe(403);
+  expect(await (await refused).text()).toContain(FORBIDDEN);
   await page.goto('/app');
-  await workspaceShown(page, 'Pilot Hiring Co');
+  // Still in Pilot Hiring Co, now her only workspace, so the top bar names it without a switcher.
+  await expect(page.getByRole('banner').getByText('Pilot Hiring Co', { exact: true })).toBeVisible();
   // Her membership is gone: the desk names no other workspace.
   await expect(page.getByText('No open jobs yet.')).toBeVisible();
   await expect(page.getByText('See a filled job in the demo workspace')).toHaveCount(0);

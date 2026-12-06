@@ -84,7 +84,10 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
   });
 });
 
-const showEmpty = (demo: { workspaceId: string; name: string } | null, switchTo = vi.fn(async () => {})) => {
+const showEmpty = (
+  demo: { workspaceId: string; name: string } | null,
+  switchTo = vi.fn(async (_workspaceId: string) => {}),
+) => {
   render(
     <IntlProvider {...intl}>
       <JobCards jobs={[]} demo={demo} switchTo={switchTo} />
@@ -104,7 +107,8 @@ describe('Scenario: An empty workspace points to the demo workspace', () => {
     expect(screen.queryByRole('link')).toBeNull();
     expect(switchTo).not.toHaveBeenCalled();
     fireEvent.click(line);
-    await waitFor(() => expect(switchTo).toHaveBeenCalledExactlyOnceWith('w-meridian'));
+    await waitFor(() => expect(switchTo).toHaveBeenCalledOnce());
+    expect(switchTo.mock.calls[0]?.[0]).toBe('w-meridian');
   });
 
   it('absent with no demo workspace', () => {

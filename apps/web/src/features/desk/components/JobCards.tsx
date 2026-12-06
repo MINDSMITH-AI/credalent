@@ -134,7 +134,7 @@ export function JobCards({
         <>
           <p className="text-text-2">{t('noJobs')}</p>
           {demo && (
-            <form action={() => switchTo(demo.workspaceId)}>
+            <form action={switchTo.bind(null, demo.workspaceId)}>
               <button
                 type="submit"
                 className="inline-flex min-h-10 cursor-pointer items-center text-body font-semibold text-text underline underline-offset-2"
