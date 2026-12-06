@@ -107,5 +107,5 @@ export const nothingBacked = (rows: readonly EvidenceRow[]) =>
 export const readyForNext = (rows: readonly EvidenceRow[]) =>
   rows.length >= TOP && !rows.some((row) => row.nothingBacked);
 
-/** A row with no open request: "Not needed" only when every mandatory competency meets its need, never before. */
+/** A row with no open request: "Not needed" only with something backed and every mandatory need met (`needsMet`). */
 export const noRequestKey = (row: Pick<EvidenceRow, 'needsMet'>) => (row.needsMet ? 'notNeeded' : 'notRequested');
