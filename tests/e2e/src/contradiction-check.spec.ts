@@ -15,7 +15,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-275, J2 step 4 on "Candidate at a glance" (board S.4): Lukas Schmidt answered an evidence request with a
+// AIV-P1-275, J2 step 2 (read on step 4's profile) on "Candidate at a glance" (board S.4): Lukas Schmidt answered an evidence request with a
 // document that disagrees with his CV line. Both stay cited as claims under "Contradiction: check", never "No evidence
 // is cited", until a person resolves it. A workspace of its own; the open contradiction is the row a mapping run stores.
 
@@ -53,7 +53,7 @@ test.beforeAll(async () => {
     await workspaces.withWorkspace({ userId: made.creatorUserId }, workspaceId, async (ctx) => {
       const job = await jobs.createJob(ctx, {
         title: 'Senior QA Automation Engineer',
-        jobType: 'ai_llm_engineering',
+        jobType: 'qa_test_automation',
         description: 'Senior QA Automation Engineer, synthetic e2e job for a contradiction to check.',
         synthetic: true,
       });

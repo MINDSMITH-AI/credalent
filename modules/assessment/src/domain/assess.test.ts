@@ -419,7 +419,8 @@ describe('verifiedScore (AIV-P1-263)', () => {
 });
 
 // AIV-P1-275: what a candidate sends in answer to a request is a claim (evidence settles it so, and keeps her CV claim's
-// own provenance while a contradiction with it is open), so it may only widen "up to N if claims hold".
+// own provenance while a contradiction with it is open), so it may only widen "up to N if claims hold". This pins the
+// scoring side; the guard itself is evidence's `shownAs` and the mapping run (corroboration.test.ts, the portal suite).
 describe('Feature: Answering an evidence request never makes a candidate look worse (AIV-P1-275)', () => {
   it('an added answer never lowers the upper bound nor removes the CV claim, and counts zero', () => {
     const cv = link('cv', RETRIEVAL, 3, 'supporting', 'claim');

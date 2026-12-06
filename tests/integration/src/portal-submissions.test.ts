@@ -58,6 +58,8 @@ const EXPORT_LINE = 'Cost per request fell from 0.042 to 0.025 USD after caching
 // AIV-P1-275: Lukas's CV line, and the document he sends that disagrees with it on the team's size.
 const LUKAS_CV_LINE = 'Led a team of 4 engineers that built the checkout end-to-end suite.';
 const LUKAS_DOC_LINE = 'The checkout end-to-end suite was built by a team of 9 engineers.';
+// A reference call on the same competency: an independent source, no number to compare.
+const LUKAS_REFERENCE = 'His manager confirmed he owned the checkout end-to-end suite';
 /** What Document Intelligence reads from the next uploaded file. */
 let docLine = EXPORT_LINE;
 
@@ -385,6 +387,7 @@ beforeAll(async () => {
             { when: EXPORT_LINE, completion: exportAnswer },
             { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
             { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
+            { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
           ],
         }),
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -735,6 +738,8 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
 describe('Feature: Answering an evidence request never makes a candidate look worse (AIV-P1-275)', () => {
   // SAFETY: mutation check: let an open contradiction with an answer to a request withhold both items (dropped the
   // `withSubmission` condition in shownAs) -> this test failed (the CV claim left "up to")
+  // SAFETY: mutation check: settled the disputed answer like any withheld link (dropped the `disputed` branch in
+  // mapEvidence) -> this test failed (the answer was "Independently corroborated" by the reference call and counted)
   it('Scenario: A submission that disagrees with the CV is shown as a contradiction to check, and keeps the range', async () => {
     const lukas = await as(w1, async (ctx) => {
       const created = await candidates.findOrCreatePerson(ctx, {
@@ -754,6 +759,18 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
       });
       return created.personId;
     });
+    await pump();
+    // His manager's reference call, recorded before he answers: an independent source on the same competency, mapped
+    // on its own (his CV is reused, AIV-P1-260).
+    await as(w1, (ctx) =>
+      evidence.recordReferenceCall(ctx, {
+        candidateId: lukas,
+        calledOn: '2026-11-11',
+        calledRole: 'manager',
+        notes: LUKAS_REFERENCE,
+        synthetic: true,
+      }),
+    );
     await pump();
     const before = (await results(lukas)).at(-1);
     expect(before?.backed_score).toBe(0);
@@ -801,7 +818,11 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
 
     // Both sides are cited, each a claim that counts zero, and each reads "Contradiction: check".
     const listed = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, lukas, JOB));
-    const cited = listed.filter((i) => cost?.claimItemIds.includes(i.id));
+    // The answer is a claim that counts zero while the contradiction is open: the reference call does not corroborate
+    // it, so nothing on the competency is backed (AGENTS.md 1.6).
+    expect(cost?.proven.level).toBe(0);
+    expect(listed.some((i) => i.source.kind === 'reference_call' && i.competencies.length > 0)).toBe(true);
+    const cited = listed.filter((i) => cost?.claimItemIds.includes(i.id) && i.source.kind !== 'reference_call');
     expect(cited.map((i) => [i.excerpt, i.provenance, i.openContradiction]).toSorted()).toEqual(
       [
         // The citation contract cites the sentence without its full stop.
@@ -810,5 +831,14 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
       ].toSorted(),
     );
     expect(cited.find((i) => LUKAS_DOC_LINE.startsWith(i.excerpt))?.source.kind).toBe('portal_submission');
+    // No score change lowered his range, and none came from the contradiction alone.
+    const changes = await rows<{ upper: number; cause: string | null }>(
+      w1,
+      sql`select (after->>'upperBound')::int as upper, after->>'cause' as cause from audit.entry
+        where action = 'score.changed' and subject_id = ${lukas} order by seq`,
+    );
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.map((c) => c.upper)).toEqual(changes.map((c) => c.upper).toSorted((a, b) => a - b));
+    expect(changes.some((c) => c.cause === 'contradiction')).toBe(false);
   });
 });
