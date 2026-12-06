@@ -47,11 +47,10 @@ export async function invitationFor(ctx: WorkspaceContext, interviewId: string, 
   )
     throw new InvitationRefused('changed');
   if (at <= new Date()) throw new InvitationRefused('pastTime');
-  const person = await getCandidates().getPerson(ctx, interview.candidateId);
-  // shortcut: the first email on record, as an evidence request does; let the recruiter choose when a pilot
-  // candidate has several.
-  const to = person?.emails[0];
-  if (!person || !to) throw new InvitationRefused('noEmail');
+  // shortcut: the first email on record (hers, then a merged record's, AIV-P1-296), as an evidence request does; let
+  // the recruiter choose when a pilot candidate has several.
+  const [to] = await getCandidates().contactEmails(ctx, interview.candidateId);
+  if (!to) throw new InvitationRefused('noEmail');
   const interviewer = await getIdentity().getUser(interview.interviewerUserId, ctx);
   const [row] = await toInterviewRows(ctx, [interview], new Date());
   if (!interviewer || !row) throw new InvitationRefused('failed');

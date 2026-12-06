@@ -84,7 +84,11 @@ vi.mock('@/server/auth', () => ({
   }),
 }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));
-vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: fake.person }) }));
+// AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record's); `fake.person`'s emails
+// stand for that list, and her own record is never read for an address.
+vi.mock('@/server/people', () => ({
+  getCandidates: () => ({ contactEmails: async () => ((await fake.person()) as { emails: string[] }).emails }),
+}));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     fake.outbound

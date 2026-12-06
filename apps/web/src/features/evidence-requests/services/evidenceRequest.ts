@@ -48,10 +48,9 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => ({
-      // As the send decides it: no first email on record means a copied link (AIV-P1-286). Read first, so a new
-      // draft's audit entry stays the last statement (AGENTS.md 3.6).
-      // shortcut: the survivor's own emails only: an email on a record merged into hers is not used; AIV-P1-296 (#1044).
-      noEmail: !(await getCandidates().getPerson(ctx, candidateId))?.emails[0],
+      // As the send decides it: no email on her record or one merged into it means a copied link (AIV-P1-286,
+      // AIV-P1-296). Read first, so a new draft's audit entry stays the last statement (AGENTS.md 3.6).
+      noEmail: !(await getCandidates().contactEmails(ctx, candidateId))[0],
       request:
         (await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
         (await evidence.createDraftRequest(ctx, { candidateId, jobId })),
@@ -142,8 +141,9 @@ const send = workspaceAction(
         sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
         continue;
       }
-      // shortcut: the first email on record; let the recruiter choose when a pilot candidate has several.
-      const to = person.emails[0];
+      // shortcut: the first email on record (hers, then a merged record's, AIV-P1-296); let the recruiter choose when a
+      // pilot candidate has several.
+      const [to] = await getCandidates().contactEmails(ctx, person.id);
       // One request to a candidate with no email goes by a link to copy, saying why (AIV-P1-286); a bulk send cannot.
       if (!to && requests.length === 1) {
         reason = 'noEmail';
@@ -233,9 +233,9 @@ const resend = workspaceAction(
     const job = await getJobs().getJob(ctx, request.jobId);
     const person = await getCandidates().getPerson(ctx, request.candidateId);
     if (!job || !person) return { status: 'failed' };
-    // shortcut: the first email on record, as the first send; let the recruiter choose another once a pilot candidate
-    // has several (AIV-P1-170 "Not in this ticket").
-    const address = person.emails[0];
+    // shortcut: the first email on record (hers, then a merged record's), as the first send; let the recruiter choose
+    // another once a pilot candidate has several (AIV-P1-170 "Not in this ticket").
+    const [address] = await getCandidates().contactEmails(ctx, person.id);
     if (!address) return { status: 'noEmail' };
     await getEvidence().resendRequest(
       ctx,

@@ -66,6 +66,12 @@ export interface CandidatesContract {
   ): Promise<{ personId: string }>;
   /** The person, or null when the workspace has no such person. Admins and recruiters. */
   getPerson(ctx: WorkspaceContext, personId: string): Promise<Person | null>;
+  /**
+   * The addresses to email the person at (AIV-P1-296): their own emails, then those of every record merged into them
+   * while the merge stands (not undone), oldest merge first, following chains, without repeats. Empty for another
+   * workspace's or an unknown person. Admins and recruiters.
+   */
+  contactEmails(ctx: WorkspaceContext, personId: string): Promise<string[]>;
   /** Every person not merged into another, oldest first. Admins and recruiters. */
   listPeople(ctx: WorkspaceContext): Promise<Person[]>;
   /**

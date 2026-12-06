@@ -46,9 +46,10 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
   const candidate = applicant.displayName ?? t('mcp.unnamed');
   const email = getNotifications();
-  const person = await getCandidates().getPerson(ctx, candidateId);
+  // Her first email on record, or a merged record's (AIV-P1-296), as the app's send picks it.
+  const [address] = await getCandidates().contactEmails(ctx, candidateId);
   // SAFETY: with sending off (OUTBOUND) the app would hand back the candidate's portal link; it never enters the chat.
-  if (!email || !person?.emails[0]) throw new McpRefusal('mcp.evidenceRequest.emailOff', { link });
+  if (!email || !address) throw new McpRefusal('mcp.evidenceRequest.emailOff', { link });
   const job = await getJobs().getJob(ctx, jobId);
   if (!job) throw new ForbiddenError();
   let request;
@@ -90,7 +91,7 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
     await getEvidence().saveRequestMessage(ctx, request.id, message, { client, tool: TOOL });
   const policy = followUpPolicy(await getWorkspaces().getSettings(ctx));
   const shown = { candidate, title: job.title, claims, listedProfile, confirmLogin, message, policy, link };
-  return { t, shown, request, person, job, email, address: person.emails[0] };
+  return { t, shown, request, job, email, address };
 }
 
 /**
@@ -107,7 +108,7 @@ export const requestEvidence = mcpWriteTool(
       return requestEvidenceResult(t, shown);
     },
     apply: async (ctx, input, client) => {
-      const { t, shown, request, person, job, email, address } = await prepared(ctx, input, client);
+      const { t, shown, request, job, email, address } = await prepared(ctx, input, client);
       try {
         await getEvidence().sendRequests(ctx, [
           {
@@ -117,7 +118,7 @@ export const requestEvidence = mcpWriteTool(
             channel: 'email',
             queueEmail: requestEmail(ctx, email, await senderFor(ctx), {
               address,
-              candidateId: person.id,
+              candidateId: input.candidateId,
               jobTitle: job.title,
               message: shown.message,
             }),
