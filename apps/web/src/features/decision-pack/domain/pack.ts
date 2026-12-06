@@ -1,4 +1,5 @@
 import type { HistoryStep } from '@credalent/assessment';
+import type { Recommendation } from '@credalent/interviews';
 import {
   DECISIONS,
   memberFactsSchema,
@@ -72,9 +73,17 @@ export type PackPage = {
     facts: MemberFacts | null;
     /**
      * The member's submitted scorecards on the job, by round (AIV-P1-287): each links to its scorecard; `by` is the
-     * interviewer, null once that account is gone. No rating: a scorecard has none overall, only per competency.
+     * interviewer, null once that account is gone. No overall rating: a scorecard has none, only per competency. The
+     * interviewer's own recommendation only for a reader who may see that scorecard (its interviewer or an admin), else
+     * null; never in the hiring owner's or client's view (`PackPreview`).
      */
-    scorecards: { interviewId: string; round: number; roundName: string | null; by: string | null }[];
+    scorecards: {
+      interviewId: string;
+      round: number;
+      roundName: string | null;
+      by: string | null;
+      recommendation: Recommendation | null;
+    }[];
     /** The current score beside the snapshot when they differ (`scoreNow`, AIV-P1-287); null when they agree. */
     now: ScoreNow | null;
   }[];

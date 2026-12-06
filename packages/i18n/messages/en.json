@@ -2790,6 +2790,7 @@
       "none": "No scorecard submitted yet",
       "round": "{round} · {count, plural, one {# scorecard} other {# scorecards}}",
       "separator": " · ",
+      "recommendation": " · Recommendation: {recommendation}",
       "unknown": "A former member"
     },
     "now": {

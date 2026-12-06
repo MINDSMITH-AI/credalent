@@ -143,14 +143,20 @@ describe('DecisionPack', () => {
       ...member('p1', 'Youssef Aziz', { status: 'preparing' }, { by: 'Ayesha Perera', at }),
       backedScore: 0,
       now: { backedScore: 31, upperBound: 70, cause: { kind: 'interview' as const, round: 1, roundName: null } },
-      scorecards: [{ interviewId: 'i1', round: 1, roundName: null, by: 'Ayesha Perera' }],
+      scorecards: [
+        { interviewId: 'i1', round: 1, roundName: null, by: 'Ayesha Perera', recommendation: 'shortlist' as const },
+        // A scorecard whose recommendation the reader may not see (not theirs, not an admin) shows none.
+        { interviewId: 'i2', round: 1, roundName: null, by: 'Rami Panel', recommendation: null },
+      ],
     };
     show(page([youssef]));
     const card = screen.getByRole('region', { name: 'Youssef Aziz' });
     expect(within(card).getByText(/^31 now, up to 70 · 0 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
     expect(within(card).getByText('Changed by: Round 1 scorecard')).toBeTruthy();
     const results = within(card).getByRole('list', { name: 'Interview results' });
-    expect(results.textContent).toBe('Round 1 · 1 scorecard · Ayesha Perera');
+    expect(results.textContent).toBe(
+      'Round 1 · 2 scorecards · Ayesha Perera · Recommendation: Recommend for the Round 2 shortlist · Rami Panel',
+    );
     expect(within(results).getByRole('link', { name: 'Ayesha Perera' }).getAttribute('href')).toBe(
       '/app/interviews/i1',
     );
@@ -265,7 +271,7 @@ describe('DecisionPack', () => {
         scored('p1', 'Daniel Novak', 55, 78),
         scored('p2', 'Priya Nair', 49, 77),
         scored('p3', 'Maria Santos', 31, 69),
-        { ...scored('p4', 'Omar Haddad', 31, 40), summary: { status: 'preparing' } },
+        { ...scored('p4', 'Rami Panel', 31, 40), summary: { status: 'preparing' } },
       ]),
     );
     const top = screen.getByRole('region', { name: 'Summary' });
@@ -281,7 +287,7 @@ describe('DecisionPack', () => {
       expect.stringContaining(
         'Maria Santos · 31 of 100 backed by evidence · up to 69 if claims hold18 points below Priya Nair on evidence score.',
       ),
-      'Omar Haddad · 31 of 100 backed by evidence · up to 40 if claims holdLevel with Maria Santos on evidence score. Listed in the order they joined the pack.Preparing summary',
+      'Rami Panel · 31 of 100 backed by evidence · up to 40 if claims holdLevel with Maria Santos on evidence score. Listed in the order they joined the pack.Preparing summary',
     ]);
     // The cards follow in the same order; the summary links nowhere, so each name is one link (its card's).
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(

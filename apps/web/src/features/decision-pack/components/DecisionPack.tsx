@@ -47,7 +47,8 @@ import { TopSummary } from './TopSummary.tsx';
 // excerpt and numbered sources per section, and no empty "Round 1 finding" (CardSummary.tsx).
 // AIV-P1-287 adds, beyond the artboard: under the score, the current one when it differs from the snapshot ("31 now, up
 // to 70 · 0 when added on 6 Dec"), its cause and the Observed marker; under each name, the submitted scorecards by
-// round, each linked to its scorecard by its interviewer's name (no overall rating: a scorecard has none); and under
+// round, each linked to its scorecard by its interviewer's name, with their recommendation for a reader who may see
+// that scorecard (no overall rating: a scorecard has none); and under
 // "What the job needs", the must-haves with the level each needs, or "This job has no must-haves".
 // Deviations:
 // - the name is an h2 under the shared job header, whose h1 is the job and whose breadcrumb is Jobs / job (AIV-P1-011),
@@ -334,11 +335,13 @@ function Member({
 
 /**
  * The member's interview result (AIV-P1-287): per round, its submitted scorecards and who submitted each, linked to the
- * scorecard. Deviation: no overall rating, which a scorecard does not have (it rates each competency).
+ * scorecard, with the interviewer's own recommendation when the reader may see it. Deviation: no overall rating, which
+ * a scorecard does not have (it rates each competency).
  */
 function Interviews({ scorecards }: { scorecards: PackPage['members'][number]['scorecards'] }) {
   const t = useTranslations('decisionPack.interviews');
   const tRound = useTranslations('interviews');
+  const tRecommend = useTranslations('scorecard.recommendations');
   const rounds = [...new Set(scorecards.map((s) => s.round))];
   if (!rounds.length) return <p className="text-meta text-text-2">{t('none')}</p>;
   return (
@@ -357,6 +360,10 @@ function Interviews({ scorecards }: { scorecards: PackPage['members'][number]['s
                 <Link href={scorecardHref(s.interviewId) as Route} className="underline underline-offset-2">
                   {s.by ?? t('unknown')}
                 </Link>
+                {s.recommendation &&
+                  t('recommendation', {
+                    recommendation: tRecommend(s.recommendation, { round: s.round }),
+                  })}
               </span>
             ))}
           </li>

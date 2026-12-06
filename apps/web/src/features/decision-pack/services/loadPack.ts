@@ -209,8 +209,9 @@ async function openPack<T>(
   // The workspace members who added someone or recorded the decisions, shown as the job header shows its hiring owner.
   const decidedBy = pack.decisions[0]?.decidedBy;
   // The job's held interviews (AIV-P1-287): each member's submitted scorecards, and the round "Advance" moves to. Every
-  // role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed interviews; add a
-  // per-job read to the interviews contract when a workspace holds thousands.
+  // role that reads a pack may list them (`interview.view`). shortcut: lists the workspace's completed interviews and
+  // reads each member's scorecards one by one; add a per-job read to the interviews contract when a workspace holds
+  // thousands.
   const submitted = (await getInterviews().listInterviews(ctx, 'completed')).filter((i) => i.jobId === jobId);
   const roundOf = new Map(submitted.map((i) => [i.id, { round: i.round, roundName: i.roundName }] as const));
   const adders = new Map(
@@ -252,16 +253,20 @@ async function openPack<T>(
       // Their current score beside the snapshot, and what changed it (AIV-P1-287); the snapshot is never rewritten.
       // Only on the pack's rubric version, and not for a member the reader may no longer see.
       now: onPack ? await nowOf(ctx, m, jobId, pack.rubricVersionId, roundOf) : null,
-      // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision.
-      scorecards: submitted
-        .filter((i) => i.candidateId === m.candidateId)
-        .toSorted((a, b) => a.round - b.round)
-        .map((i) => ({
-          interviewId: i.id,
-          round: i.round,
-          roundName: i.roundName,
-          by: adders.get(i.interviewerUserId) ?? null,
-        })),
+      // Their submitted scorecards, by round (AIV-P1-287): the interview result next to the decision. SAFETY: the
+      // recommendation comes from `getScorecard`, which returns the scorecard only to its interviewer and admins.
+      scorecards: await Promise.all(
+        submitted
+          .filter((i) => i.candidateId === m.candidateId)
+          .toSorted((a, b) => a.round - b.round)
+          .map(async (i) => ({
+            interviewId: i.id,
+            round: i.round,
+            roundName: i.roundName,
+            by: adders.get(i.interviewerUserId) ?? null,
+            recommendation: (await getInterviews().getScorecard(ctx, i.id))?.draft?.recommendation ?? null,
+          })),
+      ),
     });
   }
   return read(

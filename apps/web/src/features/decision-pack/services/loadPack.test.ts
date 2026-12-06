@@ -28,6 +28,7 @@ const fake = vi.hoisted(() => ({
   history: vi.fn(),
   interviews: vi.fn(),
   roundPlan: vi.fn(),
+  scorecard: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => Promise<unknown>) =>
@@ -50,7 +51,11 @@ vi.mock('@/server/assessment', () => ({
   }),
 }));
 vi.mock('@/server/interviews', () => ({
-  getInterviews: () => ({ listInterviews: fake.interviews, getRoundPlan: fake.roundPlan }),
+  getInterviews: () => ({
+    listInterviews: fake.interviews,
+    getRoundPlan: fake.roundPlan,
+    getScorecard: fake.scorecard,
+  }),
 }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({ listCvStatuses: fake.cvStatuses, listEvidenceForCandidate: fake.evidence }),
@@ -117,6 +122,8 @@ beforeEach(() => {
   fake.evidence.mockResolvedValue([]);
   fake.history.mockResolvedValue([]);
   fake.interviews.mockResolvedValue([]);
+  // As the interviews module answers a reader who neither ran the interview nor is an admin: no scorecard.
+  fake.scorecard.mockResolvedValue({ canEdit: false, draft: null });
   fake.roundPlan.mockResolvedValue({ rounds: [{ name: null }, { name: null }, { name: null }], source: 'built_in' });
 });
 
@@ -185,9 +192,42 @@ describe('loadPack', () => {
     expect(page !== 'notFound' && page?.members[0]).toMatchObject({
       backedScore: 0,
       now: { backedScore: 31, upperBound: 70, cause: { kind: 'interview', round: 1, roundName: null } },
-      scorecards: [{ interviewId: R1, round: 1, roundName: null, by: 'Ayesha Perera' }],
+      scorecards: [{ interviewId: R1, round: 1, roundName: null, by: 'Ayesha Perera', recommendation: null }],
     });
     expect(page !== 'notFound' && page?.nextRound).toEqual({ n: 2, name: null });
+  });
+
+  // AIV-P1-287 "Interview results on the card", decision of 6 Dec 2026: each scorecard's own recommendation, only for a
+  // reader the interviews module lets see that scorecard (its interviewer or an admin), never in the shared view.
+  // SAFETY: mutation check: passed `scorecards` through to readPreview's members -> this test failed (the hiring
+  // owner's and client's view carried the recommendation)
+  it("each scorecard's recommendation as getScorecard returns it to the reader, and never in the shared view", async () => {
+    const [MINE, THEIRS] = [id(36), id(37)];
+    const held = (interviewId: string, interviewerUserId: string) => ({
+      id: interviewId,
+      jobId: JOB,
+      candidateId: 'p1',
+      round: 1,
+      roundName: null,
+      status: 'completed',
+      interviewerUserId,
+    });
+    fake.interviews.mockImplementation(async (_ctx: object, filter: string) =>
+      filter === 'completed' ? [held(MINE, AYESHA), held(THEIRS, id(38))] : [],
+    );
+    fake.scorecard.mockImplementation(async (_ctx: object, interviewId: string) => ({
+      canEdit: false,
+      draft: interviewId === MINE ? { competencies: [], recommendation: 'more_evidence' } : null,
+    }));
+    const page = await loadPack(JOB, PACK);
+    expect(page !== 'notFound' && page?.members[0]?.scorecards.map((s) => s.recommendation)).toEqual([
+      'more_evidence',
+      null,
+    ]);
+    expect(fake.scorecard).toHaveBeenCalledWith(fake.ctx, MINE);
+    const preview = await loadPackPreview(JOB, PACK);
+    expect(preview !== 'notFound' && preview?.members[0]).not.toHaveProperty('scorecards');
+    expect(JSON.stringify(preview)).not.toContain('more_evidence');
   });
 
   it('the pack with the job, its scoring guide version, each member by name, and how many others stay in the ranking', async () => {
