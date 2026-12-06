@@ -1,0 +1,104 @@
+// A job's audit trail as CSV (AIV-P2-133): the pilot gate's evidence of who did what, when and why. Pure.
+import type { JobTrailEntry } from '@credalent/audit';
+import type { getTranslations } from '@credalent/i18n';
+
+type T = Awaited<ReturnType<typeof getTranslations>>;
+
+export type Trail = {
+  jobId: string;
+  exportedAt: Date;
+  /** The exporter's identity user id, named through `members`. */
+  exportedBy: string;
+  entries: readonly JobTrailEntry[];
+  /** Display names by identity user id; a member with none reads by their opaque id, never their email. */
+  members: ReadonlyMap<string, string>;
+  /** Candidates' display names by person id. */
+  people: ReadonlyMap<string, string>;
+  /** The person of each application, which a candidate's stage change is about. */
+  applicants: ReadonlyMap<string, string>;
+};
+
+/** The file's name holds the opaque job id and the UTC day only (AGENTS.md 1.2). */
+export const auditFileName = (jobId: string, at: Date) => `audit-${jobId}-${at.toISOString().slice(0, 10)}.csv`;
+
+// SAFETY: a spreadsheet runs a cell that starts with one of these as a formula; the apostrophe makes it text.
+// shortcut: where a spreadsheet's list separator is ";", a cell holding ";=" can split into a new cell that starts a
+// formula; write .xlsx, or the reader's separator, if the pilot opens the file that way.
+const cell = (text: string) => `"${(/^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+
+/** An enum value's message, or the stored value itself when the app has no word for it: never an empty cell. */
+const word = (
+  t: T,
+  group: 'jobsList.stage' | 'ranking.stages' | 'scorecard.ratings' | 'auditTrail.decisions',
+  value: unknown,
+) => {
+  const key = `${group}.${String(value)}` as Parameters<T['has']>[0];
+  return t.has(key) ? t(key) : String(value);
+};
+
+function change(t: T, { action, before, after }: JobTrailEntry): string {
+  switch (action) {
+    case 'rubric.approved':
+      return t('auditTrail.change.approved', { version: String(after?.['version']) });
+    case 'score.changed': {
+      const from = before?.['backedScore'];
+      const to = String(after?.['backedScore']);
+      const score =
+        from === undefined
+          ? t('auditTrail.change.firstScore', { to })
+          : t('auditTrail.change.score', { from: String(from), to });
+      const rating = after?.['rating'];
+      return rating === undefined
+        ? score
+        : t('auditTrail.change.rated', { score, rating: word(t, 'scorecard.ratings', rating) });
+    }
+    case 'decision.recorded':
+      return word(t, 'auditTrail.decisions', after?.['decision']);
+    case 'hire.recorded':
+      return t('auditTrail.change.hired');
+    default: {
+      const stages = action === 'application.stage_changed' ? 'ranking.stages' : 'jobsList.stage';
+      return t('auditTrail.change.stage', {
+        from: word(t, stages, before?.['stage']),
+        to: word(t, stages, after?.['stage']),
+      });
+    }
+  }
+}
+
+/** Header, one line saying what the file is, then one row for every entry, in the order given (oldest first). */
+export function auditCsv(t: T, { jobId, exportedAt, exportedBy, entries, members, people, applicants }: Trail): string {
+  const member = (id: string) => members.get(id) ?? t('auditTrail.unnamedMember', { id });
+  const about = ({ subject, after }: JobTrailEntry) => {
+    if (subject.type === 'job') return t('auditTrail.about.job');
+    if (subject.type === 'rubric_version') return t('auditTrail.about.rubric', { version: String(after?.['version']) });
+    const personId = subject.type === 'application' ? applicants.get(subject.id) : subject.id;
+    // A candidate no longer on record keeps their rows; the opaque id tells them apart.
+    return people.get(personId ?? '') ?? t('auditTrail.about.unknown', { id: subject.id });
+  };
+  const reason = ({ action, note }: JobTrailEntry) =>
+    note?.trim() ? note : t(action === 'rubric.approved' ? 'auditTrail.noReasonApproval' : 'auditTrail.noReason');
+  const rows = [
+    (['time', 'action', 'madeBy', 'actorType', 'about', 'reason', 'change', 'entryId'] as const).map((column) =>
+      t(`auditTrail.columns.${column}`),
+    ),
+    [
+      t('auditTrail.intro', {
+        jobId,
+        time: exportedAt.toISOString().slice(0, 19).replace('T', ' '),
+        name: member(exportedBy),
+      }),
+    ],
+    ...entries.map((entry) => [
+      entry.occurredAt.toISOString(),
+      t(`auditTrail.actions.${entry.action}`),
+      entry.actor.type === 'user' ? member(entry.actor.id) : t(`auditTrail.madeBy.${entry.actor.type}`),
+      entry.actor.type,
+      about(entry),
+      reason(entry),
+      change(t, entry),
+      entry.id,
+    ]),
+  ];
+  return rows.map((cells) => `${cells.map(cell).join(',')}\r\n`).join('');
+}

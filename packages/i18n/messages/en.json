@@ -1971,6 +1971,7 @@
     },
     "assessed": "{count, plural, one {# candidate assessed} other {# candidates assessed}}",
     "addCvs": "Add CVs",
+    "exportAudit": "Export audit trail (CSV)",
     "done": "Done",
     "stages": {
       "rubric": "Job and scoring guide",
@@ -2011,6 +2012,68 @@
     "notFound": "This job does not exist or you do not have access.",
     "error": "We could not load this job. Try again.",
     "retry": "Try again"
+  },
+  "auditTrail": {
+    "columns": {
+      "time": "Time (UTC)",
+      "action": "Action",
+      "madeBy": "Made by",
+      "actorType": "Actor type",
+      "about": "About",
+      "reason": "Reason",
+      "change": "Change",
+      "entryId": "Entry id"
+    },
+    "intro": "Audit trail for job {jobId}, exported {time} UTC by {name}. Credalent records every change. Nobody is rejected without a person's decision.",
+    "actions": {
+      "rubric": {
+        "approved": "Scoring guide approved"
+      },
+      "score": {
+        "changed": "Score changed"
+      },
+      "decision": {
+        "recorded": "Decision recorded"
+      },
+      "hire": {
+        "recorded": "Hire recorded"
+      },
+      "application": {
+        "stage_changed": "Candidate stage changed"
+      },
+      "job": {
+        "stage_changed": "Job stage changed",
+        "closed": "Job closed",
+        "reopened": "Job reopened"
+      }
+    },
+    "madeBy": {
+      "system": "Credalent (system)",
+      "candidate": "Candidate",
+      "client": "Client",
+      "operator": "Credalent operator"
+    },
+    "unnamedMember": "Member with no name ({id})",
+    "about": {
+      "job": "Job",
+      "rubric": "Scoring guide v{version}",
+      "unknown": "Candidate not on record ({id})"
+    },
+    "noReason": "No reason recorded",
+    "noReasonApproval": "No reason recorded (approved before a reason was required)",
+    "decisions": {
+      "advance": "Advance",
+      "hold": "Hold",
+      "do_not_advance": "Do not advance"
+    },
+    "change": {
+      "approved": "Version {version} approved",
+      "firstScore": "Evidence score {to}, first assessment",
+      "score": "Evidence score {from} to {to}",
+      "rated": "{score}. Interview rating: {rating}",
+      "hired": "Hired",
+      "stage": "{from} to {to}"
+    }
   },
   "rubric": {
     "competencies": "Agreed competencies",

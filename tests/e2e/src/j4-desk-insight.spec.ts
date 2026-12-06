@@ -1,8 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
+import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import { createInterviews } from '@credalent/interviews/composition';
@@ -18,7 +20,7 @@ import { signIn } from './auth.ts';
 import { AP, inDemo } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
-import { approvedWorkspace } from './workspaces.ts';
+import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-033, journey J4 (desk and insight), in a workspace of its own so the desk's cards are the ones set up here and
 // no other spec's rows move; the assistant's ranking question runs read-only on the harness "Demo" workspace, where the
@@ -281,4 +283,110 @@ test('Scenario: Ask the assistant on the ranking, answered from the recorded fix
     `/app/candidates/${demoSara}?job=${job}#evidence`,
   );
   await expectAccessibleInBothThemes(page);
+});
+
+// AIV-P2-133, the pilot gate's evidence (#148): last, so the pack and its decision change nothing the journey reads.
+// Deviation from the ticket: the job header has no actions menu, so the export is a button beside "Close job".
+test("Scenario: Export the job's audit trail as CSV; everyone else is refused and nothing is audited", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  const tag = recruiter.slice(recruiter.indexOf('+') + 1);
+  const zaid = `zaid+${tag}`;
+  const hassan = `hassan+${tag}`;
+  const rami = `rami+${tag}`;
+  const outsider = `outsider+${tag}`;
+  await approvedWorkspace(outsider, `J4 other ${tag}`);
+  const reason = 'Strongest evidence on evaluation, "shown" in Round 1';
+  const db = createDb(databaseUrl, { max: 1 });
+  const exported = async () => [
+    ...(await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute(sql`select actor_id, subject_id, after from audit.entry where action = 'audit_trail.exported'`),
+    )),
+  ];
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const assessment = createAssessment(workspaces, audit, jobs, undefined, createCandidateJobResolver(jobs));
+    const decisions = createDecisions(workspaces, jobs, assessment, audit);
+    const adminId = await syntheticUser(db, recruiter);
+    const zaidId = await syntheticUser(db, zaid);
+    const hassanId = await syntheticUser(db, hassan);
+    const ramiId = await syntheticUser(db, rami);
+    await workspaces.withWorkspace({ userId: adminId }, workspaceId, async (ctx) => {
+      await ctx.tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
+        (${workspaceId}, ${zaidId}, 'recruiter', 'active'),
+        (${workspaceId}, ${hassanId}, 'hiring_owner', 'active'),
+        (${workspaceId}, ${ramiId}, 'interviewer', 'active')`);
+      for (const userId of [hassanId, ramiId]) await workspaces.grantJobAccess(ctx, { userId, jobId });
+    });
+    await workspaces.withWorkspace({ userId: zaidId }, workspaceId, async (ctx) => {
+      const { packId } = await decisions.createPack(ctx, {
+        reason: 'Synthetic shortlist',
+        jobId,
+        name: 'Round 2 shortlist',
+        members: [{ candidateId: sara }],
+      });
+      await decisions.recordDecisions(ctx, {
+        packId,
+        decisions: [{ candidateId: sara, decision: 'advance', note: reason }],
+      });
+    });
+
+    await signIn(page, { email: zaid });
+    await expect(page).toHaveURL(/\/app$/);
+    await page.goto(`/app/jobs/${jobId}/candidates`);
+    const item = page.getByRole('link', { name: 'Export audit trail (CSV)' });
+    await expect(item).toBeVisible();
+    await expectAccessibleInBothThemes(page);
+    // The keyboard path: the next stop after "Close job", opened with Enter.
+    await page.getByRole('button', { name: 'Close job' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(item).toBeFocused();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    const path = `/app/jobs/${jobId}/audit/export`;
+    expect(new URL(download.url()).pathname + new URL(download.url()).search).toBe(path);
+    expect(download.suggestedFilename()).toMatch(new RegExp(`^audit-${jobId}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
+    const file = await readFile(await download.path(), 'utf8');
+    const [header, intro, ...rows] = file.trimEnd().split('\r\n');
+    expect(header).toBe('﻿"Time (UTC)","Action","Made by","Actor type","About","Reason","Change","Entry id"');
+    const zaidName = zaid.slice(0, zaid.indexOf('@'));
+    expect(intro).toContain(`Audit trail for job ${jobId}, exported `);
+    expect(intro).toContain(` UTC by ${zaidName}. `);
+    expect(rows.filter((r) => r.includes('"Decision recorded"'))).toEqual([
+      expect.stringContaining(
+        `,"Decision recorded","${zaidName}","user","Sara Al Qahtani","${reason.replaceAll('"', '""')}","Advance",`,
+      ),
+    ]);
+    for (const action of ['Scoring guide approved', 'Score changed'])
+      expect(rows.filter((r) => r.includes(`"${action}"`))).toHaveLength(1);
+    expect(file).not.toContain('@');
+    const audited = [{ actor_id: zaidId, subject_id: jobId, after: { rows: rows.length } }];
+    expect(await exported()).toEqual(audited);
+
+    const signOut = () => context.clearCookies({ name: '__Host-credalent-session' });
+    for (const email of [hassan, rami]) {
+      await signOut();
+      await signIn(page, { email });
+      await expect(page).toHaveURL(/\/app(\/|$)/);
+      await page.goto(`/app/jobs/${jobId}/candidates`);
+      await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
+      await expect(item).toHaveCount(0);
+      // SAFETY: mutation check: removed the authorize call from exportAuditTrail -> this check failed (the file downloaded)
+      expect((await page.goto(path))?.status()).toBe(403);
+      await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+    }
+    await signOut();
+    await signIn(page, { email: outsider });
+    await expect(page).toHaveURL(/\/app$/);
+    expect((await page.request.get(path)).status()).toBe(404);
+    await signOut();
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/sign-in\?/);
+    expect(await exported()).toEqual(audited);
+  } finally {
+    await db.$client.end();
+  }
 });

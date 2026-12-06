@@ -182,7 +182,8 @@ test('Scenario: Disconnect stops the assistant; a failed disconnect changes noth
   await dialog(page, 'Claude').getByRole('button', { name: 'Disconnect', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(dialog(page, 'Claude')).toBeHidden();
-  await expect(page.getByRole('status')).toHaveText('Claude is disconnected.');
+  // Filtered: Next's dev "Rendering..." badge is a status too.
+  await expect(page.getByRole('status').filter({ hasText: /^Claude is disconnected\.$/ })).toBeVisible();
   await expect(table(page).getByText('Claude', { exact: true })).toHaveCount(0);
   await expect(table(page).getByText('ChatGPT', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Connected apps' })).toBeFocused();

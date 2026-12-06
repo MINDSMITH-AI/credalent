@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment } from '@credalent/assessment/composition';
+import { JOB_TRAIL_ACTIONS, type AuditContract, type JobTrailEntry } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
@@ -15,6 +16,8 @@ import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
 import {
+  applicationPeople,
+  applicationRecords,
   createApplicationReads,
   createCandidateJobResolver,
   createDecisionStageHandler,
@@ -22,28 +25,31 @@ import {
 } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P2-034 (pilot gate #148): "Every decision is traceable". One role is driven through the real contracts (add job,
-// approve rubric, assess, interview score change, decide, hire) and the workspace's audit rows are read the way an
-// export would read them (a select over audit.entry, oldest first). Every rubric approval, score change, decision and
-// hire must name a person, a time and a reason, and nothing may be rejected without a person's recorded decision.
-// No workspace audit export exists yet: the readers are listFor (per subject) and the operator console (platform log).
+// approve rubric, assess, interview score change, decide, hire) and the job's audit trail is read back, oldest first.
+// Every rubric approval, score change, decision and hire must name a person, a time and a reason, and nothing may be
+// rejected without a person's recorded decision.
+// The trail is read through `listForJob`, as the job's CSV export reads it (AIV-P2-133, apps/web features/audit-trail).
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
 
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1'; // admin, creator of the workspace
 const ZAID = '0190d4a2-0000-7000-8000-000000002a1d'; // recruiter: approves, assesses, decides, records the hire
+const HASSAN = '0190d4a2-0000-7000-8000-0000000ba55a'; // the job's hiring owner
+const RAMI = '0190d4a2-0000-7000-8000-00000000fa31'; // interviewer on the job
 const INTERVIEW = '0190d4a2-0000-7000-8000-0000000000e1';
 const NOW = new Date('2026-11-18T09:30:00.000Z');
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
+let audit: AuditContract;
 let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let evidence: EvidenceContract;
@@ -60,24 +66,19 @@ const urlFor = (role: string) =>
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
-type Row = {
-  action: string;
-  actor_type: string;
-  actor_id: string | null;
-  occurred_at: Date | null;
-  note: string | null;
-  subject_id: string;
-  after: { decision?: string; stage?: string } | null;
-};
-/** The export query: every row of the workspace's trail. */
-const trail = () =>
-  admin.execute<Row>(
-    sql`select action, actor_type, actor_id, occurred_at, note, subject_id, after from audit.entry
-      where workspace_id = ${w1} order by occurred_at, seq`,
-  );
-const ofAction = (rows: Row[], ...actions: string[]) => rows.filter((r) => actions.includes(r.action));
-const named = (r: Row) => r.actor_type === 'user' && !!r.actor_id && !!r.occurred_at;
-const reasoned = (r: Row) => !!r.note?.trim();
+/** The job's trail as its export reads it (apps/web exportAuditTrail.ts): authorised, then by job and result ids. */
+const trailOf = (id: string, userId = ZAID, workspaceId = w1): Promise<JobTrailEntry[]> =>
+  as(userId, workspaceId, async (ctx) => {
+    const job = await jobs.getJob(ctx, id);
+    await workspaces.authorize(ctx, 'audit.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
+    if (!job) return [];
+    const resultIds = await assessment.resultIdsForJob(ctx, id);
+    return audit.listForJob(workspaceId, { jobId: id, resultIds }, ctx);
+  });
+const trail = () => trailOf(jobId);
+const ofAction = (rows: JobTrailEntry[], ...actions: string[]) => rows.filter((r) => actions.includes(r.action));
+const named = (r: JobTrailEntry) => r.actor.type === 'user' && !!r.actor.id && !!r.occurredAt;
+const reasoned = (r: JobTrailEntry) => !!r.note?.trim();
 
 const competency = (name: string, weightPercent: number, type: 'mandatory' | 'desirable') => ({
   name,
@@ -107,7 +108,7 @@ beforeAll(async () => {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
   app = createDb(urlFor('aivera_app'), { max: 1 });
-  const audit = createAudit(app, () => NOW);
+  audit = createAudit(app, () => NOW);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, () => NOW);
   intake = createIntake(
@@ -147,7 +148,8 @@ beforeAll(async () => {
   ).id;
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-      (${w1}, ${ZAID}, 'recruiter', 'active')`),
+      (${w1}, ${ZAID}, 'recruiter', 'active'), (${w1}, ${HASSAN}, 'hiring_owner', 'active'),
+      (${w1}, ${RAMI}, 'interviewer', 'active')`),
   );
 }, 180_000);
 
@@ -285,7 +287,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     const handler = createDecisionStageHandler({
       event: DecisionsRecordedV1,
       decisionsOf: readDecisionsAsSystem,
-      audit: createAudit(app, () => NOW),
+      audit,
     });
     await createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW }).handle(delivery);
     await as(ZAID, w1, (ctx) =>
@@ -311,16 +313,18 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
   // SAFETY: mutation check: wrote the application.stage_changed audit with actor { type: 'system' } instead of the deciding user -> this test failed (stage change not named)
   it('no candidate is rejected without a person: the one move to not_advanced follows a user-recorded do_not_advance decision with a reason', async () => {
     const rows = await trail();
-    const rejected = rows.filter((r) => r.action === 'application.stage_changed' && r.after?.stage === 'not_advanced');
+    const rejected = rows.filter(
+      (r) => r.action === 'application.stage_changed' && r.after?.['stage'] === 'not_advanced',
+    );
     expect(rejected).toHaveLength(1);
     for (const r of rejected) {
       expect([named(r), reasoned(r)]).toEqual([true, true]);
       // The stage change is about the application; the decision is about the person.
       const [owner] = await admin.execute<{ person_id: string }>(
-        sql`select person_id from intake.application where id = ${r.subject_id}`,
+        sql`select person_id from intake.application where id = ${r.subject.id}`,
       );
-      const decision = ofAction(rows, 'decision.recorded').find((d) => d.subject_id === owner?.person_id);
-      expect(decision?.after?.decision).toBe('do_not_advance');
+      const decision = ofAction(rows, 'decision.recorded').find((d) => d.subject.id === owner?.person_id);
+      expect(decision?.after?.['decision']).toBe('do_not_advance');
       expect(decision && named(decision) && reasoned(decision)).toBe(true);
     }
     // And the reverse: no application sits in the rejected stage without such an audit row.
@@ -333,5 +337,74 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
   // Closes the AIV-P2-034 finding (AIV-P2-132): the jobs module refuses the approval first, before any write.
   it('a rubric approval without a reason is refused by the module or the database', async () => {
     await expect(approve('')).rejects.toMatchObject({ code: 'approve_reason' });
+  });
+
+  // SAFETY: mutation check: passed no result ids to listForJob -> this test failed (the score changes left out)
+  it('the export leaves out nothing: it holds every row of its actions the workspace has, with this one job', async () => {
+    await as(ZAID, w1, (ctx) => jobs.changeStage(ctx, jobId, 'decision'));
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, jobId, 'Closed after the hire.'));
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'One more place to fill.'));
+    const stored = await admin.execute<{ id: string; action: string }>(
+      sql`select id, action from audit.entry where workspace_id = ${w1} order by occurred_at, seq`,
+    );
+    const expected = stored.filter((r) => (JOB_TRAIL_ACTIONS as readonly string[]).includes(r.action));
+    // Each action really was written by its module, so none passes by being absent.
+    expect(new Set(expected.map((r) => r.action))).toEqual(new Set(JOB_TRAIL_ACTIONS));
+    expect((await trail()).map((e) => e.id)).toEqual(expected.map((r) => r.id));
+  });
+
+  it("a second job's export holds none of this job's entries, and nothing while its scoring guide is a draft", async () => {
+    const before = (await trail()).map((e) => e.id);
+    const other = await as(ZAID, w1, (ctx) =>
+      jobs.createJob(ctx, {
+        title: 'Data Analyst',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    );
+    expect(await trailOf(other.id)).toEqual([]);
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, other.id, 'Synthetic: not hiring.'));
+    expect((await trailOf(other.id)).map((e) => e.action)).toEqual(['job.closed']);
+    expect((await trail()).map((e) => e.id)).toEqual(before);
+  });
+
+  // SAFETY: mutation check: added hiring_owner and interviewer to audit.export -> this test failed (their trail was read)
+  it("the job's hiring owner and an interviewer on it are refused; another workspace finds no such job", async () => {
+    await as(ALEX, w1, async (ctx) => {
+      for (const userId of [HASSAN, RAMI]) await workspaces.grantJobAccess(ctx, { userId, jobId });
+    });
+    for (const userId of [HASSAN, RAMI]) {
+      // They see the job, so the refusal is the export's own.
+      expect(await as(userId, w1, (ctx) => jobs.getJob(ctx, jobId))).not.toBeNull();
+      await expect(trailOf(jobId, userId)).rejects.toThrow(ForbiddenError);
+    }
+    const { id: w2 } = await workspaces.createWorkspace({
+      name: 'Other Hiring Co',
+      company: 'Other Hiring Co',
+      hiringFocus: 'AI',
+      synthetic: true,
+      creatorUserId: ALEX,
+    });
+    expect(await as(ALEX, w2, (ctx) => jobs.getJob(ctx, jobId))).toBeNull();
+    expect(await trailOf(jobId, ALEX, w2)).toEqual([]);
+  });
+
+  // Last: it merges the two candidates' applications.
+  // SAFETY: mutation check: added `hasSource` to applicationPeople -> this test failed (Arjun's application has no person)
+  it("a duplicate merge leaves the trail whole, and each stage change's application still has its person", async () => {
+    const before = (await trail()).map((e) => e.id);
+    await withWorkspace(app, w1, (tx) => applicationRecords.move(tx, w1, arjun, sara));
+    const after = await trail();
+    expect(after.map((e) => e.id)).toEqual(before);
+    const people = new Map(
+      (await withWorkspace(app, w1, (tx) => applicationPeople(tx, w1, jobId))).map((a) => [
+        a.applicationId,
+        a.personId,
+      ]),
+    );
+    expect(new Set(ofAction(after, 'application.stage_changed').map((e) => people.get(e.subject.id)))).toEqual(
+      new Set([sara, arjun]),
+    );
   });
 });

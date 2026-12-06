@@ -4,6 +4,7 @@ import {
   assertValidPlatformEntry,
   type Actor,
   type AuditEntry,
+  type JobTrailEntry,
   type NewEntry,
   type NewPlatformEntry,
   type PlatformEntry,
@@ -18,6 +19,8 @@ import {
 export type AuditStore = {
   insert(entry: AuditEntry): Promise<void>;
   listFor(workspaceId: string, subject: Subject): Promise<AuditEntry[]>;
+  /** The job's trail (`JOB_TRAIL_ACTIONS`), oldest first. */
+  listForJob(workspaceId: string, job: { jobId: string; resultIds: readonly string[] }): Promise<JobTrailEntry[]>;
   /** Entries about the workspace itself written by an operator, oldest first. */
   listOperatorEntries(workspaceId: string): Promise<AuditEntry[]>;
 };
@@ -63,6 +66,14 @@ export function auditUseCases({ storeFor, inWorkspace, insertPlatform, readPlatf
     listFor(workspaceId: string, subject: Subject, within?: { tx: Tx }): Promise<AuditEntry[]> {
       if (within) return storeFor(within.tx).listFor(workspaceId, subject);
       return inWorkspace(workspaceId, (store) => store.listFor(workspaceId, subject));
+    },
+
+    listForJob(
+      workspaceId: string,
+      job: { jobId: string; resultIds: readonly string[] },
+      within: { tx: Tx },
+    ): Promise<JobTrailEntry[]> {
+      return storeFor(within.tx).listForJob(workspaceId, job);
     },
 
     listOperatorEntries(workspaceId: string): Promise<AuditEntry[]> {

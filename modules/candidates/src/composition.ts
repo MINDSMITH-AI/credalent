@@ -146,7 +146,8 @@ export function createContactRecorder() {
 }
 
 /**
- * Display names and emails by person id, unauthorised: apps wire it into `createIntake` only, whose
+ * Display names and emails by person id, unauthorised: the job's audit trail export names people with it after
+ * `audit.export` on that job (AIV-P2-133), and apps wire it into `createIntake`, whose
  * `listApplicationsForJob` and sheet import duplicate check (AIV-P1-172) pass that job's applicants alone (AIV-P1-086). Workspace filter here, row-level security below.
  */
 export const displayNamesInWorkspace = (tx: Tx, workspaceId: string, personIds: string[]) =>

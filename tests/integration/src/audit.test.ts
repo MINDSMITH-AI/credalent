@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { AuditError, type AuditContext, type AuditContract } from '@credalent/audit';
+import { AuditError, type AuditContext, type AuditContract, type NewEntry } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import { sql } from 'drizzle-orm';
@@ -353,5 +353,81 @@ describe('Scenario: An operator opens the console (the platform audit log)', () 
   it('even the owner cannot change an entry: the append-only trigger raises', async () => {
     await expect(migrator.execute(sql`delete from audit.platform_entry`)).rejects.toThrow(APPEND_ONLY);
     expect(await platformRows()).toHaveLength(1);
+  });
+});
+
+// AIV-P2-133: one job's trail for its CSV export. Synthetic opaque ids.
+describe("Scenario: Only this job's entries, oldest first", () => {
+  const JOB = id(501);
+  const OTHER_JOB = id(502);
+  const RESULT = id(511);
+  const OTHER_RESULT = id(512);
+  const job = { jobId: JOB, resultIds: [RESULT] };
+  const reason = 'Synthetic reason';
+
+  /** Every action the trail holds, written the way each module writes it: about the job, its id, or its result. */
+  const writeTrail = (workspaceId: string, jobId: string, resultId: string, first: Date) =>
+    withWorkspace(app, workspaceId, async (tx) => {
+      const entries: NewEntry[] = [
+        { action: 'rubric.approved', subject: { type: 'rubric_version', id: id(521) }, after: { jobId, version: 2 } },
+        { action: 'score.changed', subject: DANIEL, after: { resultId, backedScore: 55 } },
+        { action: 'application.stage_changed', subject: { type: 'application', id: id(522) }, after: { jobId } },
+        { action: 'decision.recorded', subject: DANIEL, after: { jobId, decision: 'advance' } },
+        { action: 'hire.recorded', subject: DANIEL, after: { jobId } },
+        { action: 'job.stage_changed', subject: { type: 'job', id: jobId }, after: { stage: 'decision' } },
+        { action: 'job.closed', subject: { type: 'job', id: jobId }, after: { stage: 'closed' } },
+        { action: 'job.reopened', subject: { type: 'job', id: jobId }, after: { stage: 'decision' } },
+        // On the job, but not in its trail.
+        { action: 'rubric.saved', subject: { type: 'rubric_version', id: id(521) }, after: { jobId, version: 3 } },
+        { action: 'job.details_updated', subject: { type: 'job', id: jobId } },
+      ];
+      // Written newest first, a minute apart, so insertion order is not time order.
+      for (const [i, entry] of [...entries.entries()].toReversed())
+        await createAudit(app, () => new Date(first.getTime() + i * 60_000)).record(as(tx, workspaceId), {
+          note: reason,
+          ...entry,
+        });
+    });
+
+  beforeAll(async () => {
+    await writeTrail(W1, JOB, RESULT, NOW);
+    await writeTrail(W1, OTHER_JOB, OTHER_RESULT, NOW);
+  });
+
+  // SAFETY: mutation check: dropped the job filter (the `or`) from listForJob -> this test failed (the other job's entries too)
+  it("lists the job's approval, score change, stage changes, decision and hire in time order, and no other job's", async () => {
+    const entries = await withWorkspace(app, W1, (tx) => audit.listForJob(W1, job, { tx }));
+    expect(entries.map((e) => e.action)).toEqual([
+      'rubric.approved',
+      'score.changed',
+      'application.stage_changed',
+      'decision.recorded',
+      'hire.recorded',
+      'job.stage_changed',
+      'job.closed',
+      'job.reopened',
+    ]);
+    expect(
+      entries.every((e) =>
+        [e.after?.['jobId'], e.after?.['resultId'], e.subject.id].some((v) => v === JOB || v === RESULT),
+      ),
+    ).toBe(true);
+    expect(entries.map((e) => e.occurredAt.getTime())).toEqual(entries.map((_, i) => NOW.getTime() + i * 60_000));
+  });
+
+  it('a job with nothing audited has no entries', async () => {
+    const none = await withWorkspace(app, W1, (tx) => audit.listForJob(W1, { jobId: id(503), resultIds: [] }, { tx }));
+    expect(none).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed listForJob's workspace filter -> still blocked by row-level security; disabled row-level security on audit.entry as well -> this test failed (W1's 8 entries)
+  it("another workspace asking for the job's trail by its id gets nothing", async () => {
+    expect(await withWorkspace(app, W2, (tx) => audit.listForJob(W2, job, { tx }))).toEqual([]);
+  });
+
+  // The repository filter names W1 here, so row-level security on the W2 transaction is the only layer left.
+  // SAFETY: mutation check: disabled row-level security on audit.entry -> this test failed (W1's 8 entries)
+  it('row-level security alone blocks the read when the workspace filter does not', async () => {
+    expect(await withWorkspace(app, W2, (tx) => audit.listForJob(W1, job, { tx }))).toEqual([]);
   });
 });

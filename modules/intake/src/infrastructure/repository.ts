@@ -298,6 +298,16 @@ export const findApplication = async (tx: Tx, workspaceId: string, applicationId
   return row ?? null;
 };
 
+/**
+ * Every application ever made to a job and its person, for the job's audit trail (AIV-P2-133): one a duplicate merge
+ * emptied too, since its stage changes stay in the log.
+ */
+export const applicationPeople = (tx: Tx, workspaceId: string, jobId: string) =>
+  tx
+    .select({ applicationId: application.id, personId: application.personId })
+    .from(application)
+    .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
+
 /** The people who applied to a job, for the worker (AIV-P1-027), in id order as above. */
 export const candidatesForJob = async (tx: Tx, workspaceId: string, jobId: string) =>
   (
