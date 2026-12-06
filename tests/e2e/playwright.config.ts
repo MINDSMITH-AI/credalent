@@ -37,7 +37,9 @@ export default defineConfig({
   // CPUs) gave one or two workers by runner, so specs ran side by side only on some runs and raced on shared rows.
   // The twenty shards in pr.yml carry the parallelism.
   ...(ci && { workers: 1 }),
-  reporter: ci ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  reporter: ci
+    ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
+    : [['list']],
   // Each shard's five slowest spec files over 30 s, as "Slow Test" warnings with their duration: the measured runs a
   // budget such as pilot-journey.spec.ts's test.setTimeout is set from (AIV-P1-171).
   reportSlowTests: { max: 5, threshold: 30_000 },
