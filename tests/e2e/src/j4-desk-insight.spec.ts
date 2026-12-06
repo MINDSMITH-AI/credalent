@@ -28,7 +28,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // Where the app differs from the ticket's illustrative Gherkin:
 //  - My desk reads "N things need you today" (Simple mode, AIV-P1-266), not "4 things waiting on you"; "queues and pace"
 //    are now the "What needs you today" cards, and "step in on a quiet request" is the "waiting on proof" card.
-//  - The Talent pool screen is a placeholder (apps/web .../app/pool): there are no pool matches. The invitation with
+//  - The Talent pool screen is a placeholder (apps/web .../app/pool), so there are no pool matches; the invite-with-preview
+//    step from a pool match joins this journey with AIV-P2-022 (#136). The invitation with
 //    its preview is the interview invitation, which Hala Saleh gets when her Round 1 is scheduled.
 // Serial: the assistant's move changes Sara's interviews after the desk and invitation steps have read them.
 test.describe.configure({ mode: 'serial' });
@@ -133,6 +134,7 @@ test.beforeAll(async () => {
           // Held, as record-decisions.spec.ts sets it up: the scorecard's own submit is not this journey's.
           await ctx.tx.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
         } else {
+          // shortcut: raw SQL in a test, as desk.spec.ts does; replace when a contract records a sent request without the worker.
           // Her request went out 2 days ago, unanswered: hand-written, as desk.spec.ts writes its own (no contract
           // records a sent request without the email worker).
           await ctx.tx.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by,
@@ -223,6 +225,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   await expect(invitation).toContainText('Not sent yet');
   await expect(invitation).toContainText('Nothing changes until you confirm.');
   await expectAccessible(page);
+  // SAFETY: mutation check: clicked "Send invitation" before this count -> the "queued is 0" check failed (1)
   expect(await queued('interview-invitation')).toBe(0);
   await invitation.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeVisible();

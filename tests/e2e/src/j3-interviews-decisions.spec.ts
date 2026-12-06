@@ -170,7 +170,7 @@ async function stored() {
         shared: await n(sql`select count(*)::int as n from notifications.message where template = 'pack-shared'`),
         // Anything that could reach a candidate: every template but the two to the recruiter's own side.
         toCandidates: await n(
-          sql`select count(*)::int as n from notifications.message where template not in ('pack-shared', 'client-responded', 'interview-scheduled')`,
+          sql`select count(*)::int as n from notifications.message where template not in ('pack-shared', 'client-responded')`,
         ),
       };
     });
@@ -286,6 +286,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expectAccessible(page);
 
   // Share with the client: nothing is sent until the preview is confirmed.
+  // SAFETY: mutation check: counted shares after the confirm click instead of before -> the "shared is 0" check failed (1)
   const none = await stored();
   expect(none).toMatchObject({ decisions: 0, shared: 0, toCandidates: 0 });
   const first = await sharePack(page);
