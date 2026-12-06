@@ -7,6 +7,7 @@
     "reread": "node --env-file-if-exists=../../../.env.local src/reread.ts",
     "backfill-verified": "node --env-file-if-exists=../../../.env.local src/reassess.ts backfill-verified",
     "rescore-capped": "node --env-file-if-exists=../../../.env.local src/reassess.ts rescore-capped",
+    "rescore-cv-lines": "node --env-file-if-exists=../../../.env.local src/reassess.ts rescore-cv-lines",
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

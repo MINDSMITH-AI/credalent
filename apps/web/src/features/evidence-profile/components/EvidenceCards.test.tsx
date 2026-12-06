@@ -254,3 +254,34 @@ describe('EvidenceCards: a contradiction to check', () => {
     ).toBeNull();
   });
 });
+
+// AIV-P1-285: one CV sentence widens "up to" once; the other competencies still show it, saying where it counts.
+describe('EvidenceCards: a CV line counted once', () => {
+  it('Scenario: The line shows on API testing labelled "Same CV line as End-to-end testing: counted once"', () => {
+    const api: EvidenceCard = {
+      ...card('c5', 'API testing'),
+      lead: { strength: 'supporting', provenance: 'claim' },
+      items: [
+        {
+          id: 'line',
+          excerpt: 'Built the end-to-end suite for the checkout flow',
+          date: null,
+          highlighted: false,
+          own: null,
+          countedFor: 'End-to-end testing',
+        },
+      ],
+      claimOnly: true,
+      limits: [],
+      duplicates: [],
+    };
+    render(
+      <IntlProvider {...intl}>
+        <EvidenceCards cards={[api]} notes={[]} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show the evidence for API testing' }));
+    expect(screen.getByText('Same CV line as End-to-end testing: counted once')).toBeTruthy();
+    expect(screen.getByText('Built the end-to-end suite for the checkout flow')).toBeTruthy();
+  });
+});

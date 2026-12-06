@@ -420,6 +420,39 @@ describe('get_candidate_evidence', () => {
     expect(llm?.evidence[1]).toMatchObject({ counts: 'nothing', provenance: 'Sources disagree' });
   });
 
+  // AIV-P1-285. SAFETY: mutation check: read `need.claimed` again for "up to" -> this test failed (Up to 3)
+  it('a CV line counted on another competency widens nothing here: "up to" is the counted level', async () => {
+    seedSara({
+      competencies: [
+        {
+          competencyId: EVAL,
+          weightPercent: 60,
+          levelNeeded: 4,
+          mandatory: true,
+          proven: { level: 3, itemIds: ['item-repo'] },
+          claimedLevel: 4,
+          claimItemIds: ['item-claim'],
+        },
+        {
+          competencyId: LLM,
+          weightPercent: 40,
+          levelNeeded: 3,
+          mandatory: true,
+          proven: { level: 0, itemIds: [] },
+          claimedLevel: 3,
+          claimItemIds: ['item-llm'],
+          sameLine: [{ itemId: 'item-llm', countedFor: EVAL }],
+          countedLevel: 0,
+        },
+      ],
+    });
+    const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
+    const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
+    expect(out.competencies.find((c) => c.name === 'LLM systems')?.text).toBe(
+      'Proven 0 of 5. Up to 0 if claims hold. The job needs 3: 3 short.',
+    );
+  });
+
   // AIV-P1-275: a contradiction with the candidate's answer keeps both items claims; the assistant still sees it.
   it('a competency citing an item in an open contradiction says so, as the profile does', async () => {
     const items = (await h.evidence.listEvidenceForCandidate()) as EvidenceItemView[];

@@ -165,25 +165,27 @@ test.beforeAll(async () => {
                   checkedAt: null,
                   checkMethod: null,
                 },
-          items: [
+          items:
             kind === 'work'
-              ? {
-                  excerpt: 'authored 148 of 171 test cases',
-                  excerptSpan: null,
-                  provenance: 'corroborated',
-                  strength: 'strong',
-                  limit: 'Shows the tests, not how they were used.',
-                  competencies,
-                }
-              : {
-                  excerpt: 'built the regression suite for the checkout flow',
+              ? [
+                  {
+                    excerpt: 'authored 148 of 171 test cases',
+                    excerptSpan: null,
+                    provenance: 'corroborated',
+                    strength: 'strong',
+                    limit: 'Shows the tests, not how they were used.',
+                    competencies,
+                  },
+                ]
+              : // One CV line per competency: one line cited for several widens "up to" once (AIV-P1-285).
+                competencies.map((competency, n) => ({
+                  excerpt: `built the regression suite for the checkout flow (${n + 1})`,
                   excerptSpan: 'page 1',
-                  provenance: 'claim',
-                  strength: 'supporting',
+                  provenance: 'claim' as const,
+                  strength: 'supporting' as const,
                   limit: 'A line in the CV; nothing to inspect yet.',
-                  competencies,
-                },
-          ],
+                  competencies: [competency],
+                })),
           synthetic: true,
         });
         // AIV-P1-256: the rest of Kristine's CV as CV parsing stores it, linked to no competency of this job: two

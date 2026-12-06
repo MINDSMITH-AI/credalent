@@ -266,7 +266,8 @@ export function getCandidateEvidenceResult(
     const need = needs.get(card.competencyId);
     if (!need) return [];
     const short = need.needed - need.proven;
-    const upTo = Math.max(need.proven, need.claimed);
+    // A CV line counted on another competency widens nothing here (AIV-P1-285).
+    const upTo = Math.max(need.proven, need.upTo ?? need.claimed);
     // AIV-P1-257: with nothing inspected there is no shortfall to report, as on the profile; it stays a gap to close.
     const text =
       need.inspected === false

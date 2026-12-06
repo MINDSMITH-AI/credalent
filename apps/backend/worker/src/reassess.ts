@@ -2,11 +2,17 @@
 // `reread`: docs/runbooks/pilot-environment.md); a rerun finds none left and writes nothing:
 // - `pnpm --filter worker backfill-verified` (AIV-P1-263): each candidate whose latest result predates verified levels;
 // - `pnpm --filter worker rescore-capped` (AIV-P1-271): each candidate whose latest result was scored before the cap at
-//   the level the job needs, so no ranking mixes the two formulas.
+//   the level the job needs, so no ranking mixes the two formulas;
+// - `pnpm --filter worker rescore-cv-lines` (AIV-P1-285): every candidate, so one CV line widens "up to" once everywhere;
+//   only results that change are stored.
 // Connects as DATABASE_URL (the app role, under row-level security). With a model configured, each new result's first
 // pass gets its "What it rests on" line, as on the worker; without one it is stored without it.
 import { createAiClient, providerFromEnv } from '@credalent/ai';
-import { createCappedRescoreJob, createVerifiedBackfillJob } from '@credalent/assessment/composition';
+import {
+  createCappedRescoreJob,
+  createCvLineRescoreJob,
+  createVerifiedBackfillJob,
+} from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db';
 import { readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
@@ -20,8 +26,12 @@ import { identifiersOf } from './identifiers.ts';
 import { systemConsumer } from './serviceBus.ts';
 
 // Read before the pool opens, so a wrong argument stops with nothing to close.
-const JOBS = { 'backfill-verified': createVerifiedBackfillJob, 'rescore-capped': createCappedRescoreJob };
-const name = z.enum(['backfill-verified', 'rescore-capped']).parse(process.argv[2]);
+const JOBS = {
+  'backfill-verified': createVerifiedBackfillJob,
+  'rescore-capped': createCappedRescoreJob,
+  'rescore-cv-lines': createCvLineRescoreJob,
+};
+const name = z.enum(['backfill-verified', 'rescore-capped', 'rescore-cv-lines']).parse(process.argv[2]);
 
 const env = z
   .object({

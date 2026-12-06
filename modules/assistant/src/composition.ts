@@ -88,7 +88,8 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
         (await assessment.getLatestAssessment(ctx, candidateId, jobId))?.competencies.map((c) => ({
           competencyId: c.competencyId,
           provenLevel: c.proven.level,
-          claimedLevel: c.claimedLevel,
+          // "Up to" counts a CV line once (AIV-P1-285): the level it counts here, not the one claimed.
+          claimedLevel: c.countedLevel ?? c.claimedLevel,
         })) ?? null,
       evidence: async (ctx, candidateId, jobId) =>
         (await evidence.listEvidenceForCandidate(ctx, candidateId, jobId)).map(item),

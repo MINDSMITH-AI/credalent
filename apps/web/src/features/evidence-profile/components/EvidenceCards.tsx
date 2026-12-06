@@ -248,6 +248,11 @@ export function EvidenceCards({
                           </span>
                           {/* SAFETY: an item weaker than the row's lead says so itself; it never reads under the lead's tag. */}
                           {item.own && <Standing {...item.own} under={card.lead} />}
+                          {item.countedFor && (
+                            <span className="text-meta text-text-2">
+                              {t('candidateProfile.sameLine', { competency: item.countedFor })}
+                            </span>
+                          )}
                         </li>
                       );
                     })}

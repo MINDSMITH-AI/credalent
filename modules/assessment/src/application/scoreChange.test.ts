@@ -1,7 +1,8 @@
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it } from 'vitest';
 import { assess, withoutVerified, type RubricInput } from '../domain/assess.ts';
-import type { AssessmentStore, StoredAssessment } from './assessment.ts';
+import type { EvidenceItemView } from '@credalent/evidence';
+import { toLinks, type AssessmentStore, type StoredAssessment } from './assessment.ts';
 import { scoreChangeUseCases, type ScoreChangePorts } from './scoreChange.ts';
 
 // AIV-P1-117: the preview over faked ports; the database scenarios are in tests/integration/src/score-change.test.ts.
@@ -138,5 +139,57 @@ describe('A snapshot stored before verified levels, or under the earlier formula
     expect(audited).toHaveLength(1);
     expect(audited[0]?.before).toMatchObject({ resultId: earlier.id, backedScore: earlier.backedScore });
     expect(audited[0]?.after.backedScore).toBe(row.backedScore);
+  });
+});
+
+// AIV-P1-285: a snapshot stored before one CV line counted once still previews; the marks follow from the evidence.
+const cv = (itemId: string, competencyId: string, level: number) =>
+  ({
+    id: itemId,
+    candidateId: SNAPSHOT.candidateId,
+    sourceId: 'cv-1',
+    excerpt: 'Built the end-to-end suite for the checkout flow',
+    strength: 'supporting',
+    provenance: 'claim',
+    source: { kind: 'cv' },
+    competencies: [{ jobId: SNAPSHOT.jobId, competencyId, level }],
+  }) as unknown as EvidenceItemView;
+describe('A snapshot stored before a CV line counted once', () => {
+  const evidence = [cv('i-py', PYTHON, 3), cv('i-ret', RETRIEVAL, 2)];
+
+  // SAFETY: mutation check: compared the once-per-line marks too (stripped no longer in `unscored`) -> this test failed
+  it('previews, as the marks are the only difference', async () => {
+    const fresh = assess(RUBRIC, toLinks(SNAPSHOT.candidateId, SNAPSHOT.jobId, evidence));
+    expect(fresh.competencies.find((c) => c.competencyId === RETRIEVAL)).toHaveProperty('sameLine');
+    const stored: StoredAssessment = {
+      ...SNAPSHOT,
+      ...fresh,
+      competencies: fresh.competencies.map((c) => {
+        const { sameLine: _, countedLevel: __, ...rest } = c;
+        return rest;
+      }),
+    };
+    const preview = scoreChangeUseCases({
+      storeFor: () =>
+        ({
+          byId: async () => stored,
+          latest: async () => stored,
+          interviewChanges: async () => [],
+        }) as unknown as AssessmentStore,
+      authorize: async () => undefined,
+      candidateJob: async () => null,
+      evidenceForJob: async () => evidence,
+      interviewOf: async () => ({
+        candidateId: SNAPSHOT.candidateId,
+        jobId: SNAPSHOT.jobId,
+        competencyIds: [PYTHON],
+        status: 'completed',
+      }),
+    } as unknown as ScoreChangePorts).previewScoreChange(ctx, {
+      assessmentId: SNAPSHOT.id,
+      interviewId: INTERVIEW,
+      changes: [{ competencyId: PYTHON, rating: 'clearly_shown' }],
+    });
+    await expect(preview).resolves.toMatchObject({ assessmentId: SNAPSHOT.id });
   });
 });

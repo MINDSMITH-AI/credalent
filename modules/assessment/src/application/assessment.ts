@@ -39,6 +39,8 @@ export type AssessmentStore = {
    * (stored before the cap at the level needed, AIV-P1-271), for the one-off re-score.
    */
   rescorable(workspaceId: string): Promise<{ jobId: string; candidateIds: string[] }[]>;
+  /** Per job, every candidate with a result, for a one-off re-assessment that stores only what changed (AIV-P1-285). */
+  every(workspaceId: string): Promise<{ jobId: string; candidateIds: string[] }[]>;
   byId(workspaceId: string, id: string): Promise<StoredAssessment | null>;
   /** The candidate's applied interview changes for the job, oldest first (AIV-P1-117). */
   interviewChanges(workspaceId: string, candidateId: string, jobId: string): Promise<InterviewChange[]>;
@@ -219,9 +221,10 @@ export type AssessCandidateInput = {
 };
 
 /**
- * The score's input from the evidence contract: per link only the item id, the competency, the level, the strength
- * and the provenance. Everything else on an item or its source (an "Unusual content in this source" note, the
- * excerpt, the source) is dropped here, so it can never act on the candidate (AGENTS.md 1.5, 1.6).
+ * The score's input from the evidence contract: per link only the item id, the competency, the level, the strength,
+ * the provenance and, for a CV line, which line it is (its source and excerpt as a key, compared for equality only,
+ * AIV-P1-285). Everything else on an item or its source (an "Unusual content in this source" note, the source) is
+ * dropped here, and the excerpt is never read for its words, so none of it can act on the candidate (AGENTS.md 1.5, 1.6).
  */
 export function toLinks(candidateId: string, jobId: string, evidence: readonly EvidenceItemView[]): EvidenceLink[] {
   // Another candidate's item can never be cited in this candidate's score, whatever list the caller passed.
@@ -236,6 +239,11 @@ export function toLinks(candidateId: string, jobId: string, evidence: readonly E
           level: c.level,
           strength: item.strength,
           provenance: item.provenance,
+          // The line's identity only (AIV-P1-285): which CV sentence it is, so one sentence is one claim. Compared for
+          // equality only, never read, stored or logged.
+          // shortcut: one line is one exact excerpt, so two overlapping quotes of one sentence each widen "up to"; key it by
+          // the CV span once mapping stores spans for CV lines (mapping.ts `excerptSpan` shortcut).
+          ...(item.source.kind === 'cv' && { cvLine: `${item.sourceId}\u0000${item.excerpt}` }),
         })),
     );
 }
@@ -362,7 +370,8 @@ export function rank(results: readonly StoredAssessment[], versionId: string): R
         weightPercent: c.weightPercent,
         levelNeeded: c.levelNeeded,
         proven: c.proven.level,
-        claimed: c.claimedLevel,
+        // The bar's "up to … from the CV" counts a CV line once (AIV-P1-285); the line stays cited on the profile.
+        claimed: c.countedLevel ?? c.claimedLevel,
       })),
       missingCritical: r.missingCritical,
       gaps: selectGaps(r).map((gap) => gap.competencyId),
