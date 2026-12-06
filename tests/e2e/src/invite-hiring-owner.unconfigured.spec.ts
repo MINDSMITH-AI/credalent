@@ -36,6 +36,7 @@ test('Scenario: Email is off: the link is shown once, and the header offers "Cop
     await db.$client.end();
   }
   await signIn(page, { email: recruiter });
+  await page.waitForURL(/\/app/);
   await page.goto(`/app/jobs/${jobId}/description`);
   await page.getByRole('button', { name: 'Invite someone new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Invite a hiring owner' });

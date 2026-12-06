@@ -99,7 +99,8 @@ export function InviteOwnerDialog({
         </p>
       )}
       <SuccessBanner>{view.emailed && t('sent', { email: view.emailed })}</SuccessBanner>
-      {view.link && <InviteLinkPanel {...view.link} />}
+      {/* On Job saved and the job header only the page's h1 is above it. */}
+      {view.link && <InviteLinkPanel {...view.link} level={2} />}
     </div>
   );
 }
