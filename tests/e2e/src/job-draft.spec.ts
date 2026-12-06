@@ -212,7 +212,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await draftLong(page, title);
   await expect(
     page.getByText(
-      'Competencies are the skills and knowledge the job needs. The drafted ones are suggestions: keep, edit or remove each. Nothing is saved until you choose Save job and scoring guide.',
+      'Competencies are the skills and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.',
     ),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();

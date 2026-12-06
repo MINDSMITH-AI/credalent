@@ -321,29 +321,42 @@ describe('AIV-P1-289: the draft holds what the description asks for, with weight
     expect(unticked.map((r) => r.weightPercent)).toEqual([38, 22, 45, 17]);
   });
 
-  // SAFETY: mutation check: balanced ignored heldId -> this test failed (the typed 60 was scaled)
+  // SAFETY: mutation check: balanced ignored the typed weights -> this test failed (the typed 60 was scaled)
   it('keeps the weight being typed and shares the rest; one that leaves no 1% each, or an invalid one, as stated', () => {
     const rows = [row('a', { weightPercent: 50 }), row('b', { weightPercent: 30 }), row('c', { weightPercent: 20 })];
     const typed = balanced(
       rows.map((r) => (r.id === 'a' ? { ...r, weightPercent: 60 } : r)),
-      'a',
+      ['a'],
     );
     expect(typed.map((r) => r.weightPercent)).toEqual([60, 24, 16]);
     const all = balanced(
       rows.map((r) => (r.id === 'a' ? { ...r, weightPercent: 100 } : r)),
-      'a',
+      ['a'],
     );
     expect(weightsTotal(all)).toBe(100);
     expect(all.every((r) => r.weightPercent >= 1)).toBe(true);
     const invalid = rows.map((r) => (r.id === 'a' ? { ...r, weightPercent: 0 } : r));
-    expect(balanced(invalid, 'a')).toEqual(invalid);
+    expect(balanced(invalid, ['a'])).toEqual(invalid);
+  });
+
+  // SAFETY: mutation check: balanced held only the latest typed weight -> this test failed (50 became 43)
+  it('keeps every weight the recruiter typed, so 50/30/20 can be set; the latest alone when the others leave no room', () => {
+    const rows = [row('a', { weightPercent: 35 }), row('b', { weightPercent: 25 }), row('c', { weightPercent: 40 })];
+    const set = (current: typeof rows, id: string, weightPercent: number) =>
+      current.map((r) => (r.id === id ? { ...r, weightPercent } : r));
+    const first = balanced(set(rows, 'a', 50), ['a']);
+    expect(first.map((r) => r.weightPercent)).toEqual([50, 19, 31]);
+    expect(balanced(set(first, 'b', 30), ['a', 'b']).map((r) => r.weightPercent)).toEqual([50, 30, 20]);
+    const crowded = balanced(set(first, 'b', 60), ['c', 'a', 'b']);
+    expect(crowded.find((r) => r.id === 'b')?.weightPercent).toBe(60);
+    expect(weightsTotal(crowded)).toBe(100);
   });
 
   it('always totals 100, whatever the weights and however many rows are kept', () => {
     for (let n = 1; n <= 30; n++) {
       const rows = Array.from({ length: n }, (_, i) => row(`r${i}`, { weightPercent: ((i * 37) % 100) + 1 }));
       expect(weightsTotal(balanced(rows)), `${n} rows`).toBe(100);
-      expect(weightsTotal(balanced(rows, 'r0')), `${n} rows, one held`).toBe(100);
+      expect(weightsTotal(balanced(rows, ['r0'])), `${n} rows, one held`).toBe(100);
     }
   });
 });

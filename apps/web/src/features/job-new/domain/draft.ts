@@ -260,23 +260,21 @@ const validWeight = (weight: number) => Number.isInteger(weight) && weight >= 1 
 
 /**
  * The rows with the kept ones' weights totalling 100 at once (AIV-P1-289): on a tick, a removal or a new row they
- * rebalance in proportion; while the recruiter types `heldId`'s weight it stays as typed and the others share the
- * rest (all are scaled when the rest cannot give each of them 1%). A weight that is not a whole percent from 1 to 100
- * changes nothing until it is fixed (rowErrors names it).
+ * rebalance in proportion. The weights the recruiter typed (`typed`, latest last) stay as typed and the other rows
+ * share the rest; when those rows cannot each get 1%, only the latest typed weight is held, and failing that all are
+ * scaled. A weight that is not a whole percent from 1 to 100 changes nothing until it is fixed (rowErrors names it).
  */
-export function balanced<T extends DraftRow>(rows: readonly T[], heldId: string | null = null): T[] {
+export function balanced<T extends DraftRow>(rows: readonly T[], typed: readonly string[] = []): T[] {
   const kept = rows.filter((row) => !row.removed);
   if (kept.length === 0 || !kept.every((row) => validWeight(row.weightPercent))) return [...rows];
-  const held = kept.find((row) => row.id === heldId);
-  const room = held ? 100 - held.weightPercent : 100;
-  // The save's rule (rebalanceWeights), to the room the typed weight leaves.
-  const scaled =
-    held && kept.length > 1 && room >= kept.length - 1
-      ? rebalanceWeights(
-          kept.filter((row) => row !== held),
-          room,
-        )
-      : rebalanceWeights(kept);
+  const fits = (ids: readonly string[]) => {
+    const free = kept.filter((row) => !ids.includes(row.id));
+    const room = 100 - kept.reduce((sum, row) => (ids.includes(row.id) ? sum + row.weightPercent : sum), 0);
+    return free.length > 0 && room >= free.length ? { free, room } : null;
+  };
+  const hold = fits(typed) ?? fits(typed.slice(-1));
+  // The save's rule (rebalanceWeights), to the room the typed weights leave.
+  const scaled = hold ? rebalanceWeights(hold.free, hold.room) : rebalanceWeights(kept);
   const byId = new Map(scaled.map((row) => [row.id, row]));
   return rows.map((row) => byId.get(row.id) ?? row);
 }

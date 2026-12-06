@@ -106,6 +106,9 @@ for (const theme of themes) {
       await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
     }
     await expect(page.getByText('Weights total 100%')).toBeVisible();
+    await page.getByRole('button', { name: 'Add CI pipelines' }).click();
+    await expect(page.getByRole('button', { name: 'Remove CI pipelines' })).toBeVisible();
+    await expect(page.getByText('Weights total 100%')).toBeVisible();
     await expectAccessible(page);
   });
 }

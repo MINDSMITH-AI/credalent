@@ -177,8 +177,8 @@ async function draftRubric(userId: string, workspaceId: string, job: Job) {
       if ((await getJobs().listRubricVersions(ctx, job.id))?.length) return;
       await getJobs().saveRubric(ctx, job.id, {
         successStatement: '',
-        // The drafted competencies only (they total 100, AIV-P1-289): the suggestions are left out, as no one here keeps
-        // or drops them. The recruiter adds more on the scoring guide page.
+        // The drafted competencies only: the suggestions are left out, as no one here keeps or drops them. The draft
+        // already totals 100 (AIV-P1-289); the save's rule still applies so the stored guide always does.
         competencies: rebalanceWeights(
           competencies.map(({ name, evidenceExpected, weightPercent, levelNeeded, type, origin: from }) => ({
             name,

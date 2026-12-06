@@ -34,8 +34,10 @@ const offered = (c: DraftCompetency): DraftRow => ({ ...withId(c), removed: isSu
 export function useCompetencyDraftController(catalogue: CatalogueContent) {
   const [result, setResult] = useState<DraftResult>({ status: 'idle' });
   const [allRows, setAllRows] = useState<DraftRow[]>([]);
-  // Every change keeps the kept rows' weights at 100 (AIV-P1-289); `held` is the row whose weight is being typed.
-  const setRows = (next: (current: DraftRow[]) => DraftRow[], held: string | null = null) =>
+  // The rows whose weight the recruiter typed, latest last: they stay as typed while the others rebalance.
+  const [typed, setTyped] = useState<string[]>([]);
+  // Every change keeps the kept rows' weights at 100 (AIV-P1-289).
+  const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) =>
     setAllRows((current) => balanced(next(current), held));
   const [industry, setIndustry] = useState<string | null>(null);
   // A regional hint the recruiter tried to make mandatory, until the next accepted change.
@@ -66,7 +68,8 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       if (next.status === 'drafted') {
         const key = next.industry?.key ?? null;
         const suggested = key ? packCompetencies(catalogue, key, next.jobType, next.regions).map(offered) : [];
-        setRows(() => withPack(next.competencies.map(offered), suggested));
+        setTyped([]);
+        setRows(() => withPack(next.competencies.map(offered), suggested), []);
         setIndustry(key);
         setEditingId(null);
         setRefusedId(null);
@@ -142,11 +145,10 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       const row = allRows.find((r) => r.id === id);
       const next = row && changeRow(catalogue, row, change);
       setRefusedId(row && !next ? id : null);
-      if (next)
-        setRows(
-          (current) => current.map((r) => (r.id === id ? next : r)),
-          change.weightPercent === undefined ? null : id,
-        );
+      if (!next) return;
+      const held = change.weightPercent === undefined ? typed : [...typed.filter((t) => t !== id), id];
+      setTyped(held);
+      setRows((current) => current.map((r) => (r.id === id ? next : r)), held);
     },
     /** "Not this industry" or "Add industry skills": the previous pack's suggestions give way to this one's, or none. */
     onIndustry: (key: string | null) => {
