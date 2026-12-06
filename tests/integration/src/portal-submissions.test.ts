@@ -862,7 +862,12 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
         true,
       ),
     ).toBe('sent');
-    await pump();
+    // It was mapped and re-assessed: his claims now wait for the interview.
+    expect([...(await pump())]).toEqual(expect.arrayContaining(['EvidenceMapped.v1']));
+    const waiting = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, daniel, JOB));
+    const linked = waiting.filter((i) => i.competencies.length > 0);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((i) => i.provenance === 'awaiting-defence')).toBe(true);
     const [after] = (await results(daniel)).slice(-1);
     expect(after?.backed_score).toBe(before?.backed_score);
     expect(after?.upper_bound).toBe(before?.upper_bound);

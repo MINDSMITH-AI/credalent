@@ -429,6 +429,9 @@ describe('get_candidate_evidence', () => {
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     expect(out.competencies.find((c) => c.name === 'LLM systems')?.contradiction).toBe(true);
+    // The text the assistant reads says it too.
+    expect(text(result)).toContain('LLM systems: ');
+    expect(text(result)).toContain('  Contradiction: check');
     expect(out.competencies.find((c) => c.name === 'Evaluation design')).not.toHaveProperty('contradiction');
   });
 

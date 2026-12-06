@@ -353,6 +353,7 @@ export function getCandidateEvidenceResult(
       ...competencies.flatMap((c) => [
         `${c.name}: ${c.text}`,
         ...(c.limits.length > 0 ? [`  ${t('mcp.evidence.limits', { limits: c.limits.join(' ') })}`] : []),
+        ...(c.contradiction ? [`  ${t('candidateProfile.contradictionCheck')}`] : []),
         ...c.evidence.map((e) => `  ${e.text} (${citationText(e.citation)})`),
       ]),
       ...gaps.map((g) => t('mcp.evidence.gap', { competency: g.competency, nextStep: g.nextStep })),
