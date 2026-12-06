@@ -14,9 +14,17 @@ import { simpleViewOf, type ShortlistMember } from './send.ts';
 export type JoinDraft = { willJoin: boolean; times: { date: string; from: string; to: string }[] };
 export const emptyJoin = (): JoinDraft => ({ willJoin: false, times: [{ date: '', from: '', to: '' }] });
 
+/** A time started but not finished, or ending before it starts: the send waits for it to be fixed (AIV-P1-282). */
+export const joinIncomplete = (draft: JoinDraft) =>
+  draft.willJoin &&
+  draft.times.some(({ date, from, to }) => {
+    const filled = [date, from, to].filter(Boolean).length;
+    return (filled > 0 && filled < 3) || (filled === 3 && to <= from);
+  });
+
 /**
- * The times of a draft as UTC instants, as they are sent and stored: a time missing a part, or ending before it starts,
- * is left out; none when the client will not join.
+ * The times of a draft as UTC instants, as they are sent and stored: an empty row is left out (a partial one blocks
+ * the send first, `joinIncomplete`); none when the client will not join.
  */
 export function joinRanges(draft: JoinDraft, timeZone: string): TimeRange[] {
   if (!draft.willJoin) return [];

@@ -4417,12 +4417,13 @@
       },
       "question": "Your question about {name}",
       "join": {
-        "willJoin": "I'll join the interview",
-        "times": "Times that suit me ({timeZone}), optional",
+        "willJoin": "I'll join the interview with {name}",
+        "times": "Times that suit me for the interview with {name} ({timeZone}), optional",
         "date": "Date, time {n}",
         "from": "From, time {n}",
         "to": "To, time {n}",
         "addTime": "Add another time",
+        "timeToFix": "Finish each time you started, with an end after its start, or clear it.",
         "sent": "You will join the interview.",
         "suits": "Suits {start, date, ::EEEdMMM} {start, time, ::HHmm}–{end, time, ::HHmm} ({timeZone})"
       },

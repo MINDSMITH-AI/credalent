@@ -174,7 +174,9 @@ export function ClientPage({
                 ? t('missing', { decided: choices.decided, count })
                 : choices.needsText.length > 0
                   ? t('questionRequired')
-                  : null}
+                  : choices.joinToFix.length > 0
+                    ? t('join.timeToFix')
+                    : null}
           </p>
         </footer>
       )}
@@ -278,6 +280,7 @@ function Card({
             join={choices.joins[m.candidateId] ?? emptyJoin()}
             sent={choices.sentJoins[m.candidateId]}
             readOnly={readOnly}
+            toFix={choices.joinToFix.includes(m.candidateId)}
             onChange={(join) => choices.onJoin(m.candidateId, join)}
           />
         )}

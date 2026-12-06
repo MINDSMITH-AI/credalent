@@ -33,6 +33,8 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 //   decisions" (AIV-P1-217: the recruiter records, the hiring owner reviews); a decided pack shows them read-only with
 //   who recorded them and when (the ticket's scenarios).
 
+// - "Hiring owner chose: …" under a choice pre-filled from the shortlist link (AIV-P1-282) is on no artboard.
+
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 /** One member's decision: chosen by a recruiter or an admin, or read-only (recorded, or anyone else). */

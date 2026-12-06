@@ -1,6 +1,6 @@
 import { CLIENT_CHOICES } from '@credalent/decisions';
 import { describe, expect, it } from 'vitest';
-import { clientPageOf, decidedCount, joinRanges, needsText, PAGE_CHOICES } from './client.ts';
+import { clientPageOf, decidedCount, joinIncomplete, joinRanges, needsText, PAGE_CHOICES } from './client.ts';
 import type { ClientView } from './pack.ts';
 
 // AIV-P1-269: the client's page in Simple mode, its pure rules. Synthetic cast only (personas.md, epic #958's mapping).
@@ -131,5 +131,14 @@ describe('joinRanges (AIV-P1-282)', () => {
     ]);
     expect(joinRanges({ willJoin: true, times: [day('', '12:00'), day('12:00', '10:00')] }, 'Asia/Dubai')).toEqual([]);
     expect(joinRanges({ willJoin: false, times: [day('10:00', '12:00')] }, 'Asia/Dubai')).toEqual([]);
+  });
+});
+
+describe('joinIncomplete (AIV-P1-282)', () => {
+  it('blocks a time started but not finished, or ending before it starts; an empty row or not joining does not', () => {
+    expect(joinIncomplete({ willJoin: true, times: [day('10:00', '')] })).toBe(true);
+    expect(joinIncomplete({ willJoin: true, times: [day('12:00', '10:00')] })).toBe(true);
+    expect(joinIncomplete({ willJoin: true, times: [day('10:00', '12:00'), day('', '', '')] })).toBe(false);
+    expect(joinIncomplete({ willJoin: false, times: [day('10:00', '')] })).toBe(false);
   });
 });

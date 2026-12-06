@@ -1,7 +1,7 @@
 import type { ClientChoice, ClientResponse } from '@credalent/decisions';
 import { useTimeZone } from '@credalent/i18n/react';
 import { useState } from 'react';
-import { decidedCount, emptyJoin, joinRanges, needsText, type JoinDraft } from '../domain/client.ts';
+import { decidedCount, emptyJoin, joinIncomplete, joinRanges, needsText, type JoinDraft } from '../domain/client.ts';
 import type { ClientChoicesView } from '../domain/pack.ts';
 import * as actions from '../services/clientDecisions.ts';
 
@@ -32,6 +32,8 @@ export function useClientChoicesController(
   const [sentAt, setSentAt] = useState(sent.respondedAt);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ClientChoicesView['error']>(null);
+  const joinsToFix = () =>
+    candidateIds.filter((id) => choices[id] === 'interview' && joinIncomplete(joins[id] ?? emptyJoin()));
   // Joining and its times go with Interview only (AIV-P1-282), as UTC ranges from the page's time zone.
   const joining = (id: string) => {
     const join = joins[id] ?? emptyJoin();
@@ -49,6 +51,7 @@ export function useClientChoicesController(
     joins: Object.fromEntries(candidateIds.map((id) => [id, joins[id] ?? emptyJoin()])),
     onJoin: (candidateId, join) => setJoins((j) => ({ ...j, [candidateId]: join })),
     sentJoins,
+    joinToFix: asked ? joinsToFix() : [],
     missing,
     // Asked for only once a send found it empty, so the field does not scold while it is being written.
     needsText: asked ? needsText(candidateIds, choices, feedback) : [],
@@ -62,7 +65,8 @@ export function useClientChoicesController(
       setMissing(unchosen);
       setAsked(true);
       setError(null);
-      if (unchosen.length > 0 || needsText(candidateIds, choices, feedback).length > 0) return;
+      if (unchosen.length > 0 || needsText(candidateIds, choices, feedback).length > 0 || joinsToFix().length > 0)
+        return;
       setPending(true);
       const responses = candidateIds.map((candidateId) => ({
         candidateId,

@@ -94,19 +94,34 @@ export async function toInterviewRows(
 
 /**
  * The hiring owner's "I'll join the interview" (AIV-P1-282) for each interview with no time yet, by interview id: the
- * newest answer on the job's shortlist links for that candidate that says so, and the job's hiring owner to pre-add.
+ * candidate's answer on the newest answered shortlist link of the job, when it says so. The job's hiring owner is
+ * pre-added only when that link went to them (by email); for any other contact only the time is pre-filled.
  * shortcut: reads every pack and link of each such job; add a read by job and candidate to decisions past ~50 packs.
  */
 async function ownerJoins(ctx: WorkspaceContext, interviews: InterviewView[]) {
   const joins = new Map<string, NonNullable<InterviewRow['ownerJoin']>>();
   for (const jobId of new Set(interviews.map((i) => i.jobId))) {
-    const owner = (await getJobs().getJob(ctx, jobId))?.hiringOwnerUserId ?? null;
-    const said = new Map<string, NonNullable<InterviewRow['ownerJoin']>>();
+    const ownerId = (await getJobs().getJob(ctx, jobId))?.hiringOwnerUserId ?? null;
+    const ownerEmail = ownerId ? (await getIdentity().getUser(ownerId))?.email.toLowerCase() : undefined;
+    const links = [];
     for (const pack of await getDecisions().listPacks(ctx, jobId))
-      for (const link of await getDecisions().listShares(ctx, pack.id))
-        for (const r of link.responses)
-          if (r.willJoin && !said.has(r.candidateId))
-            said.set(r.candidateId, { client: link.clientName, userId: owner, times: r.times });
+      links.push(...(await getDecisions().listShares(ctx, pack.id)).filter((l) => l.respondedAt));
+    links.sort((x, y) => (y.respondedAt?.getTime() ?? 0) - (x.respondedAt?.getTime() ?? 0));
+    // The newest answer per candidate decides, whatever it says: an older "will join" does not outlive it.
+    const said = new Map<string, NonNullable<InterviewRow['ownerJoin']> | null>();
+    for (const link of links)
+      for (const r of link.responses)
+        if (!said.has(r.candidateId))
+          said.set(
+            r.candidateId,
+            r.willJoin
+              ? {
+                  client: link.clientName,
+                  userId: ownerEmail && link.clientEmail.toLowerCase() === ownerEmail ? ownerId : null,
+                  times: r.times,
+                }
+              : null,
+          );
     for (const i of interviews.filter((each) => each.jobId === jobId)) {
       const join = said.get(i.candidateId);
       if (join) joins.set(i.id, join);

@@ -246,21 +246,22 @@ const FROM_OWNER: Partial<Record<ClientChoice, DecisionValue>> = {
   pass: 'do_not_advance',
 };
 
+export type ShareSummaryLike = Pick<ShareSummary, 'respondedAt' | 'responses'>;
+
 /**
  * Each candidate's answer on the newest link the client answered (links come newest first), and the decision it starts
  * "Record decisions" from (AIV-P1-282). A starting point only: the recruiter changes it, gives each reason and confirms.
  */
-export type ShareSummaryLike = Pick<ShareSummary, 'respondedAt' | 'responses'>;
 export function ownerAnswers(links: readonly ShareSummaryLike[]) {
   const said: Record<string, ClientChoice> = {};
+  const choices: Record<string, DecisionValue> = {};
   for (const link of links.filter((l) => l.respondedAt))
-    for (const r of link.responses) said[r.candidateId] ??= r.choice;
-  const choices = Object.fromEntries(
-    Object.entries(said).flatMap(([id, choice]) => {
-      const decision = FROM_OWNER[choice];
-      return decision ? [[id, decision]] : [];
-    }),
-  ) as Record<string, DecisionValue>;
+    for (const r of link.responses) {
+      if (said[r.candidateId]) continue;
+      said[r.candidateId] = r.choice;
+      const decision = FROM_OWNER[r.choice];
+      if (decision) choices[r.candidateId] = decision;
+    }
   return { said, choices };
 }
 
@@ -526,6 +527,8 @@ export type ClientChoicesView = {
   /** "I'll join the interview" and the times that suit, per candidate chosen Interview (AIV-P1-282). */
   joins: Record<string, JoinDraft>;
   onJoin: (candidateId: string, join: JoinDraft) => void;
+  /** Candidates with a time started but not finished, once a send found them (AIV-P1-282). */
+  joinToFix: string[];
   /** The times sent, as UTC ranges, once the answers are sent. */
   sentJoins: Record<string, { willJoin: boolean; times: TimeRange[] }>;
   /** Candidates a send found with no choice. */

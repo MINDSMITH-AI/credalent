@@ -8,6 +8,8 @@ import type { JoinDraft } from '../domain/client.ts';
 
 // AIV-P1-282: with Interview, the hiring owner may say they will join it, and when they are free. Not on board S.7,
 // which predates it; the fields follow the Schedule dialog's date and time fields, in the page's time zone.
+// shortcut: the page's time zone is the workspace's (defaultTimeZone in the client layout), not the owner's own; the
+// label names it. Read the owner's zone when the client page knows its reader.
 
 /** "I'll join the interview" and up to three times that suit, or once sent what was sent. */
 export function JoinFields({
@@ -15,6 +17,7 @@ export function JoinFields({
   join,
   sent,
   readOnly,
+  toFix = false,
   onChange,
 }: {
   name: string;
@@ -22,6 +25,8 @@ export function JoinFields({
   /** What was sent; shown instead of the fields once the answers are sent. */
   sent: { willJoin: boolean; times: TimeRange[] } | undefined;
   readOnly: boolean;
+  /** A time is started but not finished, found by a send: say so beside the times. */
+  toFix?: boolean;
   onChange: (join: JoinDraft) => void;
 }) {
   const t = useTranslations('clientPack.simple.join');
@@ -43,12 +48,12 @@ export function JoinFields({
   return (
     <div className="flex flex-col gap-2">
       <Checkbox
-        label={t('willJoin')}
+        label={t('willJoin', { name })}
         checked={join.willJoin}
         onChange={(event) => onChange({ ...join, willJoin: event.target.checked })}
       />
       {join.willJoin && (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex flex-col gap-2" aria-describedby={toFix ? `${id}-fix` : undefined}>
           <legend className="mb-1 text-meta font-semibold text-text">{t('times', { name, timeZone })}</legend>
           {join.times.map((time, i) => (
             // The rows are only added, never reordered, so the index is stable.
@@ -83,6 +88,11 @@ export function JoinFields({
               </div>
             </div>
           ))}
+          {toFix && (
+            <span id={`${id}-fix`} className="text-meta text-err-text">
+              {t('timeToFix')}
+            </span>
+          )}
           {join.times.length < JOIN_TIMES_MAX && (
             <Button
               type="button"

@@ -15,6 +15,8 @@ const fake = vi.hoisted(() => ({
   user: vi.fn(),
   workspace: vi.fn(),
   members: vi.fn(async (): Promise<unknown[]> => []),
+  packs: vi.fn(async (): Promise<unknown[]> => []),
+  shares: vi.fn(async (): Promise<unknown[]> => []),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: (fn: (c: typeof ctx) => Promise<unknown>) => fake.workspace(fn),
@@ -35,10 +37,8 @@ vi.mock('@/server/jobs', () => ({
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/notifications', () => ({ outboundOn: () => true }));
-// No shortlist link answered here, so no "I'll join" (AIV-P1-282).
-vi.mock('@/server/decisions', () => ({
-  getDecisions: () => ({ listPacks: async () => [], listShares: async () => [] }),
-}));
+// The shortlist links' answers (AIV-P1-282): none unless a test says so.
+vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs, listShares: fake.shares }) }));
 
 const interview = (over: Partial<InterviewView>): InterviewView => ({
   id: 'i1',
@@ -228,5 +228,48 @@ describe('countOngoingInterviews (the sidebar count)', () => {
     fake.list.mockRejectedValue(new Error('Daniel Novak could not be read'));
     expect(await countOngoingInterviews()).toBeNull();
     expect(write.mock.calls.map(([chunk]) => String(chunk)).join('')).not.toContain('Daniel');
+  });
+});
+
+// AIV-P1-282 Scenario: Scheduling pre-adds the owner. The newest answered link decides; the job's hiring owner is
+// pre-added only when that link went to her.
+const TUE = { start: '2026-12-09T06:00:00.000Z', end: '2026-12-09T08:00:00.000Z' };
+const answered = (at: string, clientEmail: string, willJoin: boolean) => ({
+  clientName: 'Huda Client',
+  clientEmail,
+  respondedAt: new Date(at),
+  responses: [
+    { candidateId: 'p-daniel', choice: willJoin ? 'interview' : 'hold', willJoin, times: willJoin ? [TUE] : [] },
+  ],
+});
+const load = async (links: unknown[]) => {
+  inWorkspace();
+  fake.list.mockImplementation(async (_ctx, filter) => (filter === 'ongoing' ? [interview({})] : []));
+  fake.job.mockResolvedValue({ title: 'Senior QA Automation Engineer', hiringOwnerUserId: 'u-huda' });
+  fake.applicants.mockResolvedValue([]);
+  fake.rubric.mockResolvedValue(null);
+  fake.user.mockResolvedValue({ displayName: 'Huda Client', email: 'Huda@example.com' });
+  fake.packs.mockResolvedValue([{ id: 'pack-1' }]);
+  fake.shares.mockResolvedValue(links);
+  return (await loadInterviews())?.ongoing[0]?.ownerJoin;
+};
+
+describe("loadInterviews: the hiring owner's I'll join", () => {
+  it('pre-adds the hiring owner, with her times, when the link went to her', async () => {
+    expect(await load([answered('2026-12-07T10:00:00Z', 'huda@example.com', true)])).toEqual({
+      client: 'Huda Client',
+      userId: 'u-huda',
+      times: [TUE],
+    });
+  });
+
+  it('another contact who will join gives the time only; a newer answer without joining wins', async () => {
+    expect((await load([answered('2026-12-07T10:00:00Z', 'rana@example.com', true)]))?.userId).toBeNull();
+    expect(
+      await load([
+        answered('2026-12-07T10:00:00Z', 'huda@example.com', true),
+        answered('2026-12-08T10:00:00Z', 'huda@example.com', false),
+      ]),
+    ).toBeNull();
   });
 });
