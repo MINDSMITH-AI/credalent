@@ -1,6 +1,6 @@
 import { SpanKind } from '@opentelemetry/api';
 import type { LogRecordProcessor, ReadWriteLogRecord } from '@opentelemetry/sdk-logs';
-import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
 
 // Candidate personal data never leaves the process (AGENTS.md 1.2): every span, span event and log record passes
 // through `redact` before an exporter sees it. Allowlist first: a key not listed below exports as "[redacted]".

@@ -1,12 +1,7 @@
 import { SpanKind } from '@opentelemetry/api';
 import { LoggerProvider, InMemoryLogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import type { ReadWriteLogRecord } from '@opentelemetry/sdk-logs';
-import {
-  BasicTracerProvider,
-  InMemorySpanExporter,
-  SimpleSpanProcessor,
-  type ReadableSpan,
-} from '@opentelemetry/sdk-trace-base';
+import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor, type ReadableSpan } from '@opentelemetry/sdk-trace';
 import { describe, expect, it } from 'vitest';
 import { REDACTED, redactingLogRecordProcessor, redactingSpanProcessor, registerPersonalDataKeys } from './redact.ts';
 
@@ -20,8 +15,8 @@ function exportSpan(
   kind: SpanKind = SpanKind.INTERNAL,
 ) {
   const exporter = new InMemorySpanExporter();
-  const provider = new BasicTracerProvider({
-    spanProcessors: [redactingSpanProcessor, new SimpleSpanProcessor(exporter)],
+  const provider = new TracerProvider({
+    spanProcessors: [redactingSpanProcessor, new SimpleSpanProcessor({ exporter })],
   });
   const span = provider.getTracer('test').startSpan(name, { attributes, kind });
   if (exception) span.recordException(exception);

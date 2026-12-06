@@ -18,3 +18,6 @@ allowBuilds:
   unrs-resolver: false
   # msw's postinstall copies its browser service worker; the Node tests (msw/node) do not need it.
   msw: false
+overrides:
+  # Vitest pulls Vite transitively; pnpm will not move its lock entry on its own. shortcut: pinned, remove once the lock follows latest.
+  vite: 8.4.1
