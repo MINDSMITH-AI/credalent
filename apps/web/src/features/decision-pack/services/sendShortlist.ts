@@ -58,7 +58,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
       if (note) await decisions.setPackNote(ctx, packId, note);
       const preview = await previewIn(ctx, jobId, packId);
       if (preview === 'notFound') return 'notFound';
-      const { accent } = await getWorkspaces().getBranding(ctx);
+      const branding = await getWorkspaces().getBranding(ctx);
       const me = await getIdentity().getUser(ctx.userId, ctx);
       const simple = simpleViewOf(
         {
@@ -80,7 +80,7 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
           recipients: recipients.map(({ name, email: address }) => ({
             name,
             email: address,
-            view: { ...clientViewOf(preview, name, accent), simple },
+            view: { ...clientViewOf(preview, name, branding), simple },
           })),
           answerBy,
           // A reminder follows its email: with sending off there is none to follow.

@@ -12,7 +12,9 @@
 //   not under the row's title; the upload's progress, status and refusal lines are the FilePicker's;
 // - the preview card follows the theme's surface and text tokens where the artboard paints it white in both themes;
 // - a recruiter, hiring owner or interviewer sees the values read-only with a line saying only an admin changes them,
-//   and no "Replace" or "Save branding" (the ticket).
+//   and no "Replace" or "Save branding" (the ticket);
+// - beside "Replace", a stored logo shows on a light and on a dark surface, and a logo that will be hard to see on a
+//   white page is warned about, not refused (AIV-P1-291). The artboard draws one tile.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { BrandTile, Button, Card, FilePicker, Input, Label, SegmentedControl, SuccessBanner } from '@credalent/ui';
@@ -88,7 +90,27 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
               {!canEdit && <p className={note}>{t('logo.help')}</p>}
             </div>
             <div className="flex items-start gap-3">
-              {tile}
+              {view.logoSrc ? (
+                // The logo as it will sit on a light and on a dark page (AIV-P1-291): each surface scopes its theme.
+                <span className="flex gap-2">
+                  {(['light', 'dark'] as const).map((theme) => (
+                    <span
+                      key={theme}
+                      data-theme={theme}
+                      className="rounded-control border border-border bg-surface p-1.5"
+                    >
+                      <BrandTile
+                        label={t(theme === 'light' ? 'logo.onLight' : 'logo.onDark', { name: view.name })}
+                        initials={initials(view.name)}
+                        logoSrc={view.logoSrc}
+                        accent={view.accent}
+                      />
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                tile
+              )}
               {canEdit && (
                 <FilePicker
                   label={view.logoSrc ? t('logo.replace') : t('logo.upload')}
@@ -114,6 +136,26 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
                 />
               )}
             </div>
+            {/* Mounted empty, so the warning is announced when it appears (AIV-P1-291). */}
+            <output className="block basis-full empty:hidden">
+              {view.logoHardToSee && (
+                <span className="flex items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-3 text-body text-warn-text">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="mt-0.5 size-4 shrink-0"
+                  >
+                    <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                  </svg>
+                  <span>
+                    <span className="font-semibold">{t('logo.warning')}</span> {t('logo.lowContrast')}
+                  </span>
+                </span>
+              )}
+            </output>
           </div>
 
           <div className={row}>

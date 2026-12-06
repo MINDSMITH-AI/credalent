@@ -17,20 +17,23 @@ export function ClientPack({
   share,
   choices,
   decided,
+  logoSrc = null,
 }: {
   view: ClientView;
+  /** The workspace logo, served through the link (AIV-P1-291); null shows the initials. */
+  logoSrc?: string | null;
   share: ShareDates;
   choices: ClientChoicesView;
   /** The pack's decisions are recorded now: review only (AIV-P1-218). */
   decided: boolean;
 }) {
   const t = useTranslations('clientPack');
-  if (!decided) return <ClientPage page={clientPageOf(view)} choices={choices} />;
+  if (!decided) return <ClientPage page={clientPageOf(view)} choices={choices} logoSrc={logoSrc} />;
   return (
     <main className="mx-auto flex w-full max-w-260 flex-col gap-6 p-4 sm:p-8">
       <PackPreview
         preview={view}
-        branding={{ name: view.workspace, logoSrc: null, accent: view.accent }}
+        branding={{ name: view.workspace, logoSrc, accent: view.accent }}
         share={share}
         // Simple mode's links were shared before the decisions, so their members carry none: draw no choice form.
         renderChoice={() => null}

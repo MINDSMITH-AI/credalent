@@ -58,7 +58,7 @@ function modules(db: Db, now: () => Date = () => new Date()) {
  * Another link at `at` to the view "Send link" stored, made through the decisions contract as the action makes it: its
  * token, which the email carries and this spec cannot read back from the sealed message.
  */
-async function linkMadeAt(at: Date): Promise<string> {
+async function linkMadeAt(at: Date, more: Partial<ClientView> = {}): Promise<string> {
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const { workspaces, decisions } = modules(db, () => at);
@@ -69,7 +69,7 @@ async function linkMadeAt(at: Date): Promise<string> {
       if (!latest) throw new Error('Nothing was shared yet.');
       const input = {
         packId,
-        recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: latest.view }],
+        recipients: [{ name: 'CPO, Payments', email: 'cpo.payments@example.com', view: { ...latest.view, ...more } }],
       };
       const [link] = (await decisions.sharePack(ctx, input)).links;
       if (!link) throw new Error('No link was made.');
@@ -271,9 +271,30 @@ test('Scenario: Summaries and sources, not raw files: the client page carries no
   await expect(page.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
   await expect(page.getByText(/^Answer by/)).toHaveCount(0);
   await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();
+  // AIV-P1-291 Scenario: No logo: with none stored, the header shows the workspace's initials. A stored logo needs Blob
+  // storage, which this harness has not: its image is ClientShare.test.tsx, the route logo/route.test.ts, and the
+  // live-link check client-share.test.ts against PostgreSQL.
+  const tile = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
+  await expect(tile).toHaveText(/^[A-Z0-9]{1,2}$/);
   await expectAccessible(page);
   await context.close();
 });
+
+// AIV-P1-291 Scenario: The share page shows the logo stored with the link, served through the link. This harness has no
+// Blob storage, so the image itself is a 404 here (its bytes and headers are logo/route.test.ts); the page draws it from
+// the stored id, with its name, axe clean.
+for (const theme of themes)
+  test(`Scenario: The share page shows the logo, not the letter (${theme})`, async ({ browser, baseURL }) => {
+    const token = await linkMadeAt(new Date(), { logoFileId: crypto.randomUUID() });
+    const context = await browser.newContext();
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const page = await context.newPage();
+    await page.goto(shareUrl(token));
+    const logo = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
+    await expect(logo).toHaveAttribute('src', `${shareUrl(token)}/logo`);
+    await expectAccessible(page);
+    await context.close();
+  });
 
 test('Scenario Outline: Invalid links: expired and unknown links show only why', async ({ browser }) => {
   const expired = await linkMadeAt(new Date(Date.now() - 15 * DAY));

@@ -1,4 +1,5 @@
 import { getCleanFileReader } from '@/server/files';
+import { logoResponse } from '@/server/logoResponse';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 
 // The active workspace's logo (AIV-P2-077, ADR-016 point 2), for its signed-in members: the decision pack, its preview
@@ -13,13 +14,5 @@ export async function GET(): Promise<Response> {
     return file && typeof file !== 'string' && file.purpose === 'workspace_logo' ? file : null;
   });
   if (!result?.value) return new Response(null, { status: 404 });
-  return new Response(new Uint8Array(result.value.data), {
-    headers: {
-      'content-type': result.value.contentType,
-      // An SVG opened on its own runs nothing: no script, no fetch, sandboxed (ADR-016 point 2).
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-      'x-content-type-options': 'nosniff',
-      'cache-control': 'private, max-age=86400',
-    },
-  });
+  return logoResponse(result.value);
 }

@@ -11,6 +11,7 @@ import type {
   RecordHireInput,
 } from '../application/packs.ts';
 import type { MemberFactsInput } from '../domain/facts.ts';
+import type { ClientView } from '../domain/share.ts';
 import type {
   Alongside,
   MyClientLink,
@@ -242,6 +243,11 @@ export interface DecisionsContract {
 export interface ClientShares {
   /** The view, and whether the pack is decided now (`decided`: the page shows no reply form, AIV-P1-218). */
   openShare(token: string): Promise<OpenedShare>;
+  /**
+   * The workspace and stored view of a live link, for an image the page shows (the workspace logo, AIV-P1-291): nothing
+   * is recorded or audited, as it is not an open. Null for a malformed, unknown, expired or revoked link.
+   */
+  peekShare(token: string): Promise<{ workspaceId: string; view: ClientView } | null>;
   /**
    * The client's choices through the link (AIV-P2-014): Interview, Hold or Pass for every candidate in the shared view,
    * each with optional feedback (up to 1,000 characters), once per link. Stored on the share as the client's responses,

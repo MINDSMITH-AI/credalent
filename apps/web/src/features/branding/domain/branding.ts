@@ -49,6 +49,31 @@ export function logoProblem(bytes: Uint8Array, contentType: string): LogoProblem
   return square && (contentType !== 'image/png' || size.width >= MIN_LOGO_PX) ? null : 'shape';
 }
 
+/** One sRGB channel (0-255) as linear light. */
+const linear = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+/** Relative luminance (WCAG 2.2) of an sRGB colour given as 0-255 channels. */
+const luminance = (r: number, g: number, b: number) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+
+/** The share of a logo's visible pixels that must reach 3:1 against white (WCAG 2.2 non-text contrast). */
+const VISIBLE_SHARE = 0.02;
+
+/**
+ * Whether a logo will be hard to see on a white page (AIV-P1-291): fewer than 2% of its visible pixels (at least half
+ * opaque) reach 3:1 against white, such as a white mark on a transparent background. `rgba` is the decoded image, four
+ * bytes a pixel. A warning only: the logo is still saved.
+ */
+export function hardToSeeOnWhite(rgba: Uint8ClampedArray): boolean {
+  let visible = 0;
+  let contrasting = 0;
+  for (let i = 0; i + 3 < rgba.length; i += 4) {
+    if ((rgba[i + 3] ?? 0) < 128) continue;
+    visible += 1;
+    // Against white (luminance 1): (1 + 0.05) / (L + 0.05) >= 3 when L <= 0.3.
+    if (luminance(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0) <= 0.3) contrasting += 1;
+  }
+  return contrasting < Math.max(1, visible * VISIBLE_SHARE);
+}
+
 /** The same-origin address of the workspace's logo; `v` changes with the file, so a new logo is never a cached old one. */
 export const logoSrc = (logoFileId: string | null) => (logoFileId ? `/api/branding/logo?v=${logoFileId}` : null);
 
@@ -71,6 +96,8 @@ export type BrandingSectionView = {
   accept: string;
   /** The logo rules' refusal, or the server's on save. */
   logoError: LogoProblem | null;
+  /** The chosen logo will be hard to see on a white page (AIV-P1-291): a warning; it is still saved. */
+  logoHardToSee: boolean;
   nameMissing: boolean;
   status: BrandingStatus;
   onName(name: string): void;

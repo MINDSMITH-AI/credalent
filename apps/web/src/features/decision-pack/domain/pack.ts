@@ -18,7 +18,7 @@ import {
   type ShareSummary,
 } from '@credalent/decisions';
 import { z } from 'zod';
-import type { Accent } from '@/features/branding/domain/branding.ts';
+import type { Accent, Branding } from '@/features/branding/domain/branding.ts';
 import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import type { QuestionsView } from '@/features/evidence-profile/domain/questions.ts';
 import type { OverviewCompetency } from './overview.ts';
@@ -399,21 +399,32 @@ export const sharePath = (token: string) => `/share/${token}`;
 
 /**
  * What the client page shows, stored with the link when it is shared (AIV-P2-013): the preview the recruiter saw,
- * prepared for the client by the name the recruiter gave, and the workspace's accent. The logo stays out: it is served
- * to signed-in members only. Summaries and sources only, by construction (`PackPreview`), and the decisions module
- * refuses any view carrying a file link or contact detail.
+ * prepared for the client by the name the recruiter gave, and the workspace's accent and logo. The logo is its file id
+ * only, served through the link itself (`shareLogoPath`, AIV-P1-291). Summaries and sources only, by construction
+ * (`PackPreview`), and the decisions module refuses any view carrying a file link or contact detail.
  */
 export type ClientView = PackPreview & {
   accent: Accent;
+  /** The workspace logo's file id when the link was shared; absent on links shared before AIV-P1-291. */
+  logoFileId?: string | null;
   /** Simple mode's part (AIV-P1-268): the answer-by day and each person's figures; absent on links shared before it. */
   simple?: SimpleView;
 };
 
-export const clientViewOf = (preview: PackPreview, clientName: string, accent: Accent): ClientView => ({
+export const clientViewOf = (
+  preview: PackPreview,
+  clientName: string,
+  { accent, logoFileId }: Pick<Branding, 'accent' | 'logoFileId'>,
+): ClientView => ({
   ...preview,
   preparedFor: clientName,
   accent,
+  logoFileId,
 });
+
+/** The logo on a link's page (AIV-P1-291): served through the link, as the page is; null when the view has none. */
+export const shareLogoPath = (token: string, view: Pick<ClientView, 'logoFileId'>) =>
+  view.logoFileId ? `${sharePath(token)}/logo` : null;
 
 /** The stored view as the page reads it: our own write at share time, so only its dates need reviving from JSON. */
 export function clientViewFrom(stored: Record<string, unknown>): ClientView {

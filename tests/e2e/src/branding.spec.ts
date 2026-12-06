@@ -307,3 +307,39 @@ function png(fileName: string, width: number, height: number) {
   buffer.writeUInt32BE(height, 20);
   return { name: fileName, mimeType: 'image/png', buffer };
 }
+
+// AIV-P1-291 Scenario: Thumbnail and preview. A workspace of its own with a logo stored, so the serial workspace above
+// keeps none. This harness has no Blob storage, so the image itself is a 404 here (its bytes are proven in
+// tests/integration/src/branding.test.ts); the page draws both thumbnails and the preview from the stored id.
+for (const theme of themes)
+  test(`Scenario: Thumbnail and preview: the stored logo on a light and a dark page (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const logoAdmin = `logo.${theme}.${Date.now()}@example.com`;
+    const brand = `Logo ${theme} ${Date.now()}`;
+    const made = await approvedWorkspace(logoAdmin, brand);
+    const db = createDb(databaseUrl, { max: 1 });
+    try {
+      const workspaces = createWorkspaces(db, createAudit(db));
+      await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, (ctx) =>
+        workspaces.saveBranding(ctx, { name: brand, accent: 'ink', logoFileId: crypto.randomUUID() }),
+      );
+    } finally {
+      await db.$client.end();
+    }
+    await open(page, context, baseURL, logoAdmin, theme);
+    await page.goto('/app/settings/branding');
+    for (const surface of ['light', 'dark'])
+      await expect(page.getByRole('img', { name: `${brand} logo on a ${surface} page` })).toHaveAttribute(
+        'src',
+        /^\/api\/branding\/logo\?v=/,
+      );
+    await expect(page.getByRole('button', { name: 'Replace' })).toBeVisible();
+    await expect(page.getByRole('img', { name: `${brand} logo`, exact: true })).toHaveAttribute(
+      'src',
+      /^\/api\/branding\/logo/,
+    );
+    await expectAccessible(page);
+  });
