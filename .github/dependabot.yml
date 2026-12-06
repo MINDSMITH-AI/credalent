@@ -13,6 +13,12 @@ updates:
       # safety tests must run on that SDK, so only 0.221.x patches (AIV-P1-163). Lift when the distro moves to sdk-logs 3.x.
       - dependency-name: '@opentelemetry/sdk-logs'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Same reason for the span SDK: the distro builds the production TracerProvider on sdk-trace-base 2.x (AIV-P1-163).
+      - dependency-name: '@opentelemetry/sdk-trace-base'
+        update-types: ['version-update:semver-major']
+      # tests/architecture reads the TypeScript compiler API, which TypeScript 7 does not expose (see its entryPoints.ts).
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }

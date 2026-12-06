@@ -1,6 +1,6 @@
 import { SpanKind } from '@opentelemetry/api';
-import type { LogRecordProcessor, ReadWriteLogRecord } from '@opentelemetry/sdk-logs';
-import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
+import type { LogRecordProcessor, SdkLogRecord } from '@opentelemetry/sdk-logs';
+import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace-base';
 
 // Candidate personal data never leaves the process (AGENTS.md 1.2): every span, span event and log record passes
 // through `redact` before an exporter sees it. Allowlist first: a key not listed below exports as "[redacted]".
@@ -82,6 +82,8 @@ const ALLOWED = [
   'credalent.evidence.discarded.unknown_source',
   'credalent.evidence.discarded.claim_above_supporting',
   'credalent.evidence.discarded.no_evidence_grade',
+  // Sources whose links a mapping run reused, unchanged since the last run (AIV-P1-260): a count.
+  'credalent.evidence.sources_reused',
   // A catalogue eval run's end (AIV-P2-048): the version, tokens and failed case count; never a golden case.
   'credalent.catalogue.version',
   'credalent.catalogue.eval_tokens',
@@ -327,7 +329,7 @@ export const redactingSpanProcessor: SpanProcessor = {
 };
 
 export const redactingLogRecordProcessor: LogRecordProcessor = {
-  onEmit: (record: ReadWriteLogRecord) => {
+  onEmit: (record: SdkLogRecord) => {
     const environment = environmentOf(record.resource);
     if (environment !== undefined) record.setAttribute(ENVIRONMENT, environment as string);
     redact(record.attributes as Record<string, unknown>);

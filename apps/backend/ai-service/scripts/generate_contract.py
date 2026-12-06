@@ -35,7 +35,7 @@ def generate(out: Path) -> None:
                 "--use-annotated",
                 "--field-constraints",
                 "--target-python-version",
-                "3.13",
+                "3.14",
                 "--formatters",
                 "black",
                 "isort",

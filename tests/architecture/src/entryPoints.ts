@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+// shortcut: TypeScript 6 for the compiler API (TS 7 has none), upgrade when TS 7 exposes one; see package.json.
 import ts from 'typescript';
 import { walk, type Violation } from './rules.ts';
 

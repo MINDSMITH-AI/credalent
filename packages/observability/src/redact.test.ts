@@ -1,7 +1,12 @@
 import { SpanKind } from '@opentelemetry/api';
 import { LoggerProvider, InMemoryLogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import type { ReadWriteLogRecord } from '@opentelemetry/sdk-logs';
-import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor, type ReadableSpan } from '@opentelemetry/sdk-trace';
+import type { SdkLogRecord } from '@opentelemetry/sdk-logs';
+import {
+  BasicTracerProvider,
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  type ReadableSpan,
+} from '@opentelemetry/sdk-trace-base';
 import { describe, expect, it } from 'vitest';
 import { REDACTED, redactingLogRecordProcessor, redactingSpanProcessor, registerPersonalDataKeys } from './redact.ts';
 
@@ -15,8 +20,8 @@ function exportSpan(
   kind: SpanKind = SpanKind.INTERNAL,
 ) {
   const exporter = new InMemorySpanExporter();
-  const provider = new TracerProvider({
-    spanProcessors: [redactingSpanProcessor, new SimpleSpanProcessor({ exporter })],
+  const provider = new BasicTracerProvider({
+    spanProcessors: [redactingSpanProcessor, new SimpleSpanProcessor(exporter)],
   });
   const span = provider.getTracer('test').startSpan(name, { attributes, kind });
   if (exception) span.recordException(exception);
@@ -287,7 +292,7 @@ function emitLogIn(environment: string) {
     resource: resource(environment),
     setAttribute: (key: string, value: unknown) => (attributes[key] = value),
   };
-  redactingLogRecordProcessor.onEmit(record as unknown as ReadWriteLogRecord);
+  redactingLogRecordProcessor.onEmit(record as unknown as SdkLogRecord);
   return attributes;
 }
 
