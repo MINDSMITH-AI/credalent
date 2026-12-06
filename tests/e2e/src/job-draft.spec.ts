@@ -225,7 +225,8 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
   await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
 
-  // Version 1, a draft, with exactly the rows she kept (nine drafted, two suggested) and weights totalling 100.
+  // Version 1, a draft, with exactly the rows she kept (the drafted ones; the two suggestions were left unticked,
+  // AIV-P1-289) and weights totalling 100.
   await jobs.reload();
   await expect(jobs.getByRole('row').filter({ has: jobs.getByRole('link', { name: title }) })).toContainText(
     'Draft, needs approval',
@@ -233,7 +234,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await jobs.getByRole('link', { name: title }).click();
   await expect(jobs.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
   const rows = jobs.getByRole('row').filter({ hasText: /\d+%/ });
-  await expect(rows).toHaveCount(11);
+  await expect(rows).toHaveCount(9);
   const weights = (await rows.allInnerTexts()).map((text) => Number(/(\d+)%/.exec(text)?.[1]));
   expect(weights.reduce((sum, weight) => sum + weight, 0)).toBe(100);
   await expect(rows.filter({ hasText: 'Mentoring Junior Testers' })).toHaveCount(1);

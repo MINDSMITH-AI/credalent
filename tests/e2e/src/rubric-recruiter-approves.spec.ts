@@ -84,7 +84,8 @@ for (const theme of themes) {
     await approve.focus();
     await page.keyboard.press('Enter');
     const card = page.getByRole('dialog', { name: 'Preview: approve scoring guide version 1' });
-    await expect(card.getByRole('listitem')).toHaveCount(6);
+    // AIV-P1-289: one item per saved competency, the four drafted ones.
+    await expect(card.getByRole('listitem')).toHaveCount(4);
     await expect(card.getByRole('listitem').first()).toHaveText(/\d+% · Level \d of 5 · (Mandatory|Desirable)$/);
     await expect(card).toContainText('Nothing changes until you confirm.');
     await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();

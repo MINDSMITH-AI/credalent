@@ -262,7 +262,8 @@ const validWeight = (weight: number) => Number.isInteger(weight) && weight >= 1 
  * The rows with the kept ones' weights totalling 100 at once (AIV-P1-289): on a tick, a removal or a new row they
  * rebalance in proportion. The weights the recruiter typed (`typed`, latest last) hold their current value and the
  * other rows share the rest; when those rows cannot each get 1%, the oldest typed weight is let go, one at a time, and
- * with none held all are scaled. A weight that is not a whole percent from 1 to 100 changes nothing until it is fixed (rowErrors names it).
+ * with none held all are scaled. A weight that is not a whole percent from 1 to 100 changes nothing until it is
+ * fixed (rowErrors names it).
  */
 export function balanced<T extends DraftRow>(rows: readonly T[], typed: readonly string[] = []): T[] {
   const kept = rows.filter((row) => !row.removed);
