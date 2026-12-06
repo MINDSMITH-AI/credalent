@@ -3575,9 +3575,9 @@
     "panel": {
       "progress": "{submitted} of {of} scorecards in",
       "add": "Add interviewer",
-      "addFor": "Add an interviewer to the round with {name}",
+      "addFor": "Add interviewer to the round with {name}",
       "withdraw": "Not taking part",
-      "withdrawFor": "{interviewer} is not taking part in the round with {name}",
+      "withdrawFor": "Not taking part: {interviewer}, in the round with {name}",
       "addTitle": "Add an interviewer to {round} with {name}",
       "withdrawTitle": "{interviewer} is not taking part in {round}",
       "addConsequence": "They get their own scorecard for this interview, and the scorecard link and calendar file by email where sending is on.",

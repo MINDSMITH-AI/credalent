@@ -151,7 +151,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   await expect(rows.first()).toContainText('0 of 2 scorecards in');
 
   // "Add interviewer" on the scheduled round, from the keyboard: Rami joins with a reason.
-  const add = rows.first().getByRole('button', { name: 'Add an interviewer to the round with Youssef Aziz' });
+  const add = rows.first().getByRole('button', { name: 'Add interviewer to the round with Youssef Aziz' });
   await add.focus();
   await page.keyboard.press('Enter');
   const addCard = page.getByRole('dialog', { name: 'Add an interviewer to Round 1 with Youssef Aziz' });
@@ -168,7 +168,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   // Huda's row reads her title or her account's name; the recruiter's own row reads "You".
   await page
     .getByRole('button', {
-      name: new RegExp(`^(Huda Client|${hudaOption}) is not taking part in the round with Youssef Aziz$`),
+      name: new RegExp(`^Not taking part: (Huda Client|${hudaOption}), in the round with Youssef Aziz$`),
     })
     .click();
   const card = page.getByRole('dialog', { name: /is not taking part in Round 1$/ });
