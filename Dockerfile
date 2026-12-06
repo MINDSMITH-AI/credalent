@@ -2,7 +2,7 @@
 #   docker build --target web .       Next.js standalone server, non-root, port 3000
 #   docker build --target migrate .   `pnpm db:migrate` (node packages/db/src/cli.ts migrate), non-root
 #   docker build --target worker .    the worker host (node apps/backend/worker/src/main.ts), non-root, probes on 8080
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS source
+FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS source
 # Links each new ghcr.io package to the repository on its first push, so the workflow's token may write it (AIV-P5-029):
 # without it, a package named after the renamed repository is refused ("denied"). migrate and worker inherit it.
 LABEL org.opencontainers.image.source="https://github.com/MINDSMITH-AI/credalent"
@@ -15,7 +15,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 FROM source AS build
 RUN pnpm --filter web build
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS web
+FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS web
 LABEL org.opencontainers.image.source="https://github.com/MINDSMITH-AI/credalent"
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0

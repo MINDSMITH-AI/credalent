@@ -2,20 +2,20 @@
 name = "credalent-ai-service"
 version = "0.1.0"
 description = "Credalent's AI service: model calls for tasks @credalent/ai sends (ADR-015)."
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.14,<3.15"
 dependencies = [
-    "azure-identity>=1.27.0",
-    "fastapi>=0.165.0",
-    "openai>=3.57.0",
+    "azure-identity>=1.27.1",
+    "fastapi>=0.165.2",
+    "openai>=3.65.0",
     "pyjwt[crypto]>=2.15.1",
-    "uvicorn>=0.54.0",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
-    "datamodel-code-generator>=0.100.0",
-    "httpx>=0.28.1",
-    "httpx2>=2.16.2",
+    "datamodel-code-generator>=0.108.0",
+    "httpx>=0.29.0",
+    "httpx2>=2.18.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
@@ -30,7 +30,7 @@ packages = ["src/ai_service"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py313"
+target-version = "py314"
 # Generated from contract/*.schema.json (AGENTS.md 3.16): never hand-edited, so never linted or formatted by hand.
 extend-exclude = ["src/ai_service/contract"]
 
@@ -42,7 +42,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "RUF", "PT", "SIM"]
 
 [tool.mypy]
 strict = true
-python_version = "3.13"
+python_version = "3.14"
 files = ["src", "tests"]
 
 [tool.pytest.ini_options]

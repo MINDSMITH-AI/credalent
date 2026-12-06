@@ -64,9 +64,13 @@ export default async function warm(config: FullConfig) {
     const warmMain = async () => {
       const baseURL = baseURLOf('gallery');
       // AP (seed.ts) reaches the recruiter pages; the console pages compile for her too and answer 403.
+      const [recruiterBase, candidateBase] = await Promise.all([
+        browser.newContext({ baseURL }),
+        browser.newContext({ baseURL }),
+      ]);
       const [recruiter, candidateContext] = await Promise.all([
-        signedIn(await browser.newContext({ baseURL }), baseURL, '/sign-in', 'ap@example.com'),
-        signedIn(await browser.newContext({ baseURL }), baseURL, '/candidates/sign-in', 'sara@example.com'),
+        signedIn(recruiterBase, baseURL, '/sign-in', 'ap@example.com'),
+        signedIn(candidateBase, baseURL, '/candidates/sign-in', 'sara@example.com'),
       ]);
       await Promise.all([
         open(

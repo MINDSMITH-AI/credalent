@@ -6,7 +6,7 @@ import { context, metrics, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { MeterProvider, MetricReader, type ResourceMetrics } from '@opentelemetry/sdk-metrics';
-import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createDb, inboxTable, newEnvelope, uuidv7, type Db, type Envelope, type EventDefinition } from '@credalent/db';
 import type { Delivery, Handler } from '@credalent/db/consumer';
@@ -100,7 +100,7 @@ const deadLetterCount = async (queue: string) => {
 beforeAll(async () => {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
-  trace.setGlobalTracerProvider(new BasicTracerProvider({ spanProcessors: [new SimpleSpanProcessor(spans)] }));
+  trace.setGlobalTracerProvider(new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter: spans })] }));
   // The counter is created when the module loads, so the meter provider comes first (as initTelemetry in the worker).
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
   ({ createConsumer } = await import('@credalent/db/consumer'));

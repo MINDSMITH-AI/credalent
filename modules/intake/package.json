@@ -18,14 +18,14 @@
     "@credalent/jobs": "workspace:*",
     "@credalent/workspaces": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "read-excel-file": "9.3.12",
+    "read-excel-file": "9.3.20",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
-    "@types/node": "26.6.6",
-    "oxlint": "1.94.0",
-    "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "@types/node": "26.6.11",
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
