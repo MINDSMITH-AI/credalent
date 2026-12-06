@@ -934,6 +934,10 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
       sql`select note from evidence.request_answer where request_id = ${request.requestId} and competency_id = ${COST}`,
     );
     expect(savedNotes.map((a) => a.note)).toEqual([NOTE]);
+    // AIV-P1-276: the profile's "Answers to your request" lists it as a note, with the source made from it.
+    const read = await answers(ALEX, w1, maria);
+    expect(read?.rows.find((r) => r.competencyId === COST)).toMatchObject({ answer: 'note', fileId: null, link: null });
+    expect(read?.rows.find((r) => r.competencyId === COST)?.sourceIds).toHaveLength(1);
     const [source] = await portalSources(maria);
     const items = await rows<{ excerpt: string; provenance: string; strength: string; mapping_id: string | null }>(
       w1,

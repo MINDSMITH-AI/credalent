@@ -81,6 +81,25 @@ describe('answerRows', () => {
     expect(answerRows(answers, names, [], [item('i-e2e', 's-e2e', true)], files).rows[0]?.status).toBe('contradicts');
   });
 
+  // AIV-P1-286 on main: a note is an answer. SAFETY: mutation check: left 'note' out of the statuses -> this test failed
+  it('a note she wrote is an answer with its status, and nothing opens it', () => {
+    const noted = {
+      ...answers,
+      rows: [
+        {
+          competencyId: 'api',
+          answer: 'note' as const,
+          fileId: null,
+          link: null,
+          answeredAt: AT,
+          sourceIds: ['s-api'],
+        },
+      ],
+    };
+    const [row] = answerRows(noted, names, [result('api', ['i-api'])], [item('i-api', 's-api')], files).rows;
+    expect(row).toMatchObject({ answer: 'note', status: 'used', href: null });
+  });
+
   it('a scoring guide approved since her answer names none of it: still answered, never "Waiting"', () => {
     expect(answerRows(answers, new Map([['other', 'Other']]), [], [], files)).toEqual({
       sentAt: SENT,

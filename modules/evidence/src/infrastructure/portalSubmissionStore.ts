@@ -187,6 +187,8 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           competencyId: requestItem.competencyId,
           link: requestAnswer.link,
           fileId: requestAnswer.fileId,
+          // Whether she wrote a note (AIV-P1-286); its words stay in the evidence, never in this read.
+          noted: sql<boolean>`${requestAnswer.note} is not null`,
           interview: requestAnswer.interview,
           answeredAt: requestAnswer.updatedAt,
         })
@@ -210,7 +212,17 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         answered,
         rows: asked.map((a) => ({
           competencyId: a.competencyId,
-          answer: !answered ? null : a.interview ? 'cannot_share' : a.fileId ? 'file' : a.link ? 'link' : null,
+          answer: !answered
+            ? null
+            : a.interview
+              ? 'cannot_share'
+              : a.fileId
+                ? 'file'
+                : a.link
+                  ? 'link'
+                  : a.noted
+                    ? 'note'
+                    : null,
           fileId: answered ? a.fileId : null,
           link: answered ? a.link : null,
           answeredAt: answered ? a.answeredAt : null,

@@ -42,7 +42,7 @@ export function answerRows(
       const sources = new Set(r.sourceIds);
       const made = evidence.filter((i) => sources.has(i.source.id));
       const status: AnswerStatus =
-        r.answer === 'file' || r.answer === 'link'
+        r.answer === 'file' || r.answer === 'link' || r.answer === 'note'
           ? made.some((i) => i.openContradiction)
             ? 'contradicts'
             : made.some((i) => cited.has(i.id))

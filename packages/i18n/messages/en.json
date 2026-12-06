@@ -3443,6 +3443,7 @@
       "given": "{what} · {at, date, medium}",
       "file": "A file",
       "link": "A link",
+      "note": "A note",
       "cannotShare": "I cannot share this",
       "none": "No answer",
       "status": {

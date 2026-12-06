@@ -29,7 +29,7 @@ export type RequestAnswers = {
   answered: boolean;
   rows: {
     competencyId: string;
-    answer: 'file' | 'link' | 'cannot_share' | null;
+    answer: 'file' | 'link' | 'note' | 'cannot_share' | null;
     fileId: string | null;
     link: string | null;
     answeredAt: Date | null;

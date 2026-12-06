@@ -173,7 +173,7 @@ export function toInbox(
 }
 
 /** The first pass asks for evidence or a work sample. */
-export const asksForEvidence = (row: Pick<InboxRow, 'firstPass'>) =>
+const asksForEvidence = (row: Pick<InboxRow, 'firstPass'>) =>
   row.firstPass.status === 'done' &&
   (row.firstPass.nextStep === 'request_evidence' || row.firstPass.nextStep === 'request_work_sample');
 
@@ -188,7 +188,7 @@ export function rowsInView(data: InboxData, view: View): InboxRow[] {
       return data.rows.filter((row) => worth.has(row.personId));
     }
     case 'needsEvidence':
-      return data.rows.filter((row) => asksForEvidence(row) && !reviewsAnswer(row));
+      return data.rows.filter((row) => asksForEvidence(row) && !row.answered);
     case 'needsLook':
       return data.rows.filter((row) => row.needsLook);
     case 'severalJobs':
