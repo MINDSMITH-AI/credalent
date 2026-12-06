@@ -18,6 +18,8 @@ export type RubricRead = {
 export type RankRead = {
   candidateId: string;
   rank: number;
+  /** With a backed score of 0, the tied band of the "up to" score the row is listed in (assessment's `claimsBand`); else null. */
+  band: { from: number; to: number; width: number } | null;
   backedScore: number;
   upperBound: number;
   meetsNeed: number;
@@ -181,7 +183,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
           id: `facts:${one.id}`,
           kind: 'document',
           text: [
-            ...(row ? [rowLine(key, row, names, out.ranking.length)] : []),
+            ...(row ? [rowLine(key, row, names, out.ranking)] : []),
             ...(competencies ?? []).map(
               (c) =>
                 `${names.get(c.competencyId) ?? 'A competency'}: proven level ${c.provenLevel}, up to ${c.claimedLevel} if claims hold.`,
@@ -214,7 +216,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
       if (!person) continue;
       const key = keyFor(person);
       add(
-        { id: `facts:${row.candidateId}`, kind: 'document', text: rowLine(key, row, names, out.ranking.length) },
+        { id: `facts:${row.candidateId}`, kind: 'document', text: rowLine(key, row, names, out.ranking) },
         { label: `${person.name} · ranking`, href: candidateHref(row.candidateId, theJob.id) },
       );
       const lead = row.leadItemId ? await reads.evidenceItem(ctx, row.leadItemId) : null;
@@ -283,10 +285,17 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   }
 }
 
-function rowLine(key: string, row: RankRead, names: Map<string, string>, of: number) {
+/** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
+function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[]) {
   const gaps = row.gaps.map((id) => names.get(id)).filter(Boolean);
+  const { band } = row;
+  // A claims-only candidate is described by its tied band, never by a position inside it (AIV-P1-253, ADR-006 point 8).
+  const inBand = band ? ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to) : [];
+  const basis = `${row.backedScore} of 100 backed by evidence, up to ${row.upperBound} if claims hold.`;
   return [
-    `${key}: ranked ${row.rank} of ${of}, ${row.backedScore} of 100 backed by evidence, up to ${row.upperBound} if claims hold.`,
+    band
+      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score (positions ${Math.min(...inBand.map((r) => r.rank))} to ${Math.max(...inBand.map((r) => r.rank))} of ${ranking.length}), listed in application order, not ranked within the band; ${basis}`
+      : `${key}: ranked ${row.rank} of ${ranking.length}, ${basis}`,
     `Meets the need on ${row.meetsNeed} of ${row.competencyCount} competencies; confidence ${row.confidence}.`,
     ...(gaps.length ? [`To check in interview: ${gaps.join(', ')}.`] : []),
   ].join(' ');
