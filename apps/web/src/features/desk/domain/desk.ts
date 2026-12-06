@@ -138,6 +138,20 @@ export type Desk = {
 export const needsYou = (desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'>) =>
   desk.you.length + desk.answered.length + desk.clientsReceived.length;
 
+/**
+ * The action cards `needsYou` counts that one job holds up, for the Jobs list's "Needs your action" (AIV-P1-283): by
+ * the job's id where the card carries it, else by its title. The Inbox's triage card names no job.
+ * shortcut: scorecard, undelivered, answered and client cards name their job by title only, so two open jobs with one
+ * title share those; carry the job id on every card when a workspace reuses titles.
+ */
+export const needsYouFor = (
+  desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'>,
+  job: { id: string; title: string },
+) =>
+  [...desk.you, ...desk.answered, ...desk.clientsReceived].filter((card) =>
+    'jobId' in card ? card.jobId === job.id : card.job === job.title,
+  ).length;
+
 export type DayPart = 'morning' | 'afternoon' | 'evening';
 
 /** "Good morning" until 12:00, "Good afternoon" until 18:00, then "Good evening", by the hour in `timeZone`. */

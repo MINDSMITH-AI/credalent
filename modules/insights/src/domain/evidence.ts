@@ -55,12 +55,6 @@ export function coverageCounts(roles: readonly RoleEvidence[]): CoverageCounts {
   };
 }
 
-/** A job's own coverage in whole percent, for the Active jobs table; null while nobody is ranked. */
-export function roleCoveragePercent(role: RoleEvidence): number | null {
-  const { cells, backed } = coverageCounts([role]);
-  return cells === 0 ? null : Math.round((backed / cells) * 100);
-}
-
 /**
  * The thin competencies of roles with someone ranked, fewest backed first, then the heaviest. A competency backed for
  * everyone ranked (3 of 3 on a short ranking) is not thin: there is nobody to ask.

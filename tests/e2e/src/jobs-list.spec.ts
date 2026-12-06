@@ -1,6 +1,12 @@
+import { createAudit } from '@credalent/audit/composition';
+import { createDb } from '@credalent/db/client';
+import { createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-006: AP's workspace "Demo" has the five demo jobs (seed.ts); Nadia's workspace has none. Not Alex's
 // "Demo Hiring Co", where the add-job spec adds jobs.
@@ -12,8 +18,9 @@ const row = (page: Page, title: string) =>
 test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
-  // "Needs your action" counts only what is known: the draft rubric. Packs and evidence requests are not built yet.
-  for (const name of ['All 5', 'Needs your action 1', 'Scoring guide not approved 1'])
+  // AIV-P1-283: "Needs your action" counts My desk's cards for these jobs, at least the draft scoring guide to approve;
+  // other specs on this database add more.
+  for (const name of ['All 5', /^Needs your action [1-9]\d*$/, 'Scoring guide not approved 1'])
     await expect(page.getByRole('radio', { name })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
   await expect(page.getByText('Every job runs on an approved scoring guide:', { exact: false })).toBeVisible();
@@ -23,10 +30,12 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
   await expect(sae.getByRole('cell')).toHaveText([
     'Senior AI EngineerEngineering · DIFC, Dubai',
     'Head of Engineering',
-    'Round 1 interviews',
+    // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
+    /^Round \d$/,
     // A count shows its basis; before anything is assessed it is a bare "0" (AIV-P1-165).
     /^(0|\d+Observed)$/,
-    'Not yet available',
+    // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
+    /^(Not yet available|\d+ of \d+Observed)$/,
     'Approved',
     // AIV-P1-165 "The next action is the button": for an admin or recruiter, an approved job's is "Add CVs".
     'Add CVs',
@@ -44,7 +53,8 @@ test('Scenario: A job without an approved scoring guide is not assessed', async 
   await expect(row(page, 'Senior Product Designer').getByRole('cell')).toHaveText([
     'Senior Product DesignerDesign · Abu Dhabi',
     'Design Director',
-    'Writing the scoring guide',
+    // AIV-P1-283: the job header's current step, not the stored "Writing the scoring guide".
+    'Job and scoring guide',
     // AIV-P1-165: a zero count is "0", with no "Observed" chip.
     '0',
     'Starts after scoring guide approval',
@@ -97,7 +107,14 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
     await expectAccessible(page);
-    await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, { fullPage: true });
+    // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283).
+    await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
+      fullPage: true,
+      mask: [
+        page.getByRole('table', { name: 'Jobs' }).locator('tbody td:nth-child(3), tbody td:nth-child(5)'),
+        page.getByRole('radio', { name: /^Needs your action/ }),
+      ],
+    });
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'nadia@example.com' });
     await page.goto('/app/jobs');
@@ -105,3 +122,68 @@ for (const theme of themes) {
     await expectAccessible(page);
   });
 }
+
+// AIV-P1-283 "A hiring owner sees only granted jobs": Head of Engineering is granted Senior AI Engineer, and their row
+// reads the same stage as AP's.
+test('Scenario: A hiring owner sees only granted jobs, with the same stage and counts', async ({ page, context }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/jobs');
+  // Stage, Assessed and Evidence found; the hiring owner's Next action is read, not a button.
+  const cells = (p: Page) =>
+    row(p, 'Senior AI Engineer')
+      .getByRole('cell')
+      .evaluateAll((all) => all.slice(2, 5).map((cell) => cell.textContent));
+  const adminSees = await cells(page);
+  await context.clearCookies({ name: '__Host-credalent-session' });
+  await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
+  await page.goto('/app/jobs');
+  await expect(row(page, 'Senior AI Engineer')).toHaveCount(1);
+  expect(await cells(page)).toEqual(adminSees);
+  // Head of Engineering is granted the jobs they own (seed.ts), never Senior Product Manager, Payments.
+  await expect(row(page, 'Senior Product Manager, Payments')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /^All \d+$/ })).not.toHaveAccessibleName('All 5');
+});
+
+// AIV-P1-283 "Needs your action matches My desk": a workspace of its own whose one job has a scoring guide to approve,
+// so My desk's cards are all this job's; the Jobs list's count is My desk's.
+test('Scenario: Needs your action matches My desk', async ({ page }) => {
+  const email = `needs.${Date.now()}@example.com`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(email, `Needs ${Date.now()}`);
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const workspaces = createWorkspaces(db, createAudit(db));
+    await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, async (ctx) => {
+      const jobs = createJobs(workspaces, createAudit(db));
+      const job = await jobs.createJob(ctx, {
+        title: 'Senior QA Automation Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Senior QA Automation Engineer, synthetic e2e job with a scoring guide to approve.',
+        hiringOwnerUserId: null,
+        synthetic: true,
+      });
+      await jobs.saveRubric(ctx, job.id, {
+        successStatement: 'Ships reliable test suites.',
+        competencies: [
+          {
+            name: 'Test automation',
+            evidenceExpected: 'Evidence of test automation',
+            weightPercent: 100,
+            levelNeeded: 3,
+            type: 'mandatory',
+            origin: 'from_description',
+          },
+        ],
+      });
+    });
+  } finally {
+    await db.$client.end();
+  }
+  await signIn(page, { email });
+  await page.goto('/app');
+  const lead = page.getByText(/\. \d+ things? needs? you today\./);
+  await expect(lead).toBeVisible();
+  const desk = Number(/\. (\d+) thing/.exec((await lead.textContent()) ?? '')?.[1]);
+  expect(desk).toBeGreaterThan(0);
+  await page.goto('/app/jobs');
+  await expect(page.getByRole('radio', { name: `Needs your action ${desk}` })).toBeVisible();
+});

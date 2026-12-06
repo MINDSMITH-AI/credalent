@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageCounts, roleCoveragePercent, thinCompetencies, type RoleEvidence } from './evidence.ts';
+import { coverageCounts, thinCompetencies, type RoleEvidence } from './evidence.ts';
 
 // AIV-P2-027 and AIV-P2-026: thin evidence and coverage over each approved job's top 10.
 const role = (jobId: string, backedFor: Record<string, number>, ranked = 10, weights: Record<string, number> = {}) =>
@@ -54,9 +54,8 @@ describe('Scenario: Thin evidence is a gap to close', () => {
     expect(thinCompetencies([role('a', { x: 3 }, 3)])).toEqual([]);
   });
 
-  it('a role with nobody ranked has no thin competencies and no coverage', () => {
+  it('a role with nobody ranked has no thin competencies', () => {
     expect(thinCompetencies([role('a', { x: 0 }, 0)])).toEqual([]);
-    expect(roleCoveragePercent(role('a', { x: 0 }, 0))).toBeNull();
   });
 });
 
@@ -67,6 +66,5 @@ describe('Scenario: Evidence coverage', () => {
       cells: 30,
       backed: 16,
     });
-    expect(roleCoveragePercent(role('a', { x: 5, y: 10 }))).toBe(75);
   });
 });

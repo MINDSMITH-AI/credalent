@@ -54,6 +54,9 @@ export type JobFacts = {
   decided: boolean;
 };
 
+/** A job's facts as read (`loadJobFacts`), with "Evidence found": the assessed candidates with a backed competency. */
+export type ReadFacts = Omit<JobFacts, 'approved'> & { backed: number };
+
 /**
  * Each step's state from the job's facts (AIV-P1-279). A step is done once its fact holds and Calibrate is blocked. A
  * step under way (a round with scorecards to come, a pack waiting for decisions) is current; with none under way, the
@@ -85,6 +88,15 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
   };
   return Object.fromEntries(JOB_PAGES.map((page) => [page, state(page)])) as Record<JobPage, StepState>;
 }
+
+/**
+ * The job's current step, for the Jobs list's stage (AIV-P1-283); null when no step is current. With a round under way
+ * and a pack waiting both current, the first (Interviews) names the stage.
+ */
+export const currentStep = (f: JobFacts): JobPage | null => {
+  const steps = jobSteps(f);
+  return JOB_PAGES.find((page) => steps[page] === 'current') ?? null;
+};
 
 /**
  * The latest round of a job's interviews (`listInterviews` leaves cancelled ones out), its submitted scorecards and
