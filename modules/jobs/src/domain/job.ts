@@ -171,8 +171,8 @@ export function assertValidCompetencies(
 }
 
 /**
- * Weights scaled proportionally to total `total`, 100 unless given (AIV-P1-010, AIV-P1-082; Add a job holds one weight
- * and shares the rest, AIV-P1-289), by largest remainder: a weight whose share is
+ * Weights scaled proportionally to total `total`, 100 unless given (AIV-P1-010, AIV-P1-082; Add a job holds the typed
+ * weights and shares the rest, AIV-P1-289), by largest remainder: a weight whose share is
  * under 1% gets 1%, the rest share what is left, each rounded down, and the points still missing go one each to the
  * largest remainders (earlier first on a tie). So the total is exactly `total`, a heavier weight never ends lighter, and equal
  * weights end within 1 of each other. Weights that already total it are kept as they are. Needs at most `total` weights.

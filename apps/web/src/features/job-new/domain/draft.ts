@@ -260,9 +260,9 @@ const validWeight = (weight: number) => Number.isInteger(weight) && weight >= 1 
 
 /**
  * The rows with the kept ones' weights totalling 100 at once (AIV-P1-289): on a tick, a removal or a new row they
- * rebalance in proportion. The weights the recruiter typed (`typed`, latest last) stay as typed and the other rows
- * share the rest; when those rows cannot each get 1%, only the latest typed weight is held, and failing that all are
- * scaled. A weight that is not a whole percent from 1 to 100 changes nothing until it is fixed (rowErrors names it).
+ * rebalance in proportion. The weights the recruiter typed (`typed`, latest last) hold their current value and the
+ * other rows share the rest; when those rows cannot each get 1%, the oldest typed weight is let go, one at a time, and
+ * with none held all are scaled. A weight that is not a whole percent from 1 to 100 changes nothing until it is fixed (rowErrors names it).
  */
 export function balanced<T extends DraftRow>(rows: readonly T[], typed: readonly string[] = []): T[] {
   const kept = rows.filter((row) => !row.removed);
@@ -272,7 +272,9 @@ export function balanced<T extends DraftRow>(rows: readonly T[], typed: readonly
     const room = 100 - kept.reduce((sum, row) => (ids.includes(row.id) ? sum + row.weightPercent : sum), 0);
     return free.length > 0 && room >= free.length ? { free, room } : null;
   };
-  const hold = fits(typed) ?? fits(typed.slice(-1));
+  const ids = typed.filter((id) => kept.some((row) => row.id === id));
+  let hold: ReturnType<typeof fits> = null;
+  for (let i = 0; i < ids.length && !hold; i++) hold = fits(ids.slice(i));
   // The save's rule (rebalanceWeights), to the room the typed weights leave.
   const scaled = hold ? rebalanceWeights(hold.free, hold.room) : rebalanceWeights(kept);
   const byId = new Map(scaled.map((row) => [row.id, row]));
