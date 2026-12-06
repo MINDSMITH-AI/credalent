@@ -97,6 +97,7 @@ export async function loadProfile(
     const fileName = (fileId && (await getFiles()?.files.fileNames(ctx, [fileId]))?.get(fileId)) || null;
     const uncitedLinkCount = (await getEvidence().getEvidenceMapping(ctx, candidateId, job))?.uncitedLinkCount ?? 0;
     const listedProfiles = await getEvidence().listListedProfiles(ctx, candidateId, job);
+    const unavailableRepositories = await getEvidence().listUnavailableRepositoryReads(ctx, candidateId, job);
     const base = {
       jobId: job,
       jobTitle: found.title,
@@ -111,6 +112,10 @@ export async function loadProfile(
       canRateAi: ctx.role !== 'interviewer',
       uncitedLinkCount,
       listedProfiles: listedProfiles.map((claim) => (seesFiles ? claim : { ...claim, login: null })),
+      unavailableRepositories: unavailableRepositories.map(({ sourceId, url }) => ({
+        sourceId,
+        url: seesFiles ? url : null,
+      })),
     };
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
     const cv = (rubricApproved: boolean) => (status ? cvView(status, { jobId: job, rubricApproved }, seesFiles) : null);

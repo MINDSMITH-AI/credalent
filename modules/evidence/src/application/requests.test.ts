@@ -343,6 +343,7 @@ const expansion = (id: string, login: string, status: 'pending' | 'expanded' | '
   synthetic: true,
   status,
   queued: 0,
+  readerAppUnavailable: false,
 });
 const sendPorts = (found: EvidenceRequestView, removeListedProfile = vi.fn(async () => undefined)) => ({
   removeListedProfile,

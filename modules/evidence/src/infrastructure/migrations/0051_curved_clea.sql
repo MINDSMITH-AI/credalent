@@ -1,0 +1,2 @@
+ALTER TABLE "evidence"."profile_expansion" ADD COLUMN "reader_app_unavailable" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "evidence"."repository_read" ADD COLUMN "reader_app_unavailable" boolean DEFAULT false NOT NULL;

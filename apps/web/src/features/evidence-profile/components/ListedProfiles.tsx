@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, ProvenanceTag } from '@credalent/ui';
 import type { ProfileData } from '../domain/profile.ts';
+import { icon } from './icon.tsx';
 
 // AIV-P1-179: a GitHub profile the CV lists that Credalent could not read, as a claim on the candidate evidence profile.
 // Deviation: the Candidate artboard (docs/01-design/artboards/Candidate.dc.html) draws no such row; it reuses the
@@ -13,12 +14,16 @@ import type { ProfileData } from '../domain/profile.ts';
 // AIV-P1-256 (owner, 4 Dec 2026): a profile not read yet (`pending`) is drawn in the same card, titled "GitHub profile
 // listed, not read yet", so a read that never ran is not silent. It has no "Request evidence" button: the read is
 // still due, and a request asks only for a profile that could not be read.
+// AIV-P1-259: when Credalent's GitHub reader app is unavailable, a pending profile and each pending repository say so
+// in the same card (icon and words), and state that it says nothing about the candidate's work. No new layout.
 
 export function ListedProfiles({
   claims,
+  unavailableRepositories,
   onRequestEvidence,
 }: {
   claims: ProfileData['listedProfiles'];
+  unavailableRepositories: ProfileData['unavailableRepositories'];
   /** "Request evidence", for the members the server allows it; absent, no button is drawn. */
   onRequestEvidence: (() => void) | null;
 }) {
@@ -46,6 +51,7 @@ export function ListedProfiles({
                 <strong className="font-semibold text-text">{t('candidateProfile.limit')}</strong>{' '}
                 {t(`candidateProfile.listedProfile.${claim.status === 'pending' ? 'pendingLimit' : 'limit'}`)}
               </p>
+              {claim.readerAppUnavailable && <AppUnavailableLine />}
               {onRequestEvidence && claim.status !== 'pending' && (
                 <div>
                   <Button
@@ -60,7 +66,29 @@ export function ListedProfiles({
             </article>
           </li>
         ))}
+        {unavailableRepositories.map((repository) => (
+          <li key={repository.sourceId}>
+            <article aria-labelledby={`unread-${repository.sourceId}`} className="flex flex-col gap-2.5">
+              <h3 id={`unread-${repository.sourceId}`} className="text-card text-text">
+                {t('candidateProfile.unreadRepository.title')}
+              </h3>
+              {repository.url && <p className="font-mono text-meta text-text-2">{repository.url}</p>}
+              <AppUnavailableLine />
+            </article>
+          </li>
+        ))}
       </ul>
     </Card>
+  );
+}
+
+/** The status line: an icon and words, never colour alone (AGENTS.md 4). */
+function AppUnavailableLine() {
+  const t = useTranslations();
+  return (
+    <p className="flex max-w-[72ch] items-start gap-2 text-meta text-text-2 [&>svg]:mt-0.5">
+      {icon(<path d="M12 8v5m0 3.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" />)}
+      {t('candidateProfile.listedProfile.appUnavailable')}
+    </p>
   );
 }

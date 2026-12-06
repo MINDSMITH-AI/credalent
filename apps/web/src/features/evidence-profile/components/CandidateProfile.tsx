@@ -356,8 +356,12 @@ export function CandidateProfile({
             </p>
           )}
           {view.needs.length > 0 && <AgainstNeed rows={view.needs} />}
-          {view.listedProfiles.length > 0 && (
-            <ListedProfiles claims={view.listedProfiles} onRequestEvidence={actions?.requestEvidence ?? null} />
+          {(view.listedProfiles.length > 0 || view.unavailableRepositories.length > 0) && (
+            <ListedProfiles
+              claims={view.listedProfiles}
+              unavailableRepositories={view.unavailableRepositories}
+              onRequestEvidence={actions?.requestEvidence ?? null}
+            />
           )}
           {history && history.length > 0 && (
             <ScoreHistory steps={history} title={t('candidateProfile.history.title')} headingId="history" />

@@ -29,10 +29,22 @@ export function profileExpansionStore(tx: Tx): ProfileExpansionStore {
         .from(profileExpansion)
         .where(and(eq(profileExpansion.workspaceId, workspaceId), eq(profileExpansion.candidateId, candidateId)))
         .orderBy(profileExpansion.login),
+    async markReaderAppUnavailable(workspaceId, id) {
+      await tx
+        .update(profileExpansion)
+        .set({ readerAppUnavailable: true })
+        .where(
+          and(
+            eq(profileExpansion.workspaceId, workspaceId),
+            eq(profileExpansion.id, id),
+            eq(profileExpansion.status, 'pending'),
+          ),
+        );
+    },
     async settle(workspaceId, id, status, queued) {
       const settled = await tx
         .update(profileExpansion)
-        .set({ status, queued })
+        .set({ status, queued, readerAppUnavailable: false })
         .where(
           and(
             eq(profileExpansion.workspaceId, workspaceId),

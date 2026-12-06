@@ -24,6 +24,18 @@
     "threshold": 0
   },
   {
+    "key": "github-reader-app-unavailable",
+    "scope": "appInsights",
+    "description": "The GitHub reader app could not get an installation token (AIV-P1-259): repository reads wait, 15 minutes at a time",
+    "severity": 2,
+    "frequency": "PT5M",
+    "window": "PT15M",
+    "query": "traces | where tostring(customDimensions[\"code\"]) == \"reader_app_unavailable\" | summarize failed = sum(itemCount)",
+    "measure": "failed",
+    "operator": "GreaterThan",
+    "threshold": 0
+  },
+  {
     "key": "ingestion-cap",
     "scope": "workspace",
     "description": "Log Analytics ingestion today above 80% of the daily cap",

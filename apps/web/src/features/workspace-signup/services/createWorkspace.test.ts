@@ -71,9 +71,10 @@ describe('createWorkspace (server action)', () => {
   });
 
   // SAFETY: mutation check: removed the activeWorkspace check -> this test failed (a second workspace was created)
+  // AIV-P1-301: a redirect, not forbidden(): a form action's rejection never shows the 403 page.
   it('refuses a user who already has a workspace, so it cannot switch them out of it', async () => {
     workspaces.activeWorkspace.mockResolvedValue('w0');
-    await expect(submit({ hiringFocus: 'sales' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(submit({ hiringFocus: 'sales' })).rejects.toThrow('NEXT_REDIRECT;/no-access');
     expect(workspaces.createWorkspace).not.toHaveBeenCalled();
   });
 

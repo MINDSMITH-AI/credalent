@@ -24,6 +24,9 @@ const workspaces = {
   authorize: vi.fn(async (_ctx: unknown, action: string) => {
     calls.push(`authorize ${action}`);
   }),
+  changeRole: vi.fn(async (input: { targetUserId: string; role: string }) => {
+    calls.push(`role ${input.targetUserId} ${input.role}`);
+  }),
   removeMember: vi.fn(async (_ctx: unknown, userId: string) => {
     calls.push(`remove ${userId}`);
   }),
@@ -45,11 +48,17 @@ const EXPIRES = new Date('2026-12-07T09:00:00Z');
 const QA = '0190d4a2-0000-7000-9000-000000001281'; // Senior QA Automation Engineer (E2E run 6 Dec)
 const TOKEN = '0190d4a2-0000-7000-8000-000000000001.secret+token';
 let outbound = false;
+let refused = false;
 
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => workspaces,
-  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
+  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
+    // As the real one when the admin's role changed after the page loaded: forbidden() carries this digest.
+    if (refused)
+      throw Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' });
+    return { value: await fn(ctx) };
+  },
   // As the real one: validate the input, authorise the action in the context, then run the handler.
   workspaceAction:
     <I, R>(action: string, handler: (c: typeof ctx, input: I) => Promise<R>, options: { input: ZodType<I> }) =>
@@ -88,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
   logged.length = 0;
+  refused = false;
 });
 
 describe('Scenario: A removed hiring owner is not emailed', () => {
@@ -234,5 +244,54 @@ describe('Scenario: Invite a hiring owner for one job', () => {
     const result = await copyInviteLinkAgain({ jobId: QA, invitationId: HEAD });
     expect(calls).toEqual(['authorize job.invite', `reissue ${HEAD} for ${QA}`]);
     expect(result).toMatchObject({ ok: true, link: { email: 'hassan@example.com' } });
+  });
+});
+
+// AIV-P1-301: a form action's rejection never shows the 403 page, but its redirect is followed.
+describe('Scenario: A refused member action shows the No access page', () => {
+  // SAFETY: mutation check: removed refusedToNoAccess from the catch -> these tests failed (the 403 digest was rethrown)
+  it('inviteMember redirects to /no-access and stores nothing', async () => {
+    refused = true;
+    await expect(invite()).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access'),
+    });
+    expect(workspaces.inviteMember).not.toHaveBeenCalled();
+  });
+
+  it('manageMember redirects to /no-access and changes nothing', async () => {
+    refused = true;
+    await expect(remove(HEAD)).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access'),
+    });
+    expect(workspaces.removeMember).not.toHaveBeenCalled();
+  });
+});
+
+const role = () => {
+  const form = new FormData();
+  form.set('intent', 'role');
+  form.set('userId', HEAD);
+  form.set('role', 'recruiter');
+  return manageMember(initialManageState, form);
+};
+
+describe('Scenario: Changing a role', () => {
+  // SAFETY: mutation check: dropped the changeRole call -> this test failed (the role was never changed)
+  it('authorises the admin, then changes the role of the member named, in the workspace the server holds', async () => {
+    expect(await role()).toEqual({ error: null, done: 1, link: null });
+    expect(calls).toEqual(['authorize member.invite', `role ${HEAD} recruiter`]);
+    expect(workspaces.changeRole).toHaveBeenCalledWith({
+      workspaceId: 'w1',
+      actorUserId: 'admin',
+      targetUserId: HEAD,
+      role: 'recruiter',
+    });
+  });
+
+  // SAFETY: mutation check: removed refusedToNoAccess from manageMember -> this test failed (the 403 digest was rethrown)
+  it('a refused admin is sent to /no-access and no role changes', async () => {
+    refused = true;
+    await expect(role()).rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access') });
+    expect(workspaces.changeRole).not.toHaveBeenCalled();
   });
 });

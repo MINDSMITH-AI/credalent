@@ -40,7 +40,15 @@ const ready = (
   more: Partial<
     Pick<
       ProfileData,
-      'competencies' | 'needs' | 'notes' | 'cv' | 'fileName' | 'uncitedLinkCount' | 'listedProfiles' | 'cvFacts'
+      | 'competencies'
+      | 'needs'
+      | 'notes'
+      | 'cv'
+      | 'fileName'
+      | 'uncitedLinkCount'
+      | 'listedProfiles'
+      | 'unavailableRepositories'
+      | 'cvFacts'
     >
   > = {},
 ): CandidateProfileView => ({
@@ -63,6 +71,7 @@ const ready = (
   fileName: null,
   uncitedLinkCount: 0,
   listedProfiles: [],
+  unavailableRepositories: [],
   cvFacts: null,
   ...more,
 });
@@ -271,7 +280,14 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
 });
 
 describe('Feature: A GitHub profile listed on a CV stays visible when it cannot be read (AIV-P1-179)', () => {
-  const listed = [{ id: 'x1', login: 'maria-santos-credalent-example', status: 'not_expandable' as const }];
+  const listed = [
+    {
+      id: 'x1',
+      login: 'maria-santos-credalent-example',
+      status: 'not_expandable' as const,
+      readerAppUnavailable: false,
+    },
+  ];
 
   it('the claim reads "GitHub profile listed, not readable yet", tagged "Claim only" with its zero and limit', async () => {
     const requestEvidence = vi.fn();
@@ -299,7 +315,9 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
   it('a profile not read yet reads "GitHub profile listed, not read yet", a claim, with no "Request evidence"', () => {
     show(
       ready(scored, null, {
-        listedProfiles: [{ id: 'x2', login: 'maria-santos-credalent-example', status: 'pending' }],
+        listedProfiles: [
+          { id: 'x2', login: 'maria-santos-credalent-example', status: 'pending', readerAppUnavailable: false },
+        ],
       }),
       false,
       undefined,
@@ -319,13 +337,42 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     expect(screen.queryByRole('article', { name: 'GitHub profile listed, not readable yet' })).toBeNull();
   });
 
+  // AIV-P1-259: Credalent's own GitHub access failing is said as such, on the profile and the repository.
+  it('a read waiting on the unavailable reader app says so, with an icon, on the profile and the repository', () => {
+    show(
+      ready(scored, null, {
+        listedProfiles: [{ id: 'x3', login: 'lina-credalent-example', status: 'pending', readerAppUnavailable: true }],
+        unavailableRepositories: [
+          { sourceId: 's1', url: 'https://github.com/lina-credalent-example/ledger-sync' },
+          { sourceId: 's2', url: null },
+        ],
+      }),
+    );
+    const reason =
+      "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.";
+    const profile = screen.getByRole('article', { name: 'GitHub profile listed, not read yet' });
+    within(profile).getByText(reason);
+    expect(profile.querySelector('svg')).not.toBeNull();
+    const repositories = screen.getAllByRole('article', { name: 'Repository not read yet' });
+    expect(repositories).toHaveLength(2);
+    within(repositories[0] as HTMLElement).getByText('https://github.com/lina-credalent-example/ledger-sync');
+    within(repositories[0] as HTMLElement).getByText(reason);
+    // A job-scoped member gets no URL (AGENTS.md 1.9), but the same reason.
+    expect(within(repositories[1] as HTMLElement).queryByText(/github\.com/)).toBeNull();
+    within(repositories[1] as HTMLElement).getByText(reason);
+  });
+
   it('a member who may not request evidence sees the claim with no button; no claim, no card', () => {
     show(ready(scored, null, { listedProfiles: listed }), false, undefined, { actions: actions() });
     const claim = screen.getByRole('article', { name: 'GitHub profile listed, not readable yet' });
     expect(within(claim).queryByRole('button')).toBeNull();
     cleanup();
     // A job-scoped member gets the claim with no login from the server, and no login line.
-    show(ready(scored, null, { listedProfiles: [{ id: 'x1', login: null, status: 'not_expandable' }] }));
+    show(
+      ready(scored, null, {
+        listedProfiles: [{ id: 'x1', login: null, status: 'not_expandable', readerAppUnavailable: false }],
+      }),
+    );
     expect(screen.queryByText(/Listed on the CV/)).toBeNull();
     screen.getByRole('article', { name: 'GitHub profile listed, not readable yet' });
     cleanup();

@@ -1,4 +1,11 @@
+import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
+import { createDb } from '@credalent/db/client';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { css, expectAccessible, primaryButtons, themes } from './gallery.ts';
 import { WAITING } from './workspaces.ts';
@@ -110,3 +117,38 @@ for (const theme of themes) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+// AIV-P1-301: a workspace created in another tab makes the second submit a refused action; it shows the 403 page.
+// SAFETY: mutation check: removed the activeWorkspace check in createWorkspace -> this test failed (no redirect, a second workspace)
+test('Scenario: Creating a second workspace from a stale tab shows the No access page', async ({ page, context }) => {
+  const email = `nadia+stale-${Date.now()}@example.com`;
+  await signIn(page, { email });
+  await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('/app');
+  await other.getByRole('button', { name: 'Create your workspace' }).click();
+  await expect(other.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
+
+  const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
+  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
+  await expect(page).toHaveURL(/\/no-access$/);
+  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  expect((await page.reload())?.status()).toBe(403);
+  await expectAccessibleInBothThemes(page);
+  // She still has the one workspace, and only one "workspace.created" row was written for her.
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${email}`);
+    const mine = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
+    expect(mine).toHaveLength(1);
+    const created = await withWorkspace(db, mine[0]?.id ?? '', (tx) =>
+      tx.execute(sql`select 1 from audit.entry where action = 'workspace.created' and actor_id = ${user?.id}`),
+    );
+    expect(created).toHaveLength(1);
+  } finally {
+    await db.$client.end();
+  }
+  await other.reload();
+  await expect(other.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
+});

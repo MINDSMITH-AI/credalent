@@ -66,9 +66,23 @@ export class GitHubRateLimited extends Error {
   }
 }
 
+/**
+ * GitHub refused the reader app's installation token (HTTP 401 or 404: app deleted, installation removed or key
+ * revoked; AIV-P1-259). Not the candidate's repository, so never `not_accessible`; the read stays pending and is
+ * rescheduled. Carries the status only, never a path, login or repository (AGENTS.md 1.2).
+ */
+export class GitHubAppUnavailable extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`GitHub reader app unavailable (HTTP ${status})`);
+    this.name = 'GitHubAppUnavailable';
+    this.status = status;
+  }
+}
+
 export type GitHubRepository = { fork: boolean; private: boolean; defaultBranch: string; pushedAt: Date | null };
 
-/** The public GitHub REST API, every answer zod-checked by the adapter. Throws GitHubRateLimited. */
+/** The public GitHub REST API, every answer zod-checked by the adapter. Throws GitHubRateLimited or GitHubAppUnavailable. */
 export type GitHubPort = {
   /** Null when GitHub answers 404 (private, missing or renamed away). */
   repository(owner: string, name: string): Promise<GitHubRepository | null>;
@@ -170,6 +184,10 @@ export type RepositoryReadStore = {
     from: RepositoryReadStatus,
     signals: SkillSignal[],
   ): Promise<boolean>;
+  /** Marks a still pending read as waiting on the unavailable reader app (AIV-P1-259); `finish` clears it. */
+  markReaderAppUnavailable(workspaceId: string, sourceId: string): Promise<void>;
+  /** The candidate's pending reads waiting on the unavailable reader app: source id and repository URL. */
+  listReaderAppUnavailable(workspaceId: string, candidateId: string): Promise<{ sourceId: string; url: string }[]>;
   /** Replaces the skill signals and coverage of a read whose file reads were cut short by the rate limit. */
   saveSkillSignals(read: RepositoryRead, signals: SkillSignal[]): Promise<void>;
   /** Each of the candidate's read sources (not pending) with its coverage, stored skill signals and their version. */

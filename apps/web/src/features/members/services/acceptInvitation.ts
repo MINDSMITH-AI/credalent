@@ -11,7 +11,8 @@ import {
 } from '@credalent/workspaces';
 import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
-import { forbidden, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { DESK, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { queueApprovalRequest } from '@/features/rubric/server.ts';
@@ -58,7 +59,7 @@ export const acceptInvitation = sessionEntry(
     const userId = await getSessionUserId();
     if (!userId) redirect(signInPath('/invite', inviteQuery(token.data)) as Route);
     const user = await getIdentity().getUser(userId);
-    if (!user) forbidden();
+    if (!user) redirect(NO_ACCESS);
     try {
       await getWorkspaces().acceptInvitation({ userId, email: user.email }, token.data, becomeInvitedOwner);
     } catch (error) {

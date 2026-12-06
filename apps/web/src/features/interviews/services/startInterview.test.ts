@@ -1,5 +1,4 @@
 import { InterviewError } from '@credalent/interviews';
-import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startInterview } from './startInterview.ts';
 
@@ -41,10 +40,14 @@ describe('the "Start interview" action', () => {
     await expect(startInterview(INTERVIEW)).rejects.toThrow(`NEXT_REDIRECT;/app/interviews/${INTERVIEW}`);
   });
 
-  // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) forbidden()` -> this test failed (rethrown as an error page)
-  it('a member who may not hold the interview gets the 403 page, not its scorecard', async () => {
-    interviews.startInterview.mockRejectedValueOnce(new ForbiddenError());
-    await expect(startInterview(INTERVIEW)).rejects.toThrow('403');
+  // AIV-P1-301: inActiveWorkspace has already turned a refusal into forbidden(), whose error carries this digest; a
+  // rejected transition never shows the 403 page, so the action redirects instead.
+  // SAFETY: mutation check: deleted refusedToNoAccess(error) -> this test failed (the 403 digest was rethrown)
+  it('a member who may not hold the interview is sent to the 403 page, not its scorecard', async () => {
+    interviews.startInterview.mockRejectedValueOnce(
+      Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }),
+    );
+    await expect(startInterview(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
   it("another workspace's interview, or a malformed id, is not found", async () => {

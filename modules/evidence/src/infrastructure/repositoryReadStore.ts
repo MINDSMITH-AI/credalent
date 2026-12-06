@@ -81,7 +81,7 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
       const { workspaceId, sourceId, ...change } = read;
       const updated = await tx
         .update(repositoryRead)
-        .set(change)
+        .set({ ...change, readerAppUnavailable: false })
         .where(
           and(
             eq(repositoryRead.workspaceId, workspaceId),
@@ -98,6 +98,31 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         .where(and(eq(source.workspaceId, workspaceId), eq(source.id, sourceId)));
       return true;
     },
+    async markReaderAppUnavailable(workspaceId, sourceId) {
+      await tx
+        .update(repositoryRead)
+        .set({ readerAppUnavailable: true })
+        .where(
+          and(
+            eq(repositoryRead.workspaceId, workspaceId),
+            eq(repositoryRead.sourceId, sourceId),
+            eq(repositoryRead.status, 'pending'),
+          ),
+        );
+    },
+    listReaderAppUnavailable: (workspaceId, candidateId) =>
+      tx
+        .select({ sourceId: repositoryRead.sourceId, url: repositoryRead.url })
+        .from(repositoryRead)
+        .where(
+          and(
+            eq(repositoryRead.workspaceId, workspaceId),
+            eq(repositoryRead.candidateId, candidateId),
+            eq(repositoryRead.status, 'pending'),
+            eq(repositoryRead.readerAppUnavailable, true),
+          ),
+        )
+        .orderBy(asc(repositoryRead.url)),
     async saveSkillSignals(read, signals) {
       const { workspaceId, sourceId, filesInspected, coverageGap, skillSignalsVersion } = read;
       const updated = await tx

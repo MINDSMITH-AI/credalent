@@ -42,6 +42,7 @@ import { linkReadUseCases, readLink, type FetchPage, type LinkPorts } from './ap
 import { MappingBusy, mapEvidence, mappingUseCases, type MappingPorts } from './application/mapping.ts';
 import {
   type ApprovedRubricPort,
+  GitHubAppUnavailable,
   GitHubRateLimited,
   queueArrivalReads,
   queueOutdatedRefreshes,
@@ -283,7 +284,7 @@ export function createEvidence(
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
     ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
-    ...listedProfileUseCases({ ...ports, profileStoreFor: profileExpansionStore }),
+    ...listedProfileUseCases({ ...ports, profileStoreFor: profileExpansionStore, readStoreFor: repositoryReadStore }),
     ...cvParseUseCases({
       ...ports,
       cvStoreFor: cvParseStore,
@@ -587,6 +588,27 @@ async function reschedule<P>(
   log.info({ 'outbox.event_id': envelope.id }, 'github read rescheduled after its rate limit');
 }
 
+// shortcut: a fixed 15-minute retry for as long as the reader app is unavailable (no exponential back-off); revisit if
+// pilot operators see the alert fire for days.
+const READER_APP_RETRY_MS = 15 * 60_000;
+
+/** Logs the failed delivery (status and message id only, AGENTS.md 1.2) and schedules the same request again. */
+async function rescheduleForReaderApp<P>(
+  scheduler: Scheduler,
+  event: EventDefinition<P>,
+  envelope: Envelope,
+  payload: P,
+  error: GitHubAppUnavailable,
+  now: () => Date,
+) {
+  log.warn(
+    { code: 'reader_app_unavailable', 'http.status': error.status, 'outbox.event_id': envelope.id },
+    'github reader app unavailable',
+  );
+  const next = newEnvelope(event, { workspaceId: envelope.workspaceId, payload, occurredAt: now() });
+  await scheduler.schedule(EVIDENCE_QUEUE, next, new Date(now().getTime() + READER_APP_RETRY_MS));
+}
+
 /** The same request on the evidence queue after the daily AI budget resets (AIV-P1-089); nothing is marked failed. */
 async function rescheduleForBudget<P>(
   scheduler: Scheduler,
@@ -671,6 +693,11 @@ export function createRepositoryReadHandler(config: {
           payload.sourceId,
         ));
       } catch (error) {
+        if (error instanceof GitHubAppUnavailable) {
+          // The read stays pending, flagged so the profile says why; nothing else was written.
+          await repositoryReadStore(tx).markReaderAppUnavailable(envelope.workspaceId, payload.sourceId);
+          return rescheduleForReaderApp(config.scheduler, RepositoryReadRequestedV1, envelope, payload, error, now);
+        }
         if (!(error instanceof GitHubRateLimited)) throw error;
         retryAt = error.resetAt;
       }
@@ -707,13 +734,19 @@ export function createRepositoryRefreshHandler(config: {
     inbox,
     consumer: 'evidence.repository.refresh-stale',
     async handle(tx, payload, envelope) {
-      const { retryAt } = await refreshStaleRepositorySources(
-        ports,
-        tx,
-        envelope.workspaceId,
-        payload.candidateId,
-        payload.jobId,
-      );
+      let retryAt: Date | null;
+      try {
+        ({ retryAt } = await refreshStaleRepositorySources(
+          ports,
+          tx,
+          envelope.workspaceId,
+          payload.candidateId,
+          payload.jobId,
+        ));
+      } catch (error) {
+        if (!(error instanceof GitHubAppUnavailable)) throw error;
+        return rescheduleForReaderApp(config.scheduler, RepositoryRefreshRequestedV1, envelope, payload, error, now);
+      }
       if (retryAt) await reschedule(config.scheduler, RepositoryRefreshRequestedV1, envelope, payload, retryAt, now);
       log.info({ 'outbox.event_id': envelope.id, rescheduled: retryAt !== null }, 'repository sources refreshed');
     },
@@ -749,7 +782,8 @@ export function createRepositoryRereadJob(config: {
 
 /**
  * The worker job `evidence.github.profile-expand` on the evidence queue (AIV-P1-112): lists a CV's GitHub profile and
- * queues an ordinary repository read for its best few own repositories. A rate limit reschedules it for just after the
+ * queues an ordinary repository read for its best few own repositories. An unavailable reader app marks it pending
+ * for that reason and reschedules it in 15 minutes. A rate limit reschedules it for just after the
  * reset and settles nothing. The log line carries ids, the number queued and the outcome: never the login or a name.
  */
 export function createProfileExpansionHandler(config: {
@@ -787,6 +821,17 @@ export function createProfileExpansionHandler(config: {
             'github profile expanded',
           );
       } catch (error) {
+        if (error instanceof GitHubAppUnavailable) {
+          await profileExpansionStore(tx).markReaderAppUnavailable(envelope.workspaceId, payload.expansionId);
+          return rescheduleForReaderApp(
+            config.scheduler,
+            GitHubProfileExpandRequestedV1,
+            envelope,
+            payload,
+            error,
+            now,
+          );
+        }
         if (!(error instanceof GitHubRateLimited)) throw error;
         await reschedule(config.scheduler, GitHubProfileExpandRequestedV1, envelope, payload, error.resetAt, now);
       }

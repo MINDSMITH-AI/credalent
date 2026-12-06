@@ -4,13 +4,11 @@ import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { DESK } from '@/features/sign-in/domain/signIn.ts';
 import { getSessionUserId } from '@/server/auth';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
-
-/** The 403 page at a path that names no workspace (app/no-access). */
-const NO_ACCESS = '/no-access';
 
 /**
  * Session only: the target is the workspace being switched to, not the one open, so there is no role to check here.

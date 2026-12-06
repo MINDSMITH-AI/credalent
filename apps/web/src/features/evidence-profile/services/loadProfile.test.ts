@@ -22,6 +22,7 @@ const fake = vi.hoisted(() => ({
   statuses: vi.fn(),
   mapping: vi.fn(),
   listed: vi.fn(),
+  unavailable: vi.fn(),
   fileNames: vi.fn(),
   flags: vi.fn(),
   describe: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('@/server/evidence', () => ({
     listCvStatuses: fake.statuses,
     getEvidenceMapping: fake.mapping,
     listListedProfiles: fake.listed,
+    listUnavailableRepositoryReads: fake.unavailable,
     listDuplicateFlags: fake.flags,
     describeSources: fake.describe,
   }),
@@ -129,6 +131,7 @@ beforeEach(() => {
   fake.statuses.mockResolvedValue([]);
   fake.mapping.mockResolvedValue(null);
   fake.listed.mockResolvedValue([]);
+  fake.unavailable.mockResolvedValue([]);
   fake.fileNames.mockResolvedValue(new Map());
   fake.flags.mockResolvedValue([]);
 });
@@ -215,6 +218,21 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
     expect(fake.listed).toHaveBeenCalledWith(ctx, SARA, JOB);
   });
 
+  // SAFETY: mutation check: passed the repository URL through for every role -> the hiring_owner row failed
+  it.each([
+    ['admin', 'https://github.com/lina-credalent-example/ledger-sync'],
+    ['hiring_owner', null],
+    ['interviewer', null],
+  ])('a %s sees the repository waiting on the unavailable reader app with URL %s (AIV-P1-259)', async (role, url) => {
+    unscored();
+    ctx.role = role;
+    fake.unavailable.mockResolvedValue([
+      { sourceId: 's1', url: 'https://github.com/lina-credalent-example/ledger-sync' },
+    ]);
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ unavailableRepositories: [{ sourceId: 's1', url }] });
+    expect(fake.unavailable).toHaveBeenCalledWith(ctx, SARA, JOB);
+  });
+
   // SAFETY: mutation check: passed the claims through unchanged for every role -> both rows failed (the login reached them)
   it.each(['hiring_owner', 'interviewer'])(
     'a %s sees the listed-profile claim without its login (AGENTS.md 1.9)',
@@ -263,6 +281,7 @@ describe('loadProfile', () => {
       fileName: null,
       uncitedLinkCount: 0,
       listedProfiles: [],
+      unavailableRepositories: [],
       // AIV-P1-256: the one cited CV line is scored, and the CV stores no position: no CV fact.
       cvFacts: null,
     });

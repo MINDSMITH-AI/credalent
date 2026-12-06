@@ -21,6 +21,7 @@ const expansion = (status: ProfileExpansion['status'], login: string): ProfileEx
   synthetic: true,
   status,
   queued: status === 'pending' ? null : 0,
+  readerAppUnavailable: false,
 });
 
 describe('Feature: A GitHub profile listed on a CV stays visible when it cannot be read', () => {
@@ -44,8 +45,13 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
         expansion('expanded', 'c-credalent-example'),
       ]),
     ).toEqual([
-      { id: 'id-a-credalent-example', login: 'a-credalent-example', status: 'pending' },
-      { id: 'id-b-credalent-example', login: 'b-credalent-example', status: 'not_expandable' },
+      { id: 'id-a-credalent-example', login: 'a-credalent-example', status: 'pending', readerAppUnavailable: false },
+      {
+        id: 'id-b-credalent-example',
+        login: 'b-credalent-example',
+        status: 'not_expandable',
+        readerAppUnavailable: false,
+      },
     ]);
   });
 
@@ -60,12 +66,34 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
           if (refuse) throw new ForbiddenError();
         },
         candidateJob: async () => resource,
+        readStoreFor: () => ({ listReaderAppUnavailable: async () => [] }),
         profileStoreFor: () =>
           ({
             listForCandidate: async () => (calls.push('read'), [expansion('not_expandable', 'c-credalent-example')]),
           }) as never,
       }).listListedProfiles({ workspaceId: W, tx: {} as Tx } as WorkspaceContext, MARIA, JOB);
     expect(await read(false)).toHaveLength(1);
+    expect(calls).toEqual([['candidate.view', resource], 'read']);
+    calls.length = 0;
+    await expect(read(true)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(calls).toEqual([['candidate.view', resource]]);
+  });
+
+  // SAFETY: mutation check: removed the authorize call from listUnavailableRepositoryReads -> this test failed
+  it('listUnavailableRepositoryReads checks candidate.view on the job before reading any row', async () => {
+    const calls: unknown[] = [];
+    const resource = { jobId: JOB };
+    const read = (refuse: boolean) =>
+      listedProfileUseCases({
+        authorize: async (_ctx, action, on) => {
+          calls.push([action, on]);
+          if (refuse) throw new ForbiddenError();
+        },
+        candidateJob: async () => resource,
+        readStoreFor: () => ({ listReaderAppUnavailable: async () => (calls.push('read'), []) }),
+        profileStoreFor: () => ({}) as never,
+      }).listUnavailableRepositoryReads({ workspaceId: W, tx: {} as Tx } as WorkspaceContext, MARIA, JOB);
+    await read(false);
     expect(calls).toEqual([['candidate.view', resource], 'read']);
     calls.length = 0;
     await expect(read(true)).rejects.toBeInstanceOf(ForbiddenError);

@@ -2,13 +2,14 @@
 
 import { InterviewError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
-import { ForbiddenError } from '@credalent/workspaces';
 import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
-import { forbidden, notFound, redirect, unstable_rethrow } from 'next/navigation';
+import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
+import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { scorecardHref } from '../domain/interviews.ts';
 
 /**
@@ -23,13 +24,13 @@ export async function startInterview(interviewId: unknown): Promise<never> {
   if (!id.success) notFound();
   try {
     const result = await inActiveWorkspace((ctx) => getInterviews().startInterview(ctx, id.data));
-    if (!result) forbidden();
+    if (!result) redirect(NO_ACCESS);
     log.info({ area: 'interviews', interviewId: id.data }, 'interview started');
     // The lists and the ranking read the interview's new status.
     revalidatePath('/app', 'layout');
   } catch (error) {
+    refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof ForbiddenError) forbidden();
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
     // Already started, completed or cancelled (`status_move`): its scorecard says which.
     if (!(error instanceof InterviewError)) throw error;

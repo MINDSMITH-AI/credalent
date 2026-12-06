@@ -3493,10 +3493,14 @@
     "newTab": "(opens in a new tab)",
     "limit": "Limit:",
     "claimLimit": "A claim, not inspected work. It counts zero in the evidence score.",
+    "unreadRepository": {
+      "title": "Repository not read yet"
+    },
     "listedProfile": {
       "title": "GitHub profile listed, not readable yet",
       "pendingTitle": "GitHub profile listed, not read yet",
       "pendingLimit": "Credalent has not read this profile yet, so none of its work was inspected.",
+      "appUnavailable": "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
       "login": "Listed on the CV: github.com/{login}",
       "limit": "Credalent could not read this profile, so none of its work was inspected. A public repository the candidate wrote would show it.",
       "request": "Request evidence for the listed GitHub profile"

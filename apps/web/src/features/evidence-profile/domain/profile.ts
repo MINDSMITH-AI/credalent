@@ -83,4 +83,9 @@ export type ProfileData = {
    * this page only (AGENTS.md 1.2), and null for a job-scoped member, who sees summaries, not the CV's details (1.9).
    */
   listedProfiles: (Omit<ListedProfile, 'login'> & { login: string | null })[];
+  /**
+   * Repositories not read yet because Credalent's GitHub access is unavailable (AIV-P1-259): a read status, not a
+   * finding about the candidate. The URL is null for a job-scoped member (AGENTS.md 1.9).
+   */
+  unavailableRepositories: { sourceId: string; url: string | null }[];
 };
