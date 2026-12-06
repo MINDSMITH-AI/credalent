@@ -55,6 +55,14 @@ export function JobHeaderNav({
     deadlineKind: view.nextDeadline?.kind ?? 'shortlist',
   });
   const current = useCurrentJobPage();
+  const changeOwner = view.ownerChange && (
+    <ChangeHiringOwner
+      view={owner}
+      options={view.ownerChange.options}
+      hasOwner={view.hiringOwner !== null}
+      jobTitle={view.title}
+    />
+  );
   return (
     <JobHeader
       view={view}
@@ -80,27 +88,21 @@ export function JobHeaderNav({
         )
       }
       ownerAction={
-        (view.ownerChange || inviting) && (
+        inviting ? (
           <div className="flex flex-wrap items-start gap-2">
-            {view.ownerChange && (
-              <ChangeHiringOwner
-                view={owner}
-                options={view.ownerChange.options}
-                hasOwner={view.hiringOwner !== null}
-                jobTitle={view.title}
-              />
-            )}
+            {changeOwner}
             {/* Admins and recruiters invite a hiring owner for a job with none (`job.invite_owner`, AIV-P1-280). */}
-            {inviting && (
-              <InviteOwnerDialog
-                view={invite}
-                jobTitle={view.title}
-                outbound={outbound}
-                copyAgainId={invitedOwner?.copyAgain ? invitedOwner.invitationId : null}
-                trigger={<Button variant="secondary">{t('owner.inviteNew')}</Button>}
-              />
-            )}
+            <InviteOwnerDialog
+              view={invite}
+              jobTitle={view.title}
+              outbound={outbound}
+              copyAgainId={invitedOwner?.copyAgain ? invitedOwner.invitationId : null}
+              trigger={<Button variant="secondary">{t('owner.inviteNew')}</Button>}
+            />
           </div>
+        ) : (
+          // As before AIV-P1-280: a job with an owner keeps the header's layout.
+          changeOwner
         )
       }
     />
