@@ -1,5 +1,5 @@
 import { SpanKind } from '@opentelemetry/api';
-import type { LogRecordProcessor, SdkLogRecord } from '@opentelemetry/sdk-logs';
+import type { LogRecordProcessor, ReadWriteLogRecord } from '@opentelemetry/sdk-logs';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace-base';
 
 // Candidate personal data never leaves the process (AGENTS.md 1.2): every span, span event and log record passes
@@ -327,7 +327,7 @@ export const redactingSpanProcessor: SpanProcessor = {
 };
 
 export const redactingLogRecordProcessor: LogRecordProcessor = {
-  onEmit: (record: SdkLogRecord) => {
+  onEmit: (record: ReadWriteLogRecord) => {
     const environment = environmentOf(record.resource);
     if (environment !== undefined) record.setAttribute(ENVIRONMENT, environment as string);
     redact(record.attributes as Record<string, unknown>);

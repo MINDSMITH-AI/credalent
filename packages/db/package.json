@@ -23,15 +23,15 @@
     "@credalent/observability": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "drizzle-orm": "0.45.4",
-    "postgres": "4.1.1",
+    "postgres": "4.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "drizzle-kit": "0.31.11",
-    "oxlint": "1.94.0",
-    "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "oxlint": "1.96.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }

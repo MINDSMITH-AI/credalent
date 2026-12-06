@@ -1,6 +1,6 @@
 import { SpanKind } from '@opentelemetry/api';
 import { LoggerProvider, InMemoryLogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import type { SdkLogRecord } from '@opentelemetry/sdk-logs';
+import type { ReadWriteLogRecord } from '@opentelemetry/sdk-logs';
 import {
   BasicTracerProvider,
   InMemorySpanExporter,
@@ -292,7 +292,7 @@ function emitLogIn(environment: string) {
     resource: resource(environment),
     setAttribute: (key: string, value: unknown) => (attributes[key] = value),
   };
-  redactingLogRecordProcessor.onEmit(record as unknown as SdkLogRecord);
+  redactingLogRecordProcessor.onEmit(record as unknown as ReadWriteLogRecord);
   return attributes;
 }
 
