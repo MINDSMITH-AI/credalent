@@ -290,6 +290,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(next).not.toContainText('Calibrate');
   // Priya's preview drafted her request ("Draft ready"); Daniel and Maria are not requested yet, never "Not needed".
   const rows = page.getByRole('table', { name: 'Evidence by competency, in ranking order' }).getByRole('row');
+  await expect(rows.filter({ hasText: 'Priya Nair' }).getByRole('cell').last()).toHaveText('Draft ready');
   for (const name of ['Daniel Novak', 'Maria Santos'])
     await expect(rows.filter({ hasText: name }).getByRole('cell').last()).toHaveText('Not requested yet');
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
@@ -303,7 +304,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(many).toHaveCount(0);
   expect(await stored()).toEqual(before);
   // Every request this left is an unsent draft: nothing reaches a candidate until a person confirms.
-  expect((await requestStatuses()).every((status) => status === 'draft')).toBe(true);
+  expect(await requestStatuses()).toEqual(['draft', 'draft', 'draft']);
 });
 
 for (const theme of themes) {

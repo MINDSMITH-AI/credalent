@@ -24,7 +24,7 @@ export type EvidenceRow = {
   cells: Record<string, Strength | null>;
   /** A backed score of 0: nothing inspected backs any competency yet (AIV-P1-278). */
   nothingBacked: boolean;
-  /** Every mandatory competency is proven at its need: only then is a request "Not needed" (AIV-P1-278). */
+  /** Something backed and every mandatory competency at its need: only then is a request "Not needed" (AIV-P1-278). */
   needsMet: boolean;
   request?: RequestLine;
 };

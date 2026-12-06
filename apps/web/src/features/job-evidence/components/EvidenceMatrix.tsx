@@ -6,18 +6,19 @@
 //   left out for hiring owners, as the request column is. With no drafts it reads "Request evidence", disabled, and
 //   "Draft a request from a candidate's profile or the Evidence tab first" beside it as its description (AIV-P1-278),
 //   which the artboard does not draw.
-// - While any candidate has nothing backed, the next-step card reads "Next: request evidence from N candidates with
-//   nothing backed" with a secondary "Request evidence" (its preview sends nothing until confirmed), in place of "Ready
-//   for the next step" and its Calibrate line (AIV-P1-278). Secondary, so the title row's button stays the one primary.
-// - A row with no open request reads "Not requested yet" until every mandatory competency meets its need, then "Not
-//   needed" (AIV-P1-278); never "Not needed yet" for someone with nothing backed.
+// - While any candidate has nothing backed and has not yet been sent a request, the next-step card reads "Next: request
+//   evidence from N candidates with nothing backed" with a secondary "Request evidence" (its preview sends nothing until
+//   confirmed), in place of "Ready for the next step" and its Calibrate line (AIV-P1-278). Secondary, so the title
+//   row's button stays the one primary.
+// - A row with no open request reads "Not requested yet" until something is backed and every mandatory competency
+//   meets its need, then "Not needed" (AIV-P1-278); never "Not needed yet" for someone with nothing backed.
 // - No "Authorship checks" card: AIV-P1-106.
 // - Columns carry the rubric's competency names ("LLM systems in production"), not the artboard's short names: the
 //   rubric has no short name. "needs N" sits on the same line: DataTable headers are text.
 // - The shared StrengthMeter puts its segments beside the word, not above it.
 // - A competency with nothing cited reads "No evidence", a gap like Claim: calling it a claim would invent one.
 // - "Ready for the next step" says "Top 10 are assessed", not "assessed and checked" (authorship checks are AIV-P1-106),
-//   and shows only once ten candidates are ranked.
+//   and shows only once ten candidates are ranked and every one has something backed (AIV-P1-278).
 // - The request column is left out for hiring owners: evidence requests are admins' and recruiters'.
 // - Waiting for approval reads "Starts after scoring guide approval" (the code's one name, DESIGN.md), not "rubric".
 // - A request line has no "· reminded <date>": no reminder is recorded until the follow-up worker (AIV-P1-040).
