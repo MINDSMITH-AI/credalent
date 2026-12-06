@@ -21,6 +21,9 @@ export const DRAFT_COMPETENCIES_VERSION = 'jobs.draftCompetencies@10';
 const INLINE_LIST_VERSION = 'jobs.draftCompetencies@11';
 
 /** The most competencies one draft lists (AIV-P1-145): the prompt and the schema both read it, so they cannot drift. */
+// shortcut: a description with more than 12 work needs may lose needs when the model will not merge them (seen on
+// gpt-4.1-mini, checklist-fifteen-needs); upgrade with a repair pass (send back uncited sentences to merge) when a pilot
+// job hits the cap, #646 option 2. The recruiter approves every scoring guide, so a dropped need is caught there.
 const MAX_DRAFTED = 12;
 
 const SYSTEM_OPENING = [
