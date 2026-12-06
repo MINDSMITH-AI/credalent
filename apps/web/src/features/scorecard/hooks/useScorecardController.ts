@@ -144,7 +144,9 @@ export function useScorecardController(data: ScorecardData) {
     const [noteless] = unexplained(latest.current);
     if (noteless) {
       setFocusNote(noteless);
-      return setOutcome('incomplete');
+      setOutcome('incomplete');
+      // Not submitted, but saved, and it says so beside the error (AIV-P1-288).
+      return void save();
     }
     // SAFETY: a competency left unrated stays a gap; nothing is submitted until the person confirms that.
     if (!unratedConfirmed && unratedCount(latest.current) > 0) return setUnratedAsk({ previewId });

@@ -157,7 +157,9 @@ describe('Schedule dialog: meeting link (AIV-P1-197)', () => {
     const dialog = screen.getByRole('dialog');
     await fill(dialog, 'http://teams.microsoft.com/l/meetup-join/19%3a0/0');
     const alert = within(dialog).getByRole('alert');
-    expect(alert.textContent).toBe('Paste the meeting link from your Teams, Google Meet or Zoom invitation.');
+    expect(alert.textContent).toBe(
+      'This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://',
+    );
     expect(alert.textContent).not.toContain('meetup-join');
     expect(schedule).not.toHaveBeenCalled();
   });

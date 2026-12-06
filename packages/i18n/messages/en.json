@@ -3696,7 +3696,7 @@
         "onPanel": "Someone you chose is already an interviewer in this round.",
         "changed": "This interview already has a time, or has started. Reload the page to see it.",
         "failed": "The interview was not scheduled. Try again.",
-        "linkRefused": "Paste the meeting link from your Teams, Google Meet or Zoom invitation."
+        "linkRefused": "This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://"
       },
       "clash": "The interviewer already has an interview at this time ({at, date, ::dMMM}, {at, time, ::HHmm}).",
       "keep": "Keep this time",
@@ -3721,7 +3721,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "errors": {
-        "refused": "Paste the meeting link from your Teams, Google Meet or Zoom invitation.",
+        "refused": "This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://",
         "ended": "This interview has ended.",
         "changed": "This interview changed meanwhile. Reload the page to see it.",
         "failed": "The link was not saved. Try again."
@@ -3841,6 +3841,15 @@
       "clearly_shown": "Clearly shown",
       "strongly_shown": "Strongly shown"
     },
+    "ratingEffects": {
+      "not_shown": "evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.",
+      "partly_shown": "recorded on the scorecard. It does not raise the proven level above what the evidence shows.",
+      "clearly_shown": "adds your interview as Medium evidence, at the level the job needs.",
+      "strongly_shown": "adds your interview as Medium evidence, at the level the job needs. Strong needs a second, independent source."
+    },
+    "ratingLabel": "{rating}:",
+    "toFix": "To fix before submitting",
+    "fixNote": "{name}: write what you saw or heard",
     "notAssessed": "Not assessed in this round · stays a gap",
     "note": "What you saw or heard",
     "notePlaceholder": "What the candidate said or did",
@@ -3874,7 +3883,7 @@
       "unchanged": "Scorecard submitted. {name}'s assessment is unchanged.",
       "already": "Already submitted",
       "changed": "The assessment changed since this preview. Check the new preview, then submit again.",
-      "incomplete": "Not submitted. Rate at least one competency and write a note for each rating, then submit again.",
+      "incomplete": "Not submitted: {count, plural, =0 {rate at least one competency and write a note for each rating, then submit again} other {# to fix}}",
       "failed": "Not submitted. Your ratings are saved. Try again.",
       "notAssessed": "Not submitted. {name} has no assessment to change yet.",
       "rubricChanged": "Not submitted. The job's scoring guide changed after this interview was planned.",

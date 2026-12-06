@@ -92,8 +92,22 @@ describe('Meeting link dialog', () => {
     await userEvent.type(within(dialog).getByLabelText('Meeting link'), 'https://evilzoom.us/j/1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save link' }));
     const alert = within(dialog).getByRole('alert');
-    expect(alert.textContent).toBe('Paste the meeting link from your Teams, Google Meet or Zoom invitation.');
+    expect(alert.textContent).toBe(
+      'This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://',
+    );
     expect(alert.textContent).not.toContain('evilzoom');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: A meeting link that is not accepted (AIV-P1-288): "https://meet.example.com/abc" says what is accepted', async () => {
+    const save = show([row()]);
+    await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Daniel Novak' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Meeting link'), 'https://meet.example.com/abc');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save link' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://',
+    );
     expect(save).not.toHaveBeenCalled();
   });
 

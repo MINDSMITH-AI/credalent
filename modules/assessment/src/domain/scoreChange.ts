@@ -12,7 +12,7 @@ export type Rating = (typeof RATINGS)[number];
  * Strongly shown as Strong, but Strong means checked by a second source, and one interviewer's word is not one: it is
  * capped at Medium, as a meeting summary is (AIV-P1-115). The rating itself is stored, so the two are still told apart.
  */
-const TARGET: Record<Rating, 'claim' | 'medium' | null> = {
+export const RATING_TARGET: Record<Rating, 'claim' | 'medium' | null> = {
   not_shown: 'claim',
   partly_shown: null,
   clearly_shown: 'medium',
@@ -50,7 +50,7 @@ export function withInterviewChanges(
 ): EvidenceLink[] {
   let out = [...links];
   for (const change of new Map(changes.map((c) => [`${c.competencyId}:${c.sourceId}`, c])).values()) {
-    const strength = TARGET[change.rating];
+    const strength = RATING_TARGET[change.rating];
     if (strength === 'claim')
       out = out.map((l) =>
         l.competencyId === change.competencyId && change.itemIds.includes(l.itemId) ? { ...l, strength } : l,
@@ -123,7 +123,7 @@ export function previewRatings(
       sourceId,
       rating,
       // The level the job needs, whatever the candidate claimed: an uninspected claim never sets a backed level (1.6).
-      level: TARGET[rating] === 'medium' ? competency.levelNeeded : 0,
+      level: RATING_TARGET[rating] === 'medium' ? competency.levelNeeded : 0,
       itemIds:
         rating === 'not_shown'
           ? // One interviewer's word never overrides work a second source checked.
