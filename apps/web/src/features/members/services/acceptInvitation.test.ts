@@ -7,7 +7,12 @@ import { acceptInvitation } from './acceptInvitation.ts';
 const QA = '0190d4a2-0000-7000-9000-000000002970';
 const TOKEN = `0190d4a2-0000-7000-8000-000000000001.${'a'.repeat(43)}`;
 const ctx = { userId: 'u-huda', workspaceId: 'w1', role: 'hiring_owner', status: 'active', tx: {} };
-const fake = vi.hoisted(() => ({ invitation: {} as Record<string, unknown>, assign: vi.fn(async () => true) }));
+const fake = vi.hoisted(() => ({
+  invitation: {} as Record<string, unknown>,
+  assign: vi.fn(async () => true),
+  versions: vi.fn(async () => [{ id: 'v1', status: 'awaiting_approval' }]),
+  queue: vi.fn(async () => {}),
+}));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
     acceptInvitation: async (_user: unknown, _token: string, alongside?: (c: unknown, i: unknown) => Promise<void>) => {
@@ -16,7 +21,10 @@ vi.mock('@/server/workspace', () => ({
     },
   }),
 }));
-vi.mock('@/server/jobs', () => ({ getJobs: () => ({ assignInvitedOwner: fake.assign }) }));
+vi.mock('@/server/jobs', () => ({
+  getJobs: () => ({ assignInvitedOwner: fake.assign, listRubricVersions: fake.versions }),
+}));
+vi.mock('@/features/rubric/server.ts', () => ({ queueApprovalRequest: fake.queue }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u-huda',
   getIdentity: () => ({ getUser: async () => ({ email: 'huda@example.com' }) }),
@@ -45,13 +53,22 @@ const invitation = (changes: Record<string, unknown>) => ({
   ...changes,
 });
 
-beforeEach(() => fake.assign.mockClear());
+beforeEach(() => vi.clearAllMocks());
 
 describe('accepting an invitation', () => {
   it("a one-job hiring-owner invitation makes the invitee that job's owner, as the inviter's assignment", async () => {
     fake.invitation = invitation({});
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
     expect(fake.assign).toHaveBeenCalledWith(ctx, QA, { invitationId: 'inv-1', invitedBy: 'u-ayesha' });
+    // A scoring guide waiting for approval goes to her, as on an admin's assignment (AIV-P1-097).
+    expect(fake.queue).toHaveBeenCalledWith(ctx, { id: 'v1', status: 'awaiting_approval' });
+  });
+
+  it('a job that kept its owner sends no approval request', async () => {
+    fake.invitation = invitation({});
+    fake.assign.mockResolvedValueOnce(false);
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.queue).not.toHaveBeenCalled();
   });
 
   it.each([

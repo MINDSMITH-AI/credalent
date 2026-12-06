@@ -14,6 +14,7 @@ import { revalidatePath } from 'next/cache';
 import { forbidden, redirect } from 'next/navigation';
 import { DESK, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
+import { queueApprovalRequest } from '@/features/rubric/server.ts';
 import { getJobs } from '@/server/jobs';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
@@ -32,7 +33,15 @@ const ERRORS: Partial<Record<WorkspaceErrorCode, AcceptError>> = {
 async function becomeInvitedOwner(ctx: WorkspaceContext, invitation: Invitation): Promise<void> {
   const [jobId] = invitation.jobIds;
   if (!jobId || !invitesOwnerOf(invitation, jobId)) return;
-  await getJobs().assignInvitedOwner(ctx, jobId, { invitationId: invitation.id, invitedBy: invitation.invitedBy });
+  const assigned = await getJobs().assignInvitedOwner(ctx, jobId, {
+    invitationId: invitation.id,
+    invitedBy: invitation.invitedBy,
+  });
+  // A scoring guide waiting for approval goes to the new owner, as on an admin's assignment (AIV-P1-097).
+  const waiting = assigned
+    ? ((await getJobs().listRubricVersions(ctx, jobId)) ?? []).find((v) => v.status === 'awaiting_approval')
+    : undefined;
+  if (waiting) await queueApprovalRequest(ctx, waiting);
 }
 
 /**
