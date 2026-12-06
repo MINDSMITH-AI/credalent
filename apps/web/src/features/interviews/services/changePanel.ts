@@ -7,8 +7,18 @@ import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getInterviews } from '@/server/interviews';
 import { inActiveWorkspace } from '@/server/workspace';
-import { panelChangeSchema, type PanelChangeResult } from '../domain/interviews.ts';
+import { panelChangeSchema, type PanelChangeResult, type PanelError } from '../domain/interviews.ts';
 import { queueInterviewerEmail } from './interviewerEmail.ts';
+
+/** Refusals the person can act on, each with its own message; anything else is "That did not go through". */
+const REFUSED: Partial<Record<string, PanelError>> = {
+  already_on_panel: 'onPanel',
+  interviewer_not_on_job: 'notOnJob',
+  not_schedulable: 'changed',
+  status_move: 'changed',
+  time_in_past: 'changed',
+  panel_last: 'panelLast',
+};
 
 /**
  * A round's panel (AIV-P1-281): "Add interviewer" (their own interview at the round's time, emailed as any interviewer,
@@ -36,7 +46,11 @@ export async function changePanel(input: unknown): Promise<PanelChangeResult> {
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof InterviewError) {
       if (error.code === 'interview_not_found') notFound();
-      if (error.code === 'already_on_panel') return { ok: false, error: 'onPanel' };
+      const refused = REFUSED[error.code];
+      if (refused) {
+        log.info({ area: 'interviews', 'error.code': error.code }, 'panel change refused');
+        return { ok: false, error: refused };
+      }
     }
     log.error(
       { area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' },

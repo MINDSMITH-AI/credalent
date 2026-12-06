@@ -1,4 +1,4 @@
-import type { GuideStatus, InterviewStatus, MeetingTool } from '@credalent/interviews';
+import { PANEL_REASON_MAX, type GuideStatus, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
 import { z } from 'zod';
 import type { InterviewerOption } from './schedule.ts';
 
@@ -55,7 +55,7 @@ export const withPanels = <R extends InterviewRow>(rows: R[], among: InterviewRo
     return { ...row, panel: round.length > 1 ? { submitted, of: round.length } : null };
   });
 
-export const PANEL_REASON_MAX = 500;
+export { PANEL_REASON_MAX };
 /**
  * A panel change (AIV-P1-281): with `interviewerUserId`, add them to the interview's round; without, the interview's
  * interviewer is not taking part. The dialog checks it before Confirm; the server action again.
@@ -65,7 +65,8 @@ export const panelChangeSchema = z.strictObject({
   interviewerUserId: z.uuid().optional(),
   reason: z.string().trim().min(1).max(PANEL_REASON_MAX),
 });
-export type PanelChangeResult = { ok: true } | { ok: false; error: 'onPanel' | 'failed' };
+export type PanelError = 'onPanel' | 'notOnJob' | 'changed' | 'panelLast' | 'failed';
+export type PanelChangeResult = { ok: true } | { ok: false; error: PanelError };
 
 /** "Add interviewer" or "Not taking part" on one row of a round (AIV-P1-281); the controller builds it. */
 export type PanelView = {
@@ -78,9 +79,9 @@ export type PanelView = {
   reason: string;
   onReasonChange: (reason: string) => void;
   canConfirm: boolean;
-  /** Rejects when nothing changed, so the card says so; `onPanel` when the person is already in the round. */
+  /** Rejects when nothing changed, so the card says why. */
   onConfirm: () => Promise<void>;
-  error: 'onPanel' | null;
+  error: PanelError | null;
 };
 
 export const VIEWS = ['ongoing', 'completed'] as const;

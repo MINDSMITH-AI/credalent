@@ -24,6 +24,8 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 let ayesha: string;
 /** Huda's name as the interviewer picker reads it: her account's name (synthetic accounts are named from the email). */
 let hudaOption: string;
+/** Rami, an interviewer granted the job, added to the scheduled round with "Add interviewer". */
+let ramiOption: string;
 const competency = (name: string, weightPercent: number): Competency => ({
   name,
   evidenceExpected: `Evidence of ${name.toLowerCase()}`,
@@ -47,9 +49,12 @@ test.beforeAll(async () => {
     const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
     hudaOption = `huda.panel.${stamp}`;
     const huda = await syntheticUser(pool, `${hudaOption}@example.com`);
+    ramiOption = `rami.panel.${stamp}`;
+    const rami = await syntheticUser(pool, `${ramiOption}@example.com`);
     await withWorkspace(pool, created.workspaceId, (tx) =>
       tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, title)
-        values (${created.workspaceId}, ${huda}, 'hiring_owner', 'active', 'Huda Client')`),
+        values (${created.workspaceId}, ${huda}, 'hiring_owner', 'active', 'Huda Client'),
+          (${created.workspaceId}, ${rami}, 'interviewer', 'active', 'Rami Panel')`),
     );
     await workspaces.withWorkspace({ userId: created.creatorUserId }, created.workspaceId, async (ctx) => {
       const job = await jobs.createJob(ctx, {
@@ -59,6 +64,7 @@ test.beforeAll(async () => {
         synthetic: true,
       });
       await workspaces.grantJobAccess(ctx, { userId: huda, jobId: job.id });
+      await workspaces.grantJobAccess(ctx, { userId: rami, jobId: job.id });
       const saved = await jobs.saveRubric(ctx, job.id, {
         successStatement: 'Ships reliable test automation.',
         competencies: [competency('Test automation', 60), competency('Release quality', 40)],
@@ -93,7 +99,28 @@ test.beforeAll(async () => {
   }
 });
 
-test('Scenario: Schedule Round 1 with a panel, invite a guest, then mark one not taking part', async ({ page }) => {
+test.describe.configure({ mode: 'serial' });
+
+// Light: the Schedule dialog with its panel and guest invitation, opened and left with nothing saved.
+test('the Schedule dialog with its panel is accessible in light, and Cancel saves nothing', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await page.goto('/app/interviews');
+  await expect(() => page.getByRole('button', { name: 'Schedule Youssef Aziz' }).click({ timeout: 1000 })).toPass();
+  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
+  await expect(dialog.getByRole('group', { name: /^Also interviewing/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row').filter({ hasText: 'Youssef Aziz' })).toHaveCount(1);
+});
+
+// Dark, the journey: schedule with a panel, invite a guest, add an interviewer, then mark one not taking part.
+test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewer, mark one not taking part (dark)', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: 'theme', value: 'dark', url: baseURL ?? '' }]);
   await signIn(page, { email: ayesha });
   await page.goto('/app/interviews');
   await expect(() => page.getByRole('button', { name: 'Schedule Youssef Aziz' }).click({ timeout: 1000 })).toPass();
@@ -123,6 +150,20 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, then mark one not
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText('0 of 2 scorecards in');
 
+  // "Add interviewer" on the scheduled round, from the keyboard: Rami joins with a reason.
+  const add = rows.first().getByRole('button', { name: 'Add an interviewer to the round with Youssef Aziz' });
+  await add.focus();
+  await page.keyboard.press('Enter');
+  const addCard = page.getByRole('dialog', { name: 'Add an interviewer to Round 1 with Youssef Aziz' });
+  await addCard.getByLabel('Interviewer').selectOption({ label: ramiOption });
+  await addCard.getByLabel('Reason, recorded in the audit log').fill('Rami covers release quality');
+  await expectAccessible(page);
+  await addCard.getByRole('button', { name: 'Add interviewer' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(addCard).toBeHidden();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('0 of 3 scorecards in');
+
   // Scenario: The round completes when every interviewer has submitted, or is marked not taking part.
   // Huda's row reads her title or her account's name; the recruiter's own row reads "You".
   await page
@@ -136,6 +177,6 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, then mark one not
   await expectAccessible(page);
   await card.getByRole('button', { name: 'Confirm' }).click();
   await expect(card).toBeHidden();
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).not.toContainText('scorecards in');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('0 of 2 scorecards in');
 });

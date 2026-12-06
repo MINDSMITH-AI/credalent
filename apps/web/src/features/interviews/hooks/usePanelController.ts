@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { panelChangeSchema, type InterviewRow, type PanelView } from '../domain/interviews.ts';
+import { panelChangeSchema, type InterviewRow, type PanelError, type PanelView } from '../domain/interviews.ts';
 import { changePanel } from '../services/changePanel.ts';
 
 /**
@@ -11,7 +11,7 @@ export function usePanelController(services = { changePanel }): PanelView {
   const [mode, setMode] = useState<'add' | 'withdraw'>('add');
   const [interviewerUserId, setInterviewer] = useState('');
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<'onPanel' | null>(null);
+  const [error, setError] = useState<PanelError | null>(null);
   const input = row && {
     interviewId: row.id,
     ...(mode === 'add' && { interviewerUserId }),
@@ -38,7 +38,7 @@ export function usePanelController(services = { changePanel }): PanelView {
       if (!input) return;
       const result = await services.changePanel(input);
       if (!result.ok) {
-        if (result.error === 'onPanel') setError('onPanel');
+        setError(result.error);
         throw new Error(result.error);
       }
       setRow(null);

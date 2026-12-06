@@ -14,6 +14,7 @@ import {
   InterviewError,
   ONGOING,
   PANEL_MAX,
+  PANEL_REASON_MAX,
   type Interview,
   type InterviewStatus,
   type InterviewView,
@@ -119,7 +120,7 @@ export type Ports = {
   now(): Date;
 };
 
-const panelReasonSchema = z.string().trim().min(1).max(500);
+const panelReasonSchema = z.string().trim().min(1).max(PANEL_REASON_MAX);
 
 /** Validated in the use case, whatever the caller (a server action, intake's choose-for-interview) checked (AGENTS.md 3.7). */
 export const createInterviewInputSchema = z.strictObject({
@@ -338,6 +339,8 @@ export function interviewUseCases(ports: Ports) {
       createdAt: now(),
     };
     await storeFor(ctx.tx).insert(added);
+    // shortcut: each panel interview starts its own guide and counts once in insights; share them per round when
+    // panels are common.
     await ports.publishInterviewScheduled(ctx.tx, added);
     return added;
   }
@@ -556,6 +559,9 @@ export function interviewUseCases(ports: Ports) {
         added.push(await addToRound(ctx, job, { ...scheduled, meetingUrl: input.meetingUrl ?? null }, userId));
       // The caller's writes (each interviewer's email, AIV-P2-091) go before the audit entries, which stay last.
       await alongside?.([interview.id, ...added.map((a) => a.id)]);
+      // In the same transaction, its audit entry after every write (AGENTS.md 3.6).
+      if (input.meetingUrl) await storeMeetingLink(ctx, interview, 'scheduled', input.meetingUrl);
+      // Scheduled together with the round, so no reason of their own: the note stays empty.
       for (const a of added)
         await ports.auditPanel?.(ctx, {
           interviewId: a.id,
@@ -563,8 +569,6 @@ export function interviewUseCases(ports: Ports) {
           added: true,
           note: null,
         });
-      // In the same transaction, its audit entry last (AGENTS.md 3.6).
-      if (input.meetingUrl) await storeMeetingLink(ctx, interview, 'scheduled', input.meetingUrl);
       return { status: 'scheduled' };
     },
 
@@ -584,6 +588,7 @@ export function interviewUseCases(ports: Ports) {
       const { interview, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
       if (interview.status !== 'scheduled' || !interview.scheduledAt) throw new InterviewError('not_schedulable');
+      if (interview.scheduledAt <= now()) throw new InterviewError('time_in_past');
       const added = await addToRound(ctx, job, interview, interviewerUserId);
       await alongside?.(added.id);
       await ports.auditPanel?.(ctx, { interviewId: added.id, interviewerUserId, added: true, note: reason });
@@ -604,6 +609,8 @@ export function interviewUseCases(ports: Ports) {
         throw new InterviewError('panel_last');
       if (
         !canMove(interview.status, 'cancelled') ||
+        // shortcut: the withdrawn interviewer is not told and keeps the calendar file; send a cancellation when
+        // interviewer emails can be withdrawn.
         !(await storeFor(ctx.tx).moveStatus(ctx.workspaceId, interview.id, interview.status, 'cancelled'))
       )
         throw new InterviewError('status_move');

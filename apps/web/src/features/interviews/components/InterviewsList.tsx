@@ -21,6 +21,8 @@
 // - `empty`, when given, replaces the table while there is no interview at all: a job's Interviews tab says how to
 //   choose candidates and offers "Go to ranking" (AIV-P1-165 §12). The artboard draws no empty state.
 // - No search field, "Ask Credalent" or assistant panel: the shell leaves them out until they work (AIV-P1-095).
+// - A round with several interviewers (AIV-P1-281) reads "N of M scorecards in" under its round, and offers "Add
+//   interviewer" (a scheduled round) and "Not taking part" (one of several): the artboard draws one interviewer a round.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';

@@ -1052,6 +1052,10 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
   beforeAll(async () => {
     const audit = createAudit(app);
     panel = createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, () => NOW, {
+      latestAssessment: unwired,
+      previewScoreChange: unwired,
+      applyScoreChange: unwired,
+      recordSummaryEvidence: unwired,
       auditPanel: (ctx, { interviewId, interviewerUserId, added, note }) =>
         audit.record(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -1062,7 +1066,7 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
             after: { interviewerUserId },
           },
         ),
-    } as Parameters<typeof createInterviews>[5]);
+    });
     youssef = await apply(w1, seniorAi.jobId, 'Youssef Aziz');
     first = (
       await as(AYESHA, w1, (ctx) =>

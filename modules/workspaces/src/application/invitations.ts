@@ -135,8 +135,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       alongside?: (invitation: Invitation, token: string) => Promise<void>,
     ): Promise<{ invitation: Invitation; token: string }> {
       await authorize(ctx, 'job.invite');
-      // The role comes from a typed caller; a wider one could never be granted from a job.
-      if (role !== 'hiring_owner' && role !== 'interviewer') throw new WorkspaceError('jobs_not_allowed');
+      // An admin or recruiter role with a job is refused by assertAccessFitsRole (`jobs_not_allowed`) and the database.
       const input = { email, name, role, title: null, jobIds: [jobId], clientIds: [] };
       return invite(ctx, input, alongside, { jobId, note: reason });
     },

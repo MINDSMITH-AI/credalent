@@ -23,9 +23,11 @@ const MOVES: Record<InterviewStatus, readonly InterviewStatus[]> = {
 
 export const canMove = (from: InterviewStatus, to: InterviewStatus) => MOVES[from].includes(to);
 
-/** Listed under "Ongoing"; `completed` is listed under "Completed"; `cancelled` under neither. */
-/** The interviewers a round may have besides its first (AIV-P1-281). */
+/** The interviewers a round may have besides its first (AIV-P1-281), and the longest reason for a panel change. */
 export const PANEL_MAX = 5;
+export const PANEL_REASON_MAX = 500;
+
+/** Listed under "Ongoing"; `completed` is listed under "Completed"; `cancelled` under neither. */
 
 export const ONGOING: readonly InterviewStatus[] = ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due'];
 

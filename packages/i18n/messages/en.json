@@ -3592,7 +3592,13 @@
       "close": "Close",
       "footer": "Nothing changes until you confirm.",
       "failed": "That did not go through. Nothing was changed. Try again.",
-      "onPanel": "This person is already an interviewer in this round."
+      "onPanel": "This person is already an interviewer in this round.",
+      "errors": {
+        "onPanel": "This person is already an interviewer in this round. Nothing was changed.",
+        "notOnJob": "This person cannot see this job. Give them the job in Settings > Members first. Nothing was changed.",
+        "changed": "This interview has started, ended or is already past. Reload the page. Nothing was changed.",
+        "panelLast": "This is the only interviewer left in the round. Nothing was changed."
+      }
     },
     "intro": "Each interview exists to test specific evidence. Scorecards feed the evidence score, with the reason recorded. Figures marked Observed are counted from completed interviews.",
     "caption": "Interviews",

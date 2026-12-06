@@ -1692,6 +1692,16 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
     expect(await as(AYESHA, recruitSuper, (ctx) => workspaces.listJobInvitations(ctx, QA))).toEqual([]);
   });
 
+  // SAFETY: mutation check: removed the jobs_not_allowed throw from assertAccessFitsRole -> this test failed (the database refused it instead)
+  it('AIV-P1-281: a recruiter invites a hiring owner or an interviewer to a job, never an admin or a recruiter', async () => {
+    const count = (await listed()).length;
+    for (const role of ['admin', 'recruiter'])
+      await expect(
+        as(AYESHA, recruitSuper, (ctx) => workspaces.inviteToJob(ctx, { ...huda, role: role as 'interviewer' })),
+      ).rejects.toThrow(new WorkspaceError('jobs_not_allowed'));
+    expect(await listed()).toHaveLength(count);
+  });
+
   describe('Copy the link again', () => {
     // SAFETY: mutation check: skipped the invitesOwnerOf check in reissueInvitationLink -> this test failed (the admin's invitation got a new link)
     it("a recruiter makes a new link for this job's invitation only; the old one stops working", async () => {
