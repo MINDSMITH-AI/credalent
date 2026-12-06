@@ -302,7 +302,6 @@ export function validReturnNote(value: string): string {
   return note;
 }
 
-/** The fields a recruiter corrects after adding the job (AIV-P1-207). */
 /** The longest reason an approver gives; the web form repeats it. */
 export const APPROVAL_REASON_MAX = 500;
 
@@ -313,6 +312,7 @@ export function validApprovalReason(value: string): string {
   return reason;
 }
 
+/** The fields a recruiter corrects after adding the job (AIV-P1-207). */
 /** The details a job page edits; `nextDeadline` left out keeps the job's (AIV-P2-018). */
 export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & { nextDeadline?: NextDeadline | null };
 

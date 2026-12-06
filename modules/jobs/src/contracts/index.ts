@@ -301,7 +301,7 @@ export interface JobsContract {
    * `ForbiddenError`. `revision` is the copy the approver read: an older one throws `JobError('stale')`; a version that
    * cannot be approved (already approved, superseded) `version_status`.
    * `options.alongside` runs in the same transaction before the audit write: the caller queues the decision email there.
-   * `reason` is required: the approver's own words (AIV-P1-165), trimmed to 1 to 500 characters or `JobError('approve_reason')`
+   * `reason` is required: the approver's own words (AIV-P1-165), trimmed, then 1 to 500 characters, or `JobError('approve_reason')`
    * before any write, recorded as the audit entry's note (AIV-P2-132).
    */
   approveRubric(

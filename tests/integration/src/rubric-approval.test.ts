@@ -434,7 +434,8 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
 
 // AIV-P2-132: every approval carries a reason, whichever caller makes it.
 describe('Scenario: The jobs module refuses an approval without a usable reason', () => {
-  // SAFETY: mutation check: removed validApprovalReason from approveRubric -> the three refusals below failed (nothing thrown)
+  // SAFETY: mutation check: moved validApprovalReason below the writes in approveRubric -> the three refusals below failed (status left approved);
+  // removed it -> the empty and blank cases threw AuditError note_required instead of JobError approve_reason, the 501 case resolved
   it.each([
     ['empty', ''],
     ['blank', '   '],
@@ -443,9 +444,12 @@ describe('Scenario: The jobs module refuses an approval without a usable reason'
     const v = await sent(sae, [50, 50]);
     const events = (await approvedEvents(sae)).length;
     const entries = (await audit.listFor(demo, { type: 'rubric_version', id: v.id })).length;
-    await expect(as(HEAD, (ctx) => jobs.approveRubric(ctx, v.id, reason, { revision: v.revision }))).rejects.toThrow(
-      new JobError('approve_reason'),
-    );
+    // The refusal is caught inside the transaction, so it commits whatever the module wrote before refusing.
+    await as(HEAD, async (ctx) => {
+      await expect(jobs.approveRubric(ctx, v.id, reason, { revision: v.revision })).rejects.toThrow(
+        new JobError('approve_reason'),
+      );
+    });
     expect((await versions(sae)).at(-1)).toMatchObject({ status: 'awaiting_approval' });
     expect(await approvedEvents(sae)).toHaveLength(events);
     expect(await audit.listFor(demo, { type: 'rubric_version', id: v.id })).toHaveLength(entries);
@@ -471,6 +475,7 @@ describe('Scenario: The database refuses and the migration keeps old rows', () =
     await expect(insertApproved('0190d4a2-0000-7000-8000-0000000d0001', note)).rejects.toThrow(/entry_note_check/);
   });
 
+  // SAFETY: mutation check: removed NOT VALID from the migration -> this test failed (check constraint violated by some row)
   it('the migration runs over an existing note-less rubric.approved row and leaves it unchanged', async () => {
     const id = '0190d4a2-0000-7000-8000-0000000d0002';
     const file = readdirSync(join(import.meta.dirname, '../../../modules/audit/src/infrastructure/migrations')).find(
