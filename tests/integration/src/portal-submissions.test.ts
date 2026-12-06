@@ -118,6 +118,25 @@ const exportAnswer = JSON.stringify({
   changes: [],
 });
 
+/**
+ * AIV-P1-286: a note on the upload page, which the fake model calls submitted, Medium, at level 3 for Cost. Once she
+ * sends it, the model sees the note alone as S1 (AIV-P1-260): his CV is unchanged, so its links are kept.
+ */
+const NOTE = 'I added a response cache in front of the model and cut the cost per request.';
+const noteAnswer = JSON.stringify({
+  links: [
+    {
+      competencyId: COST,
+      strength: 'medium',
+      label: 'submitted',
+      level: 3,
+      limit: 'A note.',
+      citations: [{ sourceId: 'S1', quote: NOTE }],
+    },
+  ],
+  changes: [],
+});
+
 /** The model's links for one source sent alone, as S1: Lukas's CV, then his document (AIV-P1-275). */
 const alone = (competencyId: string, quote: string, label: 'claim' | 'submitted', level: number) =>
   JSON.stringify({
@@ -385,6 +404,7 @@ beforeAll(async () => {
           completion: cvAnswer,
           fixtures: [
             { when: EXPORT_LINE, completion: exportAnswer },
+            { when: NOTE, completion: noteAnswer },
             { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
             { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
             { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
@@ -873,6 +893,84 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     expect(after?.upper_bound).toBe(before?.upper_bound);
     expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
       before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
+    );
+  });
+});
+
+describe('Scenario: The upload page note (AIV-P1-286)', () => {
+  // SAFETY: mutation check: wrote the note's item as provenance 'submitted', strength 'medium' in ingestAnswered -> this
+  // test failed (the item was not a claim)
+  it('Maria writes a note for Cost and reliability and sends: it is stored as her answer, labelled a claim, and counts zero', async () => {
+    const maria = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Maria Santos',
+        identifiers: [{ type: 'email', value: 'maria.santos@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(maria)));
+    await pump();
+    const before = (await results(maria)).at(-1);
+    const request = await sent(maria);
+    // Trimmed on the way in; a note alone answers the item.
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [
+          { competencyId: COST, link: null, fileId: null, interview: false, note: NOTE },
+          { competencyId: ARABIC, link: null, fileId: null, interview: true },
+        ],
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    const answers = await rows<{ note: string | null }>(
+      w1,
+      sql`select note from evidence.request_answer where request_id = ${request.requestId} and competency_id = ${COST}`,
+    );
+    expect(answers.map((a) => a.note)).toEqual([NOTE]);
+    const [source] = await portalSources(maria);
+    const items = await rows<{ excerpt: string; provenance: string; strength: string; mapping_id: string | null }>(
+      w1,
+      sql`select excerpt, provenance, strength, mapping_id from evidence.item where source_id = ${source?.id ?? ''}`,
+    );
+    expect(items.filter((i) => i.mapping_id === null).map((i) => [i.excerpt, i.provenance, i.strength])).toEqual([
+      [NOTE, 'claim', 'claim'],
+    ]);
+    // Mapped as a claim, never backed: the model's "submitted, Medium" is settled to a claim.
+    const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, maria, JOB));
+    const fromNote = mapped.filter((i) => i.sourceId === source?.id);
+    expect(fromNote.flatMap((i) => i.competencies.map((c) => c.competencyId))).toContain(COST);
+    expect(fromNote.every((i) => i.provenance === 'claim')).toBe(true);
+    const latest = (await results(maria)).at(-1);
+    expect(latest?.backed_score).toBe(before?.backed_score);
+    expect(latest?.competencies.find((c) => c.competencyId === COST)?.proven.level).toBe(
+      before?.competencies.find((c) => c.competencyId === COST)?.proven.level,
+    );
+  });
+
+  it('a note over 2,000 characters is refused and nothing is saved', async () => {
+    const priya = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Priya Nair',
+        identifiers: [{ type: 'email', value: 'priya.nair@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(priya)));
+    await pump();
+    const request = await sent(priya);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        [{ competencyId: COST, link: null, fileId: null, interview: false, note: 'x'.repeat(2001) }],
+        false,
+      ),
+    ).toBe('invalid');
+    expect(await rows(w1, sql`select 1 from evidence.request_answer where request_id = ${request.requestId}`)).toEqual(
+      [],
     );
   });
 });

@@ -128,7 +128,7 @@ test('Scenario: Choosing to discuss in the interview, by keyboard only: that ite
   await send.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toContainText(
-    'For each item, add a link or a file, or tick that you would rather walk through it in the interview.',
+    'For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.',
   );
   const arabic = item(page, ARABIC_CLAIM);
   await arabic.getByRole('checkbox').focus();
@@ -268,6 +268,34 @@ test('Scenario: Sharing a link: a link for each item, sent to the hiring team', 
   await page.getByRole('button', { name: 'Send to the hiring team' }).click();
   await expect(page.getByText(DONE)).toBeVisible();
   expect(await statusOf(requestId)).toBe('answered');
+});
+
+test('Scenario: The upload page note (AIV-P1-286): a note answers an item, by keyboard, and is stored as his answer', async ({
+  page,
+}) => {
+  const { requestId, token } = await sendToYoussef();
+  await page.goto(portalPath(token));
+  const note = 'I wrote the Gulf Arabic set with two annotators and measured agreement before each release.';
+  const field = item(page, ARABIC_CLAIM).getByRole('textbox', { name: 'A short note on how you did it (optional)' });
+  await expect(field).toHaveAccessibleDescription(
+    'Up to 2,000 characters. A note is read as your own account until the work behind it is seen.',
+  );
+  await field.focus();
+  await page.keyboard.type(`  ${note}  `);
+  await item(page, COST_CLAIM)
+    .getByRole('textbox', { name: 'Link to the work' })
+    .fill('https://work.credalent.example/youssef/cost-dashboard');
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+  await expect(page.getByText(DONE)).toBeVisible();
+  expect(await statusOf(requestId)).toBe('answered');
+  const notes = await asAp(async (ctx) =>
+    [
+      ...(await ctx.tx.execute<{ note: string | null }>(
+        sql`select note from evidence.request_answer where request_id = ${requestId} and note is not null`,
+      )),
+    ].map((r) => r.note),
+  );
+  expect(notes).toEqual([note]);
 });
 
 test('Scenario: File too large: a 25 MB file shows "Files can be up to 20 MB" and nothing is uploaded', async ({

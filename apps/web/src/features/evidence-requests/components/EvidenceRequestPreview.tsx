@@ -26,7 +26,8 @@ import {
 // AIV-P1-038: the evidence request preview, the shared inline PreviewBanner where the Candidate artboard
 // (docs/01-design/artboards/Candidate.dc.html) draws it under the profile's header; with several people it is the
 // Candidates and Evidence artboards' bulk preview. Deviations:
-// - where sending is off (OUTBOUND, AIV-P1-165) the confirm reads "Create request and copy link" and the follow-up
+// - where sending is off (OUTBOUND, AIV-P1-165), or for one candidate with no email on file (AIV-P1-286), the confirm
+//   reads "Create request and copy link" and the follow-up
 //   checkbox is left out: Credalent sends nothing, so it chases nothing (AIV-P1-204); the link panel and "Make a new
 //   link" are not on the artboard, which draws only the emailed request; the confirm is disabled while a message is
 //   still the unedited template, which quotes claims as recorded;
@@ -279,6 +280,7 @@ function LinkPanel({ view }: { view: RequestPreviewView }) {
         {t('link.title', { name })}
       </h2>
       <StatusBadge status="informational" label={t('link.status')} />
+      {view.link.reason && <p className="text-body font-semibold">{t(`link.why.${view.link.reason}`)}</p>}
       <p className="text-body">{t('link.once', { name })}</p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={linkId}>{t('link.linkLabel')}</Label>
