@@ -22,6 +22,7 @@ __pycache__/
 # Playwright
 test-results/
 playwright-report/
+tests/e2e/timings/
 blob-report/
 
 # Secrets: only .env.example is committed (AGENTS.md 1.11)
