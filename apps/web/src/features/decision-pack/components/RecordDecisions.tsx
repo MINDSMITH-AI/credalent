@@ -33,6 +33,8 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 //   decisions" (AIV-P1-217: the recruiter records, the hiring owner reviews); a decided pack shows them read-only with
 //   who recorded them and when (the ticket's scenarios).
 
+// - "Hiring owner chose: …" under a choice pre-filled from the shortlist link (AIV-P1-282) is on no artboard.
+
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 /** One member's decision: chosen by a recruiter or an admin, or read-only (recorded, or anyone else). */
@@ -51,6 +53,7 @@ export function DecisionChoice({
   const errorId = useId();
   const missing = record?.missing.includes(member.candidateId) ?? false;
   const value = member.decision ?? record?.choices[member.candidateId];
+  const ownerChose = record?.ownerChose[member.candidateId];
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-4">
       <SegmentedControl
@@ -63,6 +66,10 @@ export function DecisionChoice({
         aria-invalid={missing}
         {...(missing && { 'aria-describedby': errorId })}
       />
+      {/* AIV-P1-282: the hiring owner's answer it started from; the recruiter decides. */}
+      {!member.decision && ownerChose && (
+        <p className="text-meta text-text-2">{t('ownerChose', { choice: ownerChose })}</p>
+      )}
       {missing && (
         <p id={errorId} role="alert" className="text-meta text-err-text">
           {t('choose', { name })}

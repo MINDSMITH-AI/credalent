@@ -23,9 +23,10 @@
 // - No search field, "Ask Credalent" or assistant panel: the shell leaves them out until they work (AIV-P1-095).
 // - A round with several interviewers (AIV-P1-281) reads "N of M scorecards in" under its round, and offers "Add
 //   interviewer" (a scheduled round) and "Not taking part" (one of several): the artboard draws one interviewer a round.
+// - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
   Button,
   Chip,
@@ -224,10 +225,23 @@ export function InterviewsList({
 
 function CandidateCell({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
+  const timeZone = useTimeZone();
+  const join = row.ownerJoin;
   return (
     <>
       <span className="font-semibold">{row.candidate ?? t('unnamed')}</span>
       <span className="block text-meta text-text-2">{row.job}</span>
+      {/* AIV-P1-282: "Huda Client will join · suits Tue 9 Dec 10:00–12:00 (Asia/Dubai)", from the shortlist link. */}
+      {join && (
+        <span className="block text-meta text-text">
+          {[
+            t('ownerJoin.willJoin', { client: join.client }),
+            ...join.times.map((time) =>
+              t('ownerJoin.suits', { start: new Date(time.start), end: new Date(time.end), timeZone }),
+            ),
+          ].join(' · ')}
+        </span>
+      )}
     </>
   );
 }
