@@ -271,6 +271,11 @@ test('Scenario: Summaries and sources, not raw files: the client page carries no
   await expect(page.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
   await expect(page.getByText(/^Answer by/)).toHaveCount(0);
   await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();
+  // AIV-P1-291 Scenario: No logo: with none stored, the header shows the workspace's initials. A stored logo needs Blob
+  // storage, which this harness has not: its image is ClientShare.test.tsx, the route logo/route.test.ts, and the
+  // live-link check client-share.test.ts against PostgreSQL.
+  const tile = page.getByRole('banner').getByRole('img', { name: `${workspaceName} logo` });
+  await expect(tile).toHaveText(/^[A-Z0-9]{1,2}$/);
   await expectAccessible(page);
   await context.close();
 });

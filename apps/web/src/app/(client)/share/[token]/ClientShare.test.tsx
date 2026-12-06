@@ -193,6 +193,21 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(screen.queryByRole('button', { name: /Send my answers/ })).toBeNull();
   });
 
+  // AIV-P1-291 Scenario: The share page shows the logo; with none stored, the letter placeholder.
+  it.each([false, true])('the header shows the logo stored with the link, served through it (decided: %s)', (done) => {
+    show({ ...view(), logoFileId: '0190d4a2-0000-7000-8000-000000001291' }, undefined, done);
+    const logo = screen.getAllByRole('img', { name: 'Gulf Talent Partners logo' })[0];
+    expect(logo?.tagName).toBe('IMG');
+    expect(logo?.getAttribute('src')).toBe(`/share/${TOKEN}/logo`);
+  });
+
+  it('with no logo stored with the link, the header shows the initials', () => {
+    show();
+    const tile = screen.getAllByRole('img', { name: 'Gulf Talent Partners logo' })[0];
+    expect(tile?.tagName).toBe('SPAN');
+    expect(tile?.textContent).toBe('GT');
+  });
+
   // SAFETY: mutation check: dropped `renderChoice={() => null}` from ClientPack's decided branch -> this test failed (the
   // disabled hiring-owner choice form was drawn)
   it('a decided pack (AIV-P1-218): the recipient reviews, with no answer or choice form and nothing to send', () => {

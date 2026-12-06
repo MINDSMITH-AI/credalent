@@ -1696,7 +1696,11 @@
       "replace": "Replace",
       "alt": "{name} logo",
       "type": "Use a PNG or SVG file.",
-      "shape": "Use a square logo of at least 256 px."
+      "shape": "Use a square logo of at least 256 px.",
+      "onLight": "{name} logo on a light page",
+      "onDark": "{name} logo on a dark page",
+      "warning": "Warning:",
+      "lowContrast": "Your logo may be hard to see on a white page. Upload a version for light backgrounds."
     },
     "accent": {
       "label": "Accent colour",

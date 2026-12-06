@@ -392,6 +392,12 @@ export function clientShareUseCases(p: ClientSharePorts) {
       return { status: 'open', shareId: id, clientName, view, sharedAt, expiresAt, respondedAt, responses, decided };
     },
 
+    /** A live link's workspace and stored view, with nothing recorded (AIV-P1-291); null for a dead link. */
+    async peekShare(token: string): Promise<{ workspaceId: string; view: ClientView } | null> {
+      const peeked = await scoped(token, async (_tx, share) => ({ workspaceId: share.workspaceId, view: share.view }));
+      return peeked.status === 'open' ? peeked.value : null;
+    },
+
     /**
      * The client's choices, once per link (AIV-P2-014): one per candidate in the shared view, with optional feedback.
      * Stored as the client's responses on the share, never as hiring decisions: nothing moves a stage or contacts a

@@ -366,6 +366,28 @@ describe('The client opens the link', () => {
     expect(await shares.openShare('not-a-token')).toEqual({ status: 'unknown' });
     expect(await shares.openShare('A'.repeat(43))).toEqual({ status: 'unknown' });
   });
+
+  // AIV-P1-291: the share page's logo is served through its own link; reading it is not an open.
+  // SAFETY: mutation check: returned the share from peekShare whatever its state -> this test failed (an expired and a
+  // revoked link gave their workspace)
+  it('peekShare gives a live link its workspace and view, records nothing, and gives a dead link nothing', async () => {
+    const { shareId, token } = await share();
+    const opens = (await packAudits('pack.share_opened')).length;
+    expect(await shares.peekShare(token)).toEqual({ workspaceId: w1, view: view() });
+    const [row] = await admin.execute<{ last_opened_at: Date | null }>(
+      sql`select last_opened_at from decisions.pack_share where id = ${shareId}`,
+    );
+    expect(row?.last_opened_at).toBeNull();
+    expect(await packAudits('pack.share_opened')).toHaveLength(opens);
+
+    expect(await shares.peekShare('not-a-token')).toBeNull();
+    expect(await shares.peekShare('A'.repeat(43))).toBeNull();
+    const revoked = await share();
+    await as(ZAID, w1, (ctx) => decisions.revokeShare(ctx, revoked.shareId));
+    expect(await shares.peekShare(revoked.token)).toBeNull();
+    clock = new Date(NOW.getTime() + 14 * DAY);
+    expect(await shares.peekShare(token)).toBeNull();
+  });
 });
 
 // AIV-P2-014: the client chooses Interview, Hold or Pass for each candidate on the link, once.

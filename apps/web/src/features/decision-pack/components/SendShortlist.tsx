@@ -137,6 +137,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
         {/* The client's page itself (AIV-P1-269), drawn from the draft with its answers disabled. */}
         <ClientPage
           choices={null}
+          logoSrc={branding.logoSrc}
           page={{
             workspace: page.workspace,
             accent: branding.accent,

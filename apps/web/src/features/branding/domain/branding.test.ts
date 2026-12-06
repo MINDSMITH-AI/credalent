@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENTS, brandingView, logoProblem } from './branding.ts';
+import { ACCENTS, brandingView, hardToSeeOnWhite, logoProblem } from './branding.ts';
 
 /** The first 24 bytes of a PNG: the signature and an IHDR chunk of `width` by `height`. */
 function png(width: number, height: number) {
@@ -41,5 +41,36 @@ describe('Logo rules (AIV-P2-077)', () => {
       `/api/branding/logo?v=${id}`,
     );
     expect(brandingView({ name: 'Gulf Talent Partners', accent: 'ink', logoFileId: null }).logoSrc).toBeNull();
+  });
+});
+
+/** `n` pixels of one RGBA colour, and several runs of them joined. */
+const pixels = (n: number, rgba: [number, number, number, number]) =>
+  Uint8ClampedArray.from({ length: n * 4 }, (_, i) => rgba[i % 4] ?? 0);
+const join = (...parts: Uint8ClampedArray[]) => Uint8ClampedArray.from(parts.flatMap((p) => [...p]));
+
+// AIV-P1-291: a logo that will be hard to see on a white page is warned about, not refused.
+describe('hardToSeeOnWhite', () => {
+  // SAFETY: mutation check: compared luminance against 0.9 instead of 0.3 -> the light-grey case failed (not warned)
+  it.each([
+    [
+      'a white mark on a transparent background',
+      join(pixels(400, [255, 255, 255, 255]), pixels(3696, [0, 0, 0, 0])),
+      true,
+    ],
+    ['a light grey mark', pixels(400, [210, 210, 210, 255]), true],
+    ['nothing visible at all', pixels(100, [0, 0, 0, 0]), true],
+    [
+      'an ink mark on a transparent background',
+      join(pixels(400, [20, 30, 40, 255]), pixels(3696, [0, 0, 0, 0])),
+      false,
+    ],
+    [
+      'a dark mark on its own white square',
+      join(pixels(3900, [255, 255, 255, 255]), pixels(196, [16, 24, 32, 255])),
+      false,
+    ],
+  ] as const)('%s', (_, rgba, warned) => {
+    expect(hardToSeeOnWhite(rgba)).toBe(warned);
   });
 });
