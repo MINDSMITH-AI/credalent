@@ -117,6 +117,8 @@ export const draftCompetenciesSchema = z.object({
   refused: z.boolean(),
   reason: z.string().max(400).nullable(),
   /** The line left out, word for word (AIV-P1-289); shown to the recruiter only when it is found in the description. */
+  // shortcut: one left-out line is quoted when a description has several; make it a list (prompt bump and eval) when a
+  // pilot description meets it.
   leftOut: z.string().max(400).nullable(),
   /** What the description leaves out (AIV-P1-009); `why` is shown to the recruiter as "Why: …". */
   suggestions: z.array(cited(competency.extend({ why: z.string().min(1).max(400) }))).max(2),

@@ -174,6 +174,8 @@ describe('Scenario: Every drafted competency cites the description', () => {
     const weights = (drafted ? draft.competencies : draft.suggestions).map((c) => c.weightPercent);
     expect(weights.reduce((sum, w) => sum + w, 0)).toBe(100);
     if (drafted) expect(weights.filter((w) => w < 5 || w % 5 !== 0)).toEqual([]);
+    // A suggestion on the drafted ones' scale is still a whole percent from 1 to 100 (7 drafted beside 10 and 15).
+    if (drafted === 1) expect(draft.suggestions.map((s) => s.weightPercent)).toEqual([100, 100]);
   });
 
   it('refuses an answer over the cap after one retry, keeping none of it', async () => {
@@ -258,7 +260,8 @@ describe('Scenario: A suggestion explains itself (AIV-P1-009)', () => {
           'Arabic and bilingual NLP',
           'The assistant must answer in Arabic, but the description lists no language requirement.',
           'Work on Arabic or bilingual text: models, evals, tokenisation',
-          10,
+          // AIV-P1-289: on the drafted ones' scale (10 and 15 beside 75 drafted).
+          13,
           2,
           'desirable',
         ],
@@ -266,7 +269,7 @@ describe('Scenario: A suggestion explains itself (AIV-P1-009)', () => {
           'Product judgement',
           'Your evals decide what ships, but the description does not ask for judging what merchants need.',
           'Product decisions they shaped from evals or merchant feedback',
-          15,
+          20,
           3,
           'desirable',
         ],
@@ -325,9 +328,9 @@ describe('Scenario: The drafted weights total 100 (AIV-P1-082)', () => {
     };
     const scaled = await setup(heavy).drafting.draftCompetencies(workspaceId, input, CATALOGUE_V1);
     expect(total(scaled)).toBe(100);
-    // Six equal weights scale together to 17 17 17 17 16 16; the four drafted ones then total 100 on their own.
+    // Six equal weights: the four drafted ones total 100, and each suggestion is scaled by the same factor.
     expect([...scaled.competencies, ...scaled.suggestions].map((c) => c.weightPercent)).toEqual([
-      25, 25, 25, 25, 16, 16,
+      25, 25, 25, 25, 25, 25,
     ]);
     // SAFETY: mutation check: removed roundWeightsToFives from draftCompetencies -> this test failed ([17, 33, 50])
     // 10, 20 and 30 of 60 scale to 17, 33 and 50; in steps of 5 the largest remainder (33) gets the step.

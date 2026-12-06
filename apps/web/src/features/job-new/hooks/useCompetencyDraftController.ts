@@ -151,7 +151,12 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     /** "Not this industry" or "Add industry skills": the previous pack's suggestions give way to this one's, or none. */
     onIndustry: (key: string | null) => {
       setIndustry(key);
-      setRows((current) => withPack(current, pack(key)));
+      // AIV-P1-289: the generic industry suggestion the pack replaces is hidden, so it leaves the guide too.
+      setRows((current) => {
+        const next = withPack(current, pack(key));
+        const shown = new Set(visibleRows(next, key).map((row) => row.id));
+        return next.map((row) => (shown.has(row.id) ? row : { ...row, removed: true }));
+      });
       setEditingId(null);
     },
     onAddFromPack: (competency: DraftCompetency) => setRows((current) => [...current, withId(competency)]),

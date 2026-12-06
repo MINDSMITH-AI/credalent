@@ -5,6 +5,7 @@ import {
   isRegionalHint,
   nameKey,
   packForJobType,
+  rebalanceWeights,
   type CatalogueCompetency,
   type CatalogueHint,
   type CatalogueContent,
@@ -257,26 +258,6 @@ export const isSuggestion = (row: Pick<DraftCompetency, 'origin'>) =>
 
 const validWeight = (weight: number) => Number.isInteger(weight) && weight >= 1 && weight <= 100;
 
-/** `rows`' weights scaled to total `total` in proportion, whole percents of at least 1 (largest remainders first). */
-function scaleTo<T extends DraftRow>(rows: readonly T[], total: number): T[] {
-  const sum = rows.reduce((s, row) => s + row.weightPercent, 0);
-  if (sum === total) return [...rows];
-  const parts = rows.map((row) => {
-    const scaled = row.weightPercent * total;
-    return { row, whole: Math.max(1, Math.floor(scaled / sum)), rest: scaled % sum };
-  });
-  // Points still missing go to the largest remainders; points over come off the smallest, never below 1.
-  for (let missing = total - parts.reduce((s, p) => s + p.whole, 0); missing !== 0; missing -= Math.sign(missing)) {
-    const up = missing > 0;
-    const pick = parts
-      .filter((p) => up || p.whole > 1)
-      .reduce((best, p) => ((up ? p.rest > best.rest : p.rest < best.rest) ? p : best));
-    pick.whole += up ? 1 : -1;
-    pick.rest += up ? -sum : sum;
-  }
-  return parts.map((p) => ({ ...p.row, weightPercent: p.whole }));
-}
-
 /**
  * The rows with the kept ones' weights totalling 100 at once (AIV-P1-289): on a tick, a removal or a new row they
  * rebalance in proportion; while the recruiter types `heldId`'s weight it stays as typed and the others share the
@@ -288,13 +269,14 @@ export function balanced<T extends DraftRow>(rows: readonly T[], heldId: string 
   if (kept.length === 0 || !kept.every((row) => validWeight(row.weightPercent))) return [...rows];
   const held = kept.find((row) => row.id === heldId);
   const room = held ? 100 - held.weightPercent : 100;
+  // The save's rule (rebalanceWeights), to the room the typed weight leaves.
   const scaled =
     held && kept.length > 1 && room >= kept.length - 1
-      ? scaleTo(
+      ? rebalanceWeights(
           kept.filter((row) => row !== held),
           room,
         )
-      : scaleTo(kept, 100);
+      : rebalanceWeights(kept);
   const byId = new Map(scaled.map((row) => [row.id, row]));
   return rows.map((row) => byId.get(row.id) ?? row);
 }

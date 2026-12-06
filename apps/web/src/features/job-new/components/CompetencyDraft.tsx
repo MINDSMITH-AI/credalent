@@ -3,7 +3,8 @@
 //   shows them open. The list of competencies leads.
 // - "Duplicate an earlier job or rubric" is not on the artboard: it copies an earlier job's competencies into the draft.
 // - AIV-P1-289: suggestions (Credalent's, a pack's, regional hints) start unticked, with Add, where the artboard shows
-//   them kept with Remove; the drafted ones alone start in the scoring guide.
+//   them kept with Remove; the drafted ones alone start in the scoring guide. An unticked suggestion shows no weight,
+//   level or type until added: they apply only once it is in the scoring guide.
 // - AIV-P1-289: weights rebalance to 100% at once on every tick and edit, so the artboard's "Weights rebalance when you
 //   save" is not shown; the total is stated instead.
 // - AIV-P1-289: the left-out note quotes the line it left out, which the artboard does not show.

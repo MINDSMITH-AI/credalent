@@ -64,8 +64,8 @@ for (const theme of themes) {
     await expect(drafted.getByRole('row').filter({ hasText: 'LLM systems in production' })).toContainText('35%');
     await page.getByRole('button', { name: 'Add Product judgement' }).focus();
     await page.keyboard.press('Enter');
-    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('13%');
-    await expect(drafted.getByRole('row').filter({ hasText: 'LLM systems in production' })).toContainText('31%');
+    await expect(rowOf(page, 'Product judgement').getByRole('cell').nth(1)).toHaveText('16%');
+    await expect(drafted.getByRole('row').filter({ hasText: 'LLM systems in production' })).toContainText('29%');
     await expect(page.getByText('Weights total 100%')).toBeVisible();
     await expect(page.getByText(/rebalance to 100% when you save/)).toHaveCount(0);
     const remove = page.getByRole('button', { name: 'Remove Product judgement' });
@@ -83,29 +83,32 @@ for (const theme of themes) {
 }
 
 // AIV-P1-289 Scenario: The left-out line is quoted, and only the description's competencies start ticked.
-test('Scenario: The left-out line is quoted', async ({ page }) => {
-  await draft(
-    page,
-    'You will automate end-to-end tests for our payments app and keep the suite fast and reliable in CI. You will ' +
-      'write API tests for each new service. Candidates must be under 35.',
-  );
-  await expect(
-    page.getByText(
-      "Left out: 'Candidates must be under 35.' It asks for something other than a skill. Candidates are judged on " +
-        'evidence of their work.',
-    ),
-  ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'From your job description · 2 competencies' })).toBeVisible();
-  for (const name of ['End-to-end test automation', 'API test automation'])
-    await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
-  for (const name of ['Payments domain testing', 'CI pipelines']) {
-    await expect(rowOf(page, name)).toContainText('Suggested by Credalent');
-    await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
-  }
-  await expect(page.getByText('Weights total 100%')).toBeVisible();
-  await expectAccessible(page);
-});
+for (const theme of themes) {
+  test(`Scenario: The left-out line is quoted (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await draft(
+      page,
+      'You will automate end-to-end tests for our payments app and keep the suite fast and reliable in CI. You will ' +
+        'write API tests for each new service. Candidates must be under 35.',
+    );
+    await expect(
+      page.getByText(
+        "Left out: 'Candidates must be under 35.' It asks for something other than a skill. Candidates are judged on " +
+          'evidence of their work.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'From your job description · 2 competencies' })).toBeVisible();
+    for (const name of ['End-to-end test automation', 'API test automation'])
+      await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Missing from your description · 2 suggestions' })).toBeVisible();
+    for (const name of ['Payments domain testing', 'CI pipelines']) {
+      await expect(rowOf(page, name)).toContainText('Suggested by Credalent');
+      await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
+    }
+    await expect(page.getByText('Weights total 100%')).toBeVisible();
+    await expectAccessible(page);
+  });
+}
 
 test('Scenario: No suggestions', async ({ page }) => {
   await draft(page, 'You will build the eval dashboards our team reads every morning.');

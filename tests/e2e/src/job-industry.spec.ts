@@ -127,6 +127,11 @@ test('Scenario: Wrong industry', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'Suggested competencies' })).toContainText(
     'Banking and payments domain',
   );
+  // AIV-P1-289: added, then hidden by a pack again, it leaves the scoring guide, so the weights shown still total 100.
+  await page.getByRole('button', { name: 'Add Banking and payments domain' }).click();
+  await page.getByRole('button', { name: 'Payments and fintech' }).click();
+  await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
+  await expect(page.getByText('Weights total 100%')).toBeVisible();
 });
 
 test('Scenario: No clear domain, and nothing changes until I save', async ({ page }) => {

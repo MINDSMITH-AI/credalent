@@ -302,9 +302,8 @@ describe('Scenario: Regional knowledge never becomes mandatory or a location fil
 
 describe('AIV-P1-289: the draft holds what the description asks for, with weights that add up', () => {
   it('a suggestion, a pack competency and a regional hint start unticked; drafted, added and copied rows start kept', () => {
-    expect(['suggested_by_aivera', 'domain_pack'].every((origin) => isSuggestion(row('a', { origin } as never)))).toBe(
-      true,
-    );
+    expect(isSuggestion(row('a', { origin: 'suggested_by_aivera' }))).toBe(true);
+    expect(isSuggestion(row('a', { origin: 'domain_pack' }))).toBe(true);
     expect(isSuggestion(row('a', { origin: 'from_description' }))).toBe(false);
     expect(isSuggestion(row('a', { origin: 'added_by_recruiter' }))).toBe(false);
   });

@@ -81,24 +81,23 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
           },
           'ai proxy dropped',
         );
-      // The model weighs each competency on its own (jobs.draftCompetencies@3). Drafted and suggested ones are scaled
-      // together to total 100 by the save's rule, so a suggestion keeps its weight beside the drafted ones. A draft with
-      // no stated competency and only suggestions is scaled the same way: the suggestions total 100.
-      const weighed = rebalanceWeights<DraftedCompetency | SuggestedCompetency>([
-        ...competencies.map((c) => ({ ...fields(c), origin: 'from_description' as const })),
-        ...newSuggestions(competencies, suggestions).map((s) => ({
-          ...fields(s),
-          origin: 'suggested_by_aivera' as const,
-          why: s.why,
-        })),
-      ]);
-      // AIV-P1-289: only the drafted ones start in the rubric, so they alone total 100, in steps of 5 (AIV-P1-165)
-      // so no drafted weight reads more exact than the draft is. A suggestion the recruiter ticks rebalances them.
+      // The model weighs each competency on its own (jobs.draftCompetencies@3). AIV-P1-289: only the drafted ones start
+      // in the rubric, so they alone are scaled to total 100 by the save's rule, then to steps of 5 (AIV-P1-165) so no
+      // drafted weight reads more exact than the draft is. A suggestion is scaled by the same factor, so ticking it
+      // weighs it as the model did beside them; with nothing drafted, the suggestions total 100.
+      const drafted: DraftedCompetency[] = competencies.map((c) => ({ ...fields(c), origin: 'from_description' }));
+      const suggested: SuggestedCompetency[] = newSuggestions(competencies, suggestions).map((s) => ({
+        ...fields(s),
+        origin: 'suggested_by_aivera',
+        why: s.why,
+      }));
+      const raw = drafted.reduce((sum, c) => sum + c.weightPercent, 0);
+      const onScale = (weight: number) => Math.min(100, Math.max(1, Math.round((weight * 100) / raw)));
       return {
-        competencies: roundWeightsToFives(
-          rebalanceWeights(weighed.filter((c): c is DraftedCompetency => c.origin === 'from_description')),
-        ),
-        suggestions: weighed.filter((c): c is SuggestedCompetency => c.origin === 'suggested_by_aivera'),
+        competencies: roundWeightsToFives(rebalanceWeights(drafted)),
+        suggestions: raw
+          ? suggested.map((s) => ({ ...s, weightPercent: onScale(s.weightPercent) }))
+          : rebalanceWeights(suggested),
         leftOutNonSkill: refused,
         leftOut,
       };
