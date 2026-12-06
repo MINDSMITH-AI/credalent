@@ -87,7 +87,7 @@ async function decide(decision: 'allow' | 'deny', request: Record<string, string
   try {
     await decideConsent(form);
   } catch (error) {
-    if (error instanceof h.Redirect) return new URL(error.url);
+    if (error instanceof h.Redirect) return new URL(error.url, 'https://app.credalent.example');
     throw error;
   }
   throw new Error('no redirect');
@@ -174,6 +174,18 @@ describe('the OAuth flow through its handlers', () => {
     });
     expect(h.oauth.issueCode).not.toHaveBeenCalled();
   });
+
+  // AIV-P1-301: a form action never renders forbidden(), so a post that fails the re-check redirects to /no-access.
+  // SAFETY: mutation check: skipped the checkAuthorize re-check in decideConsent -> this test failed (a code was issued and the browser went to the callback)
+  it.each(['allow', 'deny'] as const)(
+    'Scenario: a consent post that fails the re-check (%s) shows the 403 page and sends the browser to no callback',
+    async (decision) => {
+      const callback = await decide(decision, { ...fields, redirect_uri: 'https://other.example/callback' });
+      expect(callback.pathname).toBe('/no-access');
+      expect(callback.search).toBe('');
+      expect(h.oauth.issueCode).not.toHaveBeenCalled();
+    },
+  );
 
   it('the token endpoint takes only a form-encoded body', async () => {
     const json = await tokenRequest('application/json', JSON.stringify({ grant_type: 'authorization_code' }));

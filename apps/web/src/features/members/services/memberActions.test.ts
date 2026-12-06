@@ -45,11 +45,17 @@ const EXPIRES = new Date('2026-12-07T09:00:00Z');
 const QA = '0190d4a2-0000-7000-9000-000000001281'; // Senior QA Automation Engineer (E2E run 6 Dec)
 const TOKEN = '0190d4a2-0000-7000-8000-000000000001.secret+token';
 let outbound = false;
+let refused = false;
 
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => workspaces,
-  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
+  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
+    // As the real one on a refusal: forbidden() throws the 403 error.
+    if (refused)
+      throw Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' });
+    return { value: await fn(ctx) };
+  },
   // As the real one: validate the input, authorise the action in the context, then run the handler.
   workspaceAction:
     <I, R>(action: string, handler: (c: typeof ctx, input: I) => Promise<R>, options: { input: ZodType<I> }) =>
@@ -74,6 +80,15 @@ const audit = { record: vi.fn(async (_ctx: unknown, _entry: unknown) => void cal
 vi.mock('@/server/oauth', () => ({ getOAuth: () => oauth }));
 vi.mock('@/server/operator', () => ({ getAudit: () => audit }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT;${to}`);
+  },
+  // The real one rethrows Next.js's own control-flow errors, which carry a digest.
+  unstable_rethrow: (error: unknown) => {
+    if ((error as { digest?: unknown } | null)?.digest) throw error;
+  },
+}));
 const logged: unknown[] = [];
 vi.mock('@credalent/observability', () => ({ log: { error: (...args: unknown[]) => logged.push(args) } }));
 
@@ -88,6 +103,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
   logged.length = 0;
+  refused = false;
 });
 
 describe('Scenario: A removed hiring owner is not emailed', () => {
@@ -234,5 +250,23 @@ describe('Scenario: Invite a hiring owner for one job', () => {
     const result = await copyInviteLinkAgain({ jobId: QA, invitationId: HEAD });
     expect(calls).toEqual(['authorize job.invite', `reissue ${HEAD} for ${QA}`]);
     expect(result).toMatchObject({ ok: true, link: { email: 'hassan@example.com' } });
+  });
+});
+
+describe('Scenario: A refused member action shows the 403 page (AIV-P1-301)', () => {
+  // SAFETY: mutation check: let the 403 error through unchanged in inviteMember/manageMember -> these tests failed (the error was thrown, not a redirect)
+  it('"Send invitation" by an admin whose role changed redirects to /no-access and stores nothing', async () => {
+    refused = true;
+    const form = new FormData();
+    form.set('email', 'faisal@example.com');
+    form.set('role', 'admin');
+    await expect(inviteMember(initialInviteState, form)).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    expect(workspaces.inviteMember).not.toHaveBeenCalled();
+  });
+
+  it('a change to a member row by an admin whose role changed redirects to /no-access and changes nothing', async () => {
+    refused = true;
+    await expect(remove(HEAD)).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    expect(workspaces.removeMember).not.toHaveBeenCalled();
   });
 });

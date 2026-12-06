@@ -4,7 +4,8 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { log } from '@credalent/observability';
 import { WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
-import { forbidden, unstable_rethrow } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
+import { isForbidden, NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { getOAuth } from '@/server/oauth';
@@ -124,13 +125,15 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
       return { expiresAt: invitation.expiresAt.toISOString(), path: emailed ? null : `/invite${inviteQuery(token)}` };
     });
   } catch (error) {
+    // A refusal redirects to the 403 page: a form action never renders forbidden() (AIV-P1-301).
+    if (isForbidden(error)) redirect(NO_ACCESS);
     unstable_rethrow(error);
     if (error instanceof WorkspaceError && error.code === 'jobs_required')
       return { error: 'jobsRequired', invited: null, values };
     logFailure('members-invite', error);
     return { error: 'failed', invited: null, values };
   }
-  if (!result) forbidden();
+  if (!result) redirect(NO_ACCESS);
   revalidatePath(MEMBERS);
   return { ...initialInviteState, invited: { email: input.email, ...result.value } };
 }
@@ -227,13 +230,14 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     if (result?.value && input.intent === 'role')
       await workspaces.changeRole({ ...result.value, targetUserId: input.userId, role: input.role });
   } catch (error) {
+    if (isForbidden(error)) redirect(NO_ACCESS);
     unstable_rethrow(error);
     if (error instanceof WorkspaceError && error.code === 'last_admin')
       return { error: 'lastAdmin', done: previous.done, link: null };
     logFailure('members-manage', error);
     return failed;
   }
-  if (!result) forbidden();
+  if (!result) redirect(NO_ACCESS);
   revalidatePath(MEMBERS);
   return { error: null, done: previous.done + 1, link };
 }

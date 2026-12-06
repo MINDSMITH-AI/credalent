@@ -21,9 +21,6 @@ const approvalRequired = vi.fn(async () => true);
 vi.mock('@/server/platformSettings', () => ({ getPlatformSettings: () => ({ approvalRequired }) }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('next/navigation', () => ({
-  forbidden: () => {
-    throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
-  },
   redirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT;${to}`);
   },
@@ -73,7 +70,8 @@ describe('createWorkspace (server action)', () => {
   // SAFETY: mutation check: removed the activeWorkspace check -> this test failed (a second workspace was created)
   it('refuses a user who already has a workspace, so it cannot switch them out of it', async () => {
     workspaces.activeWorkspace.mockResolvedValue('w0');
-    await expect(submit({ hiringFocus: 'sales' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    // The 403 page by redirect: a form action never renders forbidden() (AIV-P1-301).
+    await expect(submit({ hiringFocus: 'sales' })).rejects.toThrow('NEXT_REDIRECT;/no-access');
     expect(workspaces.createWorkspace).not.toHaveBeenCalled();
   });
 
