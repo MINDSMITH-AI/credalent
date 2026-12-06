@@ -1677,6 +1677,8 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
   });
 
   // SAFETY: mutation check: made inviteHiringOwner invite a recruiter with no jobs -> this test failed (Huda joined as a recruiter, who opens every job)
+  // The job list and the 403 page follow the same grant: jobs.test.ts "A hiring owner sees only granted jobs, even at
+  // the database" proves listJobs and row-level security read app.job_ids, set from these job_grant rows.
   it('Scenario: The new hiring owner reaches only this job', async () => {
     const { token } = await as(AYESHA, recruitSuper, (ctx) => workspaces.inviteHiringOwner(ctx, huda));
     await workspaces.acceptInvitation({ userId: HUDA, email: 'huda@example.com' }, token);

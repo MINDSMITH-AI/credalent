@@ -4,7 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
-import { OWNER_REASON_MAX, type InviteOwnerView } from '../domain/members.ts';
+import { EMAIL_MAX, OWNER_NAME_MAX, OWNER_REASON_MAX, type InviteOwnerView } from '../domain/members.ts';
 import { InviteLinkPanel } from './InviteLinkPanel.tsx';
 
 /**
@@ -55,7 +55,7 @@ export function InviteOwnerDialog({
               <Input
                 id={`${id}-name`}
                 required
-                maxLength={120}
+                maxLength={OWNER_NAME_MAX}
                 autoComplete="off"
                 value={view.name}
                 onChange={(event) => view.onNameChange(event.target.value)}
@@ -67,7 +67,7 @@ export function InviteOwnerDialog({
                 id={`${id}-email`}
                 type="email"
                 required
-                maxLength={254}
+                maxLength={EMAIL_MAX}
                 autoComplete="off"
                 value={view.email}
                 onChange={(event) => view.onEmailChange(event.target.value)}

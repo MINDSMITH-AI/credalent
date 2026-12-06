@@ -60,14 +60,16 @@ export const statusKey = (row: Pick<MemberRow, 'status' | 'channel'>) =>
   row.status === 'invited' && row.channel === 'link' ? 'linked' : row.status;
 
 export const OWNER_REASON_MAX = 500;
+export const OWNER_NAME_MAX = 120;
+export const EMAIL_MAX = 254;
 /**
  * "Invite a hiring owner" for one job, from Add a job and the job header (AIV-P1-280). The dialog checks it before
  * Confirm; the server action validates it again with the same schema.
  */
 export const inviteOwnerSchema = z.object({
   jobId: z.uuid(),
-  name: z.string().trim().min(1).max(120),
-  email: z.email().max(254),
+  name: z.string().trim().min(1).max(OWNER_NAME_MAX),
+  email: z.email().max(EMAIL_MAX),
   reason: z.string().trim().min(1).max(OWNER_REASON_MAX),
 });
 export type InviteOwnerInput = z.infer<typeof inviteOwnerSchema>;

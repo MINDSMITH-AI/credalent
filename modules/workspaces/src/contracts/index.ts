@@ -274,7 +274,10 @@ export interface WorkspacesContract {
     input: InviteHiringOwnerInput,
     alongside?: (invitation: Invitation, token: string) => Promise<void>,
   ): Promise<{ invitation: Invitation; token: string }>;
-  /** Admins and recruiters (AIV-P1-280): the open invitations for this job's hiring owner, newest first. */
+  /**
+   * Admins and recruiters (AIV-P1-280): this job's hiring-owner invitations neither accepted nor revoked, expired ones
+   * included, newest first. An expired one still reads "invited, not yet accepted": "Copy the link again" restarts it.
+   */
   listJobInvitations(ctx: WorkspaceContext, jobId: string): Promise<Invitation[]>;
   /**
    * Admins (AIV-P1-205). Replaces the link of an invitation neither accepted nor revoked: the old one opens nothing, the

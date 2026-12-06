@@ -27,7 +27,8 @@ type Props = {
  * action is "Review and approve the rubric" (AIV-P1-165); "Send rubric for approval" emails the hiring owner (AIV-P1-014)
  * and is shown only where sending is on. Deviations from the RoleNew artboard: "See talent pool matches" is left out
  * until the talent pool exists (AIV-P2-022); "Review and approve the rubric" replaces "Send rubric for approval" as the
- * primary, since the recruiter approves alone in the pilot (AIV-P1-165).
+ * primary, since the recruiter approves alone in the pilot (AIV-P1-165); "Invite a hiring owner" for a job saved with
+ * none is not on the artboard (AIV-P1-280): the job must exist before it can be granted.
  */
 export function JobSaved({ status, pending, onSend, jobId, canSend, invite }: Props) {
   const t = useTranslations('jobNew');

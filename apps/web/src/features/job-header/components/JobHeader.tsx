@@ -32,7 +32,10 @@ export function AddCvsButton({ primary, ...props }: ButtonProps & { primary: boo
   );
 }
 
-/** Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. */
+/**
+ * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviation: the
+ * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" nor "Invite someone new" (AIV-P1-280).
+ */
 export function JobHeader({
   view,
   current,

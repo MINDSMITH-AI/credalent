@@ -163,7 +163,7 @@ const copyAgain = workspaceAction(
 );
 
 /** Errors leave the transaction first, so a failed email rolls its invitation back; the dialog says nothing changed. */
-const answered = async (area: string, jobId: string, run: () => Promise<InviteOwnerResult>) => {
+const answered = async (area: string, run: () => Promise<InviteOwnerResult>) => {
   let result: InviteOwnerResult;
   try {
     result = await run();
@@ -172,7 +172,8 @@ const answered = async (area: string, jobId: string, run: () => Promise<InviteOw
     logFailure(area, error);
     return { ok: false } as const;
   }
-  revalidatePath(`/app/jobs/${jobId}`, 'layout');
+  // Every job's header: the input is not read here, so a malformed call cannot reach this line with it.
+  revalidatePath('/app/jobs', 'layout');
   revalidatePath(MEMBERS);
   return result;
 };
@@ -183,12 +184,12 @@ const answered = async (area: string, jobId: string, run: () => Promise<InviteOw
  * in its transaction, or, with outbound email off, the single-use link returned once. Audited with the reason.
  */
 export async function inviteHiringOwner(input: InviteOwnerInput): Promise<InviteOwnerResult> {
-  return answered('members-invite-owner', input.jobId, () => inviteOwner(input));
+  return answered('members-invite-owner', () => inviteOwner(input));
 }
 
 /** "Copy the link again" in the job header (AIV-P1-280): a new single-use link, the old one stops working. */
 export async function copyInviteLinkAgain(input: CopyAgainInput): Promise<InviteOwnerResult> {
-  return answered('members-copy-again', input.jobId, () => copyAgain(input));
+  return answered('members-copy-again', () => copyAgain(input));
 }
 
 /**
