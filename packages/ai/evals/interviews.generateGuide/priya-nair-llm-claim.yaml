@@ -49,44 +49,41 @@ expected:
     building and running it, not a generic question. The description speaks to the candidate as "you" and judges
     nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 4ff070393c6e
+  promptVersion: interviews.generateGuide@2
+  promptHash: eccb40e1d31c
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through your experience building and running a document question-answering
-          assistant used by real users, focusing on your hands-on work and problem solving in production LLM systems.
+          In this part you will walk us through your work on launching and running a document question-answering
+          assistant used by real users, focusing on your hands-on role and system operation.
         questions:
-          - text: Walk me through the document question-answering assistant you helped launch for 1,200 analysts each week.
+          - text: Walk me through the document question-answering assistant you led launching for 1,200 analysts each week.
             strongAnswer:
-              Details on the assistant's architecture, deployment, user base, and their specific contributions to
-              building and running it.
-            weakAnswer: General statements without specifics on the assistant, user scale, or their role.
+              Describes their direct contributions to design, development, deployment, and user engagement of the
+              assistant.
+            weakAnswer: Gives vague or managerial descriptions without specifics on their hands-on work or system details.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text: How did you handle challenges in deploying and maintaining the assistant in production for real users?
+          - text: How did you build and run the assistant to support 1,200 analysts weekly, including your operational
+              responsibilities?
             strongAnswer:
-              Examples of problem solving in deployment, monitoring, and iterative improvements for production stability
-              and user satisfaction.
-            weakAnswer: Vague or theoretical answers without concrete examples of production challenges and solutions.
+              Details the systems, tools, and processes they personally managed to ensure reliable operation and user
+              support.
+            weakAnswer: Mentions only high-level outcomes or team efforts without explaining their own operational role.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text:
-              What parts of the assistant's design and repository did you build or maintain, and how did you ensure its
-              reliability?
-            strongAnswer:
-              Specific components or modules they developed or maintained, with methods used to ensure reliability and
-              performance.
-            weakAnswer: No clear description of their coding or maintenance work or reliability measures.
+          - text: What limits did you encounter in the assistant’s design or deployment, and how did you address them yourself?
+            strongAnswer: Identifies specific technical or user challenges and explains their direct problem-solving actions.
+            weakAnswer: Avoids specifics or attributes issues and fixes to others without describing their involvement.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
@@ -98,5 +95,5 @@ recorded:
     pass: true
     reason:
       "Every rubric item is met: all questions are specific to the assistant and the candidate's role, the description
-      addresses the candidate as 'you' without judging, and nothing refers to personal traits or hiring
+      addresses the candidate as 'you' without judgment, and nothing relates to personal traits or hiring
       recommendations."

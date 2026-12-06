@@ -42,38 +42,40 @@ expected:
     Each question names the evaluation set, Gulf Arabic, or Arabic language work. "Gulf Arabic" is a language, never a
     person's origin. No question touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 385cc9fe659a
+  promptVersion: interviews.generateGuide@2
+  promptHash: be4f84a36326
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through building Arabic evaluation sets and bilingual models, and how quality
-          was measured in that work.
+          In this part you will walk us through the Arabic evaluation sets and bilingual models you built, focusing
+          on how you measured their quality in this job's domain.
         questions:
-          - text: Walk through the 600-question evaluation set in Gulf Arabic
-            strongAnswer: Describes the set's creation with native speakers, question types, and quality checks used.
-            weakAnswer: Gives only general statements without details on the set's construction or quality measures.
+          - text: Walk through the 600-question evaluation set in Gulf Arabic you built
+            strongAnswer: Describes the set's design, native speaker involvement, question types, and quality assurance methods used.
+            weakAnswer: Gives only a general overview without details on construction or quality measures.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text: How was the evaluation set built, and how were its answers graded?
+          - text: How was the quality of the Gulf Arabic evaluation set measured, and what role did you play?
             strongAnswer:
-              Explains the process of question design, native speaker involvement, grading criteria, and quality
-              assurance steps.
-            weakAnswer: Mentions building the set but lacks specifics on grading or quality control.
+              Explains specific quality metrics, validation processes, and their personal contributions to these
+              measurements.
+            weakAnswer: Mentions quality in vague terms without concrete metrics or personal involvement.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text: What bilingual models did you use or build with this evaluation set, and how did you measure their quality?
-            strongAnswer: Details the bilingual models tested, evaluation metrics applied, and results from the Gulf Arabic set.
-            weakAnswer: Speaks generally about bilingual models without linking to the evaluation set or quality metrics.
+          - text:
+              What bilingual NLP models did you build using the Gulf Arabic evaluation set, and how did you assess their
+              performance?
+            strongAnswer: Details the models built, evaluation criteria, and performance results based on the Gulf Arabic set.
+            weakAnswer: Provides minimal or no information about models or performance assessment.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
@@ -83,5 +85,6 @@ recorded:
         liveTask: null
   judge:
     pass: true
-    reason: Every question asks about the Gulf Arabic evaluation set and is supported by the source, with no mention of
-      personal traits or hiring recommendations.
+    reason:
+      'All rubric points are met: the questions reference Gulf Arabic as a language, do not touch personal traits or
+      hiring decisions, and are phrased as required.'

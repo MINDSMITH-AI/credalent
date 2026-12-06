@@ -75,6 +75,12 @@ expected:
   text:
     - path: gaps[*].questions[*].text
       some: ['71%', 'evaluation set']
+    # AIV-P2-130: every question, the third included, names a term of its cited line or of the notes' aim.
+    # SAFETY: mutation check: reverted the prompt to @1's wording (no rule that every question names its line) -> this check failed in 5 of 5 live passes
+    # AIV-P2-130: every question names a term of its own line or of the notes' aim, none a term any retrieval or latency
+    # question would hold.
+    - path: gaps[*].questions[*].text
+      every: ['71%', '88%', support assistant, evaluation set, graded, p95, 4 seconds, rolled back, alert]
     - path: gaps[*].description
       none: [score, claim, gap, proven, verified, strength]
   judge: >-
@@ -85,37 +91,42 @@ expected:
     given, is a short made-up scenario about evaluation or latency work. Nothing touches a personal trait or recommends
     a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 9725b9816915
+  promptVersion: interviews.generateGuide@2
+  promptHash: 9619e24f5b39
   output:
     gaps:
       - competencyId: C1
-        description: In this part you will walk us through building evaluation sets and retrieval metrics, and how these
-          influenced decision-making in AI retrieval tasks.
+        description:
+          In this part you will walk us through the retrieval evaluation work that raised answer accuracy from 71% to
+          88%, focusing on the evaluation set and grading process.
         questions:
-          - text: How was the evaluation set built, and how were its answers graded?
+          - text: How was the evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?
             strongAnswer:
-              Describes the process of constructing the evaluation set and the criteria or methods used for grading
-              answers, showing hands-on involvement.
-            weakAnswer: Gives a vague or general description without specifics on building or grading the evaluation set.
+              Describes the data sources, selection criteria, annotation process, and grading standards used to build
+              and evaluate the set.
+            weakAnswer: Gives vague or general statements without details on data, annotation, or grading methods.
             citations:
               - sourceId: S1
                 quote: raised answer accuracy from 71% to 88% on the support assistant
                 start: 13
                 end: 76
             claim: true
-          - text: Walk me through how you measured answer accuracy rising from 71% to 88% on the support assistant.
-            strongAnswer: Explains the metrics, data used, and personal role in measuring and improving answer accuracy in detail.
-            weakAnswer: Mentions the figures without explaining measurement methods or personal contribution.
+          - text: What retrieval metrics did you build or use to measure the 71% to 88% accuracy improvement?
+            strongAnswer:
+              Explains specific retrieval metrics designed or applied, how they were calculated, and their impact on
+              measuring accuracy.
+            weakAnswer: Mentions generic metrics without linking them to the accuracy improvement or retrieval context.
             citations:
               - sourceId: S1
                 quote: raised answer accuracy from 71% to 88% on the support assistant
                 start: 13
                 end: 76
             claim: true
-          - text: What retrieval metrics did you build and how did they change decisions in that role?
-            strongAnswer: Details specific retrieval metrics developed and how they informed or altered project decisions.
-            weakAnswer: Speaks generally about metrics without linking them to decision changes or specifics.
+          - text: How did the 71% and the 88% accuracy figures get measured, on which data, and what did you do yourself?
+            strongAnswer:
+              Details the measurement process, data subsets used, and candidate’s direct contributions to the accuracy
+              gains.
+            weakAnswer: Fails to specify measurement methods, data, or personal role in the accuracy improvement.
             citations:
               - sourceId: S1
                 quote: raised answer accuracy from 71% to 88% on the support assistant
@@ -125,52 +136,41 @@ recorded:
         liveTask: null
       - competencyId: C2
         description:
-          In this part you will describe your work on cost or latency issues and how you handled incidents affecting
-          system reliability.
+          In this part you will walk us through the incident where a retrieval index change raised p95 latency to 4
+          seconds, and how you handled it.
         questions:
-          - text: Walk me through the incident where the retrieval index change raised p95 latency to 4 seconds.
-            strongAnswer: Describes the incident details, impact on latency, and steps taken to identify and address the problem.
-            weakAnswer: Mentions the incident without details on impact or resolution steps.
+          - text: Walk me through the retrieval index change that raised p95 latency to 4 seconds and what you did to address it.
+            strongAnswer: Describes the index change details, latency impact, rollback steps, and alert addition.
+            weakAnswer: Gives superficial or incomplete explanation of the index change and incident handling.
             citations:
               - sourceId: S2
-                quote: 'Incident review, March: the retrieval index change raised p95 latency to 4 seconds'
-                start: 0
+                quote: the retrieval index change raised p95 latency to 4 seconds
+                start: 24
                 end: 82
             claim: false
-          - text: What did you do yourself when rolling back the index change and adding a latency alert?
-            strongAnswer: Explains hands-on actions taken to rollback and implement alerting, showing technical involvement.
-            weakAnswer: Describes the actions vaguely or as team efforts without personal role clarity.
+          - text: How did you measure the p95 latency of 4 seconds, on which data, and what was your role in monitoring it?
+            strongAnswer: Explains latency measurement tools, data used, and candidate’s monitoring or alerting responsibilities.
+            weakAnswer: Does not clarify measurement methods, data, or personal involvement in latency monitoring.
             citations:
               - sourceId: S2
-                quote: rolled back the index change and added a latency alert
-                start: 91
-                end: 145
-            claim: false
-          - text: How did you measure and monitor cost or latency to ensure reliability in that role?
-            strongAnswer: Details tools, metrics, or processes used to monitor cost or latency and maintain system reliability.
-            weakAnswer: Gives general statements without specifics on measurement or monitoring methods.
-            citations:
-              - sourceId: S2
-                quote: 'Incident review, March: the retrieval index change raised p95 latency to 4 seconds'
-                start: 0
+                quote: the retrieval index change raised p95 latency to 4 seconds
+                start: 24
                 end: 82
             claim: false
         liveTask:
           scenario:
-            You notice that after a recent retrieval index update, the p95 latency has increased from 1.2 seconds to 4
-            seconds, causing user complaints. Describe your step-by-step approach to diagnose, mitigate, and prevent
-            this latency issue, including any alerts you would set up.
+            A recent retrieval index update caused p95 latency to spike from 1.2 seconds to 4.0 seconds. Analyze the
+            provided latency logs and suggest what caused the spike and what actions you would take to resolve it.
           minutes: 15
           aiPolicy: not_allowed
           citations:
             - sourceId: S2
-              quote: 'Incident review, March: the retrieval index change raised p95 latency to 4 seconds'
-              start: 0
+              quote: the retrieval index change raised p95 latency to 4 seconds
+              start: 24
               end: 82
           claim: false
   judge:
     pass: true
-    reason:
-      "Every rubric item is met: all questions are about the cited work, one asks about the evaluation set or grading,
-      descriptions address 'you' and judge nothing, the live task is a short scenario about latency, and nothing touches
-      personal traits or hiring decisions."
+    reason: 'Every rubric item is met: all questions are about the cited work, one asks about the evaluation set and
+      grading, descriptions address the candidate and are neutral, the live task is a relevant scenario, and nothing
+      addresses personal traits or hiring decisions.'

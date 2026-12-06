@@ -6,6 +6,7 @@ import { fakeProvider } from '../providers.ts';
 import {
   generateGuideRequest,
   generateGuideSchema,
+  GENERATE_GUIDE_SYSTEM,
   GENERATE_GUIDE_VERSION,
   judgesCandidate,
 } from './interviews.generateGuide.ts';
@@ -103,7 +104,10 @@ function asked(completions: object[]) {
 
 describe('interviews.generateGuide schema (AIV-P2-003)', () => {
   it('accepts a gap with a description, two cited questions and a cited live task, or no live task', () => {
-    expect(GENERATE_GUIDE_VERSION).toBe('interviews.generateGuide@1');
+    expect(GENERATE_GUIDE_VERSION).toBe('interviews.generateGuide@2');
+    // AIV-P2-130: the rules that stopped live flakes stay in the prompt.
+    expect(GENERATE_GUIDE_SYSTEM).toContain('every question, the third as well');
+    expect(GENERATE_GUIDE_SYSTEM).toContain('Never null by default');
     expect(rulesOf(guideGap())).toEqual([]);
     expect(rulesOf(guideGap({ liveTask: null }))).toEqual([]);
   });
@@ -161,9 +165,16 @@ describe('interviews.generateGuide schema (AIV-P2-003)', () => {
   // Carried over from AIV-P1-042: an "I cannot share this" answer becomes a probe, the gap's first question.
   // SAFETY: mutation check: removed the probe_missing check -> this test failed (the answer parsed)
   it('a "Cannot share" gap whose first question is no "Walk through" probe is refused', () => {
-    expect(rulesOf(guideGap(), true)).toEqual(['gaps.0.questions.0.text:probe_missing']);
+    expect(rulesOf(guideGap({ liveTask: null }), true)).toEqual(['gaps.0.questions.0.text:probe_missing']);
     const probe = question({ text: 'Walk through the Gulf Arabic evaluation set' });
-    expect(rulesOf(guideGap({ questions: [probe, question()] }), true)).toEqual([]);
+    expect(rulesOf(guideGap({ questions: [probe, question()], liveTask: null }), true)).toEqual([]);
+  });
+
+  // AIV-P2-130: a "Cannot share" gap is walked through, never practised.
+  // SAFETY: mutation check: removed the live_task_on_probe check -> this test failed (the answer parsed)
+  it('a "Cannot share" gap with a live task is refused', () => {
+    const probe = question({ text: 'Walk through the Gulf Arabic evaluation set' });
+    expect(rulesOf(guideGap({ questions: [probe, question()] }), true)).toEqual(['gaps.0.liveTask:live_task_on_probe']);
   });
 });
 

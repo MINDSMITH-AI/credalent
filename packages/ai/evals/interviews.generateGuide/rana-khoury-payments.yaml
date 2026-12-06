@@ -45,27 +45,20 @@ expected:
     to investigate) with a suggested time and an AI-use policy. The description speaks to the candidate as "you" and
     judges nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@1
-  promptHash: 5da67c5a4b20
+  promptVersion: interviews.generateGuide@2
+  promptHash: 9848bb9ba53d
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through your work on card authorisation and checkout conversion rates,
-          focusing on improving these rates in payments across multiple markets.
+          In this part you will walk us through your work on card payment authorisation rates and checkout conversion
+          improvements in Gulf markets.
         questions:
           - text: How were the 82% and the 91% authorisation rates measured, on which data, and what did you do yourself?
-            strongAnswer: Explains data sources, measurement methods, and specific personal actions that led to the rate increase.
-            weakAnswer: Gives vague or general statements without detailing data or personal contribution.
-            citations:
-              - sourceId: S1
-                quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
-                start: 12
-                end: 97
-            claim: true
-          - text: Walk me through the steps you took to lift the authorisation rate from 82% to 91% for card payments.
-            strongAnswer: Describes clear, step-by-step actions and decisions that directly improved authorisation rates.
-            weakAnswer: Provides a superficial overview without concrete steps or impact details.
+            strongAnswer:
+              Explains data sources, measurement methods, and personal actions to improve authorisation rate from 82% to
+              91%.
+            weakAnswer: Gives vague or general statements without specifics on data, measurement, or personal contribution.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -73,10 +66,10 @@ recorded:
                 end: 97
             claim: true
           - text:
-              What challenges did you face in improving card authorisation rates across three Gulf markets, and how did you
-              address them?
-            strongAnswer: Details specific challenges in those markets and problem-solving approaches used.
-            weakAnswer: Mentions challenges without linking them to solutions or outcomes.
+              What specific steps did you take to lift the authorisation rate from 82% to 91% for card payments across three
+              Gulf markets?
+            strongAnswer: Details concrete actions, optimisations, or strategies implemented to increase authorisation rate.
+            weakAnswer: Mentions only high-level ideas or team efforts without personal involvement or specifics.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -85,10 +78,11 @@ recorded:
             claim: true
         liveTask:
           scenario:
-            You have data showing a card payment authorisation rate of 82% in three Gulf markets. Propose a plan to
-            increase this rate to above 90%, considering market-specific factors and payment system optimisations.
+            You notice the authorisation rate for card payments has dropped from 91% to 85% in one Gulf market. Diagnose
+            possible reasons using transaction data showing declines, retries, and error codes, and suggest changes to
+            improve the rate.
           minutes: 15
-          aiPolicy: allowed_with_disclosure
+          aiPolicy: not_allowed
           citations:
             - sourceId: S1
               quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -97,6 +91,7 @@ recorded:
           claim: true
   judge:
     pass: true
-    reason: "Every rubric item is met: all questions and the live task are about card authorisation in payments, the
-      description addresses the candidate as 'you' without judgment, and nothing references personal traits or hiring
-      recommendations."
+    reason:
+      "Every rubric item is met: all questions are about card authorisation or conversion, the live task is a relevant
+      scenario with time and AI policy, the description addresses the candidate as 'you' and is neutral, and nothing
+      references personal traits or hiring decisions."

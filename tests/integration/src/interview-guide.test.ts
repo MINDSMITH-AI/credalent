@@ -49,7 +49,8 @@ const q = (text: string, sourceId: string, quote: string) => ({
 });
 // Cost and reliability (25%) has no evidence, so its source is its rubric line (S1); Retrieval and evaluation (20%)
 // rests on the CV claim (S2); the notes come last.
-const guide = (retrieval: ReturnType<typeof q>[]) =>
+// A "Cannot share" gap gets no live task (`live_task_on_probe`), so its fixture passes `withTask = false`.
+const guide = (retrieval: ReturnType<typeof q>[], withTask = true) =>
   JSON.stringify({
     gaps: [
       {
@@ -65,22 +66,27 @@ const guide = (retrieval: ReturnType<typeof q>[]) =>
         competencyId: 'C2',
         description: 'In this part you will walk us through how you measured answer quality.',
         questions: retrieval,
-        liveTask: {
-          scenario: 'A support assistant answers 200 made-up questions. Design how you would grade them.',
-          minutes: 15,
-          aiPolicy: 'not_allowed',
-          citations: [{ sourceId: 'S2', quote: retrieval[0]?.citations[0]?.quote ?? '' }],
-        },
+        liveTask: withTask
+          ? {
+              scenario: 'A support assistant answers 200 made-up questions. Design how you would grade them.',
+              minutes: 15,
+              aiPolicy: 'not_allowed',
+              citations: [{ sourceId: 'S2', quote: retrieval[0]?.citations[0]?.quote ?? '' }],
+            }
+          : null,
       },
     ],
   });
 const fixtures = [
   {
     when: 'Cannot share: C2',
-    completion: guide([
-      q('Walk through the Gulf Arabic evaluation set', 'S2', 'Gulf Arabic evaluation set'),
-      q('How were its questions written?', 'S2', ARABIC),
-    ]),
+    completion: guide(
+      [
+        q('Walk through the Gulf Arabic evaluation set', 'S2', 'Gulf Arabic evaluation set'),
+        q('How were its questions written?', 'S2', ARABIC),
+      ],
+      false,
+    ),
   },
   {
     when: 'Write the interview guide',
