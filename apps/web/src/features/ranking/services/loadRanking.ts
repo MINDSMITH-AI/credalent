@@ -162,13 +162,15 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             .filter((p) => p.status === 'ready')
             .map(({ id, name, candidateIds }) => ({ id, name, candidateIds }))
         : [];
-      return { ...base, ranking, names, packs, skills: rubric?.competencies.length };
+      // The same version guard as the names: a newer guide's competencies are never listed against this ranking.
+      const competencies = rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => c.name) : undefined;
+      return { ...base, ranking, names, packs, competencies };
     });
     if (!result) return null;
     const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle } =
       result.value;
     const packs = 'packs' in result.value ? result.value.packs : [];
-    const skills = 'skills' in result.value ? result.value.skills : undefined;
+    const competencies = 'competencies' in result.value ? result.value.competencies : undefined;
     const inPack = new Set(packs.flatMap((p) => p.candidateIds));
     const ranked = ranking.status === 'ranked' ? ranking.rows : [];
     log.info(
@@ -195,7 +197,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       bulkActions,
       ...(bulkActions.includes('addToPack') && { packs }),
       ...(jobTitle !== undefined && { jobTitle }),
-      ...(skills !== undefined && { skills }),
+      ...(competencies && { competencies }),
     };
   } catch (error) {
     if (error instanceof IntakeError || error instanceof ForbiddenError) return 'notFound';

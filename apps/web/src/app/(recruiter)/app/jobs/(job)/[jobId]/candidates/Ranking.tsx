@@ -81,7 +81,7 @@ export function Ranking({
           compareTopHref={view.compareTopHref}
           onInvite={onInvite}
           onRequestEvidence={requestUnbacked}
-          skills={data.skills}
+          skills={data.competencies?.length}
         />
       )}
       {anyScored && (

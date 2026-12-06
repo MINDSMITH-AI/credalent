@@ -10,7 +10,7 @@ export const TOP = 10;
 /** One competency of the approved rubric: "LLM systems in production needs 4". */
 export type EvidenceColumn = { competencyId: string; name: string; needed: number };
 
-/** Where the candidate's open evidence request stands; `none` with no open request ("Not needed yet"). */
+/** Where the candidate's open evidence request stands; `none` with no open request ("Not requested yet" or "Not needed"). */
 export type RequestLine =
   { status: 'none' } | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null };
 
@@ -22,6 +22,10 @@ export type EvidenceRow = {
   personId: string;
   name: string | null;
   cells: Record<string, Strength | null>;
+  /** A backed score of 0: nothing inspected backs any competency yet (AIV-P1-278). */
+  nothingBacked: boolean;
+  /** Something backed and every mandatory competency at its need: only then is a request "Not needed" (AIV-P1-278). */
+  needsMet: boolean;
   request?: RequestLine;
 };
 
@@ -42,8 +46,10 @@ export type JobEvidenceData =
 export type EvidenceMatrixView = Extract<JobEvidenceData, { status: 'ready' }> & {
   total: number;
   thinnest: ReturnType<typeof thinnestColumn>;
-  /** Ten or more ranked: "Ready for the next step". */
+  /** Ten or more ranked, each with something backed: "Ready for the next step" (`readyForNext`). */
   topReady: boolean;
+  /** Candidates with nothing backed and not yet asked, of every row: "Next: request evidence from N" (AIV-P1-278). */
+  unbacked: number;
   onShowAll: () => void;
 };
 
@@ -87,3 +93,19 @@ export function requestLine(requests: readonly OpenRequestStatus[], candidateId:
  */
 export const draftReady = (rows: readonly EvidenceRow[]) =>
   rows.filter((row) => row.request?.status === 'draft').slice(0, MAX_REQUEST);
+
+/**
+ * The candidates with nothing backed and not yet asked (no request, or one still a draft), in rank order: the next step
+ * is to ask them for evidence (AIV-P1-278). Someone already sent a request is waited on, not asked again.
+ */
+export const nothingBacked = (rows: readonly EvidenceRow[]) =>
+  rows.filter(
+    (row) => row.nothingBacked && (!row.request || row.request.status === 'none' || row.request.status === 'draft'),
+  );
+
+/** "Ready for the next step" (Calibrate's line): ten or more ranked and every one with something backed. */
+export const readyForNext = (rows: readonly EvidenceRow[]) =>
+  rows.length >= TOP && !rows.some((row) => row.nothingBacked);
+
+/** A row with no open request: "Not needed" only with something backed and every mandatory need met (`needsMet`). */
+export const noRequestKey = (row: Pick<EvidenceRow, 'needsMet'>) => (row.needsMet ? 'notNeeded' : 'notRequested');
