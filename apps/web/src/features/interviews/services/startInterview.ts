@@ -2,7 +2,6 @@
 
 import { InterviewError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
-import { ForbiddenError } from '@credalent/workspaces';
 import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
 import { notFound, redirect, unstable_rethrow } from 'next/navigation';
@@ -32,7 +31,6 @@ export async function startInterview(interviewId: unknown): Promise<never> {
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof ForbiddenError) redirect(NO_ACCESS);
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
     // Already started, completed or cancelled (`status_move`): its scorecard says which.
     if (!(error instanceof InterviewError)) throw error;

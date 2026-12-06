@@ -2,7 +2,6 @@
 
 import { InterviewError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
-import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
@@ -30,7 +29,6 @@ export async function planNextRound(interviewId: unknown): Promise<PlanNextOutco
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof ForbiddenError) redirect(NO_ACCESS);
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
     if (!(error instanceof InterviewError)) throw error;
     revalidatePath('/app', 'layout');

@@ -959,6 +959,25 @@ describe('Scenario Outline: A repository source goes stale', () => {
     expect(src?.checkedAt).toEqual(NOW);
   });
 
+  // SAFETY: mutation check: added the repository URL to the log object of the refresh handler -> this test failed
+  it('AIV-P1-259: an unavailable reader app during a refresh reschedules and logs only the status and message id', async () => {
+    const sara = await person('Sara Al Qahtani');
+    const repo = repos.get(`${SARA}/llm-eval-harness`);
+    const pushedAt = repo?.pushedAt;
+    if (repo) repo.pushedAt = '2026-11-18T10:00:00Z';
+    const before = scheduled.length;
+    const warn = vi.spyOn(log, 'warn');
+    tokenStatusNext = 404;
+    await refresh(sara.id, new Date('2026-11-20T09:00:00Z'));
+    const lines = warn.mock.calls.filter((call) => call[1] === 'github reader app unavailable');
+    warn.mockRestore();
+    if (repo && pushedAt) repo.pushedAt = pushedAt;
+    expect(lines).toHaveLength(1);
+    expect(Object.keys(lines[0]?.[0] as object).toSorted()).toEqual(['http.status', 'outbox.event_id']);
+    expect(JSON.stringify(lines)).not.toMatch(new RegExp(`${SARA}|llm-eval|github\\.com`, 'i'));
+    expect(scheduled.slice(before)).toMatchObject([{ envelope: { type: RepositoryRefreshRequestedV1.type } }]);
+  });
+
   // SAFETY: mutation check: drop the pushed_at comparison from isStale -> "re-read, and Commit history, checked 20 Nov is recorded" failed
   it('checked 12 Nov, today 20 Nov, pushed 18 Nov: re-read, and "Commit history, checked 20 Nov" is recorded', async () => {
     const sara = await person('Sara Al Qahtani');

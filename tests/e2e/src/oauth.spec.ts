@@ -164,9 +164,12 @@ for (const button of ['Allow', 'Cancel'])
     await page.goto(authorizeUrl(baseURL ?? ''));
     await expect(page.getByRole('heading', { level: 1, name: CONSENT_HEADING })).toBeVisible();
     // The posted request no longer passes the re-check: its redirect target is not the client's.
+    // Allow and Cancel are two forms, each with its own copy of the field.
     await page
       .locator('input[name="redirect_uri"]')
-      .evaluate((input) => ((input as HTMLInputElement).value = 'https://evil.credalent.example/cb'));
+      .evaluateAll((inputs) =>
+        inputs.forEach((input) => ((input as HTMLInputElement).value = 'https://evil.credalent.example/cb')),
+      );
     const before = await grantCount('ap@example.com');
     let leaked = false;
     await page.route('https://*.credalent.example/**', (route) => {

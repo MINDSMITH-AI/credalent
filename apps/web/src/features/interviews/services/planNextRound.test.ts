@@ -1,5 +1,4 @@
 import { InterviewError } from '@credalent/interviews';
-import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { planNextRound } from './planNextRound.ts';
 
@@ -47,9 +46,11 @@ describe('the "Plan the next round" action', () => {
     expect(await planNextRound(INTERVIEW)).toBe(outcome);
   });
 
-  // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) redirect(NO_ACCESS)` -> this test failed
+  // SAFETY: mutation check: deleted refusedToNoAccess(error) -> this test failed (the 403 digest was rethrown)
   it('a member who may not plan it is sent to the 403 page (AIV-P1-301)', async () => {
-    interviews.planNextRound.mockRejectedValueOnce(new ForbiddenError());
+    interviews.planNextRound.mockRejectedValueOnce(
+      Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }),
+    );
     await expect(planNextRound(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
