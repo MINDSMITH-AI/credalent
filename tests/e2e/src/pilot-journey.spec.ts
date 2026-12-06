@@ -321,7 +321,10 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   ] as const) {
     const radio = page
       .getByRole('radiogroup', { name: t('decisionPack.record.legend', { name }) })
-      .getByRole('radio', { name: t(`decisionPack.record.options.${option}`) });
+      // AIV-P1-287: his Round 1 interview is held, so "Advance" names Round 2 (the built-in rounds have no names).
+      .getByRole('radio', {
+        name: t(`decisionPack.record.options.${option}`, { round: t('interviews.roundNumber', { n: 2 }) }),
+      });
     await expect(radio).toBeEnabled();
     await expect(async () => {
       await radio.focus();
