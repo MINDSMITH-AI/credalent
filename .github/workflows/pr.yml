@@ -38,11 +38,11 @@ jobs:
           fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
 
-  # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, build, infra and
+  # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, infra and
   # integration all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration may be skipped only
   # when "changes" says the pull request touched no code.
   web:
-    needs: [changes, lint, typecheck, unit, build, infra, integration]
+    needs: [changes, lint, typecheck, unit, infra, integration]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,7 +55,7 @@ jobs:
             test "$r" = success || { test "$r" = skipped && test "$APP" = false && test "$INTEGRATION" = skipped; } || exit 1
           done
 
-  # The former single "checks" job, split so each part starts at once and a lint error fails in seconds. "web" requires
+  # The former single "checks" job, split in four so each part starts at once and a lint error fails in seconds. "web" requires
   # every one of them.
   lint:
     runs-on: ubuntu-latest
@@ -90,7 +90,7 @@ jobs:
   # for every core but one, and running them beside each other and the integration suite timed tests out at 5 s (AIV-P0-936).
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -102,18 +102,6 @@ jobs:
       - run: pnpm test --filter='!@credalent/tests-integration'
       - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs
       - run: pnpm check:guard
-
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check:links
 
@@ -166,13 +154,13 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest
 
-  # Playwright on the @credalent/ui gallery: axe and visual snapshots in light and dark (AIV-P0-025), in twenty-two parallel
+  # Playwright on the @credalent/ui gallery: axe and visual snapshots in light and dark (AIV-P0-025), in sixteen parallel
   # jobs (AIV-P0-929). Each has its own database, so "publish" runs without waiting for "gallery" (playwright.config.ts).
-  # Twenty gallery shards (AIV-P1-299; ten before, AIV-P5-030). A shard's fixed cost is about a minute (containers,
-  # install, server start); the rest is test time on one Playwright worker (playwright.config.ts). With ten, the slowest
-  # ran 13 min 52 s (gallery-1 holds the three slowest spec files) and the fastest 6 min 21 s. Shards split by test count,
-  # not duration; split by duration if the slowest passes 9 minutes. The 30-minute timeout stays (AIV-P5-030, owner
-  # 30 Nov 2026): the repository is private since it moved to MINDSMITH-AI and runners are slower.
+  # Fourteen gallery shards, balanced by measured duration (AIV-P1-300; twenty by test count in AIV-P1-299, ten before in
+  # AIV-P5-030). A shard's fixed cost is about a minute (containers, install, server start) and the account allows 20
+  # concurrent jobs, so fewer, evenly loaded shards beat many uneven ones when several runs overlap: shard-timings.json
+  # puts about 5.4 minutes of tests in each. Refresh the file from the e2e-timings artifacts when the slowest shard passes
+  # 8 minutes. The 30-minute timeout stays (AIV-P5-030, owner 30 Nov 2026): the repository is private and runners are slower.
   e2e-shard:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -183,26 +171,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: gallery-1, args: --project=gallery $(node tests/e2e/shard.mjs 1 20) }
-          - { name: gallery-2, args: --project=gallery $(node tests/e2e/shard.mjs 2 20) }
-          - { name: gallery-3, args: --project=gallery $(node tests/e2e/shard.mjs 3 20) }
-          - { name: gallery-4, args: --project=gallery $(node tests/e2e/shard.mjs 4 20) }
-          - { name: gallery-5, args: --project=gallery $(node tests/e2e/shard.mjs 5 20) }
-          - { name: gallery-6, args: --project=gallery $(node tests/e2e/shard.mjs 6 20) }
-          - { name: gallery-7, args: --project=gallery $(node tests/e2e/shard.mjs 7 20) }
-          - { name: gallery-8, args: --project=gallery $(node tests/e2e/shard.mjs 8 20) }
-          - { name: gallery-9, args: --project=gallery $(node tests/e2e/shard.mjs 9 20) }
-          - { name: gallery-10, args: --project=gallery $(node tests/e2e/shard.mjs 10 20) }
-          - { name: gallery-11, args: --project=gallery $(node tests/e2e/shard.mjs 11 20) }
-          - { name: gallery-12, args: --project=gallery $(node tests/e2e/shard.mjs 12 20) }
-          - { name: gallery-13, args: --project=gallery $(node tests/e2e/shard.mjs 13 20) }
-          - { name: gallery-14, args: --project=gallery $(node tests/e2e/shard.mjs 14 20) }
-          - { name: gallery-15, args: --project=gallery $(node tests/e2e/shard.mjs 15 20) }
-          - { name: gallery-16, args: --project=gallery $(node tests/e2e/shard.mjs 16 20) }
-          - { name: gallery-17, args: --project=gallery $(node tests/e2e/shard.mjs 17 20) }
-          - { name: gallery-18, args: --project=gallery $(node tests/e2e/shard.mjs 18 20) }
-          - { name: gallery-19, args: --project=gallery $(node tests/e2e/shard.mjs 19 20) }
-          - { name: gallery-20, args: --project=gallery $(node tests/e2e/shard.mjs 20 20) }
+          - { name: gallery-1, args: --project=gallery $(node tests/e2e/shard.mjs 1 14) }
+          - { name: gallery-2, args: --project=gallery $(node tests/e2e/shard.mjs 2 14) }
+          - { name: gallery-3, args: --project=gallery $(node tests/e2e/shard.mjs 3 14) }
+          - { name: gallery-4, args: --project=gallery $(node tests/e2e/shard.mjs 4 14) }
+          - { name: gallery-5, args: --project=gallery $(node tests/e2e/shard.mjs 5 14) }
+          - { name: gallery-6, args: --project=gallery $(node tests/e2e/shard.mjs 6 14) }
+          - { name: gallery-7, args: --project=gallery $(node tests/e2e/shard.mjs 7 14) }
+          - { name: gallery-8, args: --project=gallery $(node tests/e2e/shard.mjs 8 14) }
+          - { name: gallery-9, args: --project=gallery $(node tests/e2e/shard.mjs 9 14) }
+          - { name: gallery-10, args: --project=gallery $(node tests/e2e/shard.mjs 10 14) }
+          - { name: gallery-11, args: --project=gallery $(node tests/e2e/shard.mjs 11 14) }
+          - { name: gallery-12, args: --project=gallery $(node tests/e2e/shard.mjs 12 14) }
+          - { name: gallery-13, args: --project=gallery $(node tests/e2e/shard.mjs 13 14) }
+          - { name: gallery-14, args: --project=gallery $(node tests/e2e/shard.mjs 14 14) }
           - {
               name: publish-unconfigured,
               args: --project=publish --project=catalogue-publish --project=unconfigured --no-deps,

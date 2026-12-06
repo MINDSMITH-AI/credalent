@@ -2,7 +2,7 @@
 // splits by test count, which left the slowest shard twice the fastest. Usage: node shard.mjs <index> <total>; prints
 // one anchored file filter per line, for `pnpm e2e --project=gallery $(node shard.mjs 3 20)`.
 // shortcut: shard-timings.json is refreshed by hand from a CI run's e2e-timings artifacts; a new spec file weighs its
-// test count times the average seconds per test until it is added. Refresh when the slowest shard passes 9 minutes.
+// test count times the average seconds per test until it is added. Refresh when the slowest shard passes 8 minutes.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
