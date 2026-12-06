@@ -4,6 +4,7 @@ import {
   draftReady,
   noRequestKey,
   nothingBacked,
+  readyForNext,
   requestLine,
   thinnestColumn,
   type EvidenceColumn,
@@ -118,6 +119,22 @@ describe('nothing backed (AIV-P1-278)', () => {
       { ...row('paolo', { llm: null }), nothingBacked: true },
     ];
     expect(nothingBacked(rows).map((r) => r.personId)).toEqual(['lukas', 'paolo']);
+  });
+
+  it('leaves out those already sent a request: they are waited on, not asked again', () => {
+    const rows = [
+      { ...row('lukas', {}), nothingBacked: true, request: { status: 'sent' as const, sentAt: null } },
+      { ...row('paolo', {}), nothingBacked: true, request: { status: 'draft' as const, sentAt: null } },
+      { ...row('sneha', {}), nothingBacked: true, request: { status: 'none' as const } },
+    ];
+    expect(nothingBacked(rows).map((r) => r.personId)).toEqual(['paolo', 'sneha']);
+  });
+
+  it('is ready for the next step only with ten ranked and every one backed', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => row(`p${i}`, {}));
+    expect(readyForNext(ten)).toBe(true);
+    expect(readyForNext(ten.slice(1))).toBe(false);
+    expect(readyForNext([...ten.slice(1), { ...row('lukas', {}), nothingBacked: true }])).toBe(false);
   });
 
   // SAFETY: mutation check: noRequestKey returned 'notNeeded' with needs unmet -> this test failed.

@@ -106,6 +106,22 @@ describe('loadJobEvidence', () => {
     );
   });
 
+  // AIV-P1-278: with no mandatory competency `missingCritical` is empty for anyone; nothing backed is never "Not needed".
+  // SAFETY: mutation check: dropped the backedScore > 0 test from needsMet -> this test failed (needsMet true).
+  it('reads nothing backed as needs unmet, even on a rubric with no mandatory competency', async () => {
+    ready();
+    fake.ranking.mockResolvedValue({
+      status: 'ranked',
+      rubricVersionId: VERSION,
+      rows: [{ candidateId: 'sara', backedScore: 0, missingCritical: [] }],
+    });
+    const page = await loadJobEvidence(JOB);
+    expect(page !== null && page !== 'notFound' && page.status === 'ready' && page.rows[0]).toMatchObject({
+      nothingBacked: true,
+      needsMet: false,
+    });
+  });
+
   it('does not swallow any other failure of the request read', async () => {
     ready();
     fake.requests.mockRejectedValue(new Error('database down'));

@@ -162,7 +162,9 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             .filter((p) => p.status === 'ready')
             .map(({ id, name, candidateIds }) => ({ id, name, candidateIds }))
         : [];
-      return { ...base, ranking, names, packs, competencies: rubric?.competencies.map((c) => c.name) };
+      // The same version guard as the names: a newer guide's competencies are never listed against this ranking.
+      const competencies = rubric?.id === ranking.rubricVersionId ? rubric.competencies.map((c) => c.name) : undefined;
+      return { ...base, ranking, names, packs, competencies };
     });
     if (!result) return null;
     const { applicants, ranking, names, duplicates, bulkActions, interviews, cvs, mayReassess, jobTitle } =

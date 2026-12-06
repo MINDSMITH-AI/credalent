@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FIRST_ROWS } from '@/features/ranking/domain/ranking.ts';
 import {
-  TOP,
+  readyForNext,
   nothingBacked,
   thinnestColumn,
   type EvidenceMatrixView,
@@ -16,7 +16,7 @@ export function useEvidenceMatrixController(data: Extract<JobEvidenceData, { sta
     total: data.rows.length,
     rows: showAll ? data.rows : data.rows.slice(0, FIRST_ROWS),
     thinnest: thinnestColumn(data.columns, data.rows),
-    topReady: data.rows.length >= TOP,
+    topReady: readyForNext(data.rows),
     unbacked: nothingBacked(data.rows).length,
     onShowAll: () => setShowAll(true),
   };

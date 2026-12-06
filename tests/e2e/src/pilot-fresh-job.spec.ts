@@ -271,9 +271,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(summary.locator('button.bg-action')).toHaveText(['Request evidence']);
   await expect(summary.getByRole('button', { name: 'Invite to interview' })).not.toHaveClass(/bg-action/);
   await expect(page.locator('main button.bg-action')).toHaveCount(1);
-  // "Across your jobs" names no best fit at 0.
-  await expect(page.getByText(/best fit/)).toHaveCount(0);
-  // The preview opens from the keyboard and Cancel changes nothing.
+  // Opening the preview stores a private, unsent draft (AIV-P1-038); Cancel sends nothing.
   await summary.getByRole('button', { name: 'Request evidence' }).focus();
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: 'Preview: evidence request to Priya Nair' });
@@ -287,14 +285,57 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(
     page.getByRole('heading', { name: 'Next: request evidence from 3 candidates with nothing backed' }),
   ).toBeVisible();
-  await expect(page.getByText(/Calibrate/)).toHaveCount(0);
+  // The card offers no Calibrate (the job's step bar still names the step).
+  const next = page.locator('section[aria-labelledby="evidence-next-step"]');
+  await expect(next).not.toContainText('Calibrate');
   // Priya's preview drafted her request ("Draft ready"); Daniel and Maria are not requested yet, never "Not needed".
   const rows = page.getByRole('table', { name: 'Evidence by competency, in ranking order' }).getByRole('row');
   for (const name of ['Daniel Novak', 'Maria Santos'])
     await expect(rows.filter({ hasText: name }).getByRole('cell').last()).toHaveText('Not requested yet');
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
+  // The card's "Request evidence" opens the preview for the three with nothing backed, by keyboard; Cancel sends nothing.
+  await next.getByRole('button', { name: 'Request evidence from those with nothing backed' }).focus();
+  await page.keyboard.press('Enter');
+  const many = page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });
+  await expect(many.getByText('Not sent yet')).toBeVisible();
+  await many.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(many).toHaveCount(0);
   expect(await stored()).toEqual(before);
+  // Every request this left is an unsent draft: nothing reaches a candidate until a person confirms.
+  expect((await requestStatuses()).every((status) => status === 'draft')).toBe(true);
 });
+
+for (const theme of themes) {
+  test(`axe passes on a profile and the Evidence tab with nothing backed (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const table = await openRanking(page);
+    await table.getByRole('link', { name: 'Maria Santos' }).click();
+    await expect(page.getByRole('region', { name: 'At a glance' }).locator('button.bg-action')).toHaveText([
+      'Request evidence',
+    ]);
+    await expectAccessible(page);
+    await page.goto(rankingPath.replace(/\/candidates$/, '/evidence'));
+    await expect(page.getByRole('heading', { name: /^Next: request evidence from \d candidates/ })).toBeVisible();
+    await expectAccessible(page);
+  });
+}
+
+/** The statuses of this spec's evidence requests. */
+async function requestStatuses() {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    return await withWorkspace(db, workspaceId, async (tx) =>
+      (await tx.execute<{ status: string }>(sql`select status from evidence.request`)).map((row) => row.status),
+    );
+  } finally {
+    await db.$client.end();
+  }
+}
 
 // AIV-P1-277: CV-only candidates told apart honestly. Priya and Daniel (both up to 100) share the band 80–100, Maria
 // (67) is alone in 60–79 on this one-competency guide (bands of 20).

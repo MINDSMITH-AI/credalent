@@ -46,9 +46,9 @@ export type JobEvidenceData =
 export type EvidenceMatrixView = Extract<JobEvidenceData, { status: 'ready' }> & {
   total: number;
   thinnest: ReturnType<typeof thinnestColumn>;
-  /** Ten or more ranked: "Ready for the next step". */
+  /** Ten or more ranked, each with something backed: "Ready for the next step" (`readyForNext`). */
   topReady: boolean;
-  /** Candidates with nothing backed, of every row: "Next: request evidence from N" (AIV-P1-278). */
+  /** Candidates with nothing backed and not yet asked, of every row: "Next: request evidence from N" (AIV-P1-278). */
   unbacked: number;
   onShowAll: () => void;
 };
@@ -94,8 +94,18 @@ export function requestLine(requests: readonly OpenRequestStatus[], candidateId:
 export const draftReady = (rows: readonly EvidenceRow[]) =>
   rows.filter((row) => row.request?.status === 'draft').slice(0, MAX_REQUEST);
 
-/** The candidates with nothing backed, in rank order: the next step is to ask them for evidence (AIV-P1-278). */
-export const nothingBacked = (rows: readonly EvidenceRow[]) => rows.filter((row) => row.nothingBacked);
+/**
+ * The candidates with nothing backed and not yet asked (no request, or one still a draft), in rank order: the next step
+ * is to ask them for evidence (AIV-P1-278). Someone already sent a request is waited on, not asked again.
+ */
+export const nothingBacked = (rows: readonly EvidenceRow[]) =>
+  rows.filter(
+    (row) => row.nothingBacked && (!row.request || row.request.status === 'none' || row.request.status === 'draft'),
+  );
+
+/** "Ready for the next step" (Calibrate's line): ten or more ranked and every one with something backed. */
+export const readyForNext = (rows: readonly EvidenceRow[]) =>
+  rows.length >= TOP && !rows.some((row) => row.nothingBacked);
 
 /** A row with no open request: "Not needed" only when every mandatory competency meets its need, never before. */
 export const noRequestKey = (row: Pick<EvidenceRow, 'needsMet'>) => (row.needsMet ? 'notNeeded' : 'notRequested');
