@@ -1626,7 +1626,13 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
   const RAMI = user(1283); // interviewer granted QA
   const HUDA = user(1284);
   const [QA, OTHER] = [job(1281), job(1282)] as [string, string];
-  const huda = { jobId: QA, email: 'huda@example.com', name: 'Huda Client', reason: 'She signs off the QA hire' };
+  const huda = {
+    jobId: QA,
+    role: 'hiring_owner' as const,
+    email: 'huda@example.com',
+    name: 'Huda Client',
+    reason: 'She signs off the QA hire',
+  };
   let recruitSuper: string;
   const listed = () => as(ADMIN, recruitSuper, (ctx) => workspaces.listInvitations(ctx));
   const openJob = (userId: string, jobId: string) =>
@@ -1643,7 +1649,7 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
   });
 
   it('Scenario: Invite from the job: a hiring-owner invitation granting this job only, audited with the reason', async () => {
-    const { invitation } = await as(AYESHA, recruitSuper, (ctx) => workspaces.inviteHiringOwner(ctx, huda));
+    const { invitation } = await as(AYESHA, recruitSuper, (ctx) => workspaces.inviteToJob(ctx, huda));
     expect(invitation).toMatchObject({
       name: 'Huda Client',
       email: 'huda@example.com',
@@ -1666,21 +1672,19 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
     await as(ADMIN, recruitSuper, (ctx) => workspaces.revokeInvitation(ctx, invitation.id));
   });
 
-  // SAFETY: mutation check: removed authorize from inviteHiringOwner -> this test failed (the invitation was created)
-  // SAFETY: mutation check: added interviewer to job.invite_owner -> this test failed (Rami's invitation was created)
+  // SAFETY: mutation check: removed authorize from inviteToJob -> this test failed (the invitation was created)
+  // SAFETY: mutation check: added interviewer to job.invite -> this test failed (Rami's invitation was created)
   it('Scenario: Only a recruiter or admin can invite: an interviewer granted this job is refused and nothing is created', async () => {
     const count = (await listed()).length;
-    await expect(as(RAMI, recruitSuper, (ctx) => workspaces.inviteHiringOwner(ctx, huda))).rejects.toThrow(
-      ForbiddenError,
-    );
+    await expect(as(RAMI, recruitSuper, (ctx) => workspaces.inviteToJob(ctx, huda))).rejects.toThrow(ForbiddenError);
     expect(await listed()).toHaveLength(count);
   });
 
-  // SAFETY: mutation check: made inviteHiringOwner invite a recruiter with no jobs -> this test failed (Huda joined as a recruiter, who opens every job)
+  // SAFETY: mutation check: made inviteToJob invite a recruiter with no jobs -> this test failed (Huda joined as a recruiter, who opens every job)
   // The job list and the 403 page follow the same grant: jobs.test.ts "A hiring owner sees only granted jobs, even at
   // the database" proves listJobs and row-level security read app.job_ids, set from these job_grant rows.
   it('Scenario: The new hiring owner reaches only this job', async () => {
-    const { token } = await as(AYESHA, recruitSuper, (ctx) => workspaces.inviteHiringOwner(ctx, huda));
+    const { token } = await as(AYESHA, recruitSuper, (ctx) => workspaces.inviteToJob(ctx, huda));
     await workspaces.acceptInvitation({ userId: HUDA, email: 'huda@example.com' }, token);
     expect(await workspaces.getMembership(HUDA, recruitSuper)).toMatchObject({ role: 'hiring_owner' });
     expect(await openJob(HUDA, QA)).toBe('allowed');
@@ -1688,11 +1692,21 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
     expect(await as(AYESHA, recruitSuper, (ctx) => workspaces.listJobInvitations(ctx, QA))).toEqual([]);
   });
 
+  // SAFETY: mutation check: removed the jobs_not_allowed throw from assertAccessFitsRole -> this test failed (the database refused it instead)
+  it('AIV-P1-281: a recruiter invites a hiring owner or an interviewer to a job, never an admin or a recruiter', async () => {
+    const count = (await listed()).length;
+    for (const role of ['admin', 'recruiter'])
+      await expect(
+        as(AYESHA, recruitSuper, (ctx) => workspaces.inviteToJob(ctx, { ...huda, role: role as 'interviewer' })),
+      ).rejects.toThrow(new WorkspaceError('jobs_not_allowed'));
+    expect(await listed()).toHaveLength(count);
+  });
+
   describe('Copy the link again', () => {
     // SAFETY: mutation check: skipped the invitesOwnerOf check in reissueInvitationLink -> this test failed (the admin's invitation got a new link)
     it("a recruiter makes a new link for this job's invitation only; the old one stops working", async () => {
       const mine = await as(AYESHA, recruitSuper, (ctx) =>
-        workspaces.inviteHiringOwner(ctx, { ...huda, email: 'huda.second@example.com' }),
+        workspaces.inviteToJob(ctx, { ...huda, email: 'huda.second@example.com' }),
       );
       const fresh = await as(AYESHA, recruitSuper, (ctx) =>
         workspaces.reissueInvitationLink(ctx, mine.invitation.id, QA),
@@ -1723,7 +1737,7 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
 
     it('an interviewer cannot', async () => {
       const { invitation } = await as(AYESHA, recruitSuper, (ctx) =>
-        workspaces.inviteHiringOwner(ctx, { ...huda, email: 'huda.third@example.com' }),
+        workspaces.inviteToJob(ctx, { ...huda, email: 'huda.third@example.com' }),
       );
       await expect(
         as(RAMI, recruitSuper, (ctx) => workspaces.reissueInvitationLink(ctx, invitation.id, QA)),

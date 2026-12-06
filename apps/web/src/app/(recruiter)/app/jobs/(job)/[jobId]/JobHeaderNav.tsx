@@ -91,7 +91,7 @@ export function JobHeaderNav({
         inviting ? (
           <div className="flex flex-wrap items-start gap-2">
             {changeOwner}
-            {/* Admins and recruiters invite a hiring owner for a job with none (`job.invite_owner`, AIV-P1-280). */}
+            {/* Admins and recruiters invite a hiring owner for a job with none (`job.invite`, AIV-P1-280). */}
             <InviteOwnerDialog
               view={invite}
               jobTitle={view.title}
