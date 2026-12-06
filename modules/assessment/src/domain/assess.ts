@@ -144,12 +144,28 @@ const isClaim = (l: EvidenceLink) => !counts(l) && l.provenance !== 'contradicto
 /**
  * Each cited CV line's one claim (AIV-P1-285): the link the mapping rates highest, the heavier competency on a tie,
  * then the scoring guide's order. Only it widens "up to N if claims hold"; one broad sentence never does so twice.
+ * A link whose competency other work already reaches as high (capped at the need, as the score is) comes after every
+ * link where the line still adds (owner decision of 6 Dec 2026): counting it there would shrink "up to" for nothing.
  */
+// shortcut: "other work" is proven links and claims from no CV line; another CV line's claim on the same competency is
+// not weighed, so a line can still count where a second line already claims as high. Upgrade if pilot CVs show it.
 function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<string, EvidenceLink> {
   const order = new Map(rubric.competencies.map((c, i) => [c.id, i]));
-  const weight = (l: EvidenceLink) => rubric.competencies[order.get(l.competencyId) ?? 0]?.weightPercent ?? 0;
+  const reached = new Map<string, number>();
+  for (const l of links)
+    if (counts(l) || (!l.cvLine && isClaim(l)))
+      reached.set(l.competencyId, Math.max(reached.get(l.competencyId) ?? 0, l.level));
+  const rubricOf = (l: EvidenceLink) => rubric.competencies[order.get(l.competencyId) ?? 0];
+  const weight = (l: EvidenceLink) => rubricOf(l)?.weightPercent ?? 0;
+  const adds = (l: EvidenceLink) => {
+    const c = rubricOf(l);
+    return c !== undefined && sixtieths(c, l.level) > sixtieths(c, reached.get(l.competencyId) ?? 0);
+  };
   const before = (a: EvidenceLink, b: EvidenceLink) =>
-    a.level - b.level || weight(a) - weight(b) || (order.get(b.competencyId) ?? 0) - (order.get(a.competencyId) ?? 0);
+    Number(adds(a)) - Number(adds(b)) ||
+    a.level - b.level ||
+    weight(a) - weight(b) ||
+    (order.get(b.competencyId) ?? 0) - (order.get(a.competencyId) ?? 0);
   const owners = new Map<string, EvidenceLink>();
   for (const l of links) {
     if (!l.cvLine || !isClaim(l) || !order.has(l.competencyId)) continue;

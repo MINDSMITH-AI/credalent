@@ -512,6 +512,31 @@ describe('Feature: One CV sentence widens the claim range once (AIV-P1-285)', ()
     expect(competency(tie, COST)?.sameLine).toEqual([{ itemId: 'cost', countedFor: PYTHON }]);
   });
 
+  // SAFETY: mutation check: dropped `adds` from the order (the line counts on its top-rated competency even when proven
+  // higher) -> this test failed
+  it('a competency already proven as high: the line counts where it still adds (owner decision, 6 Dec 2026)', () => {
+    const llmWork = link('llm-work', LLM, 4, 'strong', 'corroborated');
+    const lines = [cvClaim('e2e', LLM, 3), cvClaim('api', RETRIEVAL, 2), cvClaim('ts', PYTHON, 2)];
+    const where = assess(SAE_V2, [llmWork, ...lines]);
+    // Retrieval and Python tie on level; Retrieval weighs more.
+    expect(competency(where, RETRIEVAL)).not.toHaveProperty('sameLine');
+    expect(competency(where, LLM)?.sameLine).toEqual([{ itemId: 'e2e', countedFor: RETRIEVAL }]);
+    expect(competency(where, PYTHON)).toMatchObject({
+      sameLine: [{ itemId: 'ts', countedFor: RETRIEVAL }],
+      countedLevel: 0,
+    });
+    expect(where.upperBound).toBe(assess(SAE_V2, [llmWork, cvClaim('api', RETRIEVAL, 2)]).upperBound);
+    expect(where.upperBound).toBeGreaterThan(where.backedScore);
+  });
+
+  it('a level above the need adds nothing, and a claim from another source is other work too', () => {
+    // LLM needs 4: a reference's claim at 4 already reaches it, so the line's 5 there adds nothing to "up to".
+    const reference = link('llm-reference', LLM, 4, 'supporting', 'claim');
+    const where = assess(SAE_V2, [reference, cvClaim('e2e', LLM, 5), cvClaim('ts', PYTHON, 2)]);
+    expect(competency(where, PYTHON)).not.toHaveProperty('sameLine');
+    expect(competency(where, LLM)?.sameLine).toEqual([{ itemId: 'e2e', countedFor: PYTHON }]);
+  });
+
   it('a result with no shared line carries no sameLine or countedLevel, so results stored before compare equal', () => {
     const plain = assess(SAE_V2, [cvClaim('e2e', LLM, 3)]).competencies;
     expect(plain.some((c) => 'sameLine' in c || 'countedLevel' in c)).toBe(false);
