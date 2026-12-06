@@ -939,6 +939,7 @@ describe('Scenario: The upload page note (AIV-P1-286)', () => {
     // Mapped as a claim, never backed: the model's "submitted, Medium" is settled to a claim.
     const mapped = await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, lukas, JOB));
     const fromNote = mapped.filter((i) => i.sourceId === source?.id);
+    expect(fromNote.flatMap((i) => i.competencies.map((c) => c.competencyId))).toContain(COST);
     expect(fromNote.every((i) => i.provenance === 'claim')).toBe(true);
     const latest = (await results(lukas)).at(-1);
     expect(latest?.backed_score).toBe(before?.backed_score);

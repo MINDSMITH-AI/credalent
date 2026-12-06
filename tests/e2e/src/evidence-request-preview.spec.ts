@@ -46,6 +46,7 @@ async function openPreview(page: Page) {
   );
   // Sending is on here (OUTBOUND), but Sara's own record holds no email (seed.ts: her email arrived on the second record,
   // merged into hers), so the preview offers the copied link the send would make (AIV-P1-286); only a press creates it.
+  // shortcut: an email on a merged record is not used yet; AIV-P1-296 (#1044) puts this back to "Send request".
   await expect(card.getByRole('button', { name: 'Create request and copy link' })).toBeEnabled();
   return card;
 }

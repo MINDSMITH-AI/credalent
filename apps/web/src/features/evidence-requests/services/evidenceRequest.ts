@@ -48,11 +48,13 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
   try {
     const evidence = getEvidence();
     const opened = await inActiveWorkspace(async (ctx) => ({
+      // As the send decides it: no first email on record means a copied link (AIV-P1-286). Read first, so a new
+      // draft's audit entry stays the last statement (AGENTS.md 3.6).
+      // shortcut: the survivor's own emails only: an email on a record merged into hers is not used; AIV-P1-296 (#1044).
+      noEmail: !(await getCandidates().getPerson(ctx, candidateId))?.emails[0],
       request:
         (await evidence.getOpenRequest(ctx, candidateId, jobId)) ??
         (await evidence.createDraftRequest(ctx, { candidateId, jobId })),
-      // As the send decides it: no first email on record means a copied link (AIV-P1-286).
-      noEmail: !(await getCandidates().getPerson(ctx, candidateId))?.emails[0],
     }));
     if (!opened) forbidden();
     const { status, sentChannel, id: requestId } = opened.value.request;
