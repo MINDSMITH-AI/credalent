@@ -18,7 +18,7 @@ export type {
   ScoreChangeInput,
   ScoreChangePreview,
 } from '../application/scoreChange.ts';
-export { RATINGS } from '../domain/scoreChange.ts';
+export { RATING_TARGET, RATINGS } from '../domain/scoreChange.ts';
 // The pure scoring formula, so the demo seed and its tests compute scores instead of writing them (AIV-P1-109).
 export { assess } from '../domain/assess.ts';
 export type { CompetencyState, NoChange, Rating } from '../domain/scoreChange.ts';

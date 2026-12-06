@@ -183,11 +183,16 @@ for (const theme of themes) {
     await expect(noNote).toHaveText('Write what you asked and what was missing.');
     await expect(note).toBeFocused();
     await expect(note).toHaveAttribute('aria-describedby', new RegExp(`${await noNote.getAttribute('id')}`));
-    await expect(
-      page.getByText(
-        'Not submitted. Rate at least one competency and write a note for each rating, then submit again.',
-      ),
-    ).toBeVisible();
+    // AIV-P1-288: the line under the button counts what to fix, and its summary takes the focus back to the note.
+    await expect(page.getByText('Not submitted: 1 to fix')).toBeVisible();
+    await expect(note).toBeInViewport();
+    const fix = page
+      .getByRole('list', { name: 'To fix before submitting' })
+      .getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' });
+    await fix.focus();
+    await page.keyboard.press('Enter');
+    await expect(note).toBeFocused();
+    await expect(note).toBeInViewport();
     await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toHaveCount(0);
     await expectAccessible(page);
 

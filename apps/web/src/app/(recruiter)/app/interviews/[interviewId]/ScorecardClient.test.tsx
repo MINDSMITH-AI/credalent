@@ -413,6 +413,13 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     expect(document.activeElement).toBe(note);
     expect(screen.getByText(INCOMPLETE)).toBeTruthy();
     expect(fake.submit).not.toHaveBeenCalled();
+    // AIV-P1-288: the summary under the button takes the focus back to the note.
+    const fixes = screen.getByRole('list', { name: 'To fix before submitting' });
+    (document.activeElement as HTMLElement).blur();
+    await user.click(
+      within(fixes).getByRole('button', { name: 'Retrieval and evaluation: write what you saw or heard' }),
+    );
+    expect(document.activeElement).toBe(note);
 
     await user.type(note, 'Asked how she measured retrieval quality; she gave no recall figures');
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
@@ -425,8 +432,28 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
 // AIV-P2-006: submitting, with the server action faked; the transaction itself is tests/integration.
 const NO_NOTE =
   'Write what you saw or heard before submitting: it is kept with your rating, and logged with any change it makes. For Not shown, write what you asked and what was missing.';
-const INCOMPLETE = 'Not submitted. Rate at least one competency and write a note for each rating, then submit again.';
+const INCOMPLETE = 'Not submitted: 1 to fix';
 const UPDATED = "Scorecard submitted and logged. Daniel Novak's assessment has been updated.";
+
+describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
+  it('under the scale, one line per rating, and the scale is described by them', () => {
+    show();
+    const retrieval = within(card('Retrieval and evaluation'));
+    expect(
+      retrieval.getByText(
+        (_, el) =>
+          el?.tagName === 'LI' &&
+          el.textContent ===
+            'Partly shown: recorded on the scorecard. It does not raise the proven level above what the evidence shows.',
+      ),
+    ).toBeTruthy();
+    const list = retrieval
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Not shown:'))?.parentElement;
+    expect(list?.children).toHaveLength(4);
+    expect(document.querySelector(`[aria-describedby~="${list?.id}"]`)).toBeTruthy();
+  });
+});
 
 describe('Scenario: Recommendation is not a decision', () => {
   it('a recommendation is one field of the draft, beside the line that says who decides', async () => {

@@ -1,4 +1,5 @@
-import { RATINGS as APPLIED } from '@credalent/assessment';
+import { RATINGS as APPLIED, RATING_TARGET } from '@credalent/assessment';
+import { intlConfig } from '@credalent/i18n';
 import { RATINGS, type ScorecardDraft } from '@credalent/interviews';
 import { describe, expect, it } from 'vitest';
 import {
@@ -220,5 +221,20 @@ describe('liveCoverage (AIV-P1-196)', () => {
       recommendation: null,
     };
     expect(liveCoverage(draft)).toEqual({ rated: 1, competencies: 2, marked: 1, questions: 2 });
+  });
+});
+
+describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
+  // SAFETY: mutation check: set RATING_TARGET.partly_shown to 'medium' in the assessment -> this test failed
+  it('each line says what the assessment applies: a claim, nothing above the evidence, or Medium evidence', async () => {
+    const lines: Record<string, string> = (await intlConfig('en', 'UTC')).messages.scorecard.ratingEffects;
+    const says = { claim: 'counts as a claim', medium: 'Medium evidence' } as const;
+    for (const rating of RATINGS) {
+      const target = RATING_TARGET[rating];
+      expect(lines[rating], rating).toContain(target === null ? 'does not raise the proven level' : says[target]);
+    }
+    expect(lines.partly_shown).toBe(
+      'recorded on the scorecard. It does not raise the proven level above what the evidence shows.',
+    );
   });
 });
