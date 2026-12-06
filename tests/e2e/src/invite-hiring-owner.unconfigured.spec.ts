@@ -73,6 +73,8 @@ test('Scenario: Email is off: the link is shown once, the header offers "Copy th
   const huda = await invitee.newPage();
   await huda.goto(url);
   await huda.getByRole('link', { name: 'Sign in or create an account' }).click();
+  // signIn opens a bare /sign-in unless the redirect has landed, and that would drop `next` (the invitation).
+  await expect(huda).toHaveURL(/\/sign-in\?next=/);
   await signIn(huda, { email: hudaEmail, name: 'Huda Client' });
   const join = huda.getByRole('button', { name: /^Join / });
   await join.focus();
