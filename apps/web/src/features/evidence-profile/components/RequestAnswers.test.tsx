@@ -52,7 +52,7 @@ const rowOf = (name: string) => screen.getByText(name).closest('li') as HTMLElem
 
 describe('RequestAnswers', () => {
   it('Scenario: The answers block lists every answer with its status, and Inspect for a recruiter', () => {
-    draw(<RequestAnswers answers={answered} retryHref="/app/candidates/p1?job=j1#answers" />);
+    draw(<RequestAnswers answers={answered} retryHref="/app/candidates/p1?job=j1" />);
     expect(screen.getByRole('heading', { name: 'Answers to your request' })).toBeTruthy();
     const e2e = within(rowOf('End-to-end testing'));
     expect(e2e.getByText(/^e2e-approach\.docx · /)).toBeTruthy();
@@ -81,11 +81,9 @@ describe('RequestAnswers', () => {
   });
 
   it('Scenario Outline: failed to load says so and offers "Try again"', () => {
-    draw(<RequestAnswers answers="failed" retryHref="/app/candidates/p1?job=j1#answers" />);
+    draw(<RequestAnswers answers="failed" retryHref="/app/candidates/p1?job=j1" />);
     expect(screen.getByText(/could not be loaded/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe(
-      '/app/candidates/p1?job=j1#answers',
-    );
+    expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/app/candidates/p1?job=j1');
   });
 
   it('Scenario Outline: loading shows a skeleton with an accessible name', () => {

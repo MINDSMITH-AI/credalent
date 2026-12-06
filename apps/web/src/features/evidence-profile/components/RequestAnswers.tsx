@@ -95,7 +95,8 @@ export function RequestAnswersLoading() {
   const t = useTranslations('candidateProfile.answers');
   return (
     <Card>
-      <output aria-label={t('loading')} className="flex flex-col gap-2">
+      {/* The Inbox links to #answers before the block streams in: the anchor waits here meanwhile. */}
+      <output id="answers" aria-label={t('loading')} className="flex scroll-mt-6 flex-col gap-2">
         <Skeleton className="h-6 w-56" />
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-10 w-full" />

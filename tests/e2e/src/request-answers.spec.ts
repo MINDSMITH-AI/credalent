@@ -146,26 +146,31 @@ test.beforeAll(async () => {
         rubric: { versionId: rubric.id, competencies: rubric.competencies },
         evidence: await evidence.listEvidenceForCandidate(ctx, lukas, job.id),
       });
-      // The Inbox shows a first pass only the worker writes (AIV-P1-020): stored as it would on this result, its line
-      // citing his answer for End-to-end testing.
+      // The Inbox shows a first pass only the worker writes (AIV-P1-020), so it is stored here as the worker would on
+      // this result: End-to-end testing rests on his answer, and the line cites it.
       const [answerItem] = await ctx.tx.execute<{ id: string }>(
         sql`select id from evidence.item where source_id = ${e2eAnswer} limit 1`,
       );
       const [result] = await ctx.tx.execute<{ id: string }>(sql`select id from assessment.result
         where candidate_id = ${lukas} and job_id = ${job.id} order by assessed_at desc limit 1`);
-      const mustHaves = rubric.competencies.map((c) => ({ competencyId: c.id, status: 'claim', itemIds: [] }));
+      if (!answerItem || !result) throw new Error('The answer or the result was not stored.');
+      const mustHaves = rubric.competencies.map((c) => ({
+        competencyId: c.id,
+        status: c.name === 'End-to-end testing' ? 'claim' : 'none',
+        itemIds: c.name === 'End-to-end testing' ? [answerItem.id] : [],
+      }));
       const text = `End-to-end testing rests on the answer to the request: ${E2E_ANSWER}.`;
       const start = text.indexOf(E2E_ANSWER);
       const restsOn = {
         source: 'ai',
         text,
         claim: false,
-        citations: [{ itemId: answerItem?.id, quote: E2E_ANSWER, start, end: start + E2E_ANSWER.length }],
+        citations: [{ itemId: answerItem.id, quote: E2E_ANSWER, start, end: start + E2E_ANSWER.length }],
       };
       await ctx.tx
         .execute(sql`insert into assessment.first_pass (result_id, workspace_id, backed, must_haves, next_step,
           rests_on, created_at)
-        values (${result?.id}, ${workspaceId}, 0, ${JSON.stringify(mustHaves)}::jsonb, 'request_evidence',
+        values (${result.id}, ${workspaceId}, 0, ${JSON.stringify(mustHaves)}::jsonb, 'request_evidence',
           ${JSON.stringify(restsOn)}::jsonb, now())`);
     });
   } finally {
@@ -224,22 +229,33 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
 });
 
 // AIV-P1-276: his row follows the answer instead of asking again, and the line it rests on quotes what his profile shows.
-test('Scenario: The Inbox follows the answer', async ({ page }) => {
-  await signIn(page, { email: recruiter });
-  await page.goto('/app/inbox');
-  const row = page.getByRole('row').filter({ has: page.getByText('Lukas Schmidt', { exact: true }) });
-  await expect(row.locator('mark')).toHaveText(`cited evidence ${E2E_ANSWER}`);
-  await expect(row.getByRole('link', { name: 'Request evidence' })).toHaveCount(0);
-  const review = row.getByRole('link', { name: 'Answered your request: review the answer' });
-  await expect(review).toHaveAttribute('href', `/app/candidates/${lukas}?job=${jobId}#answers`);
-  // Out of "Needs evidence": nothing there asks him again.
-  await page.getByRole('radiogroup', { name: 'Views' }).locator('label', { hasText: 'Needs evidence' }).click();
-  await expect(row).toHaveCount(0);
-  await page.getByRole('radiogroup', { name: 'Views' }).locator('label', { hasText: 'Everyone' }).click();
-  await expectAccessible(page);
-  await review.click();
-  await expect(answersOf(page)).toBeVisible();
-  const e2e = page.getByRole('article', { name: 'End-to-end testing' });
-  await e2e.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).click();
-  await expect(e2e.getByText(E2E_ANSWER)).toBeVisible();
-});
+for (const theme of themes) {
+  test(`Scenario: The Inbox follows the answer, by keyboard, axe clean (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await signIn(page, { email: recruiter });
+    await page.goto('/app/inbox');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const row = page.getByRole('row').filter({ has: page.getByText('Lukas Schmidt', { exact: true }) });
+    await expect(row.locator('mark')).toHaveText(`cited evidence ${E2E_ANSWER}`);
+    await expect(row.getByRole('link', { name: 'Request evidence' })).toHaveCount(0);
+    const review = row.getByRole('link', { name: 'Answered your request: review the answer' });
+    await expect(review).toHaveAttribute('href', `/app/candidates/${lukas}?job=${jobId}#answers`);
+    // Out of "Needs evidence": nothing there asks him again.
+    const views = page.getByRole('radiogroup', { name: 'Views' });
+    await views.locator('label', { hasText: 'Needs evidence' }).click();
+    await expect(row).toHaveCount(0);
+    await views.locator('label', { hasText: 'Everyone' }).click();
+    await expectAccessible(page);
+    await review.focus();
+    await page.keyboard.press('Enter');
+    await expect(answersOf(page).getByRole('listitem')).toHaveCount(3);
+    await expect(answersOf(page)).toBeInViewport();
+    const e2e = page.getByRole('article', { name: 'End-to-end testing' });
+    await e2e.getByRole('button', { name: 'Show the evidence for End-to-end testing' }).click();
+    await expect(e2e.getByText(E2E_ANSWER)).toBeVisible();
+  });
+}
