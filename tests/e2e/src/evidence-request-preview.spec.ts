@@ -44,8 +44,9 @@ async function openPreview(page: Page) {
   await expect(card).toContainText(
     'Covers the 2 competencies that rest on claims. The candidate sees only this message.',
   );
-  // Sending is on here (OUTBOUND): only a press sends (evidence-request-send.spec.ts).
-  await expect(card.getByRole('button', { name: 'Send request' })).toBeEnabled();
+  // Sending is on here (OUTBOUND), but Sara's own record holds no email (seed.ts: her email arrived on the second record,
+  // merged into hers), so the preview offers the copied link the send would make (AIV-P1-286); only a press creates it.
+  await expect(card.getByRole('button', { name: 'Create request and copy link' })).toBeEnabled();
   return card;
 }
 

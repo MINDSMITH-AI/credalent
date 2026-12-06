@@ -128,7 +128,7 @@ test('Scenario: Choosing to discuss in the interview, by keyboard only: that ite
   await send.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toContainText(
-    'For each item, add a link or a file, or tick that you would rather walk through it in the interview.',
+    'For each item, add a link, a file or a note, or tick that you would rather walk through it in the interview.',
   );
   const arabic = item(page, ARABIC_CLAIM);
   await arabic.getByRole('checkbox').focus();
