@@ -135,21 +135,28 @@ test('Scenario: Choosing the line switches to the demo workspace through the exi
   expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);
 });
 
+// SAFETY: mutation check: removed the membership re-check in modules/workspaces switchWorkspace -> this test failed (pointer moved to Meridian Talent, one workspace.switched row)
 test('Scenario: The switch is re-checked on the server', async ({ page }) => {
   await openDesk(page, salma);
   const line = page.getByRole('button', { name: LINE });
   await expect(line).toBeVisible();
   await setMembership('removed');
   const before = new Date();
-  const refused = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
+  const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
   await line.click();
-  // Only forbidden() answers 403: the module refused, the pointer stayed on Pilot Hiring Co and nothing was audited.
-  expect((await refused).status()).toBe(403);
+  await action;
+  // The module refused: the pointer stayed on Pilot Hiring Co, nothing was audited, and the 403 page shows.
   expect(await afterSwitch(before)).toEqual({ switched: [], pointer: pilot });
-  // shortcut: the browser shows the desk again, not the 403 page, after a client-invoked action (the top bar's
-  // switcher too); AIV-P1-298 (#1048) renders it, then assert `page.getByText(FORBIDDEN)` here instead.
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
-  await expect(page.getByText(FORBIDDEN)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/app\/no-access$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'No access' })).toBeVisible();
+  await expect(page.getByText(FORBIDDEN)).toBeVisible();
+  // The page it landed on answers 403, and the address bar and browser storage name neither workspace.
+  expect((await page.reload())?.status()).toBe(403);
+  await expect(page.getByText(FORBIDDEN)).toBeVisible();
+  expect(page.url()).not.toMatch(/Meridian|Pilot|[0-9a-f]{8}-[0-9a-f]{4}-/i);
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(stored).not.toMatch(/Meridian|Pilot Hiring|[0-9a-f]{8}-[0-9a-f]{4}-/i);
+  await expectAccessibleInBothThemes(page);
   await page.goto('/app');
   // Still in Pilot Hiring Co, now her only workspace, so the top bar names it without a switcher.
   await expect(page.getByRole('banner').getByText('Pilot Hiring Co', { exact: true })).toBeVisible();
