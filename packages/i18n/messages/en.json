@@ -3759,6 +3759,7 @@
     "title": "Interview rounds",
     "introDefault": "The rounds every new job starts with. A job can change its own rounds on its Interviews tab.",
     "summary": "{count, plural, one {# round} other {# rounds}}: {names}",
+    "none": "No rounds yet",
     "edit": "Edit rounds",
     "show": "Show rounds",
     "intro": {

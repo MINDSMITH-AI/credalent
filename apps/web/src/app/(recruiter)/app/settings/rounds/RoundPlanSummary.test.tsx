@@ -22,7 +22,7 @@ function Tab({ rounds, canEdit = true }: { rounds: PlanRound[]; canEdit?: boolea
   const disclosure = useRoundsDisclosure(rounds.length);
   return (
     <RoundPlanSummary rounds={rounds} canEdit={canEdit} {...disclosure}>
-      <h2>Interview rounds editor</h2>
+      <h2 tabIndex={-1}>Interview rounds editor</h2>
     </RoundPlanSummary>
   );
 }
@@ -60,13 +60,14 @@ describe('Scenario: Edit rounds expands in place', () => {
     await userEvent.click(edit);
     expect(edit.getAttribute('aria-expanded')).toBe('true');
     const editor = screen.getByRole('heading', { name: 'Interview rounds editor' });
-    expect(document.activeElement?.contains(editor)).toBe(true);
+    expect(document.activeElement).toBe(editor);
   });
 });
 
 describe('Scenario: A job with no rounds opens the editor', () => {
   it('starts expanded without taking the focus', () => {
     show([]);
+    expect(screen.getByText('No rounds yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit rounds' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('heading', { name: 'Interview rounds editor' })).toBeTruthy();
     expect(document.activeElement).toBe(document.body);

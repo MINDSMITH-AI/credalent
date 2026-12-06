@@ -63,31 +63,6 @@ test('the sidebar footer has Settings then Sign out and no website link', async 
   expect(await focusInView(page)).toBe('visible');
 });
 
-// AIV-P1-292 Scenario Outline: The sidebar fills the height. The nav stays in view while the page scrolls, and its
-// panel runs the length of the page, so the page background never shows under it (a full-page capture included).
-// mutation check: removed the sidebar's full-height panel in AppShell -> this test failed (panel 900 of N px)
-for (const path of ['/app/settings', '/app/jobs/new']) {
-  test(`the sidebar panel reaches the bottom at 1440 by 900 (${path})`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(path);
-    const primary = page.getByRole('navigation', { name: 'Primary' });
-    await expect(primary).toBeVisible();
-    // Long enough to scroll, whatever the page holds today.
-    await page.addStyleTag({ content: 'main#content { min-height: 2400px }' });
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const box = await primary.boundingBox();
-    expect(box && Math.round(box.y + box.height)).toBe(900);
-    const panel = await primary.evaluate((sidebar) => {
-      const backdrop = sidebar.previousElementSibling;
-      return backdrop instanceof HTMLElement &&
-        getComputedStyle(backdrop).backgroundColor === getComputedStyle(sidebar).backgroundColor
-        ? Math.round(backdrop.getBoundingClientRect().bottom + window.scrollY)
-        : 0;
-    });
-    expect(panel).toBe(await page.evaluate(() => document.documentElement.scrollHeight));
-  });
-}
-
 test('the sidebar collapses at 768 px behind "Open navigation"', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/app');

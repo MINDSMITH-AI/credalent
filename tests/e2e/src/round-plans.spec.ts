@@ -110,8 +110,11 @@ for (const theme of themes) {
     await page.goto(`/app/jobs/${jobOf.get(theme)}/interviews`);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
-    // AIV-P1-292 Scenario: Interviews list first; the rounds read as one line with "Edit rounds".
-    const list = page.getByRole('table').first();
+    // AIV-P1-292 Scenario: Interviews list first; the rounds read as one line with "Edit rounds". The job's one interview
+    // is held, so it is on the Completed tab.
+    await showTab(page, 'Completed');
+    const list = page.getByRole('row').filter({ hasText: `Priya Nair ${theme}` });
+    await expect(list).toBeVisible();
     const summary = page.getByText('3 rounds: Round 1, Round 2, Round 3', { exact: true });
     await expect(summary).toBeVisible();
     const editRounds = page.getByRole('button', { name: 'Edit rounds' });
@@ -124,13 +127,11 @@ for (const theme of themes) {
     const editor = page.getByRole('region', { name: 'Interview rounds' });
     await expect(editor).toBeHidden();
     await expectAccessible(page);
-    // AIV-P1-292 Scenario: Edit rounds expands in place, by keyboard; the focus moves into the editor.
+    // AIV-P1-292 Scenario: Edit rounds expands in place, by keyboard; the focus moves to the editor's heading.
     await editRounds.focus();
     await page.keyboard.press('Enter');
     await expect(editRounds).toHaveAttribute('aria-expanded', 'true');
-    await expect
-      .poll(() => editor.evaluate((section) => Boolean(document.activeElement?.contains(section))))
-      .toBe(true);
+    await expect(editor.getByRole('heading', { level: 2, name: 'Interview rounds' })).toBeFocused();
 
     // Scenario: A job with no plan of its own starts from three rounds on the candidate's evidence gaps.
     await expect(editor.getByText('Three standard rounds until you change them.')).toBeVisible();

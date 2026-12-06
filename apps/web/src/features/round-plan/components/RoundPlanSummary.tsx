@@ -26,14 +26,16 @@ export function RoundPlanSummary({ rounds, canEdit, expanded, onToggle, regionRe
     <div className="flex flex-col gap-4">
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body text-text">{t('summary', { count: rounds.length, names })}</p>
+          <p className="text-body text-text">
+            {rounds.length === 0 ? t('none') : t('summary', { count: rounds.length, names })}
+          </p>
           <Button aria-expanded={expanded} aria-controls={regionId} onClick={onToggle}>
             {t(canEdit ? 'edit' : 'show')}
           </Button>
         </div>
       </Card>
       {/* Hidden, not unmounted: edits not yet saved survive folding it away. */}
-      <div id={regionId} ref={regionRef} tabIndex={-1} hidden={!expanded}>
+      <div id={regionId} ref={regionRef} hidden={!expanded}>
         {children}
       </div>
     </div>
