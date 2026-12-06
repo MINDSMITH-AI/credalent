@@ -5,12 +5,34 @@ import { defineConfig, devices } from '@playwright/test';
 const baseURL = process.env['E2E_BASE_URL'];
 if (!baseURL) throw new Error('Set E2E_BASE_URL to the deployed web app, e.g. https://<web fqdn>.');
 
+/** The signed-in session, written by the setup project and never uploaded (the workflow uploads only the report). */
+export const authFile = '.auth/recruiter.json';
+
 export default defineConfig({
   testDir: 'deployed',
   forbidOnly: true,
   workers: 1,
   timeout: 180_000,
-  // The HTML report and the traces are the recorded run; the workflow uploads both.
+  // The HTML report is the recorded run; the workflow uploads it, not test-results.
   reporter: [['list'], ['html', { open: 'never' }]],
-  use: { baseURL, trace: 'on', screenshot: 'on', ...devices['Desktop Chrome'] },
+  projects: [
+    // The password is typed here, so nothing is recorded: no trace, no screenshot.
+    {
+      name: 'sign-in',
+      testMatch: /sign-in\.setup\.ts$/,
+      use: { baseURL, trace: 'off', screenshot: 'off', video: 'off', ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'journeys',
+      testMatch: /\.deployed\.spec\.ts$/,
+      dependencies: ['sign-in'],
+      use: {
+        baseURL,
+        storageState: authFile,
+        trace: 'retain-on-failure',
+        screenshot: 'only-on-failure',
+        ...devices['Desktop Chrome'],
+      },
+    },
+  ],
 });

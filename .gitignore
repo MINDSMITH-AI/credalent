@@ -22,6 +22,8 @@ __pycache__/
 # Playwright
 test-results/
 playwright-report/
+# A deployed run's saved session (tests/e2e/playwright.deployed.config.ts)
+.auth/
 tests/e2e/timings/
 blob-report/
 
