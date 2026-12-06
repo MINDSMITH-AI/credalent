@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createAiClient, fakeProvider } from '@credalent/ai';
-import { createAssessmentHandlers } from '@credalent/assessment/composition';
+import type { AssessmentContract } from '@credalent/assessment';
+import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import {
@@ -345,6 +346,14 @@ const results = (candidateId: string) =>
       order by assessed_at, id`,
   );
 
+/** The candidate's place in the job's ranking (AIV-P1-275), or undefined when unranked. */
+let assessment: Pick<AssessmentContract, 'listRankings'>;
+const rankOf = (candidateId: string) =>
+  as(w1, async (ctx) => {
+    const ranking = (await assessment.listRankings(ctx, [JOB]))[JOB];
+    return ranking?.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === candidateId)?.rank : undefined;
+  });
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -357,6 +366,14 @@ beforeAll(async () => {
   const audit = createAudit(app);
   workspaces = createWorkspaces(app, audit);
   candidates = createCandidates(workspaces, () => NOW);
+  // The ranking reads only the job's id, client and approved version: no jobs module here.
+  const jobs = { getJob: async () => ({ id: JOB, clientId: null }), getApprovedRubric: async () => ({ id: RUBRIC }) };
+  assessment = createAssessment(
+    workspaces,
+    audit,
+    jobs as unknown as Parameters<typeof createAssessment>[2],
+    () => NOW,
+  );
   evidence = createEvidence(
     workspaces,
     audit,
@@ -796,6 +813,8 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     );
     await pump();
     const before = (await results(lukas)).at(-1);
+    const rankBefore = await rankOf(lukas);
+    expect(rankBefore).toBeDefined();
     expect(before?.backed_score).toBe(0);
     const cvItem = (before?.competencies.find((c) => c.competencyId === COST)?.claimItemIds ?? [])[0];
     expect(cvItem).toBeDefined();
@@ -833,6 +852,8 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     const after = (await results(lukas)).at(-1);
     expect(after?.backed_score).toBeGreaterThanOrEqual(before?.backed_score ?? 0);
     expect(after?.upper_bound).toBeGreaterThanOrEqual(before?.upper_bound ?? 0);
+    // No other candidate was re-assessed in between, so his rank is not lower than before.
+    expect(await rankOf(lukas)).toBeLessThanOrEqual(rankBefore ?? 0);
     const cost = after?.competencies.find((c) => c.competencyId === COST);
     expect(cost?.claimedLevel).toBeGreaterThanOrEqual(3);
     // "I cannot share this" changed nothing on Arabic: the same claimed level, still 0 backed.
@@ -877,6 +898,8 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     });
     await pump();
     const [before] = (await results(daniel)).slice(-1);
+    const rankBefore = await rankOf(daniel);
+    expect(rankBefore).toBeDefined();
     const request = await sent(daniel);
     expect(
       await portal.saveAnswers(
@@ -895,6 +918,7 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     const [after] = (await results(daniel)).slice(-1);
     expect(after?.backed_score).toBe(before?.backed_score);
     expect(after?.upper_bound).toBe(before?.upper_bound);
+    expect(await rankOf(daniel)).toBe(rankBefore);
     expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
       before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
     );
