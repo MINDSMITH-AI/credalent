@@ -438,7 +438,8 @@ export async function mapEvidence(
   // A source in an open contradiction vouches for nothing until a person resolves it (only the answer, when one side is
   // the candidate's answer to a request, AIV-P1-275), nor does one a person's resolution set aside (AIV-P2-063).
   const answers = new Set(mapSources.filter((s) => s.kind === 'portal_submission').map((s) => s.id));
-  // Answers in a contradiction nobody resolved: shown as they are stored (AIV-P1-275), so stored as claims.
+  // Answers in a contradiction nobody resolved: shown as they are stored (AIV-P1-275), so stored as claims, on every
+  // competency they link to.
   const disputed = new Set<string>();
   const open = pairs.flatMap((p) => {
     if (p.outcome !== 'contradiction') return [];

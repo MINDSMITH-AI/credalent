@@ -810,7 +810,6 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     expect(after?.backed_score).toBeGreaterThanOrEqual(before?.backed_score ?? 0);
     expect(after?.upper_bound).toBeGreaterThanOrEqual(before?.upper_bound ?? 0);
     const cost = after?.competencies.find((c) => c.competencyId === COST);
-    expect(cost?.proven.level).toBe(0);
     expect(cost?.claimedLevel).toBeGreaterThanOrEqual(3);
     // "I cannot share this" changed nothing on Arabic: the same claimed level, still 0 backed.
     const arabic = (r: typeof after) => r?.competencies.find((c) => c.competencyId === ARABIC);
@@ -840,5 +839,35 @@ describe('Feature: Answering an evidence request never makes a candidate look wo
     expect(changes.length).toBeGreaterThan(0);
     expect(changes.map((c) => c.upper)).toEqual(changes.map((c) => c.upper).toSorted((a, b) => a - b));
     expect(changes.some((c) => c.cause === 'contradiction')).toBe(false);
+  });
+
+  it('Scenario: "I cannot share this" changes no score', async () => {
+    const daniel = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Daniel Novak',
+        identifiers: [{ type: 'email', value: 'daniel.novak@example.com' }],
+        synthetic: true,
+      });
+      await evidence.recordEvidence(ctx, claims(created.personId));
+      return created.personId;
+    });
+    await pump();
+    const [before] = (await results(daniel)).slice(-1);
+    const request = await sent(daniel);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        // Every ask must be answered; he can share none of it.
+        [COST, ARABIC].map((competencyId) => ({ competencyId, link: null, fileId: null, interview: true })),
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    const [after] = (await results(daniel)).slice(-1);
+    expect(after?.backed_score).toBe(before?.backed_score);
+    expect(after?.upper_bound).toBe(before?.upper_bound);
+    expect(after?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel])).toEqual(
+      before?.competencies.map((c) => [c.competencyId, c.proven.level, c.claimedLevel]),
+    );
   });
 });

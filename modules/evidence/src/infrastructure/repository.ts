@@ -117,7 +117,8 @@ export function evidenceStore(tx: Tx): EvidenceStore {
         );
       const ids = rows.map((r) => r.item.id);
       // An open contradiction shows its items as "Contradictory"; a resolved one, its limit (AIV-P1-029). One with the
-      // candidate's answer to an evidence request withholds nothing (AIV-P1-275).
+      // candidate's answer to an evidence request withholds nothing (AIV-P1-275). The outer columns are written bare by
+      // hand: Drizzle renders a one-table select's columns unqualified, which this subquery would read as its own.
       const comparisons = await tx
         .select({
           ...getTableColumns(comparison),

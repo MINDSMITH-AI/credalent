@@ -176,7 +176,7 @@ export const pairKey = (a: { sourceId: string; excerpt: string }, b: { sourceId:
  * A comparison as an item's provenance reads it: `withSubmission` when one of its two items comes from the candidate's
  * answer to an evidence request (a `portal_submission` source, AIV-P1-275).
  */
-export type ShownComparison = Comparison & { withSubmission?: boolean };
+type ShownComparison = Comparison & { withSubmission?: boolean };
 
 /** The item's contradictions still open: a person has not resolved them (AIV-P1-275, "Contradiction: check"). */
 export const openContradictions = (itemId: string, comparisons: readonly ShownComparison[]) =>

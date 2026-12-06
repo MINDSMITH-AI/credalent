@@ -187,6 +187,8 @@ export const getCandidateEvidenceOutput = z.object({
       text: z.string(),
       // What the cited evidence does not show (AGENTS.md 1.6), in Credalent's words; a claim stored at Claim only states none.
       limits: z.array(z.string()),
+      // A cited item is in a contradiction nobody resolved (AIV-P1-275), as the profile's "Contradiction: check".
+      contradiction: z.literal(true).optional(),
       evidence: z.array(
         z.object({
           provenance: z.string(),
@@ -306,6 +308,7 @@ export function getCandidateEvidenceResult(
         needed: need.needed,
         text,
         limits: card.limits,
+        ...(card.contradiction && { contradiction: true as const }),
         evidence: [...cited, ...contradicted].map(({ item, provenance, strength: stored, counts }) => {
           const citation = citationOf(t, origin, jobId, item);
           // The candidate's word only (a claim, or one to check in interview) reads "Claim only", whatever it is stored at.
