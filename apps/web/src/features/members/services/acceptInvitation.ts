@@ -1,12 +1,21 @@
 'use server';
 
 import { log } from '@credalent/observability';
-import { WorkspaceError, WorkspacePausedError, type WorkspaceErrorCode } from '@credalent/workspaces';
+import {
+  invitesOwnerOf,
+  WorkspaceError,
+  WorkspacePausedError,
+  type Invitation,
+  type WorkspaceContext,
+  type WorkspaceErrorCode,
+} from '@credalent/workspaces';
 import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
 import { forbidden, redirect } from 'next/navigation';
 import { DESK, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getIdentity, getSessionUserId } from '@/server/auth';
+import { queueApprovalRequest } from '@/features/rubric/server.ts';
+import { getJobs } from '@/server/jobs';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
 import { invitationToken, inviteQuery, type AcceptError, type AcceptState } from '../domain/accept.ts';
@@ -18,9 +27,28 @@ const ERRORS: Partial<Record<WorkspaceErrorCode, AcceptError>> = {
 };
 
 /**
+ * A one-job hiring-owner invitation (AIV-P1-280) makes its invitee that job's hiring owner as they accept, when the job
+ * has none (AIV-P1-297): inviting was the recruiter's assignment. Any other invitation changes no job.
+ */
+async function becomeInvitedOwner(ctx: WorkspaceContext, invitation: Invitation): Promise<void> {
+  const [jobId] = invitation.jobIds;
+  if (!jobId || !invitesOwnerOf(invitation, jobId)) return;
+  const assigned = await getJobs().assignInvitedOwner(ctx, jobId, {
+    invitationId: invitation.id,
+    invitedBy: invitation.invitedBy,
+  });
+  // A scoring guide waiting for approval goes to the new owner, as on an admin's assignment (AIV-P1-097).
+  const waiting = assigned
+    ? ((await getJobs().listRubricVersions(ctx, jobId)) ?? []).find((v) => v.status === 'awaiting_approval')
+    : undefined;
+  if (waiting) await queueApprovalRequest(ctx, waiting);
+}
+
+/**
  * "Join" on an invitation link (AIV-P1-003): session only, since the user is not a member yet. The signed-in user's
  * verified email (from identity, never the form) must be the invited one; the module then adds them with the invited
- * role and job grants, makes the workspace their active one and audits it, in one transaction.
+ * role and job grants, makes the workspace their active one and audits it, in one transaction; a job's invited hiring
+ * owner becomes its owner there too (AIV-P1-297).
  */
 export const acceptInvitation = sessionEntry(
   "joins the workspace that invited the signed-in user's verified email",
@@ -32,7 +60,7 @@ export const acceptInvitation = sessionEntry(
     const user = await getIdentity().getUser(userId);
     if (!user) forbidden();
     try {
-      await getWorkspaces().acceptInvitation({ userId, email: user.email }, token.data);
+      await getWorkspaces().acceptInvitation({ userId, email: user.email }, token.data, becomeInvitedOwner);
     } catch (error) {
       if (error instanceof WorkspacePausedError) return { error: 'paused' };
       const known = error instanceof WorkspaceError ? ERRORS[error.code] : undefined;

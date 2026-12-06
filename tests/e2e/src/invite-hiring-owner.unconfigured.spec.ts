@@ -5,6 +5,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -13,10 +14,14 @@ import { approvedWorkspace } from './workspaces.ts';
 // link again", which makes a new one. A fresh workspace; its job added through the contract (this app has no fake model
 // to draft one). Synthetic cast only.
 
-test('Scenario: Email is off: the link is shown once, and the header offers "Copy the link again"', async ({
+test('Scenario: Email is off: the link is shown once, the header offers "Copy the link again", and accepting makes the owner', async ({
   page,
+  browser,
+  baseURL,
 }) => {
   const recruiter = `ayesha.nosend.${Date.now()}@example.com`;
+  // Her own address each run: she joins this workspace as a new member.
+  const hudaEmail = `huda.${Date.now()}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(recruiter, `RECRUIT-SUPER no send ${Date.now()}`);
   const db = createDb(databaseUrl, { max: 1 });
   let jobId = '';
@@ -44,7 +49,7 @@ test('Scenario: Email is off: the link is shown once, and the header offers "Cop
     dialog.getByText('Credalent does not send email here: you get a single-use link to send them yourself.'),
   ).toBeVisible();
   await dialog.getByLabel('Name').fill('Huda Client');
-  await dialog.getByLabel('Email').fill('huda@example.com');
+  await dialog.getByLabel('Email').fill(hudaEmail);
   await dialog.getByRole('button', { name: 'Invite', exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -61,4 +66,23 @@ test('Scenario: Email is off: the link is shown once, and the header offers "Cop
   await page.getByRole('button', { name: 'Copy the link again' }).click();
   await expect(page.getByRole('textbox', { name: 'Invitation link' })).not.toHaveValue(first);
   await expect(page.getByRole('textbox', { name: 'Invitation link' })).toHaveValue(/\/invite\?token=/);
+
+  // AIV-P1-297 Scenario: Accepting makes Huda the job's hiring owner. She opens the new link, signs in and joins.
+  const url = await page.getByRole('textbox', { name: 'Invitation link' }).inputValue();
+  const invitee = await browser.newContext({ baseURL: baseURL ?? '' });
+  const huda = await invitee.newPage();
+  await huda.goto(url);
+  await huda.getByRole('link', { name: 'Sign in or create an account' }).click();
+  // signIn opens a bare /sign-in unless the redirect has landed, and that would drop `next` (the invitation).
+  await expect(huda).toHaveURL(/\/sign-in\?next=/);
+  await signIn(huda, { email: hudaEmail, name: 'Huda Client' });
+  const join = huda.getByRole('button', { name: /^Join / });
+  await join.focus();
+  await huda.keyboard.press('Enter');
+  await expect(huda).toHaveURL(/\/app$/);
+  await invitee.close();
+  await page.reload();
+  await expect(page.getByText(/Hiring owner: Huda Client/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Invite someone new' })).toHaveCount(0);
+  await expectAccessibleInBothThemes(page);
 });

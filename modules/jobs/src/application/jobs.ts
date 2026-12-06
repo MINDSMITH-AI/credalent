@@ -426,6 +426,34 @@ export function jobsUseCases({
       });
     },
 
+    /**
+     * The invitee of a one-job hiring-owner invitation becomes that job's hiring owner as they accept it (AIV-P1-297),
+     * in the acceptance's transaction, as that new member (`job.accept_owner`: a hiring owner granted the job). A job
+     * that has an owner keeps it (false). Audited `job.hiring_owner_changed` with the inviter as actor: inviting was
+     * their assignment. Only the accept flow calls it.
+     */
+    async assignInvitedOwner(
+      ctx: WorkspaceContext,
+      jobId: string,
+      from: { invitationId: string; invitedBy: string },
+    ): Promise<boolean> {
+      const job = await visibleJob(ctx, jobId, 'job.accept_owner', true);
+      // SAFETY: an owner set meanwhile, by an admin or another invitation, is never replaced.
+      if (job.hiringOwnerUserId) return false;
+      await storeFor(ctx.tx).setHiringOwner(ctx.workspaceId, job.id, ctx.userId);
+      await audit(
+        { ...ctx, userId: from.invitedBy },
+        {
+          action: 'job.hiring_owner_changed',
+          subject: { type: 'job', id: job.id },
+          note: 'Accepted the hiring-owner invitation',
+          before: { hiringOwnerUserId: null },
+          after: { hiringOwnerUserId: ctx.userId, invitationId: from.invitationId },
+        },
+      );
+      return true;
+    },
+
     /** Moves the job to `stage` (AIV-P1-067); past "defining rubric" only with an approved rubric. Audited. */
     async changeStage(ctx: WorkspaceContext, jobId: string, stage: JobStage): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.change_stage', true);

@@ -7,7 +7,7 @@ import {
   type Invitation,
   type InvitationState,
 } from '../domain/invitation.ts';
-import { WorkspacePausedError, type Action } from '../domain/permissions.ts';
+import { JOB_SCOPED_ROLES, WorkspacePausedError, type Action } from '../domain/permissions.ts';
 import { withDefaults } from '../domain/settings.ts';
 import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
@@ -35,7 +35,7 @@ export type InvitationView = { invitation: Invitation; workspaceName: string; st
 export type InvitationPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   /** Runs `work` in the workspace's scoped transaction, with no member check: the invitee is not a member yet. */
-  inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore) => Promise<T>): Promise<T>;
+  inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore, tx: Tx) => Promise<T>): Promise<T>;
   newId(): string;
   now(): Date;
   authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
@@ -216,12 +216,18 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
      * invitation's job grants, land in the workspace, and the acceptance is audited. `email` is the signed-in user's
      * verified email, from the identity module; it must be the invited one. Throws `invitation_invalid` (no such link,
      * expired, revoked or used), `invitation_email`, `already_member`, or `WorkspacePausedError` while the workspace
-     * is not active.
+     * is not active. `alongside` runs in the same transaction as the new member (their role and job scope), before the
+     * acceptance's audit entry, which stays last: the web app makes a one-job hiring owner that job's owner there
+     * (AIV-P1-297).
      */
-    acceptInvitation(user: { userId: string; email: string }, token: string): Promise<{ workspaceId: string }> {
+    acceptInvitation(
+      user: { userId: string; email: string },
+      token: string,
+      alongside?: (ctx: WorkspaceContext<Tx>, invitation: Invitation) => Promise<void>,
+    ): Promise<{ workspaceId: string }> {
       const workspaceId = workspaceOf(token);
       if (!workspaceId) return Promise.reject(new WorkspaceError('invitation_invalid'));
-      return inWorkspace(workspaceId, async (store) => {
+      return inWorkspace(workspaceId, async (store, tx) => {
         const invitation = await store.findInvitationByHash(workspaceId, hashToken(token), true);
         if (!invitation || invitationState(invitation, now()) !== 'open')
           throw new WorkspaceError('invitation_invalid');
@@ -261,6 +267,18 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         }
         await store.closeInvitation(workspaceId, invitation.id, 'acceptedAt', now());
         await store.setActiveWorkspace(user.userId, workspaceId);
+        if (alongside) {
+          // As every request of the new member runs: their role, and their job scope from the grants just made.
+          const scoped = JOB_SCOPED_ROLES.includes(invitation.role);
+          await store.setJobScope(
+            scoped ? 'granted' : 'all',
+            scoped ? await store.listGrants(workspaceId, user.userId) : [],
+          );
+          await alongside(
+            { userId: user.userId, workspaceId, role: invitation.role, status: 'active', tx },
+            invitation,
+          );
+        }
         await store.audit(workspaceId, user.userId, {
           action: 'invitation.accepted',
           subject: { type: 'invitation', id: invitation.id },
