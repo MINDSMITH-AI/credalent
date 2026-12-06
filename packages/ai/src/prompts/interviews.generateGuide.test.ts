@@ -6,6 +6,7 @@ import { fakeProvider } from '../providers.ts';
 import {
   generateGuideRequest,
   generateGuideSchema,
+  GENERATE_GUIDE_SYSTEM,
   GENERATE_GUIDE_VERSION,
   judgesCandidate,
 } from './interviews.generateGuide.ts';
@@ -103,7 +104,10 @@ function asked(completions: object[]) {
 
 describe('interviews.generateGuide schema (AIV-P2-003)', () => {
   it('accepts a gap with a description, two cited questions and a cited live task, or no live task', () => {
-    expect(GENERATE_GUIDE_VERSION).toBe('interviews.generateGuide@1');
+    expect(GENERATE_GUIDE_VERSION).toBe('interviews.generateGuide@2');
+    // AIV-P2-130: the rules that stopped live flakes stay in the prompt.
+    expect(GENERATE_GUIDE_SYSTEM).toContain('every question, the third as well');
+    expect(GENERATE_GUIDE_SYSTEM).toContain('Never null by default');
     expect(rulesOf(guideGap())).toEqual([]);
     expect(rulesOf(guideGap({ liveTask: null }))).toEqual([]);
   });

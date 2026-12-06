@@ -11,7 +11,7 @@ import { asksProtectedTrait } from './assessment.suggestQuestions.ts';
 // once more (the ticket's rule), unlike the profile's suggested questions (AIV-P1-158), which drop the one question.
 // Its own prompt, not assessment.suggestQuestions': the guide must carry the rubric's meaning, which @7 left out.
 /** Bump with any change to the system prompt, the prompt or the schema; it is stored with every guide. */
-export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@1';
+export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@2';
 
 export const MAX_GUIDE_QUESTION_WORDS = 30;
 export const MAX_GUIDE_NOTE_WORDS = 25;
@@ -35,9 +35,15 @@ export const GENERATE_GUIDE_SYSTEM = [
   'authorisation, declines, retries or reconciliation, never "tell me about a challenge you faced". When the cited',
   'line states figures, the first question writes each of them exactly as the line does ("How were the 9% and the 4%',
   'measured, on which data, and what did you do yourself?"). Every question names the tool, system, figure or task',
-  'of its cited line in its own words and fits no other candidate. At least one question asks for the thing the',
-  'gap\'s notes say would change the evidence (for "the evaluation set and how its answers were graded": "How was',
-  'the evaluation set built, and how were its answers graded?"), or, with no such note, what its limit says is',
+  'of its cited line in its own words and fits no other candidate: this holds for every question, the third as well,',
+  'which is never written from what the competency means alone ("What retrieval metrics did you build?", "How did you',
+  'monitor cost or latency?") but from the line\'s own figure, tool, system or task. A question never asks about a',
+  'thing the line does not state: when the line holds only one or two things to ask about, write two questions, never a',
+  "third from the competency's meaning. At least one question asks for the thing the",
+  'gap\'s notes say would change the evidence and still names the work of its cited line (for the notes "the evaluation',
+  'set and how its answers were graded" on a line about raising answer accuracy from 71% to 88%: "How was the',
+  'evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"), or, with no such',
+  'note, what its limit says is',
   'missing. A question never speaks of "your evidence", "your claim", a level or a score: it asks about the work',
   'itself. The name of an employer,',
   'client, school or other organisation is never in a question or a note: say "that client", "that role" or "that',
@@ -46,8 +52,11 @@ export const GENERATE_GUIDE_SYSTEM = [
   `description, at most ${MAX_DESCRIPTION_WORDS} words to the candidate, in the second person ("In this part you will walk us`,
   'through ..."), saying what this part of the interview covers in the job\'s domain. It never states a score, a',
   'strength, a level, a source label, the words "gap", "claim", "proven" or "verified", or any judgement.',
-  'liveTask, one short task the candidate can work through in the interview; give one for every gap whose work can be',
-  'practised in 5 to 20 minutes, and null only when it cannot:',
+  'liveTask, one short task the candidate can work through in the interview. Give one for every gap whose work can be',
+  'practised in 5 to 20 minutes: a rate, a latency or a design the line states can be worked on with made-up numbers',
+  '(a line "lifted authorisation rate from 82% to 91%" gets a task on finding why authorisation fell and what to change).',
+  'It is null only when the work cannot be practised in that time, as for a "Cannot share" gap, whose first question is',
+  'a probe and which gets no task, or work that rests on a past event nobody can rehearse. Never null by default:',
   `scenario, at most ${MAX_TASK_WORDS} words, about this job's domain and the cited evidence, with made-up data only and never`,
   `real or unpaid production work for anyone; minutes, a whole number from ${TASK_MINUTES.min} to ${TASK_MINUTES.max}; aiPolicy,`,
   '"allowed_with_disclosure" when using an AI assistant would not hide what the task tests, else "not_allowed";',
