@@ -152,7 +152,8 @@ const isClaim = (l: EvidenceLink) => !counts(l) && l.provenance !== 'contradicto
  */
 // shortcut: placed one line at a time, so overlapping lines can leave "up to" below the best placement (line A cited
 // for X3 and Z1, line B for X3 and Y3: if B is placed first it takes X, A takes Z1, and Y3 counts nowhere). A matching
-// over lines and competencies would fix it but drop the owner's per-line order; revisit if pilot CVs show it.
+// over lines and competencies would fix it, overriding the per-line order only there; kept greedy (rare, deterministic,
+// recorded), upgrade if pilot CVs show overlapping lines.
 function lineClaims(rubric: RubricInput, links: readonly EvidenceLink[]): Map<string, EvidenceLink> {
   const order = new Map(rubric.competencies.map((c, i) => [c.id, i] as const));
   const rubricOf = (l: EvidenceLink) => {

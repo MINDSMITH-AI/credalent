@@ -839,8 +839,8 @@ describe('AIV-P1-285: the one-off re-score after one CV line counts once', () =>
     const candidateId = before.rows[0]?.candidateId as string;
     const [latest] = (await results(sae)).toReversed();
     const [first, second] = await competencyIds(latest?.rubric_version_id as string);
-    // One CV sentence the mapping cited for two competencies, recorded with no re-assessment yet: as a result stored
-    // before the rule, which counted it twice.
+    // One CV sentence the mapping cited for two competencies, recorded with no re-assessment, so the stored result
+    // differs from a fresh one, as a result stored before the rule does.
     await as(ALEX, w1, (ctx) =>
       evidence.recordEvidence(ctx, {
         candidateId,
