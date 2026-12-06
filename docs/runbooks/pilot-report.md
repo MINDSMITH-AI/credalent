@@ -31,15 +31,15 @@ Open owner decision: whether Calibrate and decision-email send are exit criteria
 
 On 6 Dec 2026 one tester, signed in as a test recruiter, ran the whole recruiter flow on Azure dev (build `9c377511`) in one workspace: a synthetic job, 20 synthetic CVs, ranking, evidence request, interview and decision, ending closed with one hire recorded. One person played every role, so this shows the flow can be driven to the end; it does not show a recruiter and a hiring owner doing it. It found five blockers. Their tickets: to be filled (none filed when this was written).
 
-| #   | Blocker found                                                                                               | Ticket       | Status        |
-| --- | ----------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
-| 1   | A candidate who answered an evidence request dropped from rank 1 to rank 20 (a contradiction hid the claim) | to be filled | not yet filed |
-| 2   | The profile had no section for the evidence a candidate sent back                                           | to be filled | not yet filed |
-| 3   | Every CV-only candidate scored 0 with no next step shown                                                    | to be filled | not yet filed |
-| 4   | Calibrate was a dead end                                                                                    | to be filled | not yet filed |
-| 5   | The hiring owner could not act as an interviewer, and a hiring owner could not be invited from Add a job    | to be filled | not yet filed |
+| #   | Blocker found                                                                                               | Ticket                                                      | Status                               |
+| --- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| 1   | A candidate who answered an evidence request dropped from rank 1 to rank 20 (a contradiction hid the claim) | #1006 (PRs #1045, #1064)                                    | fixed on main; not yet re-run on dev |
+| 2   | The profile had no section for the evidence a candidate sent back                                           | #1007 (PR #1052)                                            | fixed on main; not yet re-run on dev |
+| 3   | Every CV-only candidate scored 0 with no next step shown                                                    | #1008, #1009 (PRs #1028, #1038)                             | fixed on main; not yet re-run on dev |
+| 4   | Calibrate was a dead end                                                                                    | #1010 (PR #1033); the Calibrate page itself is #513         | fixed on main; not yet re-run on dev |
+| 5   | The hiring owner could not act as an interviewer, and a hiring owner could not be invited from Add a job    | #1011, #1014, #1015, #1046 (PRs #1040, #1041, #1042, #1049) | fixed on main; not yet re-run on dev |
 
-Since the run, merged work touches the first two: a candidate's answers now show on the profile (#1052), and the decision pack shows current scores and interview results with rank tests for evidence answers (#1064). Whether blocker 1 is fixed has not been re-run on dev: **not yet available**.
+All five are ticketed under epic #1005 and fixed by merged PRs. Dev has run `d0fb808d`, which includes the fixes, since 6 Dec; a fresh recruiter run on dev has **not yet** been made, so whether each fix holds there is **not yet available**.
 
 ## 2. Journeys J0 to J4 against Azure dev
 
@@ -72,7 +72,7 @@ The 6 Dec solo run recorded one hire. It is not used here: it was one person, wi
 
 **Criterion.** Export the audit trail for the pilot role: every rubric approval, score change, decision and hire names a person, a time and a reason, and no candidate was rejected without a person's decision (AGENTS.md 1.5, 3.6).
 
-**Status.** Not met: the export check has not been run on the pilot role.
+**Status.** Not met: the check has not been run on the pilot role's dev data. In CI, `tests/integration/src/audit-trail-pilot.test.ts` drives a role through the real contracts and asserts that each rubric approval, score change, decision and hire names a person, a time and a reason, and that the only move to "not advanced" traces to a person's decision. Gaps it found, ticketed separately: no workspace audit export exists (the check reads `audit.entry` directly); a rubric approval's reason is enforced only by the web action, not by the module or the database; and score changes made by a system actor are unchecked.
 
 **How to check.** On the pilot role's workspace, read `audit.entry` for the role's subjects and count rows of the actions above whose `actor_id` is empty or whose `note` (the reason) is empty. Expect zero. Record counts only.
 
@@ -89,7 +89,7 @@ The 6 Dec solo run recorded one hire. It is not used here: it was one person, wi
 
 **Criterion.** The board shows no open issue labelled `bug` and `priority: MUST`.
 
-**Status.** On 6 Dec 2026 no such issue was left on the board (#1065). The five blockers above are not yet issues; once filed, any labelled MUST reopens this criterion. Re-read the board at the gate.
+**Status.** On 6 Dec 2026 no such issue was left on the board (#1065 closed after its live eval passed on `main`). The five blockers above are fixed and closed. Re-read the board at the gate; any issue labelled bug and MUST reopens this criterion.
 
 **Basis.** Observed on 6 Dec 2026; re-check on the gate date: not yet available.
 
