@@ -23,7 +23,8 @@ export type Session = { userId: string };
 /**
  * One of the signed-in user's active memberships, for the workspace switcher (AIV-P1-055), with whether ChatGPT and
  * Claude are on there (AIV-P1-227), so the MCP `list_workspaces` tool can say so, and its status, so the MCP guard can
- * say why a workspace waiting for approval answers nothing (AIV-P1-245).
+ * say why a workspace waiting for approval answers nothing (AIV-P1-245), and whether it is synthetic, so an empty
+ * workspace's My desk can point to the demo (AIV-P1-295).
  */
 export type MyWorkspace = {
   id: string;
@@ -32,6 +33,7 @@ export type MyWorkspace = {
   status: WorkspaceStatus;
   role: Role;
   connectorEnabled: boolean;
+  synthetic: boolean;
 };
 
 /** Where a workspace switch came from: the app's switcher, or ChatGPT or Claude (`switch_workspace`, AIV-P1-245). */
@@ -119,8 +121,8 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
             const workspace = await store.findWorkspace(workspaceId);
             if (!workspace) return null;
             const { connectorEnabled } = withDefaults(await store.readSettings(workspaceId));
-            const { id, name, type, status } = workspace;
-            return { id, name, type, status, role, connectorEnabled };
+            const { id, name, type, status, synthetic } = workspace;
+            return { id, name, type, status, role, connectorEnabled, synthetic };
           }),
         ),
       );

@@ -454,6 +454,7 @@ describe('Scenario: The switcher lists my workspaces', () => {
         status: 'active',
         role: 'admin',
         connectorEnabled: false,
+        synthetic: true,
       },
       {
         id: gulf,
@@ -462,6 +463,7 @@ describe('Scenario: The switcher lists my workspaces', () => {
         status: 'active',
         role: 'recruiter',
         connectorEnabled: false,
+        synthetic: true,
       },
     ]);
   });
@@ -474,6 +476,26 @@ describe('Scenario: The switcher lists my workspaces', () => {
     expect((await workspaces.listMyWorkspaces(nadia.userId)).map((w) => w.id)).toEqual([own]);
     await expect(workspaces.switchWorkspace(nadia, gulf)).rejects.toBeInstanceOf(ForbiddenError);
     expect(await workspaces.activeWorkspace(nadia.userId)).toBe(own);
+  });
+
+  // AIV-P1-295: an empty desk points to the demo, so the list says which workspace is synthetic, from the real column.
+  it('a sign-up workspace is not synthetic, the demo is, and a synthetic workspace she is not in is never listed', async () => {
+    const pilot = user(5555);
+    const own = (
+      await workspaces.createWorkspace({
+        name: 'Pilot Hiring Co P1-295',
+        company: 'Pilot Hiring Co P1-295',
+        hiringFocus: 'AI and LLM engineering',
+        creatorUserId: pilot,
+      })
+    ).id;
+    const demo = (await newWorkspace('Meridian Talent P1-295')).id;
+    await addMember(demo, pilot, 'recruiter');
+    await newWorkspace('Gulf Talent Partners P1-295'); // synthetic, and she is not in it: never listed
+    expect((await workspaces.listMyWorkspaces(pilot)).map(({ id, synthetic }) => ({ id, synthetic }))).toEqual([
+      { id: own, synthetic: false },
+      { id: demo, synthetic: true },
+    ]);
   });
 
   // The policy alone holds: with the user filter removed from listOwnMemberships the test still passed.

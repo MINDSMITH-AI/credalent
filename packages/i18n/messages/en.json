@@ -2513,6 +2513,7 @@
       "nextLabel": "{action}: {job}",
       "jobs": "Your jobs",
       "noJobs": "No open jobs yet.",
+      "demoWorkspace": "See a filled job in the demo workspace {name}",
       "legend": "Suggestions",
       "best": "best",
       "bestLabel": "{value}% best",
