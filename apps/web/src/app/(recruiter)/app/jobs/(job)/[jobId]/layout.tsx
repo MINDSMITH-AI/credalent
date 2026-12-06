@@ -19,6 +19,8 @@ export default async function JobLayout({ children, params }: LayoutProps<'/app/
           view={jobHeaderView(loaded.header, loaded.hiringOwner, loaded.ownerChange, loaded.client, loaded.facts)}
           canImport={loaded.canImport}
           hired={loaded.hired}
+          invitedOwner={loaded.invitedOwner}
+          outbound={loaded.outbound}
         />
       </div>
       {children}

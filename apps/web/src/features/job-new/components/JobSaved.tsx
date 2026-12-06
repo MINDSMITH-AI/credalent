@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 
@@ -14,6 +15,11 @@ type Props = {
   jobId: string | undefined;
   /** Sending is on here (OUTBOUND); off in the pilot, where nothing is sent (AIV-P1-165). */
   canSend: boolean;
+  /**
+   * "Invite a hiring owner" for this job (AIV-P1-280), when it was saved without one; the recruiter may still approve
+   * the scoring guide herself (AIV-P1-083).
+   */
+  invite?: ReactNode;
 };
 
 /**
@@ -21,9 +27,10 @@ type Props = {
  * action is "Review and approve the rubric" (AIV-P1-165); "Send rubric for approval" emails the hiring owner (AIV-P1-014)
  * and is shown only where sending is on. Deviations from the RoleNew artboard: "See talent pool matches" is left out
  * until the talent pool exists (AIV-P2-022); "Review and approve the rubric" replaces "Send rubric for approval" as the
- * primary, since the recruiter approves alone in the pilot (AIV-P1-165).
+ * primary, since the recruiter approves alone in the pilot (AIV-P1-165); "Invite a hiring owner" for a job saved with
+ * none is not on the artboard (AIV-P1-280): the job must exist before it can be granted.
  */
-export function JobSaved({ status, pending, onSend, jobId, canSend }: Props) {
+export function JobSaved({ status, pending, onSend, jobId, canSend, invite }: Props) {
   const t = useTranslations('jobNew');
   if (status === 'sent' || status === 'sentNoOwner')
     return (
@@ -65,6 +72,7 @@ export function JobSaved({ status, pending, onSend, jobId, canSend }: Props) {
           {t('backToJobs')}
         </Link>
       </div>
+      {invite}
     </section>
   );
 }
