@@ -333,7 +333,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
   // FINDING (AIV-P2-034): rubric.approved is not in NOTE_REQUIRED (modules/audit/src/domain/entry.ts), and neither the jobs
   // module nor entry_note_check enforces a reason, so an approval through the contract is stored with no reason. Only the
   // web server action (decideRubric.ts) insists on one.
-  // shortcut: the gap is open, `it.fails` passes while it is; when <follow-up ticket> adds rubric.approved to
+  // shortcut: the gap is open, `it.fails` passes while it is; when #1070 (AIV-P2-132) adds rubric.approved to
   // NOTE_REQUIRED (and the migration) this starts failing: then make it a plain `it`.
   // It expects the audit module's own refusal, so an unrelated failure (save, submit) keeps it red.
   it.fails('a rubric approval without a reason is refused with note_required', async () => {
