@@ -14,7 +14,8 @@ import { JoinFields } from './JoinFields.tsx';
 // AIV-P1-269: the client's shortlist page in Simple mode, from board S.7 (docs/01-design/artboards/SimpleClient.dc.html),
 // drawn only from the view stored with the link. Deviations, each with its reason:
 // - the header is the workspace's accent band (ADR-016, 4.5:1 text on every accent) with its logo, served through the
-//   link (AIV-P1-291), or its initials tile when none was stored with the link; the recruiter's preview shows the saved logo. "Answer
+//   link (AIV-P1-291), or its initials tile when none was stored with the link; the recruiter's preview shows the
+//   saved logo. "Answer
 //   by" is left out for links shared before AIV-P1-268;
 // - the cards' Interview / Not now / Question is a radio group per person (one Tab stop, arrow keys), not three toggle
 //   buttons; Question opens a required field for the question, the board draws no field;
