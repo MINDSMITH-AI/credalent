@@ -2,7 +2,7 @@
 // (AGENTS.md 3.7). Errors carry the status only, never a path, which names the candidate's repository (AGENTS.md 1.2).
 import { createSign } from 'node:crypto';
 import { z } from 'zod';
-import { GitHubRateLimited, type GitHubPort } from '../application/repositoryRead.ts';
+import { GitHubAppUnavailable, GitHubRateLimited, type GitHubPort } from '../application/repositoryRead.ts';
 import type { Commit, OwnedRepository } from '../domain/repository.ts';
 
 /** The app id, its PEM private key and the installation id (Key Vault in Azure; names in .env.example). */
@@ -47,10 +47,16 @@ const resetSchema = z.coerce.number().int().positive();
 const repo = (owner: string, name: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
 /**
- * The response, or null on 404 (or 409, an empty repository). Throws GitHubRateLimited when the limit is spent, an
- * Error on anything else.
+ * The response, or null on 404 (or 409, an empty repository). Throws GitHubRateLimited when the limit is spent,
+ * GitHubAppUnavailable when the installation-token call answers 401 or 404, an Error on anything else.
  */
-async function call(url: string, bearer: string, now: () => Date, method = 'GET'): Promise<Response | null> {
+async function call(
+  url: string,
+  bearer: string,
+  now: () => Date,
+  method = 'GET',
+  tokenCall = false,
+): Promise<Response | null> {
   const response = await fetch(url, {
     method,
     headers: {
@@ -60,6 +66,9 @@ async function call(url: string, bearer: string, now: () => Date, method = 'GET'
     },
   });
   if (response.ok) return response;
+  // The reader app itself is gone or refused (deleted app, removed installation, revoked key), not a missing repository.
+  if (tokenCall && (response.status === 401 || response.status === 404))
+    throw new GitHubAppUnavailable(response.status);
   if (response.status === 404 || response.status === 409) return null;
   if ([403, 429].includes(response.status) && response.headers.get('x-ratelimit-remaining') === '0')
     throw new GitHubRateLimited(new Date(resetSchema.parse(response.headers.get('x-ratelimit-reset')) * 1000));
@@ -83,7 +92,7 @@ export function createGitHub(config: GitHubConfig): GitHubPort {
     const iat = Math.floor(now().getTime() / 1000) - 60;
     const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iat, exp: iat + 600, iss: config.appId })}`;
     const jwt = `${unsigned}.${createSign('RSA-SHA256').update(unsigned).sign(config.privateKey, 'base64url')}`;
-    const body = await call(`${api}/app/installations/${config.installationId}/access_tokens`, jwt, now, 'POST');
+    const body = await call(`${api}/app/installations/${config.installationId}/access_tokens`, jwt, now, 'POST', true);
     const parsed = tokenSchema.parse(await body?.json());
     cached = { token: parsed.token, expiresAt: Date.parse(parsed.expires_at) };
     return parsed.token;

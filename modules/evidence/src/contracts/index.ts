@@ -562,6 +562,16 @@ export interface EvidenceContract {
    */
   listListedProfiles(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<ListedProfile[]>;
   /**
+   * The candidate's repositories still pending because Credalent's GitHub reader app is unavailable (AIV-P1-259), by id
+   * and URL: a read status, never a score input, and not about the candidate's work. The URL is candidate personal data,
+   * for the profile page only. Every role with a grant on the job.
+   */
+  listUnavailableRepositoryReads(
+    ctx: WorkspaceContext,
+    candidateId: string,
+    jobId: string,
+  ): Promise<{ sourceId: string; url: string }[]>;
+  /**
    * My desk's "answered your evidence request" items (AIV-P1-042): the member's own requests the candidate answered,
    * once the worker has turned the answers into evidence and read every file and link (none still pending), newest
    * first. A request leaves the list when a person closes it. Admins and recruiters.

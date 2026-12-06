@@ -224,11 +224,11 @@ test.beforeAll(async () => {
             await ctx.tx.execute(
               sql`update evidence.item set date_excerpt = ${dates}, date_excerpt_span = 'page 1' where id = ${itemIds[at] ?? ''}`,
             );
-          // Her CV lists a GitHub profile whose read has not run (the state a failed read stays in).
+          // Her CV lists a GitHub profile whose read has not run because Credalent's GitHub reader app is unavailable (AIV-P1-259).
           await ctx.tx.execute(sql`insert into evidence.profile_expansion (workspace_id, id, candidate_id, login,
-              synthetic, status, queued)
+              synthetic, status, queued, reader_app_unavailable)
             values (${made.workspaceId}, ${crypto.randomUUID()}, ${personId}, 'kristine-dela-cruz-credalent-example',
-              true, 'pending', 0)`);
+              true, 'pending', 0, true)`);
         }
         await assessment.assessCandidate(ctx, {
           candidateId: personId,
@@ -574,6 +574,11 @@ for (const theme of themes) {
     await expect(profile.getByText('Claim only', { exact: true })).toBeVisible();
     await expect(profile.getByText('Listed on the CV: github.com/kristine-dela-cruz-credalent-example')).toBeVisible();
     await expect(profile.getByRole('button')).toHaveCount(0);
+    await expect(
+      profile.getByText(
+        "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
+      ),
+    ).toBeVisible();
     await expectAccessible(page);
     // 200% zoom on the profile: the status overlaps neither the facts above it nor the score under it.
     await page.setViewportSize({ width: 640, height: 400 });

@@ -4,7 +4,8 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { log } from '@credalent/observability';
 import { WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
-import { forbidden, unstable_rethrow } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
+import { NO_ACCESS, saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { getOAuth } from '@/server/oauth';
@@ -96,6 +97,14 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
   await getWorkspaces().removeMember(ctx, userId);
 }
 
+/**
+ * A form action's rejection never reaches the browser's 403 boundary (AIV-P1-298), but its redirect is always followed:
+ * the 403 `inActiveWorkspace` raised inside the action's own try becomes a redirect to the 403 page (AIV-P1-301).
+ */
+const refusedToNoAccess = (error: unknown) => {
+  if (saveFailure(error) === 'saveForbidden') redirect(NO_ACCESS);
+};
+
 const logFailure = (area: string, error: unknown) =>
   // The name only: an error's detail can repeat the email typed (AGENTS.md 1.2).
   log.error({ area, 'error.type': error instanceof Error ? error.name : 'unknown' }, 'members change failed');
@@ -124,13 +133,14 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
       return { expiresAt: invitation.expiresAt.toISOString(), path: emailed ? null : `/invite${inviteQuery(token)}` };
     });
   } catch (error) {
+    refusedToNoAccess(error);
     unstable_rethrow(error);
     if (error instanceof WorkspaceError && error.code === 'jobs_required')
       return { error: 'jobsRequired', invited: null, values };
     logFailure('members-invite', error);
     return { error: 'failed', invited: null, values };
   }
-  if (!result) forbidden();
+  if (!result) redirect(NO_ACCESS);
   revalidatePath(MEMBERS);
   return { ...initialInviteState, invited: { email: input.email, ...result.value } };
 }
@@ -227,13 +237,14 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     if (result?.value && input.intent === 'role')
       await workspaces.changeRole({ ...result.value, targetUserId: input.userId, role: input.role });
   } catch (error) {
+    refusedToNoAccess(error);
     unstable_rethrow(error);
     if (error instanceof WorkspaceError && error.code === 'last_admin')
       return { error: 'lastAdmin', done: previous.done, link: null };
     logFailure('members-manage', error);
     return failed;
   }
-  if (!result) forbidden();
+  if (!result) redirect(NO_ACCESS);
   revalidatePath(MEMBERS);
   return { error: null, done: previous.done + 1, link };
 }

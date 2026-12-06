@@ -138,6 +138,35 @@ test('Scenario: The person declines', async ({ recruiter: page, baseURL }) => {
   expect(callback.searchParams.has('code')).toBe(false);
 });
 
+// AIV-P1-301: a refused consent post shows the 403 page, whichever button was chosen, and goes to no callback.
+// SAFETY: mutation check: skipped the checkAuthorize re-check in decideConsent -> this test failed (the browser was sent to the callback)
+for (const button of ['Allow', 'Cancel'])
+  test(`Scenario: "${button}" on a consent request that fails the re-check shows the No access page`, async ({
+    recruiter: page,
+    baseURL,
+  }) => {
+    await page.goto(authorizeUrl(baseURL ?? ''));
+    await expect(page.getByRole('heading', { level: 1, name: CONSENT_HEADING })).toBeVisible();
+    // The posted request no longer passes the re-check: its redirect target is not the client's.
+    await page
+      .locator('input[name="redirect_uri"]')
+      .evaluate((input) => ((input as HTMLInputElement).value = 'https://evil.credalent.example/cb'));
+    let leaked = false;
+    await page.route('https://*.credalent.example/**', (route) => {
+      leaked = true;
+      return route.abort();
+    });
+    const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/oauth/consent'));
+    await page.getByRole('button', { name: button }).click();
+    expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
+    await expect(page).toHaveURL(/\/no-access$/);
+    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+    expect((await page.reload())?.status()).toBe(403);
+    expect(leaked).toBe(false);
+    expect(page.url()).not.toMatch(/client|code|state|redirect/i);
+    await expectAccessibleInBothThemes(page);
+  });
+
 /** The display name of the user a code was issued to, through the token and the MCP tool `whoami`. */
 async function grantedTo(request: APIRequestContext, code: string): Promise<string> {
   const { access_token: accessToken } = await (await token(request, code)).json();

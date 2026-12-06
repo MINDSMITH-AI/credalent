@@ -308,7 +308,9 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
       const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
       for (const spy of spies) spy.mockRestore();
 
-      expect(await listed(ALEX, demo, maria)).toEqual([{ id: expansionId, login, status: 'not_expandable' }]);
+      expect(await listed(ALEX, demo, maria)).toEqual([
+        { id: expansionId, login, status: 'not_expandable', readerAppUnavailable: false },
+      ]);
       // SAFETY: mutation check: queued a repository read in expandProfile's not_expandable branch, so the claim became a source -> both rows failed (sources and outbox grew)
       // The claim is never a source and sends nothing to assessment: score, rank, evidence and outbox are as before.
       expect(await standing(maria)).toEqual(before);
@@ -336,7 +338,9 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     const maria = await scoredApplicant(4);
     const login = 'maria-pending-credalent-example';
     const expansionId = await listProfile(maria, login);
-    expect(await listed(ALEX, demo, maria)).toEqual([{ id: expansionId, login, status: 'pending' }]);
+    expect(await listed(ALEX, demo, maria)).toEqual([
+      { id: expansionId, login, status: 'pending', readerAppUnavailable: false },
+    ]);
   });
 
   describe('who may read the claim', () => {

@@ -80,6 +80,8 @@ const pulls = new Map<string, FixturePull[]>();
 const forks = new Set<string>();
 const scheduled: { queue: string; envelope: Envelope; at: Date }[] = [];
 let rateLimitNext = false;
+/** The HTTP status the next installation-token call answers instead of a token, once (AIV-P1-259). */
+let tokenStatusNext: number | null = null;
 let rateLimitFileNext = false;
 /** A file path whose contents request is rate-limited, once (AIV-P1-186). */
 let rateLimitPath: string | null = null;
@@ -123,9 +125,18 @@ const rateLimited = () =>
   });
 
 const github = setupServer(
-  http.post(`${API}/app/installations/:id/access_tokens`, () =>
-    HttpResponse.json({ token: 'ghs_synthetic_test_token', expires_at: '2026-11-12T10:00:00Z' }, { status: 201 }),
-  ),
+  http.post(`${API}/app/installations/:id/access_tokens`, () => {
+    if (tokenStatusNext) {
+      const status = tokenStatusNext;
+      tokenStatusNext = null;
+      return HttpResponse.json({ message: 'Not Found' }, { status });
+    }
+    // Already expired, so every call asks for a token and the one-shot status above is met.
+    return HttpResponse.json(
+      { token: 'ghs_synthetic_test_token', expires_at: '2020-01-01T00:00:00Z' },
+      { status: 201 },
+    );
+  }),
   http.get(`${API}/*`, () => (rateLimitNext ? ((rateLimitNext = false), rateLimited()) : undefined)),
   http.get(`${API}/repos/:owner/:repo`, ({ params }) => {
     const key = `${String(params['owner'])}/${String(params['repo'])}`;
@@ -542,6 +553,46 @@ describe('Scenario: Rate limit reached', () => {
     const items = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, daniel.id, JOB));
     expect(items).toHaveLength(1);
   });
+});
+
+describe('AIV-P1-259: Scenario: A GitHub reader app that cannot get a token is a status, not a silent retry', () => {
+  it.each([404, 401])(
+    'token HTTP %i leaves the read pending with its reason, reschedules it with back-off, and the next delivery reads it',
+    async (status) => {
+      const lina = await person(status === 404 ? 'Lina Haddad' : 'Lina Haddad Two');
+      repos.set('lina-credalent-example/ledger-sync', { commits: commits(5, { login: 'lina-credalent-example' }) });
+      tokenStatusNext = status;
+      const before = scheduled.length;
+      const first = await read(lina, 'lina-credalent-example', 'lina-credalent-example', 'ledger-sync');
+      // SAFETY: mutation check: removed the GitHubAppUnavailable branch from the repository-read handler -> this test failed
+      expect(first.settled).toEqual(['complete']);
+      expect(first.view).toMatchObject({ status: 'pending' });
+      expect(first.items).toEqual([]);
+      const [again] = scheduled.slice(before);
+      expect(again).toMatchObject({
+        queue: EVIDENCE_QUEUE,
+        at: new Date(NOW.getTime() + 15 * 60_000),
+        envelope: { payload: { sourceId: first.sourceId } },
+      });
+      const unavailable = await as(ALEX, w1, (ctx) => evidence.listUnavailableRepositoryReads(ctx, lina.id, JOB));
+      expect(unavailable).toEqual([
+        { sourceId: first.sourceId, url: 'https://github.com/lina-credalent-example/ledger-sync' },
+      ]);
+
+      // The flag is under the table's row-level security: another workspace sees no such row, with no filter at all.
+      const other = await withWorkspace(app, w2, (tx) =>
+        tx.execute(sql`select 1 from evidence.repository_read where reader_app_unavailable`),
+      );
+      expect([...other]).toEqual([]);
+
+      // The owner restored the app: the rescheduled delivery reads it and the reason is gone.
+      expect(await consume([again?.envelope as Envelope])).toEqual(['complete']);
+      expect(await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, first.sourceId))).toMatchObject({
+        status: 'read',
+      });
+      expect(await as(ALEX, w1, (ctx) => evidence.listUnavailableRepositoryReads(ctx, lina.id, JOB))).toEqual([]);
+    },
+  );
 });
 
 describe('Scenario: README claims are not evidence of authorship', () => {

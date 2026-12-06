@@ -2,7 +2,8 @@
 
 import { OAuthError } from '@credalent/identity';
 import type { Route } from 'next';
-import { forbidden, notFound, redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getSessionUserId } from '@/server/auth';
 import { checkAuthorize, getOAuth, oauthServer, paramsOf } from '@/server/oauth';
@@ -29,7 +30,8 @@ export const decideConsent = sessionEntry(
     try {
       request = await checkAuthorize(paramsOf(form), server);
     } catch (error) {
-      if (error instanceof OAuthError) forbidden();
+      // A redirect, not forbidden(): a form action's rejection never shows the 403 page (AIV-P1-301).
+      if (error instanceof OAuthError) redirect(NO_ACCESS);
       throw error;
     }
     const back = new URL(request.redirect_uri);

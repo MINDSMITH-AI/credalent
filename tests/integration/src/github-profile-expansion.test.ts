@@ -120,6 +120,8 @@ const docintelHandlers = [
 type Owned = { name: string; fork?: boolean; archived?: boolean; size?: number; day: number };
 const users = new Map<string, { type: 'User' | 'Organization'; repos: Owned[] }>();
 let rateLimitNext = false;
+/** The status the next installation-token call answers instead of a token, once (AIV-P1-259). */
+let tokenStatusNext: number | null = null;
 let listCalls = 0;
 let userCalls = 0;
 const resetAt = new Date(NOW.getTime() + 15 * 60_000);
@@ -131,9 +133,17 @@ const forks = (n: number): Owned[] =>
   Array.from({ length: n }, (_, i) => ({ name: `forked-${i + 1}`, fork: true, day: 28 - i }));
 
 const githubHandlers = [
-  http.post(`${API}/app/installations/:id/access_tokens`, () =>
-    HttpResponse.json({ token: 'ghs_synthetic_test_token', expires_at: '2026-11-20T10:00:00Z' }, { status: 201 }),
-  ),
+  http.post(`${API}/app/installations/:id/access_tokens`, () => {
+    if (tokenStatusNext) {
+      const status = tokenStatusNext;
+      tokenStatusNext = null;
+      return HttpResponse.json({ message: 'Not Found' }, { status });
+    }
+    return HttpResponse.json(
+      { token: 'ghs_synthetic_test_token', expires_at: '2026-11-20T10:00:00Z' },
+      { status: 201 },
+    );
+  }),
   http.get(`${API}/users/:login`, ({ params }) => {
     userCalls++;
     const found = users.get(String(params['login']));
@@ -504,6 +514,26 @@ describe('Feature: Read the repositories behind a GitHub profile link in a CV', 
     expect(new Set(await consume(scheduled.map((s) => s.envelope)))).toEqual(new Set(['complete']));
     expect(await expansionsOf(candidate)).toEqual([{ status: 'expanded', queued: 3 }]);
     expect(await readsOf(candidate)).toHaveLength(3);
+  });
+
+  it('AIV-P1-259: Scenario: an unavailable reader app leaves the profile pending with its reason, then reads it', async () => {
+    users.set('lina-credalent-example', { type: 'User', repos: active('lina', 2) });
+    tokenStatusNext = 404;
+    scheduled.length = 0;
+    const candidate = await apply('Lina Haddad', ['Code: github.com/lina-credalent-example']);
+    expect(scheduled.map((s) => [s.queue, s.envelope.type, s.at])).toEqual([
+      [EVIDENCE_QUEUE, GitHubProfileExpandRequestedV1.type, resetAt],
+    ]);
+    expect(await expansionsOf(candidate)).toEqual([{ status: 'pending', queued: null }]);
+    const flagged = await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`select 1 from evidence.profile_expansion where candidate_id = ${candidate} and reader_app_unavailable`,
+      ),
+    );
+    expect([...flagged]).toHaveLength(1);
+
+    expect(new Set(await consume(scheduled.map((s) => s.envelope)))).toEqual(new Set(['complete']));
+    expect(await expansionsOf(candidate)).toEqual([{ status: 'expanded', queued: 2 }]);
   });
 
   it('Scenario: A profile link elsewhere than the CV is not expanded (an uploaded write-up, a linked page)', async () => {

@@ -8,6 +8,7 @@ import { getCatalogue } from '@/server/jobs';
 import { getPlatformSettings } from '@/server/platformSettings';
 import { sessionEntry } from '@/server/publicEntry';
 import { getWorkspaces } from '@/server/workspace';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { DESK } from '@/features/sign-in/domain/signIn.ts';
 import { parseCreateWorkspaceForm, workspaceName, type CreateWorkspaceState } from '../domain/signup.ts';
 
@@ -23,7 +24,7 @@ export const createWorkspace = sessionEntry(
     if (!userId) redirect('/sign-in');
     // Creating a second workspace would silently switch the user out of their current one.
     // shortcut: one workspace per creator; creating a second needs its own ticket (switching is AIV-P1-055).
-    if (await getWorkspaces().activeWorkspace(userId)) forbidden();
+    if (await getWorkspaces().activeWorkspace(userId)) redirect(NO_ACCESS);
     const user = await getIdentity().getUser(userId);
     if (!user) forbidden();
     const failed: CreateWorkspaceState = {

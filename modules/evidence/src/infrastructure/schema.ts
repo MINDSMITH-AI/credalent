@@ -312,6 +312,9 @@ export const repositoryRead = evidence
       // The classifier version that found the stored signals (SKILL_SIGNALS_VERSION, AIV-P1-182); reads made before the
       // column existed read as 1, so the refresh re-reads them.
       skillSignalsVersion: integer('skill_signals_version').notNull().default(1),
+      // The GitHub reader app could not get a token (AIV-P1-259): a pending read waiting on Credalent's access, not on
+      // the candidate's repository. Cleared when the read finishes.
+      readerAppUnavailable: boolean('reader_app_unavailable').notNull().default(false),
     },
     (t) => [
       primaryKey({ name: 'repository_read_pkey', columns: [t.workspaceId, t.sourceId] }),
@@ -358,6 +361,8 @@ export const profileExpansion = evidence
       synthetic: boolean().notNull(),
       status: text({ enum: PROFILE_EXPANSION_STATUSES }).notNull(),
       queued: integer(),
+      // As on repository_read (AIV-P1-259): pending because the reader app is unavailable; cleared on settle.
+      readerAppUnavailable: boolean('reader_app_unavailable').notNull().default(false),
     },
     (t) => [
       primaryKey({ name: 'profile_expansion_pkey', columns: [t.workspaceId, t.id] }),

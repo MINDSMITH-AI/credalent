@@ -1,4 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
+import { createDb } from '@credalent/db/client';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
@@ -78,6 +85,39 @@ test('Scenario: The last admin cannot be removed', async ({ page }) => {
   await expect(page.getByText('A workspace needs at least one admin.')).toBeVisible();
   await page.reload();
   await expect(row(page, 'tariq.agency@example.com').getByRole('cell').nth(1)).toHaveText('Workspace admin');
+});
+
+// AIV-P1-301: Tariq's role is changed after the page loaded; the Members form then redirects to the 403 page.
+// SAFETY: mutation check: removed refusedToNoAccess from inviteMember -> this test failed (the page stayed on Members)
+test('Scenario: A refused invitation shows the No access page and stores nothing', async ({ page }) => {
+  await openMembers(page);
+  await invite(page, 'refused@example.com', 'Recruiter');
+  const db = createDb(databaseUrl, { max: 1 });
+  const [user] = await db.execute<{ id: string }>(
+    sql`select id from identity."user" where email = 'tariq.agency@example.com'`,
+  );
+  const [harbour] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
+  const setRole = (role: string) =>
+    withWorkspace(db, harbour?.id ?? '', (tx) =>
+      tx.execute(
+        sql`update workspaces.member set role = ${role} where workspace_id = ${harbour?.id} and user_id = ${user?.id}`,
+      ),
+    );
+  try {
+    await setRole('recruiter');
+    const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(MEMBERS));
+    await send(page);
+    expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
+    await expect(page).toHaveURL(/\/no-access$/);
+    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+    expect((await page.reload())?.status()).toBe(403);
+    await expectAccessibleInBothThemes(page);
+  } finally {
+    await setRole('admin');
+    await db.$client.end();
+  }
+  await page.goto(MEMBERS);
+  await expect(row(page, 'refused@example.com')).toHaveCount(0);
 });
 
 test('Settings leads an admin to Members', async ({ page }) => {
