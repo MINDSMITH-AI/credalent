@@ -366,10 +366,9 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   expect((await stored()).toCandidates).toBe(0);
 });
 
-// Found by this journey: a decided pack with a held interview names "Round 2", whose label reads the `interviews`
-// messages that apps/web/src/app/(client)/layout.tsx does not pass to the browser, so the client's link answers "Something
-// went wrong" (MISSING_MESSAGE in PreviewCard.tsx Decided). Add `interviews` to that layout's messages, then drop `fixme`.
-test.fixme('Scenario: the client view shows the decisions and "Candidates are not contacted from this page."', async ({
+// Found by this journey: the client layout did not pass the `interviews` messages, so a decided pack with a held
+// interview answered "Something went wrong".
+test('Scenario: the client view shows the decisions and "Candidates are not contacted from this page."', async ({
   browser,
 }) => {
   const decided = await browser.newContext();
