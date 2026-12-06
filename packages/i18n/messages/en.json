@@ -3454,9 +3454,9 @@
       "seeCard": "See {competency}",
       "inspect": "Inspect",
       "inspectWhat": "the answer for {competency}, opens in a new tab",
-      "failed": "The answers to your request could not be loaded.",
+      "failed": "We could not load the answers to your request. Try again.",
       "retry": "Try again",
-      "loading": "Loading the answers to your request"
+      "loading": "Loading the answers to your request…"
     },
     "contradictionCheck": "Contradiction: check",
     "showEvidence": "Show the evidence for {competency}",

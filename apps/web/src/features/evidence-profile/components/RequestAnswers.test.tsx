@@ -82,12 +82,12 @@ describe('RequestAnswers', () => {
 
   it('Scenario Outline: failed to load says so and offers "Try again"', () => {
     draw(<RequestAnswers answers="failed" retryHref="/app/candidates/p1?job=j1" />);
-    expect(screen.getByText(/could not be loaded/)).toBeTruthy();
+    expect(screen.getByText(/We could not load the answers to your request/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/app/candidates/p1?job=j1');
   });
 
   it('Scenario Outline: loading shows a skeleton with an accessible name', () => {
     draw(<RequestAnswersLoading />);
-    expect(screen.getByRole('status', { name: 'Loading the answers to your request' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Loading the answers to your request…' })).toBeTruthy();
   });
 });
