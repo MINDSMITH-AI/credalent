@@ -18,7 +18,8 @@
 // - The shared StrengthMeter puts its segments beside the word, not above it.
 // - A competency with nothing cited reads "No evidence", a gap like Claim: calling it a claim would invent one.
 // - "Ready for the next step" says "Top 10 are assessed", not "assessed and checked" (authorship checks are AIV-P1-106),
-//   and shows only once ten candidates are ranked and every one has something backed (AIV-P1-278).
+//   and shows only once ten candidates are ranked and every one has something backed (AIV-P1-278). Its line says
+//   "Check the ranking, then choose who to interview", not "Calibrate…": Calibrate is blocked in the pilot (AIV-P1-279, AIV-P2-071).
 // - The request column is left out for hiring owners: evidence requests are admins' and recruiters'.
 // - Waiting for approval reads "Starts after scoring guide approval" (the code's one name, DESIGN.md), not "rubric".
 // - A request line has no "· reminded <date>": no reminder is recorded until the follow-up worker (AIV-P1-040).
