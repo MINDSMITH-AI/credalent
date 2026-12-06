@@ -128,7 +128,9 @@ for (const theme of themes) {
     await editRounds.focus();
     await page.keyboard.press('Enter');
     await expect(editRounds).toHaveAttribute('aria-expanded', 'true');
-    expect(await editor.evaluate((section) => section.parentElement?.contains(document.activeElement))).toBe(true);
+    await expect
+      .poll(() => editor.evaluate((section) => Boolean(document.activeElement?.contains(section))))
+      .toBe(true);
 
     // Scenario: A job with no plan of its own starts from three rounds on the candidate's evidence gaps.
     await expect(editor.getByText('Three standard rounds until you change them.')).toBeVisible();
