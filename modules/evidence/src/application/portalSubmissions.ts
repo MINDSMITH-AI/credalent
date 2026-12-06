@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { notesOf, submissionsOf } from '../domain/request.ts';
 import { queueDocumentRead, type DocumentPorts } from './documentRead.ts';
 import type { Ports } from './evidence.ts';
@@ -15,6 +15,27 @@ export const NOTE_LIMIT = 'The candidate’s own account: there is nothing to in
 
 /** A request whose answers have been turned into evidence and read, for My desk (AIV-P1-042). */
 export type AnsweredRequest = { requestId: string; candidateId: string; jobId: string; ingestedAt: Date };
+
+/**
+ * The candidate's newest sent evidence request for a job and what she answered, per competency it asked about
+ * (AIV-P1-276): "Answers to your request" on the profile. `answer` is null while unanswered. `fileId` and `link` are
+ * null for a hiring owner or interviewer, who see the summary and status only (AGENTS.md 1.9). `sourceIds` are the
+ * evidence sources made from the answer, so the profile can tell whether a card cites it.
+ */
+export type RequestAnswers = {
+  requestId: string;
+  sentAt: Date;
+  /** She sent her answers (answered, or closed after they were turned into evidence); false while she has not. */
+  answered: boolean;
+  rows: {
+    competencyId: string;
+    answer: 'file' | 'link' | 'cannot_share' | null;
+    fileId: string | null;
+    link: string | null;
+    answeredAt: Date | null;
+    sourceIds: string[];
+  }[];
+};
 
 /** Over one workspace-scoped transaction; every method filters by `workspaceId`. */
 export type PortalSubmissionStore = {
@@ -46,6 +67,8 @@ export type PortalSubmissionStore = {
    * theirs still to run; newest first.
    */
   answered(workspaceId: string, requestedBy: string): Promise<AnsweredRequest[]>;
+  /** The candidate's newest sent request for the job with its answers (any status but draft); null when none. */
+  answersOf(workspaceId: string, candidateId: string, jobId: string): Promise<RequestAnswers | null>;
 };
 
 export type IngestPorts = Pick<Ports, 'storeFor' | 'publishMappingRequested' | 'newId' | 'now'> &
@@ -155,9 +178,28 @@ export async function ingestAnswered(
 }
 
 export function portalSubmissionUseCases(
-  p: Pick<Ports, 'authorize'> & { submissionStoreFor(tx: Tx): PortalSubmissionStore },
+  p: Pick<Ports, 'authorize' | 'candidateJob'> & { submissionStoreFor(tx: Tx): PortalSubmissionStore },
 ) {
   return {
+    /**
+     * "Answers to your request" (AIV-P1-276): every role granted the candidate's job reads the summary and status;
+     * only admins and recruiters get the file id and link, the way to the raw file (AGENTS.md 1.9).
+     */
+    async getRequestAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RequestAnswers | null> {
+      await p.authorize(ctx, 'candidate.view', (await p.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const found = await p.submissionStoreFor(ctx.tx).answersOf(ctx.workspaceId, candidateId, jobId);
+      if (!found) return null;
+      // SAFETY: only a member the file route would serve gets the way to the raw file or link (AGENTS.md 1.9): one rule,
+      // `file.download`, decides both.
+      const opens = await p.authorize(ctx, 'file.download').then(
+        () => true,
+        (error: unknown) => {
+          if (error instanceof ForbiddenError) return false;
+          throw error;
+        },
+      );
+      return opens ? found : { ...found, rows: found.rows.map((r) => ({ ...r, fileId: null, link: null })) };
+    },
     /**
      * My desk's "answered your evidence request" items (AIV-P1-042): the member's own answered requests whose answers
      * have been read. Admins and recruiters, as every request is.

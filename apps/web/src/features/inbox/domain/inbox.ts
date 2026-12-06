@@ -38,6 +38,11 @@ export type InboxRow = {
   latest: Date;
   /** A CV of theirs could not be read automatically, or failed: a person reads it (AIV-P1-267). */
   needsLook: boolean;
+  /**
+   * They answered the evidence request on the job shown (AIV-P1-276): the row says "Answered your request: review the
+   * answer" instead of asking for evidence again.
+   */
+  answered: boolean;
 };
 
 export type InboxData = {
@@ -55,6 +60,8 @@ export type InboxJob = {
   firstPasses: JobFirstPasses;
   /** The people whose CV for this job a person must read (unreadable or failed); absent: none. */
   needsLook?: ReadonlySet<string>;
+  /** The people who answered this job's open evidence request (AIV-P1-276); absent: none. */
+  answered?: ReadonlySet<string>;
 };
 
 // Within 6 days a weekday names one day unambiguously ("since Friday"); older, the date does.
@@ -119,6 +126,7 @@ export function toInbox(
         submittedAt: null,
         latest: new Date(Math.max(...application.arrivals.map((a) => a.receivedAt.getTime()))),
         needsLook: job.needsLook?.has(application.personId) ?? false,
+        answered: job.answered?.has(application.personId) ?? false,
       };
       byPerson.set(application.personId, [...(byPerson.get(application.personId) ?? []), { row, application }]);
     }
@@ -164,9 +172,13 @@ export function toInbox(
   };
 }
 
-const asksForEvidence = (row: InboxRow) =>
+/** The first pass asks for evidence or a work sample. */
+export const asksForEvidence = (row: Pick<InboxRow, 'firstPass'>) =>
   row.firstPass.status === 'done' &&
   (row.firstPass.nextStep === 'request_evidence' || row.firstPass.nextStep === 'request_work_sample');
+
+/** AIV-P1-276: they answered the request, so the step is to review the answer, never to ask again. */
+export const reviewsAnswer = (row: Pick<InboxRow, 'firstPass' | 'answered'>) => row.answered && asksForEvidence(row);
 
 /** The rows a view lists, strongest first pass first. */
 export function rowsInView(data: InboxData, view: View): InboxRow[] {
@@ -176,7 +188,7 @@ export function rowsInView(data: InboxData, view: View): InboxRow[] {
       return data.rows.filter((row) => worth.has(row.personId));
     }
     case 'needsEvidence':
-      return data.rows.filter(asksForEvidence);
+      return data.rows.filter((row) => asksForEvidence(row) && !reviewsAnswer(row));
     case 'needsLook':
       return data.rows.filter((row) => row.needsLook);
     case 'severalJobs':

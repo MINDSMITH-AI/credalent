@@ -163,5 +163,60 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         .orderBy(desc(request.ingestedAt));
       return rows.flatMap((r) => (r.ingestedAt ? [{ ...r, ingestedAt: r.ingestedAt }] : []));
     },
+    async answersOf(workspaceId, candidateId, jobId) {
+      const [sent] = await tx
+        .select({ id: request.id, sentAt: request.sentAt, status: request.status, ingestedAt: request.ingestedAt })
+        .from(request)
+        .where(
+          and(
+            eq(request.workspaceId, workspaceId),
+            eq(request.candidateId, candidateId),
+            eq(request.jobId, jobId),
+            isNotNull(request.sentAt),
+          ),
+        )
+        .orderBy(desc(request.sentAt), desc(request.id))
+        .limit(1);
+      if (!sent?.sentAt) return null;
+      // SAFETY: "Save and finish later" stores answers before she sends them; until she does, none is shown or opened.
+      const answered = sent.status === 'answered' || (sent.status === 'closed' && sent.ingestedAt !== null);
+      // shortcut: a request closed with no answer reads "Waiting for an answer", and one whose answers she deleted
+      // ("Delete what I sent") lists every row as "No answer"; give each its own words if recruiters find them unclear.
+      const asked = await tx
+        .select({
+          competencyId: requestItem.competencyId,
+          link: requestAnswer.link,
+          fileId: requestAnswer.fileId,
+          interview: requestAnswer.interview,
+          answeredAt: requestAnswer.updatedAt,
+        })
+        .from(requestItem)
+        .leftJoin(
+          requestAnswer,
+          and(
+            eq(requestAnswer.workspaceId, requestItem.workspaceId),
+            eq(requestAnswer.requestId, requestItem.requestId),
+            eq(requestAnswer.competencyId, requestItem.competencyId),
+          ),
+        )
+        .where(and(eq(requestItem.workspaceId, workspaceId), eq(requestItem.requestId, sent.id)));
+      const made = await tx
+        .select({ competencyId: portalSubmission.competencyId, sourceId: portalSubmission.sourceId })
+        .from(portalSubmission)
+        .where(and(eq(portalSubmission.workspaceId, workspaceId), eq(portalSubmission.requestId, sent.id)));
+      return {
+        requestId: sent.id,
+        sentAt: sent.sentAt,
+        answered,
+        rows: asked.map((a) => ({
+          competencyId: a.competencyId,
+          answer: !answered ? null : a.interview ? 'cannot_share' : a.fileId ? 'file' : a.link ? 'link' : null,
+          fileId: answered ? a.fileId : null,
+          link: answered ? a.link : null,
+          answeredAt: answered ? a.answeredAt : null,
+          sourceIds: made.filter((m) => m.competencyId === a.competencyId).map((m) => m.sourceId),
+        })),
+      };
+    },
   };
 }

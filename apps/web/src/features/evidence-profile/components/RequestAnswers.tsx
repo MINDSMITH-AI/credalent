@@ -1,0 +1,105 @@
+'use client';
+
+import { useTranslations } from '@credalent/i18n/react';
+import { Card, Skeleton, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
+import type { AnswerRow, AnswersView } from '../domain/answers.ts';
+import { competencyAnchor } from '../domain/profile.ts';
+
+// "Answers to your request" (AIV-P1-276), under "The proof behind it" on Candidate at a glance (board S.4).
+// Deviation: SimpleCandidate.dc.html draws no such block; it follows the evidence card's section heading, rows and
+// shared StatusBadge (icon, word and colour together, DESIGN.md), the ticket's spec, until the canvas draws one. The
+// proof rows' leading kind icon is not ported: each row already says what was sent in words.
+// shortcut: the waiting line dates the request "6 Dec 2026" (medium date) where the ticket writes "6 Dec"; drop the year
+// if recruiters find it noisy.
+
+// "Used as evidence" is a fact, not a verdict: an answer is a claim that counts zero until a second source confirms it.
+const BADGE: Record<NonNullable<AnswerRow['status']>, StatusBadgeStatus> = {
+  used: 'informational',
+  contradicts: 'contradiction',
+  not_inspected: 'needsValidation',
+};
+
+function Answer({ row }: { row: AnswerRow }) {
+  const t = useTranslations('candidateProfile.answers');
+  const what =
+    row.answer === 'file'
+      ? (row.fileName ?? t('file'))
+      : row.answer === 'link'
+        ? t('link')
+        : row.answer === 'cannot_share'
+          ? t('cannotShare')
+          : t('none');
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0">
+      <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
+        <span className="text-body font-medium text-text">{row.name}</span>
+        <span className="text-meta text-text-2">
+          {row.answeredAt && row.answer ? t('given', { what, at: row.answeredAt }) : what}
+        </span>
+      </span>
+      {row.status && <StatusBadge status={BADGE[row.status]} label={t(`status.${row.status}`)} />}
+      {row.status === 'used' && (
+        <a
+          href={`#${competencyAnchor(row.competencyId)}`}
+          className="inline-flex min-h-10 items-center text-meta text-text underline underline-offset-2 pointer-coarse:min-h-11"
+        >
+          {t('seeCard', { competency: row.name })}
+        </a>
+      )}
+      {/* SAFETY: only a viewer who may open raw candidate files gets the way to one (AGENTS.md 1.9). */}
+      {row.href && (
+        <a
+          href={row.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-10 items-center text-meta font-medium text-text underline underline-offset-2 pointer-coarse:min-h-11"
+        >
+          {t('inspect')} <span className="sr-only">{t('inspectWhat', { competency: row.name })}</span>
+        </a>
+      )}
+    </li>
+  );
+}
+
+/** The block, or what stands in for it: still loading, or not loaded with a way to try again. */
+export function RequestAnswers({ answers, retryHref }: { answers: AnswersView | 'failed'; retryHref: string }) {
+  const t = useTranslations('candidateProfile.answers');
+  return (
+    <Card>
+      <section aria-labelledby="answers" className="flex flex-col gap-2">
+        <h2 id="answers" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
+          {t('title')}
+        </h2>
+        {answers === 'failed' ? (
+          <p className="text-body text-text-2">
+            {t('failed')}{' '}
+            <a href={retryHref} className="font-medium text-text underline underline-offset-2">
+              {t('retry')}
+            </a>
+          </p>
+        ) : answers.answered ? (
+          <ul className="flex flex-col">
+            {answers.rows.map((row) => (
+              <Answer key={row.competencyId} row={row} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-body text-text-2">{t('waiting', { sent: answers.sentAt })}</p>
+        )}
+      </section>
+    </Card>
+  );
+}
+
+export function RequestAnswersLoading() {
+  const t = useTranslations('candidateProfile.answers');
+  return (
+    <Card>
+      <output aria-label={t('loading')} className="flex flex-col gap-2">
+        <Skeleton className="h-6 w-56" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </output>
+    </Card>
+  );
+}

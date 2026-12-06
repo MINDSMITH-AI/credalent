@@ -25,7 +25,7 @@ import type {
   UndeliveredRequest,
 } from '../application/requests.ts';
 import type { portalUseCases } from '../application/portal.ts';
-import type { AnsweredRequest } from '../application/portalSubmissions.ts';
+import type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
 import type { RepositoryReadView, RequestRepositoryReadInput, SkillGradeView } from '../application/repositoryRead.ts';
 import type { CompetencyLink, SourceDescription } from '../domain/evidence.ts';
 import type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.ts';
@@ -110,7 +110,7 @@ export type {
   RequestStatus,
 } from '../domain/request.ts';
 export type { PortalScope, PortalView, SaveOutcome } from '../application/portal.ts';
-export type { AnsweredRequest } from '../application/portalSubmissions.ts';
+export type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
 /** The candidate upload portal (AIV-P1-041), built by `createEvidencePortal` in the composition. */
 export type EvidencePortal = ReturnType<typeof portalUseCases>;
 
@@ -567,4 +567,10 @@ export interface EvidenceContract {
    * first. A request leaves the list when a person closes it. Admins and recruiters.
    */
   listAnsweredRequests(ctx: WorkspaceContext): Promise<AnsweredRequest[]>;
+  /**
+   * "Answers to your request" on the profile (AIV-P1-276): the candidate's newest sent request for the job and her
+   * answer per competency it asked about; null when none was sent. Every role granted the job; the file id and link
+   * only for admins and recruiters.
+   */
+  getRequestAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RequestAnswers | null>;
 }

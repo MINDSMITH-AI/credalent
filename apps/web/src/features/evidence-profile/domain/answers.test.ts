@@ -1,0 +1,114 @@
+import type { CompetencyResult } from '@credalent/assessment';
+import type { EvidenceItemView, RequestAnswers } from '@credalent/evidence';
+import { describe, expect, it } from 'vitest';
+import { answerRows } from './answers.ts';
+
+// AIV-P1-276: Lukas Schmidt's answers to the request (synthetic cast, personas.md).
+const SENT = new Date('2026-12-06T08:00:00.000Z');
+const AT = new Date('2026-12-06T10:00:00.000Z');
+const names = new Map([
+  ['e2e', 'End-to-end testing'],
+  ['api', 'API testing'],
+  ['strategy', 'Test strategy'],
+]);
+const answers: RequestAnswers = {
+  requestId: 'r1',
+  sentAt: SENT,
+  answered: true,
+  rows: [
+    { competencyId: 'strategy', answer: 'cannot_share', fileId: null, link: null, answeredAt: AT, sourceIds: [] },
+    { competencyId: 'api', answer: 'file', fileId: 'f-api', link: null, answeredAt: AT, sourceIds: ['s-api'] },
+    { competencyId: 'e2e', answer: 'file', fileId: 'f-e2e', link: null, answeredAt: AT, sourceIds: ['s-e2e'] },
+  ],
+};
+const item = (id: string, sourceId: string, openContradiction = false) =>
+  ({ id, source: { id: sourceId }, openContradiction }) as unknown as EvidenceItemView;
+const result = (competencyId: string, claimItemIds: string[]) =>
+  ({ competencyId, proven: { level: 0, itemIds: [] }, claimItemIds }) as unknown as CompetencyResult;
+const files = new Map([
+  ['f-e2e', 'e2e-approach.docx'],
+  ['f-api', 'api-tests.docx'],
+]);
+
+describe('answerRows', () => {
+  it('Scenario: The answers block lists every answer with its status, in the scoring guide order', () => {
+    const view = answerRows(
+      answers,
+      names,
+      [result('e2e', ['i-e2e'])],
+      [item('i-e2e', 's-e2e'), item('i-api', 's-api')],
+      files,
+    );
+    expect(view).toEqual({
+      sentAt: SENT,
+      answered: true,
+      rows: [
+        {
+          competencyId: 'e2e',
+          name: 'End-to-end testing',
+          answer: 'file',
+          fileName: 'e2e-approach.docx',
+          href: '/api/files/f-e2e/link',
+          answeredAt: AT,
+          status: 'used',
+        },
+        // Read, but cited by no competency: not inspected yet.
+        {
+          competencyId: 'api',
+          name: 'API testing',
+          answer: 'file',
+          fileName: 'api-tests.docx',
+          href: '/api/files/f-api/link',
+          answeredAt: AT,
+          status: 'not_inspected',
+        },
+        {
+          competencyId: 'strategy',
+          name: 'Test strategy',
+          answer: 'cannot_share',
+          fileName: null,
+          href: null,
+          answeredAt: AT,
+          status: null,
+        },
+      ],
+    });
+  });
+
+  it('an answer in a contradiction nobody resolved reads "Contradicts the CV: check", cited or not', () => {
+    const view = answerRows(answers, names, [result('e2e', ['i-e2e'])], [item('i-e2e', 's-e2e', true)], files);
+    expect(view.rows[0]?.status).toBe('contradicts');
+    expect(answerRows(answers, names, [], [item('i-e2e', 's-e2e', true)], files).rows[0]?.status).toBe('contradicts');
+  });
+
+  it('a scoring guide approved since her answer names none of it: still answered, never "Waiting"', () => {
+    expect(answerRows(answers, new Map([['other', 'Other']]), [], [], files)).toEqual({
+      sentAt: SENT,
+      answered: true,
+      rows: [],
+    });
+  });
+
+  it('a hiring owner gets no file id, so no name and no way to the file', () => {
+    const hidden = { ...answers, rows: answers.rows.map((r) => ({ ...r, fileId: null, link: null })) };
+    const view = answerRows(hidden, names, [], [], new Map());
+    expect(view.rows.map((r) => [r.fileName, r.href])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  it('sent and unanswered is waiting; a competency the approved guide does not name is left out', () => {
+    const waiting = {
+      ...answers,
+      answered: false,
+      rows: [
+        { competencyId: 'e2e', answer: null, fileId: null, link: null, answeredAt: null, sourceIds: [] },
+        { competencyId: 'old', answer: null, fileId: null, link: null, answeredAt: null, sourceIds: [] },
+      ],
+    };
+    const view = answerRows(waiting, names, [], [], new Map());
+    expect(view).toMatchObject({ answered: false, rows: [{ competencyId: 'e2e', status: null }] });
+  });
+});

@@ -70,8 +70,9 @@ const CV_ONLY = { source: 'cv_only' } as const;
  * The first pass on the worker's stored result, once per result: a redelivery or an unchanged re-run calls no model.
  * Authorises nothing: the worker acts for the envelope's workspace, after `assessForJob` found the approved rubric.
  */
-// shortcut: made once per stored result, so a submission recorded later (AIV-P1-102) or a Supporting item becoming
-// Medium without moving the score keeps the older first pass until the next stored result; AIV-P1-102 re-runs it.
+// shortcut: made once per stored result. With a model configured, a submission recorded later is re-mapped into new
+// items, so a new result and a new first pass follow it (AIV-P1-276); with mapping off, or a Supporting item becoming
+// Medium without moving the score, the older first pass stays until the next stored result; AIV-P1-102 re-runs it.
 // shortcut: the model is called inside the consumer's transaction and its candidate lock, as the pack summary does;
 // move it out if pilot jobs show lock timeouts.
 export async function runFirstPass(
