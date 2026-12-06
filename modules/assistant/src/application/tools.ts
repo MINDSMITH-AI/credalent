@@ -291,10 +291,17 @@ function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking
   const { band } = row;
   // A claims-only candidate is described by its tied band, never by a position inside it (AIV-P1-253, ADR-006 point 8).
   const inBand = band ? ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to) : [];
+  const first = Math.min(...inBand.map((r) => r.rank));
+  const last = Math.max(...inBand.map((r) => r.rank));
+  // A band of one has no order inside it, so it reads as its own position, like the ranking page (`tiedRank`).
+  const where =
+    first === last
+      ? `(position ${first} of ${ranking.length}); `
+      : `(positions ${first} to ${last} of ${ranking.length}), listed in application order, not ranked within the band; `;
   const basis = `${row.backedScore} of 100 backed by evidence, up to ${row.upperBound} if claims hold.`;
   return [
     band
-      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score (positions ${Math.min(...inBand.map((r) => r.rank))} to ${Math.max(...inBand.map((r) => r.rank))} of ${ranking.length}), listed in application order, not ranked within the band; ${basis}`
+      ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${where}${basis}`
       : `${key}: ranked ${row.rank} of ${ranking.length}, ${basis}`,
     `Meets the need on ${row.meetsNeed} of ${row.competencyCount} competencies; confidence ${row.confidence}.`,
     ...(gaps.length ? [`To check in interview: ${gaps.join(', ')}.`] : []),

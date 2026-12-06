@@ -32,6 +32,7 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 const AYESHA = '0190d4a2-0000-7000-8000-0000000a1e5a'; // admin of both workspaces
 const ZAID = '0190d4a2-0000-7000-8000-00000000a1d0'; // recruiter
 const RANA = '0190d4a2-0000-7000-8000-00000000ba1a'; // a second recruiter
+const HANA = '0190d4a2-0000-7000-8000-00000000ca1a'; // hiring owner, no job granted
 const LINA = '0190d4a2-0000-7000-8000-0000000011aa'; // interviewer granted Senior AI Engineer
 const NOW = new Date('2026-12-03T05:00:00.000Z');
 
@@ -192,7 +193,7 @@ beforeAll(async () => {
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
       (${w1}, ${ZAID}, 'recruiter', 'active'), (${w1}, ${RANA}, 'recruiter', 'active'),
-      (${w1}, ${LINA}, 'interviewer', 'active')`),
+      (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active')`),
   );
   const newJob = async (workspaceId: string) => {
     const created = await as(AYESHA, workspaceId, (ctx) =>
@@ -275,6 +276,25 @@ describe('Scenario: A claims-only candidate is described by the tied band (AIV-P
     expect(sent[0]).toContain('in the band up to 80–100 of the');
     expect(sent[0]).toContain('(positions 1 to 2 of 2)');
     expect(sent[0]).not.toContain('ranked 1 of 2');
+  });
+});
+
+describe('Scenario: Someone not granted the job learns nothing about bands (AIV-P1-253)', () => {
+  // SAFETY: mutation check: no single guard removal fails this test, because the refusal is layered (the assistant.ask
+  // role gate, the job grant, the jobs and candidates authorize calls, gather's 403 throws, row-level security): with
+  // each of those removed in turn it still passed. Asking as the recruiter ZAID instead of HANA -> this test failed
+  // (the banded facts reached the model), so it does tell a refused member from an allowed one.
+  it('a hiring owner with no job grant asking about a banded candidate gets 403 and no model call', async () => {
+    sent.length = 0;
+    rankBand = { from: 80, to: 100, width: 20, measured: NOW };
+    try {
+      await expect(
+        ask(HANA, 'Where does she rank?', { page: 'candidate', candidateId: sara, jobId: job }),
+      ).rejects.toThrow(ForbiddenError);
+    } finally {
+      rankBand = null;
+    }
+    expect(sent).toEqual([]);
   });
 });
 
