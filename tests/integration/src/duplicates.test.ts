@@ -810,3 +810,69 @@ describe('Scenario: The recruiter can correct a name, audited (AIV-P1-165)', () 
     ).rejects.toMatchObject({ code: 'person_not_found' });
   });
 });
+
+// AIV-P1-296: the addresses an evidence request, its resend and an interview invitation go to (`contactEmails`).
+const emailsOf = (personId: string, userId = MARIA, workspaceId = w1) =>
+  as(userId, workspaceId, (ctx) => candidates.contactEmails(ctx, personId));
+
+describe('Scenario: An email on a record merged into a candidate reaches her while the merge stands', () => {
+  const SARA_EMAIL = 'sara.alqahtani@example.com';
+  let sara: string;
+  let second: string;
+
+  it('Sara applied first with a CV and no email; her address came on a second record merged automatically', async () => {
+    clock = NOW;
+    const job = await newJob('Senior AI Engineer (contact)');
+    sara = (await arrive(job, 'Sara Al Qahtani', 'linkedin', { cv: 2961 })).personId;
+    second = (await arrive(job, 'Sara Al Qahtani', 'email', { email: SARA_EMAIL })).personId;
+    const proof = await arrive(job, 'Sara Al Qahtani', 'email', { email: SARA_EMAIL, cv: 2961 });
+    expect(proof.personId).toBe(sara);
+    expect((await as(MARIA, w1, (ctx) => candidates.getPerson(ctx, sara)))?.emails).toEqual([]);
+    expect(await emailsOf(sara)).toEqual([SARA_EMAIL]);
+  });
+
+  // SAFETY: mutation check: dropped the workspace filter from the store's getPerson and activeMergesInto -> this test
+  // still passed (row-level security alone hid W1's rows from W2's transaction); with the filter dropped and
+  // person_tenant_isolation and merge_tenant_isolation altered to USING (true) -> this test failed (W2 read Sara's address).
+  // SAFETY: mutation check: both policies altered to USING (true), filter kept -> the contract read still gave [] (the
+  // filter held) and the raw-SQL assertion below failed (W2 saw both records).
+  it("never another workspace's: W2 reads none of Sara's, by the workspace filter and by row-level security", async () => {
+    // ALEX is an admin of both workspaces.
+    expect(await emailsOf(sara, ALEX, w2)).toEqual([]);
+    // With no repository filter at all, row-level security still hides both records and the merge from W2.
+    expect(await rows(sql`select emails from candidates.person where id in (${sara}, ${second})`, w2)).toEqual([]);
+    expect(await rows(sql`select id from candidates.merge where survivor_id = ${sara}`, w2)).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed `authorize(ctx, 'candidate.view')` from contactEmails -> this test failed (the
+  // interviewer read Sara's address).
+  it('an interviewer is refused', async () => {
+    await expect(emailsOf(sara, LINA)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  // SAFETY: mutation check: dropped `isNull(merge.undoneAt)` from the store's activeMergesInto -> this test failed (the
+  // undone merge's address was still in Sara's list).
+  it('after the merge is undone her list is empty, and the restored record holds the address as its own', async () => {
+    const [report] = await as(ALEX, w1, (ctx) => candidates.detectDuplicates(ctx, [sara]));
+    const mergeId = report?.merged[0]?.mergeId ?? '';
+    await as(ALEX, w1, (ctx) => candidates.unmergePeople(ctx, mergeId, 'Two different people'));
+    expect(await emailsOf(sara)).toEqual([]);
+    expect(await emailsOf(second)).toEqual([SARA_EMAIL]);
+  });
+
+  it('Arjun: his own email first, then a chain (a record merged into one later merged into his)', async () => {
+    clock = NOW;
+    const job = await newJob('ML Engineer (contact)');
+    const arjun = await arrive(job, 'Arjun Menon', 'linkedin', { email: 'arjun.menon@example.com', cv: 2962 });
+    const mid = await arrive(job, 'Arjun Menon', 'referral', { email: 'arjun.m@example.com', cv: 2963 });
+    const old = await arrive(job, 'Arjun Menon', 'email', { email: 'a.menon@example.com', cv: 2964 });
+    await as(MARIA, w1, (ctx) => candidates.mergePeople(ctx, mid.personId, old.personId, 'Same person, two CVs'));
+    clock = new Date(NOW.getTime() + 60_000);
+    await as(MARIA, w1, (ctx) => candidates.mergePeople(ctx, arjun.personId, mid.personId, 'Same person, two CVs'));
+    expect(await emailsOf(arjun.personId)).toEqual([
+      'arjun.menon@example.com',
+      'arjun.m@example.com',
+      'a.menon@example.com',
+    ]);
+  });
+});

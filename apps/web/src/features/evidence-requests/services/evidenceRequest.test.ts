@@ -50,7 +50,13 @@ vi.mock('@/server/workspace', () => ({
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }) }));
 const person = vi.hoisted(() => ({ value: { emails: ['sara.al.qahtani@example.com'] } as { emails: string[] } }));
-vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: async () => person.value }) }));
+// AIV-P1-296: her own record holds no email; `person.value.emails` is what `contactEmails` finds on a record merged into
+// hers, so every send here reaches that address only through it.
+// SAFETY: mutation check: read `person.emails[0]` again in the send, the resend and the preview -> the send, resend and
+// open tests below failed (no email: copied link, `noEmail`).
+vi.mock('@/server/people', () => ({
+  getCandidates: () => ({ getPerson: async () => ({ emails: [] }), contactEmails: async () => person.value.emails }),
+}));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     outbound.on
