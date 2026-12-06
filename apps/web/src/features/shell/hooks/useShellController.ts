@@ -23,7 +23,7 @@ export function useShellController(initialTheme: Theme) {
     switcherOpen,
     onToggleSwitcher: () => setSwitcherOpen((open) => !open),
     onCloseSwitcher: useCallback(() => setSwitcherOpen(false), []),
-    // The action re-checks membership and redirects to My desk of the chosen workspace.
+    // The action re-checks membership and redirects to My desk of the chosen workspace, or to the 403 page.
     onSwitchWorkspace: (workspaceId: string) => {
       setSwitcherOpen(false);
       startTransition(() => switchWorkspace(workspaceId));

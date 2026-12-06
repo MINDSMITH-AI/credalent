@@ -8,9 +8,6 @@ vi.mock('@/server/auth', () => ({ getSessionUserId: () => session() }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('next/navigation', () => ({
-  forbidden: () => {
-    throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
-  },
   redirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT;${to}`);
   },
@@ -26,18 +23,19 @@ beforeEach(() => {
 
 describe('switchWorkspace (server action)', () => {
   it('switches the session user, never a user from the browser, and lands on My desk', async () => {
-    await expect(switchWorkspace(GULF)).rejects.toThrow('NEXT_REDIRECT;/app');
+    await expect(switchWorkspace(GULF)).rejects.toThrow(/^NEXT_REDIRECT;\/app$/);
     expect(workspaces.switchWorkspace).toHaveBeenCalledWith({ userId: 'u1' }, GULF);
   });
 
-  // SAFETY: mutation check: swallowed the module's ForbiddenError in switchWorkspace -> this test failed (it redirected to /app)
+  // The 403 page by a redirect that carries no workspace id (AIV-P1-298); the page answers 403.
+  // SAFETY: mutation check: swallowed the module's ForbiddenError in switchWorkspace -> this test failed (it redirected to /app); re-run for AIV-P1-298 with the same result
   it('Scenario: a removed membership returns 403', async () => {
     workspaces.switchWorkspace.mockRejectedValue(new ForbiddenError());
-    await expect(switchWorkspace(GULF)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(switchWorkspace(GULF)).rejects.toThrow(/^NEXT_REDIRECT;\/no-access$/);
   });
 
   it('refuses an id that is not a workspace id, and no session goes to sign-in', async () => {
-    await expect(switchWorkspace('not-an-id')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(switchWorkspace('not-an-id')).rejects.toThrow(/^NEXT_REDIRECT;\/no-access$/);
     session.mockResolvedValue(null);
     await expect(switchWorkspace(GULF)).rejects.toThrow('NEXT_REDIRECT;/sign-in');
     expect(workspaces.switchWorkspace).not.toHaveBeenCalled();
