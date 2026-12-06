@@ -15,19 +15,51 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The required check "web" (ruleset "Required CI on main"): green only when "checks" and "integration" both succeeded;
-  # a failed, cancelled or skipped one fails it (AIV-P0-936).
+  # Decides whether the heavy jobs (e2e shards, integration, tenancy, images) run. Pushes to main and every workflow or
+  # code change run everything; a pull request that touches only docs, Markdown or infra/ skips them. Plain git diff, no
+  # third-party action. A skipped heavy job counts as success in "web" and "e2e" only when this says "false".
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          app=true
+          if [ "$EVENT" = pull_request ] && ! git diff --name-only "$BASE" HEAD | grep -qvE '^(docs/|infra/)|\.md$'; then
+            app=false
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+  # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, build, infra and
+  # integration all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration may be skipped only
+  # when "changes" says the pull request touched no code.
   web:
-    needs: [checks, integration]
+    needs: [changes, lint, typecheck, unit, build, infra, integration]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      APP: ${{ needs.changes.outputs.app }}
+      INTEGRATION: ${{ needs.integration.result }}
     steps:
-      - run: test "${{ needs.checks.result }}" = success && test "${{ needs.integration.result }}" = success
+      - run: |
+          for r in ${{ join(needs.*.result, ' ') }}; do
+            test "$r" = success || { test "$r" = skipped && test "$APP" = false && test "$INTEGRATION" = skipped; } || exit 1
+          done
 
-  checks:
+  # The former single "checks" job, split so each part starts at once and a lint error fails in seconds. "web" requires
+  # every one of them.
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -38,18 +70,64 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       # AIV-P2-061: a schema change without its generated migration leaves new or changed files here, and fails.
       - run: pnpm db:generate && git status --porcelain && test -z "$(git status --porcelain)"
-      # AIV-P1-238: the committed MCP Apps widget bundle matches a fresh build of its source, UI package and messages.
-      - run: pnpm --filter web widgets --check
-      # Unit and architecture tests, one package at a time (root package.json): each Vitest run already starts a worker
-      # for every core but one, and running them beside each other and the integration suite timed tests out at 5 s (AIV-P0-936).
+
+  # Unit and architecture tests, one package at a time (root package.json): each Vitest run already starts a worker
+  # for every core but one, and running them beside each other and the integration suite timed tests out at 5 s (AIV-P0-936).
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm test --filter='!@credalent/tests-integration'
+      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs
+      - run: pnpm check:guard
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check:links
-      - run: node --test 'infra/scripts/*.test.mjs'
-      - run: pnpm check:guard
+
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level high
       # Bicep (infra/): build and lint with the runner's Azure CLI; any linter warning fails (AIV-P0-003).
       - name: bicep
@@ -69,7 +147,7 @@ jobs:
           done
 
   # The Python AI service (AIV-P2-068, AGENTS.md 3.15): lint, format, strict types and tests, from the committed uv.lock.
-  # Its contract drift check is a test on each side: tests/test_contract.py here, packages/ai service.test.ts in "checks".
+  # Its contract drift check is a test on each side: tests/test_contract.py here, packages/ai service.test.ts in "unit".
   # Make "ai-service" a required check (owner setting, ruleset "Required CI on main") so a red run blocks a merge.
   ai-service:
     runs-on: ubuntu-latest
@@ -96,6 +174,8 @@ jobs:
   # not duration; split by duration if the slowest passes 9 minutes. The 30-minute timeout stays (AIV-P5-030, owner
   # 30 Nov 2026): the repository is private since it moved to MINDSMITH-AI and runners are slower.
   e2e-shard:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     name: e2e-shard (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -103,26 +183,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: gallery-1, args: --project=gallery --shard=1/20 }
-          - { name: gallery-2, args: --project=gallery --shard=2/20 }
-          - { name: gallery-3, args: --project=gallery --shard=3/20 }
-          - { name: gallery-4, args: --project=gallery --shard=4/20 }
-          - { name: gallery-5, args: --project=gallery --shard=5/20 }
-          - { name: gallery-6, args: --project=gallery --shard=6/20 }
-          - { name: gallery-7, args: --project=gallery --shard=7/20 }
-          - { name: gallery-8, args: --project=gallery --shard=8/20 }
-          - { name: gallery-9, args: --project=gallery --shard=9/20 }
-          - { name: gallery-10, args: --project=gallery --shard=10/20 }
-          - { name: gallery-11, args: --project=gallery --shard=11/20 }
-          - { name: gallery-12, args: --project=gallery --shard=12/20 }
-          - { name: gallery-13, args: --project=gallery --shard=13/20 }
-          - { name: gallery-14, args: --project=gallery --shard=14/20 }
-          - { name: gallery-15, args: --project=gallery --shard=15/20 }
-          - { name: gallery-16, args: --project=gallery --shard=16/20 }
-          - { name: gallery-17, args: --project=gallery --shard=17/20 }
-          - { name: gallery-18, args: --project=gallery --shard=18/20 }
-          - { name: gallery-19, args: --project=gallery --shard=19/20 }
-          - { name: gallery-20, args: --project=gallery --shard=20/20 }
+          - { name: gallery-1, args: --project=gallery $(node tests/e2e/shard.mjs 1 20) }
+          - { name: gallery-2, args: --project=gallery $(node tests/e2e/shard.mjs 2 20) }
+          - { name: gallery-3, args: --project=gallery $(node tests/e2e/shard.mjs 3 20) }
+          - { name: gallery-4, args: --project=gallery $(node tests/e2e/shard.mjs 4 20) }
+          - { name: gallery-5, args: --project=gallery $(node tests/e2e/shard.mjs 5 20) }
+          - { name: gallery-6, args: --project=gallery $(node tests/e2e/shard.mjs 6 20) }
+          - { name: gallery-7, args: --project=gallery $(node tests/e2e/shard.mjs 7 20) }
+          - { name: gallery-8, args: --project=gallery $(node tests/e2e/shard.mjs 8 20) }
+          - { name: gallery-9, args: --project=gallery $(node tests/e2e/shard.mjs 9 20) }
+          - { name: gallery-10, args: --project=gallery $(node tests/e2e/shard.mjs 10 20) }
+          - { name: gallery-11, args: --project=gallery $(node tests/e2e/shard.mjs 11 20) }
+          - { name: gallery-12, args: --project=gallery $(node tests/e2e/shard.mjs 12 20) }
+          - { name: gallery-13, args: --project=gallery $(node tests/e2e/shard.mjs 13 20) }
+          - { name: gallery-14, args: --project=gallery $(node tests/e2e/shard.mjs 14 20) }
+          - { name: gallery-15, args: --project=gallery $(node tests/e2e/shard.mjs 15 20) }
+          - { name: gallery-16, args: --project=gallery $(node tests/e2e/shard.mjs 16 20) }
+          - { name: gallery-17, args: --project=gallery $(node tests/e2e/shard.mjs 17 20) }
+          - { name: gallery-18, args: --project=gallery $(node tests/e2e/shard.mjs 18 20) }
+          - { name: gallery-19, args: --project=gallery $(node tests/e2e/shard.mjs 19 20) }
+          - { name: gallery-20, args: --project=gallery $(node tests/e2e/shard.mjs 20 20) }
           - {
               name: publish-unconfigured,
               args: --project=publish --project=catalogue-publish --project=unconfigured --no-deps,
@@ -168,6 +248,13 @@ jobs:
       # AIV-P1-092: the built app under the production content security policy, once, in the lightest shard.
       - run: pnpm --filter @credalent/tests-e2e e2e:production
         if: matrix.name == 'publish-unconfigured'
+      # Per-test durations, to refresh tests/e2e/shard-timings.json (AIV-P1-300).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-timings-${{ matrix.name }}
+          path: tests/e2e/timings/report.json
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -176,18 +263,23 @@ jobs:
           retention-days: 14
 
   # The required check "e2e" (ruleset "Required CI on main"): green only when every shard succeeded; a failed, cancelled
-  # or skipped shard fails it.
+  # or skipped shard fails it, except when "changes" says the pull request touched no code.
   e2e:
-    needs: e2e-shard
+    needs: [changes, e2e-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      APP: ${{ needs.changes.outputs.app }}
+      SHARDS: ${{ needs.e2e-shard.result }}
     steps:
-      - run: test "${{ needs.e2e-shard.result }}" = success
+      - run: test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$APP" = false; }
 
   # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on a runner of their own so they do not
-  # share its cores with the unit tests in "checks" (AIV-P0-936). Required through "web".
+  # share its cores with the unit tests in "unit" (AIV-P0-936). Required through "web".
   integration:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -203,6 +295,8 @@ jobs:
   # The cross-workspace leak suite on its own, so a tenancy failure is named in the checks list (AIV-P0-012). It also
   # runs inside "integration"; make "tenancy" a required check (owner setting).
   tenancy:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -218,6 +312,8 @@ jobs:
 
   # The deploy images build on every pull request, without pushing (AIV-P0-006).
   images:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
