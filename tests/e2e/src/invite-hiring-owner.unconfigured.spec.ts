@@ -13,8 +13,10 @@ import { approvedWorkspace } from './workspaces.ts';
 // link again", which makes a new one. A fresh workspace; its job added through the contract (this app has no fake model
 // to draft one). Synthetic cast only.
 
-test('Scenario: Email is off: the link is shown once, and the header offers "Copy the link again"', async ({
+test('Scenario: Email is off: the link is shown once, the header offers "Copy the link again", and accepting makes the owner', async ({
   page,
+  browser,
+  baseURL,
 }) => {
   const recruiter = `ayesha.nosend.${Date.now()}@example.com`;
   const { workspaceId, creatorUserId } = await approvedWorkspace(recruiter, `RECRUIT-SUPER no send ${Date.now()}`);
@@ -61,4 +63,19 @@ test('Scenario: Email is off: the link is shown once, and the header offers "Cop
   await page.getByRole('button', { name: 'Copy the link again' }).click();
   await expect(page.getByRole('textbox', { name: 'Invitation link' })).not.toHaveValue(first);
   await expect(page.getByRole('textbox', { name: 'Invitation link' })).toHaveValue(/\/invite\?token=/);
+
+  // AIV-P1-297 Scenario: Accepting makes Huda the job's hiring owner. She opens the new link, signs in and joins.
+  const url = await page.getByRole('textbox', { name: 'Invitation link' }).inputValue();
+  const invitee = await browser.newContext({ baseURL: baseURL ?? '' });
+  const huda = await invitee.newPage();
+  await huda.goto(url);
+  await huda.getByRole('link', { name: 'Sign in or create an account' }).click();
+  await signIn(huda, { email: 'huda@example.com' });
+  await huda.getByRole('button', { name: /^Join / }).click();
+  await expect(huda).toHaveURL(/\/app$/);
+  await invitee.close();
+  await page.reload();
+  await expect(page.getByText(/Hiring owner: (?!invited|not assigned)/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Invite someone new' })).toHaveCount(0);
+  await expectAccessible(page);
 });

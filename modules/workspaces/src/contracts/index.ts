@@ -48,7 +48,7 @@ export type {
 } from '../domain/workspace.ts';
 export type { ChangeStatusInput } from '../application/status.ts';
 export type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
-export { invitationState } from '../domain/invitation.ts';
+export { invitationState, invitesOwnerOf } from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
 export type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 export type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
@@ -291,7 +291,12 @@ export interface WorkspacesContract {
    * and job grants (each audited; an archived client's is skipped) and lands in the workspace, in one transaction.
    * Throws `invitation_invalid`, `already_member`, or `WorkspacePausedError` while the workspace is not active.
    */
-  acceptInvitation(user: { userId: string; email: string }, token: string): Promise<{ workspaceId: string }>;
+  acceptInvitation(
+    user: { userId: string; email: string },
+    token: string,
+    /** Runs as the new member, in the acceptance's transaction, before its audit entry (AIV-P1-297). */
+    alongside?: (ctx: WorkspaceContext, invitation: Invitation) => Promise<void>,
+  ): Promise<{ workspaceId: string }>;
   /** Admins. The member's grants become exactly `access` (each change audited); next request onwards. */
   changeJobAccess(ctx: WorkspaceContext, userId: string, access: JobAccess): Promise<void>;
   /**

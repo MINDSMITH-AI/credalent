@@ -15,7 +15,7 @@ describe('inviteMember', () => {
     } as unknown as WorkspaceStore;
     const useCases = invitationsUseCases<null>({
       storeFor: () => store,
-      inWorkspace: (_id, work) => work(store),
+      inWorkspace: (_id, work) => work(store, null),
       newId: () => 'invitation-1',
       now: () => new Date('2026-11-20T09:00:00Z'),
       authorize: async () => {},

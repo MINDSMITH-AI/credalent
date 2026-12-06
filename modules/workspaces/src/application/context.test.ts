@@ -66,6 +66,8 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   'member.invite': ['YYY', '---', '---', '---'],
   // SAFETY: mutation check: added interviewer to job.invite -> this matrix failed (AIV-P1-280)
   'job.invite': ['YYY', 'YYY', '---', '---'],
+  // SAFETY: mutation check: added interviewer to job.accept_owner -> this matrix failed (AIV-P1-297)
+  'job.accept_owner': ['YYY', '---', 'Y--', '---'],
   'rubric.approve': ['YYY', 'YYY', 'Y--', '---'],
   'job.change_stage': ['YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to job.edit_details -> this matrix failed (AIV-P1-207)

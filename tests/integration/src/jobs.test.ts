@@ -1460,3 +1460,113 @@ describe("Edit a job's title, description and location", () => {
     expect((await details())?.title).toBe('Senior AI Engineer, Applied ML');
   });
 });
+
+// The web accept action's alongside: a one-job hiring-owner invitation assigns its job (features/members).
+const accept = (userId: string, email: string, token: string) =>
+  workspaces.acceptInvitation({ userId, email }, token, async (ctx, invitation) => {
+    await jobs.assignInvitedOwner(ctx, invitation.jobIds[0] ?? '', {
+      invitationId: invitation.id,
+      invitedBy: invitation.invitedBy,
+    });
+  });
+
+const ownerOf = async (workspaceId: string, jobId: string) =>
+  (await as(ALEX, workspaceId, (ctx) => jobs.getJob(ctx, jobId)))?.hiringOwnerUserId;
+const newJob = async (workspaceId: string) =>
+  (await as(ALEX, workspaceId, (ctx) => jobs.createJob(ctx, job('Senior QA Automation Engineer (E2E run 6 Dec)')))).id;
+// AIV-P1-297 (owner decision (a)): accepting a one-job hiring-owner invitation makes the invitee that job's hiring owner,
+// in the acceptance's transaction, audited with the inviter as actor; the acceptance's own entry stays last.
+describe('AIV-P1-297: the invited hiring owner becomes the job owner on accepting', () => {
+  const AYESHA = '0190d4a2-0000-7000-8000-000000002970'; // recruiter
+  const HUDA = '0190d4a2-0000-7000-8000-000000002971';
+  const HANA = '0190d4a2-0000-7000-8000-000000002972'; // hiring owner an admin assigns
+  const RAMI = '0190d4a2-0000-7000-8000-000000002973'; // interviewer granted the job
+  let recruitSuper: string;
+  let demo297: string;
+  const invite = (jobId: string, email: string) =>
+    as(AYESHA, recruitSuper, (ctx) =>
+      workspaces.inviteToJob(ctx, {
+        jobId,
+        role: 'hiring_owner',
+        email,
+        name: 'Huda Client',
+        reason: 'Signs off the hire',
+      }),
+    );
+  const auditCount = async () => (await rows(ALEX, recruitSuper, sql`select 1 from audit.entry`)).length;
+
+  beforeAll(async () => {
+    recruitSuper = await newWorkspace('RECRUIT-SUPER');
+    demo297 = await newWorkspace('Demo 297');
+    await addMember(recruitSuper, AYESHA, 'recruiter');
+    await addMember(recruitSuper, HANA, 'hiring_owner');
+    await addMember(recruitSuper, RAMI, 'interviewer');
+  });
+
+  it('Scenario: Accepting makes Huda the job owner, audited with Ayesha as actor before the acceptance entry', async () => {
+    const qaJob = await newJob(recruitSuper);
+    const { invitation, token } = await invite(qaJob, 'huda@example.com');
+    await accept(HUDA, 'huda@example.com', token);
+    expect(await ownerOf(recruitSuper, qaJob)).toBe(HUDA);
+    expect((await as(HUDA, recruitSuper, (ctx) => jobs.listJobs(ctx))).map((j) => j.id)).toEqual([qaJob]);
+    const entries = await rows<{ action: string; actor_id: string; subject_id: string; note: string | null }>(
+      ALEX,
+      recruitSuper,
+      sql`select action, actor_id, subject_id, note, after from audit.entry order by occurred_at, seq`,
+    );
+    const changed = entries.find((e) => e.action === 'job.hiring_owner_changed' && e.subject_id === qaJob);
+    expect(changed).toMatchObject({
+      actor_id: AYESHA,
+      note: 'Accepted the hiring-owner invitation',
+      after: { hiringOwnerUserId: HUDA, invitationId: invitation.id },
+    });
+    expect(JSON.stringify(changed)).not.toMatch(/huda@|Huda Client/);
+    // The acceptance's own entry is the last write of the transaction.
+    expect(entries.at(-1)).toMatchObject({ action: 'invitation.accepted', actor_id: HUDA, subject_id: invitation.id });
+  });
+
+  // SAFETY: mutation check: dropped the "no owner yet" return from assignInvitedOwner -> this test failed (Hana was replaced)
+  it('Scenario: A job that already has an owner keeps it; the invitee keeps her grant on this job only', async () => {
+    const qaJob = await newJob(recruitSuper);
+    const { token } = await invite(qaJob, 'huda.two@example.com');
+    await as(ALEX, recruitSuper, (ctx) => jobs.changeHiringOwner(ctx, qaJob, HANA));
+    const second = '0190d4a2-0000-7000-8000-000000002974';
+    await accept(second, 'huda.two@example.com', token);
+    expect(await ownerOf(recruitSuper, qaJob)).toBe(HANA);
+    expect((await as(second, recruitSuper, (ctx) => jobs.listJobs(ctx))).map((j) => j.id)).toEqual([qaJob]);
+  });
+
+  // SAFETY: mutation check: added interviewer to job.accept_owner -> this test failed (Rami became the owner)
+  it('Scenario: An interviewer cannot take the job: 403, the owner unchanged and nothing audited', async () => {
+    const qaJob = await newJob(recruitSuper);
+    await as(ALEX, recruitSuper, (ctx) => workspaces.grantJobAccess(ctx, { userId: RAMI, jobId: qaJob }));
+    const before = await auditCount();
+    await expect(
+      as(RAMI, recruitSuper, (ctx) => jobs.assignInvitedOwner(ctx, qaJob, { invitationId: qaJob, invitedBy: AYESHA })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await ownerOf(recruitSuper, qaJob)).toBeNull();
+    expect(await auditCount()).toBe(before);
+  });
+
+  // SAFETY: mutation check: disabled row-level security on jobs.job for this test -> the raw update changed Demo's job
+  it("Scenario: Another workspace's job is never touched, even with the repository's filter removed", async () => {
+    const demoJob = await newJob(demo297);
+    const qaJob = await newJob(recruitSuper);
+    const { token } = await invite(qaJob, 'huda.three@example.com');
+    const third = '0190d4a2-0000-7000-8000-000000002975';
+    await accept(third, 'huda.three@example.com', token);
+    await expect(
+      as(third, recruitSuper, (ctx) =>
+        jobs.assignInvitedOwner(ctx, demoJob, { invitationId: qaJob, invitedBy: AYESHA }),
+      ),
+    ).rejects.toEqual(new JobError('not_found'));
+    // The repository's workspace filter removed: row-level security alone keeps Demo's job out of reach.
+    const changed = await rows(
+      ALEX,
+      recruitSuper,
+      sql`update jobs.job set hiring_owner_user_id = ${third} where id = ${demoJob} returning id`,
+    );
+    expect(changed).toEqual([]);
+    expect(await ownerOf(demo297, demoJob)).toBeNull();
+  });
+});
