@@ -1,3 +1,6 @@
+import type { Tx } from '@credalent/db';
+import type { Interview } from '@credalent/interviews';
+import type { Sender } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getInterviews } from '@/server/interviews';
@@ -12,24 +15,34 @@ import { slotId } from './slot.ts';
  * Nothing is queued where sending is off (OUTBOUND, AIV-P1-165).
  */
 export async function queueInterviewerEmail(ctx: WorkspaceContext, interviewId: string): Promise<void> {
-  const email = getNotifications();
-  if (!email) return;
+  if (!getNotifications()) return;
   const interview = await getInterviews().getInterview(ctx, interviewId);
   const job = interview && (await getJobs().getJob(ctx, interview.jobId));
-  const at = interview?.scheduledAt;
-  if (!interview || !job || !at) throw new Error('the scheduled interview was not found');
-  const interviewer = await getIdentity().getUser(interview.interviewerUserId, ctx);
+  if (!interview || !job) throw new Error('the scheduled interview was not found');
+  await queueCalendarFile(ctx, { interview, jobTitle: job.title, sender: await senderFor(ctx) });
+}
+
+/** The same email for an interview already read: a time the candidate chose (AIV-P1-312) has no member behind it. */
+export async function queueCalendarFile(
+  scope: { tx: Tx; workspaceId: string },
+  { interview, jobTitle, sender }: { interview: Interview; jobTitle: string; sender: Sender },
+): Promise<void> {
+  const email = getNotifications();
+  if (!email) return;
+  const at = interview.scheduledAt;
+  if (!at) throw new Error('the interview has no time');
+  const interviewer = await getIdentity().getUser(interview.interviewerUserId, scope);
   if (!interviewer) throw new Error('interviewer not found');
   await email.notifications.queueEmail(
-    { tx: ctx.tx, workspaceId: ctx.workspaceId },
+    { tx: scope.tx, workspaceId: scope.workspaceId },
     {
       template: 'interview-scheduled',
       to: interviewer.email,
       causedBy: slotId(interview, at),
-      sender: await senderFor(ctx),
+      sender,
       data: {
         interviewId: interview.id,
-        jobTitle: job.title,
+        jobTitle,
         round: interview.round,
         roundName: interview.roundName,
         scheduledAt: at,

@@ -68,9 +68,9 @@ export interface NotificationsContract {
   /**
    * Takes back every email `causedBy` queued that has not left yet (AIV-P1-268, a shortlist's "Undo send"), in the
    * caller's transaction: each is marked `cancelled` and the worker never sends it. False, cancelling nothing, when one
-   * of them was already sent, so the caller can refuse the undo.
+   * of them was already sent, so the caller can refuse the undo. With `template`, only that email.
    */
-  cancelQueued(ctx: { tx: Tx; workspaceId: string }, causedBy: string): Promise<boolean>;
+  cancelQueued(ctx: { tx: Tx; workspaceId: string }, causedBy: string, template?: TemplateName): Promise<boolean>;
 }
 
 /**

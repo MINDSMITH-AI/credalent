@@ -1,10 +1,14 @@
-import type { InterviewsContract } from '@credalent/interviews';
-import { createInterviews } from '@credalent/interviews/composition';
+import type { InterviewsContract, TimePicks } from '@credalent/interviews';
+import { createInterviews, createTimePicks } from '@credalent/interviews/composition';
 import { findApplication } from '@credalent/intake/composition';
+import { readJobAsSystem } from '@credalent/jobs/composition';
+import { canSeeJobAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { questionSet, shownQuestions } from '@/features/scorecard/domain/scorecard.ts';
 import { getAssessment } from './assessment';
+import { getDb } from './db';
 import { getEvidence } from './evidence';
 import { getApprovedRubricReads, getJobs } from './jobs';
+import { getNotifications } from './notifications';
 import { getAudit } from './operator';
 import { getWorkspaces } from './workspace';
 
@@ -58,6 +62,24 @@ export const getInterviews = (): InterviewsContract =>
             after: { scheduledAt: to.toISOString() },
           },
         ),
+      // The times offered to a candidate (AIV-P1-312): the times and the link's end, never the link.
+      auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>
+        getAudit().record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'interview.times_offered',
+            subject: { type: 'interview', id: interviewId },
+            after: {
+              times: times.map((at) => at.toISOString()).join(', '),
+              channel,
+              expiresAt: expiresAt.toISOString(),
+            },
+          },
+        ),
+      // Where sending is off no reminder was queued. One already sent stays sent.
+      cancelReminder: async (ctx, interviewId) => {
+        await getNotifications()?.notifications.cancelQueued(ctx, interviewId, 'scorecard-reminder');
+      },
       // A submitted scorecard (AIV-P2-006) is judged on the questions its page shows, read as the page reads them.
       suggestedQuestions: async (ctx, candidateId, jobId, rubricVersionId, interviewId) => {
         const latest = await getAssessment().getLatestAssessment(ctx, candidateId, jobId);
@@ -72,3 +94,15 @@ export const getInterviews = (): InterviewsContract =>
       },
     },
   ));
+
+let timePicks: TimePicks | undefined;
+/** The candidate's side of a time offer (AIV-P1-312): no session; the link's token is the only credential. */
+export const getTimePicks = (): TimePicks =>
+  (timePicks ??= createTimePicks({
+    db: getDb(),
+    readJob: readJobAsSystem,
+    findApplication,
+    canInterview: canSeeJobAsSystem,
+    workspaceActive: workspaceActiveAsSystem,
+    audit: getAudit(),
+  }));

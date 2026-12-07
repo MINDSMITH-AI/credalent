@@ -1,4 +1,5 @@
 // The only public surface of @credalent/interviews (ADR-002).
+import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -13,6 +14,17 @@ import type {
   ScheduleSlot,
   Scorecard,
 } from '../application/interviews.ts';
+import type {
+  CheckTimesInput,
+  CheckTimesResult,
+  OfferedTimes,
+  OfferTimesInput,
+  OfferTimesResult,
+  Picked,
+  PickOutcome,
+  PickPage,
+  TimeOfferView,
+} from '../application/offers.ts';
 import type { StoredGuide } from '../application/guide.ts';
 import type { SubmitScorecardInput, SubmittedScorecard } from '../application/submit.ts';
 import type { GuideStatus } from '../domain/guide.ts';
@@ -24,6 +36,19 @@ import type { ScorecardDraft, ScorecardRatings } from '../domain/scorecard.ts';
 
 export { effectiveStatus, InterviewError, PANEL_MAX, PANEL_REASON_MAX, scorecardDueDays } from '../domain/interview.ts';
 export type { Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
+export type {
+  CheckTimesInput,
+  CheckTimesResult,
+  OfferedTime,
+  OfferedTimes,
+  OfferTimesInput,
+  OfferTimesResult,
+  Picked,
+  PickOutcome,
+  PickPage,
+  TimeOfferView,
+} from '../application/offers.ts';
+export { OFFER_TIMES_MAX, pickPath, type OfferChannel } from '../domain/offer.ts';
 export type { StoredGuide } from '../application/guide.ts';
 export { AI_POLICIES, GUIDE_STATUSES, type GuideGap, type GuideStatus } from '../domain/guide.ts';
 export { MEETING_URL_MAX, meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
@@ -123,6 +148,28 @@ export const MeetingSummarySubmittedV1 = {
   payload: summaryEvent,
 } satisfies EventDefinition<z.infer<typeof summaryEvent>>;
 
+/**
+ * The candidate's side of a time offer (AIV-P1-312), built by `createTimePicks`. No session: the link's token is the only
+ * credential, and it reaches its own interview only. Null for every link that is not open (unknown, expired, replaced,
+ * used, its interview booked, started or cancelled, its job closed, its candidate withdrawn or not advanced, its workspace
+ * suspended), so the answer is the same for all.
+ */
+export interface TimePicks {
+  /** The job, the round and the times, each `gone` or not. Writes nothing, however often it is opened. */
+  openPick(token: string): Promise<PickPage | null>;
+  /**
+   * Books the offered time under the checks of `scheduleInterview`, in one transaction, and writes
+   * `InterviewScheduled.v1`; `alongside` queues the emails; `interview.time_picked` is audited last, by the candidate.
+   * `taken`, writing nothing, when the time is gone. Repeated for the time this link booked: `booked` again, writing
+   * nothing. Of two picks of one interviewer's time, or two presses, one books.
+   */
+  pickTime(
+    token: string,
+    at: Date,
+    alongside?: (scope: { tx: Tx; workspaceId: string }, picked: Picked) => Promise<void>,
+  ): Promise<PickOutcome | null>;
+}
+
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 export interface InterviewsContract {
   /**
@@ -190,6 +237,28 @@ export interface InterviewsContract {
     input: RescheduleInterviewInput,
     alongside?: (interviewIds: string[]) => Promise<void>,
   ): Promise<RescheduleResult>;
+  /**
+   * Offers the candidate one to three times for an interview with no time yet, to choose one by a signed link
+   * (AIV-P1-312). Books nothing. It replaces the interview's earlier offer, whose link then opens nothing. The token is
+   * returned, and given to `alongside` (the candidate's email, in the transaction), once: only its SHA-256 is stored.
+   * Valid 7 days or until the last time, whichever is first. `interview.times_offered` is audited last. A clash is never
+   * offered: `clash`, writing nothing. Admins and recruiters on the job (`ForbiddenError` otherwise). Throws as
+   * `scheduleInterview` does, and `not_interviewing` once the job is closed or the candidate withdrew or was not advanced;
+   * a zod error for no time, more than three or the same one twice. `offerId` is made with the preview: confirmed again,
+   * an emailed offer is `repeated`, writing nothing, and one to copy gets a new link, as the first was never seen.
+   */
+  offerTimes(
+    ctx: WorkspaceContext,
+    input: OfferTimesInput,
+    alongside?: (offered: OfferedTimes) => Promise<void>,
+  ): Promise<OfferTimesResult>;
+  /** What `offerTimes` would answer, with the same refusals, writing nothing: for its preview. */
+  checkTimes(ctx: WorkspaceContext, input: CheckTimesInput): Promise<CheckTimesResult>;
+  /**
+   * The offers still to act on or just answered (AIV-P1-312), for admins and recruiters (none for other roles): waiting,
+   * its email not delivered, every time gone, expired, or picked and not yet held. Writes nothing.
+   */
+  listTimeOffers(ctx: WorkspaceContext): Promise<TimeOfferView[]>;
   /**
    * Admins and recruiters on the job (AIV-P1-281): adds an interviewer who may interview on the job to a scheduled
    * round, as an interview of their own at its time; `alongside` queues their email. Throws `already_on_panel`,

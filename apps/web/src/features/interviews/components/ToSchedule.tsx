@@ -1,7 +1,7 @@
 'use client';
 // AIV-P1-311: "To schedule" beside the calendar (InterviewsCal.dc.html), by job, each person once. Deviations:
 // - "Free for you and the client" reads "No other interview in Credalent then.": Credalent sees no one's calendar;
-// - "Let Fatima pick a time instead" is AIV-P1-312; "Choose another time" stands there, and "Start interview", which
+// - under "Let Fatima pick a time instead" (TimeOffer.tsx) stand "Choose another time" and "Start interview", which
 //   the list offers on an interview with no time;
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
 // - an interview started, done or cancelled without ever having a time is a record: it has a group of its own.
@@ -13,6 +13,7 @@ import type { InterviewRow } from '../domain/interviews.ts';
 import { zonedParts, type ScheduleView } from '../domain/schedule.ts';
 import { RowAction, RowActions } from './InterviewsList.tsx';
 import { Match, PlanOutcome } from './SelectedInterview.tsx';
+import { LetPickButton, OfferStatus } from './TimeOffer.tsx';
 
 const RECORDS = ['in_progress', 'completed', 'cancelled'] as const;
 
@@ -107,6 +108,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
           <RowAction row={row} />
         )}
       </div>
+      <OfferStatus row={row} />
       {schedule && times && (
         <div className="flex flex-col gap-2 pt-2.5">
           <p className="text-meta text-text-2">
@@ -128,6 +130,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
               </button>
             ))}
           </div>
+          <LetPickButton row={row} times={times.map((time) => time.start)} />
           <div className="-ms-3 flex flex-wrap gap-1">
             <Button size="compact" variant="ghost" onClick={() => schedule.onOpen(row)}>
               {c('another')}

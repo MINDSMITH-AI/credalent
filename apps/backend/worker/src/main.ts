@@ -104,6 +104,7 @@ const { InterviewCompletedV1, InterviewScheduledV1, MeetingSummarySubmittedV1 } 
 const {
   createGuideHandlers,
   createSummaryHandlers,
+  createTimesNotDeliveredHandler,
   createTranscriptPurgeJob,
   isInterviewerAsSystem,
   readInterviewJobAsSystem,
@@ -219,8 +220,9 @@ const QUEUES: Record<string, string> = {
   [InterviewScheduledV1.type]: INSIGHTS_QUEUE,
   [InterviewCompletedV1.type]: INSIGHTS_QUEUE,
   [EmailQueuedV1.type]: NOTIFICATIONS_QUEUE,
-  // An email that was not delivered (AIV-P1-170): the evidence module marks its request "Not delivered". Always
-  // consumed, as the follow-ups keep the evidence queue's consumer running everywhere.
+  // An email that was not delivered (AIV-P1-170): the evidence module marks its request "Not delivered", and the
+  // interviews module its offer of times (AIV-P1-312). Always consumed, as the follow-ups keep the evidence queue's
+  // consumer running everywhere.
   [EmailNotDeliveredV1.type]: EVIDENCE_QUEUE,
   // The catalogue draft eval (AIV-P2-048) runs only with a model and CATALOGUE_EVAL=on; otherwise its requests wait in
   // jobs.outbox, and the page says the run could not run once it times out.
@@ -512,6 +514,7 @@ evidenceHandlers.push(
 );
 evidenceHandlers.push(
   createNotDeliveredHandler({ event: EmailNotDeliveredV1, now }) as (typeof evidenceHandlers)[number],
+  createTimesNotDeliveredHandler({ event: EmailNotDeliveredV1, now }) as (typeof evidenceHandlers)[number],
 );
 CONSUMERS[EVIDENCE_QUEUE] = evidenceHandlers;
 

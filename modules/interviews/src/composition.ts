@@ -13,19 +13,28 @@ import {
   UncitedOutput,
   type AiClient,
 } from '@credalent/ai';
+import { createHash, randomBytes } from 'node:crypto';
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import type { Handler, Scheduler } from '@credalent/db/consumer';
-import { enqueue, newEnvelope } from '@credalent/db/outbox';
+import { enqueue, newEnvelope, type EventDefinition } from '@credalent/db/outbox';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { grantsCover, JOB_SCOPED_ROLES, type WorkspacesContract } from '@credalent/workspaces';
-import { effectiveStatus } from './domain/interview.ts';
+import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
+import { eq, sql } from 'drizzle-orm';
+import { effectiveStatus, type Interview } from './domain/interview.ts';
 import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
+import {
+  offerUseCases,
+  pickUseCases,
+  recordNotDelivered,
+  type NotDelivered,
+  type OfferPorts,
+} from './application/offers.ts';
 import {
   analyseSummary,
   summaryUseCases,
@@ -40,10 +49,12 @@ import {
   InterviewScheduledV1,
   MeetingSummarySubmittedV1,
   type InterviewsContract,
+  type TimePicks,
 } from './contracts/index.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
+import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore } from './infrastructure/repository.ts';
-import { inbox, outbox } from './infrastructure/schema.ts';
+import { inbox, outbox, timeOffers } from './infrastructure/schema.ts';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
 
@@ -58,6 +69,16 @@ const notWired = async (): Promise<never> => {
   throw new Error('Meeting summaries, the score preview and the scorecard submit are not wired in this app');
 };
 
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+const publishInterviewScheduled = (now: () => Date) => (tx: Tx, interview: Interview) =>
+  enqueue(tx, outbox, InterviewScheduledV1, {
+    workspaceId: interview.workspaceId,
+    payload: { interviewId: interview.id, applicationId: interview.applicationId },
+    dedupeKey: `interview-scheduled:${interview.id}`,
+    occurredAt: now(),
+  });
+
 /**
  * `approvedRubric` is the jobs composition's `createApprovedRubricReads().approvedRubric`; `findApplication` is the intake
  * composition's `findApplication`. Both are unauthorised reads this module calls only for the job it then authorises.
@@ -67,7 +88,7 @@ const notWired = async (): Promise<never> => {
  * functions for the same reason; without them those commands throw. The submit also needs `suggestedQuestions`, the
  * questions its page shows; planning a round whose plan names no competencies needs `interviewGaps` (AIV-P2-095);
  * setting a meeting link needs `auditMeetingLink` (AIV-P1-197), and moving a booked interview `auditRescheduled`
- * (AIV-P1-310).
+ * (AIV-P1-310), and offering times `auditTimesOffered` (AIV-P1-312).
  */
 export function createInterviews(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants'>,
@@ -78,22 +99,23 @@ export function createInterviews(
   decisions?: DecisionPorts &
     Partial<
       Pick<SubmitPorts, 'suggestedQuestions'> &
-        Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled'>
+        Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'cancelReminder'> &
+        Pick<OfferPorts, 'auditTimesOffered'>
     >,
 ): InterviewsContract {
-  const ports: Ports = {
+  const ports: OfferPorts = {
     storeFor: interviewStore,
-    publishInterviewScheduled: (tx, interview) =>
-      enqueue(tx, outbox, InterviewScheduledV1, {
-        workspaceId: interview.workspaceId,
-        payload: { interviewId: interview.id, applicationId: interview.applicationId },
-        dedupeKey: `interview-scheduled:${interview.id}`,
-        occurredAt: now(),
-      }),
+    offersFor: offerStore,
+    publishInterviewScheduled: publishInterviewScheduled(now),
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     jobResource: async (ctx, jobId) => {
       const job = await jobs.getJob(ctx, jobId);
       return job && { jobId: job.id, clientId: job.clientId };
+    },
+    async stages(ctx, interview) {
+      const job = await jobs.getJob(ctx, interview.jobId);
+      const application = await findApplication(ctx.tx, ctx.workspaceId, interview.applicationId);
+      return job && { job: job.stage, application: application?.stage ?? null };
     },
     findApplication,
     approvedRubric,
@@ -110,12 +132,19 @@ export function createInterviews(
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),
     ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
+    ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
+    ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
+    newToken: () => {
+      const token = randomBytes(32).toString('base64url');
+      return { token, hash: hashToken(token) };
+    },
     newId: () => uuidv7(),
     now,
   };
   const interviewReads = interviewUseCases(ports);
   return {
     ...interviewReads,
+    ...offerUseCases(ports),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
     ...guideUseCases({ ...ports, guidesFor: guideStore }, interviewReads),
     ...(decisions?.suggestedQuestions
@@ -160,6 +189,85 @@ export function createInterviews(
         }),
   };
 }
+
+/**
+ * The candidate's side of a time offer (AIV-P1-312) on the app's pool: the link's hash is looked up in a transaction
+ * switched to aivera_public (SET LOCAL ROLE, undone at its end), which may read only the two columns grants.sql names;
+ * the offer is then read, and the time booked, in that workspace's scoped transaction as aivera_app. The reads of the
+ * job and the interviewer come from the app's composition root, as the system: `canInterview` is the workspaces
+ * composition's `canSeeJobAsSystem`, `findApplication` the intake composition's.
+ */
+export function createTimePicks(config: {
+  db: Db;
+  readJob: (
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ) => Promise<{ title: string; stage: string; clientId: string | null } | null>;
+  findApplication: Ports['findApplication'];
+  canInterview: (tx: Tx, workspaceId: string, userId: string, job: JobResource) => Promise<boolean>;
+  workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
+  audit: Pick<AuditContract, 'record'>;
+  now?: () => Date;
+}): TimePicks {
+  const { db, readJob, findApplication, canInterview, workspaceActive, audit } = config;
+  const now = config.now ?? (() => new Date());
+  return pickUseCases({
+    storeFor: interviewStore,
+    offersFor: offerStore,
+    publishInterviewScheduled: publishInterviewScheduled(now),
+    canInterview: ({ tx, workspaceId }, userId, job) => canInterview(tx, workspaceId, userId, job),
+    workspaceActive,
+    now,
+    hash: hashToken,
+    findWorkspace: (tokenHash) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role aivera_public`);
+        // The policy shows aivera_public only the row with this hash (time_offers_public_read).
+        await tx.execute(sql`select set_config('app.time_offer_token_hash', ${tokenHash}, true)`);
+        const [found] = await tx
+          .select({ workspaceId: timeOffers.workspaceId })
+          .from(timeOffers)
+          .where(eq(timeOffers.tokenHash, tokenHash));
+        return found?.workspaceId ?? null;
+      }),
+    inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
+    async readJob({ tx, workspaceId }, jobId) {
+      const job = await readJob(tx, workspaceId, jobId);
+      return job && { title: job.title, stage: job.stage, resource: { jobId, clientId: job.clientId } };
+    },
+    applicationStage: async ({ tx, workspaceId }, applicationId) =>
+      (await findApplication(tx, workspaceId, applicationId))?.stage ?? null,
+    auditPicked: ({ tx, workspaceId }, { interviewId, candidateId, at }) =>
+      audit.record(
+        { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
+        {
+          action: 'interview.time_picked',
+          subject: { type: 'interview', id: interviewId },
+          after: { scheduledAt: at.toISOString(), via: 'signed link' },
+        },
+      ),
+  });
+}
+
+/**
+ * The worker job `interviews.times.not-delivered` (AIV-P1-312), on the queue that carries EmailNotDelivered.v1 (the
+ * notifications module's `event`, passed in by the worker): an email with interview times that never arrived marks its
+ * offer, so the recruiter offers them another way. Logs ids only.
+ */
+export const createTimesNotDeliveredHandler = <P extends NotDelivered>(config: {
+  event: EventDefinition<P>;
+  now?: () => Date;
+}): Handler<P> => ({
+  event: config.event,
+  inbox,
+  consumer: 'interviews.times.not-delivered',
+  async handle(tx, payload, { workspaceId }) {
+    const at = (config.now ?? (() => new Date()))();
+    if (await recordNotDelivered({ offersFor: offerStore }, { tx, workspaceId }, payload, at))
+      log.info({ 'workspace.id': workspaceId }, 'interview times email not delivered');
+  },
+});
 
 /**
  * The worker's job `interviews.guide.generate` (AIV-P2-003), on `SUMMARY_QUEUE`: after `InterviewScheduled.v1` it asks

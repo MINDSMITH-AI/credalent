@@ -5,8 +5,8 @@ import { getIdentity } from './auth';
 import { env } from './env';
 import { getWorkspaces } from './workspace';
 
-/** Whether emails arrived, by message id (AIV-P1-306); read where sending is off too. */
-export { messageStatuses } from '@credalent/notifications/composition';
+/** Whether emails arrived, by message id (AIV-P1-306) or by cause (AIV-P1-312); read where sending is off too. */
+export { messageStatuses, statusesByCause } from '@credalent/notifications/composition';
 
 let notifications: NotificationsContract | undefined;
 let deleteLinks: DeleteLinks | undefined;

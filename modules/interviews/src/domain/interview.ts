@@ -112,6 +112,8 @@ const MESSAGES = {
   // Scheduling (AIV-P2-007).
   time_in_past: 'Choose a future time',
   same_time: 'This is the time it already has. Choose another.',
+  // The candidate picks the time (AIV-P1-312).
+  not_interviewing: 'The job is closed, or this candidate is no longer in it.',
   not_schedulable: 'This interview already has a time, or has started or ended.',
   interviewer_has_draft:
     'The current interviewer has a scorecard draft. Keep them as interviewer, or ask them to clear it.',

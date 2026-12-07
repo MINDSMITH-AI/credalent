@@ -289,10 +289,10 @@ export const jobsForCandidate = async (tx: Tx, workspaceId: string, personId: st
       .orderBy(application.jobId)
   ).map((r) => r.jobId);
 
-/** An application's person and job, or null for none or one a duplicate merge emptied (AIV-P2-001's interviews). */
+/** An application's person, job and stage, or null for none or one a duplicate merge emptied (AIV-P2-001's interviews). */
 export const findApplication = async (tx: Tx, workspaceId: string, applicationId: string) => {
   const [row] = await tx
-    .select({ personId: application.personId, jobId: application.jobId })
+    .select({ personId: application.personId, jobId: application.jobId, stage: application.stage })
     .from(application)
     .where(and(eq(application.workspaceId, workspaceId), eq(application.id, applicationId), hasSource));
   return row ?? null;

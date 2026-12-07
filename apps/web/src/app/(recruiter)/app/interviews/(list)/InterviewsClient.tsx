@@ -3,6 +3,7 @@
 import { PlusIcon } from '@/features/interviews/components/CalendarIcons.tsx';
 import { CalendarSection } from '@/features/interviews/components/CalendarSection.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
+import { TimeOfferActions, TimeOfferDialog } from '@/features/interviews/components/TimeOffer.tsx';
 import { atNow } from '@/features/interviews/domain/calendar.ts';
 import { inListOrder, type InterviewsData } from '@/features/interviews/domain/interviews.ts';
 import { useInterviewCalendarController } from '@/features/interviews/hooks/useInterviewCalendarController.ts';
@@ -11,8 +12,10 @@ import { useMeetingLinkController } from '@/features/interviews/hooks/useMeeting
 import { useNow } from '@/features/interviews/hooks/useNow.ts';
 import { usePanelController } from '@/features/interviews/hooks/usePanelController.ts';
 import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
+import { useReminderController } from '@/features/interviews/hooks/useReminderController.ts';
 import { useScheduleController } from '@/features/interviews/hooks/useScheduleController.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
+import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
@@ -36,6 +39,9 @@ export function InterviewsClient({
   const planNext = usePlanNextController();
   const meetingLink = useMeetingLinkController();
   const panel = usePanelController();
+  // The candidate picks a time, and the scorecard reminder (AIV-P1-312): on the calendar page only.
+  const offer = useTimeOfferController(data.interviewers ?? [], data.timeOffers);
+  const reminder = useReminderController(data, clock.now);
   const t = useTranslations();
   // A guest interviewer is invited as a job-scoped interviewer who signs in (owner's option (b), AIV-P1-281).
   const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
@@ -47,7 +53,7 @@ export function InterviewsClient({
     people: new Set(waiting.map((row) => row.candidateId)).size,
   };
   return (
-    <>
+    <TimeOfferActions value={{ offer: data.interviewers && offer, reminder }}>
       {withCalendar && (
         <PageHeader
           title={t('shell.nav.interviews')}
@@ -95,6 +101,7 @@ export function InterviewsClient({
           )
         }
       />
-    </>
+      <TimeOfferDialog view={offer} />
+    </TimeOfferActions>
   );
 }

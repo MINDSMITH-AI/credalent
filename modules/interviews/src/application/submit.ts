@@ -16,7 +16,10 @@ import { recordAndApply } from './decision.ts';
 import { scorecardHolder, type Ports } from './interviews.ts';
 import type { DecisionPorts, SummaryPorts } from './summary.ts';
 
-export type SubmitPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | 'isSyntheticWorkspace' | 'now'> &
+export type SubmitPorts = Pick<
+  Ports,
+  'storeFor' | 'authorize' | 'jobResource' | 'isSyntheticWorkspace' | 'now' | 'cancelReminder'
+> &
   Pick<SummaryPorts, 'rubric'> &
   Pick<DecisionPorts, 'latestAssessment' | 'applyScoreChange' | 'recordSummaryEvidence'> & {
     /**
@@ -87,6 +90,7 @@ export function submitUseCases(ports: SubmitPorts) {
         updatedAt: now(),
       });
       await ports.publishInterviewCompleted(ctx.tx, interview);
+      await ports.cancelReminder?.(ctx, interviewId);
       if (!latest || !previewId) return { updated: false };
 
       const rubric = await ports.rubric(ctx.tx, ctx.workspaceId, jobId);

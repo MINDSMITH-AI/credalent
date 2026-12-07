@@ -40,6 +40,9 @@ export const SearchIcon = glyph(
 export const LinkIcon = glyph(
   <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6L11.8 5.8M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1.2-1.2" />,
 );
+export const EnvelopeIcon = glyph(
+  <path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 7l9 6 9-6" />,
+);
 const CalendarIcon = glyph(<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7" />);
 const PenIcon = glyph(<path d="M4 20l1-4.5L16.5 4 20 7.5 8.500 19zM14 6.500 17.500 10" />);
 const MicrophoneIcon = glyph(

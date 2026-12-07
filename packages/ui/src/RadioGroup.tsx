@@ -33,7 +33,7 @@ const radio: Look = {
   option:
     'inline-flex min-h-10 cursor-pointer items-center gap-2 text-body text-text pointer-coarse:min-h-11 ' +
     'has-disabled:cursor-not-allowed has-disabled:text-text-3',
-  input: 'size-4 cursor-pointer accent-action disabled:cursor-not-allowed',
+  input: 'size-4 shrink-0 cursor-pointer accent-action disabled:cursor-not-allowed',
 };
 
 // The radio input is visually hidden, so its option draws the focus ring (DESIGN.md: 2 px --focus, offset 2 px).
