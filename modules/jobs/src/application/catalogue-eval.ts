@@ -9,6 +9,7 @@ import {
   type EvalRequestInput,
   type EvalResult,
   type EvalRun,
+  type EvalRunRecord,
   type EvalRunStatus,
 } from '../domain/catalogue-eval.ts';
 import { contentHash } from '../domain/catalogue-hash.ts';
@@ -21,6 +22,8 @@ import { begin, type DraftStore } from './catalogue-editor.ts';
 export type EvalKeys = { domains: string[]; regions: string[] };
 
 export type EvalStore = Pick<DraftStore, 'lockDraft' | 'read' | 'recordPlatform'> & {
+  /** The newest runs of every draft, newest first. */
+  recentRuns(limit: number): Promise<EvalRunRecord[]>;
   /** The draft version's latest run by request time, or null. */
   latestRun(version: number): Promise<EvalRun | null>;
   startRun(run: {
@@ -79,6 +82,9 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
         });
       });
     },
+
+    // shortcut: the newest 50 runs only, page them when operators need older ones.
+    listEvalRuns: (): Promise<EvalRunRecord[]> => inSnapshot((store) => store.recentRuns(50)),
 
     /** The open draft's eval state, or null when no draft is open. */
     getDraftEval: (): Promise<DraftEval | null> =>

@@ -31,6 +31,16 @@ export const evalResultSchema = z.strictObject({
 export type EvalResult = z.infer<typeof evalResultSchema>;
 
 /** A run as stored: for which draft content (`contentHash`), its status and, once finished, its result. */
+/** One run in the evaluations list: who asked, when, and how it ended. `version` is null once its draft is discarded. */
+export type EvalRunRecord = {
+  id: string;
+  version: number | null;
+  status: EvalRunStatus;
+  requestedBy: string;
+  requestedAt: Date;
+  tokens: number;
+};
+
 export type EvalRun = {
   readonly id: string;
   /** Null once its draft is discarded (AIV-P2-049). */

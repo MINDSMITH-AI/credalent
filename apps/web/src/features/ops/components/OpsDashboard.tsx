@@ -107,7 +107,7 @@ export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: Das
             catalogue === null ? (
               retry
             ) : (
-              <Link href="/ops/catalogue" className={link}>
+              <Link href="/ops/master-data" className={link}>
                 {t('home.catalogue.view')}
               </Link>
             )

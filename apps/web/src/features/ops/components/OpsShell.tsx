@@ -69,7 +69,7 @@ const icons: Record<OpsSection | 'home', ReactNode> = {
       <path d="m9 13 2.2 2.2L15.5 11" />
     </>
   ),
-  catalogue: (
+  'master-data': (
     <>
       <path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16z" />
       <path d="M5 16a3.5 3.5 0 0 1 3.5-3.5H19M9 8h6" />

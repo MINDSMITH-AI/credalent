@@ -42,6 +42,20 @@ export function evalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
     read,
     recordPlatform,
 
+    recentRuns: (limit) =>
+      tx
+        .select({
+          id: catalogueEvalRun.id,
+          version: catalogueEvalRun.version,
+          status: catalogueEvalRun.status,
+          requestedBy: catalogueEvalRun.requestedBy,
+          requestedAt: catalogueEvalRun.requestedAt,
+          tokens: catalogueEvalRun.tokens,
+        })
+        .from(catalogueEvalRun)
+        .orderBy(desc(catalogueEvalRun.requestedAt), desc(catalogueEvalRun.id))
+        .limit(limit),
+
     async latestRun(version) {
       const [row] = await tx
         .select(run)

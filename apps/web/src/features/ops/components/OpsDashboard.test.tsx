@@ -67,10 +67,10 @@ describe('Scenario: AI tokens today against budgets', () => {
 describe('Scenario: A catalogue draft is waiting', () => {
   it('shows "Version 1 live · 1 draft waiting · last edited 2 hours ago" and "Eval not run" as icon and word', () => {
     show({ catalogue: { version: 1, draft: { edited: { unit: 'hours', count: 2 }, eval: 'not_run' } } });
-    expect(tile('Catalogue version').textContent).toContain(
+    expect(tile('Master data version').textContent).toContain(
       'Version 1 live · 1 draft waiting · last edited 2 hours agoEval not run',
     );
-    expect(tile('Catalogue version').querySelector('svg')).toBeTruthy();
+    expect(tile('Master data version').querySelector('svg')).toBeTruthy();
   });
 
   it.each([
@@ -81,14 +81,14 @@ describe('Scenario: A catalogue draft is waiting', () => {
     ['error', 'Could not run'],
   ] as const)('a %s eval reads "%s"', (state, word) => {
     show({ catalogue: { version: 2, draft: { edited: { unit: 'minutes', count: 0 }, eval: state } } });
-    expect(tile('Catalogue version').textContent).toContain(`last edited just now${word}`);
+    expect(tile('Master data version').textContent).toContain(`last edited just now${word}`);
   });
 
   it('no draft: "Version 1 live · No draft", no eval state, and a link to the catalogue', () => {
     show();
-    expect(tile('Catalogue version').textContent).toContain('Version 1 live · No draft');
-    expect(tile('Catalogue version').textContent).not.toContain('Eval');
-    expect(screen.getByRole('link', { name: 'Open the catalogue' }).getAttribute('href')).toBe('/ops/catalogue');
+    expect(tile('Master data version').textContent).toContain('Version 1 live · No draft');
+    expect(tile('Master data version').textContent).not.toContain('Eval');
+    expect(screen.getByRole('link', { name: 'Open master data' }).getAttribute('href')).toBe('/ops/master-data');
   });
 });
 
@@ -115,6 +115,6 @@ describe('Scenario: A read fails', () => {
     );
     expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/ops');
     expect(tile('Active').textContent).toContain('4Observed');
-    expect(tile('Catalogue version').textContent).toContain('Version 1 live');
+    expect(tile('Master data version').textContent).toContain('Version 1 live');
   });
 });

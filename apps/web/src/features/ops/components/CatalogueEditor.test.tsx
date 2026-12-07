@@ -17,7 +17,14 @@ import {
   type EditorViewModel,
   type Refusal,
 } from '../domain/catalogueEditor.ts';
-import { CatalogueEditor, StartDraft } from './CatalogueEditor.tsx';
+import {
+  CatalogueEditor,
+  JobTypesTable,
+  PackDetail,
+  PacksTable,
+  RegionsTable,
+  StartDraft,
+} from './CatalogueEditor.tsx';
 
 // AIV-P2-045: the catalogue editor's states, statuses and refusals. Synthetic catalogue text only.
 afterEach(cleanup);
@@ -114,6 +121,15 @@ const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   ...patch,
 });
 
+/** A table row by the text it holds. */
+const rowOf = (text: string, within_: HTMLElement = document.body) =>
+  within(within_).getByText(text, { selector: 'td span, td a' }).closest('tr') as HTMLElement;
+const detail = (from: DraftModel, key: string, view = viewModel({ draft: from })) => (
+  <PackDetail draft={from} pack={from.packs.find((p) => p.key === key) as DraftModel['packs'][number]} view={view} />
+);
+const section = (heading: string) =>
+  screen.getByRole('heading', { level: 2, name: heading }).closest('section') as HTMLElement;
+
 describe('Scenario Outline: Page states', () => {
   it('no draft exists: "Recruiters see version 1. Start a draft to change it."', async () => {
     const onStart = vi.fn();
@@ -126,33 +142,49 @@ describe('Scenario Outline: Page states', () => {
 
 describe('the draft', () => {
   it('Scenario: Starting a draft: the banner and the 8 published packs "Live", a new pack "New in draft"', () => {
-    // Every pack, without its entries: the summaries are all this reads, and a pack's status comes from draftModel.
-    const packs = model.packs.map((p) => ({ ...p, competencies: [], hints: [] }));
-    show(<CatalogueEditor publishedVersion={1} view={viewModel({ draft: { ...model, packs } })} />);
+    show(
+      <CatalogueEditor publishedVersion={1} view={viewModel()}>
+        <PacksTable draft={model} view={viewModel()} />
+      </CatalogueEditor>,
+    );
     expect(screen.getByText('Draft — not live. Recruiters see version 1.')).toBeTruthy();
-    const summaries = [...document.querySelectorAll('summary')];
-    expect(summaries).toHaveLength(9);
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(9);
     // A pack's status is its own fields: a retired competency inside leaves Payments and fintech "Live".
-    expect(summaries.slice(0, 8).every((s) => s.textContent?.includes('Live'))).toBe(true);
-    expect(summaries[8]?.textContent).toContain('New in draft');
+    expect(rows.slice(0, 8).every((r) => r.textContent?.includes('Live'))).toBe(true);
+    expect(rows[8]?.textContent).toContain('New in draft');
+    // A new pack is deleted, a published one retired; each opens its sub-items.
+    expect(screen.getByRole('button', { name: 'Delete Insurance and insurtech' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retire Payments and fintech' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
+      '/ops/master-data/industry-packs/telecom',
+    );
   });
 
   it('Scenario: A published competency is retired: "Retired" and no delete control for it', () => {
-    show(
-      <CatalogueEditor
-        publishedVersion={1}
-        view={viewModel({ draft: withPacks(model, 'payments_fintech', 'insurance') })}
-      />,
-    );
-    const name = payments.competencies[0]?.name ?? '';
-    const row = screen.getByText(name, { selector: 'h3' }).closest('li') as HTMLElement;
+    show(detail(model, 'payments_fintech'));
+    const row = rowOf(payments.competencies[0]?.name ?? '', section('Competencies'));
     expect(within(row).getByText('Retired')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
-    // A live published one is retired, not removed; a new pack is removed, not retired.
-    expect(screen.getByLabelText(`Retire ${payments.competencies[1]?.name}`)).toBeTruthy();
-    expect(screen.queryByLabelText(`Remove ${payments.competencies[1]?.name}`)).toBeNull();
-    expect(screen.getByLabelText('Remove Insurance and insurtech')).toBeTruthy();
-    expect(screen.getByLabelText('Retire Payments and fintech')).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Retire ${payments.competencies[1]?.name}` })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: `Delete ${payments.competencies[1]?.name}` })).toBeNull();
+  });
+
+  it('Delete takes a second press; Retire takes one', async () => {
+    const view = viewModel();
+    show(<PacksTable draft={model} view={view} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Insurance and insurtech' }));
+    expect(view.onRetire).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Insurance and insurtech' }));
+    expect(view.onRetire).toHaveBeenCalledExactlyOnceWith('insurance');
+    await userEvent.click(screen.getByRole('button', { name: 'Retire Telecom' }));
+    expect(view.onRetire).toHaveBeenLastCalledWith('telecom');
+  });
+
+  it('with no draft the tables are read-only', () => {
+    show(<PacksTable draft={model} />);
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByText('Actions')).toBeNull();
   });
 
   it('a fairness refusal shows under the field it names, never the refused text elsewhere', () => {
@@ -201,34 +233,26 @@ describe('the draft', () => {
 });
 
 // AIV-P2-046: regional hints in the draft.
-const packDetails = (label: string) =>
-  [...document.querySelectorAll('details')].find((d) =>
-    d.querySelector('summary')?.textContent?.includes(label),
-  ) as HTMLElement;
-const regionSection = (pack: HTMLElement, heading: string) =>
-  within(pack).getByRole('heading', { level: 3, name: heading }).closest('section') as HTMLElement;
-
 describe('Feature: Edit regional hints in a catalogue draft', () => {
   it('Scenario: Empty state: "No regional hints for India yet." with a way to add one', async () => {
-    const view = viewModel({ draft: withPacks(model, 'telecom') });
-    show(<CatalogueEditor publishedVersion={1} view={view} />);
-    const india = regionSection(packDetails('Telecom'), 'Regional hints for India');
+    const view = viewModel();
+    show(detail(model, 'telecom', view));
+    const india = section('Regional hints for India');
     expect(within(india).getByText('No regional hints for India yet.')).toBeTruthy();
     await userEvent.click(within(india).getByRole('button', { name: 'Add a regional hint to Telecom for India' }));
     expect(view.onAddHint).toHaveBeenCalledWith('telecom', 'india');
   });
 
-  it('Scenario: A published hint is retired: "Retired" with no controls; a live one is retired, not removed', () => {
-    show(<CatalogueEditor publishedVersion={1} view={viewModel({ draft: withPacks(model, 'logistics_mobility') })} />);
-    const uae = regionSection(packDetails('Logistics and mobility'), 'Regional hints for the UAE');
-    const retired = within(uae).getByRole('listitem');
+  it('Scenario: A published hint is retired: "Retired" with no controls; a live one is retired, not deleted', () => {
+    show(detail(model, 'logistics_mobility'));
+    const retired = within(section('Regional hints for the UAE')).getAllByRole('row')[1] as HTMLElement;
     expect(within(retired).getByText('Retired')).toBeTruthy();
     expect(within(retired).queryAllByRole('button')).toEqual([]);
-    const ksa = regionSection(packDetails('Logistics and mobility'), 'Regional hints for KSA');
+    const ksa = section('Regional hints for KSA');
     expect(within(ksa).getByText('Live')).toBeTruthy();
     expect(within(ksa).getByText('Desirable')).toBeTruthy();
     expect(within(ksa).getByRole('button', { name: 'Retire FASAH customs platform' })).toBeTruthy();
-    expect(within(ksa).queryByRole('button', { name: 'Remove FASAH customs platform' })).toBeNull();
+    expect(within(ksa).queryByRole('button', { name: 'Delete FASAH customs platform' })).toBeNull();
   });
 
   it('Scenario: A hint cannot be made mandatory: Desirable, no Mandatory option, no default suggestions', () => {
@@ -268,29 +292,25 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
   });
 });
 
-const jobTypes = () => screen.getByRole('list', { name: 'Job types in the draft' });
-
 describe('job types in the draft (AIV-P2-047)', () => {
   it('Scenario: Adding a job type: "New in draft" at the position chosen; recruiters\' list is not this one', () => {
-    show(<CatalogueEditor publishedVersion={1} view={viewModel()} />);
-    const rows = within(jobTypes()).getAllByRole('listitem');
+    show(<JobTypesTable draft={model} view={viewModel()} />);
+    const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(11);
     expect(rows[1]?.textContent).toContain('Security engineering');
     expect(rows[1]?.textContent).toContain('New in draft');
-    expect(rows[1]?.textContent).toContain('Starter competencies: Threat modelling, Secure code review');
+    expect(rows[1]?.textContent).toContain('Secure code review');
     expect(rows[0]?.textContent).toContain('Live');
-    expect(screen.getByRole('button', { name: 'Remove Security engineering' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete Security engineering' })).toBeTruthy();
   });
 
   it('Scenario: A published job type is retired, never deleted: "Retired" and no controls', () => {
-    show(<CatalogueEditor publishedVersion={1} view={viewModel()} />);
-    const row = within(jobTypes())
-      .getByRole('heading', { level: 3, name: 'Technical writing and support' })
-      .closest('li') as HTMLElement;
+    show(<JobTypesTable draft={model} view={viewModel()} />);
+    const row = rowOf('Technical writing and support');
     expect(within(row).getByText('Retired')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
     expect(screen.getByRole('button', { name: 'Retire Software engineering' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Remove Software engineering' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Software engineering' })).toBeNull();
   });
 
   it('Scenario: A job type needs exactly four starters: the refusal shows under the starters', () => {
@@ -331,9 +351,7 @@ const regionsModel = draftModel({
     ],
   },
 }) as DraftModel;
-const regionList = () => screen.getByRole('list', { name: 'Regions in the draft' });
-const regionRow = (label: string) =>
-  within(regionList()).getByText(label, { selector: 'h3' }).closest('li') as HTMLElement;
+const regionRow = (label: string) => rowOf(label);
 
 const regionForm = (error: Refusal) => (
   <IntlProvider {...intl}>
@@ -347,41 +365,34 @@ const regionForm = (error: Refusal) => (
 describe('Feature: Add and retire regions in a catalogue draft (AIV-P2-059)', () => {
   it('Scenario: Adding a region: "EU" shows "New in draft" and each pack shows its empty hint section', async () => {
     const onAddRegion = vi.fn();
-    show(
-      <CatalogueEditor
-        publishedVersion={1}
-        view={viewModel({ draft: withPacks(regionsModel, 'payments_fintech'), onAddRegion })}
-      />,
-    );
+    show(<RegionsTable draft={regionsModel} view={viewModel({ onAddRegion })} />);
     expect(within(regionRow('EU')).getByText('New in draft')).toBeTruthy();
-    expect(within(regionRow('EU')).getByRole('button', { name: 'Remove EU' })).toBeTruthy();
-    const paymentsPack = document.querySelector('details') as HTMLElement;
-    expect(within(paymentsPack).getByText('Regional hints for EU')).toBeTruthy();
-    expect(within(paymentsPack).getByText('No regional hints for EU yet.')).toBeTruthy();
-    expect(within(paymentsPack).getByRole('button', { name: /Add a regional hint to .* for EU/ })).toBeTruthy();
+    expect(within(regionRow('EU')).getByRole('button', { name: 'Delete EU' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Add a region' }));
     expect(onAddRegion).toHaveBeenCalledOnce();
+    cleanup();
+    show(detail(regionsModel, 'payments_fintech'));
+    const eu = section('Regional hints for EU');
+    expect(within(eu).getByText('No regional hints for EU yet.')).toBeTruthy();
+    expect(within(eu).getByRole('button', { name: /Add a regional hint to .* for EU/ })).toBeTruthy();
   });
 
   it('Scenario: Retiring a region keeps its hints visible as retired, with no edit, delete or add control', () => {
-    show(
-      <CatalogueEditor publishedVersion={1} view={viewModel({ draft: withPacks(regionsModel, 'payments_fintech') })} />,
-    );
-    const india = regionRow('India');
-    expect(within(india).getByText('Retired')).toBeTruthy();
+    show(<RegionsTable draft={regionsModel} view={viewModel()} />);
+    expect(within(regionRow('India')).getByText('Retired')).toBeTruthy();
+    expect(within(regionRow('India')).queryByRole('button')).toBeNull();
+    cleanup();
+    show(detail(regionsModel, 'payments_fintech'));
+    const india = section('Regional hints for India');
+    expect(within(rowOf('UPI and NPCI rules', india)).getByText('Retired')).toBeTruthy();
     expect(within(india).queryByRole('button')).toBeNull();
-    const paymentsPack = document.querySelector('details') as HTMLElement;
-    const section = within(paymentsPack).getByText('Regional hints for India').closest('section') as HTMLElement;
-    const upi = within(section).getByText('UPI and NPCI rules', { selector: 'h3' }).closest('li') as HTMLElement;
-    expect(within(upi).getByText('Retired')).toBeTruthy();
-    expect(within(section).queryByRole('button')).toBeNull();
   });
 
   it('Scenario: A published region key cannot be renamed: its form has a read-only key, only its label to edit', () => {
     const ksa = regionsModel.regions.find((r) => r.key === 'ksa');
     if (!ksa) throw new Error('no ksa');
     // A published region is retired, never removed.
-    show(<CatalogueEditor publishedVersion={1} view={viewModel({ draft: withPacks(regionsModel) })} />);
+    show(<RegionsTable draft={regionsModel} view={viewModel()} />);
     expect(within(regionRow('KSA')).getByRole('button', { name: 'Retire KSA' })).toBeTruthy();
     cleanup();
     show(
@@ -405,9 +416,7 @@ describe('Feature: Add and retire regions in a catalogue draft (AIV-P2-059)', ()
     expect(refusedRegion({ ok: false, error: 'invalid', field: 'key' })).toBe(
       'Use lower-case letters, digits and underscores for the key.',
     );
-    expect(refusedRegion({ ok: false, error: 'key_taken', field: 'key' })).toBe(
-      'That key is already in the catalogue.',
-    );
+    expect(refusedRegion({ ok: false, error: 'key_taken', field: 'key' })).toBe('That key is already in master data.');
     expect(refusedRegion({ ok: false, error: 'invalid', field: 'label' })).toBe('Add an English label.');
     expect(refusedRegion({ ok: false, error: 'fairness_region', field: 'label' })).toBe(
       'A region is a market whose rules a candidate can show skill in, never where someone lives or is from.',

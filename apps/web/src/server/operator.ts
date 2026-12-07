@@ -10,6 +10,7 @@ import type {
   DiscardDraftInput,
   DraftCompetencyInput,
   DraftEval,
+  EvalRunRecord,
   DraftHintInput,
   DraftJobTypeInput,
   DraftPackInput,
@@ -381,6 +382,15 @@ export async function retireCatalogueEntry(input: RetireEntryInput): Promise<'re
 export async function catalogueDraftEval(): Promise<DraftEval | null> {
   await platformOperator();
   return catalogueEditor().getDraftEval();
+}
+
+/** Past eval runs with who asked for each. Checks the policy itself too. */
+export async function catalogueEvalRuns(): Promise<(EvalRunRecord & { requesterName: string | null })[]> {
+  await platformOperator();
+  const runs = await catalogueEditor().listEvalRuns();
+  const ids = [...new Set(runs.map((r) => r.requestedBy))];
+  const names = new Map(await Promise.all(ids.map(async (id) => [id, await nameOf(id)] as const)));
+  return runs.map((r) => ({ ...r, requesterName: names.get(r.requestedBy) ?? null }));
 }
 
 /** "Run the eval" on the draft as the signed-in operator (AIV-P2-048), audited. Throws `CatalogueError`. */

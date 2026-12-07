@@ -158,6 +158,12 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
     expect(calls).toEqual([{ domains: (await draft()).packs.map((p) => p.key), left: 1_500_000 }]);
   });
 
+  it('AIV-P2-135: past runs are listed with who asked, the draft version, result and tokens', async () => {
+    expect(await editor.listEvalRuns()).toEqual([
+      { id: expect.any(String), version: 3, status: 'passed', requestedBy: PIA, requestedAt: NOW, tokens: TOKENS },
+    ]);
+  });
+
   it('Scenario: Retries are idempotent: a redelivered message for the same run records one result', async () => {
     const before = [...(await runs())];
     expect(await deliver(await latestEnvelope())).toEqual(['complete']);

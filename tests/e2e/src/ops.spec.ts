@@ -142,7 +142,7 @@ test('Scenario: No operator email reaches URLs', async ({ page }) => {
   expect(urls.filter((url) => /pia\.platform|example\.com/i.test(decodeURIComponent(url)))).toEqual([]);
 });
 
-test('the keyboard path: skip link to the page, then Overview, Workspaces, Approvals, Catalogue, Audit log, Scoring quality, Sign out and the theme', async ({
+test('the keyboard path: skip link to the page, then Overview, Workspaces, Approvals, Master data, Audit log, Scoring quality, Sign out and the theme', async ({
   page,
 }) => {
   await signIn(page, { email: PIA });
@@ -163,7 +163,7 @@ test('the keyboard path: skip link to the page, then Overview, Workspaces, Appro
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Catalogue', exact: true })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Master data', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Audit log', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');

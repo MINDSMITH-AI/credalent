@@ -5,6 +5,7 @@ import {
   dashboardReads,
   getCatalogueVersion,
   getWorkspaceFacts,
+  catalogueEvalRuns,
   listCatalogueVersions,
   isPlatformOperator,
   listOperatorActions,
@@ -81,6 +82,7 @@ const catalogue = vi.hoisted(() => ({
   getEditor: vi.fn(),
   getDraftEval: vi.fn(),
   listVersions: vi.fn(),
+  listEvalRuns: vi.fn(),
   getVersion: vi.fn(),
 }));
 vi.mock('@credalent/workspaces/composition', () => ({
@@ -554,6 +556,8 @@ describe('the catalogue version history (AIV-P2-050)', () => {
     session.mockResolvedValue(ALEX);
     await expect(listCatalogueVersions(1)).rejects.toThrow('403');
     await expect(getCatalogueVersion(2)).rejects.toThrow('403');
+    await expect(catalogueEvalRuns()).rejects.toThrow('403');
+    expect(catalogue.listEvalRuns).not.toHaveBeenCalled();
     expect(catalogue.listVersions).not.toHaveBeenCalled();
     expect(catalogue.getVersion).not.toHaveBeenCalled();
   });
