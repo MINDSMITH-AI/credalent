@@ -49,8 +49,8 @@ export async function whileDemoted(
  * `act` calls a server action as `email`, demoted after the page loaded: what `query` reads and the audit log stay as
  * they were, and the action redirects to the 403 page, whose address and browser storage name nothing.
  */
-export const expectRefused = (page: Page, email: string, query: SQL, act: () => Promise<void>) =>
-  whileDemoted(email, async (stored) => {
+export async function expectRefused(page: Page, email: string, query: SQL, act: () => Promise<void>) {
+  await whileDemoted(email, async (stored) => {
     const before = await stored(query);
     expect(before.rows).not.toEqual([]);
     const action = page.waitForResponse((r) => 'next-action' in r.request().headers());
@@ -63,6 +63,8 @@ export const expectRefused = (page: Page, email: string, query: SQL, act: () => 
     expect(page.url()).toBe(new URL('/no-access', page.url()).href);
     const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     expect(storage).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|Menon|Nair|Engineer|Rounds \d|Approvals Co/i);
-    expect((await page.reload())?.status()).toBe(403);
-    await expectAccessibleInBothThemes(page);
   });
+  // After the role is back, so a shared member is demoted only briefly: /no-access answers 403 to everyone.
+  expect((await page.reload())?.status()).toBe(403);
+  await expectAccessibleInBothThemes(page);
+}

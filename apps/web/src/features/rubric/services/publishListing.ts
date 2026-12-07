@@ -34,9 +34,7 @@ export async function publishListing(raw: z.input<typeof input>): Promise<Publis
   let result;
   try {
     result = await inActiveWorkspace((ctx) =>
-      publicDescriptor === undefined
-        ? getJobs().unpublishJob(ctx, jobId)
-        : getJobs().publishJob(ctx, jobId, { publicDescriptor }),
+      unpublish ? getJobs().unpublishJob(ctx, jobId) : getJobs().publishJob(ctx, jobId, { publicDescriptor }),
     );
   } catch (error) {
     if (unpublish) {

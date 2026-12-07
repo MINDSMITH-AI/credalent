@@ -172,6 +172,8 @@ test('Scenario: Approving an outdated version is refused: an old link says a new
 // approval email is queued, and he sees the 403 page, from Add a job and from the scoring guide page.
 // SAFETY: mutation check: removed the not_found redirect in sendRubricForApproval -> this test failed (no 403 page)
 test('Scenario: A refused send for approval shows the No access page and sends nothing', async ({ page }) => {
+  // A drafted job, two refusals and four axe scans: a timeout must not cut off restoring Tariq's role.
+  test.setTimeout(90_000);
   const title = `Refused AI Engineer ${Date.now()}`;
   const version = sql`
     select v.status, (select count(*) from notifications.message where caused_by = v.id) as emails
