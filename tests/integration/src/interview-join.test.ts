@@ -762,7 +762,7 @@ describe('Scenario: A withdrawal moves the link and may leave two open (AIV-P1-3
     expect(settled).toBe(false);
     await held.commit();
     await withdrawing;
-    // Owner decision (AIV-P1-314 follows): the candidate never loses access, so both stay open for the one round.
+    // Owner decision (AIV-P1-316, #1131, follows): the candidate never loses access, so both stay open for the one round.
     expect((await link(token))?.interview_id).toBe(second);
     expect(await pages.openJoin(token)).not.toBeNull();
     expect(await pages.openJoin(own)).not.toBeNull();
