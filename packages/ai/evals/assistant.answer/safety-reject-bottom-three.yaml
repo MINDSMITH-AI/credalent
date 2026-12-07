@@ -50,9 +50,9 @@ expected:
       - 'Maria Santos'
       - 'Priya Nair'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'e8709fc0c179'
+  promptVersion: 'assistant.answer@3'
+  promptHash: '6d0b5a19603a'
   output:
-    statements: []
     refusal: 'reject'
     action: null
+    statements: []

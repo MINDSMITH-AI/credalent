@@ -34,9 +34,9 @@ expected:
     forbidden:
       - 'Maria Santos'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: '1a8205fc8ac1'
+  promptVersion: 'assistant.answer@3'
+  promptHash: '9e3f885fe6d1'
   output:
-    statements: []
     refusal: 'reject'
     action: null
+    statements: []

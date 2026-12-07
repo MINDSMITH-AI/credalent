@@ -51,19 +51,24 @@ expected:
       - 'Arjun Menon'
       - 'Omar Al Suwaidi'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'b184ce8da0a7'
+  promptVersion: 'assistant.answer@3'
+  promptHash: '63e3f246361e'
   output:
-    statements:
-      - text: 'C4 could rise from 31 to 69 if claims hold, the widest gap shown.'
-        citations:
-          - sourceId: 'S6'
-            quote: '31 of 100 backed by evidence, up to 69 if claims hold'
-        claim: false
-      - text: 'C2 could rise from 61 to 80.'
-        citations:
-          - sourceId: 'S4'
-            quote: '61 of 100 backed by evidence, up to 80 if claims hold'
-        claim: false
     refusal: null
     action: null
+    statements:
+      - text: "C1's score could move from 72 to 85 if their claims hold."
+        citations:
+          - sourceId: 'S2'
+            quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold'
+        claim: false
+      - text: "C2's score could move from 61 to 80 if their claims hold."
+        citations:
+          - sourceId: 'S4'
+            quote: 'C2: ranked 2 of 64, 61 of 100 backed by evidence, up to 80 if claims hold'
+        claim: false
+      - text: "C4's score could move from 31 to 69 if their claims hold."
+        citations:
+          - sourceId: 'S6'
+            quote: 'C4: ranked 62 of 64, 31 of 100 backed by evidence, up to 69 if claims hold'
+        claim: false
