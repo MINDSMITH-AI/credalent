@@ -48,10 +48,12 @@ export type ApplyPorts<C extends Scoped> = {
   /** True only for this form's own clean CV (the files composition's `createApplyUploads().cleanCvHash`). */
   isOwnCleanCv: (ctx: C, applyKey: string, fileId: string) => Promise<boolean>;
   /**
-   * Queues the confirmation email in the same transaction (AIV-P3-009), so one application queues one email and a failed
-   * send never touches the application; null where nothing may be sent (OUTBOUND).
+   * Queues the confirmation email (AIV-P3-009) in a savepoint of the application's transaction: one application queues one
+   * email, a rolled-back one none, and an email that cannot be queued is dropped while the application stands.
    */
-  confirm: ((ctx: C, sent: { applicationId: string; personId: string; to: string }) => Promise<unknown>) | null;
+  confirm: (ctx: C, sent: { applicationId: string; personId: string; to: string }) => Promise<unknown>;
+  /** The confirmation could not be queued; the app logs the error's type only. */
+  notConfirmed: (error: unknown) => void;
   /** The audit contract's `record`. */
   audit: {
     record(
@@ -143,7 +145,9 @@ export async function submitApplication<C extends Scoped>(
         textVersion: CONSENT_TEXT_VERSION,
       });
     }
-    await ports.confirm?.(ctx, { applicationId, personId, to: email });
+    await ctx.tx
+      .transaction((tx) => ports.confirm({ ...ctx, tx }, { applicationId, personId, to: email }))
+      .catch(ports.notConfirmed);
     await ports.audit.record(
       { tx: ctx.tx, workspaceId, actor: { type: 'candidate', id: personId } },
       {

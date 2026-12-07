@@ -45,7 +45,7 @@ import {
 } from '@credalent/workspaces';
 import { createCandidateSite, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P3-008 "Apply for a job" against real PostgreSQL (as the non-owner aivera_app role) and Azurite: the apply form's
 // read of a published job, its CV upload, and the one workspace transaction that writes the application, its outbox
@@ -144,7 +144,10 @@ const ports = (): ApplyPorts<WorkspaceContext> => ({
   accountsIn: (tx) => candidateAccountsIn(tx, () => NOW),
   isOwnCleanCv: async (ctx, applyKey, fileId) =>
     (await uploads.cleanCvHash({ tx: ctx.tx, workspaceId: w1, userId: applyKey }, fileId)) !== null,
-  confirm: null,
+  confirm: async () => undefined,
+  notConfirmed: (error) => {
+    throw error;
+  },
   audit: createAudit(app, () => NOW),
 });
 const apply = (jobId: string, form: Form, signedIn: SignedIn, wired = ports()) =>
@@ -821,6 +824,20 @@ describe('Feature: Application confirmation and guest linking', () => {
     expect(await statusOf(applicationId)).toEqual(['queued']);
     expect((await deliver(applicationId, 202)).settled).toEqual(['complete']);
     expect(await statusOf(applicationId)).toEqual(['sent']);
+  });
+
+  // SAFETY: mutation check: called ports.confirm in the application's own transaction, with no savepoint -> this test failed
+  it('a confirmation that cannot be queued is dropped, and the application and its claim stand', async () => {
+    const notConfirmed = vi.fn();
+    const { applicationId } = await apply(sae, { email: 'c.nomail@example.com' }, null, {
+      ...ports(),
+      // A failed statement: without a savepoint it would abort the whole transaction.
+      confirm: (ctx) => ctx.tx.execute(sql`select 1 / 0`),
+      notConfirmed,
+    });
+    expect(notConfirmed).toHaveBeenCalledOnce();
+    expect(await count(`intake.application where id = '${applicationId}'`)).toBe(1);
+    expect(await statusOf(applicationId)).toEqual([]);
   });
 
   it('a guest application that fails to commit keeps no claim and queues no email', async () => {

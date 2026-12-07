@@ -4566,9 +4566,9 @@
     "body": "The hiring team that emailed you holds your application, your CV and anything you sent them. Ask, and they delete it. Nothing changes until you choose the button below.",
     "ask": "Ask us to delete my data",
     "asking": "Sending your request…",
-    "recorded": "We have your request. The hiring team acts on it and may reply to the email to confirm.",
+    "recorded": "We have your request. The hiring team acts on it and may email you to confirm.",
     "already": "We already have your request. You do not need to ask again.",
-    "invalid": "This link is not valid. Use the link in the email exactly as it came, or reply to the email to ask.",
+    "invalid": "This link is not valid. Use the link in the email exactly as it came.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "Your request did not go through. Try again in a moment."
   },

@@ -110,8 +110,10 @@ export const workspaceLink = candidateAccounts
 
 // A guest's application, kept until a person signs in with the email they typed (AIV-P3-009): then it becomes that account's
 // consent and link, and the row goes. `guest_key` is derived from the email (guestKey.ts) and stands where an account id
-// does, so the same policy isolates it. Opaque ids only, and no foreign key to `account`: a guest has none.
-// shortcut: a guest who never signs up leaves their row; erasure (AIV-P3-014) must delete by workspace candidate here too.
+// does, so the same policy isolates it, and it has no foreign key to `account`. It is an unsalted hash, so whoever reads it
+// can test a known address: pseudonymous personal data, never logged.
+// shortcut: a guest who never signs up leaves their row. Erasure (AIV-P3-014) must derive the key from the record's email
+// before it erases that email, and delete in that key's scope: by workspace candidate alone the policy shows no row.
 export const guestApplication = candidateAccounts
   .table(
     'guest_application',

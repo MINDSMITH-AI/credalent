@@ -12,7 +12,8 @@ const PERSON = '0190d4a2-0000-7000-8000-00000000b001';
 const APPLICATION = '0190d4a2-0000-7000-8000-00000000d001';
 const KEY = '0190d4a2-0000-7000-8000-00000000a901';
 const FILE = '0190d4a2-0000-7000-8000-00000000f001';
-const ctx = { workspaceId: WS, tx: { tag: 'tx' } as unknown as Tx };
+const tx = { transaction: (work: (inner: Tx) => Promise<unknown>) => work(tx) } as unknown as Tx;
+const ctx = { workspaceId: WS, tx };
 const form: ApplyForm = {
   applyKey: KEY,
   fullName: 'Sara Al Qahtani',
@@ -36,6 +37,7 @@ function setup(ownCv = true) {
   const linkToWorkspace = vi.fn(async () => void calls.push('link'));
   const keepGuestApplication = vi.fn(async () => void calls.push('guest'));
   const confirm = vi.fn(async () => void calls.push('email'));
+  const notConfirmed = vi.fn();
   const withAccount = vi.fn(async (_id: string, work: (c: unknown) => Promise<unknown>) =>
     work({ accountId: ACCOUNT }),
   );
@@ -50,9 +52,21 @@ function setup(ownCv = true) {
     accountsIn,
     isOwnCleanCv: async () => ownCv,
     confirm,
+    notConfirmed,
     audit: { record },
   };
-  return { ports, calls, receive, recordConsent, linkToWorkspace, keepGuestApplication, confirm, accountsIn, record };
+  return {
+    ports,
+    calls,
+    receive,
+    recordConsent,
+    linkToWorkspace,
+    keepGuestApplication,
+    confirm,
+    notConfirmed,
+    accountsIn,
+    record,
+  };
 }
 
 describe('submitApplication', () => {
@@ -128,7 +142,7 @@ describe('submitApplication', () => {
     });
   });
 
-  it('confirms to the verified email when signed in, and sends nothing where sending is off', async () => {
+  it('confirms to the verified email when signed in', async () => {
     const { ports, confirm } = setup();
     await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, signedIn);
     expect(confirm).toHaveBeenCalledWith(ctx, {
@@ -136,10 +150,6 @@ describe('submitApplication', () => {
       personId: PERSON,
       to: 'sara.alqahtani@example.com',
     });
-    await expect(
-      submitApplication({ ...ports, confirm: null }, { workspaceId: WS, jobId: JOB }, form, null),
-    ).resolves.toEqual({ applicationId: APPLICATION, personId: PERSON });
-    expect(confirm).toHaveBeenCalledTimes(1);
   });
 
   // SAFETY: mutation check: removed the `throw new CvNotAccepted()` -> this test failed (the application was written)
