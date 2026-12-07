@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-010, a step of J3: the recruiter builds a decision pack from the ranking, after a preview, and opens it. This
@@ -964,6 +964,8 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     // Hover shows a bar's sentence as focus and tap do; Escape closes it, and axe runs on the page itself.
     const firstBar = shortlist(page).getByRole('table').getByRole('img').first();
+    // One hover only: the pointer then stays still, so before React listens it is lost for good.
+    await hydrated(firstBar);
     await firstBar.hover();
     await expect(page.getByRole('tooltip')).toBeVisible();
     await page.keyboard.press('Escape');

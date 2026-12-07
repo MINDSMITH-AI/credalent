@@ -196,22 +196,22 @@
 .interview-calendar .look-cancelled .calendar-name {
   text-decoration: line-through;
 }
-/* Day has the width: the round and job stand beside the name, for every state. */
-@container (width >= 260px) {
+/* Day has the width (Week has not, on any common screen): the round and job stand beside the name, for every state. */
+@container (width >= 440px) {
   .interview-calendar .calendar-face {
-    flex-flow: row wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     column-gap: 10px;
   }
   .interview-calendar .calendar-face .calendar-meta {
     display: block;
+    grid-row: 1;
+    grid-column: 2;
   }
   .interview-calendar .calendar-face .calendar-state {
-    order: 1;
-    flex-basis: 100%;
-  }
-  .interview-calendar .calendar-face .calendar-state:is(.look-next *, .look-scorecard_due *) {
-    flex-basis: auto;
-    margin-inline-end: 50%;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: start;
   }
   .interview-calendar .look-next .calendar-meta {
     color: inherit;

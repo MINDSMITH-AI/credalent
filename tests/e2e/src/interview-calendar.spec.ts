@@ -443,13 +443,15 @@ test('Scenario: Records are never removed', async ({ page }) => {
 });
 
 // SAFETY: mutation check: the short word left out of calendar.css -> the tests with two at one time failed (outside)
-for (const width of [1280, 1440, 1920])
+for (const width of [1280, 1440, 1920, 2560])
   for (const show of ['week', 'month'])
     test(`A state stays inside its own entry, also with two at one time: ${show} at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await signIn(page, { email: ayesha });
       await open(page, `?show=${show}&date=${day(0)}`);
       for (const name of ['Priya Nair', 'Daniel Novak', 'Arjun Menon']) await expectStateInside(entry(page, name));
+      // The calendar takes a wide window's room; the right-hand column keeps its width.
+      if (width >= 1440) expect((await selected(page).boundingBox())?.width).toBe(360);
       // Due is the widest state. From here on one more scorecard is due than at the start.
       await inWorkspace(sql`update interviews.interview set status = 'scorecard_due' where status = 'in_progress'`);
       await open(page, `?show=${show}&date=${day(7)}`);

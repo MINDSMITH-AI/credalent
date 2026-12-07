@@ -102,7 +102,9 @@ export function CalendarSection({
             ) : (
               <>
                 {view.grid.shown.length === 0 && (
-                  <p className="border-b border-border px-4 py-3 text-body text-text-2">{c(`empty.${view.show}`)}</p>
+                  <div className="border-b border-border px-4 py-3">
+                    <p className="text-body text-text-2">{c(`empty.${view.show}`)}</p>
+                  </div>
                 )}
                 {/* A phone that chooses Week or Month keeps readable days and scrolls sideways in here. */}
                 <div
