@@ -297,7 +297,7 @@ test("Scenario: Export the job's audit trail as CSV; everyone else is refused an
   const hassan = `hassan+${tag}`;
   const rami = `rami+${tag}`;
   const outsider = `outsider+${tag}`;
-  await approvedWorkspace(outsider, `J4 other ${tag}`);
+  await approvedWorkspace(outsider, `J4 other ${Date.now()}`);
   const reason = 'Strongest evidence on evaluation, "shown" in Round 1';
   const db = createDb(databaseUrl, { max: 1 });
   const exported = async () => [
