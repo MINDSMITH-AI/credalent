@@ -4,7 +4,7 @@ export const CANDIDATE_SIGN_IN = '/candidates/sign-in';
 /** Where a signed-in candidate lands: My applications. */
 export const CANDIDATE_HOME = '/candidates/me';
 
-/** Longer than any candidate page's address; it also has to fit Auth.js's return-address cookie. */
+/** Characters as given, before URL encoding: longer than any candidate page's address, so a crafted one is not parsed. */
 const NEXT_MAX = 2048;
 const PROBE = 'http://credalent.invalid';
 

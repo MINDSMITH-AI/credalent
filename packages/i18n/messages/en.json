@@ -196,6 +196,7 @@
       "cvUploaded": "CV uploaded.",
       "cvChecking": "Checking the file…",
       "cvNotAccepted": "This file could not be accepted. Upload a different copy.",
+      "cvSignedOut": "Your CV was not uploaded. Choose it again after you sign in.",
       "work": "3. Your work",
       "workIntro": "Link the work that best shows the two competencies this job weighs most. A link the recruiter can open counts for more than a line on a CV.",
       "linkPlaceholder": "https://",

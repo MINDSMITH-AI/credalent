@@ -57,13 +57,14 @@ export const sendApplication = sessionEntry(
       if (!accountId) return { ok: false, error: 'accountNeeded' };
       const parsed = applyInput.safeParse(input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
-      const target = await getApplyReads().findApplyTarget(parsed.data.slug);
+      const { slug, shownEmail, applyKey: formKey, workLinks, fullName, location, cvFileId } = parsed.data;
+      const target = await getApplyReads().findApplyTarget(slug);
       if (!target) return { ok: false, error: 'gone' };
       // The identity user's verified email, never one from the browser: the account is linked to the record it finds.
       const verifiedEmail = await identityEmail(accountId);
       if (!verifiedEmail) return { ok: false, error: 'failed' };
       // Another tab signed in as someone else since the form opened.
-      if (parsed.data.shownEmail !== verifiedEmail) return { ok: false, error: 'accountChanged' };
+      if (shownEmail !== verifiedEmail) return { ok: false, error: 'accountChanged' };
       const intake = getIntake();
       const uploads = getApplyUploads();
       await submitApplication(
@@ -79,11 +80,7 @@ export const sendApplication = sessionEntry(
           audit: createAudit(getDb()),
         },
         target,
-        {
-          ...parsed.data,
-          applyKey: ownKey(accountId, parsed.data.applyKey),
-          links: filledLinks(parsed.data.workLinks),
-        },
+        { applyKey: ownKey(accountId, formKey), fullName, location, cvFileId, links: filledLinks(workLinks) },
         { accountId, verifiedEmail },
       );
       return { ok: true };

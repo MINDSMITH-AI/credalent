@@ -8,7 +8,7 @@ import * as actions from '../services/apply.ts';
  * The apply form's fields, the CV's direct upload and the send (AIV-P3-008). The CV goes straight to Blob storage through
  * the files feature's `uploadFile`, under this form's own key (a random id made here, which the server ties to the account). The send is
  * validated here for the messages and again on the server. A refused send keeps everything typed; so does a session that ended, which
- * the form answers with a way to sign in, not with a failed upload.
+ * the form answers with a way to sign in, and the picker by saying the CV has to be chosen again.
  */
 export function useApplyController(
   slug: string,
@@ -18,7 +18,7 @@ export function useApplyController(
 ): ApplyModel {
   const [applyKey] = useState(() => crypto.randomUUID());
   const [values, setValues] = useState<ApplyModel['values']>({ ...prefill, workLinks: ['', ''], consent: false });
-  const [upload, setUpload] = useState<DirectUpload>({ phase: 'idle' });
+  const [upload, setUpload] = useState<ApplyModel['upload']>({ phase: 'idle' });
   const [errors, setErrors] = useState<ApplyModel['errors']>({});
   const [failure, setFailure] = useState<ApplyModel['failure']>(null);
   const [phase, setPhase] = useState<ApplyPhase>('editing');
@@ -63,7 +63,7 @@ export function useApplyController(
       let signedOut = false;
       const show = (next: DirectUpload) => {
         if (!alive()) return;
-        setUpload(signedOut ? { phase: 'idle' } : next);
+        setUpload(signedOut ? { phase: 'error', message: 'signedOut' } : next);
         if (signedOut) setFailure('accountNeeded');
       };
       const status = (answer: Awaited<ReturnType<typeof services.applyUploadStatus>>) => {

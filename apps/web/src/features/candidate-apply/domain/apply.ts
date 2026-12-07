@@ -88,7 +88,8 @@ export type ApplyModel = {
   errors: Partial<Record<ApplyField, ApplyErrorKey>>;
   /** The server's refusal of the last send, or null. */
   failure: Exclude<Extract<SendResult, { ok: false }>['error'], 'cvNotAccepted'> | null;
-  upload: DirectUpload;
+  /** `signedOut`: the session ended, so the chosen CV was not uploaded; it stays until a file is chosen again. */
+  upload: DirectUpload | { phase: 'error'; message: 'signedOut' };
   /** The picker's `accept`. */
   accept: string;
   onChange: (field: 'fullName' | 'location', value: string) => void;

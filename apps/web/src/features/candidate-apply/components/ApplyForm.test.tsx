@@ -87,6 +87,14 @@ describe('ApplyForm', () => {
     expect(screen.getAllByText('PDF or Word, up to 10 MB.')).toHaveLength(2);
   });
 
+  it('says at the picker, and to a screen reader on its button, that a signed-out upload has to be chosen again', () => {
+    show(model({ upload: { phase: 'error', message: 'signedOut' } }));
+    const message = screen.getByText('Your CV was not uploaded. Choose it again after you sign in.');
+    expect(screen.getByRole('button', { name: 'Upload CV' }).getAttribute('aria-describedby')?.split(' ')).toContain(
+      message.id,
+    );
+  });
+
   it('holds Send while the CV is uploading or being checked, so the CV is not left out of the send', () => {
     show(model({ upload: { phase: 'checking' } }));
     expect(screen.getByRole('button', { name: 'Send application' }).hasAttribute('disabled')).toBe(true);

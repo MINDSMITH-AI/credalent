@@ -171,11 +171,16 @@ test('a session that ends while the form is open: the form stays, and signing in
   await context.clearCookies({ name: '__Host-credalent-candidate' });
 
   // The upload says so too, and not "Try again", which could not work.
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Upload CV' }).click();
-  await (await chooser).setFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') });
+  const upload = page.getByRole('button', { name: 'Upload CV' });
+  const chooseCv = async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await upload.click();
+    await (await chooser).setFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') });
+  };
+  const chooseAgain = /Your CV was not uploaded\. Choose it again after you sign in\.$/;
+  await chooseCv();
   await expect(signedOut).toBeVisible();
-  await expect(page.getByText('The upload did not finish. Try again.')).toHaveCount(0);
+  await expect(upload).toHaveAccessibleDescription(chooseAgain);
   await formKept();
 
   await send(page).click();
@@ -192,6 +197,12 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(formHeading(tab, 'Senior AI Engineer')).toBeVisible();
   await tab.close();
   await formKept();
+  // Still said after signing in, so the CV is not left out unnoticed, until a file is chosen again. This harness has no
+  // storage, so that upload is tried and fails as any does here; that it goes with the application is proven in
+  // useApplyController.test.ts and, on PostgreSQL and Azurite, tests/integration/src/apply.test.ts.
+  await expect(upload).toHaveAccessibleDescription(chooseAgain);
+  await chooseCv();
+  await expect(upload).toHaveAccessibleDescription(/The upload did not finish\. Try again\.$/);
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });

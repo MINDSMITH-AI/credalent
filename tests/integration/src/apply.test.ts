@@ -1306,9 +1306,14 @@ describe('Feature: A free account to apply', () => {
 
   // SAFETY: mutation check: left the account out of ownKey's hash -> this test failed (the other account read the upload's status)
   it("one account never reaches another's upload, even with its form key and file id", async () => {
-    web.session = maha;
     const applyKey = freshKey();
     const body = Buffer.from('%PDF-1.7\nsynthetic CV, Maha\n');
+    // The session had ended when the CV was first chosen; signed in again, the same form uploads it and sends it.
+    web.session = null;
+    expect(await actions.requestApplyUpload(qaSlug, applyKey, { ...CV, size: body.length })).toMatchObject({
+      error: 'accountNeeded',
+    });
+    web.session = maha;
     const upload = await actions.requestApplyUpload(qaSlug, applyKey, { ...CV, size: body.length });
     if (!upload.ok) throw new Error(upload.error);
     const put = await fetch(upload.uploadUrl, {
@@ -1335,6 +1340,7 @@ describe('Feature: A free account to apply', () => {
 
     web.session = maha;
     expect(await actions.sendApplication({ ...theft, fullName: 'Maha Farsi' })).toEqual({ ok: true });
+    expect(await count(`intake.application_source where file_ids = array['${fileId}']::uuid[]`)).toBe(1);
     // The workspace's rows never hold the account id (ADR-009).
     expect(await count(`files.file t where row_to_json(t)::text like '%${maha}%'`)).toBe(0);
     expect(await count(`intake.application_source t where row_to_json(t)::text like '%${maha}%'`)).toBe(0);

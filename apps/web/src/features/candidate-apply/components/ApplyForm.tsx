@@ -73,7 +73,13 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
   const { values, errors, upload, phase } = model;
   const sending = phase === 'sending';
   const cvError =
-    upload.phase === 'error' ? (upload.message === 'notAccepted' ? t('cvNotAccepted') : files(upload.message)) : null;
+    upload.phase !== 'error'
+      ? null
+      : upload.message === 'signedOut'
+        ? t('cvSignedOut')
+        : upload.message === 'notAccepted'
+          ? t('cvNotAccepted')
+          : files(upload.message);
   const cvStatus =
     upload.phase === 'uploading'
       ? files('uploading', { percent: upload.percent })
