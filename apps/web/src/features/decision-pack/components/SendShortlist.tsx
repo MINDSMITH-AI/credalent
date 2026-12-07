@@ -71,7 +71,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
           {t('undone')}
         </output>
       )}
-      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid max-w-6xl items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-4">
           {view.showSent && page.sent ? (
             <SentShortlist page={page} sent={page.sent} view={view} />

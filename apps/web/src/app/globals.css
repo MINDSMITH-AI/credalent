@@ -32,3 +32,11 @@
     print-color-adjust: exact;
   }
 }
+
+/* AIV-P1-309: the shells no longer cap the page width, so reading text keeps a line length of its own. In the base layer,
+   so any max-w class on a paragraph still wins. */
+@layer base {
+  main#content p {
+    max-width: 72ch;
+  }
+}

@@ -22,7 +22,7 @@ export default async function PackPage({ params }: PageProps<'/app/jobs/[jobId]/
   if (pack === 'notFound') notFound();
   // AIV-P2-077: the workspace's branding heads the pack, as the hiring owner sees it.
   return (
-    <div className="flex flex-col gap-4 self-stretch">
+    <div className="flex max-w-6xl flex-col gap-4 self-stretch">
       <BrandBar branding={branding} />
       <PackClient pack={pack} links={links} />
     </div>

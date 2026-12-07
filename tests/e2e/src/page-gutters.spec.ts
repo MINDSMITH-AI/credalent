@@ -13,7 +13,7 @@ const widths = [
   [2560, 32],
 ] as const;
 
-type Gutters = { left: number; right: number; headerLeft: number | undefined; scrolls: boolean };
+type Gutters = { left: number; right: number; headerLeft: number | undefined; scrolls: boolean; wide: string[] };
 
 /** The space around `main`'s content: its padding, its left edge to the sidebar's right edge, its right edge to the window's. */
 const measure = (page: Page) =>
@@ -22,7 +22,7 @@ const measure = (page: Page) =>
     if (!main) throw new Error('no main#content');
     const box = main.getBoundingClientRect();
     const style = getComputedStyle(main);
-    const sidebar = document.querySelector('aside, nav[aria-label="Primary"], nav[aria-label="Operations"]');
+    const sidebar = document.querySelector('nav[aria-label="Primary"], nav[aria-label="Operations"]');
     const sideRight =
       sidebar && sidebar.getBoundingClientRect().right <= box.left ? sidebar.getBoundingClientRect().right : 0;
     const header = document.querySelector('header');
@@ -33,6 +33,17 @@ const measure = (page: Page) =>
       headerLeft:
         header && headerPad !== undefined ? header.getBoundingClientRect().left + headerPad - sideRight : undefined,
       scrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      // Visible paragraphs wider than 72ch in their own font (or 48rem, the widest max-w class used for text).
+      wide: [...main.querySelectorAll('p')].flatMap((p) => {
+        const rect = p.getBoundingClientRect();
+        if (rect.width === 0) return [];
+        const probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:72ch';
+        p.append(probe);
+        const limit = Math.max(probe.getBoundingClientRect().width, 768);
+        probe.remove();
+        return rect.width > limit + 1 ? [`${Math.round(rect.width)}px > ${Math.round(limit)}px: ${p.className}`] : [];
+      }),
     };
   });
 
@@ -47,6 +58,7 @@ async function expectGutters(page: Page, path: string) {
     // The top bar starts where the page does (the console has none).
     if (g.headerLeft !== undefined) expect(g.headerLeft, `${path} top bar at ${width}`).toBeCloseTo(gutter, 0);
     expect(g.scrolls, `${path} scrolls sideways at ${width}`).toBe(false);
+    expect(g.wide, `${path} paragraphs wider than their line length at ${width}`).toEqual([]);
   }
 }
 
@@ -62,12 +74,23 @@ test.describe('recruiter app', () => {
     ['Decision packs', '/app/packs'],
     ['Value dashboard', '/app/value'],
     ['Settings', '/app/settings'],
+    ['Members', '/app/settings/members'],
+    ['Interview rounds', '/app/settings/rounds'],
+    ['Add a job', '/app/jobs/new'],
   ] as const)
     test(`Scenario: equal small gutters on ${name}`, ({ page }) => expectGutters(page, path));
 
-  test('Scenario: equal small gutters on a job', async ({ page }) => {
-    await page.goto('/app/jobs');
-    const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).first().getAttribute('href');
+  // The job's tabs and a candidate's profile; links come from the pages, whatever the seed's ids.
+  for (const tab of ['', '/rubric', '/evidence', '/calibrate', '/candidates', '/import', '/interviews', '/pack'])
+    test(`Scenario: equal small gutters on a job${tab ? `, ${tab.slice(1)}` : ''}`, async ({ page }) => {
+      await page.goto('/app/jobs');
+      const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).first().getAttribute('href');
+      await expectGutters(page, `${/^\/app\/jobs\/[^/?#]+/.exec(href ?? '')?.[0]}${tab}`);
+    });
+
+  test('Scenario: equal small gutters on a candidate', async ({ page }) => {
+    await page.goto('/app/candidates');
+    const href = await page.getByRole('link', { name: 'Sara Al Qahtani' }).first().getAttribute('href');
     expect(href).toBeTruthy();
     await expectGutters(page, href ?? '');
   });
