@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogClose, Input, Label, ValueBasis } from '@credalent/ui';
+import { Button, Dialog, DialogClose, DialogFooter, Input, Label, ValueBasis } from '@credalent/ui';
 import { useId, type CSSProperties } from 'react';
 import {
   barWidths,
@@ -207,19 +207,19 @@ function BaselineDialog({ view }: { view: BaselineView }) {
             </span>
           )}
         </div>
-        {view.failed && (
-          <p role="alert" className="text-meta text-err-text">
-            {t('failed')}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant="primary">
-            {view.pending ? t('saving') : t('save')}
-          </Button>
+        <DialogFooter>
+          {view.failed && (
+            <p role="alert" className="w-full text-meta text-err-text">
+              {t('failed')}
+            </p>
+          )}
           <DialogClose asChild>
             <Button type="button">{t('cancel')}</Button>
           </DialogClose>
-        </div>
+          <Button type="submit" variant="primary">
+            {view.pending ? t('saving') : t('save')}
+          </Button>
+        </DialogFooter>
       </form>
     </Dialog>
   );

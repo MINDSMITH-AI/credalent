@@ -9,7 +9,17 @@
 // - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
 import type { ReactNode } from 'react';
-import { Button, Dialog, DialogClose, Input, Label, PreviewConfirmCard, Select, Textarea } from '@credalent/ui';
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogFooter,
+  Input,
+  Label,
+  PreviewConfirmCard,
+  Select,
+  Textarea,
+} from '@credalent/ui';
 import {
   DESCRIPTION_MAX,
   descriptionPlaceholder,
@@ -329,12 +339,12 @@ export function NewJobForm(props: NewJobFormProps) {
         description={labels.discardBody}
         closeLabel={labels.close}
       >
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogFooter>
           <DialogClose asChild>
             <Button>{labels.keepEditing}</Button>
           </DialogClose>
           <Button onClick={props.onDiscard}>{labels.discard}</Button>
-        </div>
+        </DialogFooter>
       </Dialog>
     </>
   );

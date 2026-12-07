@@ -2,7 +2,8 @@
 
 import { Children, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './Button.tsx';
-import { Dialog, type DialogProps } from './Dialog.tsx';
+import { cx } from './cx.ts';
+import { Dialog, DialogFooter, type DialogProps } from './Dialog.tsx';
 
 // AGENTS.md 1.5: every proposed change is shown first and applied only by Confirm. The card never performs the
 // action; it emits onConfirm, onEdit and onCancel. All labels come from i18n through props.
@@ -82,12 +83,40 @@ type BodyProps = Omit<PreviewConfirmProps, 'title' | 'onConfirm'> & {
   failed: boolean;
   confirm: () => void;
   cancelRef?: RefObject<HTMLButtonElement | null>;
+  /** In a Dialog: the consequence, a failure and the buttons stay in view while a long preview scrolls. */
+  pinned?: boolean;
 };
 
-function PreviewBody({ cancelRef, ...p }: BodyProps) {
-  return (
+function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
+  // Not `disabled` while pending: disabling the focused button drops focus to <body>, outside the dialog.
+  // The guard in usePreviewConfirm makes extra presses no-ops; the label and aria-busy show the state.
+  const confirm = (
+    <Button
+      variant="primary"
+      aria-busy={p.pending || undefined}
+      disabled={!p.pending && p.confirmDisabled}
+      onClick={p.confirm}
+    >
+      {p.pending ? p.pendingLabel : p.confirmLabel}
+    </Button>
+  );
+  const others = (
     <>
-      {p.children && <div className="text-body text-text">{p.children}</div>}
+      {p.editLabel && p.onEdit && (
+        <Button disabled={p.pending} onClick={p.onEdit}>
+          {p.editLabel}
+        </Button>
+      )}
+      {p.secondaryAction}
+    </>
+  );
+  const cancel = (
+    <Button ref={cancelRef} variant={pinned ? 'secondary' : 'ghost'} disabled={p.pending} onClick={p.onCancel}>
+      {p.cancelLabel}
+    </Button>
+  );
+  const actions = (
+    <>
       {p.consequence && <p className="mt-3 text-body text-text-2">{p.consequence}</p>}
       {p.failed && (
         <p
@@ -98,28 +127,35 @@ function PreviewBody({ cancelRef, ...p }: BodyProps) {
           {p.errorMessage}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {/* Not `disabled` while pending: disabling the focused button drops focus to <body>, outside the dialog.
-            The guard in usePreviewConfirm makes extra presses no-ops; the label and aria-busy show the state. */}
-        <Button
-          variant="primary"
-          aria-busy={p.pending || undefined}
-          disabled={!p.pending && p.confirmDisabled}
-          onClick={p.confirm}
-        >
-          {p.pending ? p.pendingLabel : p.confirmLabel}
-        </Button>
-        {p.editLabel && p.onEdit && (
-          <Button disabled={p.pending} onClick={p.onEdit}>
-            {p.editLabel}
-          </Button>
+      <div className={cx('mt-4 flex flex-wrap gap-2', pinned && 'justify-end')}>
+        {/* A dialog ends with its primary button, like every DialogFooter; the inline banner starts with it. */}
+        {pinned ? (
+          <>
+            {cancel}
+            {others}
+            {confirm}
+          </>
+        ) : (
+          <>
+            {confirm}
+            {others}
+            {cancel}
+          </>
         )}
-        {p.secondaryAction}
-        <Button ref={cancelRef} variant="ghost" disabled={p.pending} onClick={p.onCancel}>
-          {p.cancelLabel}
-        </Button>
       </div>
       <p className="mt-3 text-meta text-text-2">{p.footer}</p>
+    </>
+  );
+  return (
+    <>
+      {p.children && <div className={cx('text-body text-text', pinned && 'mb-4')}>{p.children}</div>}
+      {pinned ? (
+        <DialogFooter>
+          <div className="w-full *:first:mt-0">{actions}</div>
+        </DialogFooter>
+      ) : (
+        actions
+      )}
     </>
   );
 }
@@ -173,7 +209,7 @@ export function PreviewConfirmCard({
       }}
       {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
     >
-      <PreviewBody {...body} {...state} onCancel={requestClose} cancelRef={cancelRef} />
+      <PreviewBody {...body} {...state} onCancel={requestClose} cancelRef={cancelRef} pinned />
     </Dialog>
   );
 }

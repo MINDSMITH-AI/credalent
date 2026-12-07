@@ -132,7 +132,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
         title={preview}
         description={t('previewNote')}
         closeLabel={tPack('share.close')}
-        className="max-w-295"
+        className="sm:max-w-295"
       >
         {/* The client's page itself (AIV-P1-269), drawn from the draft with its answers disabled. */}
         <ClientPage

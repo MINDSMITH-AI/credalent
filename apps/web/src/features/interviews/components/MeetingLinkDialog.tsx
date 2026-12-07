@@ -4,7 +4,7 @@
 // Schedule dialog's pattern with the shared Dialog and fields.
 import { useTranslations } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
-import { Button, Dialog, Input, Label } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, Input, Label } from '@credalent/ui';
 import { useId } from 'react';
 import type { MeetingLinkView } from '../domain/meetingLink.ts';
 
@@ -48,13 +48,13 @@ export function MeetingLinkDialog({ view }: { view: MeetingLinkView }) {
               {t('meetingLink.help')}
             </p>
           </div>
-          {view.error && (
-            // The message names what is wanted; it never repeats what was pasted (AGENTS.md 1.2).
-            <p id={`${id}-error`} role="alert" className="text-meta font-semibold text-err-text">
-              {t(`meetingLink.errors.${view.error}`)}
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogFooter>
+            {view.error && (
+              // The message names what is wanted; it never repeats what was pasted (AGENTS.md 1.2).
+              <p id={`${id}-error`} role="alert" className="w-full text-meta font-semibold text-err-text">
+                {t(`meetingLink.errors.${view.error}`)}
+              </p>
+            )}
             {row.meetingUrl && (
               <Button type="button" variant="ghost" onClick={view.onRemove} disabled={view.pending}>
                 {t('meetingLink.remove')}
@@ -66,7 +66,7 @@ export function MeetingLinkDialog({ view }: { view: MeetingLinkView }) {
             <Button type="submit" variant="primary" disabled={view.pending}>
               {view.pending ? t('meetingLink.saving') : t('meetingLink.save')}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       )}
     </Dialog>

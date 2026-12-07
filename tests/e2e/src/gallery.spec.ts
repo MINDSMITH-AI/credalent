@@ -1,5 +1,14 @@
-import { expect, test } from '@playwright/test';
-import { css, expectAccessible, openGallery, themes } from './gallery.ts';
+import { expect, test, type Locator } from '@playwright/test';
+import { css, expectAccessible, focusInView, openGallery, themes } from './gallery.ts';
+
+/** Whether the focused control, with its 4 px focus ring, is wholly between a dialog's pinned title and action row. */
+const clearOfPinnedRows = (dialog: Locator) =>
+  dialog.evaluate((el) => {
+    const focused = document.activeElement?.getBoundingClientRect();
+    const title = el.querySelector('h2')?.getBoundingClientRect();
+    const footer = el.querySelector('[data-dialog-footer]')?.getBoundingClientRect();
+    return !!focused && !!title && !!footer && focused.top - 4 >= title.bottom && focused.bottom + 4 <= footer.top;
+  });
 
 const sections = [
   'colours',
@@ -139,6 +148,107 @@ for (const theme of themes) {
       await expect(page.locator('#preview output')).toHaveText(/2 evidence requests sent/, { timeout: 10_000 });
       await expectAccessible(page);
       await expect(page.locator('section#preview')).toHaveScreenshot(`preview-sent-${theme}.png`);
+    });
+
+    // AIV-P1-308: a long preview scrolls inside the dialog; its title, close button and actions stay in view, and the
+    // page behind never moves. The card's content is stretched, as a pack's results email is.
+    // mutation check: removed sticky from the title, then from DialogFooter -> failed each time
+    test('a long dialog scrolls its content only, with its title and buttons in view', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.addStyleTag({ content: '[role="dialog"] div:has(+ [data-dialog-footer]) { min-height: 2000px }' });
+      await page.getByRole('button', { name: 'Preview a move (confirm fails)' }).click();
+      const card = page.getByRole('dialog', { name: 'Preview: move Sara Al Qahtani to Round 2' });
+      const pinned = [
+        card.getByRole('heading', { name: 'Preview: move Sara Al Qahtani to Round 2' }),
+        card.getByRole('button', { name: 'Close' }),
+        card.getByRole('button', { name: 'Confirm move' }),
+        card.getByText('Nothing changes until you confirm.'),
+      ];
+      const expectPinned = async () => {
+        for (const part of pinned) await expect(part).toBeInViewport({ ratio: 1 });
+      };
+      const scrolled = () => card.evaluate((el) => el.scrollTop);
+      await expect(card.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      expect(await card.boundingBox()).toMatchObject({ y: 16, width: 768, height: 768 });
+      expect(await scrolled()).toBe(0);
+      await expectPinned();
+      await expectAccessible(page);
+
+      const pageAt = await page.evaluate(() => window.scrollY);
+      await page.mouse.move(640, 400);
+      await page.mouse.wheel(0, 600);
+      await expect.poll(scrolled).toBe(600);
+      await expectPinned();
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(scrolled).toBeGreaterThan(600);
+      // Past the dialog's end, and over the page beside it.
+      await page.mouse.wheel(0, 5000);
+      await page.mouse.move(20, 400);
+      await page.mouse.wheel(0, 600);
+      await expectPinned();
+      expect(await page.evaluate(() => window.scrollY)).toBe(pageAt);
+
+      // A pinned button taking focus moves nothing, and a failed confirm is seen wherever the content is scrolled to.
+      await card.evaluate((el) => el.scrollTo(0, 690));
+      await card.getByRole('button', { name: 'Confirm move' }).focus();
+      await card.getByRole('button', { name: 'Close' }).focus();
+      await card.getByRole('button', { name: 'Confirm move' }).click();
+      await expect(card.getByRole('alert')).toBeInViewport({ ratio: 1 });
+      expect(await scrolled()).toBe(690);
+
+      // With that taller footer and a wrapped title, on a phone, a focused field is still clear of both.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await card.evaluate((el) => {
+        const field = document.createElement('input');
+        field.setAttribute('aria-label', 'Field far down');
+        field.style.cssText = 'display: block; margin-top: 1000px; height: 40px';
+        el.querySelector('[data-dialog-footer]')?.previousElementSibling?.append(field);
+      });
+      for (const from of [0, 5000]) {
+        await card.getByRole('button', { name: 'Close' }).focus();
+        await card.evaluate((el, top) => el.scrollTo(0, top), from);
+        await card.getByRole('textbox', { name: 'Field far down' }).focus();
+        expect(await clearOfPinnedRows(card)).toBe(true);
+      }
+
+      // 1280 by 800 at 200% zoom: the actions scroll with the content instead of covering it.
+      await page.setViewportSize({ width: 640, height: 400 });
+      await card.evaluate((el) => el.scrollTo(0, 0));
+      await expect(card.getByRole('heading', { name: 'Preview: move' })).toBeInViewport({ ratio: 1 });
+      await expect(card.getByRole('button', { name: 'Confirm move' })).not.toBeInViewport();
+      await card.getByRole('button', { name: 'Cancel' }).focus();
+      for (const name of ['Cancel', 'Edit', 'Confirm move']) {
+        await expect(card.getByRole('button', { name })).toBeFocused();
+        expect(await focusInView(page)).toBe('visible');
+        await page.keyboard.press('Tab');
+      }
+    });
+
+    // mutation check: removed onFocus={clearPinnedRows} from Dialog -> failed
+    test('a long form on a phone keeps each field clear of the title and buttons, by Tab both ways', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 660 });
+      await page.getByRole('button', { name: 'Open dialog' }).click();
+      const form = page.getByRole('dialog', { name: 'Rename job' });
+      const fields = ['New title', 'Reason', 'Note for the hiring owner', 'Note for the team'];
+      const [cancel, save] = ['Cancel', 'Save title'].map((name) => form.getByRole('button', { name }));
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (const name of key === 'Tab' ? fields : fields.toReversed()) {
+          await expect(form.getByRole('textbox', { name })).toBeFocused();
+          expect(await clearOfPinnedRows(form), `${name} by ${key}`).toBe(true);
+          if (key === 'Tab' || name !== fields[0]) await page.keyboard.press(key);
+        }
+        if (key === 'Tab') {
+          await expect(form.getByRole('button', { name: 'Cancel' })).toBeFocused();
+          await page.keyboard.press('Shift+Tab');
+        }
+      }
+      // The action row every dialog ends with: at the inline end, Cancel before the main action.
+      const [panel, first, last] = await Promise.all([form, cancel, save].map((part) => part?.boundingBox()));
+      if (!panel || !first || !last) throw new Error('The dialog or its buttons are not drawn.');
+      expect(first.x + first.width).toBeLessThan(last.x);
+      expect(Math.round(panel.x + panel.width - last.x - last.width)).toBe(25); // 24 px padding and the border
     });
 
     // AIV-P1-168: Cancel and Escape return focus to the opener, with its focus ring; Escape while sending does nothing.

@@ -4,7 +4,7 @@ export { Card, Skeleton } from './Card.tsx';
 export type { CardProps, SkeletonProps } from './Card.tsx';
 export { Checkbox } from './Checkbox.tsx';
 export type { CheckboxProps } from './Checkbox.tsx';
-export { Dialog, DialogClose } from './Dialog.tsx';
+export { Dialog, DialogClose, DialogFooter } from './Dialog.tsx';
 export type { DialogProps } from './Dialog.tsx';
 export { Input, Label, Select, Textarea } from './Field.tsx';
 export type { InputProps, LabelProps, SelectProps, TextareaProps } from './Field.tsx';

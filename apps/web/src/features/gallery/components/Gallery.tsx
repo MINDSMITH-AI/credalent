@@ -7,6 +7,8 @@ import {
   Checkbox,
   Chip,
   Dialog,
+  DialogClose,
+  DialogFooter,
   Input,
   Label,
   RadioGroup,
@@ -177,7 +179,24 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
               description={sample.overlays.dialogBody}
               closeLabel={sample.overlays.close}
               trigger={<Button>{sample.overlays.openDialog}</Button>}
-            />
+            >
+              <div className="flex flex-col gap-4">
+                {sample.overlays.dialogFields.map((label, i) => (
+                  <div key={label} className="flex flex-col gap-1">
+                    <Label htmlFor={`g-dialog-${i}`}>{label}</Label>
+                    {i === 0 ? <Input id={`g-dialog-${i}`} /> : <Textarea id={`g-dialog-${i}`} rows={4} />}
+                  </div>
+                ))}
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button>{sample.overlays.dialogCancel}</Button>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button variant="primary">{sample.overlays.dialogSave}</Button>
+                  </DialogClose>
+                </DialogFooter>
+              </div>
+            </Dialog>
             <Dialog
               side
               title={sample.overlays.sideTitle}

@@ -109,9 +109,12 @@ test('the results preview offers "Copy report" and no send button, and the copy 
       }, theme);
       await expectAccessible(page);
     }
+    // AIV-P1-308: the outcome is beside the buttons, in view above a report longer than the window.
+    await page.addStyleTag({ content: '[role="dialog"] section[aria-label="The report"] { min-height: 2000px }' });
     await dialog.getByRole('button', { name: 'Copy report' }).focus();
     await page.keyboard.press('Enter');
     await expect(dialog.getByRole('status')).toHaveText('Report copied.');
+    await expect(dialog.getByRole('status')).toBeInViewport({ ratio: 1 });
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/^Interview results: Senior AI Engineer\nDecisions recorded by /);
     expect(copied).toMatch(/\nRanking orders attention\. A person made every decision here\.$/);

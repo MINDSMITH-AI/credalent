@@ -25,6 +25,7 @@ test('Scenario: Find a candidate: "Sara" lists Sara Al Qahtani once, with her jo
   await signIn(page, { email: AP });
   await page.goto('/app');
   const palette = await search(page, 'Sara');
+  expect((await palette.boundingBox())?.width).toBe(768); // the one dialog width (AIV-P1-308)
   const sara = palette.getByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' });
   await expect(sara).toHaveCount(1);
   await expect(sara).toHaveAttribute('href', /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);

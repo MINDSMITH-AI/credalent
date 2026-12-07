@@ -1,7 +1,7 @@
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { useRef, type ComponentProps, type ReactNode } from 'react';
+import { useRef, type ComponentProps, type FocusEvent, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { CloseIcon } from './CloseIcon.tsx';
 import { cx } from './cx.ts';
@@ -27,7 +27,7 @@ export type DialogProps = {
   onEscapeKeyDown?: ContentProps['onEscapeKeyDown'];
   /** A full-height panel at the inline end, for a record opened from the page, instead of a centred dialog. */
   side?: boolean;
-  /** For layout (e.g. a wider max-w), not for padding or colour. */
+  /** Only for a preview of a whole page, which needs its width; at `sm:` so it wins over the one shared width. */
   className?: string;
   children?: ReactNode;
 };
@@ -35,9 +35,44 @@ export type DialogProps = {
 /** Wrap a footer Button in DialogClose to close the dialog without controlling `open`. */
 export const DialogClose = DialogPrimitive.Close;
 
-// Radix traps focus, restores it to the trigger, closes on Escape and labels the dialog by its title.
-// A pass-through frame inset 16 px from the viewport centres the panel; max-h-full caps it to the frame, so tall
-// content scrolls inside the panel at 390 px and at 200% zoom.
+/**
+ * The dialog's action row, last in its content or form; pinned to the bottom while the content scrolls. Put a refused
+ * save's message in it (`w-full`), so it is seen wherever the content is scrolled to. On a window under 40rem high
+ * (200% zoom) it scrolls with the content, which it would otherwise cover.
+ */
+export function DialogFooter({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-dialog-footer
+      className="bottom-0 z-10 -mx-6 flex flex-wrap justify-end gap-2 border-t border-border bg-surface-raised px-6 py-4 [@media(min-height:40rem)]:sticky"
+    >
+      {children}
+    </div>
+  );
+}
+
+const FOCUS_RING = 4;
+
+/**
+ * Scrolls a field reached by keyboard out from under the pinned title and footer (WCAG 2.4.11). Browsers count a field
+ * under a sticky row as in view, and scroll padding would move the content whenever a pinned button takes focus.
+ */
+function clearPinnedRows({ currentTarget: panel, target }: FocusEvent<HTMLElement>) {
+  const footer = panel.querySelector('[data-dialog-footer]');
+  // Not a checkbox or button pressed by mouse (below): moving it between press and release would lose the click.
+  if (!panel.querySelector('[data-dialog-body]')?.contains(target) || footer?.contains(target)) return;
+  if (!target.matches(':focus-visible')) return;
+  const under = footer ? target.getBoundingClientRect().bottom + FOCUS_RING - footer.getBoundingClientRect().top : 0;
+  if (under > 0) panel.scrollTop += Math.ceil(under);
+  const title = panel.firstElementChild?.getBoundingClientRect().bottom ?? 0;
+  const over = title + FOCUS_RING - target.getBoundingClientRect().top;
+  if (over > 0) panel.scrollTop -= Math.ceil(over);
+}
+
+// Radix traps focus, restores it to the trigger, closes on Escape, labels the dialog by its title and stops the page
+// behind from scrolling. A pass-through frame inset 16 px from the viewport centres the panel; max-h-full caps it to the
+// frame, so tall content scrolls inside the panel at 390 px and at 200% zoom. The title, the close button and a
+// DialogFooter are sticky inside that one scroller, so the arrow keys scroll it from any of them.
 export function Dialog({
   title,
   description,
@@ -68,8 +103,9 @@ export function Dialog({
         >
           <DialogPrimitive.Content
             className={cx(
-              'pointer-events-auto relative max-h-full w-full overflow-y-auto border-border bg-surface-raised p-6 shadow-pop',
-              side ? 'max-w-md border-s' : 'max-w-lg rounded-card border',
+              'pointer-events-auto relative flex max-h-full w-full flex-col overflow-y-auto border-border bg-surface-raised shadow-pop',
+              side ? 'max-w-md border-s' : 'max-w-3xl rounded-card border',
+              'pb-6 has-data-dialog-footer:pb-0',
               'transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none',
               className,
             )}
@@ -86,25 +122,35 @@ export function Dialog({
               if (opener.current instanceof HTMLElement) opener.current.focus();
             }}
             {...(onEscapeKeyDown ? { onEscapeKeyDown } : {})}
+            onFocus={clearPinnedRows}
           >
-            <DialogPrimitive.Title className="pe-10 font-display text-section text-text">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="sticky top-0 z-10 bg-surface-raised ps-6 pe-16 pt-6 pb-2 font-display text-section text-text">
+              {title}
+            </DialogPrimitive.Title>
             {description && (
-              <DialogPrimitive.Description className="mt-2 text-body text-text-2">
+              <DialogPrimitive.Description className="px-6 text-body text-text-2">
                 {description}
               </DialogPrimitive.Description>
             )}
-            {children && <div className="mt-4">{children}</div>}
-            <DialogPrimitive.Close asChild>
-              <Button
-                variant="ghost"
-                size="iconOnly"
-                aria-label={closeLabel}
-                disabled={closeDisabled}
-                className="absolute end-2 top-2"
-              >
-                <CloseIcon />
-              </Button>
-            </DialogPrimitive.Close>
+            {children && (
+              <div data-dialog-body className={cx('px-6', description ? 'pt-4' : 'pt-2')}>
+                {children}
+              </div>
+            )}
+            {/* Last in the DOM, so initial focus goes to the content; drawn first, over the title. */}
+            <div className="sticky top-0 z-20 order-first">
+              <DialogPrimitive.Close asChild>
+                <Button
+                  variant="ghost"
+                  size="iconOnly"
+                  aria-label={closeLabel}
+                  disabled={closeDisabled}
+                  className="absolute end-2 top-2"
+                >
+                  <CloseIcon />
+                </Button>
+              </DialogPrimitive.Close>
+            </div>
           </DialogPrimitive.Content>
         </div>
       </DialogPrimitive.Portal>

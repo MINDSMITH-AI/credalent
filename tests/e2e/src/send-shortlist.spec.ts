@@ -192,6 +192,7 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
   await page.getByRole('button', { name: 'Preview as Huda Client' }).click();
   const dialog = page.getByRole('dialog', { name: 'Preview as Huda Client' });
   await expect(dialog).toContainText(note);
+  expect((await dialog.boundingBox())?.width).toBe(1180); // a whole page, so wider than other dialogs (AIV-P1-308)
   for (const [name] of PEOPLE.slice(0, 3)) await expect(dialog).toContainText(name);
   await expect(dialog).toContainText('% verified');
   await expect(dialog).not.toContainText('Fatima');

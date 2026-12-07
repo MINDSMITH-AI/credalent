@@ -9,7 +9,7 @@ import {
   NOTICE_MAX_DAYS,
   SALARY_CURRENCIES,
 } from '@credalent/decisions';
-import { Button, Card, Dialog, Input, Label, Select, Textarea } from '@credalent/ui';
+import { Button, Card, Dialog, DialogFooter, Input, Label, Select, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { NOTE_MAX, type FactsForm, type FactsView, type NoteView, type PackPage } from '../domain/pack.ts';
 
@@ -209,19 +209,19 @@ export function MemberFacts({
             {text('availability', AVAILABILITY_MAX, p)}
           </>
         ))}
-        {view.failed && (
-          <p role="alert" className="text-meta font-semibold text-err-text">
-            {t('failed')}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogFooter>
+          {view.failed && (
+            <p role="alert" className="w-full text-meta font-semibold text-err-text">
+              {t('failed')}
+            </p>
+          )}
           <Button type="button" onClick={() => view.onOpenChange(member.candidateId, false)} disabled={view.pending}>
             {t('cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={view.pending}>
             {view.pending ? t('saving') : t('save')}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );

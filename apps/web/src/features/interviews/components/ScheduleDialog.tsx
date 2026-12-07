@@ -11,7 +11,7 @@
 //   interviewer (`guest`, the owner's option (b), 6 Dec 2026) and added to the round once they have signed in.
 import { useTranslations } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
-import { Button, Checkbox, Dialog, Input, Label, Select } from '@credalent/ui';
+import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { InvitationPreview } from './InvitationPreview.tsx';
@@ -114,38 +114,38 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
             </p>
           </div>
           <p className="text-meta text-text-2">{t(view.canInvite ? 'schedule.noContactYet' : 'schedule.noContact')}</p>
-          {view.error && (
-            <p id={errorId} role="alert" className="text-meta font-semibold text-err-text">
-              {t(`schedule.errors.${view.error}`)}
-            </p>
-          )}
-          {view.clashAt && (
-            <div
-              role="alert"
-              className="flex flex-col gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-warn-text"
-            >
-              <p className="flex items-start gap-2 text-meta font-semibold">
-                <WarnIcon />
-                {t('schedule.clash', { at: new Date(view.clashAt) })}
+          <DialogFooter>
+            {view.error && (
+              <p id={errorId} role="alert" className="w-full text-meta font-semibold text-err-text">
+                {t(`schedule.errors.${view.error}`)}
               </p>
-              <Button
-                type="button"
-                onClick={() => void view.onSave(true)}
-                disabled={view.pending}
-                className="self-start"
+            )}
+            {view.clashAt && (
+              <div
+                role="alert"
+                className="flex w-full flex-col gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-warn-text"
               >
-                {t('schedule.keep')}
-              </Button>
-            </div>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
+                <p className="flex items-start gap-2 text-meta font-semibold">
+                  <WarnIcon />
+                  {t('schedule.clash', { at: new Date(view.clashAt) })}
+                </p>
+                <Button
+                  type="button"
+                  onClick={() => void view.onSave(true)}
+                  disabled={view.pending}
+                  className="self-start"
+                >
+                  {t('schedule.keep')}
+                </Button>
+              </div>
+            )}
             <Button type="button" onClick={view.onClose} disabled={view.pending}>
               {t('schedule.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={view.pending}>
               {view.pending ? t('schedule.saving') : t('schedule.save')}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       )}
     </Dialog>

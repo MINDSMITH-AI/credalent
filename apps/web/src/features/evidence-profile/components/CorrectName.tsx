@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, Input, Label, Textarea } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, Input, Label, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { NAME_MAX, NAME_REASON_MAX, type NameView } from '../domain/name.ts';
 
@@ -52,19 +52,19 @@ export function CorrectName({ view }: { view: NameView }) {
             onChange={(event) => view.onReasonChange(event.target.value)}
           />
         </div>
-        {view.failed && (
-          <p role="alert" className="text-meta font-semibold text-err-text">
-            {t('failed')}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogFooter>
+          {view.failed && (
+            <p role="alert" className="w-full text-meta font-semibold text-err-text">
+              {t('failed')}
+            </p>
+          )}
           <Button type="button" onClick={() => view.onOpenChange(false)} disabled={view.pending}>
             {t('cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={view.pending || !view.valid}>
             {view.pending ? t('saving') : t('save')}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );

@@ -7,6 +7,7 @@ import {
   DataTable,
   Dialog,
   DialogClose,
+  DialogFooter,
   Input,
   Label,
   SuccessBanner,
@@ -146,14 +147,14 @@ export function ClientsList({ view }: { view: ClientsView }) {
               {t(`errors.${view.renaming.error}`)}
             </p>
           )}
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogFooter>
             <DialogClose asChild>
               <Button>{t('cancel')}</Button>
             </DialogClose>
             <Button type="submit" variant="primary" disabled={view.pending}>
               {t('save')}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </Dialog>
 
@@ -165,14 +166,14 @@ export function ClientsList({ view }: { view: ClientsView }) {
         description={t('archiveBody')}
         closeLabel={t('close')}
       >
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogFooter>
           <DialogClose asChild>
             <Button>{t('cancel')}</Button>
           </DialogClose>
           <Button onClick={() => void view.onArchive()} disabled={view.pending}>
             {t('archive')}
           </Button>
-        </div>
+        </DialogFooter>
       </Dialog>
     </div>
   );
