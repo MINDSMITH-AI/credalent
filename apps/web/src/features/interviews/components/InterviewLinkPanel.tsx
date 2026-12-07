@@ -13,6 +13,8 @@ const focusOnOpen = (element: HTMLElement | null) => element?.focus();
 
 export function InterviewLinkPanel({ view }: { view: ScheduleView }) {
   const t = useTranslations('interviews.invitation');
+  // The one wording of this state, shared with the row's badge.
+  const row = useTranslations('interviews.linkRow');
   const id = useId();
   const { created } = view;
   if (!created) return null;
@@ -22,7 +24,7 @@ export function InterviewLinkPanel({ view }: { view: ScheduleView }) {
       <h3 id={`${id}-title`} className="text-h3">
         {t('link.panelTitle', { name })}
       </h3>
-      <StatusBadge status="informational" label={t('link.status')} />
+      <StatusBadge status="informational" label={row('status')} />
       <p className="text-body">{t('link.once', { name })}</p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-link`}>{t('link.linkLabel')}</Label>

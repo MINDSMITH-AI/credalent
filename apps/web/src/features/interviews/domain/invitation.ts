@@ -16,7 +16,8 @@ export type SendInvitationResult = { ok: true } | { ok: false; error: Invitation
  * "Create link" where Credalent's email is off (AIV-P1-307): the link, `<origin>/i/<token>`, and the invitation text with
  * it, shown once for the person to copy. `noEmail` never comes back: no address is needed.
  */
-export type CreateLinkResult = { ok: true; url: string; text: string } | { ok: false; error: InvitationError };
+export type CreateLinkResult =
+  { ok: true; url: string; text: string } | { ok: false; error: Exclude<InvitationError, 'noEmail'> };
 
 /** The draft the preview shows, from the row and the time and interviewer just saved. */
 export type InvitationDraft = {

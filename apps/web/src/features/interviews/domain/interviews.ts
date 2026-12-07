@@ -167,6 +167,8 @@ export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   reminded: Record<string, ReminderState>;
   /** Email can be sent here (OUTBOUND, AIV-P1-165), so a saved time offers the candidate's invitation (AIV-P2-090). */
   canInvite: boolean;
+  /** Where email is off, a link and the invitation text can be made to copy (AIV-P1-307). */
+  canCopy: boolean;
 };
 
 /** The scorecard page of one interview (AIV-P2-004). */

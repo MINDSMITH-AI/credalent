@@ -4026,11 +4026,11 @@
       "moved": "An invitation you already sent shows the old time.",
       "link": {
         "notSent": "Not created yet. Credalent sends no email here, so you send it yourself.",
+        "moved": "The old link no longer opens. This one is for the new time.",
         "consequence": "Credalent creates {name}'s interview page link and the invitation text. You copy them and send them from your own email. A link made before stops working.",
         "create": "Create link",
         "creating": "Creating link…",
         "panelTitle": "Interview link for {name}",
-        "status": "Link created, not emailed",
         "once": "Shown once. Send it to {name} yourself. Credalent has not emailed it.",
         "linkLabel": "Link to the interview page",
         "messageLabel": "Invitation text to send with it",
@@ -4045,7 +4045,6 @@
         "close": "Done",
         "errors": {
           "pastTime": "This time has passed. Choose a new time first.",
-          "noEmail": "The link was not created. Try again.",
           "changed": "This interview has changed. Reload the page to see it.",
           "failed": "The link was not created. Try again."
         }

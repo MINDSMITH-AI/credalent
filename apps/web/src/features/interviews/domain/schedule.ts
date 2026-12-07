@@ -144,6 +144,8 @@ export type ScheduleView = {
   interviewerCount: number;
   /** Whether email can be sent here (OUTBOUND): the dialog then offers the candidate's invitation after saving. */
   canInvite: boolean;
+  /** Where email is off, whether a link and its text can be made to copy (needs the email key and public origin). */
+  canCopy: boolean;
   /** The candidate's invitation preview, once the time is saved where email can be sent (AIV-P2-090). */
   invitation: InvitationDraft | null;
   /** Why the last "Send invitation" sent nothing. */

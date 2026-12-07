@@ -269,7 +269,7 @@ export function InterviewsList({
           onMeetingLink: meetingLink?.onOpen ?? null,
           onPanel: panel?.onOpen ?? null,
           // Where Credalent sends no email the recruiter sends the page link (AIV-P1-307); `onInvite` needs a booked time.
-          onLink: schedule && !schedule.canInvite ? schedule.onInvite : null,
+          onLink: schedule && !schedule.canInvite && schedule.canCopy ? schedule.onInvite : null,
         }}
       >
         {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}

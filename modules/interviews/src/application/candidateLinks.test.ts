@@ -322,6 +322,14 @@ describe('issueCandidateLink', () => {
     expect(JSON.stringify(stored)).not.toContain(TOKEN);
   });
 
+  // SAFETY: mutation check: ignored the null answer of the locked re-check (no throw) -> this test failed
+  it('is refused as not_schedulable when the locked row is no longer scheduled at the time that was read', async () => {
+    const { issueLink, issue } = issueSetup();
+    issue.mockResolvedValueOnce(null);
+    await expect(issueLink(ctx, id(60))).rejects.toMatchObject({ code: 'not_schedulable' });
+    expect(issue.mock.calls[0]?.[2]).toEqual(new Date('2026-12-08T10:00:00.000Z'));
+  });
+
   it('says whether it replaced a link that was still open', async () => {
     const { issueLink, issue } = issueSetup();
     issue.mockResolvedValueOnce(true);

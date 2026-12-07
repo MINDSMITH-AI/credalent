@@ -21,10 +21,12 @@ import type { Scope } from './slot.ts';
 /** The links over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type LinkStore = {
   /**
-   * Stores the link and revokes the interview's earlier ones, so one link is open at a time (two issues at once queue
-   * behind each other). True when an earlier open link was revoked.
+   * Locks the interview's row, then stores the link and revokes the interview's earlier ones, so one link is open at a
+   * time (two issues at once queue behind each other). Null, storing nothing, when the locked row is no longer a
+   * scheduled interview at `scheduledAt` (a reschedule, withdrawal or cancel got there first); else true when an earlier
+   * open link was revoked.
    */
-  issue(link: CandidateLink, at: Date): Promise<boolean>;
+  issue(link: CandidateLink, at: Date, scheduledAt: Date): Promise<boolean | null>;
   /** Which of these interviews have a link open at `at`: not revoked, not expired. */
   openFor(workspaceId: string, interviewIds: string[], at: Date): Promise<string[]>;
   findByHash(workspaceId: string, tokenHash: string): Promise<CandidateLink | null>;
@@ -73,7 +75,10 @@ export function linkUseCases(ports: LinkPorts) {
           guidelinesVersion: null,
         },
         createdAt,
+        scheduledAt,
       );
+      // SAFETY: the status and time read above are only trusted once the row is locked; a change in between refuses.
+      if (replaced === null) throw new InterviewError('not_schedulable');
       return { token, expiresAt, replaced };
     },
 

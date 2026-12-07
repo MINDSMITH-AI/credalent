@@ -59,12 +59,14 @@ function Harness({
   row = daniel,
   makeLink,
   copy,
+  canCopy = true,
 }: {
   schedule: (input: unknown) => Promise<ScheduleResult>;
   send?: Send | undefined;
   row?: InterviewRow | undefined;
   makeLink?: MakeLink | undefined;
   copy?: Copy | undefined;
+  canCopy?: boolean;
 }) {
   const view = useScheduleController(
     [{ value: LINA, label: 'Lina Haddad' }],
@@ -76,6 +78,8 @@ function Harness({
       ...(copy && { copyText: copy }),
     },
     !!send,
+    undefined,
+    canCopy,
   );
   return (
     <InterviewsList
@@ -101,11 +105,18 @@ const show = (
   schedule: (input: unknown) => Promise<ScheduleResult>,
   send?: Send,
   row?: InterviewRow,
-  link?: { makeLink?: MakeLink; copy?: Copy },
+  link?: { makeLink?: MakeLink; copy?: Copy; canCopy?: boolean },
 ) =>
   render(
     <IntlProvider {...intl}>
-      <Harness schedule={schedule} send={send} row={row} makeLink={link?.makeLink} copy={link?.copy} />
+      <Harness
+        schedule={schedule}
+        send={send}
+        row={row}
+        makeLink={link?.makeLink}
+        copy={link?.copy}
+        canCopy={link?.canCopy ?? true}
+      />
     </IntlProvider>,
   );
 
@@ -343,6 +354,14 @@ describe('Reschedule', () => {
     ).toBeTruthy();
   });
 
+  it('where email is off, the link preview says the old link no longer opens, not that an invitation shows the old time', async () => {
+    const dialog = await open(async () => ({ ok: true }));
+    await save(dialog);
+    const card = within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
+    expect(card.textContent).toContain('The old link no longer opens.');
+    expect(card.textContent).not.toContain('An invitation you already sent');
+  });
+
   it('is not offered once the interview has started', () => {
     show(async () => ({ ok: true }), undefined, { ...booked, status: 'in_progress' });
     expect(screen.queryByRole('button', { name: 'Reschedule Daniel Novak' })).toBeNull();
@@ -450,6 +469,22 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     show(async () => ({ ok: true }), undefined, { ...booked, linkOpen: true });
     expect(screen.getByText('Link created, not emailed')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Make a new interview link for Daniel Novak' })).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: ignored canCopy (offered "Create link" with no email key or origin) -> this test failed
+  it('where email is off and no link can be made (no key or origin), the row offers none and a saved time just closes', async () => {
+    show(async () => ({ ok: true }), undefined, booked, { canCopy: false });
+    expect(screen.queryByRole('button', { name: /interview link/i })).toBeNull();
+    cleanup();
+    show(async () => ({ ok: true }), undefined, undefined, { canCopy: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
+    await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Scheduled. Nobody has been contacted.')).toBeTruthy();
   });
 
   it('where email is on, the row offers no link: the invitation is sent instead', () => {

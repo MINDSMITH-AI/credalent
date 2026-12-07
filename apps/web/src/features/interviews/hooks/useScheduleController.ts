@@ -1,6 +1,7 @@
 import { useTimeZone } from '@credalent/i18n/react';
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
+import { copyText } from '@/features/members';
 import type { CalendarView, PickedTime } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { InvitationDraft, InvitationError } from '../domain/invitation.ts';
@@ -13,7 +14,6 @@ import {
   type ScheduleError,
   type ScheduleView,
 } from '../domain/schedule.ts';
-import { copyText } from '../services/clipboard.ts';
 import { sendInterviewInvitation } from '../services/interviewInvitation.ts';
 import { createInterviewLink } from '../services/interviewLink.ts';
 import { rescheduleInterview, scheduleInterview } from '../services/scheduleInterview.ts';
@@ -54,6 +54,7 @@ export function useScheduleController(
   services: Services = { scheduleInterview },
   canInvite = false,
   onSaved?: CalendarView['onSaved'],
+  canCopy = false,
 ): ScheduleView {
   const timeZone = useTimeZone();
   const [row, setRow] = useState<InterviewRow | null>(null);
@@ -196,9 +197,12 @@ export function useScheduleController(
         if (result.ok) {
           onSaved?.({ interviewId: row.id, scheduledAt: at.toISOString(), moved: row.scheduledAt !== null });
           // The action's revalidatePath brings the new time; no second refresh here.
-          setInvitation(
-            draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
-          );
+          // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
+          if (!canInvite && !canCopy) close(saved);
+          else
+            setInvitation(
+              draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
+            );
         } else if (result.error === 'clash') setClashes(result.clashes);
         else {
           setError(result.error);
@@ -212,13 +216,14 @@ export function useScheduleController(
     },
     done,
     canInvite,
+    canCopy,
     invitation,
     invitationError,
     created,
     copied,
     async onCopy(what) {
-      const value = created && (what === 'link' ? created.url : created.text);
-      if (value === null || value === undefined) return;
+      if (!created) return;
+      const value = what === 'link' ? created.url : created.text;
       setCopied(
         await (services.copyText ?? copyText)(value).then(
           () => what,

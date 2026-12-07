@@ -37,7 +37,10 @@ export async function createInterviewLink(input: unknown): Promise<CreateLinkRes
     if (error instanceof InvitationRefused) {
       // Where email is on, or off without its key, there is nothing to copy: the same words as any other failure.
       const { outcome } = error;
-      return { ok: false, error: outcome === 'emailOff' ? 'failed' : outcome === 'noTime' ? 'changed' : outcome };
+      return {
+        ok: false,
+        error: outcome === 'noTime' ? 'changed' : outcome === 'emailOff' || outcome === 'noEmail' ? 'failed' : outcome,
+      };
     }
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();

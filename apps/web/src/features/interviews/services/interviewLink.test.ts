@@ -22,18 +22,26 @@ const fake = vi.hoisted(() => ({
   revalidate: vi.fn(),
   log: vi.fn(),
   copyable: true,
+  spans: [] as { name: string; attributes: Record<string, unknown>; exceptions: string[] }[],
 }));
-vi.mock('@/server/workspace', () => ({
-  workspaceAction:
-    (
-      _action: string,
-      handler: (ctx: object, input: unknown) => unknown,
-      { input }: { input: { parse(v: unknown): unknown } },
-    ) =>
-    (raw: unknown) =>
-      handler({ tx: {}, workspaceId: W1, userId: 'u-ayesha', role: 'recruiter' }, input.parse(raw)),
-  getWorkspaces: () => ({ authorize: fake.authorize, getMembership: async () => ({ title: null }) }),
-}));
+vi.mock('@/server/workspace', async () => {
+  const { annotateSpan, withSpan } = await import('@credalent/observability');
+  return {
+    // As the real one: a span named for the action, the workspace id on it, the handler inside.
+    workspaceAction:
+      (
+        action: string,
+        handler: (ctx: object, input: unknown) => unknown,
+        { input }: { input: { parse(v: unknown): unknown } },
+      ) =>
+      (raw: unknown) =>
+        withSpan(`action ${action}`, async () => {
+          annotateSpan({ 'workspace.id': W1 });
+          return handler({ tx: {}, workspaceId: W1, userId: 'u-ayesha', role: 'recruiter' }, input.parse(raw));
+        }),
+    getWorkspaces: () => ({ authorize: fake.authorize, getMembership: async () => ({ title: null }) }),
+  };
+});
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({ getInterview: fake.interview, issueCandidateLink: fake.issueLink }),
 }));
@@ -77,6 +85,19 @@ vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) 
 vi.mock('@credalent/observability', async (original) => ({
   ...(await original<object>()),
   log: { info: fake.log, error: fake.log },
+  // Records what a span would carry: its name, attributes and any exception passing through (as OTel does).
+  withSpan: async (name: string, work: () => Promise<unknown>) => {
+    const span = { name, attributes: {}, exceptions: [] as string[] };
+    fake.spans.push(span);
+    try {
+      return await work();
+    } catch (error) {
+      span.exceptions.push(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+      throw error;
+    }
+  },
+  annotateSpan: (attributes: Record<string, unknown>) =>
+    void Object.assign(fake.spans.at(-1)?.attributes ?? {}, attributes),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: fake.revalidate }));
 vi.mock('next/navigation', () => ({
@@ -115,6 +136,7 @@ const scheduled = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   writes.length = 0;
+  fake.spans.length = 0;
   fake.copyable = true;
   fake.interview.mockResolvedValue(scheduled());
   fake.issueLink.mockImplementation(async () => {
@@ -227,5 +249,22 @@ describe('createInterviewLink', () => {
     await createInterviewLink({ interviewId: INTERVIEW, scheduledAt: AT });
     expect(fake.log).not.toHaveBeenCalled();
     expect(await createInterviewLink({ interviewId: 'x' })).toEqual({ ok: false, error: 'changed' });
+  });
+
+  // SAFETY: mutation check: put the link on the span (annotateSpan({ 'link.url': url }) in createInvitationLink) -> this test failed
+  it('the span, its attributes and any exception through it carry no token, link, text or candidate name', async () => {
+    await createInterviewLink({ interviewId: INTERVIEW, scheduledAt: AT });
+    fake.copyable = false;
+    await createInterviewLink({ interviewId: INTERVIEW, scheduledAt: AT });
+    fake.copyable = true;
+    fake.interview.mockResolvedValueOnce(scheduled({ status: 'in_progress' }));
+    await createInterviewLink({ interviewId: INTERVIEW, scheduledAt: AT });
+    expect(fake.spans.map((s) => s.name)).toEqual(Array(3).fill('action interview.schedule'));
+    // The refusals are thrown through the span, so their messages are recorded: names only, no value.
+    expect(fake.spans.some((s) => s.exceptions.length > 0)).toBe(true);
+    const telemetry = JSON.stringify(fake.spans);
+    expect(telemetry).toContain(W1);
+    expect(telemetry).not.toContain(TOKEN);
+    expect(telemetry).not.toMatch(/\/i\/|credalent\.example|Open your interview page|Sara|Hassan|example\.com/);
   });
 });

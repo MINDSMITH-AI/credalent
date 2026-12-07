@@ -10,7 +10,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getDecisions } from '@/server/decisions';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
-import { outboundOn, statusesByCause } from '@/server/notifications';
+import { getCopyableTexts, outboundOn, statusesByCause } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   inListOrder,
@@ -291,6 +291,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       timeOffers: await openOffers(ctx),
       reminded: await remindedAlready(ctx, open),
       canInvite: outboundOn(),
+      canCopy: getCopyableTexts() !== null,
     };
   });
   return result && result.value;

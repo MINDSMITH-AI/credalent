@@ -6,13 +6,21 @@ import { candidateLinks, interview } from './schema.ts';
 /** Candidate links (AIV-P1-199) over a workspace-scoped transaction: the workspace filter, then row-level security. */
 export function linkStore(tx: Tx): LinkStore {
   return {
-    async issue(link, at) {
+    async issue(link, at, scheduledAt) {
       // The interview's row is locked first, so two links issued at once queue and the second revokes the first.
-      await tx
+      const [locked] = await tx
         .select({ id: interview.id })
         .from(interview)
-        .where(and(eq(interview.workspaceId, link.workspaceId), eq(interview.id, link.interviewId)))
+        .where(
+          and(
+            eq(interview.workspaceId, link.workspaceId),
+            eq(interview.id, link.interviewId),
+            eq(interview.status, 'scheduled'),
+            eq(interview.scheduledAt, scheduledAt),
+          ),
+        )
         .for('update');
+      if (!locked) return null;
       // One open link per interview: a new one revokes the old.
       const revoked = await tx
         .update(candidateLinks)

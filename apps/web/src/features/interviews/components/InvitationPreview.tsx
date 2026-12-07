@@ -39,7 +39,7 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       onCancel={view.onNotNow}
     >
       <p className="text-meta font-semibold text-text-2">{link ? t('link.notSent') : t('notSent')}</p>
-      {draft.moved && <p className="mt-2 text-meta">{t('moved')}</p>}
+      {draft.moved && <p className="mt-2 text-meta">{link ? t('link.moved') : t('moved')}</p>}
       {!link && (
         <p className="mt-2">
           <span className="text-text-2">{t('subject')} </span>
@@ -64,7 +64,9 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       <p className="mt-3">{email.rich('reply', { hl: (chunks) => chunks })}</p>
       {view.invitationError && (
         <p role="alert" className="mt-3 text-meta font-semibold text-err-text">
-          {t(link ? `link.errors.${view.invitationError}` : `errors.${view.invitationError}`)}
+          {link
+            ? t(`link.errors.${view.invitationError === 'noEmail' ? 'failed' : view.invitationError}`)
+            : t(`errors.${view.invitationError}`)}
         </p>
       )}
     </PreviewBanner>

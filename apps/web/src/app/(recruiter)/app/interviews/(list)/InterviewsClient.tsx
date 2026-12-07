@@ -34,7 +34,13 @@ export function InterviewsClient({
   const data = { ...read, ongoing: inListOrder(atNow(read.ongoing, clock.now, timeZone)) };
   // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
   const calendar = useInterviewCalendarController([...data.ongoing, ...data.completed, ...data.cancelled], clock);
-  const schedule = useScheduleController(data.interviewers ?? [], undefined, data.canInvite, calendar.onSaved);
+  const schedule = useScheduleController(
+    data.interviewers ?? [],
+    undefined,
+    data.canInvite,
+    calendar.onSaved,
+    data.canCopy,
+  );
   const start = useStartController();
   const planNext = usePlanNextController();
   const meetingLink = useMeetingLinkController();

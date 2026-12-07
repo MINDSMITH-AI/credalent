@@ -78,6 +78,14 @@ export function interviewStore(tx: Tx): InterviewStore {
         );
     },
     async moveLinks(workspaceId, from, to) {
+      // The same row lock `issue` takes, so a link made for `to` at this moment queues behind the move.
+      await tx
+        .select({ id: interview.id })
+        .from(interview)
+        .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, to)))
+        .for('update');
+      // shortcut: a moved link and the target's own link can both be open for one round; issue links per round
+      // (AIV-P1-314, #1131) when this matters. Both stay open on purpose: the candidate must never lose access.
       await tx
         .update(candidateLinks)
         .set({ interviewId: to })
