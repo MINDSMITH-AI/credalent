@@ -109,7 +109,7 @@ export type {
   RequestChannel,
   RequestStatus,
 } from '../domain/request.ts';
-export type { PortalScope, PortalView, SaveOutcome } from '../application/portal.ts';
+export type { MyRequest, PortalKey, PortalScope, PortalView, SaveOutcome } from '../application/portal.ts';
 export type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
 /** The candidate upload portal (AIV-P1-041), built by `createEvidencePortal` in the composition. */
 export type EvidencePortal = ReturnType<typeof portalUseCases>;

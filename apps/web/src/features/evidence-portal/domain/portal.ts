@@ -44,6 +44,12 @@ export const saveInput = z.strictObject({
   login: z.string().max(100).nullable().optional(),
 });
 
+/** The same answers to one of the signed-in candidate's own requests (AIV-P3-013): its id stands where the token does. */
+export const accountSaveInput = saveInput.extend({ token: z.uuid() });
+
+/** A send from an emailed link with "link it to my account" ticked (AIV-P3-013): never without the tick. */
+export const linkingSaveInput = saveInput.extend({ send: z.literal(true), linkConsent: z.literal(true) });
+
 /** The portal's own upload limit message: "Files can be up to 20 MB." */
 export const PORTAL_MAX_BYTES = UPLOAD_LIMITS.portal.maxBytes;
 
@@ -86,6 +92,11 @@ export type Phase = 'editing' | 'saving' | 'sending' | SaveResult;
 /** The portal's view model: answering a link (`preview` false), or a recruiter's preview, which submits nothing. */
 export type PortalModel = {
   preview: boolean;
+  /** Opened from My applications (AIV-P3-013): the page sits inside the candidate site. */
+  account: boolean;
+  /** "Link it to my account", offered to a signed-in candidate on an emailed link (AIV-P3-013); null when it is not. */
+  linkConsent: boolean | null;
+  onLinkConsent: (agreed: boolean) => void;
   items: Record<string, ItemState>;
   phase: Phase;
   accept: string;

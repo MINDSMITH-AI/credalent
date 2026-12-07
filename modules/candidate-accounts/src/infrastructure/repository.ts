@@ -95,6 +95,7 @@ export function accountStore(tx: Tx): AccountStore {
             // Never null: filtered below.
             jobId: sql<string>`${consent.jobId}`,
             workspaceCandidateId: workspaceLink.workspaceCandidateId,
+            grantedAt: consent.grantedAt,
           })
           .from(consent)
           // SAFETY: by consent, never by workspace: another link there can name another person (schema.ts).

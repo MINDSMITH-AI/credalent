@@ -133,11 +133,22 @@ export const readPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
 };
 
 /**
- * The person `personId` is part of now, following duplicate merges (AIV-P1-018), as the system reads it for the
- * candidate's own list (AIV-P3-012). Not authorised itself.
+ * The person an account's link leads to now (AIV-P3-012), following duplicate merges (AIV-P1-018), as the system reads it
+ * for the candidate's own list. `linkedAt` is when the link's consent was given. Null when the record was then merged with
+ * someone it has since been split from: which of the two linked it is not recorded, so the link leads to neither
+ * (AIV-P3-013). Not authorised itself.
  */
-export async function survivingPersonAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<string> {
+// shortcut: whoever linked during a wrong merge, the surviving person included, or within a minute after its undo, loses
+// sight of that one application, also when the two are merged again later; record
+// the person each arrival matched, as intake's `restore` notes, to give it back.
+export async function survivingPersonAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  personId: string,
+  linkedAt: Date,
+): Promise<string | null> {
   const store = candidateStore(tx);
+  if (await store.splitSince(workspaceId, personId, linkedAt)) return null;
   let id = personId;
   for (let hops = 0; hops < 20; hops++) {
     const next = (await store.getPerson(workspaceId, id))?.mergedIntoId;

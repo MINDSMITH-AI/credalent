@@ -13,20 +13,34 @@ import {
 } from '../domain/portal.ts';
 import * as actions from '../services/portal.ts';
 
+export type PortalServices = Pick<
+  typeof actions,
+  'savePortalAnswers' | 'requestPortalUpload' | 'completePortalUpload' | 'portalUploadStatus'
+>;
+export type PortalOptions = {
+  services?: PortalServices;
+  account?: boolean;
+  sendAndLink?: PortalServices['savePortalAnswers'] | undefined;
+};
+
 /**
  * The portal's fields (AIV-P1-041): a link, a file or the interview choice per item, saved against the link or sent.
  * Each item's upload goes straight to Blob storage through the files feature's `uploadFile`, authorised by the token.
  * With no token it is a recruiter's preview (AIV-P1-038): nothing is uploaded, saved or sent.
+ * From My applications (AIV-P3-013) `token` is the request's id and `services` are the signed-in candidate's actions.
+ * `sendAndLink` is set for a signed-in candidate on an emailed link: it replaces the send only once they tick the consent,
+ * so without it the answer goes exactly as a guest's does.
  */
 export function usePortalController(
   token: string | null,
   page: PortalView,
-  services: typeof actions = actions,
+  { services = actions, account = false, sendAndLink }: PortalOptions = {},
 ): PortalModel {
   const [items, setItems] = useState(() => initialItems(page));
   const [phase, setPhase] = useState<Phase>('editing');
   const [login, setLogin] = useState(page.login ?? '');
   const [loginError, setLoginError] = useState(false);
+  const [linkConsent, setLinkConsent] = useState(false);
   // The latest upload per item: an older one's results are dropped when a newer file is chosen.
   const runs = useRef(new Map<string, number>());
   const busy = useRef(false);
@@ -45,15 +59,24 @@ export function usePortalController(
     setLoginError(false);
     busy.current = true;
     setPhase(send ? 'sending' : 'saving');
-    const result = await services
-      .savePortalAnswers({ token, answers: answersOf(items), send, login: page.confirmLogin && typed ? typed : null })
-      .catch(() => 'failed' as const);
+    const input = {
+      token,
+      answers: answersOf(items),
+      send,
+      login: page.confirmLogin && typed ? typed : null,
+    };
+    const result = await (
+      send && linkConsent && sendAndLink ? sendAndLink({ ...input, linkConsent }) : services.savePortalAnswers(input)
+    ).catch(() => 'failed' as const);
     busy.current = false;
     setPhase(result);
   }
 
   return {
     preview: token === null,
+    account,
+    linkConsent: sendAndLink ? linkConsent : null,
+    onLinkConsent: setLinkConsent,
     items,
     phase,
     accept: acceptFor('portal'),

@@ -1,0 +1,77 @@
+import type { PortalAnswer, PortalKey, PortalScope } from '@credalent/evidence';
+import { FileError, type FileStatus } from '@credalent/files';
+import { log } from '@credalent/observability';
+import { unstable_rethrow } from 'next/navigation';
+import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '@/features/files/domain/files.ts';
+import { getPortal, getPortalUploads } from '@/server/portal';
+import { PORTAL_FILES_PER_ITEM, type SaveResult } from '../domain/portal.ts';
+import { portalAllowed } from './limit.ts';
+
+// The portal's steps for a request already resolved on the server: by the emailed link's token (portal.ts, AIV-P1-041), or
+// through the signed-in candidate's own account (candidate-applications, AIV-P3-013). Not entry points: the actions
+// that call them check the credential. Nothing about the candidate, the answers or the token reaches a log.
+export const failed = (area: string, error: unknown) =>
+  log.warn({ area: 'evidence-portal', 'error.type': error instanceof Error ? error.name : 'unknown' }, area);
+
+type Answers = { answers: PortalAnswer[]; send: boolean; login?: string | null | undefined };
+
+/** `onSent` runs in the transaction that records the send, so it commits with it or not at all. */
+export async function saveAnswers(
+  key: PortalKey,
+  { answers, send, login = null }: Answers,
+  onSent?: (scope: PortalScope) => Promise<void>,
+): Promise<SaveResult> {
+  try {
+    return (await getPortal().saveAnswers(key, answers, send, login, onSent)) ?? 'gone';
+  } catch (error) {
+    unstable_rethrow(error);
+    failed('portal answers not saved', error);
+    return 'failed';
+  }
+}
+
+/** Finds the request, or null; run only once the caller's address is within its limit. */
+type Resolve = () => PortalKey | null | Promise<PortalKey | null>;
+
+type Uploads = NonNullable<ReturnType<typeof getPortalUploads>>;
+/** Runs `work` as the request's uploader, or null for a dead key or an environment with no storage. */
+async function asUploader<T>(
+  resolve: Resolve,
+  work: (uploads: Uploads, u: Parameters<Uploads['getStatus']>[0], request: PortalScope['request']) => Promise<T>,
+): Promise<T | null> {
+  const uploads = getPortalUploads();
+  if (!uploads || !(await portalAllowed())) return null;
+  const key = await resolve();
+  if (!key) return null;
+  const done = await getPortal().withToken(key, ({ tx, workspaceId, request }) =>
+    work(uploads, { tx, workspaceId, userId: request.id }, request),
+  );
+  return done?.value ?? null;
+}
+
+export async function requestUpload(resolve: Resolve, input: unknown): Promise<RequestUploadResult> {
+  const request = uploadRequestSchema.safeParse(input);
+  if (!request.success) return { ok: false, error: 'failed' };
+  try {
+    const ticket = await asUploader(resolve, (uploads, u, { items }) =>
+      uploads.requestUpload(u, request.data, items.length * PORTAL_FILES_PER_ITEM),
+    );
+    return ticket ? { ok: true, fileId: ticket.fileId, uploadUrl: ticket.uploadUrl } : { ok: false, error: 'failed' };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof FileError && (error.code === 'limits.evidence' || error.code === 'too_many'))
+      return { ok: false, error: error.code === 'too_many' ? 'tooMany' : error.code };
+    failed('portal upload request failed', error);
+    return { ok: false, error: 'failed' };
+  }
+}
+
+export async function completeUpload(resolve: Resolve, fileId: unknown): Promise<FileStatus | null> {
+  const id = fileIdSchema.safeParse(fileId);
+  return id.success ? asUploader(resolve, (uploads, u) => uploads.complete(u, id.data)) : null;
+}
+
+export async function uploadStatus(resolve: Resolve, fileId: unknown): Promise<FileStatus | null> {
+  const id = fileIdSchema.safeParse(fileId);
+  return id.success ? asUploader(resolve, (uploads, u) => uploads.getStatus(u, id.data)) : null;
+}

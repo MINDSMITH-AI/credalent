@@ -1,9 +1,11 @@
 import { createDb } from '@credalent/db/client';
+import { portalPath } from '@credalent/evidence';
 import { createPublicJobs } from '@credalent/jobs/composition';
 import { expect, test, type Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes, t } from './a11y.ts';
 import { signIn, signInOperator } from './auth.ts';
+import { sendToYoussef } from './portalRequest.ts';
 
 // AIV-P2-094: the pilot-mode project's app runs with PILOT_MODE unset, so on, as dev and the pilot do. The candidate
 // site answers 404, nothing links into it, and no price or plan shows; recruiters and operators work as before
@@ -170,4 +172,12 @@ test('Scenario: Nothing links into the closed candidate site from the website, a
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name, exact: true }).first()).toBeFocused();
   }
+});
+
+// AIV-P3-013: the link pilot candidates get by email works with the candidate site closed, and offers no account.
+test("an evidence request's emailed link opens, with no question about an account", async ({ page }) => {
+  const { token } = await sendToYoussef();
+  await page.goto(portalPath(token));
+  await expect(page.getByRole('button', { name: t('portal.send') })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: t('portal.linkConsent') })).toHaveCount(0);
 });

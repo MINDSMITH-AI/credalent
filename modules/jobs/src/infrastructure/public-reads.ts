@@ -1,6 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import { and, desc, eq } from 'drizzle-orm';
 import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
+import { jobTitle } from './repository.ts';
 import { publicJob } from './schema.ts';
 
 // Only the columns aivera_public is granted (grants.sql): selecting workspace_id or job_id would be refused.
@@ -82,7 +83,8 @@ export async function findApplyJob(
 
 /**
  * A job's public listing for a candidate who applied to it (AIV-P3-012), in the workspace's scoped transaction: kept after
- * the job is taken down, then with no slug to open. Null for a job never published.
+ * the job is taken down, then with no slug to open. A job never published (its candidate came another way, AIV-P3-013) has
+ * its title only, as the upload portal shows it. Null when the workspace has no such job.
  */
 export async function listingForApplicant(tx: Tx, workspaceId: string, jobId: string) {
   const [row] = await tx
@@ -96,7 +98,10 @@ export async function listingForApplicant(tx: Tx, workspaceId: string, jobId: st
     })
     .from(publicJob)
     .where(and(eq(publicJob.workspaceId, workspaceId), eq(publicJob.jobId, jobId)));
-  if (!row) return null;
+  if (!row) {
+    const title = await jobTitle(tx, workspaceId, jobId);
+    return title === null ? null : { title, descriptor: null, location: null, slug: null };
+  }
   const { open, paused, slug, ...listing } = row;
   return { ...listing, slug: open && !paused ? slug : null };
 }
