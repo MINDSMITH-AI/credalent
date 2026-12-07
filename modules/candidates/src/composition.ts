@@ -138,7 +138,8 @@ export const readPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
  * someone it has since been split from: which of the two linked it is not recorded, so the link leads to neither
  * (AIV-P3-013). Not authorised itself.
  */
-// shortcut: whoever linked during a wrong merge, the surviving person included, loses sight of that one application; record
+// shortcut: whoever linked during a wrong merge, the surviving person included, or within a minute after its undo, loses
+// sight of that one application, also when the two are merged again later; record
 // the person each arrival matched, as intake's `restore` notes, to give it back.
 export async function survivingPersonAsSystem(
   tx: Tx,

@@ -27,7 +27,7 @@ import {
   readPersonAsSystem,
   survivingPersonAsSystem,
 } from '@credalent/candidates/composition';
-import type { EvidenceContract, PortalAnswer } from '@credalent/evidence';
+import type { EvidenceContract, PortalAnswer, PortalScope } from '@credalent/evidence';
 import { createEvidence, createEvidencePortal, createEvidenceRecords } from '@credalent/evidence/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createConsumer, type Handler } from '@credalent/db/consumer';
@@ -992,6 +992,29 @@ async function recruiterAdded(name: string, email: string) {
   return { personId, applicationId, ...(await sendRequest(personId, sae)) };
 }
 
+const at = (time: string) => new Date(`2026-11-20T${time}:00.000Z`);
+const syntheticPerson = async () => {
+  const id = crypto.randomUUID();
+  await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic, created_at)
+    values (${id}, ${w1}, 'Synthetic Person', '{}', '{}', true, ${at('08:00').toISOString()})`);
+  return id;
+};
+const mergedBetween = (survivor: string, merged: string, from: string, until: string | null) =>
+  admin.execute(sql`insert into candidates.merge (id, workspace_id, survivor_id, merged_id, reason, automatic, merged_at,
+      undo_until, moved, undone_at, undone_by, undo_reason)
+    values (gen_random_uuid(), ${w1}, ${survivor}, ${merged}, 'Synthetic.', true, ${at(from).toISOString()},
+      ${at('23:00').toISOString()}, '{}', ${until && at(until).toISOString()}, ${until && ALEX}, ${until && 'Synthetic.'})`);
+const leadsTo = (id: string, time: string) =>
+  withWorkspace(app, w1, (tx) => survivingPersonAsSystem(tx, w1, id, at(time)));
+
+/** Links `accountId` as apps/web's `sendAndLink` does, in the sending transaction. */
+const linkFor = (accountId: string) => (scope: PortalScope) =>
+  linkAnsweredRequest(
+    { accounts: candidateAccountsIn(scope.tx, () => NOW), survivingPerson: survivingPersonAsSystem },
+    accountId,
+    scope,
+  );
+
 describe('Feature: Evidence requests in My applications', () => {
   const SALMA = '0190d4a2-0000-7000-8000-00000000c801';
   const OMAR = '0190d4a2-0000-7000-8000-00000000c802';
@@ -1044,13 +1067,7 @@ describe('Feature: Evidence requests in My applications', () => {
       'omar.alsuwaidi@example.com',
     );
     expect(await mineOf(OMAR, requestId)).toBeNull();
-    const sent = await portal().saveAnswers(token, await ratherInInterview(token), true, null, (scope) =>
-      linkAnsweredRequest(
-        candidateAccountsIn(scope.tx, () => NOW),
-        OMAR,
-        { workspaceId: scope.workspaceId, jobId: scope.request.jobId, candidateId: scope.request.candidateId },
-      ),
-    );
+    const sent = await portal().saveAnswers(token, await ratherInInterview(token), true, null, linkFor(OMAR));
     expect(sent).toBe('sent');
     const [consent] = await admin.execute(
       sql`select purpose, job_id, text_version from candidate_accounts.consent where account_id = ${OMAR}`,
@@ -1112,13 +1129,9 @@ describe('Feature: Evidence requests in My applications', () => {
       candidates.mergePeople(ctx, other.personId, layla.personId, 'Synthetic: same person.'),
     );
     const answers = await ratherInInterview(layla.token);
-    await portal().saveAnswers(layla.token, answers, true, null, ({ tx, workspaceId, request }) => {
-      expect(request.candidateId).toBe(other.personId);
-      return linkAnsweredRequest(
-        candidateAccountsIn(tx, () => NOW),
-        account,
-        { workspaceId, jobId: request.jobId, candidateId: request.candidateId },
-      );
+    await portal().saveAnswers(layla.token, answers, true, null, (scope) => {
+      expect(scope.request.candidateId).toBe(other.personId);
+      return linkFor(account)(scope);
     });
     expect(await listOf(account)).toHaveLength(1);
 
@@ -1126,6 +1139,59 @@ describe('Feature: Evidence requests in My applications', () => {
     const { requestId } = await sendRequest(other.personId, sae);
     expect(await listOf(account)).toEqual([]);
     expect(await mineOf(account, requestId)).toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the survivingPerson check from linkAnsweredRequest -> this test failed
+  it('a request sent during a wrong merge links nobody once the merge is undone, and still answers without linking', async () => {
+    const account = '0190d4a2-0000-7000-8000-00000000c805';
+    const people = [];
+    for (const name of ['Dana Saleh', 'Dana Salem'])
+      people.push(
+        await as((ctx) =>
+          intake.receiveApplication(ctx, {
+            jobId: sae,
+            source: 'referral',
+            person: {
+              displayName: name,
+              synthetic: true,
+              identifiers: [{ type: 'email', value: `${name.toLowerCase().replace(' ', '.')}@example.com` }],
+            },
+          }),
+        ),
+      );
+    const [survivor = '', merged = ''] = people.map((p) => p.personId);
+    const { mergeId } = await as((ctx) => candidates.mergePeople(ctx, survivor, merged, 'Synthetic: same person.'));
+    const { requestId, token } = await sendRequest(survivor, sae);
+    await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
+    const answers = await ratherInInterview(token);
+    await expect(portal().saveAnswers(token, answers, true, null, linkFor(account))).rejects.toThrow(
+      'request not linkable',
+    );
+    expect([await statusOfRequest(requestId), await listOf(account)]).toEqual(['opened', []]);
+    expect(await portal().saveAnswers(token, answers, true)).toBe('sent');
+  });
+
+  // SAFETY: mutation check: removed the merged_at bound, the undone_at bound, then the recursion from splitSince -> each time this test failed
+  it('a link is closed only when it was made during a merge that was undone, directly or through a chain', async () => {
+    const [m, s, t, kept] = [
+      await syntheticPerson(),
+      await syntheticPerson(),
+      await syntheticPerson(),
+      await syntheticPerson(),
+    ];
+    await mergedBetween(s, m, '10:00', '12:00');
+    expect(await leadsTo(s, '09:00')).toBe(s);
+    expect(await leadsTo(s, '11:00')).toBeNull();
+    expect(await leadsTo(s, '12:01')).toBeNull();
+    expect(await leadsTo(s, '12:02')).toBe(s);
+    expect(await leadsTo(m, '11:00')).toBe(m);
+    // A chain: while M was part of S, S was part of T. T and S are still one; only M was split off.
+    await mergedBetween(t, s, '10:30', null);
+    expect(await leadsTo(t, '11:00')).toBeNull();
+    expect(await leadsTo(t, '10:15')).toBe(t);
+    // A merge that stands closes nothing.
+    await mergedBetween(kept, t, '13:00', null);
+    expect(await leadsTo(kept, '14:00')).toBe(kept);
   });
 
   it('never links on "Save and finish later"', async () => {

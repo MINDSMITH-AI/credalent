@@ -17,11 +17,13 @@ const portal = vi.hoisted(() => ({
     value: await work({
       tx: {},
       workspaceId: 'w1',
-      request: { id: '0190d4a2-0000-7000-8000-00000000e002', items: [] },
+      request: { id: '0190d4a2-0000-7000-8000-00000000e002', items: [], candidateId: 'p1', sentAt: new Date(0) },
     }),
   })),
 }));
 const getMyRequest = vi.hoisted(() => vi.fn());
+const survivingPersonAsSystem = vi.hoisted(() => vi.fn(async (): Promise<string | null> => 'p1'));
+vi.mock('@credalent/candidates/composition', () => ({ survivingPersonAsSystem }));
 vi.mock('@/server/flags', () => ({
   pilotMode: () => state.pilot,
   candidateSite: () => {
@@ -116,6 +118,11 @@ describe('offersLink', () => {
     expect(await offersLink(TOKEN)).toBe(false);
     getMyRequest.mockResolvedValue(null);
     state.userId = null;
+    expect(await offersLink(TOKEN)).toBe(false);
+  });
+
+  it('never asks for a request sent during a merge that has since been undone', async () => {
+    survivingPersonAsSystem.mockResolvedValueOnce(null);
     expect(await offersLink(TOKEN)).toBe(false);
   });
 

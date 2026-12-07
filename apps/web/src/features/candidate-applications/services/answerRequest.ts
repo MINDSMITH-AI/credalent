@@ -1,6 +1,7 @@
 'use server';
 
 import { candidateAccountsIn, linkAnsweredRequest } from '@credalent/candidate-accounts/composition';
+import { survivingPersonAsSystem } from '@credalent/candidates/composition';
 import type { PortalKey } from '@credalent/evidence';
 import type { FileStatus } from '@credalent/files';
 import { z } from 'zod';
@@ -76,8 +77,12 @@ export const sendAndLink = sessionEntry(
     // Signed out since the page opened: nothing is sent, so the candidate does not think it was linked.
     if (!userId) return 'failed';
     const { token, linkConsent: _agreed, ...answers } = parsed.data;
-    return saveAnswers(token, answers, ({ tx, workspaceId, request: { jobId, candidateId } }) =>
-      linkAnsweredRequest(candidateAccountsIn(tx), userId, { workspaceId, jobId, candidateId }),
+    return saveAnswers(token, answers, (scope) =>
+      linkAnsweredRequest(
+        { accounts: candidateAccountsIn(scope.tx), survivingPerson: survivingPersonAsSystem },
+        userId,
+        scope,
+      ),
     );
   },
 );

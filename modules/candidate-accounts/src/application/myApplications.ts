@@ -88,14 +88,20 @@ export const ANSWER_CONSENT_TEXT_VERSION = 'answer-evidence-request-v1';
 /**
  * Links the account to the candidate record whose emailed request it just answered, with the consent they ticked, over the
  * transaction that recorded the answer (`candidateAccountsIn`). Writes no audit entry: the workspace's log would tell
- * the hiring team that the candidate has an account (ADR-009). The ids are the opened request's own, never client input.
+ * the hiring team that the candidate has an account (ADR-009). The request is the opened one, never client input.
+ * Throws, so nothing is sent, when the request was sent during a merge that has since been undone: its email may have
+ * gone to the other person. The page does not offer the link then (`offersLink`), so only an undo meanwhile gets here.
  */
-export const linkAnsweredRequest = (
-  accounts: CandidateAccountsContract,
+export async function linkAnsweredRequest(
+  { accounts, survivingPerson }: Pick<MyApplicationsPorts, 'survivingPerson'> & { accounts: CandidateAccountsContract },
   accountId: string,
-  { workspaceId, jobId, candidateId }: { workspaceId: string; jobId: string; candidateId: string },
-): Promise<void> =>
-  accounts.withAccount(accountId, async (account) => {
+  { tx, workspaceId, request }: AnsweredRequest,
+): Promise<void> {
+  const { jobId, candidateId, sentAt } = request;
+  // SAFETY: the account must never be linked to someone the recruiter has split from the person who got the email.
+  if (!sentAt || !(await survivingPerson(tx, workspaceId, candidateId, sentAt)))
+    throw new Error('request not linkable');
+  await accounts.withAccount(accountId, async (account) => {
     const consent = await accounts.recordConsent(account, {
       purpose: 'answer_evidence_request',
       workspaceId,
@@ -109,3 +115,10 @@ export const linkAnsweredRequest = (
       reason: 'answered_evidence_request',
     });
   });
+}
+
+type AnsweredRequest = {
+  tx: Tx;
+  workspaceId: string;
+  request: { jobId: string; candidateId: string; sentAt: Date | null };
+};
