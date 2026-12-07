@@ -151,18 +151,49 @@ test('Scenario: A failed sign-in keeps the job chosen, and signing in returns to
   await expect(formHeading(page, 'QA Automation Engineer')).toBeVisible();
 });
 
-test('a session that ends while the form is open: nothing is sent, and the form says to sign in', async ({
+test('a session that ends while the form is open: the form stays, and signing in from it in a new tab lets it be sent', async ({
   page,
   context,
 }) => {
-  await openApply(page, 'Senior AI Engineer');
+  const email = newAddress('session.end');
+  await openApply(page, 'Senior AI Engineer', 'Omar Rahman', email);
+  const location = page.getByLabel('Where you are based');
+  const work = page.getByLabel('LLM systems in production');
+  await location.fill('Dubai, UAE');
+  await work.fill('https://github.com/example/llm-eval-harness');
   await consent(page).check();
+  const formKept = async () => {
+    await expect(location).toHaveValue('Dubai, UAE');
+    await expect(work).toHaveValue('https://github.com/example/llm-eval-harness');
+    await expect(consent(page)).toBeChecked();
+  };
+  const signedOut = page.getByRole('alert').filter({ hasText: 'You are signed out.' });
   await context.clearCookies({ name: '__Host-credalent-candidate' });
+
+  // The upload says so too, and not "Try again", which could not work.
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload CV' }).click();
+  await (await chooser).setFiles({ name: 'cv.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') });
+  await expect(signedOut).toBeVisible();
+  await expect(page.getByText('The upload did not finish. Try again.')).toHaveCount(0);
+  await formKept();
+
   await send(page).click();
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'You are signed out. Sign in, then send your application again.' }),
-  ).toBeVisible();
+  await expect(signedOut).toBeVisible();
   await expect(page.getByText('Application sent for')).toHaveCount(0);
+  await formKept();
+  await expectAccessible(page);
+
+  const opened = context.waitForEvent('page');
+  await signedOut.getByRole('link', { name: 'Sign in (opens in a new tab)' }).click();
+  const tab = await opened;
+  await expect(tab).toHaveURL(/\/candidates\/sign-in\?next=%2Fjobs%2Fsenior-ai-engineer-[0-9a-f]+%2Fapply$/);
+  await signIn(tab, { email });
+  await expect(formHeading(tab, 'Senior AI Engineer')).toBeVisible();
+  await tab.close();
+  await formKept();
+  await send(page).click();
+  await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });
 
 test('Scenario: Consent is required: nothing is sent and the box has its message', async ({ page }) => {

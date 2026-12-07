@@ -1201,6 +1201,7 @@ const applyForm = (patch: object = {}) => ({
   slug: saeSlug,
   applyKey: freshKey(),
   fullName: 'Priya Nair',
+  shownEmail: 'maha.farsi@example.com',
   location: '',
   cvFileId: null,
   workLinks: ['', ''],
@@ -1270,9 +1271,9 @@ describe('Feature: A free account to apply', () => {
       web.session = session;
       const before = await written();
       expect(await actions.sendApplication(applyForm({ applyKey }))).toEqual({ ok: false, error: 'accountNeeded' });
-      expect(await actions.requestApplyUpload(saeSlug, applyKey, CV)).toEqual({ ok: false, error: 'failed' });
-      expect(await actions.completeApplyUpload(saeSlug, applyKey, fileId)).toBeNull();
-      expect(await actions.applyUploadStatus(saeSlug, applyKey, fileId)).toBeNull();
+      expect(await actions.requestApplyUpload(saeSlug, applyKey, CV)).toEqual({ ok: false, error: 'accountNeeded' });
+      expect(await actions.completeApplyUpload(saeSlug, applyKey, fileId)).toBe('accountNeeded');
+      expect(await actions.applyUploadStatus(saeSlug, applyKey, fileId)).toBe('accountNeeded');
       expect(await written()).toEqual(before);
     }
     web.session = maha;
@@ -1293,6 +1294,14 @@ describe('Feature: A free account to apply', () => {
     );
     expect([...people]).toEqual([{ emails: ['maha.farsi@example.com'] }]);
     expect((await mine(maha)).map((a) => a.title)).toEqual(['Senior AI Engineer']);
+  });
+
+  // SAFETY: mutation check: removed the shownEmail comparison -> this test failed (the form went out as the other account)
+  it('a form opened as one account is never sent as another that signed in since', async () => {
+    web.session = dana;
+    const before = await written();
+    expect(await actions.sendApplication(applyForm())).toEqual({ ok: false, error: 'accountChanged' });
+    expect(await written()).toEqual(before);
   });
 
   // SAFETY: mutation check: left the account out of ownKey's hash -> this test failed (the other account read the upload's status)
@@ -1318,7 +1327,10 @@ describe('Feature: A free account to apply', () => {
     expect(await actions.completeApplyUpload(qaSlug, applyKey, fileId)).toBe('clean');
     web.session = dana;
     const before = await written();
-    expect(await actions.sendApplication(theft)).toEqual({ ok: false, error: 'cvNotAccepted' });
+    expect(await actions.sendApplication({ ...theft, shownEmail: 'dana.aziz@example.com' })).toEqual({
+      ok: false,
+      error: 'cvNotAccepted',
+    });
     expect(await written()).toEqual(before);
 
     web.session = maha;

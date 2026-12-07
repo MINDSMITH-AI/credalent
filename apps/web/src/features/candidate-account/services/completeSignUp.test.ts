@@ -78,6 +78,10 @@ describe('completeSignUp (server action)', () => {
   it('sends a request with no candidate session to the candidate sign-in and records nothing', async () => {
     session.userId = null;
     await expect(submit(huda)).rejects.toThrow('NEXT_REDIRECT;/candidates/sign-in');
+    // The job chosen is kept.
+    await expect(submit({ ...huda, next: '/jobs/qa-lead/apply' })).rejects.toThrow(
+      'NEXT_REDIRECT;/candidates/sign-in?next=%2Fjobs%2Fqa-lead%2Fapply',
+    );
     expect(accounts.withAccount).not.toHaveBeenCalled();
   });
 

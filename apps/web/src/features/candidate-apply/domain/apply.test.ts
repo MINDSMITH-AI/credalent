@@ -18,6 +18,7 @@ const valid = {
   slug: 'senior-ai-engineer-3f9a1c0b2d4e',
   applyKey: '0190d4a2-0000-7000-8000-00000000a901',
   fullName: 'Sara Al Qahtani',
+  shownEmail: 'sara.alqahtani@example.com',
   location: 'Riyadh, Saudi Arabia',
   cvFileId: null,
   workLinks: ['https://github.com/example/llm-eval-harness', ''],

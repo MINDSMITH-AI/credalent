@@ -3,7 +3,7 @@ import { Button, buttonClassName, Checkbox, Chip, FilePicker, Input, Label } fro
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
-import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { CANDIDATE_HOME, signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { badLink, countWord, LOCATION_MAX, type ApplyModel } from '../domain/apply.ts';
 import { NAME_MAX } from '@credalent/candidates';
 
@@ -29,7 +29,7 @@ type Props = {
   slug: string;
   /** The two competencies the job weighs most, with the evidence expected; never their weights. */
   competencies: { name: string; evidenceExpected: string }[];
-  /** The account's verified email: shown, never sent. The server reads it from the session. */
+  /** The account's verified email: shown only. The application's comes from the session on the server. */
   email: string;
   model: ApplyModel;
 };
@@ -101,7 +101,23 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
       >
         {model.failure && (
           <p role="alert" className="text-body font-semibold text-text">
-            {t(`errors.${model.failure === 'invalid' ? 'failed' : model.failure}`)}
+            {model.failure === 'accountChanged'
+              ? t('errors.accountChanged', { email })
+              : t(`errors.${model.failure === 'invalid' ? 'failed' : model.failure}`)}
+            {(model.failure === 'accountNeeded' || model.failure === 'accountChanged') && (
+              <>
+                {' '}
+                {/* A new tab, so what is filled in here stays. */}
+                <Link
+                  href={signInHref(`/jobs/${slug}/apply`)}
+                  target="_blank"
+                  rel="noopener"
+                  className="underline underline-offset-3"
+                >
+                  {t('signInNewTab')}
+                </Link>
+              </>
+            )}
           </p>
         )}
         <section aria-labelledby={`${id}-about`} className={card}>

@@ -62,6 +62,8 @@ export const sendApplication = sessionEntry(
       // The identity user's verified email, never one from the browser: the account is linked to the record it finds.
       const verifiedEmail = await identityEmail(accountId);
       if (!verifiedEmail) return { ok: false, error: 'failed' };
+      // Another tab signed in as someone else since the form opened.
+      if (parsed.data.shownEmail !== verifiedEmail) return { ok: false, error: 'accountChanged' };
       const intake = getIntake();
       const uploads = getApplyUploads();
       await submitApplication(
@@ -99,20 +101,23 @@ export const sendApplication = sessionEntry(
 );
 
 type Uploads = NonNullable<ReturnType<typeof getApplyUploads>>;
-/** Runs `work` as this account's form, or null for a guest, a closed job, a bad key, a spent budget or no storage. */
+/** The refusal of a guest, and of an account with sign-up not finished: trying again cannot help, signing in can. */
+type AccountNeeded = 'accountNeeded';
+/** Runs `work` as this account's form; null for a closed job, a bad key, a spent budget or no storage. */
 async function asUploader<T>(
   userId: string | null,
   slug: unknown,
   applyKey: unknown,
   work: (uploads: Uploads, u: Parameters<Uploads['getStatus']>[0]) => Promise<T>,
   kind: 'write' | 'step' = 'step',
-): Promise<T | null> {
-  const uploads = getApplyUploads();
+): Promise<T | AccountNeeded | null> {
   const key = applyInput.shape.applyKey.safeParse(applyKey);
   const where = applyInput.shape.slug.safeParse(slug);
-  if (!uploads || !key.success || !where.success || !(await applyAllowed(kind))) return null;
+  if (!key.success || !where.success || !(await applyAllowed(kind))) return null;
   const accountId = await applicantAccount(userId);
-  if (!accountId) return null;
+  if (!accountId) return 'accountNeeded';
+  const uploads = getApplyUploads();
+  if (!uploads) return null;
   const target = await getApplyReads().findApplyTarget(where.data);
   return target ? uploads.inUploader(target.workspaceId, ownKey(accountId, key.data), (u) => work(uploads, u)) : null;
 }
@@ -120,7 +125,11 @@ async function asUploader<T>(
 /** Checks the limits and returns the SAS URL the browser PUTs the CV to (AIV-P0-016), as a `cv` file of this form's key. */
 export const requestApplyUpload = sessionEntry(
   "uploads only as the signed-in candidate's own form, in the open job's workspace",
-  async (slug: unknown, applyKey: unknown, input: unknown): Promise<RequestUploadResult> => {
+  async (
+    slug: unknown,
+    applyKey: unknown,
+    input: unknown,
+  ): Promise<RequestUploadResult | { ok: false; error: AccountNeeded }> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
     const request = uploadRequestSchema.safeParse(input);
@@ -130,6 +139,7 @@ export const requestApplyUpload = sessionEntry(
     try {
       const userId = await getCandidateSessionUserId();
       const ticket = await asUploader(userId, slug, applyKey, (uploads, u) => uploads.requestUpload(u, file), 'write');
+      if (ticket === 'accountNeeded') return { ok: false, error: ticket };
       return ticket ? { ok: true, fileId: ticket.fileId, uploadUrl: ticket.uploadUrl } : { ok: false, error: 'failed' };
     } catch (error) {
       unstable_rethrow(error);
@@ -144,7 +154,7 @@ export const requestApplyUpload = sessionEntry(
 /** The browser finished its PUT: settled here where scanning is off (dev only), otherwise the scan's status so far. */
 export const completeApplyUpload = sessionEntry(
   "settles only an upload of the signed-in candidate's own form",
-  async (slug: unknown, applyKey: unknown, fileId: unknown): Promise<FileStatus | null> => {
+  async (slug: unknown, applyKey: unknown, fileId: unknown): Promise<FileStatus | AccountNeeded | null> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
     const id = fileIdSchema.safeParse(fileId);
@@ -156,7 +166,7 @@ export const completeApplyUpload = sessionEntry(
 /** This form's own upload's status, while the scan runs. */
 export const applyUploadStatus = sessionEntry(
   "reads only the status of an upload of the signed-in candidate's own form",
-  async (slug: unknown, applyKey: unknown, fileId: unknown): Promise<FileStatus | null> => {
+  async (slug: unknown, applyKey: unknown, fileId: unknown): Promise<FileStatus | AccountNeeded | null> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
     const id = fileIdSchema.safeParse(fileId);

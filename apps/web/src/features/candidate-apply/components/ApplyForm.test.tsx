@@ -100,11 +100,21 @@ describe('ApplyForm', () => {
     expect(screen.queryByText(/New here|free account/)).toBeNull();
   });
 
-  it('says so when the session ended while the form was open', () => {
-    show(model({ failure: 'accountNeeded' }));
-    expect(screen.getByRole('alert').textContent).toBe(
-      'You are signed out. Sign in, then send your application again.',
-    );
+  it.each([
+    ['accountNeeded', 'You are signed out. Sign in, then come back to this tab and try again.'],
+    [
+      'accountChanged',
+      'You are now signed in with a different account. Sign in as sara.alqahtani@example.com, then come back to this tab and try again.',
+    ],
+  ] as const)('%s: says so, with a sign-in for this job in a new tab, so the form stays', (failure, words) => {
+    show(model({ failure }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(`${words} Sign in (opens in a new tab)`);
+    const link = within(alert).getByRole('link', { name: 'Sign in (opens in a new tab)' });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual([
+      '/candidates/sign-in?next=%2Fjobs%2Fsenior-ai-engineer-3f9a1c0b2d4e%2Fapply',
+      '_blank',
+    ]);
   });
 
   it('shows the already-applied refusal as an alert and keeps the form', () => {

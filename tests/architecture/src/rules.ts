@@ -59,7 +59,8 @@ const CANDIDATE_ENTRY_AREA =
   /[/\\]src[/\\](?:app[/\\](?:\(candidate\)|api[/\\]candidate-auth|api[/\\]public)[/\\]|features[/\\]candidate-[^/\\]+[/\\]services[/\\])/;
 // shortcut: a text check per export (a commented-out call or `export { x as GET }` slips past), like the ops rule; parse
 // the file if a candidate entry point is ever exported another way.
-// First: before anything is awaited or redirected (AIV-P3-016), so a closed page never answers with an address.
+// First: before anything is awaited or redirected (AIV-P3-016), so a closed page never answers with an address. An earlier
+// `return`, or input read without awaiting (`form.get`), is not caught here: the pilot specs and the actions' tests catch it.
 const CANDIDATE_SITE_GUARD = /^(?:(?!\bawait\b|\b(?:r|permanentR)edirect\()[\s\S])*?\bcandidateSite\(\);/;
 // Only the (candidate) layout's metadata returns the 404 title on `if (pilotMode())` instead: a throw there untitles the
 // page. Anywhere else that form could guard nothing, so it does not count.

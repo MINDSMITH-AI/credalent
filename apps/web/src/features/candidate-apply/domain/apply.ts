@@ -27,12 +27,15 @@ const link = z
 /**
  * What the form sends, validated in the browser for the messages and again on the server (AGENTS.md 3.7). The job is
  * named by its public slug, never an id; the workspace and job come from the slug on the server. `applyKey` is the
- * form's random key. No email: it is the account's verified one, read from the session (AIV-P3-016).
+ * form's random key. The application's email is
+ * the account's verified one, read from the session (AIV-P3-016): `shownEmail` is only compared with it, so a form opened
+ * as one account is never sent as another.
  */
 export const applyInput = z.strictObject({
   slug: z.string().max(100).regex(SLUG),
   applyKey: z.uuid(),
   fullName: z.string().trim().min(1, 'fullNameRequired').max(NAME_MAX, 'fullNameRequired'),
+  shownEmail: z.string().max(254),
   location: z.string().trim().max(LOCATION_MAX),
   cvFileId: z.uuid().nullable(),
   workLinks: z.array(link).max(2),
@@ -61,7 +64,15 @@ export type SendResult =
   | { ok: true }
   | {
       ok: false;
-      error: 'accountNeeded' | 'invalid' | 'alreadyApplied' | 'cvNotAccepted' | 'gone' | 'limited' | 'failed';
+      error:
+        | 'accountNeeded'
+        | 'accountChanged'
+        | 'invalid'
+        | 'alreadyApplied'
+        | 'cvNotAccepted'
+        | 'gone'
+        | 'limited'
+        | 'failed';
     };
 
 /** The account's own fields, prefilled. */

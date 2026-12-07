@@ -206,9 +206,11 @@
       "send": "Send application",
       "sending": "Sending…",
       "cancel": "Cancel",
+      "signInNewTab": "Sign in (opens in a new tab)",
       "errors": {
         "fullNameRequired": "Enter your full name.",
-        "accountNeeded": "You are signed out. Sign in, then send your application again.",
+        "accountNeeded": "You are signed out. Sign in, then come back to this tab and try again.",
+        "accountChanged": "You are now signed in with a different account. Sign in as {email}, then come back to this tab and try again.",
         "linkInvalid": "Enter a web link, like https://example.com.",
         "consentRequired": "Tick the box to agree before you send.",
         "alreadyApplied": "You have already applied. Add work to your application from My applications.",

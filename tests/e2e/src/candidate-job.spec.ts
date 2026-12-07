@@ -58,6 +58,8 @@ for (const [title, descriptor, pay, competency, evidence] of [
     await expect(row).toContainText('4 of 5');
     // Private fields are never shown: no weight, client name, other candidate or score.
     await expect(page.getByRole('main')).not.toContainText(/weight|%|score/i);
+    // seed.ts's client for these jobs: not on the page, nor in the data sent with it.
+    expect((await page.content()).includes('Dune Logistics')).toBe(false);
   });
 }
 

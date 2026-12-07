@@ -73,6 +73,16 @@ describe('signUpNext and signUpHref', () => {
     expect(signUpNext(signInHref('/app'))).toBe('/candidates/me');
   });
 
+  // SAFETY: mutation check: looked the nested next up recursively, then dropped the length limit -> this test failed each time
+  it('looks one address deep and refuses a long one, so a crafted next costs nothing', () => {
+    const nested = (depth: number) =>
+      Array.from({ length: depth }).reduce<string>((to) => `/candidates/signup?next=${encodeURIComponent(to)}`, apply);
+    expect(signUpNext(nested(1))).toBe(apply);
+    expect(signUpNext(nested(2))).toBe('/candidates/me');
+    expect(signUpNext('/candidates/signup?next='.repeat(40_000) + apply)).toBe('/candidates/me');
+    expect(signUpNext(`/jobs?q=${'a'.repeat(1_000_000)}`)).toBe('/candidates/me');
+  });
+
   // SAFETY: mutation check: returned candidateSafeNext(value) without the sign-up and sign-in check -> this test failed
   it('never returns to the recruiter app, another site, sign-up or sign-in', () => {
     for (const value of [

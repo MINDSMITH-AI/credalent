@@ -15,7 +15,7 @@ type Props = {
 
 // The client boundary: the controller owns the fields, the CV upload and the send.
 export function ApplyView({ title, slug, competencies, email, competencyCount, prefill }: Props) {
-  const model = useApplyController(slug, prefill);
+  const model = useApplyController(slug, email, prefill);
   return model.phase === 'sent' ? (
     <ApplySent title={title} slug={slug} competencyCount={competencyCount} withoutLinks={model.sentWithoutLinks} />
   ) : (
