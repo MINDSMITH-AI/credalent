@@ -4,8 +4,7 @@ name: deploy
 # a failed or cancelled run rolls web, worker and AI service back together to the images recorded before. OIDC only: each
 # environment signs in from its own GitHub environment, whose variable AZURE_CLIENT_ID is its id-credalent-cicd-<env>;
 # AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID are repository variables (the pilot's are on its environment).
-# The job runs in the GitHub environment, so a successful run leaves a deployment with status success on it: that is how
-# deploy-pilot.yml knows test passed. Every action is pinned to a commit SHA because this workflow can mint Azure tokens.
+# deploy-pilot.yml promotes only from a release run that concluded success (release.yml's promotable job). Every action is pinned to a commit SHA because this workflow can mint Azure tokens.
 on:
   workflow_call:
     inputs:
@@ -17,13 +16,14 @@ on:
         description: release.json of the release run, as one line of JSON
         required: true
         type: string
-    outputs:
-      url:
-        description: the public URL of the web app that passed its smoke test
-        value: ${{ jobs.deploy.outputs.url }}
 
 permissions:
   contents: read
+
+# Every pipe fails its step (bash -o pipefail), so no check passes because a later command in its pipe did.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   deploy:
@@ -36,8 +36,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    outputs:
-      url: ${{ steps.smoke.outputs.url }}
     env:
       ENVIRONMENT: ${{ inputs.environment }}
       RELEASE: ${{ inputs.release }}
@@ -51,14 +49,13 @@ jobs:
             pilot) RG=rg-credalent-pilot ;;
             *) echo "unknown environment $ENVIRONMENT" && exit 1 ;;
           esac
-          {
-            echo "RG=$RG"
-            echo "JOB=job-credalent-migrate-$ENVIRONMENT"
-            echo "COMMIT=$(echo "$RELEASE" | jq -er .commit)"
-            for app in web migrate worker ai-service; do
-              echo "IMAGE_${app//-/_}=$(echo "$RELEASE" | jq -er --arg a "$app" '.images[$a]')"
-            done
-          } >> "$GITHUB_ENV"
+          # Each value is read first, so a missing one fails here instead of writing an empty image.
+          commit=$(jq -er .commit <<< "$RELEASE")
+          { echo "RG=$RG"; echo "JOB=job-credalent-migrate-$ENVIRONMENT"; echo "COMMIT=$commit"; } >> "$GITHUB_ENV"
+          for app in web migrate worker ai-service; do
+            image=$(jq -er --arg a "$app" '.images[$a]' <<< "$RELEASE")
+            echo "IMAGE_${app//-/_}=$image" >> "$GITHUB_ENV"
+          done
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -88,7 +85,8 @@ jobs:
               echo "Skipped $name: not created yet (owner's Bicep apply)" >> "$GITHUB_STEP_SUMMARY"
               continue
             fi
-            echo "PREV_$var=$(az containerapp show -g "$RG" -n "$name" --query 'properties.template.containers[0].image' -o tsv)" >> "$GITHUB_ENV"
+            prev=$(az containerapp show -g "$RG" -n "$name" --query 'properties.template.containers[0].image' -o tsv)
+            echo "PREV_$var=$prev" >> "$GITHUB_ENV"
             if [ "$app" = web ]; then
               echo "PREV_COMMIT=$(az containerapp show -g "$RG" -n "$name" --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)" >> "$GITHUB_ENV"
               az containerapp update -g "$RG" -n "$name" --image "$IMAGE_web" --set-env-vars "COMMIT_SHA=$COMMIT" -o none
@@ -98,10 +96,8 @@ jobs:
           done
 
       - name: smoke test
-        id: smoke
         run: |
           fqdn=$(az containerapp show -g "$RG" -n "ca-credalent-web-$ENVIRONMENT" --query properties.configuration.ingress.fqdn -o tsv)
-          echo "url=https://$fqdn" >> "$GITHUB_OUTPUT"
           SMOKE_URL="https://$fqdn" node infra/scripts/smoke.mjs
 
       # Rolls back the images only, web, worker and AI service together: migrations stay applied, so they must be

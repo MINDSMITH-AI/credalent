@@ -80,7 +80,7 @@ Then set `param pilotMode = false` in `infra/pilot.bicepparam` in a PR, so the n
 
 ## Later deploys
 
-Run `release` for the commit first (it builds the images and deploys dev and test), then `deploy-pilot` from `main` (optionally `-f sha=<commit>`; default the newest commit whose test stage succeeded) and approve. It refuses `no successful test stage for <sha>: not deployed` or `digest changed for <app>: not deployed` before asking. Re-apply the Bicep only when `infra/` changes, with `IMAGE_TAG` set to the commit running now (`az containerapp show -g rg-credalent-pilot -n ca-credalent-web-pilot --query 'properties.template.containers[0].image' -o tsv`), so the apply moves nothing.
+Run `release` for the commit first (it builds the images and deploys dev and test), then `deploy-pilot` from `main` (optionally `-f sha=<commit>`; default the newest commit whose test stage succeeded) and approve. It refuses `no successful test stage for <sha>: not deployed` or `digest changed for <app>: not deployed` before asking. Re-apply the Bicep only when `infra/` changes, with `IMAGE_TAG` set to the commit running now (`az containerapp show -g rg-credalent-pilot -n ca-credalent-web-pilot --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv`; the image itself is a digest reference). shortcut: the Bicep sets images by tag, so a re-apply swaps the digest pin for that commit's tag; `release` builds each commit once, so the tag names the same digest. Let the Bicep take image references when a re-apply must keep the pin byte for byte.
 
 ### Owner settings for promotion by digest (AIV-P1-122)
 

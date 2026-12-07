@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# Every pipe fails its step (bash -o pipefail).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     if: github.ref == 'refs/heads/main'
@@ -26,7 +31,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      deployments: read
       packages: read
     outputs:
       release: ${{ steps.release.outputs.release }}
@@ -37,31 +41,33 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      # The newest release run of the commit must have concluded success: dev, test and every test-stage check passed.
       - name: test stage succeeded for the commit
-        id: sha
+        id: run
         env:
           INPUT_SHA: ${{ inputs.sha }}
         run: |
-          node infra/scripts/release-check.mjs test-stage "$INPUT_SHA" > sha.txt 2> err.txt || {
+          node infra/scripts/release-check.mjs test-stage "$INPUT_SHA" > run.txt 2> err.txt || {
             tee -a "$GITHUB_STEP_SUMMARY" < err.txt; exit 1; }
-          echo "sha=$(cat sha.txt)" >> "$GITHUB_OUTPUT"
-      # release.json is an artifact of the release run that built the commit (a rerun may have made several).
+          read -r sha id < run.txt
+          { echo "sha=$sha"; echo "id=$id"; } >> "$GITHUB_OUTPUT"
+      # The release.json of that run: the digests test ran.
       - name: fetch release.json
         env:
-          SHA: ${{ steps.sha.outputs.sha }}
-        run: |
-          for run in $(gh run list --workflow release --commit "$SHA" --json databaseId --jq '.[].databaseId'); do
-            gh run download "$run" -n release -D release && exit 0
-          done
-          echo "no release.json for $SHA: not deployed" | tee -a "$GITHUB_STEP_SUMMARY"
-          exit 1
+          RUN: ${{ steps.run.outputs.id }}
+        run: gh run download "$RUN" -n release -D release
       - name: registry still holds every digest
         env:
+          SHA: ${{ steps.run.outputs.sha }}
+          RUN: ${{ steps.run.outputs.id }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
           printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          node infra/scripts/release-check.mjs digests release/release.json 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          node infra/scripts/release-check.mjs digests release/release.json "$SHA" 2> err.txt || {
+            tee -a "$GITHUB_STEP_SUMMARY" < err.txt; exit 1; }
+          # The pilot's deployment record carries deploy-pilot's own commit (main HEAD); this line names the one promoted.
+          echo "Promoting commit $SHA, release run $RUN" >> "$GITHUB_STEP_SUMMARY"
       - id: release
         run: echo "release=$(jq -c . release/release.json)" >> "$GITHUB_OUTPUT"
 

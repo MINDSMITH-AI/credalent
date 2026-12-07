@@ -61,8 +61,8 @@ Each step waits for the one before. Run from the repository root, signed in with
 ```sh
 rg=rg-medvya-dev-in
 
-# 1. Stop CI from reaching the old environment: the deploy and the post-merge live AI eval.
-gh workflow disable release
+# 1. Stop CI from reaching the old environment: the post-merge live AI eval. `release` deploys only to rg-credalent-nonprod
+# and rg-credalent-pilot, so it stays enabled; dev and test sign in with their own environment's AZURE_CLIENT_ID.
 for v in AZURE_CLIENT_ID AI_EVAL_CLIENT_ID AI_EVAL_RESOURCE_NAME; do gh variable delete $v; done
 # The pilot sets its own AZURE_CLIENT_ID on its "pilot" environment (deploy-pilot.yml); the repository-level one goes here.
 # (AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID stay if the new environment uses the same subscription; set the rest from its outputs.)
@@ -135,7 +135,7 @@ If anything of Medvya's is in the "what went" list, stop and tell Medvya on #588
 
 ## 4 · Rollback
 
-There is no restore: the data was synthetic and the new non-prod environment (precondition 1) already replaces this one. If a step fails half-way, fix its cause and rerun it; every step names one resource and is safe to repeat once the resource is gone. If the new environment turns out not to work before step 2, stop there: re-enable `release` (`gh workflow enable release`) and set the variables back: `AZURE_CLIENT_ID` from `az identity show -g rg-medvya-dev-in -n id-aivera-cicd-dev --query clientId -o tsv`, `AI_EVAL_CLIENT_ID` the same from `id-aivera-ai-eval-dev`, and `AI_EVAL_RESOURCE_NAME=ai-aivera-dev-qmwb53`.
+There is no restore: the data was synthetic and the new non-prod environment (precondition 1) already replaces this one. If a step fails half-way, fix its cause and rerun it; every step names one resource and is safe to repeat once the resource is gone. If the new environment turns out not to work before step 2, stop there and set the variables back: `AZURE_CLIENT_ID` from `az identity show -g rg-medvya-dev-in -n id-aivera-cicd-dev --query clientId -o tsv`, `AI_EVAL_CLIENT_ID` the same from `id-aivera-ai-eval-dev`, and `AI_EVAL_RESOURCE_NAME=ai-aivera-dev-qmwb53`.
 
 ## 5 · Afterwards
 
