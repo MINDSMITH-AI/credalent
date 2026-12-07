@@ -5,7 +5,8 @@
 // - the round and competencies are shown, not edited: "Choose for interview" (AIV-P1-114) set them from the gaps, and
 //   the scheduling command changes only the time and interviewer;
 // - the drafted invitation shows after the time is saved, not beside the fields (AIV-P2-090): the interview is
-//   scheduled first, then "Send invitation" or "Not now"; where email is off it does not show at all;
+//   scheduled first, then "Send invitation" or "Not now"; where email is off it offers "Create link" instead and shows
+//   the link and the invitation text once, to copy (AIV-P1-307);
 // - interviewers are every active member; the server refuses one the job does not grant, with its reason;
 // - a panel (AIV-P1-281) is ticked under the first interviewer; someone not yet a member is invited as a job-scoped
 //   interviewer (`guest`, the owner's option (b), 6 Dec 2026) and added to the round once they have signed in;
@@ -16,6 +17,7 @@ import { MEETING_URL_MAX } from '@credalent/interviews';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import type { ScheduleView } from '../domain/schedule.ts';
+import { InterviewLinkPanel } from './InterviewLinkPanel.tsx';
 import { InvitationPreview } from './InvitationPreview.tsx';
 
 export function ScheduleDialog({
@@ -80,7 +82,8 @@ export function ScheduleDialog({
           )}
         </div>
       )}
-      {row && view.invitation && <InvitationPreview view={view} draft={view.invitation} />}
+      {row && view.invitation && !view.created && <InvitationPreview view={view} draft={view.invitation} />}
+      {row && view.created && <InterviewLinkPanel view={view} />}
       {row && !view.invitation && (
         <form
           className="flex flex-col gap-4"

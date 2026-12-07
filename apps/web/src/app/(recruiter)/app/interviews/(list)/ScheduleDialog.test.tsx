@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InterviewRow } from '@/features/interviews/domain/interviews.ts';
-import type { SendInvitationResult } from '@/features/interviews/domain/invitation.ts';
+import type { CreateLinkResult, SendInvitationResult } from '@/features/interviews/domain/invitation.ts';
 import type { ScheduleResult } from '@/features/interviews/domain/schedule.ts';
 import { useScheduleController } from '@/features/interviews/hooks/useScheduleController.ts';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
@@ -50,19 +50,31 @@ const daniel: InterviewRow = {
 };
 
 type Send = (input: unknown) => Promise<SendInvitationResult>;
+type MakeLink = (input: unknown) => Promise<CreateLinkResult>;
+type Copy = (text: string) => Promise<void>;
 
 function Harness({
   schedule,
   send,
   row = daniel,
+  makeLink,
+  copy,
 }: {
   schedule: (input: unknown) => Promise<ScheduleResult>;
   send?: Send | undefined;
   row?: InterviewRow | undefined;
+  makeLink?: MakeLink | undefined;
+  copy?: Copy | undefined;
 }) {
   const view = useScheduleController(
     [{ value: LINA, label: 'Lina Haddad' }],
-    { scheduleInterview: schedule, rescheduleInterview: schedule, ...(send && { sendInterviewInvitation: send }) },
+    {
+      scheduleInterview: schedule,
+      rescheduleInterview: schedule,
+      ...(send && { sendInterviewInvitation: send }),
+      ...(makeLink && { createInterviewLink: makeLink }),
+      ...(copy && { copyText: copy }),
+    },
     !!send,
   );
   return (
@@ -85,10 +97,15 @@ function Harness({
   );
 }
 
-const show = (schedule: (input: unknown) => Promise<ScheduleResult>, send?: Send, row?: InterviewRow) =>
+const show = (
+  schedule: (input: unknown) => Promise<ScheduleResult>,
+  send?: Send,
+  row?: InterviewRow,
+  link?: { makeLink?: MakeLink; copy?: Copy },
+) =>
   render(
     <IntlProvider {...intl}>
-      <Harness schedule={schedule} send={send} row={row} />
+      <Harness schedule={schedule} send={send} row={row} makeLink={link?.makeLink} copy={link?.copy} />
     </IntlProvider>,
   );
 
@@ -137,6 +154,8 @@ describe('Schedule dialog', () => {
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
     expect(schedule).toHaveBeenLastCalledWith(expect.objectContaining({ keepClash: true }));
+    // Where email is off the saved time opens the link preview (AIV-P1-307); "Not now" creates nothing.
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Scheduled. Nobody has been contacted.')).toBeTruthy();
   });
@@ -272,6 +291,7 @@ describe('Reschedule', () => {
       scheduledAt: '2099-11-23T07:00:00.000Z',
       keepClash: false,
     });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
     expect(screen.getByText('Rescheduled. Nobody has been contacted.')).toBeTruthy();
   });
 
@@ -326,5 +346,114 @@ describe('Reschedule', () => {
   it('is not offered once the interview has started', () => {
     show(async () => ({ ok: true }), undefined, { ...booked, status: 'in_progress' });
     expect(screen.queryByRole('button', { name: 'Reschedule Daniel Novak' })).toBeNull();
+  });
+});
+
+// AIV-P1-307: where Credalent's email is off, the same preview creates the link, and the recruiter copies it.
+describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307)', () => {
+  const URL = 'https://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4';
+  const TEXT = 'Dear Daniel,\n\nOpen your interview page:\nhttps://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4';
+  const booked: InterviewRow = {
+    ...daniel,
+    status: 'scheduled',
+    interviewer: 'Rami Panel',
+    interviewerUserId: LINA,
+    scheduledAt: '2099-12-03T07:00:00.000Z',
+  };
+  const draft = async (link: { makeLink: MakeLink; copy?: Copy }) => {
+    show(async () => ({ ok: true }), undefined, undefined, link);
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
+    await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
+    await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+    return within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
+  };
+
+  it('Scenario: the same preview, with "Create link" and no "Send invitation"; "Not now" creates nothing', async () => {
+    const makeLink = vi.fn<MakeLink>();
+    const card = await draft({ makeLink });
+    expect(card.textContent).toContain('Nothing changes until you confirm.');
+    expect(within(card).getByRole('button', { name: 'Create link' })).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: 'Send invitation' })).toBeNull();
+    expect(card.textContent).not.toContain('Subject:');
+    await userEvent.click(within(card).getByRole('button', { name: 'Not now' }));
+    expect(makeLink).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Scenario: the link and the text are shown once, each with Copy, and gone when the panel closes', async () => {
+    const makeLink = vi.fn<MakeLink>(async () => ({ ok: true, url: URL, text: TEXT }));
+    const copy = vi.fn<Copy>(async () => undefined);
+    const card = await draft({ makeLink, copy });
+    await userEvent.click(within(card).getByRole('button', { name: 'Create link' }));
+    expect(makeLink).toHaveBeenCalledExactlyOnceWith({
+      interviewId: daniel.id,
+      scheduledAt: '2099-12-03T07:00:00.000Z',
+    });
+    const dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText('Link to the interview page') as HTMLInputElement).value).toBe(URL);
+    expect((within(dialog).getByLabelText('Invitation text to send with it') as HTMLTextAreaElement).value).toBe(TEXT);
+    expect(
+      within(dialog).getByText('Shown once. Send it to Daniel Novak yourself. Credalent has not emailed it.'),
+    ).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Copy the link' }));
+    expect(copy).toHaveBeenLastCalledWith(URL);
+    expect(within(dialog).getByText('Link copied.')).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Copy the invitation text' }));
+    expect(copy).toHaveBeenLastCalledWith(TEXT);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText('Link created. Send it to the candidate yourself. Credalent has not emailed it.'),
+    ).toBeTruthy();
+    // Shown once: nothing of it stays on the page, or in storage.
+    expect(document.body.textContent).not.toContain(URL);
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it('says so when it cannot copy, with the text still there to select', async () => {
+    const copy = vi.fn<Copy>(async () => {
+      throw new Error('denied');
+    });
+    const card = await draft({ makeLink: async () => ({ ok: true, url: URL, text: TEXT }), copy });
+    await userEvent.click(within(card).getByRole('button', { name: 'Create link' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Copy the link' }));
+    expect(screen.getByText('That could not be copied. Select the text and copy it yourself.')).toBeTruthy();
+  });
+
+  it.each([
+    ['pastTime', 'This time has passed. Choose a new time first.'],
+    ['changed', 'This interview has changed. Reload the page to see it.'],
+    ['failed', 'The link was not created. Try again.'],
+  ] as const)('Scenario Outline: %s shows "%s" and creates no link', async (error, message) => {
+    const card = await draft({ makeLink: async () => ({ ok: false, error }) });
+    await userEvent.click(within(card).getByRole('button', { name: 'Create link' }));
+    expect(within(card).getByRole('alert').textContent).toBe(message);
+    expect(screen.queryByLabelText('Link to the interview page')).toBeNull();
+  });
+
+  it('Scenario: "Create interview link" on a booked row opens the same preview, and "Make a new link" once one exists', async () => {
+    const makeLink = vi.fn<MakeLink>(async () => ({ ok: true, url: URL, text: TEXT }));
+    show(async () => ({ ok: true }), undefined, booked, { makeLink });
+    await userEvent.click(screen.getByRole('button', { name: 'Create interview link for Daniel Novak' }));
+    const card = within(screen.getByRole('dialog')).getByRole('region', {
+      name: 'Preview: invitation to Daniel Novak',
+    });
+    await userEvent.click(within(card).getByRole('button', { name: 'Create link' }));
+    expect(makeLink).toHaveBeenCalledExactlyOnceWith({
+      interviewId: daniel.id,
+      scheduledAt: '2099-12-03T07:00:00.000Z',
+    });
+    cleanup();
+    show(async () => ({ ok: true }), undefined, { ...booked, linkOpen: true });
+    expect(screen.getByText('Link created, not emailed')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Make a new interview link for Daniel Novak' })).toBeTruthy();
+  });
+
+  it('where email is on, the row offers no link: the invitation is sent instead', () => {
+    show(async () => ({ ok: true }), vi.fn<Send>(), booked);
+    expect(screen.queryByRole('button', { name: /interview link/i })).toBeNull();
   });
 });

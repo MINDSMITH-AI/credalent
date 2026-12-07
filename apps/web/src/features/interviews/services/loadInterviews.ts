@@ -248,11 +248,21 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       ctx,
       open.filter((i) => i.scheduledAt).map((i) => i.id),
     );
+    // Where Credalent sends no email (AIV-P1-307) the recruiter sends the link, so the row says one was made.
+    const linked = new Set(
+      outboundOn()
+        ? []
+        : await getInterviews().listOpenLinks(
+            ctx,
+            open.filter((i) => i.scheduledAt).map((i) => i.id),
+          ),
+    );
     const ongoing = (await toInterviewRows(ctx, open, now)).map((r) => ({
       ...r,
       guide: guides.get(r.id) ?? null,
       // Unscheduled rows and rows this member may not see answers for: consent stays undefined.
       ...(r.scheduledAt && r.id in consents && { consent: toConsentView(consents[r.id]) }),
+      linkOpen: linked.has(r.id),
     }));
     const held = await toInterviewRows(ctx, completed, now);
     const joins = ctx.role === 'admin' || ctx.role === 'recruiter' ? await ownerJoins(ctx, waiting) : new Map();

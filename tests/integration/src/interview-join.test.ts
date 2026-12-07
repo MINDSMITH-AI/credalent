@@ -615,3 +615,97 @@ describe('Scenario: The wording shown is the wording recorded, and answers stay 
       });
   });
 });
+
+// AIV-P1-307: the page link made and copied where Credalent's email is off: one working link at a time, and which
+// interviews have one open. The action, its audit entry and the copied text are in the web app's own tests and in
+// tests/e2e/src/interview-link.unconfigured.spec.ts.
+const open = async (interviewId: string) =>
+  (
+    await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from interviews.candidate_links where interview_id = ${interviewId} and revoked_at is null`,
+    )
+  )[0]?.n;
+
+const list = (userId: string, workspaceId: string, ids: string[]) =>
+  as(userId, workspaceId, (ctx) => interviews.listOpenLinks(ctx, ids));
+
+const linksSeenBy = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, (tx) => tx.execute(sql`select 1 from interviews.candidate_links`));
+
+describe('Scenario: A new link replaces the old one, and two at once leave one (AIV-P1-307)', () => {
+  it('says whether it replaced a link that was still open, and the first one then answers the closed link', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const first = await as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId));
+    expect(first.replaced).toBe(false);
+    const second = await as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId));
+    expect(second.replaced).toBe(true);
+    expect(await open(interviewId)).toBe(1);
+    expect(await pages.openJoin(first.token)).toBeNull();
+    expect(await pages.openJoin(second.token)).not.toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the `for update` lock on the interview's row in linkStore.issue -> this test failed
+  // (two links were open)
+  it('two links made at the same moment leave exactly one working', async () => {
+    const pool = createDb(urlFor('aivera_app'), { max: 6 });
+    try {
+      const audit = createAudit(pool);
+      const parallel = createWorkspaces(pool, audit);
+      const together = createInterviews(
+        parallel,
+        createJobs(parallel, audit, clock),
+        createApprovedRubricReads().approvedRubric,
+        findApplication,
+        clock,
+        {
+          latestAssessment: unwired,
+          previewScoreChange: unwired,
+          applyScoreChange: unwired,
+          recordSummaryEvidence: unwired,
+        },
+      );
+      for (let round = 0; round < 5; round++) {
+        const interviewId = await newInterview(`Huda Al Mansoori ${round}`);
+        const made = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            parallel.withWorkspace({ userId: AYESHA }, w1, (ctx) => together.issueCandidateLink(ctx, interviewId)),
+          ),
+        );
+        expect(await open(interviewId)).toBe(1);
+        // Exactly one of the four tokens opens the page.
+        const working = (await Promise.all(made.map((m) => pages.openJoin(m.token)))).filter((page) => page !== null);
+        expect(working).toHaveLength(1);
+      }
+    } finally {
+      await pool.$client.end();
+    }
+  });
+});
+
+describe('Scenario: Which interviews have a link open (AIV-P1-307)', () => {
+  it('lists an interview once its link is made, and not once it is replaced by nothing, expired or another workspace’s', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const other = await newInterview('Sara Al Qahtani');
+    expect(await list(AYESHA, w1, [interviewId, other])).toEqual([]);
+    await issue(interviewId);
+    expect(await list(AYESHA, w1, [interviewId, other])).toEqual([interviewId]);
+    // The link closes 2 hours after the scheduled time.
+    at = new Date(AT.getTime() + TWO_HOURS + 1000);
+    expect(await list(AYESHA, w1, [interviewId])).toEqual([]);
+    at = NOW;
+    expect(await list(AYESHA, w1, [interviewId])).toEqual([interviewId]);
+    await admin.execute(
+      sql`update interviews.candidate_links set revoked_at = now() where interview_id = ${interviewId}`,
+    );
+    expect(await list(AYESHA, w1, [interviewId])).toEqual([]);
+  });
+
+  // SAFETY: mutation check: skipped the `interview.schedule` check in listOpenLinks -> the interviewer case failed
+  it('lists nothing for an interviewer, and nothing in another workspace, even with the repository filter removed', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    await issue(interviewId);
+    expect(await list(LINA, w1, [interviewId])).toEqual([]);
+    expect(await list(AYESHA, w2, [interviewId])).toEqual([]);
+    expect(await linksSeenBy(w2)).toHaveLength(0);
+  });
+});

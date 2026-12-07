@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
 import { z } from 'zod';
 import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
-import { TEMPLATES, type TemplateName } from '../domain/email.ts';
+import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
 
 export { credalentSender, EmailError, INTERVIEW_MINUTES, resultsText } from '../domain/email.ts';
 export type {
@@ -60,6 +60,12 @@ export interface NotificationsContract {
    * the token an HMAC over the opaque workspace and candidate ids. Pass it as the template's `deleteUrl`.
    */
   deleteUrl(workspaceId: string, candidateId: string): string;
+  /**
+   * The plain text of the email `data` would make (AIV-P1-307): validated and rendered as `queueEmail` does, but queued,
+   * sealed and sent never, so a person can copy it where Credalent sends no email. Throws `EmailError` `invalid_data`
+   * or `unknown_template` as `queueEmail` does. The text holds what the email's links hold: the caller never logs it.
+   */
+  renderText<T extends TemplateName>(template: T, data: TemplateData[T], sender: Sender): Promise<string>;
   /**
    * Whether `causedBy` already queued an email to this address, in the caller's transaction (AIV-P1-306): a repeated
    * confirm of one send skips who already has it. `message_pack_results_key` holds the rule for results emails.

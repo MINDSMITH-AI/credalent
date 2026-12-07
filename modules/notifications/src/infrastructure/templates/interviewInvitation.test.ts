@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { interviewInvitationData, type InterviewInvitationData, type Sender } from '../../domain/email.ts';
+import { renderText } from '../../application/emails.ts';
 import { renderEmail } from './render.ts';
 
 // AIV-P2-090: the interview invitation against the Message artboard's Round 2 draft. Synthetic cast (personas.md).
@@ -82,5 +83,27 @@ describe('interview-invitation template', () => {
     expect(text).toContain('Hello,');
     const { deleteUrl: _, ...withoutLink } = data;
     expect(interviewInvitationData.safeParse(withoutLink).success).toBe(false);
+  });
+});
+
+// AIV-P1-307: where Credalent sends no email, the recruiter copies this text, so it is the email's own plain text.
+const render = (template: Parameters<typeof renderEmail>[0], d: Parameters<typeof renderEmail>[1], who: Sender) =>
+  renderEmail(template, d, { ...ctx, sender: who });
+
+describe('renderText for the interview invitation', () => {
+  it('is the plain text of the email, with the page link and the delete-data link, and writes nothing', async () => {
+    const copied = await renderText(render, 'interview-invitation', data, sender);
+    expect(copied).toBe((await renderEmail('interview-invitation', data, ctx)).text);
+    expect(copied).toContain('Open your interview page:\nhttps://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4');
+    expect(copied).toContain('Ask us to delete your data: https://credalent.example/l/delete/c2lnbmVkLXRva2Vu');
+  });
+
+  it('refuses data the email would refuse, before rendering', async () => {
+    await expect(
+      renderText(render, 'interview-invitation', { ...data, interviewUrl: 'not a link' }, sender),
+    ).rejects.toMatchObject({ code: 'invalid_data' });
+    await expect(renderText(render, 'interview-invitation', data, { ...sender, email: 'nope' })).rejects.toMatchObject({
+      code: 'invalid_address',
+    });
   });
 });

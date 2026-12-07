@@ -56,6 +56,7 @@ function joinSetup(row: CandidateLink | null = link(), booked = interview(), at 
   let stored = row;
   const links: LinkStore = {
     issue: vi.fn(),
+    openFor: vi.fn(async () => []),
     findByHash: vi.fn(async () => stored),
     markRead: vi.fn(async (_w, _id, readAt, version) => {
       if (!stored || stored.guidelinesReadAt) return false;
@@ -298,10 +299,10 @@ describe('confirmGuidelines', () => {
 
 describe('issueCandidateLink', () => {
   function issueSetup(booked = interview(), authorize: LinkPorts['authorize'] = async () => undefined) {
-    const issue = vi.fn<LinkStore['issue']>(async () => undefined);
+    const issue = vi.fn<LinkStore['issue']>(async () => false);
     const ports: LinkPorts = {
       storeFor: () => ({ find: async () => booked }) as unknown as InterviewStore,
-      linksFor: () => ({ issue, findByHash: vi.fn(), markRead: vi.fn() }),
+      linksFor: () => ({ issue, openFor: vi.fn(async () => []), findByHash: vi.fn(), markRead: vi.fn() }),
       authorize: vi.fn(authorize),
       jobResource: async () => ({ jobId: id(10), clientId: null }),
       newId: () => id(71),
@@ -314,11 +315,17 @@ describe('issueCandidateLink', () => {
   it('stores only the hash, opens now and closes 2 hours after the scheduled time', async () => {
     const { issueLink, ports, issue } = issueSetup();
     const issued = await issueLink(ctx, id(60));
-    expect(issued).toEqual({ token: TOKEN, expiresAt: new Date('2026-12-08T12:00:00.000Z') });
+    expect(issued).toEqual({ token: TOKEN, expiresAt: new Date('2026-12-08T12:00:00.000Z'), replaced: false });
     expect(ports.authorize).toHaveBeenCalledWith(ctx, 'interview.schedule', { jobId: id(10), clientId: null });
     const [stored] = issue.mock.calls[0] ?? [];
     expect(stored).toMatchObject({ tokenHash: 'f'.repeat(64), createdAt: NOW, interviewId: id(60) });
     expect(JSON.stringify(stored)).not.toContain(TOKEN);
+  });
+
+  it('says whether it replaced a link that was still open', async () => {
+    const { issueLink, issue } = issueSetup();
+    issue.mockResolvedValueOnce(true);
+    expect(await issueLink(ctx, id(60))).toMatchObject({ replaced: true });
   });
 
   it('is refused for who may not schedule it, writing nothing', async () => {
@@ -337,5 +344,40 @@ describe('issueCandidateLink', () => {
     const { issueLink, issue } = issueSetup(booked);
     await expect(issueLink(ctx, id(60))).rejects.toMatchObject({ code: 'not_schedulable' });
     expect(issue).not.toHaveBeenCalled();
+  });
+});
+
+function listSetup(authorize: LinkPorts['authorize'] = async () => undefined, role = 'recruiter') {
+  const openFor = vi.fn<LinkStore['openFor']>(async (_w, ids) => ids);
+  const ports: LinkPorts = {
+    storeFor: () =>
+      ({
+        find: async (_w: string, interviewId: string) =>
+          interviewId === id(99) ? null : interview({ id: interviewId }),
+      }) as unknown as InterviewStore,
+    linksFor: () => ({ issue: vi.fn(), openFor, findByHash: vi.fn(), markRead: vi.fn() }),
+    authorize: vi.fn(authorize),
+    jobResource: async () => ({ jobId: id(10), clientId: null }),
+    newId: () => id(71),
+    newToken: () => ({ token: TOKEN, hash: 'f'.repeat(64) }),
+    now: () => NOW,
+  };
+  return { list: linkUseCases(ports).listOpenLinks, openFor, c: { ...ctx, role } as WorkspaceContext };
+}
+
+describe('listOpenLinks (AIV-P1-307)', () => {
+  it('asks the store only about interviews the member may schedule, at the clock', async () => {
+    const { list, openFor, c } = listSetup();
+    expect(await list(c, [id(60), id(60), id(99)])).toEqual([id(60)]);
+    expect(openFor).toHaveBeenCalledExactlyOnceWith('w1', [id(60)], NOW);
+  });
+
+  // SAFETY: mutation check: skipped the schedule check -> this test failed (a hiring owner's list held the interview)
+  it('lists nothing for who may not schedule, and asks the store nothing', async () => {
+    const { list, openFor, c } = listSetup(async () => {
+      throw new ForbiddenError();
+    }, 'hiring_owner');
+    expect(await list(c, [id(60)])).toEqual([]);
+    expect(openFor).toHaveBeenCalledExactlyOnceWith('w1', [], NOW);
   });
 });

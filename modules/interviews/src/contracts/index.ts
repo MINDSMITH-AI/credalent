@@ -288,9 +288,15 @@ export interface InterviewsContract {
    * Issues the candidate's interview page link for the invitation (AIV-P1-199): `/i/<token>` (`joinPath`), the token
    * returned once and only its SHA-256 stored. Admins and recruiters on the job (`ForbiddenError` otherwise), for a
    * booked interview whose time is still to come (`not_schedulable` otherwise). It replaces the earlier link and closes
-   * 2 hours after the scheduled time, or when the interview is moved, cancelled or its scorecard submitted.
+   * 2 hours after the scheduled time, or when the interview is moved, cancelled or its scorecard submitted. `replaced`:
+   * it revoked a link that was still open. Two issued at once leave one open.
    */
   issueCandidateLink(ctx: WorkspaceContext, interviewId: string): Promise<IssuedLink>;
+  /**
+   * Which of these interviews have an open page link (AIV-P1-307), for "Link created, not emailed" where Credalent sends
+   * no email: only for admins and recruiters on each interview's job, nothing for the rest. Writes nothing, returns no token.
+   */
+  listOpenLinks(ctx: WorkspaceContext, interviewIds: string[]): Promise<string[]>;
   /**
    * The candidate's answer in force for an interview (AIV-P1-200): null when there is none (counts as no), undefined when
    * the member is neither a holder of `interview.schedule` on its job (admins, recruiters) nor its own interviewer, so a

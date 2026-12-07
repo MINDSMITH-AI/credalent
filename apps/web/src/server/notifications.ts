@@ -17,18 +17,38 @@ let deleteLinks: DeleteLinks | undefined;
  */
 export const outboundOn = (): boolean => env().OUTBOUND === 'on';
 
+function build(): { notifications: NotificationsContract; origin: string } | null {
+  const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV } = env();
+  if (!encryptionKey || !origin) return null;
+  // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
+  const synthetic = APP_ENV !== 'pilot' && APP_ENV !== 'prod';
+  notifications ??= createNotifications({ encryptionKey, origin, synthetic });
+  return { notifications, origin };
+}
+
 /**
  * The app's notifications module, where emails are queued inside a confirmed action's transaction (AIV-P0-017), and the
  * public origin its links use; null when sending is off (OUTBOUND, which needs the email key and public origin to be on).
  * Every email the web app queues comes through here, so off, none is queued.
  */
-export function getNotifications(): { notifications: NotificationsContract; origin: string } | null {
-  const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV } = env();
-  if (!outboundOn() || !encryptionKey || !origin) return null;
-  // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
-  const synthetic = APP_ENV !== 'pilot' && APP_ENV !== 'prod';
-  notifications ??= createNotifications({ encryptionKey, origin, synthetic });
-  return { notifications, origin };
+export const getNotifications = (): { notifications: NotificationsContract; origin: string } | null =>
+  outboundOn() ? build() : null;
+
+/**
+ * What a person copies where sending is off (AIV-P1-307): the invitation's text and the signed delete-data link, and the
+ * public origin. Not the module itself, so nothing here can queue an email. Null when sending is on (the email goes out
+ * instead: one way to invite in each environment) or without the email key and public origin.
+ */
+export function getCopyableTexts():
+  (Pick<NotificationsContract, 'renderText' | 'deleteUrl'> & { origin: string }) | null {
+  const built = outboundOn() ? null : build();
+  return (
+    built && {
+      renderText: built.notifications.renderText,
+      deleteUrl: built.notifications.deleteUrl,
+      origin: built.origin,
+    }
+  );
 }
 
 /** The member an email is from: named in it, and its replies go to their work email. Read in the context's transaction. */

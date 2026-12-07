@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import type { JobResource, WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { GUIDELINES_VERSION, linkExpiry, type CandidateLink } from '../domain/candidateLink.ts';
 import {
@@ -12,7 +12,7 @@ import {
 import { effectiveStatus, InterviewError, type Interview } from '../domain/interview.ts';
 import { meetingToolOf, type MeetingTool } from '../domain/meetingLink.ts';
 import type { ConsentStore } from './consent.ts';
-import type { Ports } from './interviews.ts';
+import { visibleInterview, type Ports } from './interviews.ts';
 import type { Scope } from './slot.ts';
 
 // The candidate's interview page (AIV-P1-199): the invitation carries a signed link to it, and it shows the time, the
@@ -20,8 +20,13 @@ import type { Scope } from './slot.ts';
 
 /** The links over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type LinkStore = {
-  /** Stores the link and revokes the interview's earlier ones, so one link is open at a time. */
-  issue(link: CandidateLink, at: Date): Promise<void>;
+  /**
+   * Stores the link and revokes the interview's earlier ones, so one link is open at a time (two issues at once queue
+   * behind each other). True when an earlier open link was revoked.
+   */
+  issue(link: CandidateLink, at: Date): Promise<boolean>;
+  /** Which of these interviews have a link open at `at`: not revoked, not expired. */
+  openFor(workspaceId: string, interviewIds: string[], at: Date): Promise<string[]>;
   findByHash(workspaceId: string, tokenHash: string): Promise<CandidateLink | null>;
   /** Stores the tick once: false when it was already stored. */
   markRead(workspaceId: string, linkId: string, at: Date, version: string): Promise<boolean>;
@@ -33,8 +38,8 @@ export type LinkPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | '
   newToken(): { token: string; hash: string };
 };
 
-/** The link as issued: the token exists only here, so the caller puts it in the invitation once. */
-export type IssuedLink = { token: string; expiresAt: Date };
+/** The link as issued: the token exists only here, so the caller puts it in the invitation once. `replaced`: an open link was revoked. */
+export type IssuedLink = { token: string; expiresAt: Date; replaced: boolean };
 
 export function linkUseCases(ports: LinkPorts) {
   const { storeFor, linksFor, authorize, jobResource, now } = ports;
@@ -55,7 +60,7 @@ export function linkUseCases(ports: LinkPorts) {
       const { token, hash } = ports.newToken();
       const createdAt = now();
       const expiresAt = linkExpiry(scheduledAt);
-      await linksFor(ctx.tx).issue(
+      const replaced = await linksFor(ctx.tx).issue(
         {
           id: ports.newId(),
           workspaceId: ctx.workspaceId,
@@ -69,7 +74,28 @@ export function linkUseCases(ports: LinkPorts) {
         },
         createdAt,
       );
-      return { token, expiresAt };
+      return { token, expiresAt, replaced };
+    },
+
+    /**
+     * Which of these interviews have an open page link (AIV-P1-307): for admins and recruiters on the interview's job, who
+     * may create one; nothing for anyone else, and for an interview they may not see. Reads the link rows only: no hash,
+     * no token.
+     */
+    async listOpenLinks(ctx: WorkspaceContext, interviewIds: string[]): Promise<string[]> {
+      const mine: string[] = [];
+      for (const id of new Set(interviewIds)) {
+        const found = await visibleInterview(ports, ctx, id);
+        if (!found) continue;
+        try {
+          await authorize(ctx, 'interview.schedule', found.job);
+        } catch (error) {
+          if (error instanceof ForbiddenError) continue;
+          throw error;
+        }
+        mine.push(id);
+      }
+      return linksFor(ctx.tx).openFor(ctx.workspaceId, mine, now());
     },
   };
 }

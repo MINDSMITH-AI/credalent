@@ -26,6 +26,8 @@
 // - The status colours are the calendar's (AIV-P1-311, owner, 7 Dec 2026), not the artboard's neutral and orange, and a
 //   "Cancelled" tab shows once an interview is.
 // - "Reschedule" on a booked row (AIV-P1-310): not on this artboard.
+// - "Create interview link" or "Make a new link", and "Link created, not emailed", on a booked row where Credalent sends no
+//   email (AIV-P1-307): not on this artboard.
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
@@ -35,6 +37,7 @@ import {
   Chip,
   DataTable,
   FilterTabs,
+  StatusBadge,
   SuccessBanner,
   ValueBasis,
   type ChipTone,
@@ -145,7 +148,9 @@ export const RowActions = createContext<{
   planNext: PlanNextView | null;
   onMeetingLink: ((row: InterviewRow) => void) | null;
   onPanel: PanelView['onOpen'] | null;
-}>({ onSchedule: null, start: null, planNext: null, onMeetingLink: null, onPanel: null });
+  /** "Create interview link" where Credalent's email is off, for who may schedule (AIV-P1-307); null elsewhere. */
+  onLink: ((row: InterviewRow) => void) | null;
+}>({ onSchedule: null, start: null, planNext: null, onMeetingLink: null, onPanel: null, onLink: null });
 
 /**
  * Ongoing and completed interviews with what each must investigate (AIV-P2-002). `empty` stands in for the table while
@@ -249,7 +254,7 @@ export function InterviewsList({
           <SuccessBanner>
             {schedule.done &&
               t(
-                `schedule.done.${schedule.done !== 'sent' && schedule.canInvite ? (`${schedule.done}Emailed` as const) : schedule.done}`,
+                `schedule.done.${schedule.canInvite && (schedule.done === 'scheduled' || schedule.done === 'moved') ? (`${schedule.done}Emailed` as const) : schedule.done}`,
                 { count: schedule.interviewerCount },
               )}
           </SuccessBanner>
@@ -263,6 +268,8 @@ export function InterviewsList({
           planNext: ready ? view.planNext : null,
           onMeetingLink: meetingLink?.onOpen ?? null,
           onPanel: panel?.onOpen ?? null,
+          // Where Credalent sends no email the recruiter sends the page link (AIV-P1-307); `onInvite` needs a booked time.
+          onLink: schedule && !schedule.canInvite ? schedule.onInvite : null,
         }}
       >
         {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
@@ -366,7 +373,7 @@ function ActionCell({ row }: { row: InterviewRow }) {
  */
 export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?: boolean; many?: boolean }) {
   const t = useTranslations('interviews');
-  const { start, onMeetingLink, onPanel } = use(RowActions);
+  const { start, onMeetingLink, onPanel, onLink } = use(RowActions);
   const name = row.candidate ?? t('unnamed');
   const verb = row.meetingUrl ? 'change' : 'add';
   const interviewer = row.interviewer ?? t('you');
@@ -382,6 +389,18 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
         <Button onClick={() => onMeetingLink(row)} aria-label={t(`meetingLink.${verb}For`, { name })}>
           {t(`meetingLink.${verb}`)}
         </Button>
+      )}
+      {/* AIV-P1-307: where Credalent sends no email, a booked interview's page link is made and copied by hand. */}
+      {onLink && row.status === 'scheduled' && (
+        <>
+          <Button
+            onClick={() => onLink(row)}
+            aria-label={t(`linkRow.${row.linkOpen ? 'renewFor' : 'createFor'}`, { name })}
+          >
+            {t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`)}
+          </Button>
+          {row.linkOpen && <StatusBadge status="informational" label={t('linkRow.status')} />}
+        </>
       )}
       {/* AIV-P1-281: a scheduled round takes more interviewers; one of several may be marked not taking part. */}
       {onPanel && row.status === 'scheduled' && (
