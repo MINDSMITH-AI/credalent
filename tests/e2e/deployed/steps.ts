@@ -45,13 +45,14 @@ function pdf(lines: string[]) {
 
 /** `count` synthetic CVs (at most 5), each a PDF for one persona. */
 export function syntheticCvs(count: number) {
-  return PEOPLE.slice(0, count).map(([name, work]) => ({
+  return PEOPLE.slice(0, count).map(([name, work], i) => ({
     name: `${name.toLowerCase().replaceAll(' ', '-')}-cv.pdf`,
     mimeType: 'application/pdf',
     buffer: pdf([
       name,
       'Senior AI Engineer, synthetic CV for an automated test',
-      `${name.toLowerCase().replaceAll(' ', '.')}@example.com`,
+      // Not the cast's firstname.lastname@example.com (tools/seed/src/cast.ts), which intake would merge into a seeded person.
+      `e2e.cv${i + 1}@example.com`,
       `Experience: I ${work}.`,
       'Skills: Python, LLM evaluation, retrieval, deployment.',
     ]),

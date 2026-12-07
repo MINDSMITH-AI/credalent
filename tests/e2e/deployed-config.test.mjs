@@ -1,5 +1,5 @@
 // node --test (pr.yml): the deployed config's rules (AIV-P1-123). The sign-in project types the recruiter's password, so
-// it records nothing; the deployed runs retry once (the flake policy in tests/e2e/README.md).
+// it records nothing; every project records nothing (the uploaded HTML report would carry a trace's session cookie), the sign-in never retries, and the deployed runs retry once (the flake policy in docs/runbooks/pilot-gate-run.md).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -19,6 +19,20 @@ test('the sign-in project records no trace, screenshot or video', () => {
 test('no recording is switched on for every project, so none reaches the sign-in page by default', () => {
   assert.equal(config.use?.trace, undefined);
   assert.equal(config.use?.video, undefined);
+});
+
+// SAFETY: mutation check: set trace to 'retain-on-failure' in the signed-in projects' shared use -> this test failed
+test('no project records a trace, screenshot or video, so none reaches the uploaded report', () => {
+  for (const p of config.projects ?? [])
+    assert.deepEqual(
+      ['trace', 'screenshot', 'video'].map((key) => p.use?.[key]),
+      ['off', 'off', 'off'],
+      p.name,
+    );
+});
+
+test('a wrong password costs one sign-in attempt', () => {
+  assert.equal(project('sign-in')?.retries, 0);
 });
 
 test('the deployed runs retry once and every signed-in project depends on the sign-in', () => {

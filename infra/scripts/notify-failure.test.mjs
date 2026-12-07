@@ -1,7 +1,7 @@
 // node --test infra/scripts (pr.yml): the failure notification's open, update and close rules (AIV-P1-123).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { notify, readResults, summary } from './notify-failure.mjs';
+import { notify, parseCli, readResults, summary } from './notify-failure.mjs';
 
 const TITLE = 'Nightly pilot journey failed';
 const RUN = 'https://github.com/example/repo/actions/runs/1';
@@ -98,4 +98,21 @@ test("Playwright's JSON splits failed specs from the ones that passed on retry",
   const read = readResults(report);
   assert.deepEqual(read, { failed: ['f.spec.ts > broken'], retried: ['f.spec.ts > flaky'] });
   assert.match(summary(read.retried), /## Passed on retry\n\n- f\.spec\.ts > flaky/);
+});
+
+// SAFETY: mutation check: read --results with argv.indexOf (returns argv[0] when absent) -> this test failed
+test('--results is optional and a missing required flag is refused', () => {
+  assert.equal(parseCli(['--title', TITLE, '--outcome', 'failure', '--run', RUN]).results, undefined);
+  assert.equal(
+    parseCli(['--title', TITLE, '--outcome', 'success', '--run', RUN, '--results', 'r.json']).results,
+    'r.json',
+  );
+  assert.throws(() => parseCli(['--title', TITLE, '--run', RUN]), /--outcome is required/);
+});
+
+test('open issues are listed by label, not through the search index', () => {
+  const { gh, calls } = fake();
+  notify({ gh, title: TITLE, outcome: 'failure', runUrl: RUN });
+  assert.ok(!calls[0].includes('--search'));
+  assert.deepEqual(calls[0].slice(calls[0].indexOf('--limit'), calls[0].indexOf('--limit') + 2), ['--limit', '200']);
 });

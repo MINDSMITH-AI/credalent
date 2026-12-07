@@ -19,7 +19,25 @@ const figures = new Map(
     .map(([, name = '', job = '', score = '']) => [name, { job, score: /^(\d+), up to (\d+)$/.exec(score) }] as const),
 );
 
-test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the persona figures @deployed', async ({
+// The five design jobs of the seed (tools/seed/src/cast.ts JOBS).
+const DESIGN_JOBS = [
+  'Senior AI Engineer',
+  'Senior Product Manager, Payments',
+  'QA Automation Engineer',
+  'Staff Backend Engineer',
+  'Senior Product Designer',
+];
+
+// personas.md "Candidates": the four with figures, in the order the seed ranks them. Huda ties Arjun on the backed score
+// and is above him on the claim range (the note under the table); Rana's 35 is above the lowest-ranked rest.
+const RANKED = ['Sara Al Qahtani', 'Huda Al Mansoori', 'Arjun Menon', 'Rana Malik'];
+
+test('the reseeded workspace lists the five design jobs @deployed', async ({ page }) => {
+  await page.goto('/app/jobs');
+  for (const title of DESIGN_JOBS) await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+});
+
+test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the persona figures, in order @deployed', async ({
   page,
 }) => {
   await page.goto('/app/jobs');
@@ -27,10 +45,9 @@ test('the reseeded Senior AI Engineer ranking shows each seeded candidate at the
   expect(href, 'the seeded job is missing: was the test environment reseeded?').toBeTruthy();
   await page.goto(`${href}/candidates`);
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ }).first()).toHaveAccessibleName(
-    'Select Sara Al Qahtani',
-  );
-  for (const name of ['Sara Al Qahtani', 'Huda Al Mansoori', 'Arjun Menon', 'Rana Malik']) {
+  const boxes = table.getByRole('checkbox', { name: /^Select [A-Z]/ });
+  for (const [i, name] of RANKED.entries()) await expect(boxes.nth(i)).toHaveAccessibleName(`Select ${name}`);
+  for (const name of RANKED) {
     const score = figures.get(name)?.score;
     expect(score, `${name} is not in personas.md`).toBeTruthy();
     const row = table.getByRole('row').filter({ hasText: name });

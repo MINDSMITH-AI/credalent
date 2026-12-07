@@ -11,9 +11,10 @@ on:
 permissions:
   contents: read
 
-# Two runs of one commit never build at the same time (each would push its own digest under the tag).
+# One release at a time, so test never runs two releases at once (the test stage checks it still runs its own commit).
+# GitHub keeps only the newest pending run: an older pending one is cancelled, and a cancelled run is not promotable.
 concurrency:
-  group: release-${{ github.sha }}
+  group: release
   cancel-in-progress: false
 
 # Every pipe fails its step (bash -o pipefail), so no check passes because a later command in its pipe did.
@@ -115,20 +116,18 @@ jobs:
   live-eval:
     needs: deploy-test
     uses: ./.github/workflows/ai-eval.yml
-    with:
-      commit: ${{ github.sha }}
     permissions:
       contents: read
       id-token: write
 
-  # AIV-P1-123: after test's smoke test, reseed test, then run the deployed stage specs with real sign-in. Its failure (or
-  # the live eval's) fails the promotable job, so deploy-pilot refuses the commit. It never rolls test back: the failure
-  # stays visible on test.
+  # AIV-P1-123: after test's smoke test, reseed test, then run the deployed stage specs with real sign-in, beside the live
+  # eval. Its failure (or the live eval's) fails the promotable job, so deploy-pilot refuses the commit. It never rolls test
+  # back: the failure stays visible on test. It fails unless test still runs this commit, before the reseed and after the suite.
   test-stage:
-    needs: [images, deploy-test, live-eval]
-    if: always() && needs.deploy-test.result == 'success'
+    needs: [images, deploy-test]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Above the stage step's 70 minutes plus the reseed (up to 15) and setup.
+    timeout-minutes: 100
     environment: test
     concurrency:
       group: deploy-test
@@ -143,14 +142,7 @@ jobs:
       E2E_RECRUITER_EMAIL: ${{ secrets.E2E_RECRUITER_EMAIL }}
       E2E_RECRUITER_PASSWORD: ${{ secrets.E2E_RECRUITER_PASSWORD }}
     steps:
-      - name: live eval passed
-        env:
-          EVAL: ${{ needs.live-eval.outputs.passed }}
-        run: |
-          if [ "$EVAL" != true ]; then
-            echo "live AI eval did not pass (failed, skipped or not configured): release not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Fails closed until the owner sets them (docs/runbooks/pilot-gate-run.md).
       - name: test stage is configured
         run: |
@@ -158,22 +150,31 @@ jobs:
             echo "test stage not configured (TEST_WEB_URL, E2E_RECRUITER_EMAIL, E2E_RECRUITER_PASSWORD on the test environment): release not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      # The synthetic cast from this release's migrate image, with the test recruiter as an admin of the demo workspace (AIV-P0-931). The address goes only
-      # into this execution's template, written outside the repository.
+      - name: test runs this commit (before)
+        run: |
+          run=$(az containerapp show -g "$RG" -n ca-credalent-web-test --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)
+          if [ "$run" != "$GITHUB_SHA" ]; then echo "test runs ${run:-unknown}, not $GITHUB_SHA: not promotable" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+      # The synthetic cast from this release's migrate image, with the test recruiter (and the optional test-environment secret
+      # SEED_ADMIN_EMAILS, the team's own sign-ins) as admins of the demo workspace (AIV-P0-931). The addresses go only into
+      # this execution's template, written outside the repository.
       - name: reseed test
         env:
           RELEASE: ${{ needs.images.outputs.release }}
+          TEAM_ADMINS: ${{ secrets.SEED_ADMIN_EMAILS }}
         run: |
-          az containerapp job update -g "$RG" -n job-credalent-seed-test --image "$(printf '%s' "$RELEASE" | jq -r .images.migrate)" -o none
+          image=$(printf '%s' "$RELEASE" | jq -er .images.migrate)
+          az containerapp job update -g "$RG" -n job-credalent-seed-test --image "$image" -o none ||
+            { echo "seed job not created: owner's Bicep apply (infra/README.md)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
           tpl="$RUNNER_TEMP/seed-execution.json"
           az containerapp job show -g "$RG" -n job-credalent-seed-test --query properties.template -o json |
-            jq --arg e "$E2E_RECRUITER_EMAIL" '{containers: (.containers | map(.env += [{name: "SEED_ADMIN_EMAILS", value: $e}]))}' > "$tpl"
+            jq --arg e "$E2E_RECRUITER_EMAIL" --arg team "$TEAM_ADMINS" \
+              '([$e] + ($team | split(",")) | map(gsub("\\s"; "")) | map(select(. != "")) | join(",")) as $v
+               | {containers: (.containers | map(.env += [{name: "SEED_ADMIN_EMAILS", value: $v}]))}' > "$tpl"
           sh infra/scripts/run-job.sh job-credalent-seed-test "$tpl"
           rm -f "$tpl"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -183,23 +184,33 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --filter @credalent/tests-e2e exec playwright install --with-deps chromium
+      # Twice the longest spec (15 minutes) for the retry, the sign-in and the screen walk fit in 70 minutes.
       - id: stage
         run: pnpm --filter @credalent/tests-e2e e2e:stage
+        timeout-minutes: 70
         continue-on-error: true
-      # The report only: test-results and .auth hold the saved session.
+      - id: after
+        name: test runs this commit (after)
+        if: steps.stage.outcome == 'success'
+        run: |
+          run=$(az containerapp show -g "$RG" -n ca-credalent-web-test --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)
+          if [ "$run" != "$GITHUB_SHA" ]; then echo "test runs ${run:-unknown}, not $GITHUB_SHA: not promotable" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+      # The report only, and it holds no trace or screenshot (the deployed config records none); test-results and .auth hold the saved session.
       - if: always() && steps.stage.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-stage-report
           path: tests/e2e/playwright-report
           retention-days: 14
-      # "Passed on retry" in the summary, one "Test stage failed" issue (closed again on green), a bug per flaky spec.
-      - if: always() && steps.stage.outcome != 'skipped'
-        run: >
-          node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "${{ steps.stage.outcome }}"
-          --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --results tests/e2e/results.json
+      # "Passed on retry" in the summary, one "Test stage failed" issue (closed again on green), a bug per flaky spec. Runs on
+      # any failure: setup, eval, a timeout or a cancel too, so a hung run opens the issue.
+      - if: always()
         env:
+          OUTCOME: ${{ steps.stage.outcome == 'success' && steps.after.outcome == 'success' && 'success' || 'failure' }}
           GH_TOKEN: ${{ github.token }}
+        run: >
+          node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "$OUTCOME"
+          --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --results tests/e2e/results.json
       - if: steps.stage.outcome == 'failure'
         run: exit 1
 
@@ -214,7 +225,13 @@ jobs:
       - name: every stage passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          EVAL: ${{ needs.live-eval.outputs.passed }}
         run: |
+          # "passed" is set only at the live eval's end: a skipped, failed or unconfigured eval never promotes.
+          if [ "$EVAL" != true ]; then
+            echo "live AI eval did not pass (failed, skipped or not configured): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           for r in $RESULTS; do
             if [ "$r" != success ]; then
               echo "a stage did not pass ($RESULTS): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"

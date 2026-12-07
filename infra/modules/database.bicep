@@ -69,7 +69,7 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
 // AIV-P1-123: test only. Reseeds the synthetic cast (`pnpm db:seed --reset`: node tools/seed/src/cli.ts --reset) before the deployed
 // suite runs. It reuses the migrate image (the whole install stage, so tools/seed is in it): no extra image to build or push.
 // It runs as the app role like the worker, under row-level security. APP_ENV=test is what lets the seed run; SEED_ADMIN_EMAILS
-// is never set here: the run adds it in an execution template (infra/scripts/run-job.sh) so no address is stored.
+// is never set here: the run adds it in an execution template (infra/scripts/run-job.sh), so no address is in this template or the repository.
 resource seedJob 'Microsoft.App/jobs@2024-03-01' = if (env == 'test') {
   name: 'job-${brand}-seed-${env}'
   location: location

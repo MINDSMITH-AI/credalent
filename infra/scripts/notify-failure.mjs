@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 /** Failed specs, and specs that failed first and then passed, from Playwright's JSON report. */
 export function readResults(report) {
@@ -26,20 +27,7 @@ export function readResults(report) {
 /** `gh(args)` runs the GitHub CLI and returns its output; injected so the logic is tested without it. */
 export function notify({ gh, title, outcome, runUrl, failed = [], retried = [] }) {
   const open = (t) =>
-    JSON.parse(
-      gh([
-        'issue',
-        'list',
-        '--state',
-        'open',
-        '--label',
-        'ci',
-        '--search',
-        `"${t}" in:title`,
-        '--json',
-        'number,title',
-      ]),
-    )
+    JSON.parse(gh(['issue', 'list', '--state', 'open', '--label', 'ci', '--limit', '200', '--json', 'number,title']))
       .filter((i) => i.title === t)
       .map((i) => i.number)[0];
   const body = (list) =>
@@ -76,10 +64,23 @@ export function notify({ gh, title, outcome, runUrl, failed = [], retried = [] }
 export const summary = (retried) =>
   `## Passed on retry\n\n${retried.length ? retried.map((n) => `- ${n}`).join('\n') : 'None.'}\n`;
 
-const arg = (name) => process.argv[process.argv.indexOf(`--${name}`) + 1];
+/** The command line; `--results` is optional, the other three are required. */
+export function parseCli(argv) {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      title: { type: 'string' },
+      outcome: { type: 'string' },
+      run: { type: 'string' },
+      results: { type: 'string' },
+    },
+  });
+  for (const name of ['title', 'outcome', 'run']) if (!values[name]) throw new Error(`--${name} is required`);
+  return values;
+}
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const results = arg('results');
+  const { title, outcome, run, results } = parseCli(process.argv.slice(2));
   const { failed, retried } =
     results && existsSync(results)
       ? readResults(JSON.parse(readFileSync(results, 'utf8')))
@@ -87,9 +88,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(retried));
   notify({
     gh: (args) => execFileSync('gh', args, { encoding: 'utf8' }),
-    title: arg('title'),
-    outcome: arg('outcome'),
-    runUrl: arg('run'),
+    title,
+    outcome,
+    runUrl: run,
     failed,
     retried,
   });
