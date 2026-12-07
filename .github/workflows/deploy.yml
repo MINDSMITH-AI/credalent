@@ -88,7 +88,8 @@ jobs:
             prev=$(az containerapp show -g "$RG" -n "$name" --query 'properties.template.containers[0].image' -o tsv)
             echo "PREV_$var=$prev" >> "$GITHUB_ENV"
             if [ "$app" = web ]; then
-              echo "PREV_COMMIT=$(az containerapp show -g "$RG" -n "$name" --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)" >> "$GITHUB_ENV"
+              pc=$(az containerapp show -g "$RG" -n "$name" --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)
+              echo "PREV_COMMIT=$pc" >> "$GITHUB_ENV"
               az containerapp update -g "$RG" -n "$name" --image "$IMAGE_web" --set-env-vars "COMMIT_SHA=$COMMIT" -o none
             else
               az containerapp update -g "$RG" -n "$name" --image "$(printenv "IMAGE_$var")" -o none

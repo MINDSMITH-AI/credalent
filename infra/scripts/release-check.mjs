@@ -10,7 +10,7 @@ const IMAGES = 'ghcr.io/mindsmith-ai/credalent';
 
 /** release.json is a trust boundary: it must be for the commit promoted and pin every app by digest. Returns the digests. */
 export function releaseDigests(release, sha) {
-  if (!/^[0-9a-f]{40}$/.test(String(release?.commit)) || release.commit !== sha) {
+  if (release?.commit !== sha) {
     throw new Error(`release.json is not for ${sha}: not deployed`);
   }
   return Object.fromEntries(
@@ -40,6 +40,12 @@ export function testedRun(runs, wanted) {
   return hit;
 }
 
+/** compareStatus: GitHub's compare of <sha>...main. Only a commit on main is promoted, never one dispatched from a tag or fork. */
+export function onMain(sha, compareStatus) {
+  if (compareStatus !== 'ahead' && compareStatus !== 'identical')
+    throw new Error(`${sha} is not on main: not deployed`);
+}
+
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
 
 function main([cmd, arg, sha]) {
@@ -51,6 +57,8 @@ function main([cmd, arg, sha]) {
       id: r.databaseId,
     }));
     const hit = testedRun(runs, arg);
+    const repo = process.env.GITHUB_REPOSITORY;
+    onMain(hit.sha, run('gh', ['api', `repos/${repo}/compare/${hit.sha}...main`, '--jq', '.status']).trim());
     process.stdout.write(`${hit.sha} ${hit.id}\n`);
   } else if (cmd === 'digests') {
     const digests = releaseDigests(JSON.parse(readFileSync(arg, 'utf8')), sha);

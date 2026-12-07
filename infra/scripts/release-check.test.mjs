@@ -1,7 +1,7 @@
 // node --test infra/scripts (pr.yml): the pilot deploys only what the test stage passed, byte for byte (AIV-P1-122).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changedApp, releaseDigests, testedRun } from './release-check.mjs';
+import { changedApp, onMain, releaseDigests, testedRun } from './release-check.mjs';
 
 const sha = 'c'.repeat(40);
 const hash = (n) => `sha256:${String(n).repeat(64)}`;
@@ -75,4 +75,12 @@ test('picks the newest passed commit and its run, or the one asked for', () => {
   ];
   assert.equal(testedRun(runs).id, 2);
   assert.equal(testedRun(runs, 'c1').id, 1);
+});
+
+// SAFETY: mutation check: onMain accepted any compare status -> this test failed
+test('a commit that is not on main is refused', () => {
+  assert.doesNotThrow(() => onMain(sha, 'ahead'));
+  assert.doesNotThrow(() => onMain(sha, 'identical'));
+  assert.throws(() => onMain(sha, 'diverged'), new RegExp(`^Error: ${sha} is not on main: not deployed$`));
+  assert.throws(() => onMain(sha, 'behind'), /is not on main/);
 });

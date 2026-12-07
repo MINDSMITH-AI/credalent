@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Two runs of one commit never build at the same time (each would push its own digest under the tag).
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
+
 # Every pipe fails its step (bash -o pipefail), so no check passes because a later command in its pipe did.
 defaults:
   run:
@@ -61,11 +66,14 @@ jobs:
         run: |
           for app in web migrate worker ai-service; do
             ref="$IMAGES/$app:$GITHUB_SHA"
-            if ! docker buildx imagetools inspect "$ref" > /dev/null 2>&1; then
+            # Build only when the registry says the tag does not exist; any other error stops here, so a tag never moves.
+            if err=$(docker buildx imagetools inspect "$ref" 2>&1 > /dev/null); then :
+            elif grep -qi 'not found' <<< "$err"; then
               # AIV-P2-068: the Python AI service builds from its own folder.
               if [ "$app" = ai-service ]; then docker build -t "$ref" apps/backend/ai-service
               else docker build --target "$app" -t "$ref" .; fi
               docker push "$ref"
+            else echo "$err" && exit 1
             fi
             digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')
             case "$digest" in sha256:*) ;; *) echo "no digest for $app" && exit 1 ;; esac
@@ -92,8 +100,7 @@ jobs:
       contents: read
       id-token: write
 
-  # Test runs only what dev's smoke test passed. Its deployment (status success on the "test" environment, left by
-  # deploy.yml's job) is what deploy-pilot.yml requires.
+  # Test runs only what dev's smoke test passed. deploy-pilot.yml requires this run to conclude success (the promotable job).
   deploy-test:
     needs: [images, deploy-dev]
     uses: ./.github/workflows/deploy.yml

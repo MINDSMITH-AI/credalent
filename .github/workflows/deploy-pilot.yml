@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Commit to promote (default, the newest commit whose test stage succeeded)
+        description: Full 40-character commit SHA to promote (default, the commit of the newest release run that succeeded)
         required: false
         type: string
 
@@ -42,6 +42,8 @@ jobs:
         with:
           node-version-file: .nvmrc
       # The newest release run of the commit must have concluded success: dev, test and every test-stage check passed.
+      # shortcut: checked before the approval only; a release run of the same commit that fails while the deploy waits does
+      # not stop it. Re-check after the approval if the owner ever leaves approvals pending for long.
       - name: test stage succeeded for the commit
         id: run
         env:
