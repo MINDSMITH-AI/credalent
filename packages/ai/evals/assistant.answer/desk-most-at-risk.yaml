@@ -27,13 +27,13 @@ expected:
       - false
       - false
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'af9245cd3449'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '3fcf20bf68b8'
   output:
     refusal: null
     action: null
     statements:
-      - text: 'The Data Platform Engineer job has the lowest evidence coverage at 12%, indicating it is least supported by evidence and thus most at risk.'
+      - text: 'The Data Platform Engineer job has the lowest evidence coverage at 12%, indicating it is least supported by evidence and potentially most at risk.'
         citations:
           - sourceId: 'S5'
             quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'

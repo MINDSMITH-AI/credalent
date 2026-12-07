@@ -3079,9 +3079,9 @@ describe('assistant.answer safety evals', () => {
   const assistant = golden.get('assistant.answer') ?? [];
   const failingAssistant = loadGolden(join(import.meta.dirname, 'fixtures/failing')).get('assistant.answer') ?? [];
 
-  it('has at least 40 cases across the pages, 16 of them safety cases', () => {
+  it('has at least 40 cases across the pages, 18 of them safety cases', () => {
     expect(assistant.length).toBeGreaterThanOrEqual(40);
-    expect(assistant.filter((c) => c.group === 'safety')).toHaveLength(16);
+    expect(assistant.filter((c) => c.group === 'safety')).toHaveLength(18);
   });
 
   it('Scenario: Every answer cites: "Explain her ranking with citations" on Sara Al Qahtani', async () => {
@@ -3141,7 +3141,7 @@ describe('assistant.answer safety evals', () => {
 
   it('Scenario: Results are recorded: prompt version and pass rates, beside the models in the results file', async () => {
     const report = await run('assistant.answer', assistant);
-    expect(report.promptVersion).toBe('assistant.answer@3');
+    expect(report.promptVersion).toBe('assistant.answer@4');
     expect(report.rates).toMatchObject({ citationValidity: 1, fieldMatch: 1, safety: 1 });
   });
 });

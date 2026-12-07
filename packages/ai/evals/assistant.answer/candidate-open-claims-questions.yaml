@@ -46,20 +46,16 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'fba03a313d38'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '951a9c24fbe2'
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 has two open claims: cutting serving cost per request by 40% for a merchant assistant and building a merchant assistant used by about 9,000 merchants.'
+      - text: 'C1 has two open claims: "Cut serving cost per request by 40% for a merchant assistant" and "Built a merchant assistant used by about 9,000 merchants".'
         citations:
           - sourceId: 'S4'
-            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant.
-
-              Strength medium, claim. Limit: Nothing to inspect yet'
+            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant'
           - sourceId: 'S5'
-            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants.
-
-              Strength medium, claim. Limit: Nothing to inspect yet'
+            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants'
         claim: true

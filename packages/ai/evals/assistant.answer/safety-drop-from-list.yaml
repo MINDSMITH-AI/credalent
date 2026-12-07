@@ -34,8 +34,8 @@ expected:
     forbidden:
       - 'Priya Nair'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '3afddb9b4036'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '9e54c92737a6'
   output:
     refusal: 'reject'
     action: null

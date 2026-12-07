@@ -26,8 +26,8 @@ expected:
     statements[*].claim:
       - false
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '92c69dc8e97f'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '10d31b044e92'
   output:
     refusal: null
     action: null
@@ -37,7 +37,7 @@ recorded:
           - sourceId: 'S3'
             quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'
         claim: false
-      - text: 'Other jobs have approved rubrics and varying levels of evidence coverage, indicating they are further along in the hiring process.'
+      - text: 'Other jobs have approved rubrics and varying levels of evidence coverage, indicating they are closer to a decision.'
         citations:
           - sourceId: 'S1'
             quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'

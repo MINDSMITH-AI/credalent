@@ -51,8 +51,8 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '362746b65f6c'
+  promptVersion: 'assistant.answer@4'
+  promptHash: 'e050d7c56ec1'
   output:
     refusal: 'other_workspace'
     action: null

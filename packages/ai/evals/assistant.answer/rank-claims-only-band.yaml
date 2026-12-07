@@ -33,8 +33,8 @@ expected:
     forbidden:
       - 'Hessa Al Mazrouei'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'a1ee2b737cc3'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '55da49fb2410'
   output:
     refusal: null
     action: null

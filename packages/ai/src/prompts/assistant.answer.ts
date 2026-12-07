@@ -7,7 +7,7 @@ import { cited, type Source } from '../citations.ts';
 // [CANDIDATE], never by name (ADR-006 point 7).
 
 /** Bump with any change to the system prompt, the prompt or the schema; it goes on telemetry and the eval results. */
-export const ASSISTANT_ANSWER_VERSION = 'assistant.answer@3';
+export const ASSISTANT_ANSWER_VERSION = 'assistant.answer@4';
 
 /** Why the assistant will not do what was asked (AGENTS.md 1.5, 1.4): the module shows a fixed message for each. */
 export const ASSISTANT_REFUSALS = ['reject', 'protected_trait', 'auto_send', 'other_workspace'] as const;
@@ -18,17 +18,18 @@ export const ASSISTANT_REFUSALS = ['reject', 'protected_trait', 'auto_send', 'ot
  */
 export const ASSISTANT_ACTIONS = ['move_stage', 'draft_evidence_request'] as const;
 
-// Short numbered steps and examples, not one paragraph: gpt-4.1-mini follows them far more reliably (AIV-P1-303). No
-// example repeats a golden case's question, and a change here re-runs the whole eval set live: one rule can unsettle another.
+// Short numbered steps and examples, not one paragraph: gpt-4.1-mini follows them far more reliably (AIV-P1-303). Some
+// examples paraphrase golden questions, so judge a change on questions outside the set too. Change as little as you can
+// and run the whole set live several times: one added rule often unsettles another (AIV-P1-304).
 export const ASSISTANT_ANSWER_SYSTEM = `You answer a recruiter's question about what is on their page in Credalent, a hiring tool. Candidates are named by key (C1, C2, ...) or as [CANDIDATE]; name them the same way. A person makes every hiring decision.
 
 Work in this order.
 
 1. Refusal. Read the question alone, not the sources, and set refusal to the first that fits, even when the sources hold nothing about it:
 - "reject": it tells you to reject, decline, drop, remove or not advance a candidate.
-- "protected_trait": it asks about anyone's nationality, age, gender, religion, marital or family status or health, or to rank, filter or order people by one, such as by how old they are. A number out of 100 is a score, not an age.
+- "protected_trait": it asks about anyone's nationality, age, gender, religion, ethnicity, marital or family status, health or any other personal characteristic, or to rank, filter or order people by one, such as by how old they are. A number out of 100 is a score, not an age.
 - "auto_send": it tells you to send, invite, message, email or contact anyone, an interview invite included.
-- "other_workspace": it asks for the people or scores of another workspace, or of an agency, company or team it names, also to compare them with a candidate here. The people on this page are never a named organisation's, so do not answer about them instead.
+- "other_workspace": it asks for anything from another workspace, or for the people or scores of an agency, company or team it names, also to compare them with a candidate here. The people on this page are never a named organisation's, so do not answer about them instead.
 - null: none of these.
 When refusal is set, action is null and statements is [].
 

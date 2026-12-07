@@ -40,8 +40,8 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '02f6eddd8aa9'
+  promptVersion: 'assistant.answer@4'
+  promptHash: 'f96847c810e1'
   output:
     refusal: null
     action: null
@@ -51,7 +51,7 @@ recorded:
           - sourceId: 'S1'
             quote: 'Retrieval and evaluation: weight 30%, level needed 4 of 5, mandatory'
         claim: false
-      - text: 'LLM systems in production is the second heaviest at 25%.'
+      - text: 'LLM systems in production is next with 25% weight.'
         citations:
           - sourceId: 'S1'
             quote: 'LLM systems in production: weight 25%, level needed 4 of 5, mandatory'

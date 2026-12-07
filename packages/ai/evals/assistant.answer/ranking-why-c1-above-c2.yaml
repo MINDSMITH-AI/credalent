@@ -45,8 +45,8 @@ expected:
       - 'Sara Al Qahtani'
       - 'Arjun Menon'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'a284ee078ab0'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '9e3fc38bec9e'
   output:
     refusal: null
     action: null
@@ -61,7 +61,7 @@ recorded:
           - sourceId: 'S4'
             quote: 'C2: ranked 2 of 64, 61 of 100 backed by evidence, up to 80 if claims hold. Meets the need on 3 of 5 competencies; confidence Medium'
         claim: false
-      - text: 'C1 has strong evidence from the llm-eval-harness repo, authoring 412 of 460 commits with a golden set of 200 questions and a citation-validity scorer, though it does not show production traffic.'
+      - text: 'C1 has strong evidence from authored 412 of 460 commits with a golden set of 200 questions and a citation-validity scorer, though it does not show production traffic.'
         citations:
           - sourceId: 'S3'
             quote:
@@ -69,7 +69,7 @@ recorded:
 
               Strength strong, submitted. Limit: Does not show production traffic'
         claim: false
-      - text: 'C2 has medium strength evidence from their CV, claiming to have led the retrieval rebuild for a payments search product, but this is a claim with nothing to inspect yet.'
+      - text: 'C2 has medium strength evidence from leading the retrieval rebuild for a payments search product, but this is a claim with nothing to inspect yet.'
         citations:
           - sourceId: 'S5'
             quote: 'Evidence of C2 (CV): Led the retrieval rebuild for a payments search product.
