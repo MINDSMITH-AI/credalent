@@ -3889,7 +3889,7 @@
       "date": "Date",
       "time": "Time ({timeZone})",
       "noContact": "Nobody is contacted. The candidate and the interviewer are not emailed from here yet.",
-      "noContactYet": "The interviewer gets the scorecard link and a calendar file. You can send the candidate an invitation next.",
+      "noContactYet": "{count, plural, one {The interviewer gets} other {Each interviewer gets}} the scorecard link and a calendar file. You can send the candidate an invitation next.",
       "save": "Schedule",
       "saving": "Scheduling…",
       "cancel": "Cancel",
@@ -3907,14 +3907,15 @@
         "movedMeanwhile": "Someone changed this interview after you opened it. Nothing was changed. Reload the page to see it.",
         "sameTime": "This is the time it already has. Choose another."
       },
-      "clash": "The interviewer already has an interview at this time ({at, date, ::dMMM}, {at, time, ::HHmm}).",
+      "anInterviewer": "An interviewer",
+      "clash": "{interviewer} already has an interview at this time ({at, date, ::dMMM}, {at, time, ::HHmm}).",
       "keep": "Keep this time",
       "done": {
         "scheduled": "Scheduled. Nobody has been contacted.",
         "sent": "Sent. The candidate has the invitation, and replies come to you.",
-        "scheduledEmailed": "Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.",
+        "scheduledEmailed": "Scheduled. {count, plural, one {The interviewer has} other {Each interviewer has}} the scorecard link and a calendar file. The candidate has not been contacted.",
         "moved": "Rescheduled. Nobody has been contacted.",
-        "movedEmailed": "Rescheduled. The interviewer has an updated calendar file. The candidate has not been contacted."
+        "movedEmailed": "Rescheduled. {count, plural, one {The interviewer has} other {Each interviewer has}} an updated calendar file. The candidate has not been contacted."
       },
       "meetingLink": "Meeting link (optional)",
       "move": "Reschedule",
@@ -3923,7 +3924,8 @@
       "moveFrom": "Booked for {at, date, ::EEEdMMM}, {at, time, ::HHmm} with {interviewer}.",
       "moveTogether": "All {count} interviewers in this round move together.",
       "moving": "Saving…",
-      "moveNoContactYet": "The interviewer gets an updated calendar file. The candidate is not told: you can send an invitation with the new time next."
+      "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part. Nothing was changed.",
+      "moveNoContactYet": "{count, plural, one {The interviewer gets} other {Each interviewer gets}} an updated calendar file. The candidate is not told: you can send an invitation with the new time next."
     },
     "meetingLink": {
       "add": "Add meeting link",

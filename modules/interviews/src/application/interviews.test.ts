@@ -63,6 +63,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     forApplication: vi.fn<InterviewStore['forApplication']>(async () => rows),
     setMeetingUrl: vi.fn<InterviewStore['setMeetingUrl']>(async () => true),
     move: vi.fn<InterviewStore['move']>(async () => true),
+    lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
   };
   const ports: Ports = {
     storeFor: () => store,
@@ -184,25 +185,27 @@ describe('rescheduleInterview (AIV-P1-310)', () => {
   const to = new Date('2026-11-23T07:00:00.000Z');
   const input = { interviewId: id(60), from, scheduledAt: to };
 
-  it.each(['in_progress', 'scorecard_due', 'completed', 'cancelled'] as const)(
+  it.each(['in_progress', 'scorecard_due', 'completed'] as const)(
     'refuses the round when one of its interviewers is %s, and moves nobody',
     async (status) => {
       const auditRescheduled = vi.fn(async () => undefined);
       const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA, status })];
       const { useCases, store } = setup({ auditRescheduled }, rows);
-      const move = useCases.rescheduleInterview(ctxAs('recruiter'), input);
-      // A cancelled one is "not taking part": the others still move.
-      if (status === 'cancelled') {
-        store.list.mockResolvedValue([]);
-        await move;
-        expect(store.move.mock.calls).toEqual([['w1', id(60), from, to]]);
-        return;
-      }
-      await expect(move).rejects.toMatchObject({ code: 'not_schedulable' });
+      await expect(useCases.rescheduleInterview(ctxAs('recruiter'), input)).rejects.toMatchObject({
+        code: 'not_schedulable',
+      });
       expect(store.move).not.toHaveBeenCalled();
       expect(auditRescheduled).not.toHaveBeenCalled();
     },
   );
+
+  it('moves the others when one of the round is "not taking part" (cancelled), who keeps the old time', async () => {
+    const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA, status: 'cancelled' })];
+    const { useCases, store } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
+    store.list.mockResolvedValue([]);
+    expect(await useCases.rescheduleInterview(ctxAs('recruiter'), input)).toEqual({ status: 'scheduled' });
+    expect(store.move.mock.calls).toEqual([['w1', id(60), from, to]]);
+  });
 
   // SAFETY: mutation check: removed authorize from rescheduleInterview -> this test failed (the interview moved)
   it('authorises interview.schedule on the job before it says anything else', async () => {

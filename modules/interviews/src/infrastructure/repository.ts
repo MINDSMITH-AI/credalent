@@ -107,6 +107,21 @@ export function interviewStore(tx: Tx): InterviewStore {
           set: { rounds: row.rounds, updatedBy: row.updatedBy, updatedAt: row.updatedAt },
         });
     },
+    async lockRound(workspaceId, applicationId, round) {
+      // In id order, so two changes to one round never deadlock.
+      await tx
+        .select({ id: interview.id })
+        .from(interview)
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            eq(interview.applicationId, applicationId),
+            eq(interview.round, round),
+          ),
+        )
+        .orderBy(asc(interview.id))
+        .for('update');
+    },
     forApplication(workspaceId, applicationId) {
       return tx
         .select()

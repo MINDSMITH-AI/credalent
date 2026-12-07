@@ -1267,6 +1267,32 @@ describe('AIV-P1-310: move a booked interview', () => {
     as(userId, w1, (ctx) =>
       moves.rescheduleInterview(ctx, { interviewId, from: BOOKED, scheduledAt: NEW_TIME, ...over }),
     );
+  /**
+   * Runs `first` as Ayesha and, while its transaction is still open, `second` on a connection of its own, which must wait
+   * for it; then commits `first` and returns what `second` answered or threw.
+   */
+  const during = async (
+    first: (ctx: WorkspaceContext) => Promise<unknown>,
+    second: (ctx: WorkspaceContext, on: InterviewsContract) => Promise<unknown>,
+  ): Promise<unknown> => {
+    const db = createDb(urlFor('aivera_app'), { max: 1 });
+    try {
+      const on = createWorkspaces(db, createAudit(db));
+      let late: Promise<unknown> = Promise.resolve();
+      await as(AYESHA, w1, async (ctx) => {
+        await first(ctx);
+        late = on
+          .withWorkspace({ userId: AYESHA }, w1, (other) => second(other, build(db, on)))
+          .catch((error: unknown) => error);
+        await expect
+          .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
+          .toBeGreaterThan(0);
+      });
+      return await late;
+    } finally {
+      await db.$client.end();
+    }
+  };
   const unmoved = ['2026-12-14T10:00', 0, 'scheduled'];
   const movedOnce = ['2026-12-17T07:00', 1, 'scheduled'];
   beforeAll(async () => {
@@ -1330,13 +1356,29 @@ describe('AIV-P1-310: move a booked interview', () => {
       });
       return [interviewId];
     });
+    const clashAt = new Date(NEW_TIME.getTime() + HOUR / 2);
     expect(await move(AYESHA, round[0] ?? '')).toEqual({
       status: 'clash',
-      clashAt: new Date(NEW_TIME.getTime() + HOUR / 2),
+      clashes: [{ interviewerUserId: AYESHA, clashAt }],
     });
+    // Lina has one too: both are named, as "Keep this time" keeps both.
+    const { interviewId: linas } = await as(AYESHA, w1, (ctx) =>
+      moves.createInterview(ctx, {
+        applicationId: danielApplication,
+        round: 3,
+        interviewerUserId: LINA,
+        scheduledAt: NEW_TIME,
+        competencyIds: [idOf('Retrieval and evaluation')],
+      }),
+    );
+    const both = await move(AYESHA, round[0] ?? '');
+    expect(both.status === 'clash' && both.clashes.map((c) => c.interviewerUserId).toSorted()).toEqual(
+      [AYESHA, LINA].toSorted(),
+    );
     expect(await storedRows(round)).toEqual([unmoved, unmoved]);
+    await move(AYESHA, linas, { from: NEW_TIME, scheduledAt: new Date(NEW_TIME.getTime() + 5 * HOUR) });
     await move(AYESHA, other, {
-      from: new Date(NEW_TIME.getTime() + HOUR / 2),
+      from: clashAt,
       scheduledAt: new Date(NEW_TIME.getTime() + 5 * HOUR),
     });
     expect(await move(AYESHA, round[0] ?? '')).toEqual({ status: 'scheduled' });
@@ -1345,7 +1387,7 @@ describe('AIV-P1-310: move a booked interview', () => {
       expect((await entries(interviewId)).filter((e) => e.action === 'interview.rescheduled')).toHaveLength(1);
   });
 
-  // SAFETY: mutation check: allowed a completed interview to be moved (dropped the effectiveStatus check and the store's
+  // SAFETY: mutation check: allowed a completed interview to be moved (dropped both status checks and the store's
   // status condition) -> "completed" failed (its time changed)
   it.each([
     ['the interview has started', 'in_progress'],
@@ -1381,7 +1423,7 @@ describe('AIV-P1-310: move a booked interview', () => {
         competencyIds: [idOf('Retrieval and evaluation')],
       }),
     );
-    expect(await move(AYESHA, first)).toEqual({ status: 'clash', clashAt });
+    expect(await move(AYESHA, first)).toEqual({ status: 'clash', clashes: [{ interviewerUserId: LINA, clashAt }] });
     expect(await storedRows([first])).toEqual([unmoved]);
     expect(await move(AYESHA, first, { keepClash: true })).toEqual({ status: 'scheduled' });
   });
@@ -1395,41 +1437,106 @@ describe('AIV-P1-310: move a booked interview', () => {
     expect(await storedRows([first])).toEqual([['2026-12-14T10:30', 1, 'scheduled']]);
   });
 
-  // SAFETY: mutation check: dropped `scheduled_at = from` from the store's move -> this test failed (the second overwrote)
+  // SAFETY: mutation check: dropped the check under the lock that the interview is still at `from` -> this test
+  // failed (the second answered `scheduled`)
   it('two concurrent moves: the first wins, the second writes nothing', async () => {
     const round = await book(BOOKED, [AYESHA]);
-    const second = createDb(urlFor('aivera_app'), { max: 1 });
-    try {
-      const secondWorkspaces = createWorkspaces(second, createAudit(second));
-      let late: Promise<unknown> = Promise.resolve();
-      await as(AYESHA, w1, (ctx) =>
-        moves.rescheduleInterview(
-          ctx,
-          { interviewId: round[0] ?? '', from: BOOKED, scheduledAt: NEW_TIME },
-          async () => {
-            // Both rows are written and not committed: the second reads the old time, then waits for the rows.
-            late = secondWorkspaces
-              .withWorkspace({ userId: AYESHA }, w1, (other) =>
-                build(second, secondWorkspaces).rescheduleInterview(other, {
-                  interviewId: round[1] ?? '',
-                  from: BOOKED,
-                  scheduledAt: new Date(NEW_TIME.getTime() + 24 * HOUR),
-                }),
-              )
-              .catch((error: unknown) => error);
-            await expect
-              .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
-              .toBeGreaterThan(0);
-          },
-        ),
-      );
-      expect(await late).toEqual(new InterviewError('status_move'));
-      expect(await storedRows(round)).toEqual([movedOnce, movedOnce]);
-      for (const interviewId of round)
-        expect((await entries(interviewId)).filter((e) => e.action === 'interview.rescheduled')).toHaveLength(1);
-    } finally {
-      await second.$client.end();
-    }
+    const late = await during(
+      (ctx) => moves.rescheduleInterview(ctx, { interviewId: round[0] ?? '', from: BOOKED, scheduledAt: NEW_TIME }),
+      (ctx, second) =>
+        second.rescheduleInterview(ctx, {
+          interviewId: round[1] ?? '',
+          from: BOOKED,
+          scheduledAt: new Date(NEW_TIME.getTime() + 24 * HOUR),
+        }),
+    );
+    expect(late).toEqual(new InterviewError('status_move'));
+    expect(await storedRows(round)).toEqual([movedOnce, movedOnce]);
+    for (const interviewId of round)
+      expect((await entries(interviewId)).filter((e) => e.action === 'interview.rescheduled')).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: dropped `status = 'scheduled'` from the store's move -> both failed (the started one moved)
+  it.each([
+    ['the one being moved', 0],
+    ['another of its round', 1],
+  ])('%s is started while the move waits: the start wins, and nobody moves', async (_which, started) => {
+    const round = await book(BOOKED, [AYESHA]);
+    const late = await during(
+      (ctx) => moves.startInterview(ctx, round[started] ?? ''),
+      (ctx, second) =>
+        second.rescheduleInterview(ctx, { interviewId: round[0] ?? '', from: BOOKED, scheduledAt: NEW_TIME }),
+    );
+    expect(late).toEqual(new InterviewError('status_move'));
+    const inProgress = ['2026-12-14T10:00', 0, 'in_progress'];
+    expect(await storedRows(round)).toEqual([0, 1].map((i) => (i === started ? inProgress : unmoved)));
+  });
+
+  // SAFETY: mutation check: dropped lockRound, then only the read after it, from addInterviewer -> this test
+  // failed each time (nothing waited; the added interviewer kept the old time)
+  it('an interviewer added while the round is being moved gets the new time', async () => {
+    const [first = ''] = await book(BOOKED);
+    const late = await during(
+      (ctx) => moves.rescheduleInterview(ctx, { interviewId: first, from: BOOKED, scheduledAt: NEW_TIME }),
+      (ctx, second) => second.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second opinion' }),
+    );
+    expect(late).toEqual({ interviewId: expect.any(String) });
+    const { interviewId: added } = late as { interviewId: string };
+    expect(await storedRows([first, added])).toEqual([movedOnce, ['2026-12-17T07:00', 0, 'scheduled']]);
+  });
+
+  // SAFETY: mutation check: dropped lockRound, then only the read after it, from rescheduleInterview -> this test
+  // failed each time (the added interviewer kept the old time)
+  it('a move that waits for an interviewer being added takes them along', async () => {
+    const [first = ''] = await book(BOOKED);
+    let added = '';
+    const late = await during(
+      async (ctx) => {
+        const add = { interviewerUserId: AYESHA, reason: 'Second opinion' };
+        added = (await moves.addInterviewer(ctx, first, add)).interviewId;
+      },
+      (ctx, second) => second.rescheduleInterview(ctx, { interviewId: first, from: BOOKED, scheduledAt: NEW_TIME }),
+    );
+    expect(late).toEqual({ status: 'scheduled' });
+    expect(await storedRows([first, added])).toEqual([movedOnce, movedOnce]);
+  });
+
+  it('a withdrawal and a move of one round wait for each other, in either order, and both apply', async () => {
+    const round = await book(BOOKED, [AYESHA]);
+    const [first = '', withdrawnFirst = ''] = round;
+    const moved = await during(
+      (ctx) => moves.withdrawInterviewer(ctx, withdrawnFirst, 'Travelling that day'),
+      (ctx, second) => second.rescheduleInterview(ctx, { interviewId: first, from: BOOKED, scheduledAt: NEW_TIME }),
+    );
+    expect(moved).toEqual({ status: 'scheduled' });
+    expect(await storedRows(round)).toEqual([movedOnce, ['2026-12-14T10:00', 0, 'cancelled']]);
+    const { interviewId: back } = await as(AYESHA, w1, (ctx) =>
+      moves.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Back again' }),
+    );
+    const withdrawn = await during(
+      (ctx) => moves.rescheduleInterview(ctx, { interviewId: first, from: NEW_TIME, scheduledAt: BOOKED }),
+      (ctx, second) => second.withdrawInterviewer(ctx, back, 'Travelling after all'),
+    );
+    expect(withdrawn).toBeUndefined();
+    expect(await storedRows([first, back])).toEqual([
+      ['2026-12-14T10:00', 2, 'scheduled'],
+      ['2026-12-14T10:00', 1, 'cancelled'],
+    ]);
+  });
+
+  // SAFETY: mutation check: dropped the canInterview check from rescheduleInterview -> this test failed (both moved)
+  it('an interviewer of the round who lost access to the job is named, and nobody moves', async () => {
+    await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: HUDA, jobId: seniorAi.jobId }));
+    const round = await book(BOOKED, [HUDA]);
+    await as(AYESHA, w1, async (ctx) => {
+      for (const grant of await workspaces.listJobGrants(ctx))
+        if (grant.userId === HUDA) await workspaces.revokeJobAccess(ctx, grant.id);
+    });
+    await expect(move(AYESHA, round[0] ?? '')).rejects.toMatchObject({
+      code: 'interviewer_not_on_job',
+      interviewerUserId: HUDA,
+    });
+    expect(await storedRows(round)).toEqual([unmoved, unmoved]);
   });
 
   it.each([

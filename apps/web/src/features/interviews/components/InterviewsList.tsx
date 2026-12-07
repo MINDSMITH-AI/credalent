@@ -23,7 +23,7 @@
 // - No search field, "Ask Credalent" or assistant panel: the shell leaves them out until they work (AIV-P1-095).
 // - A round with several interviewers (AIV-P1-281) reads "N of M scorecards in" under its round, and offers "Add
 //   interviewer" (a scheduled round) and "Not taking part" (one of several): the artboard draws one interviewer a round.
-// - "Reschedule" on a booked row (AIV-P1-310), from InterviewsCal.dc.html.
+// - "Reschedule" on a booked row (AIV-P1-310): not on this artboard.
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
@@ -175,6 +175,7 @@ export function InterviewsList({
           {schedule.done &&
             t(
               `schedule.done.${schedule.done !== 'sent' && schedule.canInvite ? (`${schedule.done}Emailed` as const) : schedule.done}`,
+              { count: schedule.interviewerCount },
             )}
         </SuccessBanner>
       )}

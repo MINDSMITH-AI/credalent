@@ -236,7 +236,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await clash.getByLabel('Date').fill(nextWeek);
     await clash.getByLabel('Time (Asia/Dubai)').fill('11:30');
     await clash.getByRole('button', { name: 'Schedule', exact: true }).click();
-    await expect(clash.getByRole('alert')).toContainText('The interviewer already has an interview at this time');
+    await expect(clash.getByRole('alert')).toContainText('already has an interview at this time');
     await expect(clash.getByRole('button', { name: 'Keep this time' })).toBeVisible();
     await expectAccessible(page);
     await clash.getByRole('button', { name: 'Cancel' }).click();

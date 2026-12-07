@@ -47,11 +47,13 @@ export type ScheduleError =
   | 'started'
   | 'movedMeanwhile'
   | 'sameTime';
+export type Clash = { interviewerUserId: string; at: string };
 export type ScheduleResult =
   | { ok: true }
-  | { ok: false; error: ScheduleError }
-  /** The interviewer already has an interview within the hour of `clashAt` (ISO); nothing was written. */
-  | { ok: false; error: 'clash'; clashAt: string };
+  /** `interviewerUserId`: on a move, which of the round's interviewers is not on the job. */
+  | { ok: false; error: ScheduleError; interviewerUserId?: string }
+  /** Each interviewer who already has an interview within the hour, at `at` (ISO); nothing was written. */
+  | { ok: false; error: 'clash'; clashes: Clash[] };
 
 /**
  * The UTC instant of a wall-clock `date` (YYYY-MM-DD) and `time` (HH:MM) in `timeZone`, or null when either is
@@ -120,13 +122,17 @@ export type ScheduleView = {
   meetingUrl: string;
   onMeetingUrlChange: (url: string) => void;
   error: ScheduleError | null;
-  /** ISO time of the interviewer's other interview, while the clash warning shows. */
-  clashAt: string | null;
+  /** On a move refused with `notOnJob`: which of the round's interviewers. */
+  notOnJob: string | null;
+  /** Each clashing interviewer and the time of their other interview (ISO), while the clash warning shows. */
+  clashes: Clash[];
   pending: boolean;
   /** Posts the dialog; `keepClash` after the person chose "Keep this time". */
   onSave: (keepClash?: boolean) => Promise<void>;
   /** A schedule or a move saved since the page loaded, or its invitation `sent`: the success line shows. */
   done: 'scheduled' | 'moved' | 'sent' | null;
+  /** How many interviewers the open dialog books or moves, or the last one did: each is emailed. */
+  interviewerCount: number;
   /** Whether email can be sent here (OUTBOUND): the dialog then offers the candidate's invitation after saving. */
   canInvite: boolean;
   /** The candidate's invitation preview, once the time is saved where email can be sent (AIV-P2-090). */

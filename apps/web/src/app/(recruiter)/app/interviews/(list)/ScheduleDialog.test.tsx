@@ -106,7 +106,11 @@ describe('Schedule dialog', () => {
   it('warns of a clash and keeps the time when asked, then says nobody was contacted', async () => {
     const schedule = vi
       .fn<(input: unknown) => Promise<ScheduleResult>>()
-      .mockResolvedValueOnce({ ok: false, error: 'clash', clashAt: '2099-11-21T07:00:00.000Z' })
+      .mockResolvedValueOnce({
+        ok: false,
+        error: 'clash',
+        clashes: [{ interviewerUserId: LINA, at: '2099-11-21T07:00:00.000Z' }],
+      })
       .mockResolvedValueOnce({ ok: true });
     show(schedule);
     await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
@@ -116,7 +120,7 @@ describe('Schedule dialog', () => {
     await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toContain(
-      'The interviewer already has an interview at this time (21 Nov, 11:00)',
+      'Lina Haddad already has an interview at this time (21 Nov, 11:00)',
     );
     expect(schedule).toHaveBeenLastCalledWith({
       interviewId: daniel.id,
@@ -273,6 +277,31 @@ describe('Reschedule', () => {
     );
   });
 
+  it('names every interviewer with a clash, and the one who is not on the job with what to do', async () => {
+    const other = '0190d4a2-0000-7000-8000-0000000022bb'; // no longer an active member, so not in the dialog's options
+    const dialog = await open(
+      vi
+        .fn<(input: unknown) => Promise<ScheduleResult>>()
+        .mockResolvedValueOnce({
+          ok: false,
+          error: 'clash',
+          clashes: [
+            { interviewerUserId: LINA, at: '2099-11-23T07:00:00.000Z' },
+            { interviewerUserId: other, at: '2099-11-23T07:30:00.000Z' },
+          ],
+        })
+        .mockResolvedValueOnce({ ok: false, error: 'notOnJob', interviewerUserId: LINA }),
+    );
+    await save(dialog);
+    const warning = within(dialog).getByRole('alert').textContent;
+    expect(warning).toContain('Lina Haddad already has an interview at this time (23 Nov, 11:00).');
+    expect(warning).toContain('An interviewer already has an interview at this time (23 Nov, 11:30).');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
+    expect(dialog.textContent).toContain(
+      'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
+    );
+  });
+
   it('then offers the invitation, saying one already sent shows the old time; "Not now" sends nothing', async () => {
     const send = vi.fn<Send>();
     const dialog = await open(async () => ({ ok: true }), send);
@@ -283,7 +312,7 @@ describe('Reschedule', () => {
     expect(send).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        'Rescheduled. The interviewer has an updated calendar file. The candidate has not been contacted.',
+        'Rescheduled. Each interviewer has an updated calendar file. The candidate has not been contacted.',
       ),
     ).toBeTruthy();
   });

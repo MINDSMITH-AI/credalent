@@ -23,6 +23,8 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
   const id = useId();
   const { row } = view;
   const errorId = `${id}-error`;
+  const nameOf = (userId: string) =>
+    view.interviewers.find((option) => option.value === userId)?.label ?? t('schedule.anInterviewer');
   const moving = row?.scheduledAt ? new Date(row.scheduledAt) : null;
   return (
     <Dialog
@@ -135,23 +137,29 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
             </div>
           )}
           <p className="text-meta text-text-2">
-            {t(`schedule.${view.canInvite ? (moving ? 'moveNoContactYet' : 'noContactYet') : 'noContact'}`)}
+            {t(`schedule.${view.canInvite ? (moving ? 'moveNoContactYet' : 'noContactYet') : 'noContact'}`, {
+              count: view.interviewerCount,
+            })}
           </p>
           <DialogFooter>
             {view.error && (
               <p id={errorId} role="alert" className="w-full text-meta font-semibold text-err-text">
-                {t(`schedule.errors.${view.error}`)}
+                {view.error === 'notOnJob' && view.notOnJob
+                  ? t('schedule.moveNotOnJob', { interviewer: nameOf(view.notOnJob) })
+                  : t(`schedule.errors.${view.error}`)}
               </p>
             )}
-            {view.clashAt && (
+            {view.clashes.length > 0 && (
               <div
                 role="alert"
                 className="flex w-full flex-col gap-2 rounded-md border border-warn-border bg-warn-bg p-3 text-warn-text"
               >
-                <p className="flex items-start gap-2 text-meta font-semibold">
-                  <WarnIcon />
-                  {t('schedule.clash', { at: new Date(view.clashAt) })}
-                </p>
+                {view.clashes.map(({ interviewerUserId, at }) => (
+                  <p key={interviewerUserId} className="flex items-start gap-2 text-meta font-semibold">
+                    <WarnIcon />
+                    {t('schedule.clash', { interviewer: nameOf(interviewerUserId), at: new Date(at) })}
+                  </p>
+                ))}
                 <Button
                   type="button"
                   onClick={() => void view.onSave(true)}

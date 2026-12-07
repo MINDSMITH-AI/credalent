@@ -83,7 +83,7 @@ describe('the schedule action', () => {
     expect(await scheduleInterview(input())).toEqual({
       ok: false,
       error: 'clash',
-      clashAt: '2026-11-21T07:30:00.000Z',
+      clashes: [{ interviewerUserId: LINA, at: '2026-11-21T07:30:00.000Z' }],
     });
     interviews.scheduleInterview.mockRejectedValueOnce(new InterviewError('time_in_past'));
     expect(await scheduleInterview(input())).toEqual({ ok: false, error: 'pastTime' });
@@ -164,6 +164,27 @@ describe('the reschedule action (AIV-P1-310)', () => {
     interviews.rescheduleInterview.mockRejectedValueOnce(new InterviewError(code));
     expect(await rescheduleInterview(move)).toEqual({ ok: false, error });
     expect(interviewerEmail).not.toHaveBeenCalled();
+  });
+
+  it('says which interviewer is not on the job, and every interviewer who has a clash', async () => {
+    interviews.rescheduleInterview
+      .mockRejectedValueOnce(new InterviewError('interviewer_not_on_job', LINA))
+      .mockResolvedValueOnce({
+        status: 'clash',
+        clashes: [
+          { interviewerUserId: LINA, clashAt: new Date('2026-11-23T07:00:00Z') },
+          { interviewerUserId: 'u-ayesha', clashAt: new Date('2026-11-23T07:30:00Z') },
+        ],
+      });
+    expect(await rescheduleInterview(move)).toEqual({ ok: false, error: 'notOnJob', interviewerUserId: LINA });
+    expect(await rescheduleInterview(move)).toEqual({
+      ok: false,
+      error: 'clash',
+      clashes: [
+        { interviewerUserId: LINA, at: '2026-11-23T07:00:00.000Z' },
+        { interviewerUserId: 'u-ayesha', at: '2026-11-23T07:30:00.000Z' },
+      ],
+    });
   });
 
   it('Scenario: Only recruiters and admins of the job: anyone else gets the 403 page', async () => {

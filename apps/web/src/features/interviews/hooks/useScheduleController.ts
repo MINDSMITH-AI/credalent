@@ -7,6 +7,7 @@ import {
   scheduleProblem,
   zonedParts,
   zonedToUtc,
+  type Clash,
   type InterviewerOption,
   type ScheduleError,
   type ScheduleView,
@@ -40,12 +41,18 @@ export function useScheduleController(
   const [panel, setPanel] = useState<string[]>([]);
   const [meetingUrl, setMeetingUrl] = useState('');
   const [error, setError] = useState<ScheduleError | null>(null);
-  const [clashAt, setClashAt] = useState<string | null>(null);
+  const [notOnJob, setNotOnJob] = useState<string | null>(null);
+  const [clashes, setClashes] = useState<Clash[]>([]);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<ScheduleView['done']>(null);
   const [invitation, setInvitation] = useState<InvitationDraft | null>(null);
   const [invitationError, setInvitationError] = useState<InvitationError | null>(null);
+  const [savedFor, setSavedFor] = useState(1);
+  // The first interviewer is never also on the panel.
+  const others = panel.filter((id) => id !== interviewerUserId);
+  const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
   const close = (outcome: ScheduleView['done']) => {
+    setSavedFor(interviewerCount);
     setRow(null);
     setInvitation(null);
     setDone(outcome);
@@ -56,7 +63,7 @@ export function useScheduleController(
     (value: T) => {
       set(value);
       setError(null);
-      setClashAt(null);
+      setClashes([]);
     };
 
   return {
@@ -75,7 +82,7 @@ export function useScheduleController(
       setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
       setMeetingUrl('');
       setError(null);
-      setClashAt(null);
+      setClashes([]);
       setDone(null);
       setInvitation(null);
       setInvitationError(null);
@@ -96,7 +103,9 @@ export function useScheduleController(
     meetingUrl,
     onMeetingUrlChange: edited(setMeetingUrl),
     error,
-    clashAt,
+    notOnJob,
+    clashes,
+    interviewerCount,
     pending,
     async onSave(keepClash = false) {
       if (!row) return;
@@ -120,8 +129,7 @@ export function useScheduleController(
           : await services.scheduleInterview({
               ...slot,
               interviewerUserId,
-              // The first interviewer is never also on the panel.
-              panel: panel.filter((id) => id !== interviewerUserId),
+              panel: others,
               ...(link && { meetingUrl: link }),
             });
         if (result.ok) {
@@ -139,8 +147,11 @@ export function useScheduleController(
               competencies: row.competencies,
               moved: row.scheduledAt !== null,
             });
-        } else if (result.error === 'clash') setClashAt(result.clashAt);
-        else setError(result.error);
+        } else if (result.error === 'clash') setClashes(result.clashes);
+        else {
+          setError(result.error);
+          setNotOnJob(result.interviewerUserId ?? null);
+        }
       } catch {
         setError('failed');
       } finally {

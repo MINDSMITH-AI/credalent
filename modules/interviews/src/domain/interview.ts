@@ -152,9 +152,12 @@ export type InterviewErrorCode = keyof typeof MESSAGES;
 /** A refused interview operation. The message never repeats the refused value (AGENTS.md 1.2). */
 export class InterviewError extends Error {
   readonly code: InterviewErrorCode;
-  constructor(code: InterviewErrorCode) {
+  /** Who it is about, when a round of several is refused for one of them (`interviewer_not_on_job` on a move). */
+  readonly interviewerUserId: string | undefined;
+  constructor(code: InterviewErrorCode, interviewerUserId?: string) {
     super(MESSAGES[code]);
     this.name = 'InterviewError';
     this.code = code;
+    this.interviewerUserId = interviewerUserId;
   }
 }

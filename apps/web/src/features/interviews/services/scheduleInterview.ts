@@ -18,18 +18,16 @@ const REFUSALS: Partial<Record<InterviewErrorCode, ScheduleError>> = {
   already_on_panel: 'onPanel',
   same_time: 'sameTime',
 };
-function refused(error: unknown): { ok: false; error: ScheduleError } {
+function refused(error: unknown, message: string): ScheduleResult {
   unstable_rethrow(error);
   if (error instanceof ForbiddenError) forbidden();
   if (error instanceof InterviewError) {
     if (error.code === 'interview_not_found') notFound();
     const said = REFUSALS[error.code];
-    if (said) return { ok: false, error: said };
+    const { interviewerUserId } = error;
+    if (said) return { ok: false, error: said, ...(interviewerUserId && { interviewerUserId }) };
   }
-  log.error(
-    { area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' },
-    'schedule interview failed',
-  );
+  log.error({ area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' }, message);
   return { ok: false, error: 'failed' };
 }
 
@@ -67,11 +65,15 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
       log.info({ area: 'interviews', 'error.code': error.code }, 'schedule refused');
       return { ok: false, error: 'changed' };
     }
-    return refused(error);
+    return refused(error, 'schedule interview failed');
   }
   if (!result) forbidden();
   if (result.value.status === 'clash')
-    return { ok: false, error: 'clash', clashAt: result.value.clashAt.toISOString() };
+    return {
+      ok: false,
+      error: 'clash',
+      clashes: [{ interviewerUserId: rest.interviewerUserId, at: result.value.clashAt.toISOString() }],
+    };
   log.info({ area: 'interviews', interviewId: parsed.data.interviewId }, 'interview scheduled');
   // The Interviews page, its sidebar count and the candidates' round labels read the new time.
   revalidatePath('/app', 'layout');
@@ -103,11 +105,18 @@ export async function rescheduleInterview(input: unknown): Promise<ScheduleResul
       log.info({ area: 'interviews', 'error.code': error.code }, 'reschedule refused');
       return { ok: false, error: error.code === 'status_move' ? 'movedMeanwhile' : 'started' };
     }
-    return refused(error);
+    return refused(error, 'reschedule interview failed');
   }
   if (!result) forbidden();
   if (result.value.status === 'clash')
-    return { ok: false, error: 'clash', clashAt: result.value.clashAt.toISOString() };
+    return {
+      ok: false,
+      error: 'clash',
+      clashes: result.value.clashes.map(({ interviewerUserId, clashAt }) => ({
+        interviewerUserId,
+        at: clashAt.toISOString(),
+      })),
+    };
   log.info({ area: 'interviews', interviewId }, 'interview rescheduled');
   revalidatePath('/app', 'layout');
   return { ok: true };

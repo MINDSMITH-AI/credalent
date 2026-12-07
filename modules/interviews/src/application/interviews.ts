@@ -62,6 +62,11 @@ export type InterviewStore = {
     updatedBy: string;
     updatedAt: Date;
   }): Promise<void>;
+  /**
+   * Locks an application's interviews of one round, any status, until the transaction ends. Every row in the round, so
+   * two changes to it always meet on one, whatever is added meanwhile; read the round again after it.
+   */
+  lockRound(workspaceId: string, applicationId: string, round: number): Promise<void>;
   /** Every interview of one application, any status. */
   forApplication(workspaceId: string, applicationId: string): Promise<Interview[]>;
   /**
@@ -177,6 +182,10 @@ export type ScheduleInterviewInput = z.input<typeof scheduleInterviewInputSchema
 
 /** Scheduled, or not yet: the interviewer already has an interview at `clashAt`, and nothing was written. */
 export type ScheduleResult = { status: 'scheduled' } | { status: 'clash'; clashAt: Date };
+
+/** Moved, or not yet: each of the round's interviewers who has another interview then, and nothing was written. */
+export type RescheduleResult =
+  { status: 'scheduled' } | { status: 'clash'; clashes: { interviewerUserId: string; clashAt: Date }[] };
 
 export type InterviewFilter = 'ongoing' | 'completed';
 
@@ -349,7 +358,8 @@ export function interviewUseCases(ports: Ports) {
 
   /**
    * Puts `interviewerUserId` on the round of the scheduled `interview` (AIV-P1-281): an interview of their own at the
-   * same time, with its own scorecard. The caller has authorised `interview.schedule` on `job`.
+   * same time, with its own scorecard. The caller has authorised `interview.schedule` on `job`, and holds the round
+   * (`lockRound`) or has just given `interview` its time, uncommitted: nobody can move it before this commits.
    * shortcut: a panel member's other interviews are not checked for a clash; add it when panels are common.
    */
   async function addToRound(ctx: WorkspaceContext, job: JobResource, interview: Interview, interviewerUserId: string) {
@@ -366,8 +376,6 @@ export function interviewUseCases(ports: Ports) {
       createdBy: ctx.userId,
       createdAt: now(),
     };
-    // shortcut: a round moved (rescheduleInterview) between this read and the insert leaves the added interviewer at the
-    // old time; lock the round's rows in both when that is seen.
     await storeFor(ctx.tx).insert(added);
     // shortcut: each panel interview starts its own guide and counts once in insights; share them per round when
     // panels are common.
@@ -607,7 +615,7 @@ export function interviewUseCases(ports: Ports) {
       ctx: WorkspaceContext,
       raw: RescheduleInterviewInput,
       alongside?: (interviewIds: string[]) => Promise<void>,
-    ): Promise<ScheduleResult> {
+    ): Promise<RescheduleResult> {
       if (!ports.auditRescheduled) throw new Error('The reschedule audit is not wired in this app');
       const { interviewId, from, scheduledAt, keepClash } = rescheduleInterviewInputSchema.parse(raw);
       const { interview, job } = await scheduledOn(ctx, interviewId);
@@ -617,21 +625,28 @@ export function interviewUseCases(ports: Ports) {
       if (interview.scheduledAt?.getTime() !== from.getTime()) throw new InterviewError('status_move');
       if (scheduledAt <= now()) throw new InterviewError('time_in_past');
       if (scheduledAt.getTime() === from.getTime()) throw new InterviewError('same_time');
-      // The round's interviewers at that time move together; by id, so two concurrent moves lock in one order.
-      const moving = (await roundOf(ctx, interview))
-        .filter((other) => other.scheduledAt?.getTime() === from.getTime())
-        .toSorted((a, b) => a.id.localeCompare(b.id));
-      if (moving.some((other) => other.status !== 'scheduled')) throw new InterviewError('not_schedulable');
+      // The round's interviewers at that time move together.
+      const atFrom = async () =>
+        (await roundOf(ctx, interview)).filter((other) => other.scheduledAt?.getTime() === from.getTime());
+      if ((await atFrom()).some((other) => other.status !== 'scheduled')) throw new InterviewError('not_schedulable');
+      const store = storeFor(ctx.tx);
+      await store.lockRound(ctx.workspaceId, interview.applicationId, interview.round);
+      // SAFETY: read again under the lock: an interviewer added meanwhile moves too, and one moved or withdrawn stays.
+      const moving = await atFrom();
+      if (!moving.some((other) => other.id === interview.id)) throw new InterviewError('status_move');
       const ids = moving.map((other) => other.id);
+      const clashes = [];
       for (const { interviewerUserId } of moving) {
+        // SAFETY: someone who lost the job is never booked again, nor emailed its calendar file.
         if (!(await ports.canInterview(ctx, interviewerUserId, job)))
-          throw new InterviewError('interviewer_not_on_job');
+          throw new InterviewError('interviewer_not_on_job', interviewerUserId);
         const clashAt = await interviewerClash(ctx, { scheduledAt, interviewerUserId }, ids);
-        if (clashAt && !keepClash) return { status: 'clash', clashAt };
+        if (clashAt) clashes.push({ interviewerUserId, clashAt });
       }
+      if (clashes.length && !keepClash) return { status: 'clash', clashes };
+      // SAFETY: the store moves only a `scheduled` row, so one started while this waited for the lock refuses the round.
       for (const id of ids)
-        if (!(await storeFor(ctx.tx).move(ctx.workspaceId, id, from, scheduledAt)))
-          throw new InterviewError('status_move');
+        if (!(await store.move(ctx.workspaceId, id, from, scheduledAt))) throw new InterviewError('status_move');
       // No InterviewScheduled.v1: the guide is written once per interview, and no consumer reads the time.
       await alongside?.(ids);
       // After every write (AGENTS.md 3.6).
@@ -652,8 +667,13 @@ export function interviewUseCases(ports: Ports) {
     ): Promise<{ interviewId: string }> {
       const interviewerUserId = z.uuid().parse(raw.interviewerUserId);
       const reason = panelReasonSchema.parse(raw.reason);
-      const { interview, job } = await scheduledOn(ctx, interviewId);
+      const { interview: found, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
+      const store = storeFor(ctx.tx);
+      await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
+      // SAFETY: read again under the lock: the round may have moved meanwhile, and the new interviewer gets its new time.
+      const interview = await store.find(ctx.workspaceId, interviewId);
+      if (!interview) throw new InterviewError('interview_not_found');
       if (interview.status !== 'scheduled' || !interview.scheduledAt) throw new InterviewError('not_schedulable');
       if (interview.scheduledAt <= now()) throw new InterviewError('time_in_past');
       const added = await addToRound(ctx, job, interview, interviewerUserId);
