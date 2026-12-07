@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts one execution of a Container Apps job in resource group $RG and waits for it; exits non-zero unless it succeeds.
 # Usage: RG=<resource group> sh infra/scripts/run-job.sh <job> [execution-template.json]   (the template replaces the job's containers)
-# The deploy workflows set RG in their env block (deploy-dev.yml, deploy-pilot.yml).
+# The deploy workflows set RG in their env block (deploy.yml, deploy-pilot.yml).
 set -eu
 rg=${RG:?set RG to the resource group of the job}
 job=$1

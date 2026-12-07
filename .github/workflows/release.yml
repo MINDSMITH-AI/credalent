@@ -1,0 +1,106 @@
+name: release
+# AIV-P1-122, ADR-017: a manual run from main (Actions > release > Run workflow, or `gh workflow run release --ref main`)
+# builds each image once, records its digest in release.json (a run artifact), then deploys those digests to dev and,
+# only if dev's smoke test passed, to test (deploy.yml). deploy-pilot.yml promotes the same digests. Nothing is rebuilt
+# after this run. Manual only (owner, 20 Nov and 4 Dec 2026): main merges many small PRs a day, so the owner chooses when.
+# Every action is pinned to a commit SHA because the deploy jobs can mint Azure tokens. Until the owner sets the Azure
+# variables after the first Bicep apply (infra/README.md), only the images are built.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # AIV-P1-093: only a commit whose pr run (the required checks) succeeded is released. Stops before building.
+  gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: pr run is green for this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          green=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr --commit "$GITHUB_SHA" --event push \
+            --json conclusion --jq 'map(select(.conclusion == "success")) | length')
+          if ! [ "$green" -ge 1 ]; then
+            echo "pr run not green: not deployed ($GITHUB_SHA; failed, cancelled or still running)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+  images:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      release: ${{ steps.release.outputs.release }}
+    env:
+      IMAGES: ghcr.io/mindsmith-ai/credalent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: log in to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: build and push web, migrate and worker
+        run: |
+          for target in web migrate worker; do
+            docker build --target "$target" -t "$IMAGES/$target:$GITHUB_SHA" .
+            docker push "$IMAGES/$target:$GITHUB_SHA"
+          done
+      # AIV-P2-068: the Python AI service, from its own folder.
+      - name: build and push ai-service
+        run: |
+          docker build -t "$IMAGES/ai-service:$GITHUB_SHA" apps/backend/ai-service
+          docker push "$IMAGES/ai-service:$GITHUB_SHA"
+      # The digest the registry holds for each pushed image: what every environment runs from here on.
+      - name: write release.json
+        id: release
+        run: |
+          for app in web migrate worker ai-service; do
+            ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGES/$app:$GITHUB_SHA")
+            case "$ref" in "$IMAGES/$app@sha256:"*) ;; *) echo "no digest for $app: $ref" && exit 1 ;; esac
+            echo "$app $ref"
+          done | jq -Rn --arg commit "$GITHUB_SHA" \
+            '{commit: $commit, images: ([inputs | split(" ") | {(.[0]): .[1]}] | add)}' > release.json
+          cat release.json
+          echo "release=$(jq -c . release.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release.json
+
+  # Environment variables are not visible to a job's `if`: the repository-level one stands for the first apply.
+  deploy-dev:
+    needs: images
+    if: vars.AZURE_SUBSCRIPTION_ID != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      release: ${{ needs.images.outputs.release }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # Test runs only what dev's smoke test passed. Its deployment (status success on the "test" environment, left by
+  # deploy.yml's job) is what deploy-pilot.yml requires.
+  deploy-test:
+    needs: [images, deploy-dev]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: test
+      release: ${{ needs.images.outputs.release }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # AIV-P1-123 (#582): live eval, deployed Playwright and seed go in a job here (needs: deploy-test, URL in
+  # needs.deploy-test.outputs.url, release in needs.images.outputs.release). A failure there fails the release run but
+  # never rolls test back: the rollback lives inside deploy.yml, which has finished by then.

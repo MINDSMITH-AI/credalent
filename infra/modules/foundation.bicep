@@ -23,7 +23,7 @@ resource cicdIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-
   location: location
   tags: tags
 
-  // Each trusts only its own GitHub environment: "dev" and "test" (deploy-dev.yml), the owner-approved "pilot" (deploy-pilot.yml).
+  // Each trusts only its own GitHub environment: "dev" and "test" (release.yml), the owner-approved "pilot" (deploy-pilot.yml).
   resource github 'federatedIdentityCredentials' = {
     name: 'github-${env}'
     properties: {

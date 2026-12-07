@@ -26,7 +26,7 @@ Agents never write Key Vault or apply infrastructure (CLAUDE.md 7). Sign in with
 
    To keep the console closed for now, set any value that is not an email list, for example `none`. The app then logs `platform operator config invalid` at start-up and lets nobody in.
 
-2. **Apply the web Bicep change** (the what-if and create commands are in [infra/README.md](../../infra/README.md)). A normal deploy (`deploy-dev.yml`) only swaps the image, so it does not add the setting. Until this apply runs, the console fails closed.
+2. **Apply the web Bicep change** (the what-if and create commands are in [infra/README.md](../../infra/README.md)). A normal deploy (`deploy.yml`) only swaps the image, so it does not add the setting. Until this apply runs, the console fails closed.
 3. **Changing the list later:** set a new secret value with the command in step 1. Then restart the active revision, because the app reads its settings when it starts:
 
    ```sh

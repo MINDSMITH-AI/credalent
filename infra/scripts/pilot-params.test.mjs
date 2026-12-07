@@ -83,7 +83,7 @@ test('no resource name contains "aivera"', () => {
       const code = withoutRoles(line.replace(/\/\/.*/, ''));
       assert.doesNotMatch(code, /aivera/, `${path}:${i + 1}`);
     });
-  for (const wf of ['deploy-dev.yml', 'deploy-pilot.yml'])
+  for (const wf of ['release.yml', 'deploy.yml', 'deploy-pilot.yml'])
     assert.doesNotMatch(withoutRoles(read(`../.github/workflows/${wf}`)), /aivera/, wf);
 });
 

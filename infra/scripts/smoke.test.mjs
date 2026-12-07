@@ -26,7 +26,7 @@ async function serve(handler, { ownLogo = false, oauthHost } = {}) {
   return { base, close: () => (server.closeAllConnections(), server.close()) };
 }
 
-// AIV-P1-250: the metadata must name the smoked host itself, so a wrong or missing AUTH_URL fails deploy-dev.
+// AIV-P1-250: the metadata must name the smoked host itself, so a wrong or missing AUTH_URL fails the deploy.
 // SAFETY: mutation check: dropped `oauthOk` from the pass condition -> both cases failed
 for (const [name, oauthHost] of [
   ['names another host', 'https://ca-other.credalent.example'],
