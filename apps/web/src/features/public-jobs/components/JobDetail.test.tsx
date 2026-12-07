@@ -13,7 +13,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const props: JobDetailProps = {
+const props: Omit<JobDetailProps, 'signedIn'> = {
   title: 'Senior AI Engineer',
   descriptor: 'A BNPL fintech',
   location: 'DIFC, Dubai',
@@ -30,10 +30,10 @@ const props: JobDetailProps = {
     { name: 'Product judgement', evidenceExpected: 'A decision they made and why', levelNeeded: 3 },
   ],
 };
-const renderDetail = () =>
+const renderDetail = (signedIn = false) =>
   render(
     <IntlProvider {...intl}>
-      <JobDetail {...props} />
+      <JobDetail {...props} signedIn={signedIn} />
     </IntlProvider>,
   );
 
@@ -64,8 +64,16 @@ describe('JobDetail (AIV-P3-005)', () => {
   it('links to the apply form and to no other page: no CV check or Plans until they are built', () => {
     renderDetail();
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Apply', '/candidates/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
+      ['Apply', '/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
     ]);
+  });
+
+  it('says applying needs a free account, until I am signed in', () => {
+    renderDetail();
+    expect(screen.getByText('You need a free account to apply.')).toBeDefined();
+    cleanup();
+    renderDetail(true);
+    expect(screen.queryByText('You need a free account to apply.')).toBeNull();
   });
 
   it('shows no weight, client name, candidate or score', () => {
@@ -83,6 +91,6 @@ describe('JobDetail (AIV-P3-005)', () => {
     expect(screen.getByRole('alert').textContent).toBe('We could not load this job. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
-    expect(screen.getByRole('link', { name: 'See all jobs' })).toHaveProperty('pathname', '/candidates/jobs');
+    expect(screen.getByRole('link', { name: 'See all jobs' })).toHaveProperty('pathname', '/jobs');
   });
 });

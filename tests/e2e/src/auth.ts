@@ -30,6 +30,20 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   await page.getByRole('button', { name: tenantButton }).click();
 }
 
+/** A synthetic address no run has used, so a reused database starts it with no account and no application. */
+export const newAddress = (name: string) => `${name}.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`;
+
+/** From a signed-out candidate sign-up page: the mocked tenant's page, then the full name and kind of work. */
+export async function completeCandidateSignUp(page: Page, fullName: string, email: string) {
+  await page.getByRole('button', { name: 'Create free account', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Full name').fill(fullName);
+  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
+  await page.getByRole('button', { name: 'Create free account' }).click();
+}
+
 /** The console's "opened" marker cookie (AIV-P2-035, openConsole.ts). */
 export const OPENED_COOKIE = '__Host-credalent-ops-opened';
 

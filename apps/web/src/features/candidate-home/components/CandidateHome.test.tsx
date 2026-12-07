@@ -54,7 +54,7 @@ describe('CandidateHome (AIV-P3-003)', () => {
     expect(screen.getByText(/No tests to sit\./)).toBeDefined();
     expect(screen.getByText('Free to browse and apply.')).toBeDefined();
     const search = screen.getByRole('searchbox', { name: 'Job title or skill' });
-    expect(search.closest('form')?.getAttribute('action')).toBe('/candidates/jobs');
+    expect(search.closest('form')?.getAttribute('action')).toBe('/jobs');
     expect(search.getAttribute('name')).toBe('q');
     expect(screen.getByRole('button', { name: 'Find jobs' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Check my CV, free' })).toBeNull();
@@ -96,7 +96,7 @@ describe('CandidateHome (AIV-P3-003)', () => {
     expect(newSection().getByText('A BNPL fintech · DIFC, Dubai')).toBeDefined();
     expect(newSection().getByText('AI and LLM engineering')).toBeDefined();
     expect(newSection().getByRole('link', { name: 'View job: Senior AI Engineer' })).toBeDefined();
-    expect(newSection().getByRole('link', { name: 'All jobs' })).toHaveProperty('pathname', '/candidates/jobs');
+    expect(newSection().getByRole('link', { name: 'All jobs' })).toHaveProperty('pathname', '/jobs');
   });
 
   it('no jobs published yet: the message, and All jobs stays', () => {

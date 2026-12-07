@@ -17,7 +17,6 @@ const ctx = { workspaceId: WS, tx };
 const form: ApplyForm = {
   applyKey: KEY,
   fullName: 'Sara Al Qahtani',
-  email: 'typed.by.anyone@example.com',
   location: '',
   cvFileId: FILE,
   links: ['https://github.com/example/llm-eval-harness'],
@@ -35,15 +34,13 @@ function setup(ownCv = true) {
     return { id: 'consent-1' };
   });
   const linkToWorkspace = vi.fn(async () => void calls.push('link'));
-  const keepGuestApplication = vi.fn(async () => void calls.push('guest'));
   const confirm = vi.fn(async () => void calls.push('email'));
   const notConfirmed = vi.fn();
   const withAccount = vi.fn(async (_id: string, work: (c: unknown) => Promise<unknown>) =>
     work({ accountId: ACCOUNT }),
   );
   const accountsIn = vi.fn(
-    () =>
-      ({ withAccount, recordConsent, linkToWorkspace, keepGuestApplication }) as unknown as CandidateAccountsContract,
+    () => ({ withAccount, recordConsent, linkToWorkspace }) as unknown as CandidateAccountsContract,
   );
   const record = vi.fn(async () => void calls.push('audit'));
   const ports: ApplyPorts<typeof ctx> = {
@@ -61,7 +58,6 @@ function setup(ownCv = true) {
     receive,
     recordConsent,
     linkToWorkspace,
-    keepGuestApplication,
     confirm,
     notConfirmed,
     accountsIn,
@@ -82,11 +78,10 @@ describe('submitApplication', () => {
       applicantConsented: true,
       applicant: {
         displayName: 'Sara Al Qahtani',
-        // The identity provider's verified email, never the typed one.
+        // The identity provider's verified email.
         email: 'sara.alqahtani@example.com',
         location: null,
         synthetic: true,
-        emailVerified: true,
       },
       fileIds: [FILE],
       links: ['https://github.com/example/llm-eval-harness'],
@@ -115,34 +110,7 @@ describe('submitApplication', () => {
     );
   });
 
-  // SAFETY: mutation check: made the guest's applicant `emailVerified: true` -> this test failed (a typed email was offered for matching)
-  it('Scenario: A guest applies: the typed email is unverified, so intake is told to match no one', async () => {
-    const { ports, receive } = setup();
-    await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, null);
-    expect(receive).toHaveBeenCalledWith(
-      ctx,
-      expect.objectContaining({
-        applicant: expect.objectContaining({ email: 'typed.by.anyone@example.com', emailVerified: false }),
-      }),
-    );
-  });
-
-  // SAFETY: mutation check: removed the `if (signedIn)` guard so a guest also recorded consent -> this test failed
-  it('a guest never records a consent or a link: the application is kept for an account with their email', async () => {
-    const { ports, calls, recordConsent, linkToWorkspace, keepGuestApplication } = setup();
-    await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, null);
-    expect([recordConsent.mock.calls, linkToWorkspace.mock.calls]).toEqual([[], []]);
-    expect(calls).toEqual(['application', 'guest', 'email', 'audit']);
-    expect(keepGuestApplication).toHaveBeenCalledWith({
-      email: 'typed.by.anyone@example.com',
-      workspaceId: WS,
-      jobId: JOB,
-      workspaceCandidateId: PERSON,
-      textVersion: 'apply-to-job-v1',
-    });
-  });
-
-  it('confirms to the verified email when signed in', async () => {
+  it('confirms to the verified email', async () => {
     const { ports, confirm } = setup();
     await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, signedIn);
     expect(confirm).toHaveBeenCalledWith(ctx, {
@@ -163,7 +131,7 @@ describe('submitApplication', () => {
 
   it('Scenario: Evidence is optional: no CV and no links sends the name and email alone', async () => {
     const { ports, receive } = setup();
-    await submitApplication(ports, { workspaceId: WS, jobId: JOB }, { ...form, cvFileId: null, links: [] }, null);
+    await submitApplication(ports, { workspaceId: WS, jobId: JOB }, { ...form, cvFileId: null, links: [] }, signedIn);
     expect(receive).toHaveBeenCalledWith(ctx, expect.objectContaining({ fileIds: [], links: [] }));
   });
 

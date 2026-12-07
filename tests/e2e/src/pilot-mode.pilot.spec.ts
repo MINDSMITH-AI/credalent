@@ -10,7 +10,8 @@ import { sendToYoussef } from './portalRequest.ts';
 // AIV-P2-094: the pilot-mode project's app runs with PILOT_MODE unset, so on, as dev and the pilot do. The candidate
 // site answers 404, nothing links into it, and no price or plan shows; recruiters and operators work as before
 // (pilot-journey.spec.ts runs on this app too). AP (seed.ts) plays the pilot recruiter: personas.md's Layla Haddad is
-// not seeded. Server actions refusing before they read input: startCandidateSignIn.test.ts, completeSignUp.test.ts.
+// not seeded. Server actions refusing before they read input: startCandidateSignIn.test.ts, completeSignUp.test.ts and
+// tests/integration/src/apply.test.ts.
 // Synthetic people only.
 
 const PIA = 'pia.platform@example.com';
@@ -31,7 +32,12 @@ test.beforeAll(async () => {
 
 const pages = () => [
   '/candidates',
+  '/jobs',
+  `/jobs/${slug}`,
+  `/jobs/${slug}/apply`,
+  // The jobs' old addresses (AIV-P3-016).
   '/candidates/jobs',
+  '/candidates/jobs?q=AI&page=2',
   `/candidates/jobs/${slug}`,
   `/candidates/jobs/${slug}/apply`,
   '/candidates/signup',
@@ -58,7 +64,7 @@ async function expectNoPriceOrCandidateLink(page: Page, path: string) {
   expect(response?.status(), path).toBeLessThan(400);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await expect(page.locator('body'), path).not.toContainText(PRICE);
-  await expect(page.locator('a[href^="/candidates"]'), path).toHaveCount(0);
+  await expect(page.locator('a[href^="/candidates"], a[href^="/jobs"]'), path).toHaveCount(0);
 }
 
 const hrefsIn = async (page: Page, nav: string) =>
@@ -72,6 +78,19 @@ const hrefsIn = async (page: Page, nav: string) =>
 // SAFETY: mutation check: removed candidateSite() from (candidate)/layout.tsx -> this test failed (the 404 page rendered inside the candidate-site header)
 test('Scenario Outline: Every candidate-site address answers 404, signed out', async ({ page }) => {
   for (const path of pages()) await expectNotFound(page, path);
+});
+
+// The body too: a page renders beside its layout, so a redirect it threw would be in the 404's payload.
+// SAFETY: mutation check: redirected before candidateSite() in candidates/jobs/[[...path]] -> this test failed (the body named /jobs)
+test('Scenario: Closed while the pilot runs: 404 with no redirect, so no address gives the site away', async ({
+  request,
+}) => {
+  for (const path of pages()) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()['location'], path).toBeUndefined();
+    expect((await response.text()).includes('NEXT_REDIRECT'), path).toBe(false);
+  }
 });
 
 test('Scenario Outline: Every candidate-site address answers 404, signed in as a recruiter', async ({ page }) => {
@@ -118,7 +137,7 @@ test('Scenario: The rubric page of a job with a public listing has no "View publ
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View public listing' })).toHaveCount(0);
-  await expect(page.locator('a[href^="/candidates"]')).toHaveCount(0);
+  await expect(page.locator('a[href^="/candidates"], a[href^="/jobs"]')).toHaveCount(0);
 });
 
 test('Scenario: Workspace sign-up and invitations stay open', async ({ page }) => {

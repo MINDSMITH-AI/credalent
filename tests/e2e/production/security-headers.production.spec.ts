@@ -8,7 +8,7 @@ import { watchCsp } from '../src/csp.ts';
 // AIV-P1-092: the built app under the production policy.
 const SESSION_COOKIE = '__Host-credalent-session';
 
-for (const path of ['/', '/sign-in', '/candidates', '/candidates/jobs']) {
+for (const path of ['/', '/sign-in', '/candidates', '/jobs']) {
   test(`Scenario: ${path} loads with no CSP violation and no 'unsafe-eval'`, async ({ page }) => {
     const violations = watchCsp(page);
     const response = await page.goto(path);

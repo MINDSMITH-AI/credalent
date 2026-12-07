@@ -1104,6 +1104,11 @@ export default async function seed() {
         for (const job of await jobs.listJobs(ctx)) await jobs.unpublishJob(ctx, job.id);
       });
     const workspaceId = await workspaceOf('Candidate site employers', employer);
+    // A client, so the specs can prove its name stays off the public pages: only the descriptor is shown.
+    const clientId = await workspaces.withWorkspace({ userId: employer }, workspaceId, async (ctx) => {
+      await workspaces.setWorkspaceType(ctx, 'agency');
+      return (await workspaces.addClient(ctx, 'Dune Logistics')).id;
+    });
     const others: [string, string][] = [
       ['Delivery with a team', 'Work shipped with others, and their part in it'],
       ['Clear communication', 'A write-up, a talk or a reference'],
@@ -1185,6 +1190,7 @@ export default async function seed() {
         const job = await jobs.createJob(ctx, {
           title,
           jobType,
+          clientId,
           location,
           payBand: pay && { minMinor: pay[0], maxMinor: pay[1], currency: 'AED' },
           description: `${title}, synthetic demo job.`,

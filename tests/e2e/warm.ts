@@ -86,7 +86,7 @@ export default async function warm(config: FullConfig) {
       const recruiter = await signedIn(await browser.newContext({ baseURL }), baseURL, '/sign-in', 'ap@example.com');
       await open(
         recruiter,
-        paths.filter((path) => !path.startsWith('/candidates')),
+        paths.filter((path) => !/^\/(?:candidates|jobs)(?:\/|$)/.test(path)),
       );
     };
     await Promise.all([

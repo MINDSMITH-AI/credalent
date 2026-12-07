@@ -68,7 +68,7 @@ Sign in with MFA (`az login`, then `az account set -s <subscription>`).
 
 ## Turning pilot mode off
 
-While `PILOT_MODE=on` (the default, and `pilotMode = true` in `infra/main.bicep` and `infra/pilot.bicepparam`) only recruiters and operators use Credalent: every `/candidates` page, the candidate Auth.js endpoints and `/api/public/jobs` answer 404, the candidate sign-in and sign-up actions refuse before reading anything, the website hides "For candidates", the rubric page hides "View public listing", and the operator console's Plan cells read "Coming soon". The evidence upload page, workspace sign-up and invitations stay open. An invalid value stops the app at start-up.
+While `PILOT_MODE=on` (the default, and `pilotMode = true` in `infra/main.bicep` and `infra/pilot.bicepparam`) only recruiters and operators use Credalent: every `/candidates` and `/jobs` page (with no redirect from the jobs' old `/candidates/jobs` addresses), the candidate Auth.js endpoints and `/api/public/jobs` answer 404, the candidate sign-in, sign-up and apply actions refuse before reading anything, the website hides "For candidates", the rubric page hides "View public listing", and the operator console's Plan cells read "Coming soon". The evidence upload page, workspace sign-up and invitations stay open. An invalid value stops the app at start-up.
 
 Turning it off is the owner's step, after the pilot gate (AIV-P2-034). It needs no rebuild: it creates a new revision of the web app.
 

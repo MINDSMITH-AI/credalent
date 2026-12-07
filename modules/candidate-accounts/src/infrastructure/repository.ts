@@ -81,9 +81,6 @@ export function accountStore(tx: Tx): AccountStore {
         .where(eq(workspaceLink.accountId, accountId))
         .orderBy(asc(workspaceLink.createdAt), asc(workspaceLink.id));
     },
-    async insertGuestApplication(row) {
-      await tx.insert(guestApplication).values(row);
-    },
     takeGuestApplications(guestKey) {
       return tx.delete(guestApplication).where(eq(guestApplication.guestKey, guestKey)).returning();
     },

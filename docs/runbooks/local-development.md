@@ -26,7 +26,7 @@ DATABASE_MIGRATOR_URL=postgres://aivera_migrator:local_dev_only@localhost:5432/a
 DATABASE_URL=postgres://aivera_app:local_dev_only@localhost:5432/aivera
 ```
 
-`PILOT_MODE` defaults to `on` (AIV-P2-094), as on dev and the pilot: every `/candidates` page and the candidate API answer 404, the website has no "For candidates" link, and no price or plan shows. Add `PILOT_MODE=off` to `.env.local` to work on the candidate site.
+`PILOT_MODE` defaults to `on` (AIV-P2-094), as on dev and the pilot: every `/candidates` and `/jobs` page and the candidate API answer 404, the website has no "For candidates" link, and no price or plan shows. Add `PILOT_MODE=off` to `.env.local` to work on the candidate site.
 
 A database volume created before AIV-P0-014 lacks the outbox relay's role, so `pnpm db:migrate` fails on the candidates outbox migration (its policies name the role) and applies nothing of that module. Add it once: `docker compose exec postgres psql -U aivera -d aivera -c "CREATE ROLE aivera_relay LOGIN PASSWORD 'local_dev_only'; GRANT CONNECT ON DATABASE aivera TO aivera_relay"`.
 

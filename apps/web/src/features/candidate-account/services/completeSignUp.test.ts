@@ -59,8 +59,8 @@ describe('completeSignUp (server action)', () => {
 
   // Scenario: Signing in returns me where I was (a new candidate signs up on the way).
   it('lands on the sanitised next after sign-up, never outside the candidate site', async () => {
-    await expect(submit({ ...huda, next: '/candidates/jobs/senior-ai-engineer/apply' })).rejects.toThrow(
-      'NEXT_REDIRECT;/candidates/jobs/senior-ai-engineer/apply',
+    await expect(submit({ ...huda, next: '/jobs/senior-ai-engineer/apply' })).rejects.toThrow(
+      'NEXT_REDIRECT;/jobs/senior-ai-engineer/apply',
     );
     await expect(submit({ ...huda, next: '/app/jobs' })).rejects.toThrow('NEXT_REDIRECT;/candidates/me');
   });
@@ -78,6 +78,10 @@ describe('completeSignUp (server action)', () => {
   it('sends a request with no candidate session to the candidate sign-in and records nothing', async () => {
     session.userId = null;
     await expect(submit(huda)).rejects.toThrow('NEXT_REDIRECT;/candidates/sign-in');
+    // The job chosen is kept.
+    await expect(submit({ ...huda, next: '/jobs/qa-lead/apply' })).rejects.toThrow(
+      'NEXT_REDIRECT;/candidates/sign-in?next=%2Fjobs%2Fqa-lead%2Fapply',
+    );
     expect(accounts.withAccount).not.toHaveBeenCalled();
   });
 

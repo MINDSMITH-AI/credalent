@@ -1,6 +1,7 @@
 import NextAuth from 'next-auth';
+import { cookies } from 'next/headers';
 import type { NextFetchEvent, NextRequest } from 'next/server';
-import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { CANDIDATE_SIGN_IN, candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { authConfig, type SignInSide } from './auth';
 import { env } from './env';
 
@@ -37,4 +38,14 @@ export const candidateSessionProxy = auth as unknown as (
 export async function getCandidateSessionUserId(): Promise<string | null> {
   if (!candidateAuthConfigured()) return null;
   return (await auth())?.user?.id || null;
+}
+
+/**
+ * Where the sign-in that just failed was going, so trying again still ends there: Auth.js comes back with only `?error=`
+ * and keeps the return address in its own cookie. Sanitised like any `next`: the browser can write the cookie.
+ */
+export async function failedSignInNext(): Promise<string> {
+  const jar = await cookies();
+  const url = URL.parse((jar.get('__Secure-authjs.callback-url') ?? jar.get('authjs.callback-url'))?.value ?? '');
+  return candidateSafeNext(url && `${url.pathname}${url.search}`);
 }

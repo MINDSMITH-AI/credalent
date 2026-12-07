@@ -129,11 +129,6 @@ export type Ports = {
   interviews?: InterviewPorts;
   /** The candidates contract's `findOrCreatePerson`. */
   findOrCreatePerson(ctx: WorkspaceContext, input: FindOrCreatePersonInput): Promise<{ personId: string }>;
-  /** The candidates contract's `createUnverifiedPerson`: a person who is never matched to or merged into another. */
-  createUnverifiedPerson(
-    ctx: WorkspaceContext,
-    input: { displayName: string; email: string; location?: string | null; synthetic: boolean },
-  ): Promise<{ personId: string }>;
   /**
    * The candidates composition's `displayNamesInWorkspace`: unauthorised, so only `listApplicationsForJob`, `listNewApplications` and the
    * sheet import's duplicate check (its emails, AIV-P1-172) call it, after they authorised the job or the member's own
@@ -231,16 +226,14 @@ export type ReceiveCareersApplicationInput = {
   applyKey: string;
   applicantConsented: true;
   /**
-   * The applicant, as the form sent them. `emailVerified` is true only for a signed-in candidate, whose email the
-   * identity provider verified: then the person is found or created by that email. Otherwise the person is new and
-   * unmatched, so a typed email or CV never joins or reveals an existing record.
+   * The applicant. The person is found or created by `email`, so it must be the one the identity provider verified for
+   * the signed-in candidate (AIV-P3-016), never a typed one: that would join or reveal someone else's record.
    */
   applicant: {
     displayName: string;
     email: string;
     location?: string | null;
     synthetic: boolean;
-    emailVerified: boolean;
   };
   fileIds?: string[];
   links?: string[];
@@ -280,7 +273,6 @@ export function applicationUseCases({
   auditStageChanged,
   interviews,
   findOrCreatePerson,
-  createUnverifiedPerson,
   findPerson,
   jobSummary,
   clientNames,
@@ -372,14 +364,12 @@ export function applicationUseCases({
       if (await storeFor(ctx.tx).findSourceByApplyKey(ctx.workspaceId, input.applyKey))
         throw new IntakeError('already_applied');
       const { applicant } = input;
-      const { personId } = applicant.emailVerified
-        ? await findOrCreatePerson(ctx, {
-            displayName: applicant.displayName,
-            identifiers: [{ type: 'email', value: applicant.email }],
-            location: applicant.location ?? null,
-            synthetic: applicant.synthetic,
-          })
-        : await createUnverifiedPerson(ctx, applicant);
+      const { personId } = await findOrCreatePerson(ctx, {
+        displayName: applicant.displayName,
+        identifiers: [{ type: 'email', value: applicant.email }],
+        location: applicant.location ?? null,
+        synthetic: applicant.synthetic,
+      });
       return file(
         ctx,
         { jobId: input.jobId, source: 'careers_page', fileIds: input.fileIds ?? [], links: input.links ?? [] },

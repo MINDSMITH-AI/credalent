@@ -62,7 +62,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
           </p>
           {/* A GET form to the jobs list: "Find jobs" lands on the list filtered by the words typed. */}
           <search className="mk-rise" style={step(2)}>
-            <form action="/candidates/jobs" className="flex max-w-140 flex-wrap gap-2">
+            <form action="/jobs" className="flex max-w-140 flex-wrap gap-2">
               <div className="min-w-0 flex-[1_1_240px]">
                 <Label htmlFor={searchId} className="sr-only">
                   {t('candidate.jobs.searchLabel')}
@@ -137,7 +137,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
             {t('candidate.home.newTitle')}
           </h2>
           <Link
-            href="/candidates/jobs"
+            href="/jobs"
             className="inline-flex min-h-10 items-center font-medium text-text underline underline-offset-4"
           >
             {t('candidate.home.allJobs')}
@@ -159,10 +159,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
               >
                 <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
                   <h3 className="text-[17px] leading-6 font-semibold">
-                    <Link
-                      href={`/candidates/jobs/${job.slug}`}
-                      className="text-text underline-offset-4 hover:underline"
-                    >
+                    <Link href={`/jobs/${job.slug}`} className="text-text underline-offset-4 hover:underline">
                       {job.title}
                     </Link>
                   </h3>
@@ -183,7 +180,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
                 </span>
                 {/* The visible words lead the name, so voice users can say what they see (WCAG 2.5.3). */}
                 <Link
-                  href={`/candidates/jobs/${job.slug}`}
+                  href={`/jobs/${job.slug}`}
                   aria-label={t('candidate.jobs.viewJobFor', { title: job.title })}
                   className={buttonClassName('secondary')}
                 >

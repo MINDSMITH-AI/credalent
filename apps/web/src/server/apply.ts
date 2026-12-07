@@ -7,8 +7,8 @@ import { createCandidateSite } from '@credalent/workspaces/composition';
 import { getDb } from './db';
 import { env } from './env';
 
-// The candidate site's apply form (AIV-P3-008): no member and, for a guest, no account. Server-side only; the form's
-// actions check the slug names an open job before anything here runs.
+// The candidate site's apply form (AIV-P3-008): no member. Server-side only; the form's actions check the candidate
+// session and that the slug names an open job before anything here runs.
 
 let reads: ApplyReads | undefined;
 /** The open job at a public slug, with the two competencies the form asks links for; read as aivera_public then as the workspace. */

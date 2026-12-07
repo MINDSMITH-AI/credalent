@@ -81,8 +81,8 @@ export interface IntakeContract {
   /**
    * One application from the candidate site's apply form (AIV-P3-008): as `receiveApplication` with source "Careers
    * page", but the arrival carries the applicant's own consent (`applicantConsented: true`), which is what lets the
-   * worker read it with no import batch. A guest (`emailVerified: false`) is always a new, unmatched person (never found
-   * or merged by their typed email or CV). `IntakeError('already_applied')`, writing nothing, is thrown only for the
+   * worker read it with no import batch. The person is found or created by the signed-in candidate's verified email, never
+   * by a CV. `IntakeError('already_applied')`, writing nothing, is thrown only for the
    * same `applyKey` sent twice, or a verified person's earlier careers-page arrival on the job; never from a lookup by
    * email or CV. Throws `IntakeError('consent_required')` for anything but `true`
    * and `IntakeError('job_not_found')`. The caller is the candidate site's context, not a member: it has checked that

@@ -7,18 +7,25 @@ import { CANDIDATE_HOME, candidateSafeNext } from '@/features/candidate-sign-in/
 // tenant's hosted page (AIV-P0-011), so the app asks only for what the tenant does not know.
 
 export const CANDIDATE_SIGN_UP = '/candidates/signup';
+const SIGN_UP_OR_IN = /^\/candidates\/(?:signup|sign-in)(?:[/?#]|$)/;
 /**
  * Where sign-up ends: the sanitised candidate page the person was going to (the apply form, say), never sign-up or
- * sign-in (that would loop); My applications by default.
+ * sign-in (that would loop) but where those were going, looked up once; My applications by default.
  */
 export function signUpNext(value: unknown): string {
   const next = candidateSafeNext(value);
-  return /^\/candidates\/(?:signup|sign-in)(?:[/?#]|$)/.test(next) ? CANDIDATE_HOME : next;
+  if (!SIGN_UP_OR_IN.test(next)) return next;
+  const inner = candidateSafeNext(new URLSearchParams(next.slice(next.indexOf('?') + 1)).get('next'));
+  return SIGN_UP_OR_IN.test(inner) ? CANDIDATE_HOME : inner;
 }
 
 /** Sign-up, remembering where to go after it; the plain address when that is My applications. */
-export const signUpHref = (next: string) =>
-  next === CANDIDATE_HOME ? CANDIDATE_SIGN_UP : (`${CANDIDATE_SIGN_UP}?next=${encodeURIComponent(next)}` as const);
+export function signUpHref(value: string) {
+  const next = signUpNext(value);
+  return next === CANDIDATE_HOME
+    ? CANDIDATE_SIGN_UP
+    : (`${CANDIDATE_SIGN_UP}?next=${encodeURIComponent(next)}` as const);
+}
 
 /** Shows "Create account and start Plus" once Plus payment exists (AIV-P4-004); off until then. */
 export const PLUS_SIGN_UP_FLAG = 'candidatePlusSignUp';

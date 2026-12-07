@@ -12,6 +12,8 @@ for (const [path, header, value] of [
   ['/app', 'referrer-policy', 'strict-origin-when-cross-origin'],
   ['/candidates', 'permissions-policy', 'camera=()'],
   ['/candidates', 'x-frame-options', 'DENY'],
+  ['/jobs', 'x-frame-options', 'DENY'],
+  ['/jobs', 'content-security-policy', "frame-ancestors 'none'"],
 ] as const) {
   test(`Scenario: ${path} carries ${header}`, async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0 });

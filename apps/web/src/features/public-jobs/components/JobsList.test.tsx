@@ -55,7 +55,7 @@ describe('JobsList (AIV-P3-004)', () => {
     expect(card.getByText('Posted 2 days ago')).toBeDefined();
     expect(card.getByRole('link', { name: 'View job: Real Estate Sales Consultant' })).toHaveProperty(
       'pathname',
-      '/candidates/jobs/real-estate-sales-consultant-3f9a1c0b2d4e',
+      '/jobs/real-estate-sales-consultant-3f9a1c0b2d4e',
     );
     expect(screen.queryByText(/You meet/)).toBeNull();
   });
@@ -71,7 +71,7 @@ describe('JobsList (AIV-P3-004)', () => {
   it('no results: the message and a Clear filters link back to the full list; the search keeps its filter', () => {
     renderList({ jobs: [], q: 'Pastry chef', filter: 'engineering' });
     expect(screen.getByText('No jobs match. Try a different word or clear the filters.')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveProperty('pathname', '/candidates/jobs');
+    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveProperty('pathname', '/jobs');
     expect(screen.getByRole('searchbox', { name: 'Job title or skill' })).toHaveProperty('value', 'Pastry chef');
     expect(document.querySelector('input[type=hidden][name=filter]')).toHaveProperty('value', 'engineering');
   });

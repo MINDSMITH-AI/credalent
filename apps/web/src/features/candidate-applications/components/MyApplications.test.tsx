@@ -56,7 +56,7 @@ describe('MyApplications (AIV-P3-012)', () => {
     expect(first?.getByText('Round 1 complete')).toBeDefined();
     expect(first?.getByText('The recruiter is deciding who goes to Round 2.')).toBeDefined();
     expect(first?.getByRole('link', { name: 'View job: Senior AI Engineer' }).getAttribute('href')).toBe(
-      '/candidates/jobs/senior-ai-engineer-3f9a1c0b2d4e',
+      '/jobs/senior-ai-engineer-3f9a1c0b2d4e',
     );
     expect(second?.getByText('Evidence reviewed')).toBeDefined();
     expect(second?.getByText('No action needed from you yet.')).toBeDefined();
@@ -107,6 +107,6 @@ describe('MyApplications (AIV-P3-012)', () => {
   it('Scenario: No applications yet', () => {
     show([]);
     expect(screen.getByText('You have not applied to any job yet.')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Browse jobs' }).getAttribute('href')).toBe('/candidates/jobs');
+    expect(screen.getByRole('link', { name: 'Browse jobs' }).getAttribute('href')).toBe('/jobs');
   });
 });

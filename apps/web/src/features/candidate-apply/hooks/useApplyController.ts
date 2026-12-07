@@ -1,22 +1,24 @@
 import { useRef, useState } from 'react';
 import { uploadDefaults, uploadFile } from '@/features/files';
-import { acceptFor, type DirectUpload } from '@/features/files/domain/files.ts';
+import { acceptFor, type DirectUpload, type RequestUploadResult } from '@/features/files/domain/files.ts';
 import { applyErrors, filledLinks, type ApplyModel, type ApplyPhase, type ApplyPrefill } from '../domain/apply.ts';
 import * as actions from '../services/apply.ts';
 
 /**
  * The apply form's fields, the CV's direct upload and the send (AIV-P3-008). The CV goes straight to Blob storage through
- * the files feature's `uploadFile`, as this form's own key (a random id made here, which is all a guest has). The send is
- * validated here for the messages and again on the server. A refused send keeps everything typed.
+ * the files feature's `uploadFile`, under this form's own key (a random id made here, which the server ties to the account). The send is
+ * validated here for the messages and again on the server. A refused send keeps everything typed; so does a session that ended, which
+ * the form answers with a way to sign in, and the picker by saying the CV has to be chosen again.
  */
 export function useApplyController(
   slug: string,
+  email: string,
   prefill: ApplyPrefill,
   services: typeof actions = actions,
 ): ApplyModel {
   const [applyKey] = useState(() => crypto.randomUUID());
   const [values, setValues] = useState<ApplyModel['values']>({ ...prefill, workLinks: ['', ''], consent: false });
-  const [upload, setUpload] = useState<DirectUpload>({ phase: 'idle' });
+  const [upload, setUpload] = useState<ApplyModel['upload']>({ phase: 'idle' });
   const [errors, setErrors] = useState<ApplyModel['errors']>({});
   const [failure, setFailure] = useState<ApplyModel['failure']>(null);
   const [phase, setPhase] = useState<ApplyPhase>('editing');
@@ -26,7 +28,7 @@ export function useApplyController(
   const busy = useRef(false);
 
   const cvFileId = upload.phase === 'done' ? upload.fileId : null;
-  const input = { slug, applyKey, ...values, cvFileId, consent: values.consent as true };
+  const input = { slug, applyKey, shownEmail: email, ...values, cvFileId, consent: values.consent as true };
 
   async function send() {
     const found = applyErrors(input);
@@ -58,11 +60,27 @@ export function useApplyController(
     onFile(file) {
       const mine = ++run.current;
       const alive = () => run.current === mine;
-      void uploadFile('cv', file, (next) => alive() && setUpload(next), alive, {
+      let signedOut = false;
+      const show = (next: DirectUpload) => {
+        if (!alive()) return;
+        setUpload(signedOut ? { phase: 'error', message: 'signedOut' } : next);
+        if (signedOut) setFailure('accountNeeded');
+      };
+      const status = (answer: Awaited<ReturnType<typeof services.applyUploadStatus>>) => {
+        signedOut = answer === 'accountNeeded';
+        return answer === 'accountNeeded' ? null : answer;
+      };
+      setFailure(null);
+      void uploadFile('cv', file, show, alive, {
         ...uploadDefaults,
-        requestUpload: (request) => services.requestApplyUpload(slug, applyKey, request),
-        completeUpload: (fileId) => services.completeApplyUpload(slug, applyKey, fileId),
-        uploadStatus: (fileId) => services.applyUploadStatus(slug, applyKey, fileId),
+        requestUpload: async (request) => {
+          const ticket = await services.requestApplyUpload(slug, applyKey, request);
+          if (ticket.ok || ticket.error !== 'accountNeeded') return ticket as RequestUploadResult;
+          signedOut = true;
+          return { ok: false, error: 'failed' };
+        },
+        completeUpload: async (fileId) => status(await services.completeApplyUpload(slug, applyKey, fileId)),
+        uploadStatus: async (fileId) => status(await services.applyUploadStatus(slug, applyKey, fileId)),
       });
     },
     onSend: () => void send(),

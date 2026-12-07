@@ -38,15 +38,6 @@ it('names the job, its public descriptor and My applications, caused by the appl
   );
 });
 
-// SAFETY: mutation check: removed confirmationAllowed from confirmApplication -> this test failed
-it('one address gets at most 3 an hour, however it is typed; another address is unaffected', async () => {
-  for (const to of ['v@example.com', 'V@example.com', ' v@example.com', 'v@example.com', 'v@EXAMPLE.com'])
-    await send(to);
-  expect(outbound.queueEmail).toHaveBeenCalledTimes(3);
-  await send('other@example.com');
-  expect(outbound.queueEmail).toHaveBeenCalledTimes(4);
-});
-
 it('queues nothing where sending is off', async () => {
   outbound.on = false;
   await send('off@example.com');

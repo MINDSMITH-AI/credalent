@@ -4,6 +4,7 @@ import { CandidateSignInForm } from '@/features/candidate-sign-in/components/Can
 import { candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { startCandidateSignIn } from '@/features/candidate-sign-in/services/startCandidateSignIn.ts';
 import { signInError } from '@/features/sign-in/domain/signIn.ts';
+import { failedSignInNext } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +22,7 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
   return (
     <CandidateSignInForm
       action={startCandidateSignIn}
-      next={candidateSafeNext(next)}
+      next={next === undefined && error ? await failedSignInNext() : candidateSafeNext(next)}
       error={errorKey && t(`signIn.errors.${errorKey}`)}
       labels={{
         title: t('signIn.title'),
