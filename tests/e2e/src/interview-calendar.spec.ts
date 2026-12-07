@@ -8,6 +8,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { test, expect } from './csp.ts';
+import { hydrated } from './gallery.ts';
 import { approvedWorkspace, jobWithInterview, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-305, a step of J3: Ayesha sees the week's interviews in a calendar and joins or starts one from there. A
@@ -65,6 +66,15 @@ const choose = (page: Page, name: string) =>
     .locator('label')
     .filter({ hasText: new RegExp(`^${name}$`) })
     .click();
+
+/**
+ * Opens the Interviews page and waits until React has hydrated it: the server draws the toolbar and "Not scheduled yet",
+ * so on a slow runner a press right after the load was lost.
+ */
+async function open(page: Page, path: string, options?: Parameters<Page['goto']>[1]) {
+  await page.goto(path, options);
+  await hydrated(page.getByRole('radio', { name: 'List' }));
+}
 
 let ayesha: string;
 let workspaceId: string;
@@ -161,7 +171,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('Scenario: See the week', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   await expect(page.getByText('Times in Asia/Dubai')).toBeVisible();
   const tuesday = column(page, dayOf(nextMonday, 1)).getByRole('button').filter({ hasText: 'Priya Nair' });
   await expect(tuesday).toContainText('14:00');
@@ -173,6 +183,7 @@ test('Scenario: See the week', async ({ page }) => {
   await expect(thursday).toContainText('Scheduled');
   // Reloading keeps the calendar, the view and the week; the URL holds those three and nothing else.
   await page.reload();
+  await hydrated(page.getByRole('radio', { name: 'List' }));
   await expect(entry(page, 'Priya Nair')).toBeVisible();
   expect(new URL(page.url()).search).toBe(`?view=calendar&show=week&date=${nextMonday}`);
   // The week before: the overdue scorecard and the completed interview, each with its word.
@@ -197,7 +208,7 @@ test('Two quick presses are two steps, with no request to the server, and the he
   page,
 }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   await expect(entry(page, 'Priya Nair')).toBeVisible();
   await expect(heading(page)).toHaveText(weekTitle(nextMonday));
   const asked: string[] = [];
@@ -221,45 +232,44 @@ test('Two quick presses are two steps, with no request to the server, and the he
   expect(asked).toEqual([]);
 });
 
-// SAFETY: mutation check: the status word kept on one line -> this test failed at 1280 px (outside)
-// SAFETY: mutation check: focus not moved to the heading after "+1" -> this test failed (focus on the body)
-// SAFETY: mutation check: no room made for "+1" in calendar.css -> this test failed (covered)
+// SAFETY: mutation check: the status word kept on one line -> the Week tests failed (outside)
+// SAFETY: mutation check: no room made for "+1" in calendar.css -> the Week tests failed (covered)
 // 1536 px is where "Not scheduled yet" moves beside the calendar.
-for (const width of [1280, 1536]) {
-  test(`A status stays inside its own entry in Month and Week at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page, { email: ayesha });
-    for (const show of ['month', 'week']) {
-      for (const [day, names] of [
-        [dayOf(nextMonday, 1), ['Priya Nair']],
-        [dayOf(busyMonday, 1), show === 'month' ? ['Maria Santos', 'Rana Malik'] : ['Maria Santos']],
-        [dayOf(busyMonday, 2), ['Karim Nasser', 'Tarek Mansour']],
-      ] as const) {
-        await page.goto(`/app/interviews?view=calendar&show=${show}&date=${day}`);
-        for (const name of names) await expectStatusInside(entry(page, name));
-      }
-    }
-    // Week has room for one at a time: "+1" opens the day, where both stand side by side.
-    await page.goto(week(busyMonday));
-    await expect(entry(page, 'Rana Malik')).toHaveCount(0);
-    const more = column(page, dayOf(busyMonday, 1)).getByRole('button', {
-      name: 'Show 1 more interview at this time',
-      exact: true,
+for (const width of [1280, 1536])
+  for (const show of ['month', 'week'])
+    test(`A status stays inside its own entry: ${show} at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, { email: ayesha });
+      await open(page, `/app/interviews?view=calendar&show=${show}&date=${dayOf(nextMonday, 1)}`);
+      await expectStatusInside(entry(page, 'Priya Nair'));
+      await open(page, `/app/interviews?view=calendar&show=${show}&date=${dayOf(busyMonday, 1)}`);
+      for (const name of ['Maria Santos', 'Karim Nasser', 'Tarek Mansour']) await expectStatusInside(entry(page, name));
+      if (show === 'month') await expectStatusInside(entry(page, 'Rana Malik'));
     });
-    await expect(more).toHaveText(/^\+1/);
-    await expect(more).not.toHaveAttribute('aria-haspopup');
-    await more.focus();
-    await page.keyboard.press('Enter');
-    await expect(heading(page)).toBeFocused();
-    await expect(page).toHaveURL(new RegExp(`show=day&date=${dayOf(busyMonday, 1)}$`));
-    for (const name of ['Maria Santos', 'Rana Malik']) await expectStatusInside(entry(page, name));
+
+// SAFETY: mutation check: focus not moved to the heading after "+1" -> this test failed (focus on the body)
+test('Week has room for one at a time: "+1" opens the day, where both stand side by side', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await open(page, week(busyMonday));
+  await expect(entry(page, 'Maria Santos')).toBeVisible();
+  await expect(entry(page, 'Rana Malik')).toHaveCount(0);
+  const more = column(page, dayOf(busyMonday, 1)).getByRole('button', {
+    name: 'Show 1 more interview at this time',
+    exact: true,
   });
-}
+  await expect(more).toHaveText(/^\+1/);
+  await expect(more).not.toHaveAttribute('aria-haspopup');
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(heading(page)).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`show=day&date=${dayOf(busyMonday, 1)}$`));
+  for (const name of ['Maria Santos', 'Rana Malik']) await expectStatusInside(entry(page, name));
+});
 
 // SAFETY: mutation check: eventOrder removed -> this test failed (Hessa shown, the interview in progress hidden)
 test('At the same minute Week shows the most pressing interview', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(busyMonday));
+  await open(page, week(busyMonday));
   await expect(column(page, dayOf(busyMonday, 3))).toContainText(/10:00.*Rana Khoury.*In progress/);
   await expect(entry(page, 'Hessa Al Mazrouei')).toHaveCount(0);
   await expectAccessibleInBothThemes(page);
@@ -267,7 +277,7 @@ test('At the same minute Week shows the most pressing interview', async ({ page 
 
 test('The count of interviews with no time leads to their card while it is below', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   const card = page.getByRole('region', { name: 'Not scheduled yet' });
   const count = page.getByRole('button', { name: /^\d+ not scheduled yet$/ });
   await expect(count).toHaveText(`${await card.getByRole('listitem').count()} not scheduled yet`);
@@ -286,7 +296,7 @@ test('The count of interviews with no time leads to their card while it is below
 test('Week and Day open on the working day', async ({ page }) => {
   await signIn(page, { email: ayesha });
   for (const show of ['week', 'day']) {
-    await page.goto(`/app/interviews?view=calendar&show=${show}&date=${dayOf(nextMonday, 3)}`);
+    await open(page, `/app/interviews?view=calendar&show=${show}&date=${dayOf(nextMonday, 3)}`);
     await expect(entry(page, 'Anjali Iyer')).toBeInViewport();
     await expect(grid(page).getByText('08:00', { exact: true })).toBeInViewport();
     await expect(grid(page).getByText('05:00', { exact: true })).not.toBeInViewport();
@@ -298,7 +308,7 @@ test.describe('in another browser time zone', () => {
   test.use({ timezoneId: 'Europe/London' });
   test('Scenario: Times stay in the workspace time zone', async ({ page }) => {
     await signIn(page, { email: ayesha });
-    await page.goto(`/app/interviews?view=calendar&show=agenda&date=${nextMonday}`);
+    await open(page, `/app/interviews?view=calendar&show=agenda&date=${nextMonday}`);
     await expect(page.getByText('Times in Asia/Dubai')).toBeVisible();
     // Priya's 14:00 and Anjali's 10:00 in the Gulf are 10:00 and 06:00 in London: the Agenda keeps the Gulf times.
     await expect(grid(page)).toContainText('14:00');
@@ -311,7 +321,7 @@ test.describe('in another browser time zone', () => {
 
 test('Scenario: Empty week', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(dayOf(nextMonday, 70)));
+  await open(page, week(dayOf(nextMonday, 70)));
   await expect(grid(page)).toBeVisible();
   await expect(page.getByText('No interviews this week.')).toBeInViewport();
   await expect(page.getByRole('heading', { level: 2, name: 'Not scheduled yet' })).toBeVisible();
@@ -320,32 +330,34 @@ test('Scenario: Empty week', async ({ page }) => {
 // The read that is still running or fails is the route's loading.tsx and error.tsx: states.test.tsx beside them.
 test('Scenario: Loading, until the calendar itself has arrived', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto('/app/interviews');
+  await open(page, '/app/interviews');
   await expect(page.getByRole('table', { name: 'Interviews' })).toBeVisible();
   const held = Promise.withResolvers<void>();
   await page.route('**/_next/static/**', async (route) => {
     await held.promise;
     await route.continue();
   });
-  await expect(async () => {
-    await choose(page, 'Calendar');
-    await expect(page.getByText('Loading interviews…', { exact: true })).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await choose(page, 'Calendar');
+  await expect(page.getByText('Loading interviews…', { exact: true })).toBeVisible();
   await expect(grid(page)).toHaveCount(0);
   held.resolve();
   await expect(grid(page)).toBeVisible();
   await expect(page.getByText('Loading interviews…')).toHaveCount(0);
 });
 
-test('Scenario: Axe finds nothing in any view, in light and dark', async ({ page }) => {
-  await signIn(page, { email: ayesha });
-  for (const show of ['month', 'week', 'day', 'agenda']) {
-    await page.goto(`/app/interviews?view=calendar&show=${show}&date=${dayOf(nextMonday, 1)}`);
-    await expect(page.getByRole('radio', { name: show, exact: false }).first()).toBeVisible();
-    await expect(page.getByText('Priya Nair').first()).toBeVisible();
+for (const show of ['Month', 'Week', 'Day', 'Agenda'])
+  test(`Scenario: Axe finds nothing in light and dark: ${show}`, async ({ page }) => {
+    await signIn(page, { email: ayesha });
+    await open(page, `/app/interviews?view=calendar&show=${show.toLowerCase()}&date=${dayOf(nextMonday, 1)}`);
+    await expect(page.getByRole('radio', { name: show })).toBeChecked();
+    await expect(entry(page, 'Priya Nair')).toBeVisible();
     await expectAccessibleInBothThemes(page);
-  }
-  await entry(page, 'Priya Nair').or(page.getByText('Priya Nair').first()).first().click();
+  });
+
+test('Scenario: Axe finds nothing in light and dark: the open panel', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await open(page, week(nextMonday));
+  await entry(page, 'Priya Nair').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expectAccessibleInBothThemes(page);
 });
@@ -354,7 +366,7 @@ test('Scenario: Axe finds nothing in any view, in light and dark', async ({ page
 // SAFETY: mutation check: focus return without a trigger removed from the shared Dialog -> this test failed
 test('Scenario: Keyboard path, and focus returns to the interview', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   const priya = entry(page, 'Priya Nair');
   await expect(priya).toBeVisible();
   // Switch the view and move between weeks with the keyboard alone.
@@ -399,10 +411,10 @@ test('Scenario: Keyboard path, and focus returns to the interview', async ({ pag
 test('Scenario: A phone opens on the Agenda, with no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await signIn(page, { email: ayesha });
-  await page.goto('/app/interviews?view=calendar');
+  await open(page, '/app/interviews?view=calendar');
   await expect(page.getByRole('radio', { name: 'Agenda' })).toBeChecked();
   // With entries on show, or an empty page would pass.
-  await page.goto(`/app/interviews?view=calendar&date=${busyMonday}`);
+  await open(page, `/app/interviews?view=calendar&date=${busyMonday}`);
   await expect(page.getByRole('radio', { name: 'Agenda' })).toBeChecked();
   for (const name of ['Maria Santos', 'Rana Malik', 'Karim Nasser', 'Tarek Mansour'])
     await expectStatusInside(entry(page, name));
@@ -426,7 +438,7 @@ test('Scenario: The calendar loads only when it is opened', async ({ page }) => 
   await expect(page).toHaveURL(/\/app/);
   await page.waitForLoadState('networkidle');
   bodies.length = 0;
-  await page.goto('/app/interviews', { waitUntil: 'networkidle' });
+  await open(page, '/app/interviews', { waitUntil: 'networkidle' });
   await expect(page.getByRole('table', { name: 'Interviews' })).toBeVisible();
   expect(bodies.length).toBeGreaterThan(0);
   expect(await loaded()).toBe(false);
@@ -445,7 +457,7 @@ test('Scenario: A direct call is still refused', async ({ page, context }) => {
     return route.abort();
   });
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   const card = page.getByRole('region', { name: 'Not scheduled yet' });
   await card.getByRole('button', { name: 'Schedule Huda Al Mansoori' }).click();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
@@ -469,7 +481,7 @@ test('Scenario: A direct call is still refused', async ({ page, context }) => {
 
 test('Scenario: Schedule from "Not scheduled yet"', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   const card = page.getByRole('region', { name: 'Not scheduled yet' });
   await expect(card.getByRole('listitem').filter({ hasText: 'Omar Al Suwaidi' })).toContainText(
     'Senior AI Engineer, Round 1',
@@ -486,7 +498,7 @@ test('Scenario: Schedule from "Not scheduled yet"', async ({ page }) => {
 
 test('An added interviewer is named on the entry, and focus comes back to it', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(busyMonday));
+  await open(page, week(busyMonday));
   const tarek = entry(page, 'Tarek Mansour');
   await tarek.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Add interviewer' }).click();
@@ -506,7 +518,7 @@ test('An added interviewer is named on the entry, and focus comes back to it', a
 
 test('"Plan Round 2" says what it did inside the panel', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(lastMonday));
+  await open(page, week(lastMonday));
   await entry(page, 'Sara Al Qahtani').click();
   const panel = page.getByRole('dialog', { name: 'Round 1 with Sara Al Qahtani' });
   await panel.getByRole('button', { name: 'Plan Round 2 for Sara Al Qahtani' }).click();
@@ -521,7 +533,7 @@ test('"Plan Round 2" says what it did inside the panel', async ({ page }) => {
 
 test('Scenario: No meeting link, then join and start from the panel', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   await entry(page, 'Anjali Iyer').click();
   const anjali = page.getByRole('dialog', { name: 'Round 1 with Anjali Iyer' });
   await expect(anjali).toContainText('Senior Product Manager, Payments');
@@ -552,7 +564,7 @@ test('Scenario: No meeting link, then join and start from the panel', async ({ p
 test('Scenario: The calendar shows no more than the list', async ({ page, context }) => {
   // SAFETY: mutation check: loadInterviews lists as an admin (an unscoped read feeding the calendar) -> this test failed (Huda waiting)
   await signIn(page, { email: rami });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   await expect(entry(page, 'Priya Nair')).toBeVisible();
   await expect(grid(page).getByText(/Anjali|Arjun|Omar/)).toHaveCount(0);
   // Huda has no time yet, on a job Rami is granted: not his interview, so not in "Not scheduled yet" either.
@@ -566,7 +578,7 @@ test('Scenario: The calendar shows no more than the list', async ({ page, contex
 
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: hassan });
-  await page.goto(week(nextMonday));
+  await open(page, week(nextMonday));
   await expect(entry(page, 'Arjun Menon')).toBeVisible();
   await expect(grid(page).getByText(/Anjali|Omar/)).toHaveCount(0);
   await expect(waiting).toContainText('Huda Al Mansoori');

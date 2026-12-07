@@ -43,6 +43,13 @@ export async function openCard(page: Page, name: string) {
   return card;
 }
 
+/**
+ * Waits until React has hydrated the control. Before that, a click is lost and an arrow key ticks the radio natively
+ * while the list under it stays, so after a load or reload nothing is pressed until this passes.
+ */
+export const hydrated = (control: Locator) =>
+  expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
+
 /** The page's primary buttons and button-styled links (ink fill): DESIGN.md allows one per view. */
 export const primaryButtons = (page: Page) => page.getByRole('main').locator(':is(a, button).bg-action');
 
