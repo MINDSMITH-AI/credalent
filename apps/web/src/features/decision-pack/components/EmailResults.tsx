@@ -52,6 +52,12 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
             {t('changed')}
           </p>
         )}
+        {/* Beside any later preview too; the card's own message says it right after the send. */}
+        {view.unconfirmed && view.error !== 'unconfirmed' && (
+          <p role="alert" className="text-body text-err-text">
+            {t('unconfirmedEarlier')}
+          </p>
+        )}
         {preview.status === 'loading' ? (
           <output className="block text-body text-text-2">{t('loading')}</output>
         ) : preview.status === 'error' ? (

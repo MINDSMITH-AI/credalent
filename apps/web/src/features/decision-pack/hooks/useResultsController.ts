@@ -11,8 +11,9 @@ import { useRecipients } from './useRecipients.ts';
  * "Email the results" on the pack (AIV-P1-306). Opening it asks the server for the report; Confirm sends only the
  * preview's digest and send id, so what leaves is what the server built and the person saw. A pack that changed in
  * between sends nothing and loads the preview again. A send with no answer may have gone: the page's list of sends is
- * read again and the person told to check it. The open dialog keeps its first send id through all of this, so trying
- * again never emails anyone twice. Where email is off, Confirm copies the report instead.
+ * read again and the person told to check it, for as long as the dialog stays open. Its send id belongs to its report: the
+ * same report tried again reaches nobody twice, and a changed one is a new send, so it reaches everyone. Where email is
+ * off, Confirm copies the report instead.
  */
 export function useResultsController(
   pack: { jobId: string; packId: string },
@@ -24,22 +25,25 @@ export function useResultsController(
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<ResultsView['preview']>({ status: 'loading' });
   const [error, setError] = useState<ResultsError | null>(null);
+  /** The send ids with no answer, by the digest of the report each sent. */
+  const [unconfirmed, setUnconfirmed] = useState<Readonly<Record<string, string>>>({});
   const [copied, setCopied] = useState<ResultsView['copied']>(null);
   const ids = { jobId: pack.jobId, packId: pack.packId };
 
-  const load = (keep?: { sendId: string }) => {
+  const load = () => {
     setPreview({ status: 'loading' });
     return services.previewResults(ids).then(
-      (next) => setPreview(next.status === 'ready' ? { ...next, ...keep } : next),
+      (next) =>
+        setPreview(next.status === 'ready' ? { ...next, sendId: unconfirmed[next.digest] ?? next.sendId } : next),
       () => setPreview({ status: 'error', error: 'failed' }),
     );
   };
 
   /** Nothing left: a changed pack shows its new preview, anything else the card's message (by rejecting). */
-  async function refuse(reason: ResultsError, sendId: string): Promise<false> {
+  async function refuse(reason: ResultsError): Promise<false> {
     setError(reason);
     if (reason !== 'changed') throw new Error(reason);
-    await load({ sendId });
+    await load();
     return false;
   }
 
@@ -51,10 +55,12 @@ export function useResultsController(
       clearErrors();
       setError(null);
       setCopied(null);
+      setUnconfirmed({});
       if (next) void load();
     },
     preview,
     error,
+    unconfirmed: Object.keys(unconfirmed).length > 0,
     copied,
     async onConfirm() {
       setError(null);
@@ -69,7 +75,7 @@ export function useResultsController(
           () => false,
         );
         const result = await answer;
-        if (result.status === 'error') return refuse(result.error, sendId);
+        if (result.status === 'error') return refuse(result.error);
         setCopied(written ? 'copied' : 'failed');
         // Ready again: the report may be copied a second time.
         return false;
@@ -82,8 +88,11 @@ export function useResultsController(
         error: saveFailure(thrown) === 'saveForbidden' ? ('failed' as const) : ('unconfirmed' as const),
       }));
       if (result.status === 'error') {
-        if (result.error === 'unconfirmed') router.refresh();
-        return refuse(result.error, sendId);
+        if (result.error === 'unconfirmed') {
+          setUnconfirmed({ ...unconfirmed, [digest]: sendId });
+          router.refresh();
+        }
+        return refuse(result.error);
       }
       setOpen(false);
       reset();

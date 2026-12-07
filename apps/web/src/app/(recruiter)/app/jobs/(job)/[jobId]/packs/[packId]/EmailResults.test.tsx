@@ -146,9 +146,9 @@ describe('Scenario Outline: Nothing is sent', () => {
     expect(dialog.textContent).toContain('81 of 100 backed by evidence');
     fake.sendResults.mockResolvedValue({ status: 'sent' });
     await press(dialog, 'Send email');
-    // The dialog keeps its first send id, so nobody an unanswered try reached is emailed twice.
+    // A changed report is a new send.
     expect(fake.sendResults).toHaveBeenLastCalledWith(
-      expect.objectContaining({ digest: 'b'.repeat(64), sendId: id(5) }),
+      expect.objectContaining({ digest: 'b'.repeat(64), sendId: id(6) }),
     );
   });
 
@@ -188,6 +188,39 @@ describe('A send with no answer', () => {
     const [first, second] = fake.sendResults.mock.calls.map(([input]) => input);
     expect(second).toEqual(first);
     expect(fake.previewResults).toHaveBeenCalledOnce();
+  });
+
+  // SAFETY: mutation check: kept the first send id for the changed report -> this test failed (the server would skip
+  // everyone the first try reached, and the dialog say the new report was sent)
+  // SAFETY: mutation check: took each preview's own send id -> this test failed (the first report sent twice)
+  it('a pack that changed after it is a new send, beside the warning; the first report again keeps its send id', async () => {
+    const changed = { status: 'error', error: 'changed' };
+    const earlier =
+      'An earlier send could not be confirmed and may have gone. Close this and check "Results emailed" before you send again.';
+    const alerts = () =>
+      within(dialog)
+        .getAllByRole('alert')
+        .map((a) => a.textContent);
+    const dialog = await open();
+    fake.sendResults.mockRejectedValueOnce(new Error('offline'));
+    await press(dialog, 'Send email');
+    expect(alerts()).not.toContain(earlier);
+    fake.sendResults.mockResolvedValue(changed);
+    fake.previewResults.mockResolvedValueOnce(ready({ report: report(81), digest: 'b'.repeat(64), sendId: id(6) }));
+    await press(dialog, 'Send email');
+    expect(alerts()).toEqual(['The pack changed. Check the email again.', earlier]);
+    // It changes back before the new one leaves.
+    fake.previewResults.mockResolvedValueOnce(ready({ sendId: id(7) }));
+    await press(dialog, 'Send email');
+    expect(alerts()).toContain(earlier);
+    fake.sendResults.mockResolvedValue({ status: 'sent' });
+    await press(dialog, 'Send email');
+    expect(fake.sendResults.mock.calls.map(([input]) => [input.digest[0], input.sendId])).toEqual([
+      ['a', id(5)],
+      ['a', id(5)],
+      ['b', id(6)],
+      ['a', id(5)],
+    ]);
   });
 
   it('a refusal (403) is an answer: nothing was sent', async () => {

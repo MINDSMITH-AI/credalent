@@ -202,5 +202,7 @@ export type ResultsView = Pick<
   preview: ResultsPreview | { status: 'loading' };
   /** Why the last confirm sent nothing; `changed` shows beside the reloaded preview. */
   error: ResultsError | null;
+  /** A send from this open dialog had no answer, so it may have gone. */
+  unconfirmed: boolean;
   copied: 'copied' | 'failed' | null;
 };
