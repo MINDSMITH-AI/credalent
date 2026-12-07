@@ -39,7 +39,6 @@ const drafted = (names: string[]): DraftResult => ({
   leftOutLine: null,
   jobType,
   industry: null,
-  regions: [],
 });
 
 beforeEach(() => vi.resetAllMocks());

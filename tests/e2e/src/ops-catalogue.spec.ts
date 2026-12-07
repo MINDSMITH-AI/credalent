@@ -23,10 +23,6 @@ const PAYMENTS = '/industry-packs/payments_fintech';
 /** A table row on the page, by the exact name in its first cell. */
 const entry = (page: Page, name: string) =>
   page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
-/** A pack page's section: its competencies, or one region's hints. */
-const section = (page: Page, heading: string) =>
-  page.locator('main section').filter({ has: page.getByRole('heading', { level: 2, name: heading, exact: true }) });
-
 /** Signed in as Pia, on a master data page: the overview, or `path` under it. */
 async function openMasterData(page: Page, path = '') {
   await signIn(page, { email: PIA });
@@ -45,7 +41,6 @@ test('Scenario: Every master data list is listed, each with its own table', asyn
   for (const [name, count] of [
     ['Job types', '10'],
     ['Industry packs', '8'],
-    ['Regions', '3'],
   ] as const)
     await expect(lists.getByRole('row').filter({ hasText: name })).toContainText(count);
   await lists.getByRole('link', { name: 'Job types' }).click();
@@ -63,15 +58,16 @@ test('Scenario: Every master data list is listed, each with its own table', asyn
   for (const [i, name] of PACKS.entries()) await expect(packs.nth(i)).toContainText(name);
 });
 
-test('Scenario: A pack shows its competencies and regional hints, with no draft or publish', async ({ page }) => {
+test('Scenario: A pack shows its competencies only, with no draft or publish', async ({ page }) => {
   await openMasterData(page, PAYMENTS);
   const row = entry(page, 'Idempotent payment APIs and retries');
   await expect(row).toContainText('Code with idempotency keys and retry tests');
   await row.getByText('Level guide').click();
   await expect(row).toContainText('Level 1 Has called a payment API and handled declines');
   await expect(row).toContainText('Level 3 needed');
-  for (const region of ['Regional hints for the UAE', 'Regional hints for KSA', 'Regional hints for India'])
-    await expect(section(page, region).locator('tbody tr').first()).toBeVisible();
+  // AIV-P2-137: no regional hints, and no Regions list.
+  await expect(page.getByRole('heading', { name: /Regional hints/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Regions' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /draft|publish/i })).toHaveCount(0);
 });
 
@@ -118,23 +114,24 @@ test('the keyboard path: from the lists into a pack, then Delete asks once more'
 });
 
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
-  await openMasterData(page, '/regions');
-  await page.getByRole('button', { name: 'Add a region' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a region' });
-  await dialog.getByLabel('Key').fill('uae_r');
-  await dialog.getByLabel('English label').fill('UAE residents');
+  await openMasterData(page, '/job-types');
+  await page.getByRole('button', { name: 'Add a job type' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a job type' });
+  await dialog.getByLabel('Key').fill('cloud_security');
+  await dialog.getByLabel('English label').fill('Cloud security');
+  await dialog.getByLabel('Evidence that counts').fill('Cloud security reviews and fixed misconfigurations');
+  for (const [i, starter] of ['Cloud IAM', 'Network policy', 'Audit logging', 'Ex-Big Four experience'].entries())
+    await dialog.getByLabel(`Starter competency ${i + 1}`).fill(starter);
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText(
-    'A region is a market whose rules a candidate can show skill in, never where someone lives or is from.',
-  );
+  await expect(dialog.getByRole('alert')).toHaveText('A competency is a skill with evidence, never an employer.');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(entry(page, 'UAE residents')).toHaveCount(0);
+  await expect(entry(page, 'Cloud security')).toHaveCount(0);
 });
 
 for (const theme of themes) {
   test(`axe passes on every master data page and a form (${theme})`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    for (const path of ['', '/job-types', '/industry-packs', '/regions', '/evaluations', PAYMENTS]) {
+    for (const path of ['', '/job-types', '/industry-packs', '/evaluations', PAYMENTS]) {
       await openMasterData(page, path);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectAccessible(page);

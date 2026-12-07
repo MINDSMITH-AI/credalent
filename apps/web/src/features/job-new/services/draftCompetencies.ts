@@ -11,11 +11,12 @@ import { parseNewJobForm } from '../domain/jobNew.ts';
 /**
  * "Draft competencies" (AIV-P1-008): validates step 1 (AGENTS.md 3.7) and, for an admin or recruiter of the active
  * workspace (`job.create`; anyone else gets the 403 page), drafts competencies from the job type, title and description,
- * then the suggestions for what it leaves out (AIV-P1-009), and beside them detects the hiring company's industry and the
- * job's regions (AIV-P1-063, AIV-P1-064). Saves nothing: the recruiter keeps, edits or removes each.
+ * then the suggestions for what it leaves out (AIV-P1-009), and beside them detects the hiring company's industry (AIV-P1-063,
+ * AIV-P1-064). Saves nothing: the recruiter keeps, edits or removes each.
  */
 export async function draftCompetencies(form: FormData): Promise<DraftResult> {
   try {
+    // shortcut: the detection still answers regions that nothing reads (AIV-P2-137), drop them from the prompt with an eval run (AIV-P2-138).
     // The published version (ADR-013 point 15): it validates the job type and is the detection's pack and region list.
     const catalogue = await getCatalogue().getPublishedCatalogue();
     const parsed = parseNewJobForm(form, catalogue);

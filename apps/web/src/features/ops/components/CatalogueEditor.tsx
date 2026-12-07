@@ -11,16 +11,14 @@ import type {
   DraftModel,
   EditorViewModel,
   EntryStatus,
-  HintRow,
   JobTypeRow,
   PackRow,
-  RegionRow,
 } from '../domain/catalogueEditor.ts';
 import { MASTER_DATA, masterDataHref, packHref, type MasterDataList } from '../domain/masterData.ts';
 import { CompetencyFormDialog, JobTypeFormDialog, PackFormDialog, RefusalText } from './CatalogueForms.tsx';
 
 /*
- * Master data (AIV-P2-045 to 047, 059, 136; a save is live at once): one table per list, with a pack's competencies and regional hints as its
+ * Master data (AIV-P2-045 to 047, 059, 136; a save is live at once): one table per list, with a pack's competencies as its
  * sub-items. From the console spec's table rules (operator-console.md); there is no artboard for these tables.
  */
 
@@ -192,33 +190,6 @@ export function JobTypesTable({ draft, view }: { draft: DraftModel; view: Editor
   );
 }
 
-const regionColumns = (t: T, view: EditorViewModel): DataTableColumn<RegionRow>[] => [
-  { id: 'name', header: t('columns.region'), cell: (row) => strong(row.label) },
-  { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
-  ...endColumns<RegionRow>(t, (row) => (
-    <RowActions
-      name={row.label}
-      onEdit={() => view.onEditRegion(row)}
-      onDelete={() => void view.onRetireRegion(row.key)}
-    />
-  )),
-];
-
-export function RegionsTable({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
-  const t = useTranslations('ops.catalogue');
-  return (
-    <List
-      title={t('lists.names.regions')}
-      hint={t('editor.regionsHint')}
-      add={{ label: t('editor.addRegion'), onClick: view.onAddRegion }}
-      columns={regionColumns(t, view)}
-      rows={draft.regions}
-      getRowId={(row) => row.key}
-      empty={t('empty')}
-    />
-  );
-}
-
 const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.status !== 'retired').length;
 
 const packLink = (row: PackRow) => (
@@ -234,7 +205,6 @@ const packColumns = (t: T, view: EditorViewModel): DataTableColumn<PackRow>[] =>
   { id: 'name', header: t('columns.pack'), cell: packLink },
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'competencies', header: t('columns.competencies'), numeric: true, cell: (row) => live(row.competencies) },
-  { id: 'hints', header: t('columns.hints'), numeric: true, cell: (row) => live(row.hints) },
   ...endColumns<PackRow>(t, (row) => (
     <RowActions name={row.label} onEdit={() => view.onEditPack(row)} onDelete={() => void view.onRetire(row.key)} />
   )),
@@ -254,8 +224,8 @@ export function PacksTable({ draft, view }: { draft: DraftModel; view: EditorVie
   );
 }
 
-/** A competency's or regional hint's own columns. */
-const entryColumns = <Row extends CompetencyRow | HintRow>(t: T, draft: DraftModel): DataTableColumn<Row>[] => {
+/** A competency's own columns. */
+const entryColumns = (t: T, draft: DraftModel): DataTableColumn<CompetencyRow>[] => {
   const labels = (keys: readonly string[]) =>
     keys.map((key) => draft.jobTypeEntries.find((j) => j.key === key)?.label ?? key).join(', ');
   return [
@@ -294,7 +264,7 @@ const entryColumns = <Row extends CompetencyRow | HintRow>(t: T, draft: DraftMod
       cell: (row) => (
         <div className="flex flex-col gap-1 text-meta text-text-2">
           <span>{labels(row.appliesTo)}</span>
-          {'core' in row && row.core.length > 0 && <span>{t('editor.coreFor', { jobTypes: labels(row.core) })}</span>}
+          {row.core.length > 0 && <span>{t('editor.coreFor', { jobTypes: labels(row.core) })}</span>}
         </div>
       ),
     },
@@ -319,15 +289,7 @@ const competencyActions = (view: EditorViewModel, pack: string) => (row: Compete
   />
 );
 
-const hintActions = (view: EditorViewModel, pack: string) => (row: HintRow) => (
-  <RowActions
-    name={row.name}
-    onEdit={() => view.onEditHint(pack, row)}
-    onDelete={() => void view.onRetireHint(pack, row)}
-  />
-);
-
-/** One pack's sub-items: its competencies, then its regional hints, a table per region. */
+/** One pack's sub-items: its competencies. */
 export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: PackRow; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
   const editable = pack.status === 'retired' ? undefined : view;
@@ -347,38 +309,13 @@ export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: Pac
           }
         }
         columns={[
-          ...entryColumns<CompetencyRow>(t, draft),
+          ...entryColumns(t, draft),
           ...endColumns<CompetencyRow>(t, editable && competencyActions(editable, pack.key)),
         ]}
         rows={pack.competencies}
         getRowId={(row) => String(row.position)}
         empty={t('editor.noCompetencies')}
       />
-      {draft.regions.map((region) => {
-        const names = { region: region.key, label: region.label };
-        return (
-          <List
-            key={region.key}
-            title={t('hintsFor', names)}
-            add={
-              editable && region.status !== 'retired'
-                ? {
-                    label: t('editor.addHint'),
-                    name: t('editor.addHintTo', { ...names, name: pack.label }),
-                    onClick: () => editable.onAddHint(pack.key, region.key),
-                  }
-                : undefined
-            }
-            columns={[
-              ...entryColumns<HintRow>(t, draft),
-              ...endColumns<HintRow>(t, editable && hintActions(editable, pack.key)),
-            ]}
-            rows={pack.hints.filter((h) => h.region === region.key)}
-            getRowId={(row) => String(row.position)}
-            empty={t('editor.noHints', names)}
-          />
-        );
-      })}
     </div>
   );
 }

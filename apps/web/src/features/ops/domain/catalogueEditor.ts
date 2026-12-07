@@ -4,17 +4,11 @@ import {
   catalogueDiff,
   competencyStatus,
   draftCompetencySchema,
-  draftHintSchema,
   draftJobTypeSchema,
   draftPackSchema,
-  draftRegionSchema,
-  hintStatus,
-  isHintNewInDraft,
   isNewInDraft,
-  isRegionNewInDraft,
   jobTypeStatus,
   packStatus,
-  regionStatus,
   retireEntrySchema,
   type CatalogueChange,
   type CatalogueEditorView,
@@ -26,32 +20,20 @@ import {
 } from '@credalent/jobs';
 import type { ZodError } from 'zod';
 
-export {
-  draftCompetencySchema,
-  draftHintSchema,
-  draftJobTypeSchema,
-  draftPackSchema,
-  draftRegionSchema,
-  retireEntrySchema,
-};
+export { draftCompetencySchema, draftJobTypeSchema, draftPackSchema, retireEntrySchema };
 export type { EntryStatus } from '@credalent/jobs';
 
 export type CompetencyRow = Pick<
   EditorCompetency,
   'position' | 'name' | 'meaning' | 'evidence' | 'levels' | 'appliesTo' | 'core' | 'levelNeeded'
 > & { status: EntryStatus; removable: boolean };
-/** A regional hint (AIV-P2-046): a competency row without core, for one region. */
-export type HintRow = Omit<CompetencyRow, 'core'> & { region: string };
 export type PackRow = {
   key: string;
   label: string;
   status: EntryStatus;
   removable: boolean;
   competencies: CompetencyRow[];
-  hints: HintRow[];
 };
-/** A region in the draft (AIV-P2-059), retired ones too: they stay listed, with their hints, never deleted. */
-export type RegionRow = { key: string; label: string; status: EntryStatus; removable: boolean };
 /** A job type in the draft, retired ones too (they stay listed, never deleted). */
 export type JobTypeRow = {
   key: string;
@@ -67,8 +49,6 @@ export type DraftModel = {
   revision: number;
   /** The job types a competency may apply to: the draft's, not retired. */
   jobTypes: { key: string; label: string }[];
-  /** Every region of the draft in catalogue order; a hint may be added only for one that is not retired. */
-  regions: RegionRow[];
   /** Every job type of the draft in Add a job order, for the job type list (AIV-P2-047). */
   jobTypeEntries: JobTypeRow[];
   packs: PackRow[];
@@ -83,17 +63,10 @@ export type DraftModel = {
  */
 export function draftModel({ published, draft }: CatalogueEditorView): DraftModel | null {
   if (!draft) return null;
-  const retiredRegions = new Set(draft.regions.filter((r) => r.retired).map((r) => r.key));
   return {
     version: draft.version,
     revision: draft.revision,
     jobTypes: draft.jobTypes.filter((t) => !t.retired).map((t) => ({ key: t.key, label: t.label.en })),
-    regions: draft.regions.map((r) => ({
-      key: r.key,
-      label: r.label.en,
-      status: regionStatus(published, r),
-      removable: isRegionNewInDraft(published, r.key),
-    })),
     jobTypeEntries: draft.jobTypes.map((t) => ({
       key: t.key,
       label: t.label.en,
@@ -118,41 +91,20 @@ export function draftModel({ published, draft }: CatalogueEditorView): DraftMode
         status: competencyStatus(published, pack.key, c),
         removable: isNewInDraft(published, pack.key, c.position),
       })),
-      hints: pack.hints.map((h) => ({
-        region: h.region,
-        position: h.position,
-        name: h.name,
-        meaning: h.meaning,
-        evidence: h.evidence,
-        levels: h.levels,
-        appliesTo: h.appliesTo,
-        levelNeeded: h.levelNeeded,
-        // A retired region's hints read as retired: they can no longer be edited (AIV-P2-059).
-        status: retiredRegions.has(h.region) ? 'retired' : hintStatus(published, pack.key, h),
-        removable: isHintNewInDraft(published, pack.key, h.region, h.position),
-      })),
     })),
     changes: catalogueDiff(published, draft),
   };
 }
 
-/** The pack form, or the region form (AIV-P2-059): the same key and label. `previousKey` null adds one. */
+/** The pack form. `previousKey` null adds one. */
 export type PackForm = {
-  entry: 'pack' | 'region';
   previousKey: string | null;
   key: string;
   label: string;
   keyEditable: boolean;
 };
-export const newPackForm = (entry: PackForm['entry'] = 'pack'): PackForm => ({
-  entry,
-  previousKey: null,
-  key: '',
-  label: '',
-  keyEditable: true,
-});
-export const packFormFor = (row: PackRow | RegionRow, entry: PackForm['entry'] = 'pack'): PackForm => ({
-  entry,
+export const newPackForm = (): PackForm => ({ previousKey: null, key: '', label: '', keyEditable: true });
+export const packFormFor = (row: PackRow): PackForm => ({
   previousKey: row.key,
   key: row.key,
   label: row.label,
@@ -197,16 +149,13 @@ export const jobTypeInput = ({ version, revision }: DraftModel, form: JobTypeFor
 });
 
 /**
- * The competency form: `position` null adds one to `packKey`. Type is always Desirable, so it is not a field. With a
- * `region` it is a regional hint's form (AIV-P2-046), and `core` is not sent.
+ * The competency form: `position` null adds one to `packKey`. Type is always Desirable, so it is not a field.
  */
 export type CompetencyForm = Omit<DraftCompetencyInput, 'version' | 'revision' | 'levelNeeded'> & {
   levelNeeded: 2 | 3;
-  region: string | null;
 };
-export const newCompetencyForm = (packKey: string, region: string | null = null): CompetencyForm => ({
+export const newCompetencyForm = (packKey: string): CompetencyForm => ({
   packKey,
-  region,
   position: null,
   name: '',
   meaning: '',
@@ -216,16 +165,15 @@ export const newCompetencyForm = (packKey: string, region: string | null = null)
   core: [],
   levelNeeded: 3,
 });
-export const competencyFormFor = (packKey: string, row: CompetencyRow | HintRow): CompetencyForm => ({
+export const competencyFormFor = (packKey: string, row: CompetencyRow): CompetencyForm => ({
   packKey,
-  region: 'region' in row ? row.region : null,
   position: row.position,
   name: row.name,
   meaning: row.meaning,
   evidence: row.evidence,
   levels: { ...row.levels },
   appliesTo: [...row.appliesTo],
-  core: 'core' in row ? [...row.core] : [],
+  core: [...row.core],
   levelNeeded: row.levelNeeded === 2 ? 2 : 3,
 });
 
@@ -284,13 +232,8 @@ export type EditorViewModel = {
   onAddPack: () => void;
   onEditPack: (pack: PackRow) => void;
   onPackChange: (patch: Partial<Pick<PackForm, 'key' | 'label'>>) => void;
-  onAddRegion: () => void;
-  onEditRegion: (row: RegionRow) => void;
-  onRetireRegion: (key: string) => Promise<void>;
   onAddCompetency: (packKey: string) => void;
   onEditCompetency: (packKey: string, row: CompetencyRow) => void;
-  onAddHint: (packKey: string, region: string) => void;
-  onEditHint: (packKey: string, row: HintRow) => void;
   onCompetencyChange: (patch: Partial<CompetencyForm>) => void;
   onToggleJobType: (list: 'appliesTo' | 'core', key: string) => void;
   onAddJobType: () => void;
@@ -302,5 +245,4 @@ export type EditorViewModel = {
   /** After a stale save: closes the form and loads the latest draft. */
   onReload: () => void;
   onRetire: (packKey: string, position?: number) => Promise<void>;
-  onRetireHint: (packKey: string, row: HintRow) => Promise<void>;
 };

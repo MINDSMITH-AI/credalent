@@ -80,22 +80,20 @@ describe('the industry demo jobs (AIV-P1-065)', () => {
   });
 
   it.each([
-    ['Senior Backend Engineer, Payments', 'payments_fintech', 'uae'],
-    ['Integration Engineer, Health Records', 'healthcare', 'uae'],
-    ['Data Engineer, Marketplace', 'ecommerce_marketplaces', 'ksa'],
-    ['SRE, Core Banking', 'banking_islamic_finance', 'ksa'],
-    ['QA Engineer, Payments', 'payments_fintech', 'india'],
-  ])('%s holds every core competency of %s and its %s hints, recording the pack', (title, key, region) => {
+    ['Senior Backend Engineer, Payments', 'payments_fintech'],
+    ['Integration Engineer, Health Records', 'healthcare'],
+    ['Data Engineer, Marketplace', 'ecommerce_marketplaces'],
+    ['SRE, Core Banking', 'banking_islamic_finance'],
+    ['QA Engineer, Payments', 'payments_fintech'],
+  ])('%s holds every core competency of %s and no regional hint, recording the pack', (title, key) => {
     const job = INDUSTRY_JOBS.find((j) => j.title === title);
     if (!job) throw new Error(`no cast job ${title}`);
-    expect([job.pack, job.region]).toEqual([key, region]);
+    expect(job.pack).toEqual(key);
     const pack = packForJobType(v1, job.pack, job.jobType);
-    const hints = pack?.hints.filter((h) => h.region === job.region) ?? [];
     const rubric = industryRubric(job, v1);
     const packed = rubric.filter((c) => c.origin === 'domain_pack');
     expect(pack?.core.length).toBeGreaterThan(0);
-    expect(hints.length).toBeGreaterThan(0);
-    expect(packed.map((c) => c.name)).toEqual([...(pack?.core ?? []), ...hints].map((c) => c.name));
+    expect(packed.map((c) => c.name)).toEqual((pack?.core ?? []).map((c) => c.name));
     for (const c of packed) expect(c).toMatchObject({ packKey: key, packVersion: 1 });
     expect(rubric.filter((c) => c.origin === 'added_by_recruiter')).toHaveLength(4);
   });

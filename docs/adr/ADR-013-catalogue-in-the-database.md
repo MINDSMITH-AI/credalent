@@ -66,3 +66,11 @@ The owner's words: "remove the publish. As soon as we save, it's publish" and "i
 - **Delete is a retire** (point 6): every saved entry is published, so nothing is ever removed. The console shows it as "Deleted". There is no restore.
 - **The eval gates nothing** (point 12). "Run the eval" stays as an optional check of the live version. Accepted consequence: a new pack or region key reaches `jobs.detectDomain` before golden cases cover it, and a change can lower domain accuracy before anyone runs the eval. The fairness rules on save (point 11) are unchanged and are now the only check before recruiters see an entry. Upgrade path if the pilot shows a bad suggestion: run the eval automatically after each save and show the result.
 - Publish and discard stay in the `jobs` module for now with their tests, called by no screen.
+
+## Amendment (7 Dec 2026, AIV-P2-137): no regional hints
+
+The owner's words: "Remove Regional Hints ... only competency is enough", and the Regions list with them.
+
+- Master data has no Regions list and no regional hints, and no server action changes either (points 11 and 16). Add a job suggests a pack's competencies only.
+- No schema change: stored regions and hints stay in every version, so history reads unchanged. A competency a job already holds from a hint keeps it and still cannot be made mandatory.
+- `jobs.detectDomain` still answers regions, which nothing reads: dropping them is a prompt change that needs its own eval run.

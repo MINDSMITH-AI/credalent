@@ -8,7 +8,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { DraftModel, EditorViewModel } from '../domain/catalogueEditor.ts';
 import { masterDataHref, overviewRows, type EvalRunRow, type MasterDataSection } from '../domain/masterData.ts';
-import { JobTypesTable, PackDetail, PacksTable, RegionsTable } from './CatalogueEditor.tsx';
+import { JobTypesTable, PackDetail, PacksTable } from './CatalogueEditor.tsx';
 import { EvalStatusBadge } from './CatalogueEval.tsx';
 
 /** The page's content for its section. */
@@ -31,8 +31,6 @@ export function MasterDataSectionView({
       return <Overview draft={draft} evalRuns={runs?.length ?? 0} />;
     case 'job-types':
       return <JobTypesTable draft={draft} view={view} />;
-    case 'regions':
-      return <RegionsTable draft={draft} view={view} />;
     case 'industry-packs':
       return <PacksTable draft={draft} view={view} />;
     case 'pack': {

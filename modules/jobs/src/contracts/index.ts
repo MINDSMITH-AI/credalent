@@ -466,7 +466,7 @@ export interface CatalogueEditor {
    * otherwise); a new version is published with the change, no eval gate, `catalogue.published` last.
    */
   // shortcut: openDraft, publishDraft, discardDraft, getDraftEval and the draft saves have no screen since save went
-  // live (AIV-P2-136); remove them with their tests once the owner confirms drafts are not coming back.
+  // live (AIV-P2-136), nor do the region and hint saves (AIV-P2-137); remove them with their tests once the owner confirms drafts are not coming back.
   live: Pick<
     CatalogueEditor,
     | 'saveDraftPack'

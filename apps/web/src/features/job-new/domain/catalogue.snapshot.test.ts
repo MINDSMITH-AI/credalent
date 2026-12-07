@@ -5,12 +5,13 @@ import { descriptionPlaceholder, jobTypeOptions } from './jobNew.ts';
 
 // AIV-P2-044: what Add a job and the marketing page show, recorded from the code catalogue before it was deleted. The
 // same view model built from catalogue version 1 must equal this snapshot, so reading the database changes nothing.
+// Regional hints left the suggestions in AIV-P2-137.
 
 describe('Add a job and the marketing page, from catalogue version 1', () => {
   it('equals the view model built from the code catalogue', () => {
     const options = jobTypeOptions(CATALOGUE_V1);
     const jobTypes = options.map((o) => o.value);
-    const { packs, regions } = catalogueChoices(CATALOGUE_V1);
+    const { packs } = catalogueChoices(CATALOGUE_V1);
     expect({
       jobTypes: options.map(({ value, label, evidence }) => ({ value, label, evidence })),
       placeholders: options.map((o) => descriptionPlaceholder('What this person must be able to do:', o.starters)),
@@ -19,12 +20,7 @@ describe('Add a job and the marketing page, from catalogue version 1', () => {
         key,
         label,
         byJobType: jobTypes.map((jobType) => ({
-          suggested: packCompetencies(
-            CATALOGUE_V1,
-            key,
-            jobType,
-            regions.map((r) => r.key),
-          ),
+          suggested: packCompetencies(CATALOGUE_V1, key, jobType),
           more: morePackCompetencies(CATALOGUE_V1, key, jobType, []),
         })),
       })),

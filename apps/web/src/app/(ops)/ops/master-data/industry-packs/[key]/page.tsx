@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('ops.catalogue.lists.names.industry-packs') };
 }
 
-// One industry pack with its sub-items: competencies and regional hints. An unknown key is a 404.
+// One industry pack with its competencies. An unknown key is a 404.
 export default async function IndustryPackPage({ params }: PageProps<'/ops/master-data/industry-packs/[key]'>) {
   await platformOperator();
   return <MasterDataScreen section={{ name: 'pack', key: (await params).key }} />;
