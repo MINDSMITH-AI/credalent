@@ -126,6 +126,8 @@ export const ACTIONS = [
   // the report out as text where email is off; the job, send and message ids and the format, never an address or the text.
   'pack.results_emailed',
   'pack.exported',
+  // AIV-P1-310: a recruiter moved a booked interview that had not started; its old and new time (UTC), nothing personal.
+  'interview.rescheduled',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

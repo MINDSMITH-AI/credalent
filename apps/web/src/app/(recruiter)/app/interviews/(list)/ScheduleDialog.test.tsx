@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InterviewRow } from '@/features/interviews/domain/interviews.ts';
@@ -48,13 +48,15 @@ type Send = (input: unknown) => Promise<SendInvitationResult>;
 function Harness({
   schedule,
   send,
+  row = daniel,
 }: {
   schedule: (input: unknown) => Promise<ScheduleResult>;
   send?: Send | undefined;
+  row?: InterviewRow | undefined;
 }) {
   const view = useScheduleController(
     [{ value: LINA, label: 'Lina Haddad' }],
-    { scheduleInterview: schedule, ...(send && { sendInterviewInvitation: send }) },
+    { scheduleInterview: schedule, rescheduleInterview: schedule, ...(send && { sendInterviewInvitation: send }) },
     !!send,
   );
   return (
@@ -63,7 +65,7 @@ function Harness({
         status: 'ready',
         view: 'ongoing',
         onViewChange: () => {},
-        rows: [daniel],
+        rows: [row],
         counts: { ongoing: 1, completed: 0 },
         people: 0,
         jobs: 0,
@@ -77,10 +79,10 @@ function Harness({
   );
 }
 
-const show = (schedule: (input: unknown) => Promise<ScheduleResult>, send?: Send) =>
+const show = (schedule: (input: unknown) => Promise<ScheduleResult>, send?: Send, row?: InterviewRow) =>
   render(
     <IntlProvider {...intl}>
-      <Harness schedule={schedule} send={send} />
+      <Harness schedule={schedule} send={send} row={row} />
     </IntlProvider>,
   );
 
@@ -104,7 +106,11 @@ describe('Schedule dialog', () => {
   it('warns of a clash and keeps the time when asked, then says nobody was contacted', async () => {
     const schedule = vi
       .fn<(input: unknown) => Promise<ScheduleResult>>()
-      .mockResolvedValueOnce({ ok: false, error: 'clash', clashAt: '2099-11-21T07:00:00.000Z' })
+      .mockResolvedValueOnce({
+        ok: false,
+        error: 'clash',
+        clashes: [{ interviewerUserId: LINA, at: '2099-11-21T07:00:00.000Z' }],
+      })
       .mockResolvedValueOnce({ ok: true });
     show(schedule);
     await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
@@ -114,7 +120,7 @@ describe('Schedule dialog', () => {
     await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toContain(
-      'The interviewer already has an interview at this time (21 Nov, 11:00)',
+      'Lina Haddad already has an interview at this time (21 Nov, 11:00)',
     );
     expect(schedule).toHaveBeenLastCalledWith({
       interviewId: daniel.id,
@@ -220,5 +226,99 @@ describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
     expect(send).toHaveBeenLastCalledWith({ interviewId: daniel.id, scheduledAt: '2099-12-03T07:00:00.000Z' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeTruthy();
+  });
+});
+
+/** Picks 23 Nov at 11:00 in the Reschedule dialog and saves. */
+const save = async (dialog: HTMLElement) => {
+  fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2099-11-23' } });
+  fireEvent.change(within(dialog).getByLabelText('Time (Asia/Dubai)'), { target: { value: '11:00' } });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Reschedule' }));
+};
+
+// AIV-P1-310: the same dialog on an interview that has a time.
+describe('Reschedule', () => {
+  const booked: InterviewRow = {
+    ...daniel,
+    status: 'scheduled',
+    interviewer: 'Rami Panel',
+    interviewerUserId: LINA,
+    scheduledAt: '2099-11-20T10:00:00.000Z',
+    panel: { submitted: 0, of: 2 },
+  };
+  const open = async (move: (input: unknown) => Promise<ScheduleResult>, send?: Send) => {
+    show(move, send, booked);
+    await userEvent.click(screen.getByRole('button', { name: 'Reschedule Daniel Novak' }));
+    return screen.getByRole('dialog', { name: 'Reschedule Round 1' });
+  };
+
+  it('opens on the booked time with no interviewer or link to change, and posts the old and the new time', async () => {
+    const move = vi.fn(async (): Promise<ScheduleResult> => ({ ok: true }));
+    const dialog = await open(move);
+    expect(dialog.textContent).toContain('Booked for Fri, 20 Nov, 14:00 with Rami Panel.');
+    expect(dialog.textContent).toContain('All 2 interviewers in this round move together.');
+    expect(within(dialog).queryByLabelText('Interviewer')).toBeNull();
+    expect(within(dialog).queryByLabelText('Meeting link (optional)')).toBeNull();
+    await save(dialog);
+    expect(move).toHaveBeenCalledWith({
+      interviewId: daniel.id,
+      from: '2099-11-20T10:00:00.000Z',
+      scheduledAt: '2099-11-23T07:00:00.000Z',
+      keepClash: false,
+    });
+    expect(screen.getByText('Rescheduled. Nobody has been contacted.')).toBeTruthy();
+  });
+
+  it('says someone else moved it, and stays open', async () => {
+    const dialog = await open(async () => ({ ok: false, error: 'movedMeanwhile' }));
+    await save(dialog);
+    expect(within(dialog).getByRole('alert').textContent).toContain(
+      'Someone changed this interview after you opened it. Nothing was changed.',
+    );
+  });
+
+  it('names every interviewer with a clash, and the one who is not on the job with what to do', async () => {
+    const other = '0190d4a2-0000-7000-8000-0000000022bb'; // no longer an active member, so not in the dialog's options
+    const dialog = await open(
+      vi
+        .fn<(input: unknown) => Promise<ScheduleResult>>()
+        .mockResolvedValueOnce({
+          ok: false,
+          error: 'clash',
+          clashes: [
+            { interviewerUserId: LINA, at: '2099-11-23T07:00:00.000Z' },
+            { interviewerUserId: other, at: '2099-11-23T07:30:00.000Z' },
+          ],
+        })
+        .mockResolvedValueOnce({ ok: false, error: 'notOnJob', interviewerUserId: LINA }),
+    );
+    await save(dialog);
+    const warning = within(dialog).getByRole('alert').textContent;
+    expect(warning).toContain('Lina Haddad already has an interview at this time (23 Nov, 11:00).');
+    expect(warning).toContain('An interviewer already has an interview at this time (23 Nov, 11:30).');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
+    expect(dialog.textContent).toContain(
+      'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
+    );
+  });
+
+  it('then offers the invitation, saying one already sent shows the old time; "Not now" sends nothing', async () => {
+    const send = vi.fn<Send>();
+    const dialog = await open(async () => ({ ok: true }), send);
+    await save(dialog);
+    const card = within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
+    expect(card.textContent).toContain('An invitation you already sent shows the old time.');
+    await userEvent.click(within(card).getByRole('button', { name: 'Not now' }));
+    expect(send).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'Rescheduled. Each interviewer has an updated calendar file. The candidate has not been contacted.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('is not offered once the interview has started', () => {
+    show(async () => ({ ok: true }), undefined, { ...booked, status: 'in_progress' });
+    expect(screen.queryByRole('button', { name: 'Reschedule Daniel Novak' })).toBeNull();
   });
 });

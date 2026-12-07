@@ -66,7 +66,8 @@ const notWired = async (): Promise<never> => {
  * evidence contract's commands a meeting summary (AIV-P1-115) and a submitted scorecard (AIV-P2-006) end in, as
  * functions for the same reason; without them those commands throw. The submit also needs `suggestedQuestions`, the
  * questions its page shows; planning a round whose plan names no competencies needs `interviewGaps` (AIV-P2-095);
- * setting a meeting link needs `auditMeetingLink` (AIV-P1-197).
+ * setting a meeting link needs `auditMeetingLink` (AIV-P1-197), and moving a booked interview `auditRescheduled`
+ * (AIV-P1-310).
  */
 export function createInterviews(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants'>,
@@ -75,7 +76,10 @@ export function createInterviews(
   findApplication: Ports['findApplication'],
   now: () => Date = () => new Date(),
   decisions?: DecisionPorts &
-    Partial<Pick<SubmitPorts, 'suggestedQuestions'> & Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel'>>,
+    Partial<
+      Pick<SubmitPorts, 'suggestedQuestions'> &
+        Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled'>
+    >,
 ): InterviewsContract {
   const ports: Ports = {
     storeFor: interviewStore,
@@ -105,6 +109,7 @@ export function createInterviews(
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),
+    ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
     newId: () => uuidv7(),
     now,
   };

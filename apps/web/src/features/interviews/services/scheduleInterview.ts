@@ -1,14 +1,35 @@
 'use server';
 
-import { InterviewError, meetingUrlSchema } from '@credalent/interviews';
+import { InterviewError, meetingUrlSchema, type InterviewErrorCode } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getInterviews } from '@/server/interviews';
 import { inActiveWorkspace } from '@/server/workspace';
-import { scheduleSchema, type ScheduleResult } from '../domain/schedule.ts';
+import { rescheduleSchema, scheduleSchema, type ScheduleError, type ScheduleResult } from '../domain/schedule.ts';
 import { queueInterviewerEmail } from './interviewerEmail.ts';
+
+// The module's refusals both actions share, as the dialog says them; anything unexpected is logged by name only.
+const REFUSALS: Partial<Record<InterviewErrorCode, ScheduleError>> = {
+  time_in_past: 'pastTime',
+  interviewer_not_on_job: 'notOnJob',
+  interviewer_has_draft: 'hasDraft',
+  already_on_panel: 'onPanel',
+  same_time: 'sameTime',
+};
+function refused(error: unknown, message: string): ScheduleResult {
+  unstable_rethrow(error);
+  if (error instanceof ForbiddenError) forbidden();
+  if (error instanceof InterviewError) {
+    if (error.code === 'interview_not_found') notFound();
+    const said = REFUSALS[error.code];
+    const { interviewerUserId } = error;
+    if (said) return { ok: false, error: said, ...(interviewerUserId && { interviewerUserId }) };
+  }
+  log.error({ area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' }, message);
+  return { ok: false, error: 'failed' };
+}
 
 /**
  * Gives an interview its time and interviewer (AIV-P2-007). The interviews module authorises it (admins and
@@ -39,31 +60,64 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
       });
     });
   } catch (error) {
-    unstable_rethrow(error);
-    if (error instanceof ForbiddenError) forbidden();
-    if (error instanceof InterviewError) {
-      if (error.code === 'interview_not_found') notFound();
-      if (error.code === 'time_in_past') return { ok: false, error: 'pastTime' };
-      if (error.code === 'interviewer_not_on_job') return { ok: false, error: 'notOnJob' };
-      if (error.code === 'interviewer_has_draft') return { ok: false, error: 'hasDraft' };
-      if (error.code === 'already_on_panel') return { ok: false, error: 'onPanel' };
+    if (error instanceof InterviewError && (error.code === 'not_schedulable' || error.code === 'status_move')) {
       // Scheduled, started or changed by someone else meanwhile: retrying cannot help, and nothing failed.
-      if (error.code === 'not_schedulable' || error.code === 'status_move') {
-        log.info({ area: 'interviews', 'error.code': error.code }, 'schedule refused');
-        return { ok: false, error: 'changed' };
-      }
+      log.info({ area: 'interviews', 'error.code': error.code }, 'schedule refused');
+      return { ok: false, error: 'changed' };
     }
-    log.error(
-      { area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' },
-      'schedule interview failed',
-    );
-    return { ok: false, error: 'failed' };
+    return refused(error, 'schedule interview failed');
   }
   if (!result) forbidden();
   if (result.value.status === 'clash')
-    return { ok: false, error: 'clash', clashAt: result.value.clashAt.toISOString() };
+    return {
+      ok: false,
+      error: 'clash',
+      clashes: [{ interviewerUserId: rest.interviewerUserId, at: result.value.clashAt.toISOString() }],
+    };
   log.info({ area: 'interviews', interviewId: parsed.data.interviewId }, 'interview scheduled');
   // The Interviews page, its sidebar count and the candidates' round labels read the new time.
+  revalidatePath('/app', 'layout');
+  return { ok: true };
+}
+
+/**
+ * Moves a booked interview that has not started, with its round's other interviewers (AIV-P1-310), under the same checks
+ * and roles. Each interviewer is emailed the updated calendar file in the same transaction; the candidate is contacted
+ * only by the invitation's own confirmed send.
+ */
+export async function rescheduleInterview(input: unknown): Promise<ScheduleResult> {
+  const parsed = rescheduleSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'pastTime' };
+  const { interviewId, from, scheduledAt, keepClash } = parsed.data;
+  let result;
+  try {
+    result = await inActiveWorkspace((ctx) =>
+      getInterviews().rescheduleInterview(
+        ctx,
+        { interviewId, from: new Date(from), scheduledAt: new Date(scheduledAt), keepClash },
+        async (ids) => {
+          for (const id of ids) await queueInterviewerEmail(ctx, id);
+        },
+      ),
+    );
+  } catch (error) {
+    if (error instanceof InterviewError && (error.code === 'not_schedulable' || error.code === 'status_move')) {
+      log.info({ area: 'interviews', 'error.code': error.code }, 'reschedule refused');
+      return { ok: false, error: error.code === 'status_move' ? 'movedMeanwhile' : 'started' };
+    }
+    return refused(error, 'reschedule interview failed');
+  }
+  if (!result) forbidden();
+  if (result.value.status === 'clash')
+    return {
+      ok: false,
+      error: 'clash',
+      clashes: result.value.clashes.map(({ interviewerUserId, clashAt }) => ({
+        interviewerUserId,
+        at: clashAt.toISOString(),
+      })),
+    };
+  log.info({ area: 'interviews', interviewId }, 'interview rescheduled');
   revalidatePath('/app', 'layout');
   return { ok: true };
 }

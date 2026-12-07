@@ -26,13 +26,34 @@ export const scheduleSchema = z.strictObject({
 });
 export type ScheduleInput = z.infer<typeof scheduleSchema>;
 
+/** A booked interview's new time (AIV-P1-310); `from` is the time the dialog was opened on. */
+export const rescheduleSchema = z.strictObject({
+  interviewId: z.uuid(),
+  from: z.iso.datetime(),
+  scheduledAt: z.iso.datetime(),
+  keepClash: z.boolean(),
+});
+
 export type ScheduleError =
-  'pastTime' | 'noInterviewer' | 'notOnJob' | 'hasDraft' | 'changed' | 'failed' | 'linkRefused' | 'onPanel';
+  | 'pastTime'
+  | 'noInterviewer'
+  | 'notOnJob'
+  | 'hasDraft'
+  | 'changed'
+  | 'failed'
+  | 'linkRefused'
+  | 'onPanel'
+  /** A move refused (AIV-P1-310): started or ended, moved by someone else meanwhile, or the time it already has. */
+  | 'started'
+  | 'movedMeanwhile'
+  | 'sameTime';
+export type Clash = { interviewerUserId: string; at: string };
 export type ScheduleResult =
   | { ok: true }
-  | { ok: false; error: ScheduleError }
-  /** The interviewer already has an interview within the hour of `clashAt` (ISO); nothing was written. */
-  | { ok: false; error: 'clash'; clashAt: string };
+  /** `interviewerUserId`: on a move, which of the round's interviewers is not on the job. */
+  | { ok: false; error: ScheduleError; interviewerUserId?: string }
+  /** Each interviewer who already has an interview within the hour, at `at` (ISO); nothing was written. */
+  | { ok: false; error: 'clash'; clashes: Clash[] };
 
 /**
  * The UTC instant of a wall-clock `date` (YYYY-MM-DD) and `time` (HH:MM) in `timeZone`, or null when either is
@@ -83,7 +104,7 @@ export function scheduleProblem(at: Date | null, interviewerUserId: string, now:
 
 export type ScheduleView = {
   interviewers: InterviewerOption[];
-  /** The interview the dialog is open for; null while closed. */
+  /** The interview the dialog is open for; null while closed. One with a time is being moved (AIV-P1-310). */
   row: InterviewRow | null;
   onOpen: (row: InterviewRow) => void;
   onClose: () => void;
@@ -101,13 +122,17 @@ export type ScheduleView = {
   meetingUrl: string;
   onMeetingUrlChange: (url: string) => void;
   error: ScheduleError | null;
-  /** ISO time of the interviewer's other interview, while the clash warning shows. */
-  clashAt: string | null;
+  /** On a move refused with `notOnJob`: which of the round's interviewers. */
+  notOnJob: string | null;
+  /** Each clashing interviewer and the time of their other interview (ISO), while the clash warning shows. */
+  clashes: Clash[];
   pending: boolean;
   /** Posts the dialog; `keepClash` after the person chose "Keep this time". */
   onSave: (keepClash?: boolean) => Promise<void>;
-  /** A schedule saved since the page loaded, with its invitation `sent` or not (`scheduled`): the success line shows. */
-  done: 'scheduled' | 'sent' | null;
+  /** A schedule or a move saved since the page loaded, or its invitation `sent`: the success line shows. */
+  done: 'scheduled' | 'moved' | 'sent' | null;
+  /** How many interviewers the open dialog books or moves, or the last one did: each is emailed. */
+  interviewerCount: number;
   /** Whether email can be sent here (OUTBOUND): the dialog then offers the candidate's invitation after saving. */
   canInvite: boolean;
   /** The candidate's invitation preview, once the time is saved where email can be sent (AIV-P2-090). */

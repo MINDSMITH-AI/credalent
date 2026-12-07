@@ -17,11 +17,19 @@ export function interviewScheduled(data: InterviewScheduledData, { t, layout, se
   const rowKey = 'emails.interviewInvitation';
   const copy: LayoutCopy = {
     ...layout,
-    title: t(`${k}.subject`, { round: data.round, jobTitle: data.jobTitle, at: data.scheduledAt }),
+    title: t(data.sequence > 0 ? `${k}.subjectMoved` : `${k}.subject`, {
+      round: data.round,
+      jobTitle: data.jobTitle,
+      at: data.scheduledAt,
+    }),
     preheader: t(`${k}.preheader`),
   };
   const heading = t(`${k}.heading`, { jobTitle: data.jobTitle });
-  const intro = t(`${k}.intro`, { sender: sender.name, workspace: sender.workspace });
+  // A moved interview (AIV-P1-310): the attached file has the same event id, so it moves the event.
+  const intro = t(data.sequence > 0 ? `${k}.introMoved` : `${k}.intro`, {
+    sender: sender.name,
+    workspace: sender.workspace,
+  });
   const rows: [string, string][] = [
     [t(`${rowKey}.round`), data.roundName ?? t(`${rowKey}.roundNumber`, { n: data.round })],
     [t(`${rowKey}.when`), t(`${rowKey}.whenValue`, { at: data.scheduledAt })],

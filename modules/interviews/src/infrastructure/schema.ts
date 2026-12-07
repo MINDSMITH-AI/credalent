@@ -50,6 +50,8 @@ export const interview = interviews
       competencyIds: uuid('competency_ids').array().notNull(),
       // The call's meeting link (AIV-P1-197, ADR-019): checked by meetingUrlSchema, never logged.
       meetingUrl: text('meeting_url'),
+      // How many times its booked time was moved (AIV-P1-310); the old times are in the audit log.
+      timesMoved: integer('times_moved').notNull().default(0),
       createdBy: uuid('created_by').notNull(),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

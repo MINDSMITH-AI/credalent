@@ -44,6 +44,16 @@ describe('interview-scheduled template', () => {
     expect(html).not.toContain('Ask us to delete your data');
   });
 
+  it('says a moved interview has a new time, and its file moves the same event (AIV-P1-310)', async () => {
+    const moved = { ...data, sequence: 1, scheduledAt: new Date('2026-12-04T07:00:00Z') };
+    const { subject, text, attachments } = await renderEmail('interview-scheduled', moved, ctx);
+    expect(subject).toBe('New time: round 2 interview: Senior AI Engineer, 4 Dec 2026, 11:00 Gulf time');
+    expect(text).toContain('Ayesha Perera at Meridian Talent moved this interview to a new time.');
+    const ics = attachments?.[0]?.content ?? '';
+    for (const line of [`UID:${ID}@credalent`, 'SEQUENCE:1', 'DTSTART:20261204T070000Z'])
+      expect(ics).toContain(`${line}\r\n`);
+  });
+
   it('attaches interview.ics as text/calendar with the slot, the scorecard link and nothing personal', async () => {
     const { attachments } = await renderEmail('interview-scheduled', data, ctx);
     expect(attachments?.map((a) => [a.name, a.contentType])).toEqual([['interview.ics', 'text/calendar']]);

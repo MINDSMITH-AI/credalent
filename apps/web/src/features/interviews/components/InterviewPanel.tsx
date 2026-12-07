@@ -12,7 +12,7 @@ type PanelProps = { view: Pick<CalendarView, 'selected' | 'onClose' | 'onLeave' 
 export function InterviewPanel({ view: { selected: entry, onClose, onLeave, onCloseFocus } }: PanelProps) {
   const t = useTranslations('interviews');
   const actions = use(RowActions);
-  const { onMeetingLink, onPanel, planNext } = actions;
+  const { onMeetingLink, onPanel, onSchedule, planNext } = actions;
   const first = entry?.rows[0];
   return (
     <Dialog
@@ -39,6 +39,7 @@ export function InterviewPanel({ view: { selected: entry, onClose, onLeave, onCl
             ...actions,
             // An action that opens a dialog closes the panel first, so two dialogs never stack.
             onMeetingLink: onMeetingLink && ((row) => onLeave(() => onMeetingLink(row))),
+            onSchedule: onSchedule && ((row) => onLeave(() => onSchedule(row))),
             onPanel: onPanel && ((row, mode) => onLeave(() => onPanel(row, mode))),
           }}
         >

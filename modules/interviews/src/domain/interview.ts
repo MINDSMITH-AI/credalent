@@ -51,6 +51,8 @@ export type Interview = {
   competencyIds: string[];
   /** The call's Teams, Google Meet or Zoom link (AIV-P1-197); null with none. Never logged. */
   meetingUrl: string | null;
+  /** How many times its booked time was moved (AIV-P1-310): the calendar file's SEQUENCE, and part of the slot's email id. */
+  timesMoved: number;
   createdBy: string;
   createdAt: Date;
 };
@@ -110,6 +112,7 @@ const MESSAGES = {
   status_move: 'This interview cannot move to that status.',
   // Scheduling (AIV-P2-007).
   time_in_past: 'Choose a future time',
+  same_time: 'This is the time it already has. Choose another.',
   not_schedulable: 'This interview already has a time, or has started or ended.',
   interviewer_has_draft:
     'The current interviewer has a scorecard draft. Keep them as interviewer, or ask them to clear it.',
@@ -149,9 +152,12 @@ export type InterviewErrorCode = keyof typeof MESSAGES;
 /** A refused interview operation. The message never repeats the refused value (AGENTS.md 1.2). */
 export class InterviewError extends Error {
   readonly code: InterviewErrorCode;
-  constructor(code: InterviewErrorCode) {
+  /** Who it is about, when a round of several is refused for one of them (`interviewer_not_on_job` on a move). */
+  readonly interviewerUserId: string | undefined;
+  constructor(code: InterviewErrorCode, interviewerUserId?: string) {
     super(MESSAGES[code]);
     this.name = 'InterviewError';
     this.code = code;
+    this.interviewerUserId = interviewerUserId;
   }
 }

@@ -7,15 +7,17 @@ import {
   scheduleProblem,
   zonedParts,
   zonedToUtc,
+  type Clash,
   type InterviewerOption,
   type ScheduleError,
   type ScheduleView,
 } from '../domain/schedule.ts';
 import { sendInterviewInvitation } from '../services/interviewInvitation.ts';
-import { scheduleInterview } from '../services/scheduleInterview.ts';
+import { rescheduleInterview, scheduleInterview } from '../services/scheduleInterview.ts';
 
 type Services = {
   scheduleInterview: typeof scheduleInterview;
+  rescheduleInterview?: typeof rescheduleInterview;
   sendInterviewInvitation?: typeof sendInterviewInvitation;
 };
 
@@ -23,7 +25,8 @@ type Services = {
  * The Schedule dialog on the Interviews page (AIV-P2-007): date and time in the viewer's time zone, the interviewer,
  * and Save, the only thing that writes. A refusal or clash keeps the dialog open with what was entered. Where email can
  * be sent (`canInvite`), a saved time turns the dialog into the candidate's invitation preview (AIV-P2-090): "Send
- * invitation" sends it, "Not now" closes with nothing sent.
+ * invitation" sends it, "Not now" closes with nothing sent. Opened on an interview that has a time, it moves that time
+ * (AIV-P1-310): the interviewers and the link stay, and have their own actions.
  */
 export function useScheduleController(
   interviewers: InterviewerOption[],
@@ -38,22 +41,29 @@ export function useScheduleController(
   const [panel, setPanel] = useState<string[]>([]);
   const [meetingUrl, setMeetingUrl] = useState('');
   const [error, setError] = useState<ScheduleError | null>(null);
-  const [clashAt, setClashAt] = useState<string | null>(null);
+  const [notOnJob, setNotOnJob] = useState<string | null>(null);
+  const [clashes, setClashes] = useState<Clash[]>([]);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<ScheduleView['done']>(null);
   const [invitation, setInvitation] = useState<InvitationDraft | null>(null);
   const [invitationError, setInvitationError] = useState<InvitationError | null>(null);
+  const [savedFor, setSavedFor] = useState(1);
+  // The first interviewer is never also on the panel.
+  const others = panel.filter((id) => id !== interviewerUserId);
+  const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
   const close = (outcome: ScheduleView['done']) => {
+    setSavedFor(interviewerCount);
     setRow(null);
     setInvitation(null);
     setDone(outcome);
   };
+  const saved = row?.scheduledAt ? 'moved' : 'scheduled';
   const edited =
     <T>(set: (value: T) => void) =>
     (value: T) => {
       set(value);
       setError(null);
-      setClashAt(null);
+      setClashes([]);
     };
 
   return {
@@ -64,20 +74,21 @@ export function useScheduleController(
       // The hiring owner who said they will join (AIV-P1-282): on the panel, at the first time that suits them; the
       // recruiter confirms by scheduling.
       const join = opened.ownerJoin;
-      const first = join?.times[0] ? zonedParts(join.times[0].start, timeZone) : null;
+      const start = opened.scheduledAt ?? join?.times[0]?.start;
+      const first = start ? zonedParts(start, timeZone) : null;
       setDate(first?.date ?? '');
       setTime(first?.time ?? '');
       setInterviewer(opened.interviewerUserId);
       setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
       setMeetingUrl('');
       setError(null);
-      setClashAt(null);
+      setClashes([]);
       setDone(null);
       setInvitation(null);
       setInvitationError(null);
     },
     // Closing the preview is "Not now": the interview stays scheduled and nothing is sent.
-    onClose: () => (invitation ? close('scheduled') : setRow(null)),
+    onClose: () => (invitation ? close(saved) : setRow(null)),
     date,
     onDateChange: edited(setDate),
     time,
@@ -92,7 +103,9 @@ export function useScheduleController(
     meetingUrl,
     onMeetingUrlChange: edited(setMeetingUrl),
     error,
-    clashAt,
+    notOnJob,
+    clashes,
+    interviewerCount,
     pending,
     async onSave(keepClash = false) {
       if (!row) return;
@@ -110,18 +123,18 @@ export function useScheduleController(
       }
       setPending(true);
       try {
-        const result = await services.scheduleInterview({
-          interviewId: row.id,
-          scheduledAt: at.toISOString(),
-          interviewerUserId,
-          // The first interviewer is never also on the panel.
-          panel: panel.filter((id) => id !== interviewerUserId),
-          keepClash,
-          ...(link && { meetingUrl: link }),
-        });
+        const slot = { interviewId: row.id, scheduledAt: at.toISOString(), keepClash };
+        const result = row.scheduledAt
+          ? await (services.rescheduleInterview ?? rescheduleInterview)({ ...slot, from: row.scheduledAt })
+          : await services.scheduleInterview({
+              ...slot,
+              interviewerUserId,
+              panel: others,
+              ...(link && { meetingUrl: link }),
+            });
         if (result.ok) {
           // The action's revalidatePath brings the new time; no second refresh here.
-          if (!canInvite) close('scheduled');
+          if (!canInvite) close(saved);
           else
             setInvitation({
               interviewId: row.id,
@@ -132,9 +145,13 @@ export function useScheduleController(
               interviewer: interviewers.find((option) => option.value === interviewerUserId)?.label ?? '',
               scheduledAt: at.toISOString(),
               competencies: row.competencies,
+              moved: row.scheduledAt !== null,
             });
-        } else if (result.error === 'clash') setClashAt(result.clashAt);
-        else setError(result.error);
+        } else if (result.error === 'clash') setClashes(result.clashes);
+        else {
+          setError(result.error);
+          setNotOnJob(result.interviewerUserId ?? null);
+        }
       } catch {
         setError('failed');
       } finally {
@@ -158,6 +175,6 @@ export function useScheduleController(
       setInvitationError(result.error);
       return false;
     },
-    onNotNow: () => close('scheduled'),
+    onNotNow: () => close(saved),
   };
 }

@@ -35,6 +35,21 @@ export function interviewStore(tx: Tx): InterviewStore {
         .returning({ id: interview.id });
       return moved.length === 1;
     },
+    async move(workspaceId, interviewId, from, to) {
+      const moved = await tx
+        .update(interview)
+        .set({ scheduledAt: to, timesMoved: sql`${interview.timesMoved} + 1` })
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            eq(interview.id, interviewId),
+            eq(interview.status, 'scheduled'),
+            eq(interview.scheduledAt, from),
+          ),
+        )
+        .returning({ id: interview.id });
+      return moved.length === 1;
+    },
     async setMeetingUrl(workspaceId, interviewId, from, url) {
       const set = await tx
         .update(interview)
@@ -91,6 +106,21 @@ export function interviewStore(tx: Tx): InterviewStore {
           target: [roundPlans.workspaceId, roundPlans.jobId],
           set: { rounds: row.rounds, updatedBy: row.updatedBy, updatedAt: row.updatedAt },
         });
+    },
+    async lockRound(workspaceId, applicationId, round) {
+      // In id order, so two changes to one round never deadlock.
+      await tx
+        .select({ id: interview.id })
+        .from(interview)
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            eq(interview.applicationId, applicationId),
+            eq(interview.round, round),
+          ),
+        )
+        .orderBy(asc(interview.id))
+        .for('update');
     },
     forApplication(workspaceId, applicationId) {
       return tx

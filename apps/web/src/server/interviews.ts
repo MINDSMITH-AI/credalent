@@ -47,6 +47,17 @@ export const getInterviews = (): InterviewsContract =>
             after: { interviewerUserId },
           },
         ),
+      // A booked interview's new time (AIV-P1-310): both times in UTC, so the old one is never lost.
+      auditRescheduled: (ctx, { interviewId, from, to }) =>
+        getAudit().record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'interview.rescheduled',
+            subject: { type: 'interview', id: interviewId },
+            before: { scheduledAt: from.toISOString() },
+            after: { scheduledAt: to.toISOString() },
+          },
+        ),
       // A submitted scorecard (AIV-P2-006) is judged on the questions its page shows, read as the page reads them.
       suggestedQuestions: async (ctx, candidateId, jobId, rubricVersionId, interviewId) => {
         const latest = await getAssessment().getLatestAssessment(ctx, candidateId, jobId);

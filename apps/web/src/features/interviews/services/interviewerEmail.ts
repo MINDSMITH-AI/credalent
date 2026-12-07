@@ -25,7 +25,7 @@ export async function queueInterviewerEmail(ctx: WorkspaceContext, interviewId: 
     {
       template: 'interview-scheduled',
       to: interviewer.email,
-      causedBy: slotId(interview.id, at),
+      causedBy: slotId(interview, at),
       sender: await senderFor(ctx),
       data: {
         interviewId: interview.id,
@@ -35,9 +35,8 @@ export async function queueInterviewerEmail(ctx: WorkspaceContext, interviewId: 
         scheduledAt: at,
         bookedAt: new Date(),
         link: `${email.origin}/app/interviews/${interview.id}`,
-        // shortcut: always 0, as only an interview with no time is scheduled (`not_schedulable`); the ticket that moves
-        // a scheduled interview passes how many times it was scheduled before, so calendars update the same event.
-        sequence: 0,
+        // One more on each move (AIV-P1-310), so the interviewer's calendar moves the event it has.
+        sequence: interview.timesMoved,
       },
     },
   );

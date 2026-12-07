@@ -5,6 +5,8 @@ import { z } from 'zod';
 import type {
   CreateInterviewInput,
   InterviewFilter,
+  RescheduleInterviewInput,
+  RescheduleResult,
   RoundPlanView,
   ScheduleInterviewInput,
   ScheduleResult,
@@ -59,6 +61,8 @@ export type { Finding, Proposal, ProposalStatus, ProposedStrength, SummaryStatus
 export type {
   CreateInterviewInput,
   InterviewFilter,
+  RescheduleInterviewInput,
+  RescheduleResult,
   RoundPlanView,
   ScheduleInterviewInput,
   ScheduleResult,
@@ -172,6 +176,20 @@ export interface InterviewsContract {
     input: ScheduleInterviewInput,
     alongside?: (interviewIds: string[]) => Promise<void>,
   ): Promise<ScheduleResult>;
+  /**
+   * Moves a booked interview that has not started to a new time (AIV-P1-310), with every interviewer of its round at that
+   * time, or none. Contacts nobody; `alongside` runs in the transaction with the moved interviews' ids (each interviewer's
+   * updated calendar file), before one `interview.rescheduled` audit entry per interview with its old and new time. A
+   * clash is answered as in `scheduleInterview`, with every interviewer who has one (`clashes`). Admins and recruiters on the job (`ForbiddenError` otherwise). Throws
+   * `interview_not_found`, `not_schedulable` (no time yet, started, due, completed or cancelled, or one of the round's
+   * is), `status_move` (its time is no longer `from`, or one of the round's started meanwhile), `time_in_past`,
+   * `same_time`, `interviewer_not_on_job` (the error's `interviewerUserId` says who).
+   */
+  rescheduleInterview(
+    ctx: WorkspaceContext,
+    input: RescheduleInterviewInput,
+    alongside?: (interviewIds: string[]) => Promise<void>,
+  ): Promise<RescheduleResult>;
   /**
    * Admins and recruiters on the job (AIV-P1-281): adds an interviewer who may interview on the job to a scheduled
    * round, as an interview of their own at its time; `alongside` queues their email. Throws `already_on_panel`,

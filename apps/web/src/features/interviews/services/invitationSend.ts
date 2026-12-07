@@ -74,7 +74,7 @@ export async function sendInvitation(
     {
       template: 'interview-invitation',
       to,
-      causedBy: slotId(interview.id, at),
+      causedBy: slotId(interview, at),
       sender: await senderFor(ctx),
       data: {
         jobTitle: job.title,

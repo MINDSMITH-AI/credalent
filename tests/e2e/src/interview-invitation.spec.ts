@@ -13,7 +13,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-090, a step of J3: schedule, preview the candidate's invitation, "Send invitation", "Sent"; then her signed
@@ -211,3 +211,46 @@ test('Scenario: A changed link is refused', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Ask us to delete my data' })).toHaveCount(0);
   await expectAccessible(page);
 });
+
+// AIV-P1-310, after "Not now contacts nobody" booked Arjun at 09:00.
+for (const theme of themes)
+  test(`Scenario: Reschedule: the new time, audited with the old one, and no email to the candidate (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await signIn(page, { email: creator });
+    await page.goto('/app/interviews');
+    const [from, to] = theme === 'light' ? ['09:00', '15:00'] : ['15:00', '09:00'];
+    const invitations = await queued();
+    const calendarFiles = await queued('interview-scheduled');
+    const row = page.getByRole('row', { name: /Arjun Menon/ });
+    await expect(row).toContainText(from);
+    const open = page.getByRole('button', { name: 'Reschedule Arjun Menon' });
+    await hydrated(open);
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Reschedule Round 1' });
+    await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue(from);
+    await expectAccessible(page);
+    await dialog.getByLabel('Time (Asia/Dubai)').fill(to);
+    await page.keyboard.press('Enter');
+    const card = dialog.getByRole('region', { name: 'Preview: invitation to Arjun Menon' });
+    await expect(card).toContainText('An invitation you already sent shows the old time.');
+    await card.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByText(/^Rescheduled\. The interviewer has an updated calendar file\./)).toBeVisible();
+    await expect(row).toContainText(to);
+    await expect(row).not.toContainText(from);
+    expect(await queued()).toBe(invitations);
+    expect(await queued('interview-scheduled')).toBe(calendarFiles + 1);
+    const [entry] = await inWorkspace((tx) =>
+      tx.execute<{ action: string; before: { scheduledAt: string }; after: { scheduledAt: string } }>(
+        sql`select action, before, after from audit.entry order by seq desc limit 1`,
+      ),
+    );
+    expect(entry?.action).toBe('interview.rescheduled');
+    const utc = { '09:00': 'T05:00:00.000Z', '15:00': 'T11:00:00.000Z' } as Record<string, string>;
+    expect(entry?.before.scheduledAt).toContain(utc[from ?? '']);
+    expect(entry?.after.scheduledAt).toContain(utc[to ?? '']);
+  });
