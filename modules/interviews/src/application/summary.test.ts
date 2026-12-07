@@ -47,6 +47,7 @@ const INTERVIEW: Interview = {
   rubricVersionId: RUBRIC.id,
   competencyIds: [RETRIEVAL, COST],
   meetingUrl: null,
+  timesMoved: 0,
   createdBy: AYESHA,
   createdAt: new Date('2026-11-20T08:00:00.000Z'),
 };

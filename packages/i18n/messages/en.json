@@ -2306,7 +2306,9 @@
       "callout": "The candidate's details are on the scorecard page, after you sign in.",
       "button": "Open the scorecard",
       "calendarSummary": "Round {round} interview · {jobTitle}",
-      "calendarDescription": "Open the scorecard: {link}"
+      "calendarDescription": "Open the scorecard: {link}",
+      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, ::dMMMyyyy}, {at, time, ::HHmm} Gulf time",
+      "introMoved": "{sender} at {workspace} moved this interview to a new time. The calendar file is attached: open it to move the interview in your calendar."
     },
     "memberInvitation": {
       "subject": "You are invited to {workspace} on Credalent",
@@ -3899,17 +3901,29 @@
         "hasDraft": "The current interviewer has a scorecard draft. Keep them as interviewer, or ask them to clear it.",
         "onPanel": "Someone you chose is already an interviewer in this round.",
         "changed": "This interview already has a time, or has started. Reload the page to see it.",
-        "failed": "The interview was not scheduled. Try again.",
-        "linkRefused": "This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://"
+        "failed": "The time was not saved. Try again.",
+        "linkRefused": "This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://",
+        "started": "This interview has started or ended, so its time stays as it was.",
+        "movedMeanwhile": "Someone changed this interview after you opened it. Nothing was changed. Reload the page to see it.",
+        "sameTime": "This is the time it already has. Choose another."
       },
       "clash": "The interviewer already has an interview at this time ({at, date, ::dMMM}, {at, time, ::HHmm}).",
       "keep": "Keep this time",
       "done": {
         "scheduled": "Scheduled. Nobody has been contacted.",
         "sent": "Sent. The candidate has the invitation, and replies come to you.",
-        "interviewerEmailed": "Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted."
+        "scheduledEmailed": "Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.",
+        "moved": "Rescheduled. Nobody has been contacted.",
+        "movedEmailed": "Rescheduled. The interviewer has an updated calendar file. The candidate has not been contacted."
       },
-      "meetingLink": "Meeting link (optional)"
+      "meetingLink": "Meeting link (optional)",
+      "move": "Reschedule",
+      "moveFor": "Reschedule {name}",
+      "moveTitle": "Reschedule {round}",
+      "moveFrom": "Booked for {at, date, ::EEEdMMM}, {at, time, ::HHmm} with {interviewer}.",
+      "moveTogether": "All {count} interviewers in this round move together.",
+      "moving": "Saving…",
+      "moveNoContactYet": "The interviewer gets an updated calendar file. The candidate is not told: you can send an invitation with the new time next."
     },
     "meetingLink": {
       "add": "Add meeting link",
@@ -3955,7 +3969,8 @@
         "noEmail": "There is no email address for this candidate.",
         "changed": "This interview has changed. Reload the page to see it.",
         "failed": "The invitation was not sent. Try again."
-      }
+      },
+      "moved": "An invitation you already sent shows the old time."
     },
     "calendar": {
       "switchLabel": "Show interviews as",

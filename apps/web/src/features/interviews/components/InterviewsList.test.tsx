@@ -211,7 +211,7 @@ describe('Row action by status', () => {
     });
     show(ready({ rows: [unscheduled, karim], schedule }));
     expect(cellsOf('Omar Al Suwaidi').at(-1)).toBe('ScheduleStart interview');
-    expect(cellsOf('Karim Nasser').at(-1)).toBe('Start interview');
+    expect(cellsOf('Karim Nasser').at(-1)).toBe('Start interviewReschedule');
   });
 
   // AIV-P1-220, WCAG 2.5.3 Label in Name: voice control reaches a control by the words it shows.

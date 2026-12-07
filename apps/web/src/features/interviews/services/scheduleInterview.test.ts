@@ -1,7 +1,7 @@
 import { InterviewError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { scheduleInterview } from './scheduleInterview.ts';
+import { rescheduleInterview, scheduleInterview } from './scheduleInterview.ts';
 
 // AIV-P2-007: the action the Schedule dialog posts. The interviews module is replaced; its rules and role checks are
 // proven against PostgreSQL in tests/integration/src/interviews.test.ts.
@@ -10,6 +10,7 @@ const LINA = '0190d4a2-0000-7000-8000-0000000011aa';
 // A scheduled result runs the caller's `alongside`, as the module does; a clash or refusal never reaches it.
 const interviews = {
   scheduleInterview: vi.fn(),
+  rescheduleInterview: vi.fn(),
 };
 const scheduled = async (
   _ctx: unknown,
@@ -123,5 +124,55 @@ describe('the schedule action: meeting link (AIV-P1-197)', () => {
       error: 'linkRefused',
     });
     expect(interviews.scheduleInterview).not.toHaveBeenCalled();
+  });
+});
+
+describe('the reschedule action (AIV-P1-310)', () => {
+  const move = {
+    interviewId: INTERVIEW,
+    from: '2026-11-20T10:00:00.000Z',
+    scheduledAt: '2026-11-23T07:00:00.000Z',
+    keepClash: false,
+  };
+
+  it('passes both times, and emails each interviewer of the round their updated calendar file', async () => {
+    interviews.rescheduleInterview.mockImplementationOnce(
+      async (_ctx: unknown, _input: unknown, alongside: (ids: string[]) => Promise<void>) => {
+        await alongside([INTERVIEW, 'i-panel']);
+        return { status: 'scheduled' };
+      },
+    );
+    expect(await rescheduleInterview(move)).toEqual({ ok: true });
+    expect(interviews.rescheduleInterview).toHaveBeenCalledWith(
+      {},
+      { ...move, from: new Date(move.from), scheduledAt: new Date(move.scheduledAt) },
+      expect.any(Function),
+    );
+    expect(interviewerEmail.mock.calls).toEqual([
+      [{}, INTERVIEW],
+      [{}, 'i-panel'],
+    ]);
+  });
+
+  it.each([
+    ['not_schedulable', 'started'],
+    ['status_move', 'movedMeanwhile'],
+    ['time_in_past', 'pastTime'],
+    ['same_time', 'sameTime'],
+    ['interviewer_not_on_job', 'notOnJob'],
+  ] as const)('says why it was refused: %s -> %s, and emails nobody', async (code, error) => {
+    interviews.rescheduleInterview.mockRejectedValueOnce(new InterviewError(code));
+    expect(await rescheduleInterview(move)).toEqual({ ok: false, error });
+    expect(interviewerEmail).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: Only recruiters and admins of the job: anyone else gets the 403 page', async () => {
+    interviews.rescheduleInterview.mockRejectedValueOnce(new ForbiddenError());
+    await expect(rescheduleInterview(move)).rejects.toThrow('403');
+  });
+
+  it('refuses a malformed post without calling the module', async () => {
+    expect(await rescheduleInterview({ ...move, from: 'yesterday' })).toMatchObject({ ok: false });
+    expect(interviews.rescheduleInterview).not.toHaveBeenCalled();
   });
 });

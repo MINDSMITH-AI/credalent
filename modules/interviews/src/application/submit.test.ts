@@ -41,6 +41,7 @@ const interview = (over: Partial<Interview> = {}): Interview => ({
   rubricVersionId: RUBRIC.id,
   competencyIds: [RETRIEVAL, COST],
   meetingUrl: null,
+  timesMoved: 0,
   createdBy: id(1),
   createdAt: NOW,
   ...over,

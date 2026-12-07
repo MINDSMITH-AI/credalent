@@ -58,7 +58,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     'Scheduled',
     'Retrieval and evaluation',
     // A scheduled round takes more interviewers (AIV-P1-281).
-    'Start interviewGuide readyAdd meeting linkAdd interviewer',
+    'Start interviewGuide readyRescheduleAdd meeting linkAdd interviewer',
   ]);
   await expect(
     row(page, 'Arjun Menon').getByRole('button', { name: 'Start interview with Arjun Menon' }),

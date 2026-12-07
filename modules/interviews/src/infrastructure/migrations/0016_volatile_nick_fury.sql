@@ -1,0 +1,1 @@
+ALTER TABLE "interviews"."interview" ADD COLUMN "times_moved" integer DEFAULT 0 NOT NULL;

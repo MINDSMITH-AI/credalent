@@ -8,7 +8,9 @@
 //   scheduled first, then "Send invitation" or "Not now"; where email is off it does not show at all;
 // - interviewers are every active member; the server refuses one the job does not grant, with its reason;
 // - a panel (AIV-P1-281) is ticked under the first interviewer; someone not yet a member is invited as a job-scoped
-//   interviewer (`guest`, the owner's option (b), 6 Dec 2026) and added to the round once they have signed in.
+//   interviewer (`guest`, the owner's option (b), 6 Dec 2026) and added to the round once they have signed in;
+// - on an interview that has a time it is "Reschedule" (AIV-P1-310): the date and time only. Its interviewers and link
+//   stay, and have their own actions.
 import { useTranslations } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select } from '@credalent/ui';
@@ -21,13 +23,20 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
   const id = useId();
   const { row } = view;
   const errorId = `${id}-error`;
+  const moving = row?.scheduledAt ? new Date(row.scheduledAt) : null;
   return (
     <Dialog
       open={row !== null}
       onOpenChange={(open) => {
         if (!open) view.onClose();
       }}
-      title={row ? t('schedule.title', { round: row.roundName ?? t('roundNumber', { n: row.round }) }) : ''}
+      title={
+        row
+          ? t(moving ? 'schedule.moveTitle' : 'schedule.title', {
+              round: row.roundName ?? t('roundNumber', { n: row.round }),
+            })
+          : ''
+      }
       description={row ? t('schedule.description', { name: row.candidate ?? t('unnamed'), job: row.job }) : undefined}
       closeLabel={t('schedule.close')}
       closeDisabled={view.pending}
@@ -45,37 +54,47 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
           {row.competencies.length > 0 && (
             <p className="text-meta text-text-2">{t('schedule.competencies', { list: row.competencies.join(', ') })}</p>
           )}
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-interviewer`}>{t('schedule.interviewer')}</Label>
-            <Select
-              id={`${id}-interviewer`}
-              value={view.interviewerUserId}
-              onChange={(event) => view.onInterviewerChange(event.target.value)}
-            >
-              <option value="">{t('schedule.chooseInterviewer')}</option>
-              {view.interviewers.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {view.interviewers.length > 1 && (
-            <fieldset className="flex flex-col">
-              <legend className="mb-1 text-meta font-semibold text-text">{t('schedule.panel')}</legend>
-              {view.interviewers
-                .filter((option) => option.value !== view.interviewerUserId)
-                .map((option) => (
-                  <Checkbox
-                    key={option.value}
-                    label={option.label}
-                    checked={view.panel.includes(option.value)}
-                    onChange={() => view.onPanelToggle(option.value)}
-                  />
-                ))}
-            </fieldset>
+          {moving && (
+            <p className="text-body">
+              {t('schedule.moveFrom', { at: moving, interviewer: row.interviewer ?? t('you') })}
+              {row.panel && ` ${t('schedule.moveTogether', { count: row.panel.of })}`}
+            </p>
           )}
-          {guest}
+          {!moving && (
+            <>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-interviewer`}>{t('schedule.interviewer')}</Label>
+                <Select
+                  id={`${id}-interviewer`}
+                  value={view.interviewerUserId}
+                  onChange={(event) => view.onInterviewerChange(event.target.value)}
+                >
+                  <option value="">{t('schedule.chooseInterviewer')}</option>
+                  {view.interviewers.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              {view.interviewers.length > 1 && (
+                <fieldset className="flex flex-col">
+                  <legend className="mb-1 text-meta font-semibold text-text">{t('schedule.panel')}</legend>
+                  {view.interviewers
+                    .filter((option) => option.value !== view.interviewerUserId)
+                    .map((option) => (
+                      <Checkbox
+                        key={option.value}
+                        label={option.label}
+                        checked={view.panel.includes(option.value)}
+                        onChange={() => view.onPanelToggle(option.value)}
+                      />
+                    ))}
+                </fieldset>
+              )}
+              {guest}
+            </>
+          )}
           <div className="flex flex-wrap gap-4">
             <div className="flex flex-col gap-1">
               <Label htmlFor={`${id}-date`}>{t('schedule.date')}</Label>
@@ -96,24 +115,28 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
               />
             </div>
           </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-link`}>{t('schedule.meetingLink')}</Label>
-            <Input
-              id={`${id}-link`}
-              maxLength={MEETING_URL_MAX + 1}
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              value={view.meetingUrl}
-              aria-invalid={view.error === 'linkRefused'}
-              aria-describedby={`${id}-link-help`}
-              onChange={(event) => view.onMeetingUrlChange(event.target.value)}
-            />
-            <p id={`${id}-link-help`} className="text-meta text-text-2">
-              {t('meetingLink.help')}
-            </p>
-          </div>
-          <p className="text-meta text-text-2">{t(view.canInvite ? 'schedule.noContactYet' : 'schedule.noContact')}</p>
+          {!moving && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-link`}>{t('schedule.meetingLink')}</Label>
+              <Input
+                id={`${id}-link`}
+                maxLength={MEETING_URL_MAX + 1}
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                value={view.meetingUrl}
+                aria-invalid={view.error === 'linkRefused'}
+                aria-describedby={`${id}-link-help`}
+                onChange={(event) => view.onMeetingUrlChange(event.target.value)}
+              />
+              <p id={`${id}-link-help`} className="text-meta text-text-2">
+                {t('meetingLink.help')}
+              </p>
+            </div>
+          )}
+          <p className="text-meta text-text-2">
+            {t(`schedule.${view.canInvite ? (moving ? 'moveNoContactYet' : 'noContactYet') : 'noContact'}`)}
+          </p>
           <DialogFooter>
             {view.error && (
               <p id={errorId} role="alert" className="w-full text-meta font-semibold text-err-text">
@@ -143,7 +166,7 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
               {t('schedule.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={view.pending}>
-              {view.pending ? t('schedule.saving') : t('schedule.save')}
+              {t(`schedule.${view.pending ? (moving ? 'moving' : 'saving') : moving ? 'move' : 'save'}`)}
             </Button>
           </DialogFooter>
         </form>

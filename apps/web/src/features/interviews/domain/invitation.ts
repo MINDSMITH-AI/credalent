@@ -23,4 +23,6 @@ export type InvitationDraft = {
   /** ISO time of the slot. */
   scheduledAt: string;
   competencies: string[];
+  /** The time was moved (AIV-P1-310): an invitation sent before shows the old one, and the preview says so. */
+  moved: boolean;
 };

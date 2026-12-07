@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type {
   CreateInterviewInput,
   InterviewFilter,
+  RescheduleInterviewInput,
   RoundPlanView,
   ScheduleInterviewInput,
   ScheduleResult,
@@ -59,6 +60,7 @@ export type { Finding, Proposal, ProposalStatus, ProposedStrength, SummaryStatus
 export type {
   CreateInterviewInput,
   InterviewFilter,
+  RescheduleInterviewInput,
   RoundPlanView,
   ScheduleInterviewInput,
   ScheduleResult,
@@ -170,6 +172,19 @@ export interface InterviewsContract {
   scheduleInterview(
     ctx: WorkspaceContext,
     input: ScheduleInterviewInput,
+    alongside?: (interviewIds: string[]) => Promise<void>,
+  ): Promise<ScheduleResult>;
+  /**
+   * Moves a booked interview that has not started to a new time (AIV-P1-310), with every interviewer of its round at that
+   * time, or none. Contacts nobody; `alongside` runs in the transaction with the moved interviews' ids (each interviewer's
+   * updated calendar file), before one `interview.rescheduled` audit entry per interview with its old and new time. A
+   * clash is answered as in `scheduleInterview`. Admins and recruiters on the job (`ForbiddenError` otherwise). Throws
+   * `interview_not_found`, `not_schedulable` (no time yet, started, due, completed or cancelled, or one of the round's
+   * is), `status_move` (its time is no longer `from`), `time_in_past`, `same_time`, `interviewer_not_on_job`.
+   */
+  rescheduleInterview(
+    ctx: WorkspaceContext,
+    input: RescheduleInterviewInput,
     alongside?: (interviewIds: string[]) => Promise<void>,
   ): Promise<ScheduleResult>;
   /**

@@ -4,7 +4,7 @@ import { queueInterviewerEmail } from './interviewerEmail.ts';
 // AIV-P2-091: what the interviewer's email carries. The template, its calendar file and the sealing are proven in
 // modules/notifications; the send through ACS in tests/integration/src/notifications.test.ts. Synthetic cast.
 const INTERVIEW = '0190d4a2-0000-7000-9000-000000000060';
-const fake = vi.hoisted(() => ({ queueEmail: vi.fn(), outbound: true }));
+const fake = vi.hoisted(() => ({ queueEmail: vi.fn(), outbound: true, timesMoved: 0 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     getInterview: async () => ({
@@ -15,6 +15,7 @@ vi.mock('@/server/interviews', () => ({
       roundName: 'Round 2, evidence defence',
       interviewerUserId: 'u-hassan',
       scheduledAt: new Date('2026-12-03T07:00:00Z'),
+      timesMoved: fake.timesMoved,
     }),
   }),
 }));
@@ -41,6 +42,7 @@ const ctx = { tx: {}, workspaceId: 'w1', userId: 'u-ayesha', role: 'recruiter' }
 beforeEach(() => {
   vi.clearAllMocks();
   fake.outbound = true;
+  fake.timesMoved = 0;
 });
 
 describe('queueInterviewerEmail', () => {
@@ -62,6 +64,16 @@ describe('queueInterviewerEmail', () => {
       link: `https://credalent.example/app/interviews/${INTERVIEW}`,
       sequence: 0,
     });
+  });
+
+  it('a moved interview keeps its event id with the next sequence, and has a cause of its own (AIV-P1-310)', async () => {
+    await queueInterviewerEmail(ctx, INTERVIEW);
+    fake.timesMoved = 2;
+    await queueInterviewerEmail(ctx, INTERVIEW);
+    const [first, moved] = fake.queueEmail.mock.calls.map(([, email]) => email);
+    expect(moved.data).toMatchObject({ interviewId: INTERVIEW, sequence: 2 });
+    // Moved away and back to the same time: not the slot already emailed, so the candidate can be invited again.
+    expect(moved.causedBy).not.toBe(first.causedBy);
   });
 
   it('queues nothing where sending is off', async () => {

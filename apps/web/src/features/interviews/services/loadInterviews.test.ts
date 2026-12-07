@@ -55,6 +55,7 @@ const interview = (over: Partial<InterviewView>): InterviewView => ({
   rubricVersionId: 'v2',
   competencyIds: ['c1', 'c2'],
   meetingUrl: null,
+  timesMoved: 0,
   meetingTool: null,
   createdBy: ME,
   createdAt: new Date('2026-11-14T08:00:00Z'),

@@ -21,7 +21,7 @@ import { createApprovedRubricReads, createJobs } from '@credalent/jobs/compositi
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // AIV-P2-001 acceptance scenarios against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005).
 // Synthetic cast only (docs/00-product/personas.md).
@@ -227,7 +227,7 @@ describe('Migrations', () => {
 
   it('applying the migrations again is a no-op', async () => {
     const applied = await count('migrations.interviews');
-    expect(applied).toBe(16);
+    expect(applied).toBe(17);
     execFileSync(process.execPath, [dbCli, 'migrate'], {
       env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
     });
@@ -1189,5 +1189,272 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
       new InterviewError('panel_last'),
     );
     expect((await roundOf()).map((i) => i.interviewerUserId)).toEqual([AYESHA]);
+  });
+});
+
+// AIV-P1-310: each interview's stored time (UTC), how often it moved, and its status.
+const storedRows = (ids: string[]) =>
+  withWorkspace(app, w1, async (tx) => {
+    const rows = [];
+    for (const interviewId of ids)
+      rows.push(
+        ...(await tx.execute<{ at: string; moved: number; status: string }>(
+          sql`select to_char(scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI') as at, times_moved as moved, status
+            from interviews.interview where id = ${interviewId}`,
+        )),
+      );
+    return rows.map((r) => [r.at, r.moved, r.status]);
+  });
+/** W1's newest audit entry. */
+const lastEntry = async () =>
+  (
+    await admin.execute<{ action: string; actor_id: string; subject_id: string; before: unknown; after: unknown }>(
+      sql`select action, actor_id, subject_id, before, after from audit.entry where workspace_id = ${w1} order by seq desc limit 1`,
+    )
+  )[0];
+
+// AIV-P1-310: a booked interview that has not started is moved, with its round, and its old time stays in the audit log.
+describe('AIV-P1-310: move a booked interview', () => {
+  const BOOKED = new Date('2026-12-14T10:00:00.000Z'); // 14:00 in Dubai: no other interview then
+  const NEW_TIME = new Date('2026-12-17T07:00:00.000Z'); // 11:00 in Dubai
+  const HOUR = 3_600_000;
+  let at = NOW;
+  let moves: InterviewsContract;
+  let application: string;
+  const build = (db: Db, on: WorkspacesContract) => {
+    const audit = createAudit(db);
+    return createInterviews(on, jobs, createApprovedRubricReads().approvedRubric, findApplication, () => at, {
+      latestAssessment: unwired,
+      previewScoreChange: unwired,
+      applyScoreChange: unwired,
+      recordSummaryEvidence: unwired,
+      auditPanel: async () => {},
+      auditRescheduled: (ctx, { interviewId, from, to }) =>
+        audit.record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'interview.rescheduled',
+            subject: { type: 'interview', id: interviewId },
+            before: { scheduledAt: from.toISOString() },
+            after: { scheduledAt: to.toISOString() },
+          },
+        ),
+    });
+  };
+  /** Priya's round booked at `when` with Lina, and with `panel` too; returns its interviews' ids, Lina's first. */
+  const book = async (when: Date, panel: string[] = []) => {
+    const ids: string[] = [];
+    await as(AYESHA, w1, async (ctx) => {
+      const { interviewId } = await moves.createInterview(ctx, {
+        applicationId: application,
+        round: ROUND1,
+        interviewerUserId: LINA,
+        competencyIds: [idOf('Retrieval and evaluation')],
+      });
+      await moves.scheduleInterview(
+        ctx,
+        { interviewId, scheduledAt: when, interviewerUserId: LINA, panel, keepClash: true },
+        async (all) => void ids.push(...all),
+      );
+    });
+    return ids;
+  };
+  const move = (
+    userId: string,
+    interviewId: string,
+    over: Partial<Parameters<InterviewsContract['rescheduleInterview']>[1]> = {},
+  ) =>
+    as(userId, w1, (ctx) =>
+      moves.rescheduleInterview(ctx, { interviewId, from: BOOKED, scheduledAt: NEW_TIME, ...over }),
+    );
+  const unmoved = ['2026-12-14T10:00', 0, 'scheduled'];
+  const movedOnce = ['2026-12-17T07:00', 1, 'scheduled'];
+  beforeAll(async () => {
+    moves = build(app, workspaces);
+  });
+  beforeEach(async () => {
+    at = NOW;
+    // A clean slate per test: an application of their own, and nobody's earlier bookings in the way.
+    application = await apply(w1, seniorAi.jobId, `Priya Nair ${crypto.randomUUID().slice(0, 8)}`);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update interviews.interview set status = 'cancelled' where scheduled_at >= '2026-12-01'`),
+    );
+  });
+
+  it('Scenario: Reschedule: the new time, the audit entry last with both times, and nobody emailed', async () => {
+    const [first = ''] = await book(BOOKED);
+    const emails = await count('notifications.message');
+    const events = await count('interviews.outbox');
+    const told: string[][] = [];
+    const auditedBefore = await count('audit.entry');
+    await as(AYESHA, w1, (ctx) =>
+      moves.rescheduleInterview(
+        ctx,
+        { interviewId: first, from: BOOKED, scheduledAt: NEW_TIME },
+        // The caller's writes run before the audit entry, which is the last write (AGENTS.md 3.6).
+        async (ids) => {
+          told.push(ids);
+          const [row] = await ctx.tx.execute<{ n: string }>(
+            sql`select count(*) as n from audit.entry where subject_id = ${first} and action = 'interview.rescheduled'`,
+          );
+          expect(Number(row?.n)).toBe(0);
+        },
+      ),
+    );
+    expect(told).toEqual([[first]]);
+    expect(await storedRows([first])).toEqual([movedOnce]);
+    expect(await count('audit.entry')).toBe(auditedBefore + 1);
+    expect(await lastEntry()).toEqual({
+      action: 'interview.rescheduled',
+      actor_id: AYESHA,
+      subject_id: first,
+      before: { scheduledAt: BOOKED.toISOString() },
+      after: { scheduledAt: NEW_TIME.toISOString() },
+    });
+    expect(await count('notifications.message')).toBe(emails);
+    expect(await count('interviews.outbox')).toBe(events);
+  });
+
+  // SAFETY: mutation check: moved only the chosen interview, not its round -> this test failed (Ayesha kept the old time)
+  it('Scenario: Several interviewers move together, or on a refusal neither does', async () => {
+    const round = await book(BOOKED, [AYESHA]);
+    expect(round).toHaveLength(2);
+    // Ayesha, the second interviewer, has another interview half an hour from the new time.
+    const [other = ''] = await as(AYESHA, w1, async (ctx) => {
+      const { interviewId } = await moves.createInterview(ctx, {
+        applicationId: application,
+        round: 2,
+        interviewerUserId: AYESHA,
+        scheduledAt: new Date(NEW_TIME.getTime() + HOUR / 2),
+        competencyIds: [idOf('Retrieval and evaluation')],
+      });
+      return [interviewId];
+    });
+    expect(await move(AYESHA, round[0] ?? '')).toEqual({
+      status: 'clash',
+      clashAt: new Date(NEW_TIME.getTime() + HOUR / 2),
+    });
+    expect(await storedRows(round)).toEqual([unmoved, unmoved]);
+    await move(AYESHA, other, {
+      from: new Date(NEW_TIME.getTime() + HOUR / 2),
+      scheduledAt: new Date(NEW_TIME.getTime() + 5 * HOUR),
+    });
+    expect(await move(AYESHA, round[0] ?? '')).toEqual({ status: 'scheduled' });
+    expect(await storedRows(round)).toEqual([movedOnce, movedOnce]);
+    for (const interviewId of round)
+      expect((await entries(interviewId)).filter((e) => e.action === 'interview.rescheduled')).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: allowed a completed interview to be moved (dropped the effectiveStatus check and the store's
+  // status condition) -> "completed" failed (its time changed)
+  it.each([
+    ['the interview has started', 'in_progress'],
+    ['the interview is completed', 'completed'],
+    ['the interview is cancelled', 'cancelled'],
+  ])('Scenario Outline: Refused: %s', async (_situation, status) => {
+    const [first = ''] = await book(BOOKED);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update interviews.interview set status = ${status} where id = ${first}`),
+    );
+    await expect(move(AYESHA, first)).rejects.toEqual(new InterviewError('not_schedulable'));
+    expect(await storedRows([first])).toEqual([['2026-12-14T10:00', 0, status]]);
+  });
+
+  it('Scenario Outline: Refused: its time has passed, so its scorecard is due', async () => {
+    const [first = ''] = await book(BOOKED);
+    at = new Date(BOOKED.getTime() + 60_000);
+    await expect(move(AYESHA, first)).rejects.toEqual(new InterviewError('not_schedulable'));
+    expect(await storedRows([first])).toEqual([unmoved]);
+  });
+
+  it('Scenario Outline: Refused: a past time, the same time, and a clash within the hour until it is kept', async () => {
+    const [first = ''] = await book(BOOKED);
+    await expect(move(AYESHA, first, { scheduledAt: NOW })).rejects.toEqual(new InterviewError('time_in_past'));
+    await expect(move(AYESHA, first, { scheduledAt: BOOKED })).rejects.toEqual(new InterviewError('same_time'));
+    const clashAt = new Date(NEW_TIME.getTime() + HOUR / 2);
+    await as(AYESHA, w1, (ctx) =>
+      moves.createInterview(ctx, {
+        applicationId: danielApplication,
+        round: 3,
+        interviewerUserId: LINA,
+        scheduledAt: clashAt,
+        competencyIds: [idOf('Retrieval and evaluation')],
+      }),
+    );
+    expect(await move(AYESHA, first)).toEqual({ status: 'clash', clashAt });
+    expect(await storedRows([first])).toEqual([unmoved]);
+    expect(await move(AYESHA, first, { keepClash: true })).toEqual({ status: 'scheduled' });
+  });
+
+  it('Scenario Outline: Refused: someone else moved it after I opened the dialog; moving it half an hour is no clash with itself', async () => {
+    const [first = ''] = await book(BOOKED);
+    expect(await move(AYESHA, first, { scheduledAt: new Date(BOOKED.getTime() + HOUR / 2) })).toEqual({
+      status: 'scheduled',
+    });
+    await expect(move(AYESHA, first)).rejects.toEqual(new InterviewError('status_move'));
+    expect(await storedRows([first])).toEqual([['2026-12-14T10:30', 1, 'scheduled']]);
+  });
+
+  // SAFETY: mutation check: dropped `scheduled_at = from` from the store's move -> this test failed (the second overwrote)
+  it('two concurrent moves: the first wins, the second writes nothing', async () => {
+    const round = await book(BOOKED, [AYESHA]);
+    const second = createDb(urlFor('aivera_app'), { max: 1 });
+    try {
+      const secondWorkspaces = createWorkspaces(second, createAudit(second));
+      let late: Promise<unknown> = Promise.resolve();
+      await as(AYESHA, w1, (ctx) =>
+        moves.rescheduleInterview(
+          ctx,
+          { interviewId: round[0] ?? '', from: BOOKED, scheduledAt: NEW_TIME },
+          async () => {
+            // Both rows are written and not committed: the second reads the old time, then waits for the rows.
+            late = secondWorkspaces
+              .withWorkspace({ userId: AYESHA }, w1, (other) =>
+                build(second, secondWorkspaces).rescheduleInterview(other, {
+                  interviewId: round[1] ?? '',
+                  from: BOOKED,
+                  scheduledAt: new Date(NEW_TIME.getTime() + 24 * HOUR),
+                }),
+              )
+              .catch((error: unknown) => error);
+            await expect
+              .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
+              .toBeGreaterThan(0);
+          },
+        ),
+      );
+      expect(await late).toEqual(new InterviewError('status_move'));
+      expect(await storedRows(round)).toEqual([movedOnce, movedOnce]);
+      for (const interviewId of round)
+        expect((await entries(interviewId)).filter((e) => e.action === 'interview.rescheduled')).toHaveLength(1);
+    } finally {
+      await second.$client.end();
+    }
+  });
+
+  it.each([
+    ['Lina, the interviewer', LINA],
+    ['Faisal, the hiring owner', FAISAL],
+  ])('Scenario Outline: Only recruiters and admins of the job: %s is refused (403)', async (_who, userId) => {
+    const [first = ''] = await book(BOOKED);
+    await expect(move(userId, first)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await storedRows([first])).toEqual([unmoved]);
+  });
+
+  it("another workspace's interview is not found, and row-level security alone blocks the write", async () => {
+    const [first = ''] = await book(BOOKED);
+    await expect(
+      as(AYESHA, w2, (ctx) =>
+        moves.rescheduleInterview(ctx, { interviewId: first, from: BOOKED, scheduledAt: NEW_TIME }),
+      ),
+    ).rejects.toEqual(new InterviewError('interview_not_found'));
+    // The repository's workspace filter left out: only the policy on app.workspace_id stands.
+    const written = await withWorkspace(app, w2, (tx) =>
+      tx.execute(
+        sql`update interviews.interview set scheduled_at = ${NEW_TIME.toISOString()} where id = ${first} returning id`,
+      ),
+    );
+    expect(written).toHaveLength(0);
+    expect(await storedRows([first])).toEqual([unmoved]);
   });
 });

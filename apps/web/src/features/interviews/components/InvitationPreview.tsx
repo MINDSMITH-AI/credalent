@@ -34,6 +34,7 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       onCancel={view.onNotNow}
     >
       <p className="text-meta font-semibold text-text-2">{t('notSent')}</p>
+      {draft.moved && <p className="mt-2 text-meta">{t('moved')}</p>}
       <p className="mt-2">
         <span className="text-text-2">{t('subject')} </span>
         {email('subject', { jobTitle: draft.job })}
