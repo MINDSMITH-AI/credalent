@@ -86,7 +86,7 @@ Text selection uses the highlighter. The marketing site's, the candidate home's 
 
 - Recruiter app: left sidebar (My desk, Inbox, Jobs, Candidates, Talent pool, Interviews, Decision packs, Value dashboard; counts as badges), top bar with search, "Synthetic demo data" label, "Ask Credalent" and the account menu; the assistant opens as a side drawer.
 - Job pages share a stage strip of seven: Job and scoring guide → Bring in candidates → Evidence → Ranking → Calibrate → Interviews → Decision. The current stage carries its number, a done one its tick. Each is drawn as one line, a short label with its count ("Scoring guide", "Candidates · 11", "Evidence · 10 assessed"), and its state is in its accessible name (AIV-P1-255).
-- Pages are fluid: no max-width container, one equal gutter of `clamp(16px, 3vw, 32px)` on both sides of the page and the top bar in the recruiter app and the operator console (AIV-P1-309); reading text and forms keep their own width limits, start-aligned. Menus stack and wide tables scroll inside their box at phone width.
+- Pages are fluid: no max-width container, one equal gutter of `clamp(16px, 3vw, 32px)` on both sides of the page and the top bar in the recruiter app and the operator console (AIV-P1-309); every paragraph in the page is capped at 72ch by one base-layer rule in `globals.css` (a `max-w` class on it still wins), and forms and the ranking chart keep their own width limits, start-aligned. Menus stack and wide tables scroll inside their box at phone width.
 
 ## Voice
 
