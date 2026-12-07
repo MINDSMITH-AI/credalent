@@ -27,14 +27,35 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
       open={view.open}
       onOpenChange={view.onOpenChange}
       closeLabel={tShare('close')}
+      // Each outcome is beside the buttons, not in the report: it is seen wherever a long report is scrolled to.
       consequence={
-        outbound ? (
-          <>
-            {t('consequence', { count: view.recipients.length })} <strong className="text-text">{t('unsend')}</strong>
-          </>
-        ) : (
-          t('consequenceOff')
-        )
+        <>
+          {outbound ? (
+            <>
+              {t('consequence', { count: view.recipients.length })} <strong className="text-text">{t('unsend')}</strong>
+            </>
+          ) : (
+            t('consequenceOff')
+          )}
+          {view.error === 'changed' && (
+            <span role="alert" className="mt-2 block text-err-text">
+              {t('changed')}
+            </span>
+          )}
+          {/* Beside any later preview too; the card's own message says it right after the send. */}
+          {view.unconfirmed && view.error !== 'unconfirmed' && (
+            <span role="alert" className="mt-2 block text-err-text">
+              {t('unconfirmedEarlier')}
+            </span>
+          )}
+          {/* Always there, so a screen reader hears the copy's outcome. */}
+          {!outbound && <output className="block text-text">{view.copied === 'copied' && t('copied')}</output>}
+          {view.copied === 'failed' && (
+            <span role="alert" className="mt-2 block text-err-text">
+              {t('copyFailed')}
+            </span>
+          )}
+        </>
       }
       confirmLabel={outbound ? t('send') : t('copy')}
       pendingLabel={outbound ? tShare('sending') : t('copying')}
@@ -47,17 +68,6 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
     >
       <div className="flex flex-col gap-4">
         {outbound && <RecipientFields view={view} nameHint={t('nameHint')} />}
-        {view.error === 'changed' && (
-          <p role="alert" className="text-body text-err-text">
-            {t('changed')}
-          </p>
-        )}
-        {/* Beside any later preview too; the card's own message says it right after the send. */}
-        {view.unconfirmed && view.error !== 'unconfirmed' && (
-          <p role="alert" className="text-body text-err-text">
-            {t('unconfirmedEarlier')}
-          </p>
-        )}
         {preview.status === 'loading' ? (
           <output className="block text-body text-text-2">{t('loading')}</output>
         ) : preview.status === 'error' ? (
@@ -86,13 +96,6 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
             <Report report={preview.report} />
             {outbound && <p className="text-meta text-text-2">{tLayout('repliesGoTo', { name: links.sender })}</p>}
           </section>
-        )}
-        {/* Always there, so a screen reader hears the copy's outcome. */}
-        {!outbound && <output className="block text-body text-text">{view.copied === 'copied' && t('copied')}</output>}
-        {view.copied === 'failed' && (
-          <p role="alert" className="text-body text-err-text">
-            {t('copyFailed')}
-          </p>
         )}
       </div>
     </PreviewConfirmCard>

@@ -292,7 +292,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           )}
         </div>
         <DialogFooter>
-          <div className="flex w-full flex-col gap-2">
+          <div className={`flex w-full flex-col gap-2 ${error || result?.ok ? '' : '-mb-2'}`}>
             {error && (
               <p role="alert" className="flex items-center gap-1.5 text-meta font-semibold text-err-text">
                 {errorIcon}

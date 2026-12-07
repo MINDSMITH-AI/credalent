@@ -1,5 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { css, expectAccessible, focusInView, openGallery, themes } from './gallery.ts';
+
+/** Whether the focused control, with its 4 px focus ring, is wholly between a dialog's pinned title and action row. */
+const clearOfPinnedRows = (dialog: Locator) =>
+  dialog.evaluate((el) => {
+    const focused = document.activeElement?.getBoundingClientRect();
+    const title = el.querySelector('h2')?.getBoundingClientRect();
+    const footer = el.querySelector('[data-dialog-footer]')?.getBoundingClientRect();
+    return !!focused && !!title && !!footer && focused.top - 4 >= title.bottom && focused.bottom + 4 <= footer.top;
+  });
 
 const sections = [
   'colours',
@@ -179,39 +188,67 @@ for (const theme of themes) {
       await expectPinned();
       expect(await page.evaluate(() => window.scrollY)).toBe(pageAt);
 
-      // Tab to a field under the pinned rows brings it clear of them; a pinned button taking focus moves nothing.
-      await card.evaluate((el) => {
-        const body = el.querySelector('[data-dialog-footer]')?.previousElementSibling;
-        for (const top of [700, 1400]) {
-          const field = document.createElement('input');
-          field.setAttribute('aria-label', `Field at ${top}`);
-          field.style.cssText = `position: absolute; top: ${top}px`;
-          body?.append(field);
-        }
-        el.scrollTo(0, 0);
-      });
-      await card.getByRole('textbox', { name: 'Field at 700' }).focus();
-      expect(await focusInView(page)).toBe('visible');
-      await card.getByRole('textbox', { name: 'Field at 1400' }).focus();
-      expect(await focusInView(page)).toBe('visible');
+      // A pinned button taking focus moves nothing, and a failed confirm is seen wherever the content is scrolled to.
       await card.evaluate((el) => el.scrollTo(0, 690));
-      await card.getByRole('textbox', { name: 'Field at 700' }).focus();
-      expect(await focusInView(page)).toBe('visible');
-      const at = await scrolled();
       await card.getByRole('button', { name: 'Confirm move' }).focus();
       await card.getByRole('button', { name: 'Close' }).focus();
-      expect(await scrolled()).toBe(at);
-
-      // A failed confirm is seen wherever the content is scrolled to.
       await card.getByRole('button', { name: 'Confirm move' }).click();
       await expect(card.getByRole('alert')).toBeInViewport({ ratio: 1 });
-      expect(await scrolled()).toBe(at);
+      expect(await scrolled()).toBe(690);
+
+      // With that taller footer and a wrapped title, on a phone, a focused field is still clear of both.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await card.evaluate((el) => {
+        const field = document.createElement('input');
+        field.setAttribute('aria-label', 'Field far down');
+        field.style.cssText = 'display: block; margin-top: 1000px; height: 40px';
+        el.querySelector('[data-dialog-footer]')?.previousElementSibling?.append(field);
+      });
+      for (const from of [0, 5000]) {
+        await card.getByRole('button', { name: 'Close' }).focus();
+        await card.evaluate((el, top) => el.scrollTo(0, top), from);
+        await card.getByRole('textbox', { name: 'Field far down' }).focus();
+        expect(await clearOfPinnedRows(card)).toBe(true);
+      }
 
       // 1280 by 800 at 200% zoom: the actions scroll with the content instead of covering it.
       await page.setViewportSize({ width: 640, height: 400 });
       await card.evaluate((el) => el.scrollTo(0, 0));
       await expect(card.getByRole('heading', { name: 'Preview: move' })).toBeInViewport({ ratio: 1 });
       await expect(card.getByRole('button', { name: 'Confirm move' })).not.toBeInViewport();
+      await card.getByRole('button', { name: 'Cancel' }).focus();
+      for (const name of ['Cancel', 'Edit', 'Confirm move']) {
+        await expect(card.getByRole('button', { name })).toBeFocused();
+        expect(await focusInView(page)).toBe('visible');
+        await page.keyboard.press('Tab');
+      }
+    });
+
+    // mutation check: removed onFocus={clearPinnedRows} from Dialog -> failed
+    test('a long form on a phone keeps each field clear of the title and buttons, by Tab both ways', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 660 });
+      await page.getByRole('button', { name: 'Open dialog' }).click();
+      const form = page.getByRole('dialog', { name: 'Rename job' });
+      const fields = ['New title', 'Reason', 'Note for the hiring owner', 'Note for the team'];
+      const [cancel, save] = ['Cancel', 'Save title'].map((name) => form.getByRole('button', { name }));
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (const name of key === 'Tab' ? fields : fields.toReversed()) {
+          await expect(form.getByRole('textbox', { name })).toBeFocused();
+          expect(await clearOfPinnedRows(form), `${name} by ${key}`).toBe(true);
+          if (key === 'Tab' || name !== fields[0]) await page.keyboard.press(key);
+        }
+        if (key === 'Tab') {
+          await expect(form.getByRole('button', { name: 'Cancel' })).toBeFocused();
+          await page.keyboard.press('Shift+Tab');
+        }
+      }
+      // The action row every dialog ends with: at the inline end, Cancel before the main action.
+      const [panel, first, last] = await Promise.all([form, cancel, save].map((part) => part?.boundingBox()));
+      if (!panel || !first || !last) throw new Error('The dialog or its buttons are not drawn.');
+      expect(first.x + first.width).toBeLessThan(last.x);
+      expect(Math.round(panel.x + panel.width - last.x - last.width)).toBe(25); // 24 px padding and the border
     });
 
     // AIV-P1-168: Cancel and Escape return focus to the opener, with its focus ring; Escape while sending does nothing.
