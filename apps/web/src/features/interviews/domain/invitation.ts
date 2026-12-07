@@ -1,3 +1,4 @@
+import type { MeetingTool } from '@credalent/interviews';
 import { z } from 'zod';
 
 // AIV-P2-090: the candidate's invitation for the slot the recruiter picked, drafted as a preview after the schedule is
@@ -23,6 +24,8 @@ export type InvitationDraft = {
   /** ISO time of the slot. */
   scheduledAt: string;
   competencies: string[];
+  /** The call's tool (AIV-P1-199), for the line on joining from the browser; null with no meeting link. */
+  meetingTool: MeetingTool | null;
   /** The time was moved (AIV-P1-310): an invitation sent before shows the old one, and the preview says so. */
   moved: boolean;
 };

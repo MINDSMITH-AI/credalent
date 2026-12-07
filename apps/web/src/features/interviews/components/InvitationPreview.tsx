@@ -50,6 +50,10 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       {draft.competencies.length > 0 && (
         <p className="mt-3">{email('expect', { list: draft.competencies.join(', ') })}</p>
       )}
+      {draft.meetingTool && <p className="mt-3">{email(`call.${draft.meetingTool}`)}</p>}
+      <p className="mt-3">{email('pageLead')}</p>
+      {/* The page link is made when the invitation is sent: only the button's name is drafted here. */}
+      <p className="mt-3 font-semibold">{email('button')}</p>
       <p className="mt-3">{email.rich('reply', { hl: (chunks) => chunks })}</p>
       {view.invitationError && (
         <p role="alert" className="mt-3 text-meta font-semibold text-err-text">

@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, inArray, isNotNull, isNull, max, notInArray, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
-import { interview, roundPlans, scorecardDrafts } from './schema.ts';
+import { candidateLinks, interview, roundPlans, scorecardDrafts } from './schema.ts';
 
 /**
  * The interviews store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -64,6 +64,18 @@ export function interviewStore(tx: Tx): InterviewStore {
         .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, interviewId), eq(interview.status, from)))
         .returning({ id: interview.id });
       return set.length === 1;
+    },
+    async closeLinks(workspaceId, interviewIds, at) {
+      await tx
+        .update(candidateLinks)
+        .set({ revokedAt: at })
+        .where(
+          and(
+            eq(candidateLinks.workspaceId, workspaceId),
+            inArray(candidateLinks.interviewId, [...interviewIds]),
+            isNull(candidateLinks.revokedAt),
+          ),
+        );
     },
     list(workspaceId, statuses, interviewerUserId) {
       return tx

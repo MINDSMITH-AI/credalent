@@ -1,0 +1,416 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createIntake, findApplication } from '@credalent/intake/composition';
+import { GUIDELINES_VERSION, type InterviewJoin, type InterviewsContract } from '@credalent/interviews';
+import { createInterviewJoin, createInterviews } from '@credalent/interviews/composition';
+import type { JobsContract } from '@credalent/jobs';
+import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+// AIV-P1-199 against real PostgreSQL, connected as the non-owner aivera_app role: the candidate's interview page link,
+// the guidelines tick and what closes the link. Synthetic cast only (docs/00-product/personas.md).
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
+
+const AYESHA = '0190d4a2-0000-7000-8000-0000000a1e5a'; // recruiter and admin, creator of both workspaces
+const LINA = '0190d4a2-0000-7000-8000-0000000011aa'; // interviewer granted Senior AI Engineer
+const NOW = new Date('2026-12-08T09:55:00.000Z'); // Tue 8 Dec, 13:55 in Dubai
+const TWO_HOURS = 2 * 3_600_000;
+const AT = new Date('2026-12-08T10:00:00.000Z'); // 14:00 in Dubai
+const LATER = new Date('2026-12-09T06:00:00.000Z'); // 10:00 in Dubai
+const MEETING = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
+
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let workspaces: WorkspacesContract;
+let jobs: JobsContract;
+let interviews: InterviewsContract;
+let pages: InterviewJoin;
+let w1: string;
+let w2: string;
+let jobId: string;
+let competencyId: string;
+let at = NOW;
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
+  workspaces.withWorkspace({ userId }, workspaceId, fn);
+const unwired = async (): Promise<never> => {
+  throw new Error('not wired in this test');
+};
+const clock = () => at;
+const sha256 = (token: string) => createHash('sha256').update(token).digest('hex');
+
+const newIntake = () =>
+  createIntake(workspaces, createCandidates(workspaces, clock), jobs, displayNamesInWorkspace, createAudit(app), clock);
+
+/** A new application of `name` with a Round 1 booked at `scheduledAt`, Lina its interviewer, and the Teams link if `meeting`. */
+const newInterview = async (name: string, scheduledAt = AT, meeting = true) => {
+  const { applicationId } = await as(AYESHA, w1, (ctx) =>
+    newIntake().receiveApplication(ctx, {
+      jobId,
+      person: {
+        displayName: name,
+        identifiers: [{ type: 'email', value: `${crypto.randomUUID()}@example.com` }],
+        synthetic: true,
+      },
+      source: 'careers_page',
+    }),
+  );
+  const { interviewId } = await as(AYESHA, w1, (ctx) =>
+    interviews.createInterview(ctx, {
+      applicationId,
+      round: 1,
+      interviewerUserId: LINA,
+      scheduledAt,
+      competencyIds: [competencyId],
+    }),
+  );
+  if (meeting) await as(AYESHA, w1, (ctx) => interviews.setMeetingLink(ctx, interviewId, MEETING));
+  return interviewId;
+};
+
+const issue = async (interviewId: string) =>
+  (await as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId))).token;
+
+/** Everything a page view or a refused tick could have written, bar the link rows themselves. */
+const writes = async () =>
+  (
+    await admin.execute(sql`select (select count(*) from audit.entry) as audit,
+      (select count(*) from interviews.outbox) as events, (select count(*) from notifications.message) as emails,
+      (select string_agg(i::text, '|' order by i.id) from interviews.interview i) as interviews`)
+  )[0];
+
+const link = async (token: string) =>
+  (
+    await admin.execute<{
+      interview_id: string;
+      expires_at: string;
+      revoked_at: string | null;
+      guidelines_read_at: string | null;
+      guidelines_version: string | null;
+    }>(sql`select interview_id, expires_at, revoked_at, guidelines_read_at, guidelines_version
+      from interviews.candidate_links where token_hash = ${sha256(token)}`)
+  )[0];
+
+const lastEntry = async () =>
+  (
+    await admin.execute(
+      sql`select action, actor_type, actor_id, subject_id, after from audit.entry
+        where workspace_id = ${w1} order by seq desc limit 1`,
+    )
+  )[0];
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  execFileSync(process.execPath, [dbCli, 'migrate'], {
+    env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
+  });
+  app = createDb(urlFor('aivera_app'), { max: 1 });
+  const audit = createAudit(app);
+  workspaces = createWorkspaces(app, audit);
+  jobs = createJobs(workspaces, audit, clock);
+  interviews = createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, clock, {
+    latestAssessment: unwired,
+    previewScoreChange: unwired,
+    applyScoreChange: unwired,
+    recordSummaryEvidence: unwired,
+    auditMeetingLink: async () => {},
+    auditPanel: async () => {},
+    auditRescheduled: async () => {},
+  });
+  pages = createInterviewJoin({
+    db: app,
+    readJob: readJobAsSystem,
+    workspaceActive: workspaceActiveAsSystem,
+    audit,
+    now: clock,
+  });
+  const newWorkspace = async (name: string) =>
+    (
+      await workspaces.createWorkspace({
+        name,
+        company: name,
+        hiringFocus: 'AI',
+        synthetic: true,
+        creatorUserId: AYESHA,
+      })
+    ).id;
+  w1 = await newWorkspace('Demo Hiring Co');
+  w2 = await newWorkspace('Gulf Talent Partners');
+  await withWorkspace(app, w1, (tx) =>
+    tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
+      (${w1}, ${LINA}, 'interviewer', 'active')`),
+  );
+  jobId = await as(
+    AYESHA,
+    w1,
+    async (ctx) =>
+      (
+        await jobs.createJob(ctx, {
+          title: 'Senior AI Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Senior AI Engineer, synthetic.',
+          synthetic: true,
+        })
+      ).id,
+  );
+  await as(AYESHA, w1, async (ctx) => {
+    const saved = await jobs.saveRubric(ctx, jobId, {
+      successStatement: 'Ships reliable AI features.',
+      competencies: [
+        {
+          name: 'Retrieval and evaluation',
+          evidenceExpected: 'A repository',
+          weightPercent: 100,
+          levelNeeded: 3,
+          type: 'mandatory',
+          origin: 'from_description',
+        },
+      ],
+    });
+    const sent = await jobs.submitRubric(ctx, saved.id);
+    await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+    await workspaces.grantJobAccess(ctx, { userId: LINA, jobId });
+  });
+  const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
+  competencyId = rubric?.competencies[0]?.id ?? '';
+});
+
+beforeEach(async () => {
+  at = NOW;
+  // Nobody's earlier interviews or links in the way.
+  await admin.execute(sql`update interviews.interview set status = 'cancelled' where status <> 'cancelled'`);
+  await admin.execute(sql`delete from interviews.candidate_links`);
+});
+
+afterAll(async () => {
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+describe('Scenario: The invitation carries the interview page link', () => {
+  it('issues a link opening now and closing 2 hours after the scheduled time, storing only the hash', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const row = await link(token);
+    expect(row).toMatchObject({ interview_id: interviewId, revoked_at: null, guidelines_read_at: null });
+    const [closes] = await admin.execute(
+      sql`select expires_at = ${new Date(AT.getTime() + TWO_HOURS).toISOString()}::timestamptz as ok
+        from interviews.candidate_links where token_hash = ${sha256(token)}`,
+    );
+    expect(closes).toEqual({ ok: true });
+    // The raw token is in no column of any table.
+    const found = await admin.execute(
+      sql`select count(*) as n from interviews.candidate_links l where l::text like ${`%${token}%`}`,
+    );
+    expect(found[0]).toEqual({ n: '0' });
+    expect(await pages.openJoin(token)).toMatchObject({ jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: AT });
+  });
+
+  it('a new invitation revokes the earlier link, which then answers the closed link', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const first = await issue(interviewId);
+    const second = await issue(interviewId);
+    expect(await pages.openJoin(first)).toBeNull();
+    expect(await pages.openJoin(second)).not.toBeNull();
+    expect((await link(first))?.revoked_at).not.toBeNull();
+  });
+
+  it('is refused for an interview with no time yet, or a time that has passed, and for an interviewer', async () => {
+    const past = await newInterview('Huda Al Mansoori', new Date(NOW.getTime() + 1000));
+    at = new Date(NOW.getTime() + 60_000);
+    await expect(issue(past)).rejects.toMatchObject({ code: 'not_schedulable' });
+    at = NOW;
+    const booked = await newInterview('Daniel Novak');
+    await expect(as(LINA, w1, (ctx) => interviews.issueCandidateLink(ctx, booked))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(as(AYESHA, w2, (ctx) => interviews.issueCandidateLink(ctx, booked))).rejects.toMatchObject({
+      code: 'interview_not_found',
+    });
+    expect(await admin.execute(sql`select 1 from interviews.candidate_links`)).toHaveLength(0);
+  });
+});
+
+describe('Scenario: The candidate opens the call from his page without signing in', () => {
+  // SAFETY: mutation check: pageOf sent the meeting link before the tick -> this test and 'a new link asks again' failed
+  it('shows the job, round and time, holds no meeting link until the tick, and writes nothing when opened', async () => {
+    const token = await issue(await newInterview('Daniel Novak'));
+    const before = await writes();
+    const page = await pages.openJoin(token);
+    expect(page).toEqual({
+      jobTitle: 'Senior AI Engineer',
+      round: 1,
+      roundName: null,
+      scheduledAt: AT,
+      guidelinesVersion: null,
+      meetingTool: 'teams',
+      meetingUrl: null,
+    });
+    // The page names nobody, and the response holds nothing of the link.
+    expect(JSON.stringify(page)).not.toMatch(/Daniel|Novak|microsoft/);
+    expect(await writes()).toEqual(before);
+  });
+
+  it('the guidelines come before the call: the tick stores the time and wording only, audited last, then the link is sent', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    const before = await writes();
+    const ticked = await pages.confirmGuidelines(token, GUIDELINES_VERSION);
+    expect(ticked).toMatchObject({ guidelinesVersion: 'interview-guidelines@1', meetingUrl: MEETING });
+    expect(await link(token)).toMatchObject({
+      guidelines_version: 'interview-guidelines@1',
+      guidelines_read_at: expect.anything(),
+    });
+    // The last write is the audit entry, by the candidate through the signed link: no name, no link, no token.
+    const entry = await lastEntry();
+    expect(entry).toMatchObject({
+      action: 'interview.guidelines_read',
+      actor_type: 'candidate',
+      subject_id: interviewId,
+      after: { wording: 'interview-guidelines', revision: '1', via: 'signed link' },
+    });
+    expect(JSON.stringify(entry)).not.toContain(token);
+    // Nothing else changed: no interview, stage, event or email, so no score, rank or stage either.
+    expect({ ...(await writes()), audit: before?.['audit'] }).toEqual(before);
+    // Once ticked, a reload keeps it; a repeated tick stores and audits nothing more.
+    expect(await pages.openJoin(token)).toMatchObject({
+      guidelinesVersion: 'interview-guidelines@1',
+      meetingUrl: MEETING,
+    });
+    const audited = (await writes())?.['audit'];
+    await pages.confirmGuidelines(token, GUIDELINES_VERSION);
+    expect((await writes())?.['audit']).toBe(audited);
+  });
+
+  it('a new link asks again', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const first = await issue(interviewId);
+    await pages.confirmGuidelines(first, GUIDELINES_VERSION);
+    const second = await issue(interviewId);
+    expect(await pages.openJoin(second)).toMatchObject({ guidelinesVersion: null, meetingUrl: null });
+  });
+
+  it('with no meeting link the page says so: no tool and no link, even after the tick', async () => {
+    const token = await issue(await newInterview('Daniel Novak', AT, false));
+    await pages.confirmGuidelines(token, GUIDELINES_VERSION);
+    expect(await pages.openJoin(token)).toMatchObject({ meetingTool: null, meetingUrl: null });
+  });
+
+  it('refuses a wording version that is not the current one, storing nothing', async () => {
+    const token = await issue(await newInterview('Daniel Novak'));
+    expect(await pages.confirmGuidelines(token, 'interview-guidelines@0')).toBeNull();
+    expect((await link(token))?.guidelines_read_at).toBeNull();
+  });
+});
+
+/** A link in the named closed state. */
+const closedFor = async (state: string) => {
+  const interviewId = await newInterview('Daniel Novak');
+  const token = await issue(interviewId);
+  if (state === 'unknown') return 'a'.repeat(43);
+  if (state === 'expired') at = new Date(AT.getTime() + TWO_HOURS);
+  // The move goes through the contract, which closes the link in its own transaction.
+  if (state === 'rescheduled')
+    await as(AYESHA, w1, (ctx) => interviews.rescheduleInterview(ctx, { interviewId, from: AT, scheduledAt: LATER }));
+  if (state === 'cancelled')
+    await admin.execute(sql`update interviews.interview set status = 'cancelled' where id = ${interviewId}`);
+  if (state === 'scorecard submitted')
+    await admin.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
+  return token;
+};
+
+describe('Scenario Outline: A link that is no longer open reveals nothing', () => {
+  // SAFETY: mutation check: openLink accepted an expired link -> the 'expired' case failed
+  it.each(['unknown', 'expired', 'rescheduled', 'cancelled', 'scorecard submitted'])(
+    'a %s link opens nothing and stores nothing, and a tick on it stores nothing',
+    async (state) => {
+      const token = await closedFor(state);
+      const before = await writes();
+      expect(await pages.openJoin(token)).toBeNull();
+      expect(await pages.confirmGuidelines(token, GUIDELINES_VERSION)).toBeNull();
+      expect(await writes()).toEqual(before);
+      if (state !== 'unknown') expect((await link(token))?.guidelines_read_at).toBeNull();
+    },
+  );
+
+  it('a rescheduled interview revokes its link, and the new invitation opens a new one at the new time', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const old = await issue(interviewId);
+    await as(AYESHA, w1, (ctx) => interviews.rescheduleInterview(ctx, { interviewId, from: AT, scheduledAt: LATER }));
+    expect((await link(old))?.revoked_at).not.toBeNull();
+    const fresh = await issue(interviewId);
+    expect(await pages.openJoin(fresh)).toMatchObject({ scheduledAt: LATER });
+    expect(await pages.openJoin(old)).toBeNull();
+  });
+
+  it('a link of a suspended workspace opens nothing', async () => {
+    const token = await issue(await newInterview('Daniel Novak'));
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w1}`);
+    try {
+      expect(await pages.openJoin(token)).toBeNull();
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
+    }
+  });
+});
+
+/** What the public role reads with the lookup's setting at `hash`. */
+const publicRead = (hash: string, columns = 'workspace_id') =>
+  app.transaction(async (tx) => {
+    await tx.execute(sql`set local role aivera_public`);
+    await tx.execute(sql`select set_config('app.candidate_link_token_hash', ${hash}, true)`);
+    return tx.execute(sql.raw(`select ${columns} from interviews.candidate_links`));
+  });
+
+describe('Scenario: The token lookup is tenant-safe', () => {
+  // SAFETY: mutation check: dropped FORCE ROW LEVEL SECURITY on candidate_links (migration 0020) -> this test failed
+  it('has row-level security forced, with the policy on app.workspace_id', async () => {
+    const [table] = await admin.execute<{ force: boolean; enabled: boolean }>(
+      sql`select relforcerowsecurity as force, relrowsecurity as enabled from pg_class
+        where oid = 'interviews.candidate_links'::regclass`,
+    );
+    expect(table).toEqual({ force: true, enabled: true });
+  });
+
+  it("with the repository filter removed, row-level security alone hides another workspace's link", async () => {
+    await issue(await newInterview('Daniel Novak'));
+    const seen = (workspaceId: string) =>
+      withWorkspace(app, workspaceId, (tx) => tx.execute(sql`select 1 from interviews.candidate_links`));
+    expect(await seen(w1)).toHaveLength(1);
+    expect(await seen(w2)).toHaveLength(0);
+    const changed = await withWorkspace(app, w2, (tx) =>
+      tx.execute(sql`update interviews.candidate_links set revoked_at = now() returning 1`),
+    );
+    expect(changed).toHaveLength(0);
+    // And with no workspace set at all, nothing is readable.
+    expect(await app.execute(sql`select 1 from interviews.candidate_links`)).toHaveLength(0);
+  });
+
+  it('the public role finds one link by its hash and can list none or read anything else of it', async () => {
+    const token = await issue(await newInterview('Daniel Novak'));
+    expect([...(await publicRead(sha256(token)))]).toEqual([{ workspace_id: w1 }]);
+    expect([...(await publicRead(''))]).toEqual([]);
+    // Column grants: the role reads the hash and workspace of the row and nothing else (no interview id, no tick).
+    await expect(publicRead(sha256(token), 'interview_id')).rejects.toThrow(/42501|permission denied/);
+    await expect(publicRead(sha256(token), 'guidelines_read_at')).rejects.toThrow(/42501|permission denied/);
+  });
+});

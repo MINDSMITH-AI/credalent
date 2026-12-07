@@ -13,9 +13,12 @@ export async function generateMetadata(): Promise<Metadata> {
 // Only the strings the portal reads cross to the browser: a public page carries none of the product's other copy.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const { messages, ...intl } = await intlConfig(defaultLocale, defaultTimeZone);
-  const { portal, files, shell, deleteData, pickTime } = messages;
+  const { portal, files, shell, deleteData, pickTime, interviewJoin } = messages;
   return (
-    <RootIntl {...intl} messages={{ portal, files, deleteData, pickTime, shell: { wordmark: shell.wordmark } }}>
+    <RootIntl
+      {...intl}
+      messages={{ portal, files, deleteData, pickTime, interviewJoin, shell: { wordmark: shell.wordmark } }}
+    >
       {children}
     </RootIntl>
   );

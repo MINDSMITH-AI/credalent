@@ -82,6 +82,11 @@ const PUBLIC_READ: Record<string, { name: string; qual: string }> = {
     name: 'time_offers_public_read',
     qual: "((CURRENT_USER = 'aivera_public'::name) AND (token_hash = NULLIF(current_setting('app.time_offer_token_hash'::text, true), ''::text)))",
   },
+  // The candidate's interview page link's lookup by hash (AIV-P1-199, column grants in interviews grants.sql): only that row.
+  'interviews.candidate_links': {
+    name: 'candidate_links_public_read',
+    qual: "((CURRENT_USER = 'aivera_public'::name) AND (token_hash = NULLIF(current_setting('app.candidate_link_token_hash'::text, true), ''::text)))",
+  },
 };
 /**
  * The one platform reader (ADR-005 point 4, AIV-P0-014): the outbox relay's policies, on `<schema>.outbox` tables only
@@ -446,6 +451,10 @@ async function seed(
       .execute(sql`insert into interviews.time_offers (id, interview_id, workspace_id, interviewer_user_id, times,
       token_hash, channel, offered_by, created_at, expires_at) values (gen_random_uuid(), ${interviewId}, ${workspaceId},
       ${ctx.userId}, array[now()], encode(sha256(${interviewId}::bytea), 'hex'), 'link', ${ctx.userId}, now(), now())`);
+    // The candidate's interview page link (interviews.candidate_links, AIV-P1-199).
+    await ctx.tx.execute(sql`insert into interviews.candidate_links (id, workspace_id, interview_id, token_hash,
+      created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${interviewId},
+      encode(sha256(${`${interviewId}-link`}::bytea), 'hex'), now(), now() + interval '1 day')`);
     // Its interviewer's scorecard draft (interviews.scorecard_drafts, AIV-P2-004).
     await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null });
     // A pasted meeting summary with one proposal, and its handled analysis message (interviews.meeting_summaries,

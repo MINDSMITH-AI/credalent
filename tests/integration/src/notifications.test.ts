@@ -399,6 +399,8 @@ describe('Scenario: Send invitation queues one email to the candidate, once per 
       interviewer: 'Hassan Barakat',
       scheduledAt: new Date('2026-12-03T07:00:00Z'),
       competencies: ['Retrieval and evaluation'],
+      interviewUrl: 'https://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4',
+      meetingTool: null,
       deleteUrl: notifications().deleteUrl(W1, SARA_ID),
     },
   });

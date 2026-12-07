@@ -27,6 +27,7 @@ import { eq, sql } from 'drizzle-orm';
 import { effectiveStatus, type Interview } from './domain/interview.ts';
 import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
+import { joinUseCases, linkUseCases } from './application/candidateLinks.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
   offerUseCases,
@@ -48,13 +49,15 @@ import {
   InterviewCompletedV1,
   InterviewScheduledV1,
   MeetingSummarySubmittedV1,
+  type InterviewJoin,
   type InterviewsContract,
   type TimePicks,
 } from './contracts/index.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
+import { linkStore } from './infrastructure/linkRepository.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore } from './infrastructure/repository.ts';
-import { inbox, outbox, timeOffers } from './infrastructure/schema.ts';
+import { candidateLinks, inbox, outbox, timeOffers } from './infrastructure/schema.ts';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
 
@@ -145,6 +148,7 @@ export function createInterviews(
   return {
     ...interviewReads,
     ...offerUseCases(ports),
+    ...linkUseCases({ ...ports, linksFor: linkStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
     ...guideUseCases({ ...ports, guidesFor: guideStore }, interviewReads),
     ...(decisions?.suggestedQuestions
@@ -245,6 +249,62 @@ export function createTimePicks(config: {
           action: 'interview.time_picked',
           subject: { type: 'interview', id: interviewId },
           after: { scheduledAt: at.toISOString(), via: 'signed link' },
+        },
+      ),
+  });
+}
+
+/**
+ * The candidate's interview page (AIV-P1-199) on the app's pool, as `createTimePicks`: the link's hash is looked up as
+ * aivera_public (only the two columns grants.sql names), then everything is read in that workspace's scoped transaction.
+ * `readJob` is the jobs composition's `readJobAsSystem`.
+ */
+export function createInterviewJoin(config: {
+  db: Db;
+  readJob: (
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ) => Promise<{ title: string; stage: string; clientId: string | null } | null>;
+  workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
+  audit: Pick<AuditContract, 'record'>;
+  now?: () => Date;
+}): InterviewJoin {
+  const { db, readJob, workspaceActive, audit } = config;
+  return joinUseCases({
+    storeFor: interviewStore,
+    linksFor: linkStore,
+    now: config.now ?? (() => new Date()),
+    hash: hashToken,
+    workspaceActive,
+    findWorkspace: (tokenHash) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role aivera_public`);
+        // The policy shows aivera_public only the row with this hash (candidate_links_public_read).
+        await tx.execute(sql`select set_config('app.candidate_link_token_hash', ${tokenHash}, true)`);
+        const [found] = await tx
+          .select({ workspaceId: candidateLinks.workspaceId })
+          .from(candidateLinks)
+          .where(eq(candidateLinks.tokenHash, tokenHash));
+        return found?.workspaceId ?? null;
+      }),
+    inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
+    async readJob({ tx, workspaceId }, jobId) {
+      const job = await readJob(tx, workspaceId, jobId);
+      return job && { title: job.title, resource: { jobId, clientId: job.clientId } };
+    },
+    auditGuidelinesRead: ({ tx, workspaceId }, { interviewId, candidateId, version }) =>
+      audit.record(
+        { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
+        {
+          action: 'interview.guidelines_read',
+          subject: { type: 'interview', id: interviewId },
+          // Split at "@": the audit log refuses a value that looks like an email address.
+          after: {
+            wording: version.split('@')[0] ?? version,
+            revision: version.split('@')[1] ?? '',
+            via: 'signed link',
+          },
         },
       ),
   });

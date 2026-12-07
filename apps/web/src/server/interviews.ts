@@ -1,5 +1,5 @@
-import type { InterviewsContract, TimePicks } from '@credalent/interviews';
-import { createInterviews, createTimePicks } from '@credalent/interviews/composition';
+import type { InterviewJoin, InterviewsContract, TimePicks } from '@credalent/interviews';
+import { createInterviewJoin, createInterviews, createTimePicks } from '@credalent/interviews/composition';
 import { findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canSeeJobAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
@@ -103,6 +103,16 @@ export const getTimePicks = (): TimePicks =>
     readJob: readJobAsSystem,
     findApplication,
     canInterview: canSeeJobAsSystem,
+    workspaceActive: workspaceActiveAsSystem,
+    audit: getAudit(),
+  }));
+
+let interviewJoin: InterviewJoin | undefined;
+/** The candidate's interview page (AIV-P1-199): no session; the link's token is the only credential. */
+export const getInterviewJoin = (): InterviewJoin =>
+  (interviewJoin ??= createInterviewJoin({
+    db: getDb(),
+    readJob: readJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
     audit: getAudit(),
   }));

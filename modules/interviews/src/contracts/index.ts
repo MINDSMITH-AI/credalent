@@ -25,6 +25,7 @@ import type {
   PickPage,
   TimeOfferView,
 } from '../application/offers.ts';
+import type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
 import type { StoredGuide } from '../application/guide.ts';
 import type { SubmitScorecardInput, SubmittedScorecard } from '../application/submit.ts';
 import type { GuideStatus } from '../domain/guide.ts';
@@ -49,6 +50,8 @@ export type {
   TimeOfferView,
 } from '../application/offers.ts';
 export { OFFER_TIMES_MAX, pickPath, type OfferChannel } from '../domain/offer.ts';
+export type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
+export { GUIDELINES_VERSION, joinPath } from '../domain/candidateLink.ts';
 export type { StoredGuide } from '../application/guide.ts';
 export { AI_POLICIES, GUIDE_STATUSES, type GuideGap, type GuideStatus } from '../domain/guide.ts';
 export { MEETING_URL_MAX, meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
@@ -170,6 +173,25 @@ export interface TimePicks {
   ): Promise<PickOutcome | null>;
 }
 
+/**
+ * The candidate's interview page (AIV-P1-199), built by `createInterviewJoin`. No session: the link's token is the only
+ * credential, and it reaches its own interview only. Null for every link that is not open (unknown, expired, revoked, its
+ * interview cancelled or its scorecard submitted, its workspace suspended), so the answer is the same for all.
+ */
+export interface InterviewJoin {
+  /**
+   * The job, the round, the time, the call's tool and, once the guidelines are ticked, the call's link. Before the
+   * tick the response holds no link. Writes nothing, however often it is opened.
+   */
+  openJoin(token: string): Promise<JoinPage | null>;
+  /**
+   * "I have read the guidelines": stores the time and `GUIDELINES_VERSION` once on the link and audits
+   * `interview.guidelines_read` last, by the candidate; returns the page with the call's link. A repeat writes nothing.
+   * Null for a closed link or another wording version. Changes no score, rank or stage.
+   */
+  confirmGuidelines(token: string, version: string): Promise<JoinPage | null>;
+}
+
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
 export interface InterviewsContract {
   /**
@@ -252,6 +274,13 @@ export interface InterviewsContract {
     input: OfferTimesInput,
     alongside?: (offered: OfferedTimes) => Promise<void>,
   ): Promise<OfferTimesResult>;
+  /**
+   * Issues the candidate's interview page link for the invitation (AIV-P1-199): `/i/<token>` (`joinPath`), the token
+   * returned once and only its SHA-256 stored. Admins and recruiters on the job (`ForbiddenError` otherwise), for a
+   * booked interview whose time is still to come (`not_schedulable` otherwise). It replaces the earlier link and closes
+   * 2 hours after the scheduled time, or when the interview is moved, cancelled or its scorecard submitted.
+   */
+  issueCandidateLink(ctx: WorkspaceContext, interviewId: string): Promise<IssuedLink>;
   /** What `offerTimes` would answer, with the same refusals, writing nothing: for its preview. */
   checkTimes(ctx: WorkspaceContext, input: CheckTimesInput): Promise<CheckTimesResult>;
   /**

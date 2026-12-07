@@ -49,6 +49,8 @@ export type InterviewStore = {
   move(workspaceId: string, interviewId: string, from: Date, to: Date): Promise<boolean>;
   /** Sets or clears the meeting link while the stored status is still `from` (an end meanwhile wins). */
   setMeetingUrl(workspaceId: string, interviewId: string, from: InterviewStatus, url: string | null): Promise<boolean>;
+  /** Revokes the candidate page links (AIV-P1-199) of interviews that were moved, cancelled or scored; the open ones only. */
+  closeLinks(workspaceId: string, interviewIds: readonly string[], at: Date): Promise<void>;
   /** Interviews with a stored status in `statuses`, soonest first and those with no time last; one interviewer's if given. */
   list(workspaceId: string, statuses: readonly InterviewStatus[], interviewerUserId?: string): Promise<Interview[]>;
   findDraft(workspaceId: string, interviewId: string): Promise<ScorecardDraft | null>;
@@ -640,6 +642,8 @@ export function interviewUseCases(ports: Ports) {
       // SAFETY: the store moves only a `scheduled` row, so one started while this waited for the lock refuses the round.
       for (const id of ids)
         if (!(await store.move(ctx.workspaceId, id, from, scheduledAt))) throw new InterviewError('status_move');
+      // SAFETY: the old time's page link, and with it its meeting link, closes; the new invitation brings a new one.
+      await store.closeLinks(ctx.workspaceId, ids, now());
       // No InterviewScheduled.v1: the guide is written once per interview, and no consumer reads the time.
       await alongside?.(ids);
       // After every write (AGENTS.md 3.6).
@@ -694,6 +698,7 @@ export function interviewUseCases(ports: Ports) {
         !(await storeFor(ctx.tx).moveStatus(ctx.workspaceId, interview.id, interview.status, 'cancelled'))
       )
         throw new InterviewError('status_move');
+      await storeFor(ctx.tx).closeLinks(ctx.workspaceId, [interview.id], now());
       await ports.cancelReminder?.(ctx, interviewId);
       await ports.auditPanel(ctx, {
         interviewId,

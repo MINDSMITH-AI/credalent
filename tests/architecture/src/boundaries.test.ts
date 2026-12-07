@@ -159,6 +159,16 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the guidelines-not-assessed check -> this test failed
+  it('a scoring or ranking file naming the candidate guidelines tick or its link table is reported (AIV-P1-199)', () => {
+    expect(
+      findViolations(fixture('guidelines-not-assessed'))
+        .filter((v) => v.rule === 'guidelines-not-assessed')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual(['modules/assessment/src/application/rank.ts', 'modules/assessment/src/infrastructure/repository.ts']);
+  });
+
   // SAFETY: mutation check: removed the notes-not-evidence check -> this test failed
   it('the assessment module, the AI package or a file calling @credalent/ai importing the notes contract is reported (AIV-P1-208)', () => {
     expect(
