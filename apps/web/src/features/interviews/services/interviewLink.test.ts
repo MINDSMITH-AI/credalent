@@ -1,3 +1,4 @@
+import { InterviewError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInterviewLink } from './interviewLink.ts';
@@ -230,6 +231,17 @@ describe('createInterviewLink', () => {
     fake.interview.mockResolvedValueOnce(null);
     await expect(createInterviewLink({ interviewId: INTERVIEW, scheduledAt: AT })).rejects.toThrow('404');
     expect(fake.issueLink).not.toHaveBeenCalled();
+    expect(fake.record).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the `not_schedulable` mapping -> this test failed (it said "failed" and logged an error)
+  it('says "changed", and logs nothing, when the interview moved while the link was made (the row lock refused it)', async () => {
+    fake.issueLink.mockRejectedValueOnce(new InterviewError('not_schedulable'));
+    expect(await createInterviewLink({ interviewId: INTERVIEW, scheduledAt: AT })).toEqual({
+      ok: false,
+      error: 'changed',
+    });
+    expect(fake.log).not.toHaveBeenCalled();
     expect(fake.record).not.toHaveBeenCalled();
   });
 

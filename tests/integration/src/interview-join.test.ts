@@ -683,16 +683,18 @@ describe('Scenario: A new link replaces the old one, and two at once leave one (
   });
 });
 
+type TransactionSql = Parameters<Parameters<Db['$client']['begin']>[1]>[0];
+
 /** Holds `interviewId`'s row locked in its own transaction until `release()`, as a reschedule or a withdrawal does. */
-async function holdRow(interviewId: string, then?: string) {
+async function holdRow(interviewId: string, then?: (tx: TransactionSql) => PromiseLike<unknown>) {
   const holder = createDb(container.getConnectionUri(), { max: 1 });
   const gate = Promise.withResolvers<void>();
   const isLocked = Promise.withResolvers<void>();
   const done = holder.$client.begin(async (tx) => {
-    await tx.unsafe(`select 1 from interviews.interview where id = '${interviewId}' for update`);
+    await tx`select 1 from interviews.interview where id = ${interviewId} for update`;
     isLocked.resolve();
     await gate.promise;
-    if (then) await tx.unsafe(then);
+    await then?.(tx);
   });
   await isLocked.promise;
   return {
@@ -711,7 +713,7 @@ describe('Scenario: The row lock re-checks the interview (AIV-P1-307)', () => {
     const interviewId = await newInterview('Daniel Novak');
     const held = await holdRow(
       interviewId,
-      `update interviews.interview set status = 'cancelled' where id = '${interviewId}'`,
+      (tx) => tx`update interviews.interview set status = 'cancelled' where id = ${interviewId}`,
     );
     // It reads the booked interview, then waits on the lock the cancel holds.
     const issuing = as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId)).then(
@@ -728,7 +730,7 @@ describe('Scenario: The row lock re-checks the interview (AIV-P1-307)', () => {
     const interviewId = await newInterview('Daniel Novak');
     const held = await holdRow(
       interviewId,
-      `update interviews.interview set scheduled_at = '${LATER.toISOString()}' where id = '${interviewId}'`,
+      (tx) => tx`update interviews.interview set scheduled_at = ${LATER.toISOString()} where id = ${interviewId}`,
     );
     const issuing = as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId)).then(
       () => 'issued',

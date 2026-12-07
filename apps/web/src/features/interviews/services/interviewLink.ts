@@ -44,6 +44,8 @@ export async function createInterviewLink(input: unknown): Promise<CreateLinkRes
     }
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
+    // Rescheduled, withdrawn or cancelled while the link was made (the row lock re-checks it): the preview is stale.
+    if (error instanceof InterviewError && error.code === 'not_schedulable') return { ok: false, error: 'changed' };
     log.error(
       { area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' },
       'interview link not created',
