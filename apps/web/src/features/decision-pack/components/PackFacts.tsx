@@ -49,6 +49,7 @@ export function PackNote({ view }: { view: NoteView }) {
         <Textarea
           id={`${id}-note`}
           rows={3}
+          className="max-w-3xl"
           maxLength={NOTE_MAX}
           // Free text about candidates: the browser keeps no form history of it (AGENTS.md 1.2).
           autoComplete="off"

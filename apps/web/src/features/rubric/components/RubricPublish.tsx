@@ -105,7 +105,7 @@ export function RubricPublish({ publication, publish }: Props) {
           </>
         )}
         {publish.status === 'failed' && !publish.previewing && (
-          <p role="alert" className="rounded-control border border-err-border bg-err-bg p-3 text-err-text">
+          <p role="alert" className="max-w-none rounded-control border border-err-border bg-err-bg p-3 text-err-text">
             {t('failed')}
           </p>
         )}
