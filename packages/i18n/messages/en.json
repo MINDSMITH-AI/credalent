@@ -1146,14 +1146,7 @@
         "label": "Master data version",
         "live": "Version {version, number} live",
         "view": "Open master data",
-        "error": "We could not load master data. Try again.",
-        "draft": "1 draft waiting",
-        "noDraft": "No draft",
-        "edited": {
-          "minutes": "{count, plural, =0 {last edited just now} one {last edited # minute ago} other {last edited # minutes ago}}",
-          "hours": "{count, plural, one {last edited # hour ago} other {last edited # hours ago}}",
-          "days": "{count, plural, one {last edited # day ago} other {last edited # days ago}}"
-        }
+        "error": "We could not load master data. Try again."
       }
     },
     "nav": {
@@ -1310,7 +1303,7 @@
     },
     "catalogue": {
       "title": "Master data",
-      "description": "The lists that suggest each new job's competencies. Changes go into a draft, which you publish.",
+      "description": "The lists that suggest each new job's competencies. A save is live to recruiters at once.",
       "jobTypes": "Job types · version {version, number}",
       "columns": {
         "jobType": "Job type",
@@ -1357,7 +1350,7 @@
         "publishedAt": "{at, date, short} {at, time, ::HHmm}",
         "system": "System",
         "unknown": "Unknown operator",
-        "counts": "{added, number} added · {edited, number} edited · {retired, number} retired",
+        "counts": "{added, number} added · {edited, number} edited · {deleted, number} deleted",
         "first": "First version",
         "noEval": "No eval run",
         "empty": "No master data version is published yet.",
@@ -1375,10 +1368,6 @@
         "firstBody": "First version: master data as it was in code, so there is nothing before it to compare."
       },
       "editor": {
-        "noDraft": "Recruiters see version {version, number}. Start a draft to change it.",
-        "start": "Start a draft",
-        "starting": "Starting…",
-        "banner": "Draft — not live. Recruiters see version {version, number}.",
         "jobTypes": "Job types in the draft",
         "packs": "Industry packs in the draft",
         "addPack": "Add a pack",
@@ -1392,10 +1381,7 @@
         "addCompetency": "Add a competency",
         "editCompetency": "Edit competency",
         "edit": "Edit",
-        "retire": "Retire",
-        "remove": "Delete",
         "editNamed": "Edit {name}",
-        "retireNamed": "Retire {name}",
         "removeNamed": "Delete {name}",
         "addCompetencyTo": "Add a competency to {name}",
         "noCompetencies": "No competencies yet.",
@@ -1407,12 +1393,12 @@
           "live": "Live",
           "changed": "Changed in draft",
           "new": "New in draft",
-          "retired": "Retired"
+          "retired": "Deleted"
         },
         "fields": {
           "key": "Key",
-          "keyHint": "3 to 48 lower-case letters, digits and underscores, starting with a letter. It cannot change once published.",
-          "keyFixed": "Published keys never change.",
+          "keyHint": "3 to 48 lower-case letters, digits and underscores, starting with a letter. It cannot change once saved.",
+          "keyFixed": "A saved key never changes.",
           "label": "English label",
           "name": "Name",
           "meaning": "What it means",
@@ -1441,14 +1427,14 @@
         "close": "Close",
         "reload": "Reload",
         "errors": {
-          "stale": "{name} changed this draft. Reload to see the latest.",
-          "staleUnknown": "Another operator changed this draft. Reload to see the latest.",
+          "stale": "{name} changed master data. Reload to see the latest.",
+          "staleUnknown": "Master data changed since you opened this page. Reload to see the latest.",
           "no_draft": "There is no open draft. Reload to see the latest.",
           "draft_open": "A draft is already open. Reload to see it.",
           "not_found": "This entry is no longer in the draft. Reload to see the latest.",
           "key_taken": "That key is already in master data.",
-          "key_fixed": "Published keys never change.",
-          "pack_retired": "This pack is retired. Add competencies to a live pack.",
+          "key_fixed": "A saved key never changes.",
+          "pack_retired": "This pack is deleted. Add competencies to a live pack.",
           "job_type": "Choose job types master data offers.",
           "core_not_applied": "A default suggestion must also apply to that job type.",
           "core_limit": "At most 4 default suggestions per job type in a pack.",
@@ -1463,11 +1449,11 @@
             "starters": "Add exactly four starter competencies."
           },
           "failed": "That did not go through. Nothing was changed.",
-          "entry_retired": "This entry is retired, so it cannot change. Reload to see the latest.",
+          "entry_retired": "This entry is deleted, so it cannot change. Reload to see the latest.",
           "job_type_in_use": "A pack competency or regional hint applies to this job type. Take it off there first.",
           "eval_running": "An eval run is already in progress.",
           "eval_required": "Run the eval before publishing.",
-          "no_changes": "This draft changes nothing yet.",
+          "no_changes": "Nothing changed, so nothing was saved.",
           "code_anchors": "Code anchors must name one of the job type's starter competencies and give at least one statement for levels 1, 3 and 5, each at most 200 characters.",
           "fairness_region": "A region is a market whose rules a candidate can show skill in, never where someone lives or is from."
         },
@@ -1484,9 +1470,9 @@
             "error": "Could not run"
           },
           "message": {
-            "not_run": "The eval has not run on this draft. Publishing needs a passed eval.",
-            "running": "The eval is running against the draft. This page updates when it finishes.",
-            "stale": "The draft changed after the last eval run. Run it again.",
+            "not_run": "The eval has not run on this version. It is a check only and blocks nothing.",
+            "running": "The eval is running. This page updates when it finishes.",
+            "stale": "Master data changed after the last eval run. Run it again.",
             "error": "The eval could not run. Try again."
           },
           "ranAt": "Ran on {at, date, short} at {at, time, ::HHmm} ({timeZone})",
@@ -1504,33 +1490,6 @@
           "observed": "Observed",
           "failedCases": "Failed cases",
           "uncovered": "The eval has no test cases for {keys} yet. Ask an engineer to add them before publishing."
-        },
-        "publish": {
-          "open": "Review and publish",
-          "title": "Publish master data version {version, number}",
-          "body": "Recruiters see version {version, number} from the next page they open. Rubrics already drafted or approved keep the version that seeded them.",
-          "confirm": "Publish version {version, number}",
-          "pending": "Publishing…",
-          "reason": "Reason",
-          "reasonHint": "At least 10 characters. It goes in the platform audit log with your name.",
-          "footer": "Nothing changes until you confirm.",
-          "stale": "The draft changed. Review it again.",
-          "blocked": {
-            "noChanges": "Make a change before publishing.",
-            "evalNotRun": "Run the eval before publishing.",
-            "evalRunning": "Wait for the eval run to finish.",
-            "evalFailed": "The last eval run failed. Fix the draft and run it again.",
-            "evalStale": "The draft changed after the last eval run. Run it again.",
-            "evalError": "The eval could not run. Run it again.",
-            "reason": "Write a reason of at least 10 characters."
-          }
-        },
-        "discard": {
-          "open": "Discard draft",
-          "title": "Discard draft version {version, number}",
-          "body": "Every change in this draft is deleted. Recruiters keep seeing version {version, number}.",
-          "confirm": "Discard draft",
-          "pending": "Discarding…"
         },
         "diff": {
           "none": "This draft changes nothing yet.",
@@ -1581,7 +1540,7 @@
         "columns": {
           "requestedAt": "Asked ({timeZone})",
           "requestedBy": "Asked by",
-          "draft": "Draft",
+          "draft": "Version",
           "status": "Result",
           "tokens": "Tokens"
         },

@@ -17,14 +17,7 @@ import {
   type EditorViewModel,
   type Refusal,
 } from '../domain/catalogueEditor.ts';
-import {
-  CatalogueEditor,
-  JobTypesTable,
-  PackDetail,
-  PacksTable,
-  RegionsTable,
-  StartDraft,
-} from './CatalogueEditor.tsx';
+import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable, RegionsTable } from './CatalogueEditor.tsx';
 
 // AIV-P2-045: the catalogue editor's states, statuses and refusals. Synthetic catalogue text only.
 afterEach(cleanup);
@@ -130,68 +123,39 @@ const detail = (from: DraftModel, key: string, view = viewModel({ draft: from })
 const section = (heading: string) =>
   screen.getByRole('heading', { level: 2, name: heading }).closest('section') as HTMLElement;
 
-describe('Scenario Outline: Page states', () => {
-  it('no draft exists: "Recruiters see version 1. Start a draft to change it."', async () => {
-    const onStart = vi.fn();
-    show(<StartDraft version={1} pending={false} error={null} onStart={onStart} />);
-    expect(screen.getByText('Recruiters see version 1. Start a draft to change it.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Start a draft' }));
-    expect(onStart).toHaveBeenCalledOnce();
-  });
-});
-
 describe('the draft', () => {
-  it('Scenario: Starting a draft: the banner and the 8 published packs "Live", a new pack "New in draft"', () => {
-    show(
-      <CatalogueEditor publishedVersion={1} view={viewModel()}>
-        <PacksTable draft={model} view={viewModel()} />
-      </CatalogueEditor>,
-    );
-    expect(screen.getByText('Draft — not live. Recruiters see version 1.')).toBeTruthy();
+  it('every pack is listed with edit and delete, and opens its sub-items', () => {
+    show(<PacksTable draft={model} view={viewModel()} />);
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(9);
-    // A pack's status is its own fields: a retired competency inside leaves Payments and fintech "Live".
-    expect(rows.slice(0, 8).every((r) => r.textContent?.includes('Live'))).toBe(true);
-    expect(rows[8]?.textContent).toContain('New in draft');
-    // A new pack is deleted, a published one retired; each opens its sub-items.
-    expect(screen.getByRole('button', { name: 'Delete Insurance and insurtech' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Retire Payments and fintech' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit Telecom' }).getAttribute('title')).toBe('Edit Telecom');
+    expect(screen.getByRole('button', { name: 'Delete Telecom' }).querySelector('svg')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Retire|Publish|draft/i })).toBeNull();
     expect(screen.getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
       '/ops/master-data/industry-packs/telecom',
     );
   });
 
-  it('Scenario: A published competency is retired: "Retired" and no delete control for it', () => {
+  it('a deleted competency stays listed as "Deleted" with no actions', () => {
     show(detail(model, 'payments_fintech'));
     const row = rowOf(payments.competencies[0]?.name ?? '', section('Competencies'));
-    expect(within(row).getByText('Retired')).toBeTruthy();
+    expect(within(row).getByText('Deleted')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
-    expect(screen.getByRole('button', { name: `Retire ${payments.competencies[1]?.name}` })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: `Delete ${payments.competencies[1]?.name}` })).toBeNull();
   });
 
-  it('Delete takes a second press; Retire takes one', async () => {
+  it('Delete takes a second press', async () => {
     const view = viewModel();
     show(<PacksTable draft={model} view={view} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Insurance and insurtech' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Telecom' }));
     expect(view.onRetire).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Insurance and insurtech' }));
-    expect(view.onRetire).toHaveBeenCalledExactlyOnceWith('insurance');
-    await userEvent.click(screen.getByRole('button', { name: 'Retire Telecom' }));
-    expect(view.onRetire).toHaveBeenLastCalledWith('telecom');
-  });
-
-  it('with no draft the tables are read-only', () => {
-    show(<PacksTable draft={model} />);
-    expect(screen.queryAllByRole('button')).toEqual([]);
-    expect(screen.queryByText('Actions')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Telecom' }));
+    expect(view.onRetire).toHaveBeenCalledExactlyOnceWith('telecom');
   });
 
   it('a fairness refusal shows under the field it names, never the refused text elsewhere', () => {
     const error: Refusal = { ok: false, error: 'fairness_origin', field: 'name' };
     show(
       <CatalogueEditor
-        publishedVersion={1}
         view={viewModel({
           competencyForm: { ...newCompetencyForm('insurance'), name: 'UAE nationals preferred' },
           error,
@@ -207,11 +171,11 @@ describe('the draft', () => {
     expect(screen.getByText('Desirable', { selector: 'dd' })).toBeTruthy();
   });
 
-  it('Scenario: A stale save: "Theo Platform changed this draft. Reload to see the latest."', async () => {
+  it('Scenario: A stale save: "Theo Platform changed master data. Reload to see the latest."', async () => {
     const view = viewModel({ error: { ok: false, error: 'stale', by: 'Theo Platform' } });
-    show(<CatalogueEditor publishedVersion={1} view={view} />);
+    show(<CatalogueEditor view={view} />);
     expect(screen.getByRole('alert').textContent).toContain(
-      'Theo Platform changed this draft. Reload to see the latest.',
+      'Theo Platform changed master data. Reload to see the latest.',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(view.onReload).toHaveBeenCalledOnce();
@@ -220,7 +184,6 @@ describe('the draft', () => {
   it('the core limit refusal names the rule under the default suggestions', () => {
     show(
       <CatalogueEditor
-        publishedVersion={1}
         view={viewModel({
           competencyForm: newCompetencyForm('insurance'),
           error: { ok: false, error: 'core_limit', field: 'core' },
@@ -243,25 +206,19 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
     expect(view.onAddHint).toHaveBeenCalledWith('telecom', 'india');
   });
 
-  it('Scenario: A published hint is retired: "Retired" with no controls; a live one is retired, not deleted', () => {
+  it('Scenario: A deleted hint stays listed: "Deleted" with no controls; a live one can be deleted', () => {
     show(detail(model, 'logistics_mobility'));
     const retired = within(section('Regional hints for the UAE')).getAllByRole('row')[1] as HTMLElement;
-    expect(within(retired).getByText('Retired')).toBeTruthy();
+    expect(within(retired).getByText('Deleted')).toBeTruthy();
     expect(within(retired).queryAllByRole('button')).toEqual([]);
     const ksa = section('Regional hints for KSA');
     expect(within(ksa).getByText('Live')).toBeTruthy();
     expect(within(ksa).getByText('Desirable')).toBeTruthy();
-    expect(within(ksa).getByRole('button', { name: 'Retire FASAH customs platform' })).toBeTruthy();
-    expect(within(ksa).queryByRole('button', { name: 'Delete FASAH customs platform' })).toBeNull();
+    expect(within(ksa).getByRole('button', { name: 'Delete FASAH customs platform' })).toBeTruthy();
   });
 
   it('Scenario: A hint cannot be made mandatory: Desirable, no Mandatory option, no default suggestions', () => {
-    show(
-      <CatalogueEditor
-        publishedVersion={1}
-        view={viewModel({ competencyForm: newCompetencyForm('logistics_mobility', 'ksa') })}
-      />,
-    );
+    show(<CatalogueEditor view={viewModel({ competencyForm: newCompetencyForm('logistics_mobility', 'ksa') })} />);
     const dialog = screen.getByRole('dialog', { name: 'Add a regional hint' });
     expect(within(dialog).getByText('Desirable', { selector: 'dd' })).toBeTruthy();
     expect(within(dialog).queryByText(/mandatory/i, { selector: 'label, option, button' })).toBeNull();
@@ -273,7 +230,6 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
     const form = { ...newCompetencyForm('logistics_mobility', 'ksa'), name: 'Must hold a UAE residence visa' };
     show(
       <CatalogueEditor
-        publishedVersion={1}
         view={viewModel({ competencyForm: form, error: { ok: false, error: 'fairness_residency', field: 'name' } })}
       />,
     );
@@ -282,12 +238,7 @@ describe('Feature: Edit regional hints in a catalogue draft', () => {
       'A regional hint is market knowledge shown with evidence, never where someone lives or is from.',
     );
     cleanup();
-    show(
-      <CatalogueEditor
-        publishedVersion={1}
-        view={viewModel({ competencyForm: form, error: { ok: false, error: 'failed' } })}
-      />,
-    );
+    show(<CatalogueEditor view={viewModel({ competencyForm: form, error: { ok: false, error: 'failed' } })} />);
     expect(screen.getByRole('alert').textContent).toBe('That did not go through. Nothing was changed.');
   });
 });
@@ -304,20 +255,18 @@ describe('job types in the draft (AIV-P2-047)', () => {
     expect(screen.getByRole('button', { name: 'Delete Security engineering' })).toBeTruthy();
   });
 
-  it('Scenario: A published job type is retired, never deleted: "Retired" and no controls', () => {
+  it('Scenario: A deleted job type stays listed: "Deleted" and no controls', () => {
     show(<JobTypesTable draft={model} view={viewModel()} />);
     const row = rowOf('Technical writing and support');
-    expect(within(row).getByText('Retired')).toBeTruthy();
+    expect(within(row).getByText('Deleted')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Retire Software engineering' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Delete Software engineering' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete Software engineering' })).toBeTruthy();
   });
 
   it('Scenario: A job type needs exactly four starters: the refusal shows under the starters', () => {
     const form = { ...newJobTypeForm(model), starters: ['a', 'b', 'c', ''] };
     show(
       <CatalogueEditor
-        publishedVersion={1}
         view={viewModel({ jobTypeForm: form, error: { ok: false, error: 'invalid', field: 'starters' } })}
       />,
     );
@@ -330,7 +279,6 @@ describe('job types in the draft (AIV-P2-047)', () => {
   it('Scenario: Error: "That did not go through. Nothing was changed."', () => {
     show(
       <CatalogueEditor
-        publishedVersion={1}
         view={viewModel({ jobTypeForm: newJobTypeForm(model), error: { ok: false, error: 'failed' } })}
       />,
     );
@@ -355,10 +303,7 @@ const regionRow = (label: string) => rowOf(label);
 
 const regionForm = (error: Refusal) => (
   <IntlProvider {...intl}>
-    <CatalogueEditor
-      publishedVersion={1}
-      view={viewModel({ draft: withPacks(regionsModel), packForm: newPackForm('region'), error })}
-    />
+    <CatalogueEditor view={viewModel({ draft: withPacks(regionsModel), packForm: newPackForm('region'), error })} />
   </IntlProvider>
 );
 
@@ -379,12 +324,12 @@ describe('Feature: Add and retire regions in a catalogue draft (AIV-P2-059)', ()
 
   it('Scenario: Retiring a region keeps its hints visible as retired, with no edit, delete or add control', () => {
     show(<RegionsTable draft={regionsModel} view={viewModel()} />);
-    expect(within(regionRow('India')).getByText('Retired')).toBeTruthy();
+    expect(within(regionRow('India')).getByText('Deleted')).toBeTruthy();
     expect(within(regionRow('India')).queryByRole('button')).toBeNull();
     cleanup();
     show(detail(regionsModel, 'payments_fintech'));
     const india = section('Regional hints for India');
-    expect(within(rowOf('UPI and NPCI rules', india)).getByText('Retired')).toBeTruthy();
+    expect(within(rowOf('UPI and NPCI rules', india)).getByText('Deleted')).toBeTruthy();
     expect(within(india).queryByRole('button')).toBeNull();
   });
 
@@ -393,13 +338,10 @@ describe('Feature: Add and retire regions in a catalogue draft (AIV-P2-059)', ()
     if (!ksa) throw new Error('no ksa');
     // A published region is retired, never removed.
     show(<RegionsTable draft={regionsModel} view={viewModel()} />);
-    expect(within(regionRow('KSA')).getByRole('button', { name: 'Retire KSA' })).toBeTruthy();
+    expect(within(regionRow('KSA')).getByRole('button', { name: 'Delete KSA' })).toBeTruthy();
     cleanup();
     show(
-      <CatalogueEditor
-        publishedVersion={1}
-        view={viewModel({ draft: withPacks(regionsModel), packForm: packFormFor(ksa, 'region') })}
-      />,
+      <CatalogueEditor view={viewModel({ draft: withPacks(regionsModel), packForm: packFormFor(ksa, 'region') })} />,
     );
     const dialog = screen.getByRole('dialog', { name: 'Edit region' });
     expect(within(dialog).getByLabelText('Key').hasAttribute('readonly')).toBe(true);
@@ -423,7 +365,7 @@ describe('Feature: Add and retire regions in a catalogue draft (AIV-P2-059)', ()
     );
     expect(refusedRegion({ ok: false, error: 'failed' })).toBe('That did not go through. Nothing was changed.');
     expect(refusedRegion({ ok: false, error: 'stale', by: 'Theo Platform' })).toContain(
-      'Theo Platform changed this draft. Reload to see the latest.',
+      'Theo Platform changed master data. Reload to see the latest.',
     );
   });
 });

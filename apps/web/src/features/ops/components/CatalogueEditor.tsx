@@ -1,15 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Button,
-  Card,
-  Chip,
-  DataTable,
-  StatusBadge,
-  type DataTableColumn,
-  type StatusBadgeStatus,
-} from '@credalent/ui';
+import { Button, Chip, DataTable, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
+import { Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -21,16 +14,14 @@ import type {
   HintRow,
   JobTypeRow,
   PackRow,
-  Refusal,
   RegionRow,
 } from '../domain/catalogueEditor.ts';
 import { MASTER_DATA, masterDataHref, packHref, type MasterDataList } from '../domain/masterData.ts';
 import { CompetencyFormDialog, JobTypeFormDialog, PackFormDialog, RefusalText } from './CatalogueForms.tsx';
 
 /*
- * Master data (AIV-P2-045 to 047, 059): one table per list, with a pack's competencies and regional hints as its
- * sub-items. From the console spec's table rules (operator-console.md); there is no artboard for these tables. Without
- * `view` (no draft open) every table is read-only.
+ * Master data (AIV-P2-045 to 047, 059, 136; a save is live at once): one table per list, with a pack's competencies and regional hints as its
+ * sub-items. From the console spec's table rules (operator-console.md); there is no artboard for these tables.
  */
 
 const BADGES: Record<Exclude<EntryStatus, 'retired'>, StatusBadgeStatus> = {
@@ -63,36 +54,6 @@ export function EntryStatusBadge({ status }: { status: EntryStatus }) {
   );
 }
 
-/** No draft open: what recruiters see, and "Start a draft". */
-export function StartDraft({
-  version,
-  pending,
-  error,
-  onStart,
-}: {
-  version: number;
-  pending: boolean;
-  error: Refusal | null;
-  onStart: () => void;
-}) {
-  const t = useTranslations('ops.catalogue.editor');
-  return (
-    <Card className="flex flex-col gap-3">
-      <p className="text-body text-text">{t('noDraft', { version })}</p>
-      <div>
-        <Button variant="primary" onClick={onStart} disabled={pending}>
-          {pending ? t('starting') : t('start')}
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-body font-semibold text-err-text">
-          <RefusalText error={error} />
-        </p>
-      )}
-    </Card>
-  );
-}
-
 /** The four lists, on every master data page. */
 export function MasterDataTabs({ current }: { current?: MasterDataList }) {
   const t = useTranslations('ops.catalogue.lists');
@@ -119,33 +80,29 @@ const muted = (value: string) => <span className="text-text-2">{value}</span>;
 const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 const strong = (value: string) => <span className="font-semibold">{value}</span>;
 
-/** Edit, then Delete for an entry never published or Retire for a published one (ADR-013 point 6). */
-function RowActions({
-  name,
-  removable,
-  onEdit,
-  onRetire,
-}: {
-  name: string;
-  removable: boolean;
-  onEdit: () => void;
-  onRetire: () => void;
-}) {
+/** An icon button: the name is its accessible name and its hover title. */
+function IconButton({ name, icon: Icon, onClick }: { name: string; icon: LucideIcon; onClick: () => void }) {
+  return (
+    <Button aria-label={name} title={name} onClick={onClick}>
+      <Icon aria-hidden="true" className="size-4" />
+    </Button>
+  );
+}
+
+/** Edit and Delete. Delete is soft (the entry stays, marked "Deleted") and takes a second press. */
+function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
   const t = useTranslations('ops.catalogue.editor');
-  // Delete cannot be undone, so it takes a second press; Retire is undone by discarding the draft.
   const [confirming, setConfirming] = useState(false);
-  const action = removable ? (confirming ? 'confirmRemove' : 'remove') : 'retire';
   return (
     <div className="flex flex-wrap gap-2">
-      <Button aria-label={t('editNamed', { name })} onClick={onEdit}>
-        {t('edit')}
-      </Button>
+      <IconButton name={t('editNamed', { name })} icon={Pencil} onClick={onEdit} />
       <Button
-        aria-label={t(`${action}Named`, { name })}
-        onClick={() => (action === 'remove' ? setConfirming(true) : onRetire())}
+        aria-label={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
+        title={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
+        onClick={() => (confirming ? onDelete() : setConfirming(true))}
         onBlur={() => setConfirming(false)}
       >
-        {t(action)}
+        {confirming ? t('confirmRemove') : <Trash2 aria-hidden="true" className="size-4" />}
       </Button>
     </div>
   );
@@ -164,7 +121,7 @@ const endColumns = <Row extends { status: EntryStatus }>(
     : []),
 ];
 
-/** One list: its heading, its add button while a draft is open, and its table. */
+/** One list: its heading, its add button and its table. */
 function List<Row>({
   title,
   hint,
@@ -187,7 +144,8 @@ function List<Row>({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-body font-semibold text-text">{title}</h2>
         {add && (
-          <Button aria-label={add.name} onClick={add.onClick}>
+          <Button aria-label={add.name} title={add.name ?? add.label} onClick={add.onClick}>
+            <Plus aria-hidden="true" className="size-4" />
             {add.label}
           </Button>
         )}
@@ -206,31 +164,26 @@ const starterList = (row: JobTypeRow) => (
   </ul>
 );
 
-const jobTypeColumns = (t: T, view: EditorViewModel | undefined): DataTableColumn<JobTypeRow>[] => [
+const jobTypeColumns = (t: T, view: EditorViewModel): DataTableColumn<JobTypeRow>[] => [
   { id: 'name', header: t('columns.jobType'), cell: (row) => strong(row.label) },
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'evidence', header: t('evidence'), cell: (row) => muted(row.evidence) },
   { id: 'starters', header: t('columns.starters'), cell: starterList },
-  ...endColumns<JobTypeRow>(
-    t,
-    view &&
-      ((row) => (
-        <RowActions
-          name={row.label}
-          removable={row.status === 'new'}
-          onEdit={() => view.onEditJobType(row)}
-          onRetire={() => void view.onRetireJobType(row.key)}
-        />
-      )),
-  ),
+  ...endColumns<JobTypeRow>(t, (row) => (
+    <RowActions
+      name={row.label}
+      onEdit={() => view.onEditJobType(row)}
+      onDelete={() => void view.onRetireJobType(row.key)}
+    />
+  )),
 ];
 
-export function JobTypesTable({ draft, view }: { draft: DraftModel; view?: EditorViewModel | undefined }) {
+export function JobTypesTable({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
   return (
     <List
       title={t('lists.names.job-types')}
-      add={view && { label: t('editor.addJobType'), onClick: view.onAddJobType }}
+      add={{ label: t('editor.addJobType'), onClick: view.onAddJobType }}
       columns={jobTypeColumns(t, view)}
       rows={draft.jobTypeEntries}
       getRowId={(row) => row.key}
@@ -239,30 +192,25 @@ export function JobTypesTable({ draft, view }: { draft: DraftModel; view?: Edito
   );
 }
 
-const regionColumns = (t: T, view: EditorViewModel | undefined): DataTableColumn<RegionRow>[] => [
+const regionColumns = (t: T, view: EditorViewModel): DataTableColumn<RegionRow>[] => [
   { id: 'name', header: t('columns.region'), cell: (row) => strong(row.label) },
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
-  ...endColumns<RegionRow>(
-    t,
-    view &&
-      ((row) => (
-        <RowActions
-          name={row.label}
-          removable={row.removable}
-          onEdit={() => view.onEditRegion(row)}
-          onRetire={() => void view.onRetireRegion(row.key)}
-        />
-      )),
-  ),
+  ...endColumns<RegionRow>(t, (row) => (
+    <RowActions
+      name={row.label}
+      onEdit={() => view.onEditRegion(row)}
+      onDelete={() => void view.onRetireRegion(row.key)}
+    />
+  )),
 ];
 
-export function RegionsTable({ draft, view }: { draft: DraftModel; view?: EditorViewModel | undefined }) {
+export function RegionsTable({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
   return (
     <List
       title={t('lists.names.regions')}
       hint={t('editor.regionsHint')}
-      add={view && { label: t('editor.addRegion'), onClick: view.onAddRegion }}
+      add={{ label: t('editor.addRegion'), onClick: view.onAddRegion }}
       columns={regionColumns(t, view)}
       rows={draft.regions}
       getRowId={(row) => row.key}
@@ -282,31 +230,22 @@ const packLink = (row: PackRow) => (
   </Link>
 );
 
-const packColumns = (t: T, view: EditorViewModel | undefined): DataTableColumn<PackRow>[] => [
+const packColumns = (t: T, view: EditorViewModel): DataTableColumn<PackRow>[] => [
   { id: 'name', header: t('columns.pack'), cell: packLink },
   { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
   { id: 'competencies', header: t('columns.competencies'), numeric: true, cell: (row) => live(row.competencies) },
   { id: 'hints', header: t('columns.hints'), numeric: true, cell: (row) => live(row.hints) },
-  ...endColumns<PackRow>(
-    t,
-    view &&
-      ((row) => (
-        <RowActions
-          name={row.label}
-          removable={row.removable}
-          onEdit={() => view.onEditPack(row)}
-          onRetire={() => void view.onRetire(row.key)}
-        />
-      )),
-  ),
+  ...endColumns<PackRow>(t, (row) => (
+    <RowActions name={row.label} onEdit={() => view.onEditPack(row)} onDelete={() => void view.onRetire(row.key)} />
+  )),
 ];
 
-export function PacksTable({ draft, view }: { draft: DraftModel; view?: EditorViewModel | undefined }) {
+export function PacksTable({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
   return (
     <List
       title={t('lists.names.industry-packs')}
-      add={view && { label: t('editor.addPack'), onClick: view.onAddPack }}
+      add={{ label: t('editor.addPack'), onClick: view.onAddPack }}
       columns={packColumns(t, view)}
       rows={draft.packs}
       getRowId={(row) => row.key}
@@ -375,31 +314,21 @@ const entryColumns = <Row extends CompetencyRow | HintRow>(t: T, draft: DraftMod
 const competencyActions = (view: EditorViewModel, pack: string) => (row: CompetencyRow) => (
   <RowActions
     name={row.name}
-    removable={row.removable}
     onEdit={() => view.onEditCompetency(pack, row)}
-    onRetire={() => void view.onRetire(pack, row.position)}
+    onDelete={() => void view.onRetire(pack, row.position)}
   />
 );
 
 const hintActions = (view: EditorViewModel, pack: string) => (row: HintRow) => (
   <RowActions
     name={row.name}
-    removable={row.removable}
     onEdit={() => view.onEditHint(pack, row)}
-    onRetire={() => void view.onRetireHint(pack, row)}
+    onDelete={() => void view.onRetireHint(pack, row)}
   />
 );
 
 /** One pack's sub-items: its competencies, then its regional hints, a table per region. */
-export function PackDetail({
-  draft,
-  pack,
-  view,
-}: {
-  draft: DraftModel;
-  pack: PackRow;
-  view?: EditorViewModel | undefined;
-}) {
+export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: PackRow; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
   const editable = pack.status === 'retired' ? undefined : view;
   return (
@@ -454,27 +383,12 @@ export function PackDetail({
   );
 }
 
-/** The open draft: its banner, the refusal outside a form, the page's table and the entry forms. */
-export function CatalogueEditor({
-  publishedVersion,
-  view,
-  actions,
-  children,
-}: {
-  publishedVersion: number;
-  view: EditorViewModel;
-  /** The banner's Discard and "Review and publish" (AIV-P2-049). */
-  actions?: ReactNode;
-  children?: ReactNode;
-}) {
+/** A master data page's table with the refusal outside a form and the entry forms. */
+export function CatalogueEditor({ view, children }: { view: EditorViewModel; children?: ReactNode }) {
   const t = useTranslations('ops.catalogue');
   const formOpen = view.packForm !== null || view.competencyForm !== null || view.jobTypeForm !== null;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface-subtle p-4">
-        <p className="text-body font-semibold text-text">{t('editor.banner', { version: publishedVersion })}</p>
-        {actions}
-      </div>
       {!formOpen && view.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-body font-semibold text-err-text">
           <RefusalText error={view.error} />

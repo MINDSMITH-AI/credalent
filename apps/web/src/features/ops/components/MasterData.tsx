@@ -11,7 +11,7 @@ import { masterDataHref, overviewRows, type EvalRunRow, type MasterDataSection }
 import { JobTypesTable, PackDetail, PacksTable, RegionsTable } from './CatalogueEditor.tsx';
 import { EvalStatusBadge } from './CatalogueEval.tsx';
 
-/** The page's content for its section; the tables are read-only without `view` (no draft open). */
+/** The page's content for its section. */
 export function MasterDataSectionView({
   section,
   draft,
@@ -21,8 +21,8 @@ export function MasterDataSectionView({
 }: {
   section: MasterDataSection;
   draft: DraftModel;
-  view?: EditorViewModel | undefined;
-  /** The open draft's eval, on the evaluations page. */
+  view: EditorViewModel;
+  /** The live version's eval, on the evaluations page. */
   evalPanel?: ReactNode;
   runs?: EvalRunRow[] | undefined;
 }) {

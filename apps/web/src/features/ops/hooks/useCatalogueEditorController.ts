@@ -24,12 +24,11 @@ import {
   saveDraftJobTypeAction,
   saveDraftPackAction,
   saveDraftRegionAction,
-  startCatalogueDraft,
 } from '../services/editCatalogue.ts';
 
 /**
- * Editing the catalogue draft (AIV-P2-045): each save sends the draft's version and the revision the page was loaded
- * with, so a save after another operator's is refused, never overwrites; after a save the page reloads the draft.
+ * Editing master data (AIV-P2-045, 136): each save sends the version the page was loaded with and is live at once, so a
+ * save after another operator's is refused, never overwrites; after a save the page reloads.
  */
 export function useCatalogueEditorController(draft: DraftModel): EditorViewModel {
   const router = useRouter();
@@ -113,21 +112,5 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
       ),
     onRetireHint: (packKey, { region, position }) =>
       send(() => retireDraftEntryAction({ version, revision, entry: 'regionalHint', packKey, region, position })),
-  };
-}
-
-/** "Start a draft" (AIV-P2-045): a copy of the published version, then the page shows the editor. */
-export function useStartDraftController() {
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState<Refusal | null>(null);
-  return {
-    pending,
-    error: failed,
-    onStart: async () => {
-      setPending(true);
-      const result = await startCatalogueDraft().catch((): CatalogueSaveResult => ({ ok: false, error: 'failed' }));
-      setPending(false);
-      if (!result.ok) setFailed(result);
-    },
   };
 }

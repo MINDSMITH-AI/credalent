@@ -13,11 +13,11 @@ export type EvalRunRow = EvalRunRecord & { requesterName: string | null };
 export const masterDataHref = (list: MasterDataList) => `/ops/master-data/${list}` as const;
 export const packHref = (key: string) => `/ops/master-data/industry-packs/${key}` as const;
 
-/** What a page shows: the open draft, or the published version read-only (`editing` false). */
-export function tablesModel({ published, draft }: CatalogueEditorView): { editing: boolean; model: DraftModel } {
-  const shown = draft ?? { ...published, revision: 0, revisedBy: null, revisedAt: new Date(0) };
+/** What every page shows: the live (published) version. A save is live at once, so there is no draft to show. */
+export function tablesModel({ published }: CatalogueEditorView): DraftModel {
+  const shown = { ...published, revision: 0, revisedBy: null, revisedAt: new Date(0) };
   // draftModel returns null only with no draft, and `shown` is always one.
-  return { editing: draft !== null, model: draftModel({ published, draft: shown }) as DraftModel };
+  return draftModel({ published, draft: shown }) as DraftModel;
 }
 
 const live = (rows: readonly { status: string }[]) => rows.filter((r) => r.status !== 'retired').length;

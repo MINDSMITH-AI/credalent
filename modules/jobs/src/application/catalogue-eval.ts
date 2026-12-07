@@ -59,7 +59,11 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
     requestEval: async (operatorId: string, raw: EvalRequestInput): Promise<void> => {
       const input = evalRequestSchema.parse(raw);
       return inTransaction(async (store) => {
-        const { draft, version } = await begin(store, input);
+        // The version the page showed: the live one from the console (AIV-P2-136), a leftover draft notwithstanding.
+        const { published, draft } = await store.read();
+        const target = draft?.version === input.version ? (await begin(store, input)).draft : published;
+        const { version } = target;
+        if (version !== input.version) throw new CatalogueError('stale');
         const at = now();
         const latest = await store.latestRun(version);
         if (isRunning(latest, at)) throw new CatalogueError('eval_running');
@@ -69,8 +73,8 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
         await store.startRun({
           id,
           version,
-          contentHash: contentHash(draft),
-          keys: evalKeys(draft),
+          contentHash: contentHash(target),
+          keys: evalKeys(target),
           requestedBy: operatorId,
           requestedAt: at,
         });
@@ -78,13 +82,20 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
         await store.recordPlatform({
           actorId: operatorId,
           action: 'catalogue.eval_requested',
-          after: { catalogueVersion: version, revision: draft.revision },
+          after: { catalogueVersion: version, revision: draft?.revision ?? 0 },
         });
       });
     },
 
     // shortcut: the newest 50 runs only, page them when operators need older ones.
     listEvalRuns: (): Promise<EvalRunRecord[]> => inSnapshot((store) => store.recentRuns(50)),
+
+    /** The live version's eval state (AIV-P2-136): what the console shows, whatever draft is left over. */
+    getLiveEval: (): Promise<DraftEval> =>
+      inSnapshot(async (store) => {
+        const { published } = await store.read();
+        return draftEvalState(contentHash(published), await store.latestRun(published.version), now());
+      }),
 
     /** The open draft's eval state, or null when no draft is open. */
     getDraftEval: (): Promise<DraftEval | null> =>
