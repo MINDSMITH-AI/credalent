@@ -8,13 +8,16 @@ import { planNextRound } from '../services/planNextRound.ts';
  */
 export function usePlanNextController(): PlanNextView {
   const [pending, start] = useTransition();
-  const [outcome, setOutcome] = useState<PlanNextOutcome | null>(null);
+  const [last, setLast] = useState<{ outcome: PlanNextOutcome | null; interviewId: string | null }>({
+    outcome: null,
+    interviewId: null,
+  });
   return {
     pending,
-    outcome,
+    ...last,
     onPlan: (interviewId) =>
       start(async () => {
-        setOutcome(await planNextRound(interviewId));
+        setLast({ outcome: await planNextRound(interviewId), interviewId });
       }),
   };
 }

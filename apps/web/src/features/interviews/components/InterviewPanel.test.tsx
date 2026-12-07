@@ -44,7 +44,7 @@ const noop = () => {};
 const handlers = {
   onSchedule: noop,
   start: { pending: false, onStart: noop },
-  planNext: { pending: false, outcome: null, onPlan: noop },
+  planNext: { pending: false, outcome: null, interviewId: null, onPlan: noop },
   onMeetingLink: noop,
   onPanel: noop,
 };
@@ -59,7 +59,7 @@ const panel = (rows: InterviewRow[], actions: ComponentProps<typeof RowActions>[
   render(
     <IntlProvider {...intl}>
       <RowActions value={actions}>
-        <InterviewPanel entry={entryOf(...rows)} onClose={noop} onCloseFocus={noop} />
+        <InterviewPanel view={{ selected: entryOf(...rows), onClose: noop, onLeave: noop, onCloseFocus: noop }} />
       </RowActions>
     </IntlProvider>,
   );
@@ -143,10 +143,24 @@ describe('a round with several interviewers', () => {
       row({ id: 'x', interviewer: 'Head of Engineering', status: 'completed', meetingUrl: null, meetingTool: null }),
       row({ id: 'y', interviewerUserId: 'u2' }),
     ]);
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Head of Engineering')).toBeTruthy();
-    expect(within(dialog).getByText('You')).toBeTruthy();
-    expect(within(dialog).getByText('Completed')).toBeTruthy();
-    expect(names(dialog)).toContain('Start interview with Priya Nair');
+    // Each has a section of their own name, so the same button twice can be told apart.
+    const owner = screen.getByRole('region', { name: 'Head of Engineering' });
+    const you = screen.getByRole('region', { name: 'You' });
+    expect(within(owner).getByText('Completed')).toBeTruthy();
+    expect(within(you).getByText('Scheduled')).toBeTruthy();
+    expect(names(you)).toContain('Start interview with Priya Nair');
+  });
+});
+
+describe('"Plan Round 2" from the panel', () => {
+  it('says what it did inside the panel, beside the interview it was pressed on', () => {
+    const planNext = { ...handlers.planNext, outcome: 'planned' as const, interviewId: 'i1' };
+    panel([row({ status: 'completed' })], { ...handlers, planNext });
+    const said = within(screen.getByRole('dialog')).getByRole('status').textContent;
+    expect(said).toBe(intl.messages.interviews.planNextOutcome.planned);
+    cleanup();
+    // Another interview's panel, opened afterwards, does not repeat it.
+    panel([row({ id: 'i2', status: 'completed' })], { ...handlers, planNext });
+    expect(within(screen.getByRole('dialog')).getByRole('status').textContent).toBe('');
   });
 });

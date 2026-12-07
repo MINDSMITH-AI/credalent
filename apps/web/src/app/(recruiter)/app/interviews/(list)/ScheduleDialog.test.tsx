@@ -70,7 +70,7 @@ function Harness({
         schedule: view,
         meetingLink: null,
         start: { pending: false, onStart: () => {} },
-        planNext: { pending: false, outcome: null, onPlan: () => {} },
+        planNext: { pending: false, outcome: null, interviewId: null, onPlan: () => {} },
         panel: null,
       }}
     />

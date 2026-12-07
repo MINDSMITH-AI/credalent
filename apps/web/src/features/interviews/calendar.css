@@ -1,25 +1,11 @@
 /* AIV-P1-305: FullCalendar's classic theme drawn with the Case file tokens, which already follow light and dark. Ink does
    the work: no library palette, and no highlighter (it marks cited evidence only). */
 .interview-calendar {
-  --fc-classic-button: var(--action);
-  --fc-classic-button-border: var(--action);
-  --fc-classic-button-strong: var(--action-hover);
-  --fc-classic-button-strong-border: var(--action-hover);
-  --fc-classic-button-outline: var(--focus);
-  --fc-classic-button-foreground: var(--surface);
-  --fc-classic-ring-color: var(--focus);
   --fc-classic-primary: var(--action);
-  --fc-classic-primary-foreground: var(--surface);
   --fc-classic-event: var(--surface-subtle);
   --fc-classic-event-contrast: var(--text);
-  --fc-classic-background-event: var(--surface-subtle);
-  --fc-classic-background-event-opacity: 100%;
-  --fc-classic-background-event-foreground-opacity: 100%;
-  --fc-classic-highlight: var(--surface-subtle);
-  --fc-classic-today: var(--surface-subtle);
+  --fc-classic-today: var(--bg);
   --fc-classic-now: var(--text);
-  --fc-classic-small-dot-width: 8px;
-  --fc-classic-large-dot-width: 10px;
   --fc-classic-background: var(--surface);
   --fc-classic-faint: var(--surface-subtle);
   --fc-classic-muted: var(--surface-subtle);
@@ -30,4 +16,19 @@
   --fc-classic-border: var(--border);
   --fc-classic-strong-border: var(--border-strong);
   font-family: inherit;
+}
+/* An edge, so an entry stands out on any day, today's tint included. */
+.interview-calendar .calendar-entry {
+  border-color: var(--border-strong);
+}
+/* "+2" sits over the end of a crowded time: that day's entries make room, so it never covers a status. */
+.interview-calendar .calendar-more {
+  width: 1.75rem;
+}
+/* The product's smallest size; the theme's own is 11 px. */
+.interview-calendar .calendar-more * {
+  font-size: 13px;
+}
+.interview-calendar [role='list']:has(.calendar-more) > [role='listitem']:not(:has(.calendar-more)) {
+  margin-inline-end: 1.75rem;
 }

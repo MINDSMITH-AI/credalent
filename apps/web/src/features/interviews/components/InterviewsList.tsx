@@ -303,6 +303,26 @@ export function StatusChip({ status }: { status: InterviewStatus }) {
   );
 }
 
+const lineTones: Record<ChipTone, string> = {
+  neutral: 'text-text-2',
+  ok: 'text-ok-text',
+  warn: 'text-warn-text',
+  err: 'text-err-text',
+  info: 'text-info-text',
+};
+
+/** The same icon and word without the pill, which wraps inside a calendar entry as narrow as one day of the week. */
+export function StatusLine({ status }: { status: InterviewStatus }) {
+  const t = useTranslations('interviews');
+  const { tone, icon } = statuses[status];
+  return (
+    <span data-status={status} className={`flex shrink-0 gap-1 font-semibold ${lineTones[tone]}`}>
+      <span className="flex h-lh items-center">{icon}</span>
+      <span>{t(`status.${status}`)}</span>
+    </span>
+  );
+}
+
 /** The row's action, and for admins and recruiters on an interview still open, its meeting link (AIV-P1-197). */
 export function ActionCell({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');

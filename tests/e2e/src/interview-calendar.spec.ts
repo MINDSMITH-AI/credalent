@@ -2,8 +2,8 @@ import { createAudit } from '@credalent/audit/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import { type Page } from '@playwright/test';
-import { sql } from 'drizzle-orm';
+import { type Locator, type Page } from '@playwright/test';
+import { sql, type SQL } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
@@ -22,12 +22,42 @@ const dayOf = (monday: string, plus: number) => {
 const today = new Date(`${gulfDate(new Date())}T00:00:00Z`);
 const nextMonday = dayOf(today.toISOString().slice(0, 10), (8 - today.getUTCDay()) % 7 || 7);
 const lastMonday = dayOf(nextMonday, -14);
+/** A week with interviews at the same time and one after another. */
+const busyMonday = dayOf(nextMonday, 7);
 const gulf = (day: string, time: string) => new Date(`${day}T${time}:00+04:00`);
 const MEETING = 'https://teams.microsoft.com/l/meetup-join/synthetic-e2e-calendar';
 const week = (monday: string) => `/app/interviews?view=calendar&show=week&date=${monday}`;
 const grid = (page: Page) => page.locator('.interview-calendar');
 /** A calendar entry is a keyboard stop of its own; its text is the candidate, round and status. */
 const entry = (page: Page, candidate: string) => grid(page).locator('[tabindex="0"]').filter({ hasText: candidate });
+
+/** The day's column in Week, its cell in Month. */
+const column = (page: Page, day: string) => grid(page).locator(`[role="cell"][data-date="${day}"]`);
+const nextWeek = (page: Page) => page.getByRole('button', { name: 'Next', exact: true });
+const heading = (page: Page) => page.getByRole('region', { name: 'Interview calendar' }).getByRole('heading').first();
+
+/** The status's icon and whole word lie inside the entry, and nothing is drawn over them. */
+const expectStatusInside = (shown: Locator) =>
+  expect
+    .poll(() =>
+      shown.evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+        const status = el.querySelector('[data-status]');
+        const icon = status?.querySelector('svg');
+        if (!status || !icon) return 'no status or icon';
+        const words = document.createRange();
+        words.selectNodeContents(status);
+        const box = el.getBoundingClientRect();
+        for (const part of [status.getBoundingClientRect(), icon.getBoundingClientRect(), ...words.getClientRects()]) {
+          if (part.left < box.left || part.right > box.right || part.top < box.top || part.bottom > box.bottom)
+            return `outside: ${JSON.stringify([part, box])}`;
+          const top = document.elementFromPoint(part.right - 1, part.top + part.height / 2);
+          if (!top || !el.contains(top)) return `covered by ${top?.className}`;
+        }
+        return 'inside';
+      }),
+    )
+    .toBe('inside');
 
 /** A segment of the switch: its radio is visually hidden, so the label is what a pointer presses. */
 const choose = (page: Page, name: string) =>
@@ -40,8 +70,26 @@ let ayesha: string;
 let workspaceId: string;
 let rami: string;
 let hassan: string;
-const ids = { priya: '', huda: '', anjali: '', daniel: '', sara: '' };
-const jobs = { priya: '', huda: '' };
+const ids = { priya: '', huda: '', omar: '' };
+
+/** What an action may not change: every score, rating and stage in the workspace. */
+const judged = () =>
+  inWorkspace(sql`select (select json_agg(a.stage order by a.id) from intake.application a) as stages,
+    (select count(*) from assessment.result) as scores, (select count(*) from assessment.interview_change) as ratings,
+    (select json_agg(d.competencies) from interviews.scorecard_drafts d where d.competencies::text ~ '"rating": ?[^n]') as drafts`);
+const statusOf = async (id: string) =>
+  (await inWorkspace(sql`select status, scheduled_at from interviews.interview where id = ${id}`))[0];
+async function inWorkspace(query: SQL) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    return await withWorkspace(db, workspaceId, async (tx) => {
+      await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+      return [...(await tx.execute(query))];
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
 
 test.beforeAll(async () => {
   const stamp = Date.now();
@@ -50,16 +98,19 @@ test.beforeAll(async () => {
   hassan = `hassan.calendar.${stamp}@example.com`;
   const created = await approvedWorkspace(ayesha, `Meridian Talent calendar ${stamp}`);
   workspaceId = created.workspaceId;
-  const make = (title: string, candidate: string) => jobWithInterview(created, { title, candidate });
-  const priya = await make('Senior AI Engineer', 'Priya Nair');
-  const huda = await make('Senior AI Engineer', 'Huda Al Mansoori');
-  ids.priya = priya.interviewId;
-  ids.huda = huda.interviewId;
-  jobs.priya = priya.jobId;
-  jobs.huda = huda.jobId;
-  ids.anjali = (await make('Senior Product Manager, Payments', 'Anjali Iyer')).interviewId;
-  ids.daniel = (await make('Senior AI Engineer', 'Daniel Novak')).interviewId;
-  ids.sara = (await make('Senior AI Engineer', 'Sara Al Qahtani')).interviewId;
+  const make = (candidate: string, title = 'Senior AI Engineer') => jobWithInterview(created, { title, candidate });
+  const priya = await make('Priya Nair');
+  const huda = await make('Huda Al Mansoori');
+  const omar = await make('Omar Al Suwaidi');
+  const arjun = await make('Arjun Menon');
+  const anjali = await make('Anjali Iyer', 'Senior Product Manager, Payments');
+  const daniel = await make('Daniel Novak');
+  const sara = await make('Sara Al Qahtani');
+  const maria = await make('Maria Santos');
+  const rana = await make('Rana Malik');
+  const karim = await make('Karim Nasser', 'Senior Product Manager, Payments');
+  const tarek = await make('Tarek Mansour', 'Staff Backend Engineer');
+  Object.assign(ids, { priya: priya.interviewId, huda: huda.interviewId, omar: omar.interviewId });
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const workspaces = createWorkspaces(db, createAudit(db));
@@ -69,19 +120,32 @@ test.beforeAll(async () => {
       await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, title)
         values (${workspaceId}, ${ramiId}, 'interviewer', 'active', 'Rami Panel'),
           (${workspaceId}, ${hassanId}, 'hiring_owner', 'active', 'Hassan Barakat')`);
-      const set = (id: string, status: string, when: Date, url: string | null = null, by = created.creatorUserId) =>
+      const set = (
+        { interviewId: id }: { interviewId: string },
+        status: string,
+        when: Date,
+        url: string | null = null,
+        by = created.creatorUserId,
+      ) =>
         tx.execute(
           sql`update interviews.interview set status = ${status}, scheduled_at = ${when.toISOString()}, meeting_url = ${url},
             interviewer_user_id = ${by} where id = ${id}`,
         );
-      await set(ids.priya, 'scheduled', gulf(dayOf(nextMonday, 1), '14:00'), MEETING, ramiId);
-      await set(ids.anjali, 'scheduled', gulf(dayOf(nextMonday, 3), '10:00'));
-      await set(ids.daniel, 'scorecard_due', gulf(dayOf(lastMonday, 1), '10:00'));
-      await set(ids.sara, 'completed', gulf(dayOf(lastMonday, 3), '11:00'));
+      await set(priya, 'scheduled', gulf(dayOf(nextMonday, 1), '14:00'), MEETING, ramiId);
+      await set(arjun, 'scheduled', gulf(dayOf(nextMonday, 2), '12:00'), MEETING, hassanId);
+      await set(anjali, 'scheduled', gulf(dayOf(nextMonday, 3), '10:00'));
+      await set(daniel, 'scorecard_due', gulf(dayOf(lastMonday, 1), '10:00'));
+      await set(sara, 'completed', gulf(dayOf(lastMonday, 3), '11:00'));
+      // Two at once on Tuesday, two back to back on Wednesday, with the longest status.
+      await set(maria, 'scorecard_due', gulf(dayOf(busyMonday, 1), '10:00'));
+      await set(rana, 'scheduled', gulf(dayOf(busyMonday, 1), '10:15'));
+      await set(karim, 'scorecard_due', gulf(dayOf(busyMonday, 2), '10:00'));
+      await set(tarek, 'scheduled', gulf(dayOf(busyMonday, 2), '10:45'));
     });
     await workspaces.withWorkspace({ userId: created.creatorUserId }, workspaceId, async (ctx) => {
-      for (const jobId of [jobs.priya, jobs.huda]) await workspaces.grantJobAccess(ctx, { userId: ramiId, jobId });
-      for (const jobId of [jobs.priya, jobs.huda]) await workspaces.grantJobAccess(ctx, { userId: hassanId, jobId });
+      // Rami is granted Tarek's job too, where he interviews nobody until he is added to the round.
+      for (const { jobId } of [priya, huda, tarek]) await workspaces.grantJobAccess(ctx, { userId: ramiId, jobId });
+      for (const { jobId } of [priya, huda, arjun]) await workspaces.grantJobAccess(ctx, { userId: hassanId, jobId });
     });
   } finally {
     await db.$client.end();
@@ -94,8 +158,14 @@ test('Scenario: See the week', async ({ page }) => {
   await signIn(page, { email: ayesha });
   await page.goto(week(nextMonday));
   await expect(page.getByText('Times in Asia/Dubai')).toBeVisible();
-  await expect(entry(page, 'Priya Nair')).toContainText('Scheduled');
-  await expect(entry(page, 'Anjali Iyer')).toContainText('Scheduled');
+  const tuesday = column(page, dayOf(nextMonday, 1)).getByRole('button').filter({ hasText: 'Priya Nair' });
+  await expect(tuesday).toContainText('14:00');
+  await expect(tuesday).toContainText('Rami Panel');
+  await expect(tuesday.locator('[data-status="scheduled"]')).toHaveText('Scheduled');
+  await expect(tuesday.locator('[data-status] svg')).toBeVisible();
+  const thursday = column(page, dayOf(nextMonday, 3)).getByRole('button').filter({ hasText: 'Anjali Iyer' });
+  await expect(thursday).toContainText('10:00');
+  await expect(thursday).toContainText('Scheduled');
   // Reloading keeps the calendar, the view and the week; the URL holds those three and nothing else.
   await page.reload();
   await expect(entry(page, 'Priya Nair')).toBeVisible();
@@ -105,12 +175,82 @@ test('Scenario: See the week', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`date=${dayOf(nextMonday, -7)}$`));
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`date=${lastMonday}$`));
-  await expect(entry(page, 'Daniel Novak')).toContainText('Scorecard due');
-  await expect(entry(page, 'Sara Al Qahtani')).toContainText('Completed');
+  await expect(column(page, dayOf(lastMonday, 1)).locator('[data-status] svg')).toBeVisible();
+  await expect(column(page, dayOf(lastMonday, 1))).toContainText(/10:00.*Daniel Novak.*Scorecard due/);
+  await expect(column(page, dayOf(lastMonday, 3))).toContainText(/11:00.*Sara Al Qahtani.*Completed/);
   // The list is still the default, and the switch goes back to it.
   await choose(page, 'List');
   await expect(page).toHaveURL(/\/app\/interviews$/);
   await expect(page.getByRole('table', { name: 'Interviews' })).toBeVisible();
+});
+
+const range = new Intl.DateTimeFormat('en-AE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const weekTitle = (monday: string) => range.formatRange(new Date(monday), new Date(dayOf(monday, 6)));
+
+// SAFETY: mutation check: step() from the last render instead of the address -> this test failed (one step)
+test('Two quick presses are two steps, with no request to the server, and the heading names the days', async ({
+  page,
+}) => {
+  await signIn(page, { email: ayesha });
+  await page.goto(week(nextMonday));
+  await expect(entry(page, 'Priya Nair')).toBeVisible();
+  await expect(heading(page)).toHaveText(weekTitle(nextMonday));
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/app/interviews') asked.push(request.url());
+  });
+  // Both presses in one task: nothing renders between them.
+  await nextWeek(page).evaluate((button: HTMLButtonElement) => (button.click(), button.click()));
+  await expect(heading(page)).toHaveText(weekTitle(dayOf(nextMonday, 14)));
+  await expect(page).toHaveURL(new RegExp(`show=week&date=${dayOf(nextMonday, 14)}$`));
+  // "Next" then "Day" keeps the step.
+  await page.evaluate(() => {
+    for (const [selector, text] of [
+      ['button', 'Next'],
+      ['label', 'Day'],
+    ] as const)
+      [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent === text)?.click();
+  });
+  await expect(page).toHaveURL(new RegExp(`show=day&date=${dayOf(nextMonday, 21)}$`));
+  await expect(column(page, dayOf(nextMonday, 21)).first()).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+// SAFETY: mutation check: the status word kept on one line -> this test failed at 1280 px (outside)
+// SAFETY: mutation check: no room made for "+1" in calendar.css -> this test failed (covered)
+// 1536 px is where "Not scheduled yet" moves beside the calendar.
+for (const width of [1280, 1536]) {
+  test(`A status stays inside its own entry in Month and Week at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, { email: ayesha });
+    for (const show of ['month', 'week']) {
+      for (const [day, names] of [
+        [dayOf(nextMonday, 1), ['Priya Nair']],
+        [dayOf(busyMonday, 1), show === 'month' ? ['Maria Santos', 'Rana Malik'] : ['Maria Santos']],
+        [dayOf(busyMonday, 2), ['Karim Nasser', 'Tarek Mansour']],
+      ] as const) {
+        await page.goto(`/app/interviews?view=calendar&show=${show}&date=${day}`);
+        for (const name of names) await expectStatusInside(entry(page, name));
+      }
+    }
+    // Week has room for one at a time: "+1" opens the day, where both stand side by side.
+    await page.goto(week(busyMonday));
+    await expect(entry(page, 'Rana Malik')).toHaveCount(0);
+    await grid(page).getByRole('button', { name: '+1' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`show=day&date=${dayOf(busyMonday, 1)}$`));
+    for (const name of ['Maria Santos', 'Rana Malik']) await expectStatusInside(entry(page, name));
+  });
+}
+
+test('Week and Day open on the working day', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  for (const show of ['week', 'day']) {
+    await page.goto(`/app/interviews?view=calendar&show=${show}&date=${dayOf(nextMonday, 3)}`);
+    await expect(entry(page, 'Anjali Iyer')).toBeInViewport();
+    await expect(grid(page).getByText('08:00', { exact: true })).toBeInViewport();
+    await expect(grid(page).getByText('05:00', { exact: true })).not.toBeInViewport();
+  }
 });
 
 // SAFETY: mutation check: timeZone="local" in InterviewCalendar -> the Europe/London test failed (Agenda showed 10:00)
@@ -129,11 +269,32 @@ test.describe('in another browser time zone', () => {
   });
 });
 
-test('Scenario: Empty week and loading', async ({ page }) => {
+test('Scenario: Empty week', async ({ page }) => {
   await signIn(page, { email: ayesha });
   await page.goto(week(dayOf(nextMonday, 70)));
-  await expect(page.getByText('No interviews this week.')).toBeVisible();
+  await expect(grid(page)).toBeVisible();
+  await expect(page.getByText('No interviews this week.')).toBeInViewport();
   await expect(page.getByRole('heading', { level: 2, name: 'Not scheduled yet' })).toBeVisible();
+});
+
+// The read that is still running or fails is the route's loading.tsx and error.tsx: states.test.tsx beside them.
+test('Scenario: Loading, until the calendar itself has arrived', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await page.goto('/app/interviews');
+  await expect(page.getByRole('table', { name: 'Interviews' })).toBeVisible();
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_next/static/**', async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await expect(async () => {
+    await choose(page, 'Calendar');
+    await expect(page.getByText('Loading interviews…', { exact: true })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(grid(page)).toHaveCount(0);
+  held.resolve();
+  await expect(grid(page)).toBeVisible();
+  await expect(page.getByText('Loading interviews…')).toHaveCount(0);
 });
 
 test('Scenario: Axe finds nothing in any view, in light and dark', async ({ page }) => {
@@ -149,7 +310,8 @@ test('Scenario: Axe finds nothing in any view, in light and dark', async ({ page
   await expectAccessibleInBothThemes(page);
 });
 
-// SAFETY: mutation check: onCloseAutoFocus removed from the panel's Dialog -> this test failed (focus not on the entry)
+// SAFETY: mutation check: onCloseAutoFocus removed from the panel's Dialog -> this test failed (no action dialog opens)
+// SAFETY: mutation check: focus return without a trigger removed from the shared Dialog -> this test failed
 test('Scenario: Keyboard path, and focus returns to the interview', async ({ page }) => {
   await signIn(page, { email: ayesha });
   await page.goto(week(nextMonday));
@@ -172,8 +334,22 @@ test('Scenario: Keyboard path, and focus returns to the interview', async ({ pag
   await page.keyboard.press('Enter');
   const panel = page.getByRole('dialog', { name: 'Round 1 with Priya Nair' });
   await expect(panel).toBeVisible();
+  // A side panel: the full height, at the end of the window.
+  const box = await panel.boundingBox();
+  const window = page.viewportSize();
+  expect([box?.y, box?.height, (box?.x ?? 0) + (box?.width ?? 0)]).toEqual([0, window?.height, window?.width]);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+  await expect(priya).toBeFocused();
+  // An action's own dialog, opened and saved by keyboard, ends on the entry too.
+  await page.keyboard.press('Enter');
+  await panel.getByRole('button', { name: 'Change meeting link for Priya Nair' }).focus();
+  await page.keyboard.press('Enter');
+  const link = page.getByRole('dialog', { name: 'Meeting link' });
+  await expect(link).toBeVisible();
+  await expect(panel).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(link).toBeHidden();
   await expect(priya).toBeFocused();
   // The chosen interview is page state: nothing in the address or the browser's storage names it.
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
@@ -185,6 +361,11 @@ test('Scenario: A phone opens on the Agenda, with no sideways scroll', async ({ 
   await signIn(page, { email: ayesha });
   await page.goto('/app/interviews?view=calendar');
   await expect(page.getByRole('radio', { name: 'Agenda' })).toBeChecked();
+  // With entries on show, or an empty page would pass.
+  await page.goto(`/app/interviews?view=calendar&date=${busyMonday}`);
+  await expect(page.getByRole('radio', { name: 'Agenda' })).toBeChecked();
+  for (const name of ['Maria Santos', 'Rana Malik', 'Karim Nasser', 'Tarek Mansour'])
+    await expectStatusInside(entry(page, name));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -193,18 +374,25 @@ test('Scenario: A phone opens on the Agenda, with no sideways scroll', async ({ 
 const library = (text: string) => text.includes('timeGridWeek');
 
 test('Scenario: The calendar loads only when it is opened', async ({ page }) => {
-  const chunks = new Map<string, string>();
-  page.on('response', async (response) => {
-    if (response.url().includes('/_next/static/') && response.url().endsWith('.js'))
-      chunks.set(response.url(), await response.text().catch(() => ''));
+  const bodies: Promise<string>[] = [];
+  page.on('response', (response) => {
+    if (response.ok() && response.url().includes('/_next/static/') && response.url().includes('.js'))
+      bodies.push(response.text().catch(() => ''));
   });
+  // Every script's body has been read before it is judged.
+  const loaded = async () => (await Promise.all(bodies)).some(library);
   await signIn(page, { email: ayesha });
-  await page.goto('/app/interviews');
+  // The sign-in pages' scripts are not the list's, and their bodies go with the page.
+  await expect(page).toHaveURL(/\/app/);
+  await page.waitForLoadState('networkidle');
+  bodies.length = 0;
+  await page.goto('/app/interviews', { waitUntil: 'networkidle' });
   await expect(page.getByRole('table', { name: 'Interviews' })).toBeVisible();
-  expect([...chunks.values()].some(library)).toBe(false);
+  expect(bodies.length).toBeGreaterThan(0);
+  expect(await loaded()).toBe(false);
   await choose(page, 'Calendar');
   await expect(grid(page)).toBeVisible();
-  expect([...chunks.values()].some(library)).toBe(true);
+  expect(await loaded()).toBe(true);
 });
 
 test('Scenario: A direct call is still refused', async ({ page, context }) => {
@@ -236,33 +424,59 @@ test('Scenario: A direct call is still refused', async ({ page, context }) => {
     maxRedirects: 0,
   });
   expect(response.status()).toBe(403);
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    const [stored] = await withWorkspace(db, workspaceId, (tx) =>
-      tx.execute<{ status: string; scheduled_at: Date | null }>(
-        sql`select status, scheduled_at from interviews.interview where id = ${ids.huda}`,
-      ),
-    );
-    expect(stored).toEqual({ status: 'to_schedule', scheduled_at: null });
-  } finally {
-    await db.$client.end();
-  }
+  expect(await statusOf(ids.huda)).toEqual({ status: 'to_schedule', scheduled_at: null });
 });
 
 test('Scenario: Schedule from "Not scheduled yet"', async ({ page }) => {
   await signIn(page, { email: ayesha });
   await page.goto(week(nextMonday));
   const card = page.getByRole('region', { name: 'Not scheduled yet' });
-  await expect(card).toContainText('Huda Al Mansoori');
-  await expect(card).toContainText('Senior AI Engineer, Round 1');
-  await card.getByRole('button', { name: 'Schedule Huda Al Mansoori' }).click();
+  await expect(card.getByRole('listitem').filter({ hasText: 'Omar Al Suwaidi' })).toContainText(
+    'Senior AI Engineer, Round 1',
+  );
+  await card.getByRole('button', { name: 'Schedule Omar Al Suwaidi' }).click();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(dayOf(nextMonday, 5));
   await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await dialog.getByRole('button', { name: 'Not now' }).click();
-  await expect(card).not.toContainText('Huda Al Mansoori');
-  await expect(entry(page, 'Huda Al Mansoori')).toContainText('Scheduled');
+  await expect(card).not.toContainText('Omar Al Suwaidi');
+  await expect(column(page, dayOf(nextMonday, 5))).toContainText(/11:00.*Omar Al Suwaidi.*Scheduled/);
+});
+
+test('An added interviewer is named on the entry, and focus comes back to it', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await page.goto(week(busyMonday));
+  const tarek = entry(page, 'Tarek Mansour');
+  await tarek.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add interviewer' }).click();
+  const add = page.getByRole('dialog', { name: /Tarek Mansour/ });
+  await add.getByLabel('Interviewer').selectOption({ label: rami.slice(0, rami.indexOf('@')) });
+  await add.getByLabel('Reason').fill('Synthetic: a second interviewer.');
+  await add.getByRole('button', { name: 'Add interviewer' }).click();
+  await expect(add).toBeHidden();
+  await expect(tarek).toHaveCount(1);
+  await expect(tarek).toContainText('You');
+  await expect(tarek).toContainText('Rami Panel');
+  await expect(tarek).toBeFocused();
+  await page.keyboard.press('Enter');
+  for (const name of ['You', 'Rami Panel'])
+    await expect(page.getByRole('dialog').getByRole('region', { name })).toContainText('Scheduled');
+});
+
+test('"Plan Round 2" says what it did inside the panel', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await page.goto(week(lastMonday));
+  await entry(page, 'Sara Al Qahtani').click();
+  const panel = page.getByRole('dialog', { name: 'Round 1 with Sara Al Qahtani' });
+  await panel.getByRole('button', { name: 'Plan Round 2 for Sara Al Qahtani' }).click();
+  // A status region the open panel does not hide, so a screen reader hears it too.
+  await expect(panel.getByRole('status')).toHaveText(
+    'Next round planned, not scheduled yet. Nobody has been contacted.',
+  );
+  await expect(panel.getByRole('status')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: 'Not scheduled yet' })).toContainText('Senior AI Engineer, Round 2');
 });
 
 test('Scenario: No meeting link, then join and start from the panel', async ({ page }) => {
@@ -275,6 +489,7 @@ test('Scenario: No meeting link, then join and start from the panel', async ({ p
   await anjali.getByRole('button', { name: 'Add meeting link' }).click();
   await expect(page.getByRole('dialog', { name: 'Meeting link' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(entry(page, 'Anjali Iyer')).toBeFocused();
 
   await entry(page, 'Priya Nair').click();
   const priya = page.getByRole('dialog', { name: 'Round 1 with Priya Nair' });
@@ -286,17 +501,24 @@ test('Scenario: No meeting link, then join and start from the panel', async ({ p
   await expect(join).toHaveAttribute('href', MEETING);
   await expect(join).toHaveAttribute('target', '_blank');
   await expect(join).toHaveAttribute('rel', 'noopener noreferrer');
+  const before = await judged();
+  expect((await statusOf(ids.priya))?.['status']).toBe('scheduled');
   await priya.getByRole('button', { name: 'Start interview with Priya Nair' }).click();
-  await expect(page).toHaveURL(/\/app\/interviews\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(new RegExp(`/app/interviews/${ids.priya}$`));
+  expect((await statusOf(ids.priya))?.['status']).toBe('in_progress');
+  expect(await judged()).toEqual(before);
 });
 
 test('Scenario: The calendar shows no more than the list', async ({ page, context }) => {
-  // SAFETY: mutation check: loadInterviews read as an admin (an unscoped read feeding the calendar) -> this test failed
+  // SAFETY: mutation check: loadInterviews lists as an admin (an unscoped read feeding the calendar) -> this test failed (Huda waiting)
   await signIn(page, { email: rami });
   await page.goto(week(nextMonday));
   await expect(entry(page, 'Priya Nair')).toBeVisible();
-  await expect(grid(page).getByText(/Anjali|Huda|Daniel|Sara/)).toHaveCount(0);
-  await expect(page.getByText('Every interview has a time.')).toBeVisible();
+  await expect(grid(page).getByText(/Anjali|Arjun|Omar/)).toHaveCount(0);
+  // Huda has no time yet, on a job Rami is granted: not his interview, so not in "Not scheduled yet" either.
+  const waiting = page.getByRole('region', { name: 'Not scheduled yet' });
+  await expect(waiting).toContainText('Every interview has a time.');
+  await expect(waiting).not.toContainText('Huda');
   await entry(page, 'Priya Nair').click();
   const panel = page.getByRole('dialog', { name: 'Round 1 with Priya Nair' });
   await expect(panel.getByRole('link', { name: /Join the call in Teams/ })).toHaveAttribute('href', MEETING);
@@ -305,10 +527,20 @@ test('Scenario: The calendar shows no more than the list', async ({ page, contex
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: hassan });
   await page.goto(week(nextMonday));
-  await expect(entry(page, 'Huda Al Mansoori')).toBeVisible();
-  await expect(grid(page).getByText(/Anjali|Daniel|Sara/)).toHaveCount(0);
+  await expect(entry(page, 'Arjun Menon')).toBeVisible();
+  await expect(grid(page).getByText(/Anjali|Omar/)).toHaveCount(0);
+  await expect(waiting).toContainText('Huda Al Mansoori');
+  await expect(waiting.getByRole('button', { name: /^Schedule/ })).toHaveCount(0);
   await entry(page, 'Priya Nair').click();
   const owner = page.getByRole('dialog', { name: 'Round 1 with Priya Nair' });
   await expect(owner).toContainText('Teams meeting link saved');
   await expect(owner.getByRole('link', { name: /Join the call/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Where he interviews, he may join.
+  await entry(page, 'Arjun Menon').click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Round 1 with Arjun Menon' })
+      .getByRole('link', { name: /Join the call in Teams/ }),
+  ).toHaveAttribute('href', MEETING);
 });

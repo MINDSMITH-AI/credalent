@@ -1,30 +1,22 @@
 'use client';
-// AIV-P1-305: the chosen interview, with the list's own actions (ActionCell, RowAction) and nothing rebuilt. A dialog,
-// not the side panel the ticket draws: the shared Dialog is the only overlay with a focus trap and focus return.
+// AIV-P1-305: the chosen interview in a side panel, with the list's own actions (ActionCell, RowAction) and nothing rebuilt.
 import { useTranslations } from '@credalent/i18n/react';
 import { Dialog, buttonClassName } from '@credalent/ui';
 import { use } from 'react';
-import type { CalendarEntry } from '../domain/calendar.ts';
+import type { CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import { ActionCell, RowActions, StatusChip } from './InterviewsList.tsx';
 
-export function InterviewPanel({
-  entry,
-  onClose,
-  onCloseFocus,
-}: {
-  entry: CalendarEntry | null;
-  onClose: () => void;
-  onCloseFocus: (event: Event) => void;
-}) {
+type PanelProps = { view: Pick<CalendarView, 'selected' | 'onClose' | 'onLeave' | 'onCloseFocus'> };
+
+export function InterviewPanel({ view: { selected: entry, onClose, onLeave, onCloseFocus } }: PanelProps) {
   const t = useTranslations('interviews');
   const actions = use(RowActions);
+  const { onMeetingLink, onPanel, planNext } = actions;
   const first = entry?.rows[0];
-  // An action that opens a dialog closes the panel first, so two dialogs never stack.
-  const closing = <A extends unknown[]>(act: ((...args: A) => void) | null) =>
-    act && ((...args: A) => (onClose(), act(...args)));
   return (
     <Dialog
+      side
       open={entry !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -45,21 +37,29 @@ export function InterviewPanel({
         <RowActions
           value={{
             ...actions,
-            onSchedule: closing(actions.onSchedule),
-            onMeetingLink: closing(actions.onMeetingLink),
-            onPanel: actions.onPanel && ((row, mode) => (onClose(), actions.onPanel?.(row, mode))),
+            // An action that opens a dialog closes the panel first, so two dialogs never stack.
+            onMeetingLink: onMeetingLink && ((row) => onLeave(() => onMeetingLink(row))),
+            onPanel: onPanel && ((row, mode) => onLeave(() => onPanel(row, mode))),
           }}
         >
           <div className="flex flex-col gap-4">
             <p className="text-body font-semibold">{first.job}</p>
             {entry.rows.map((row) => (
-              <section key={row.id} className="flex flex-col gap-2 border-t border-border pt-3">
+              <section
+                key={row.id}
+                aria-label={row.interviewer ?? t('you')}
+                className="flex flex-col gap-2 border-t border-border pt-3"
+              >
                 <p className="flex flex-wrap items-center gap-2">
                   <span>{row.interviewer ?? t('you')}</span>
                   <StatusChip status={row.status} />
                 </p>
                 <Call row={row} />
                 <ActionCell row={row} />
+                {/* Said here too: the page's own line is behind the panel. Mounted first, so its text is announced. */}
+                <output className="text-meta text-text-2">
+                  {planNext?.outcome && planNext.interviewId === row.id && t(`planNextOutcome.${planNext.outcome}`)}
+                </output>
               </section>
             ))}
           </div>

@@ -2,7 +2,8 @@
 // AIV-P1-305: the calendar beside the list's own table, from Interviews.dc.html's rows. No artboard draws it. Deviations:
 // - The calendar grid is FullCalendar v7 (owner's word, 7 Dec 2026), drawn with Case file tokens; the toolbar, the
 //   "Not scheduled yet" panel and the chosen interview's panel are @credalent/ui.
-// - The chosen interview opens in the shared Dialog, not a side panel (focus trap and focus return come with it).
+// - "Not scheduled yet" is beside the calendar from 1536 px and below it under that: beside it on a smaller screen, a
+//   day of the week is too narrow for an entry's status.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, SegmentedControl } from '@credalent/ui';
 import dynamic from 'next/dynamic';
@@ -41,6 +42,7 @@ export function CalendarSwitch({ view }: { view: CalendarView }) {
 export function CalendarSection({ view }: { view: CalendarView }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
+  const sevenDays = view.show === 'month' || view.show === 'week';
   return (
     <section aria-label={c('title')} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -48,8 +50,8 @@ export function CalendarSection({ view }: { view: CalendarView }) {
           <Button onClick={view.onPrevious}>{c('previous')}</Button>
           <Button onClick={view.onToday}>{c('today')}</Button>
           <Button onClick={view.onNext}>{c('next')}</Button>
-          <h2 aria-live="polite" className="ms-2 font-display text-section text-text">
-            {view.range?.title}
+          <h2 aria-live="polite" className="font-display sm:ms-2 text-section text-text">
+            {view.title}
           </h2>
         </nav>
         <SegmentedControl
@@ -60,31 +62,24 @@ export function CalendarSection({ view }: { view: CalendarView }) {
         />
       </div>
       <p className="text-meta text-text-2">{c('timeZone', { timeZone: view.timeZone })}</p>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-3">
-          {view.ready ? (
-            <InterviewCalendar
-              entries={view.entries}
-              timeZone={view.timeZone}
-              show={view.show}
-              date={view.date}
-              empty={c(`empty.${view.show}`)}
-              onSelect={view.onSelect}
-              onRange={view.onRange}
-            />
-          ) : (
-            <Loading />
-          )}
-          {view.inRange === 0 && view.show !== 'agenda' && (
-            <p className="text-body text-text-2">{c(`empty.${view.show}`)}</p>
-          )}
-        </div>
+      {view.empty && view.show !== 'agenda' && <p className="text-body text-text-2">{c(`empty.${view.show}`)}</p>}
+      <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_16rem]">
+        {/* Seven days keep their width and scroll sideways in here on a small screen; focusable, for the arrow keys. */}
+        {view.ready ? (
+          <div className="overflow-x-auto" {...(sevenDays && { tabIndex: 0, role: 'group', 'aria-label': view.title })}>
+            <div className={sevenDays ? 'min-w-232' : undefined}>
+              <InterviewCalendar view={view} />
+            </div>
+          </div>
+        ) : (
+          <Loading />
+        )}
         <section aria-label={c('unscheduledTitle')}>
           <Card title={c('unscheduledTitle')} level={2}>
             {view.unscheduled.length === 0 ? (
               <p className="text-meta text-text-2">{c('unscheduledEmpty')}</p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-4">
                 {view.unscheduled.map((row) => (
                   <li key={row.id} className="flex flex-col gap-1">
                     <span className="font-semibold">{row.candidate ?? t('unnamed')}</span>
@@ -102,7 +97,7 @@ export function CalendarSection({ view }: { view: CalendarView }) {
           </Card>
         </section>
       </div>
-      <InterviewPanel entry={view.selected} onClose={view.onClose} onCloseFocus={view.onCloseFocus} />
+      <InterviewPanel view={view} />
     </section>
   );
 }

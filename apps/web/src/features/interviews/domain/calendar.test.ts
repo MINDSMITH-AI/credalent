@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCalendarParams, shiftDate, toCalendarEntries, todayIn } from './calendar.ts';
+import { dayIn, parseCalendarParams, shiftDate, shownDays, toCalendarEntries } from './calendar.ts';
 import type { InterviewRow } from './interviews.ts';
 
 const row = (over: Partial<InterviewRow>): InterviewRow => ({
@@ -77,7 +77,7 @@ describe('parseCalendarParams', () => {
     });
   });
 
-  it.each(['view=grid&show=year&date=tomorrow', 'show=&date=2026-13-45', 'date=2026-11-1'])(
+  it.each(['view=grid&show=year&date=tomorrow', 'show=&date=2026-13-45', 'date=2026-11-1', 'date=2026-02-31'])(
     'falls back to the list, the default show and today for %s',
     (query) => expect(params(query)).toEqual({ calendar: false, show: null, date: null }),
   );
@@ -91,7 +91,15 @@ describe('dates', () => {
     expect(shiftDate('2026-01-15', 'month', -1)).toBe('2025-12-01');
   });
 
+  it('shows a month without its neighbours, a week from Monday, or one day', () => {
+    expect(shownDays('2026-11-18', 'month')).toEqual({ first: '2026-11-01', last: '2026-11-30' });
+    expect(shownDays('2026-11-18', 'week')).toEqual({ first: '2026-11-16', last: '2026-11-22' });
+    // A Sunday ends its week; the week crosses a month.
+    expect(shownDays('2026-11-01', 'agenda')).toEqual({ first: '2026-10-26', last: '2026-11-01' });
+    expect(shownDays('2026-11-18', 'day')).toEqual({ first: '2026-11-18', last: '2026-11-18' });
+  });
+
   it("reads today in the workspace's zone", () => {
-    expect(todayIn('Asia/Dubai', new Date('2026-11-19T20:30:00Z'))).toBe('2026-11-20');
+    expect(dayIn(new Date('2026-11-19T20:30:00Z'), 'Asia/Dubai')).toBe('2026-11-20');
   });
 });

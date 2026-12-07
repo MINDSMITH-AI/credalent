@@ -1,18 +1,17 @@
-import { useTimeZone } from '@credalent/i18n/react';
-import type { Route } from 'next';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useFormatter, useTimeZone } from '@credalent/i18n/react';
+import { useSearchParams } from 'next/navigation';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import {
+  dayIn,
   parseCalendarParams,
   shiftDate,
+  shownDays,
   toCalendarEntries,
-  todayIn,
-  type CalendarEntry,
-  type CalendarRange,
-  type CalendarShow,
+  type CalendarParams,
   type CalendarView,
 } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
+import { focusEntry, replaceCalendarInUrl } from '../services/calendarPage.ts';
 
 const phone = '(max-width: 639px)';
 const isNarrow = () => window.matchMedia(phone).matches;
@@ -29,64 +28,69 @@ const onNarrowChange = (listener: () => void) => {
  */
 export function useInterviewCalendarController(rows: InterviewRow[]): CalendarView {
   const timeZone = useTimeZone();
-  const router = useRouter();
-  const pathname = usePathname();
+  const format = useFormatter();
   const params = parseCalendarParams(useSearchParams());
   // Null on the server and the first paint, then the phone width, so a phone never flashes the week.
   const narrow = useSyncExternalStore(onNarrowChange, isNarrow, () => null);
-  const [now] = useState(() => new Date());
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [range, setRange] = useState<CalendarRange | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  const { entries, unscheduled } = useMemo(() => toCalendarEntries(rows, timeZone), [rows, timeZone]);
+  const opener = useRef<string | null>(null);
+  const next = useRef<(() => void) | null>(null);
+  const { entries, unscheduled } = toCalendarEntries(rows, timeZone);
 
-  const show: CalendarShow = params.show ?? (narrow ? 'agenda' : 'week');
-  const date = params.date ?? todayIn(timeZone, now);
-  const go = (next: { calendar: boolean; show?: CalendarShow | undefined; date?: string | undefined }) => {
-    const query = new URLSearchParams();
-    if (next.calendar) query.set('view', 'calendar');
-    if (next.calendar && next.show) query.set('show', next.show);
-    if (next.calendar && next.date) query.set('date', next.date);
-    // The path is this page's own, which typed routes cannot check.
-    router.replace((query.size ? `${pathname}?${query}` : pathname) as Route, { scroll: false });
-  };
-  const step = (by: -1 | 1) => go({ calendar: true, show, date: shiftDate(date, show, by) });
-  const selected: CalendarEntry | null = entries.find((entry) => entry.id === selectedId) ?? null;
+  const today = () => dayIn(new Date(), timeZone);
+  const shown = ({ show, date }: CalendarParams) => ({
+    show: show ?? (narrow ? ('agenda' as const) : ('week' as const)),
+    date: date ?? today(),
+  });
+  const step = (by: -1 | 1) =>
+    replaceCalendarInUrl((now) => {
+      const { show, date } = shown(now);
+      return { show, date: shiftDate(date, show, by) };
+    });
+  const { show, date } = shown(params);
+  const { first, last } = shownDays(date, show);
   return {
     calendar: params.calendar,
-    onCalendarChange: (calendar: boolean) =>
-      go({ calendar, show: params.show ?? undefined, date: params.date ?? undefined }),
+    onCalendarChange: (calendar) => replaceCalendarInUrl(() => ({ calendar })),
     timeZone,
-    /** False until the width is known: the grid waits, so a phone never flashes the week. */
     ready: narrow !== null,
     show,
     date,
-    onShowChange: (value: CalendarShow) => go({ calendar: true, show: value, date: params.date ?? undefined }),
-    onToday: () => go({ calendar: true, show }),
+    // With `ready`: before it the show is a guess, and Node and the browser space a range differently (hydration).
+    title:
+      narrow === null
+        ? ''
+        : format.dateTimeRange(new Date(first), new Date(last), {
+            ...(show === 'day' && { weekday: 'long' }),
+            ...(show !== 'month' && { day: 'numeric' }),
+            month: show === 'month' ? 'long' : 'short',
+            year: 'numeric',
+            timeZone: 'UTC',
+          }),
+    onShowChange: (value) => replaceCalendarInUrl(() => ({ show: value })),
+    onToday: () => replaceCalendarInUrl(() => ({ date: today() })),
     onPrevious: () => step(-1),
     onNext: () => step(1),
     entries,
     unscheduled,
-    range,
-    onRange: (next: CalendarRange) =>
-      setRange((last) =>
-        last && last.title === next.title && last.startDay === next.startDay && last.endDay === next.endDay
-          ? last
-          : next,
-      ),
-    /** Entries inside the days on show: none reads "No interviews this week." */
-    inRange: range ? entries.filter((e) => e.day >= range.startDay && e.day < range.endDay).length : null,
-    selected,
-    onSelect: (id: string, el: HTMLElement) => {
-      opener.current = el;
+    empty: !entries.some(({ day }) => day >= first && day <= last),
+    selected: entries.find((entry) => entry.id === selectedId) ?? null,
+    onSelect: (id) => {
+      opener.current = id;
       setSelectedId(id);
     },
+    onMore: (at) =>
+      replaceCalendarInUrl((now) => ({ show: now.show === 'day' ? 'agenda' : 'day', date: dayIn(at, timeZone) })),
     onClose: () => setSelectedId(null),
-    /** Focus goes back to the entry the panel was opened from (WCAG 2.4.3). */
-    onCloseFocus: (event: Event) => {
-      if (!opener.current?.isConnected) return;
+    onLeave: (open) => {
+      next.current = open;
+      setSelectedId(null);
+    },
+    onCloseFocus: (event) => {
       event.preventDefault();
-      opener.current.focus();
+      if (opener.current) focusEntry(opener.current);
+      next.current?.();
+      next.current = null;
     },
   };
 }
