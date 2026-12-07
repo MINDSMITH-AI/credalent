@@ -19,8 +19,7 @@ export function EmailResults({ view, links }: { view: ResultsView; links: Client
   const tLayout = useTranslations('emails.layout');
   const { outbound } = links;
   const { preview } = view;
-  const wording = (error: ResultsError) =>
-    error === 'rawData' || error === 'failed' ? tShare(error) : t(error === 'changed' ? 'changed' : 'notDecided');
+  const wording = (error: ResultsError) => (error === 'rawData' || error === 'failed' ? tShare(error) : t(error));
   return (
     <PreviewConfirmCard
       title={outbound ? t('title') : t('titleOff')}

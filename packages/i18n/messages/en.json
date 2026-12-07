@@ -3127,13 +3127,15 @@
       "copied": "Report copied.",
       "copyFailed": "The report was not copied. Select the text above and copy it yourself.",
       "changed": "The pack changed. Check the email again.",
+      "unconfirmed": "We could not confirm this send. It may have gone. Close this and check \"Results emailed\" before you send again.",
       "notDecided": "Record the decisions first.",
       "sent": "Results emailed",
       "sentTo": "{name} · {date, date, ::d MMM yyyy}",
       "status": {
         "sending": "Sending",
         "sent": "Sent",
-        "notDelivered": "Not delivered"
+        "notDelivered": "Not delivered",
+        "unknown": "Status not available"
       }
     },
     "share": {

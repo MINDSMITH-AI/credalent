@@ -146,8 +146,9 @@ describe('Scenario Outline: Nothing is sent', () => {
     expect(dialog.textContent).toContain('81 of 100 backed by evidence');
     fake.sendResults.mockResolvedValue({ status: 'sent' });
     await press(dialog, 'Send email');
+    // The dialog keeps its first send id, so nobody an unanswered try reached is emailed twice.
     expect(fake.sendResults).toHaveBeenLastCalledWith(
-      expect.objectContaining({ digest: 'b'.repeat(64), sendId: id(6) }),
+      expect.objectContaining({ digest: 'b'.repeat(64), sendId: id(5) }),
     );
   });
 
@@ -164,10 +165,37 @@ describe('Scenario Outline: Nothing is sent', () => {
 
     await userEvent.clear(email);
     await userEvent.type(email, 'panel.lead@example.com');
-    fake.sendResults.mockRejectedValue(new Error('offline'));
+    fake.sendResults.mockResolvedValue({ status: 'error', error: 'failed' });
     await press(dialog, 'Send email');
     expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through. Nothing was sent.');
     expect(email).toHaveProperty('value', 'panel.lead@example.com');
+  });
+});
+
+describe('A send with no answer', () => {
+  // SAFETY: mutation check: let the rejection reach the card as `failed` -> this test failed ("Nothing was sent")
+  it('never says nothing was sent: it reads the list of sends again, and trying again reuses the send id', async () => {
+    const dialog = await open();
+    fake.sendResults.mockRejectedValueOnce(new Error('offline'));
+    await press(dialog, 'Send email');
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'We could not confirm this send. It may have gone. Close this and check "Results emailed" before you send again.',
+    );
+    expect(dialog.textContent).not.toContain('Nothing was sent');
+    expect(fake.refresh).toHaveBeenCalledOnce();
+    fake.sendResults.mockResolvedValue({ status: 'sent' });
+    await press(dialog, 'Send email');
+    const [first, second] = fake.sendResults.mock.calls.map(([input]) => input);
+    expect(second).toEqual(first);
+    expect(fake.previewResults).toHaveBeenCalledOnce();
+  });
+
+  it('a refusal (403) is an answer: nothing was sent', async () => {
+    const dialog = await open();
+    fake.sendResults.mockRejectedValue(Object.assign(new Error(), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }));
+    await press(dialog, 'Send email');
+    expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through. Nothing was sent.');
+    expect(fake.refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -213,6 +241,7 @@ describe('Scenario: An email that does not arrive', () => {
             { id: 'a', name: 'Hassan Barakat', at, status: 'notDelivered' },
             { id: 'b', name: 'Panel lead', at, status: 'sent' },
             { id: 'c', name: 'CPO, Payments', at, status: 'sending' },
+            { id: 'd', name: 'Head of People', at, status: 'unknown' },
           ]}
         />
       </IntlProvider>,
@@ -222,6 +251,7 @@ describe('Scenario: An email that does not arrive', () => {
       ['Hassan Barakat · 7 Dec 2026Not delivered', true],
       ['Panel lead · 7 Dec 2026Sent', false],
       ['CPO, Payments · 7 Dec 2026Sending', false],
+      ['Head of People · 7 Dec 2026Status not available', false],
     ]);
   });
 });

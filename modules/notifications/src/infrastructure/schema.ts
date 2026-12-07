@@ -17,6 +17,8 @@ const namedProviderId = sql`provider_message_id = nullif(current_setting('app.pr
 /**
  * The send log (AIV-P0-017). `sealed` is the recipient, reply-to, subject and rendered bodies, encrypted at column
  * level (AES-256-GCM); only `recipient_hash` (an HMAC) may be logged. Never log a row.
+ * shortcut: a `pack-results` row's sealed report (AIV-P1-306: candidates' names, decisions, scores and findings) outlives a
+ * candidate's erasure, as a share's view does; AIV-P3-014 (delete my data) must clear it.
  */
 export const message = notifications
   .table(

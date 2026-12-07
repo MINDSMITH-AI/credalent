@@ -43,9 +43,63 @@ describe('carriesRawFileOrContact', () => {
     ['a Blob URL', 'https://stcredalentdev.blob.core.windows.net/cv/sara.pdf'],
     ['a SAS query', 'https://files.credalent.example/cv.pdf?sv=2024-11-04&sig=abc'],
     ['an email', 'sara.alqahtani@example.com'],
-    ['a phone number', '+971 50 123 4567'],
+    ['a Google Drive file', 'See https://drive.google.com/file/d/1AbC/view'],
+    ['a Dropbox file', 'www.dropbox.com/s/abc/cv.pdf'],
+    ['a SharePoint file', 'https://falconpay.sharepoint.com/:b:/s/hr/cv'],
+    ['an international number', '+971 50 123 4567'],
+    ['dots', '+971.50.123.4567'],
+    ['a space after the plus', '+ 971 50 123 4567'],
+    ['brackets', '+(971) 50-123-4567'],
+    ['another country', 'reach me on +44 7700 900123'],
+    ['a 00 prefix', '00971 50 123 4567'],
+    ['a 00 prefix, no spaces', '00971501234567'],
+    ['no prefix', '971 50 123 4567'],
+    ['no prefix, grouped in threes', '971 501 234 567'],
+    ['a Saudi number with no prefix', '966501234567'],
+    ['a local mobile', 'call 050 123 4567 after four'],
+    ['a local mobile, no spaces', 'Tel:0501234567'],
+    ['a local landline', '04-123-4567'],
+    ['no-break spaces', '050\u00a0123\u00a04567'],
+    ['narrow no-break spaces', '+971\u202f50\u202f123\u202f4567'],
+    ['a line break', '050 123\n4567'],
+    ['a line break with spaces', '+971 50 \r\n 1234567'],
+    ['an invisible mark', '050\u200b123\u200e4567'],
+    ['Arabic digits', '٠٥٠ ١٢٣ ٤٥٦٧'],
+    ['a figure before it', 'ext 2 050 123 4567'],
   ])('refuses %s anywhere in the view', (_what, value) => {
-    expect(carriesRawFileOrContact({ ...view, cv: value })).toBe(true);
+    // SAFETY: mutation check: put back the one international pattern on the whole JSON -> 18 of these cases failed
+    for (const field of ['name', 'label', 'roundName', 'job'])
+      expect(carriesRawFileOrContact({ ...view, members: [{ deep: [{ [field]: value }] }] })).toBe(true);
+  });
+
+  it.each([
+    '412 of 460 commits',
+    'AED 1 200 000',
+    'AED 1,200,000,000 in 2024',
+    'AED 1 050 123 456 a year',
+    'Served 10 000 000 requests a day',
+    '75 of 100 backed by evidence · up to 100 if claims hold',
+    'raised accuracy from 0.7123 - 0.8834 on 2 000 questions',
+    '06.2020 - 08.2023',
+    '03/2020 - 05/2021',
+    '01.02.2020 - 03.04.2024',
+    '01/02/24 - 05/06/24',
+    '2020-01-02 2021-03-04',
+    '2026-12-07T08:00:00.000Z',
+    'C++ 2011 - 2014 - 2017',
+    'Levels 0 1 2 3 4 5',
+    '0190d4a2-0512-7345-9000-000000000020',
+    '0512734590ab0512734590ab0512734590ab0512',
+    'https://github.com/candidate/rag-service',
+    'https://code.credalent.example/candidate/rag-service?tab=readme',
+    'Moved 40 teams to SharePoint and dropbox.com',
+    'Round 1 · 2 scorecards · Rami Panel',
+  ])('passes %s', (value) => {
+    expect(carriesRawFileOrContact({ ...view, text: value })).toBe(false);
+  });
+
+  it('tests each text on its own: two fields side by side never make a number', () => {
+    expect(carriesRawFileOrContact({ levels: ['050', '123', '4567'], scores: [50, 1234567] })).toBe(false);
   });
 });
 

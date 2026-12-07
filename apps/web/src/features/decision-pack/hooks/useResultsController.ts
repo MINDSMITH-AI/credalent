@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import type { ClientLinks } from '../domain/pack.ts';
 import { resultsRecipientSchema, type ResultsError, type ResultsView } from '../domain/resultsReport.ts';
 import { copyWhenReady } from '../services/clipboard.ts';
@@ -9,7 +10,9 @@ import { useRecipients } from './useRecipients.ts';
 /**
  * "Email the results" on the pack (AIV-P1-306). Opening it asks the server for the report; Confirm sends only the
  * preview's digest and send id, so what leaves is what the server built and the person saw. A pack that changed in
- * between sends nothing and loads the preview again. Where email is off, Confirm copies the report instead.
+ * between sends nothing and loads the preview again. A send with no answer may have gone: the page's list of sends is
+ * read again and the person told to check it. The open dialog keeps its first send id through all of this, so trying
+ * again never emails anyone twice. Where email is off, Confirm copies the report instead.
  */
 export function useResultsController(
   pack: { jobId: string; packId: string },
@@ -24,16 +27,19 @@ export function useResultsController(
   const [copied, setCopied] = useState<ResultsView['copied']>(null);
   const ids = { jobId: pack.jobId, packId: pack.packId };
 
-  const load = () => {
+  const load = (keep?: { sendId: string }) => {
     setPreview({ status: 'loading' });
-    return services.previewResults(ids).then(setPreview, () => setPreview({ status: 'error', error: 'failed' }));
+    return services.previewResults(ids).then(
+      (next) => setPreview(next.status === 'ready' ? { ...next, ...keep } : next),
+      () => setPreview({ status: 'error', error: 'failed' }),
+    );
   };
 
   /** Nothing left: a changed pack shows its new preview, anything else the card's message (by rejecting). */
-  async function refuse(reason: ResultsError): Promise<false> {
+  async function refuse(reason: ResultsError, sendId: string): Promise<false> {
     setError(reason);
     if (reason !== 'changed') throw new Error(reason);
-    await load();
+    await load({ sendId });
     return false;
   }
 
@@ -63,15 +69,22 @@ export function useResultsController(
           () => false,
         );
         const result = await answer;
-        if (result.status === 'error') return refuse(result.error);
+        if (result.status === 'error') return refuse(result.error, sendId);
         setCopied(written ? 'copied' : 'failed');
         // Ready again: the report may be copied a second time.
         return false;
       }
       const recipients = valid();
       if (!recipients) return false;
-      const result = await services.sendResults({ ...ids, digest, sendId, recipients });
-      if (result.status === 'error') return refuse(result.error);
+      const result = await services.sendResults({ ...ids, digest, sendId, recipients }).catch((thrown: unknown) => ({
+        status: 'error' as const,
+        // A 403 is an answer: nothing was sent. Anything else thrown is no answer, and the emails may have gone.
+        error: saveFailure(thrown) === 'saveForbidden' ? ('failed' as const) : ('unconfirmed' as const),
+      }));
+      if (result.status === 'error') {
+        if (result.error === 'unconfirmed') router.refresh();
+        return refuse(result.error, sendId);
+      }
       setOpen(false);
       reset();
       router.refresh();

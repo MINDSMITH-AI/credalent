@@ -358,6 +358,8 @@ const outcomePorts = (now: () => Date): OutcomePorts => ({
 export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
   evidenceStore(tx).list(workspaceId, { candidateId }, jobId);
 
+export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
+
 /**
  * The "What would change this" checks of the candidate's newest evidence mapping for the job (AIV-P1-027), as the
  * system: what the interview guide (AIV-P2-003) aims its questions with, in the worker's workspace transaction.

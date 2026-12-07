@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { EvidenceStore } from '../application/evidence.ts';
 import { openContradictions, shownAs } from '../domain/corroboration.ts';
-import { EvidenceError } from '../domain/evidence.ts';
+import { EvidenceError, isCandidatesWord } from '../domain/evidence.ts';
 import {
   comparison,
   competencyLink,
@@ -274,3 +274,22 @@ export function evidenceStore(tx: Tx): EvidenceStore {
     },
   };
 }
+
+/**
+ * Which of `itemIds` are more than the candidate's word (`isCandidatesWord`), from the items as stored: also one of an
+ * earlier mapping run, which a pack's stored summary may still cite (AIV-P1-306). An item no longer held is not among
+ * them: there is nothing left to inspect. Unauthorised: the caller has authorised the record that cites them.
+ */
+export const readInspectedItemIdsAsSystem = async (
+  tx: Tx,
+  workspaceId: string,
+  itemIds: readonly string[],
+): Promise<Set<string>> => {
+  if (itemIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: item.id, provenance: item.provenance, strength: item.strength, source: { kind: source.kind } })
+    .from(item)
+    .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
+    .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, [...itemIds])));
+  return new Set(rows.filter((row) => !isCandidatesWord(row)).map((row) => row.id));
+};

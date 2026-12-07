@@ -104,20 +104,52 @@ export const reminderDue = (
 /** `days` is the workspace's `clientShareLinkDays` setting, read when the link is made (AIV-P1-051). */
 export const shareExpiry = (sharedAt: Date, days: number) => new Date(sharedAt.getTime() + days * 86_400_000);
 
-// A Blob or SAS URL, an email address or a phone number: none may reach the client (AGENTS.md 1.9).
-const RAW_OR_CONTACT = [
+// A Blob or SAS URL, a file on a file-sharing site, or an email address: none may reach the client (AGENTS.md 1.9). A
+// sharing site needs a path after it, so "moved 40 teams to SharePoint" and a code or portfolio host pass.
+const RAW_OR_EMAIL = [
   /\.blob\.core\.windows\.net/i,
   /[?&](sig|se|sv)=/i,
+  /(?:^|[/.\s(])(?:drive\.google\.com|docs\.google\.com|dropbox\.com|1drv\.ms|onedrive\.live\.com|[\w-]+\.sharepoint\.com|we\.tl|wetransfer\.com)\/\S/i,
   /[^\s@"]+@[^\s@"]+\.[a-z]{2,}/i,
-  // International form only: dates and ids in the JSON are digit runs too.
-  /\+\d[\d ()-]{7,}\d/,
 ];
 
+/** What may stand between two digits of one phone number; `holdsPhone` first makes every space and line break one space. */
+const GAP = String.raw`[ ().\-/\u2010-\u2015]{0,3}`;
+// +971 50 123 4567, + 971 …, 00971 …: an international prefix and 9 to 15 digits. "C++ 2011" is no prefix.
+const PREFIXED = new RegExp(
+  String.raw`(?:(?<![+\d])\+[\s(]{0,2}|(?<!\d|\d[ .,])00[\s-]?)[1-9](?:${GAP}\d){8,14}(?!\d)`,
+);
+// 971 50 123 4567: a Gulf country code with no prefix.
+// shortcut: any other country's number written with no +, 00 or leading 0 passes, as it reads like any figure; add its
+// code here when a pilot's candidates write theirs so.
+const GULF = new RegExp(String.raw`(?<!\d|\d[.,])(?:971|966|965|968|973|974)(?:${GAP}\d){8,9}(?!\d)`);
+// 050 123 4567, 04 123 4567: a local number, 9 to 11 digits from its leading 0.
+const LOCAL = new RegExp(String.raw`(?<!\d|\d[.,])0[1-9](?:${GAP}\d){7,9}(?!\d)`);
+// Digit runs that only look like one: ids and hashes, full dates, and figures grouped in threes ("AED 1 050 123 456").
+const IDS = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[0-9a-f]{16,}\b/gi;
+const DATES = /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}([./-])\d{1,2}\1(?:\d{4}|\d{2})\b/g;
+const GROUPED = /(?<!\d)[1-9]\d{0,2}(?:\s\d{3})+(?!\s?\d)/g;
+
+const holdsPhone = (value: string): boolean => {
+  const text = value
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\s+/g, ' ')
+    // Arabic-Indic and Persian digits.
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf))
+    .replace(IDS, '|');
+  return PREFIXED.test(text) || GULF.test(text) || LOCAL.test(text.replace(DATES, '|').replace(GROUPED, '|'));
+};
+
 /**
- * Whether the view carries a raw file link or a contact detail. The view has no such field by construction; this is
- * the second check, on the JSON as a whole, before anything is shared or sent (AIV-P1-306).
+ * Whether anything in the view carries a raw file link or a contact detail. The view has no such field by construction;
+ * this is the second check before anything is shared or sent (AIV-P1-306). Each text is tested on its own, as written:
+ * two fields side by side never make a number, and a number split over two lines still is one.
  */
 export const carriesRawFileOrContact = (view: object): boolean => {
-  const json = JSON.stringify(view);
-  return RAW_OR_CONTACT.some((pattern) => pattern.test(json));
+  let found = false;
+  JSON.stringify(view, (_key, value: unknown) => {
+    if (typeof value === 'string') found ||= holdsPhone(value) || RAW_OR_EMAIL.some((pattern) => pattern.test(value));
+    return value;
+  });
+  return found;
 };

@@ -18,6 +18,12 @@ const LEVELS = 5;
 /** A colleague by display name; one with none is read as their address, which never leaves in a report. */
 const named = (by: string | null) => (by?.includes('@') ? null : by);
 
+/** Every text on one line: a line break inside a name or a finding could otherwise draw another person's entry. */
+const oneLine = (report: Report): Report =>
+  JSON.parse(JSON.stringify(report), (_key, value: unknown) =>
+    typeof value === 'string' ? value.replace(/[\s\p{Cc}]+/gu, ' ').trim() : value,
+  ) as Report;
+
 const section = (title: string, items: Section['items'], empty: string): Section => ({
   title,
   items: items.length > 0 ? items : [{ text: empty, source: null }],
@@ -25,8 +31,9 @@ const section = (title: string, items: Section['items'], empty: string): Section
 
 /**
  * The results of a decided pack, in the pack's order and the pack's own words. SAFETY: built from the fields named here
- * only (AGENTS.md 1.9): no quote (a CV's words, an interviewer's note), contact detail, file, recruiter's fact or note,
- * recorded reason or interviewer's recommendation can reach it, whatever else the pack carries. Credalent's own
+ * only (AGENTS.md 1.9): no stored quote, contact field, file, recruiter's fact or note, recorded reason or interviewer's
+ * recommendation is read. The findings themselves are the model's sentences about those quotes, so one may stay close to
+ * the CV's or an interviewer's words: the preview is where a person checks that before it leaves. Credalent's own
  * recommendation is left out too: the decision is made.
  */
 export function resultsReport(
@@ -121,7 +128,7 @@ export function resultsReport(
   };
 
   const by = named(decided.by);
-  return {
+  return oneLine({
     title: t('emails.packResults.subject', { jobTitle: pack.job }),
     recorded: by
       ? t('emails.packResults.recorded', { name: by, date: decided.at })
@@ -142,7 +149,7 @@ export function resultsReport(
       sections: [interviews(m.scorecards), ...evidence(m)],
     })),
     closing: [t('emails.packResults.basis'), t('emails.packResults.closing')],
-  };
+  });
 }
 
 /** The previewed report by its digest: the server builds the report again and refuses when it differs. */
@@ -171,14 +178,21 @@ export const sendResultsSchema = z.strictObject({
 });
 export const copyResultsSchema = z.strictObject(previewed);
 
-export type ResultsError = 'notDecided' | 'rawData' | 'changed' | 'failed';
+/** `unconfirmed`: no answer came back, so the emails may have gone. */
+export type ResultsError = 'notDecided' | 'rawData' | 'changed' | 'failed' | 'unconfirmed';
 type Refused = { status: 'error'; error: ResultsError };
 export type ResultsPreview = { status: 'ready'; report: Report; digest: string; sendId: string } | Refused;
 export type SendResultsResult = { status: 'sent' } | Refused;
 export type CopyResultsResult = { status: 'copied'; text: string } | Refused;
 
 /** One results email as the pack page lists it, from the audit log and the send log. */
-export type SentResult = { id: string; name: string; at: Date; status: 'sending' | 'sent' | 'notDelivered' };
+export type SentResult = {
+  id: string;
+  name: string;
+  at: Date;
+  /** `unknown`: the send log no longer has the email. */
+  status: 'sending' | 'sent' | 'notDelivered' | 'unknown';
+};
 
 /** "Email the results", or "Copy the results" where email is off; its controller hook builds it. */
 export type ResultsView = Pick<

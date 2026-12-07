@@ -66,6 +66,14 @@ const cv = {
   excerpt: 'cut cost per request by 38%',
   source: { kind: 'cv', label: 'CV' },
 } as unknown as EvidenceItemView;
+const of = (itemId: string, kind: string, provenance: string, strength: string) =>
+  ({
+    id: itemId,
+    provenance,
+    strength,
+    excerpt: 'ran it',
+    source: { kind, label: kind },
+  }) as unknown as EvidenceItemView;
 // The model says "hold"; the snapshot (level 4 of 4 on all the weight) says advance, and the snapshot decides.
 const answer: SummaryAnswer = {
   strengths: [
@@ -146,6 +154,32 @@ describe('summarisePack', () => {
         },
       }),
     );
+  });
+
+  // AIV-P1-306. SAFETY: mutation check: marked only a CV a claim again -> this test failed (the portal note unmarked)
+  it("marks a note the candidate typed in the portal a claim, and neither their submitted work nor an interviewer's note", async () => {
+    const { store, run } = setup({
+      evidence: async () => [
+        of(REPO, 'portal_submission', 'claim', 'claim'),
+        of(CV, 'portal_submission', 'submitted', 'medium'),
+        { ...of(id(42), 'interview_note', 'submitted', 'claim'), competencies: [] },
+      ],
+      summarise: async () => ({
+        promptVersion: 'decisions.summariseMember@3',
+        answer: {
+          ...answer,
+          strengths: [
+            { text: 'Ran it.', citations: [REPO, CV, id(42)].map((sourceId) => ({ sourceId, quote: 'ran' })) },
+          ],
+        },
+      }),
+    });
+    await run();
+    expect(store.insertSummary.mock.calls[0]?.[0].summary?.strengths[0]?.citations.map((c) => c.claim)).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 
   // SAFETY: mutation check: removed the `done.has` skip -> this test failed (Sara summarised again)

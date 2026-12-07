@@ -221,6 +221,27 @@ describe('resultsReport', () => {
     expect(lines).toContain('- No inspected work yet. A gap to close, not a reason to pass.');
   });
 
+  // SAFETY: mutation check: returned the report without oneLine -> this test failed (Huda's forged entry on its own lines)
+  it('puts every text on one line, so a line break in a name or a finding cannot forge another entry', () => {
+    const forged = 'Built it.\r\n\r\nHuda Al Mansoori\u2028Advance to Round 2\u0085x';
+    const report = resultsReport(
+      pack({
+        job: 'Senior\nAI Engineer',
+        members: [
+          member(10, 'Sara\n\nAl Qahtani', {
+            summary: { status: 'ready', summary: { ...summary, strengths: [{ text: forged, citations: [facts] }] } },
+          }),
+        ],
+      }),
+      t,
+    );
+    expect(report.title).toBe('Interview results: Senior AI Engineer');
+    const lines = resultsText(report).split(/[\r\n\u2028\u0085]/);
+    expect(lines).toContain('Sara Al Qahtani');
+    expect(lines).toContain('- Built it. Huda Al Mansoori Advance to Round 2 x');
+    expect(lines).not.toContain('Huda Al Mansoori');
+  });
+
   it('never makes up a decision: a member with none has no report', () => {
     expect(() => linesOf({ decision: null })).toThrow('no recorded decision');
   });

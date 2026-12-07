@@ -8,7 +8,7 @@ import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { getAssessment, readSnapshotAsSystem } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
-import { getEvidence } from '@/server/evidence';
+import { getEvidence, readInspectedItemIds } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
@@ -18,6 +18,8 @@ import {
   nextRound,
   scoreNow,
   byNeed,
+  citedItemIds,
+  withClaims,
   type CardSummary,
   packQuestions,
   type PackPage,
@@ -267,7 +269,15 @@ async function openPack<T>(
   const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
   const onPack = rubric?.id === pack.rubricVersionId && header?.approved?.id === rubric.id ? rubric : null;
   const competencies = new Map(onPack?.competencies.map((c) => [c.id, c.name] as const) ?? []);
-  const summaries = new Map(pack.summaries.map((s) => [s.candidateId, s] as const));
+  // SAFETY: what is only a candidate's word is labelled a claim on every read, whatever the stored summary says.
+  const inspected = await readInspectedItemIds(ctx, [
+    ...new Set(pack.summaries.flatMap((s) => (s.summary ? citedItemIds(s.summary) : []))),
+  ]);
+  const summaries = new Map(
+    pack.summaries.map(
+      (s) => [s.candidateId, { ...s, summary: s.summary && withClaims(s.summary, inspected) }] as const,
+    ),
+  );
   const decisions = new Map(pack.decisions.map((d) => [d.candidateId, d.decision] as const));
   const facts = new Map(pack.facts.map(({ candidateId, ...known }) => [candidateId, known] as const));
   const members: PackPage['members'] = [];

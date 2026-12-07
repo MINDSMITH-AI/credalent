@@ -10,7 +10,8 @@ import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates
 import { createDb, uuidv7, withWorkspace, type Db } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
-import { createEvidence } from '@credalent/evidence/composition';
+import type { EvidenceContract } from '@credalent/evidence';
+import { createEvidence, readInspectedItemIdsAsSystem } from '@credalent/evidence/composition';
 import { createIntake } from '@credalent/intake/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import type { NotificationsContract, PackResultsData } from '@credalent/notifications';
@@ -52,6 +53,7 @@ let admin: Db;
 let app: Db;
 let workspaces: WorkspacesContract;
 let decisions: DecisionsContract;
+let evidence: EvidenceContract;
 let notifications: NotificationsContract;
 let w1: string;
 let w2: string;
@@ -127,7 +129,7 @@ beforeAll(async () => {
   workspaces = createWorkspaces(app, audit);
   const jobs = createJobs(workspaces, audit, now);
   const intake = createIntake(workspaces, createCandidates(workspaces, now), jobs, displayNamesInWorkspace, audit, now);
-  const evidence = createEvidence(workspaces, audit, now);
+  evidence = createEvidence(workspaces, audit, now);
   const assessment = createAssessment(workspaces, audit, jobs, now);
   decisions = createDecisions(workspaces, jobs, assessment, audit, now);
   notifications = createNotifications({
@@ -341,6 +343,9 @@ describe('Scenario Outline: Nothing is sent', () => {
   // SAFETY: mutation check: removed the carriesRawFileOrContact check from releasing() -> this test failed (each was sent)
   it.each([
     ['a phone number in a quoted source', { summaries: [{ quote: 'call me on +971 50 123 4567' }] }],
+    // SAFETY: mutation check: put back the international pattern alone -> this case failed (it was sent)
+    ['a local phone number in a quoted source', { summaries: [{ quote: 'call me on 050 123 4567' }] }],
+    ['a local phone number in a source label', { summaries: [{ label: 'CV 0501234567' }] }],
     ["a candidate's email", { summaries: [{ quote: 'sara.alqahtani@example.com' }] }],
     ['a file link', { summaries: [{ quote: 'https://stcredalent.blob.core.windows.net/cv/sara.pdf' }] }],
   ])('refuses %s, queuing nothing', async (_what, extra) => {
@@ -369,6 +374,9 @@ describe('Scenario Outline: Only the job recruiters and admins', () => {
   ])('%s is refused (403), with nothing queued or audited', async (_who, userId) => {
     const before = await written();
     await expect(sendAs(userId, w1)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      as(userId, w1, (ctx) => decisions.checkResults(ctx, packId, { report: REPORT })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     await expect(
       as(userId, w1, (ctx) => decisions.exportResults(ctx, packId, { report: REPORT })),
     ).rejects.toBeInstanceOf(ForbiddenError);
@@ -426,5 +434,41 @@ describe('Scenario: Email is off in the pilot', () => {
       sql`select actor_id, subject_id, note, after from audit.entry where action = 'pack.exported'`,
     );
     expect(entry).toEqual({ actor_id: AYESHA, subject_id: packId, note: null, after: { jobId, format: 'text' } });
+  });
+});
+
+describe("What is only the candidate's word", () => {
+  // SAFETY: mutation check: readInspectedItemIdsAsSystem kept every row -> this test failed (the note and the CV listed)
+  it('a typed portal note and a CV are not inspected, submitted work and an interviewer note are; another workspace reads none', async () => {
+    const ids = await as(AYESHA, w1, async (ctx) => {
+      const made: string[] = [];
+      for (const [kind, provenance, strength] of [
+        ['portal_submission', 'claim', 'claim'],
+        ['cv', 'claim', 'supporting'],
+        ['document', 'submitted', 'medium'],
+        ['interview_note', 'submitted', 'claim'],
+      ] as const) {
+        const { itemIds } = await evidence.recordEvidence(ctx, {
+          candidateId: sara,
+          source: {
+            kind,
+            label: kind,
+            url: null,
+            blobFileId: null,
+            capturedAt: NOW,
+            checkedAt: null,
+            checkMethod: null,
+          },
+          items: [{ excerpt: `Synthetic ${kind}`, excerptSpan: null, provenance, strength, limit: 'Synthetic.' }],
+          synthetic: true,
+        });
+        made.push(...itemIds);
+      }
+      return made;
+    });
+    const inspected = await withWorkspace(app, w1, (tx) => readInspectedItemIdsAsSystem(tx, w1, [...ids, uuidv7()]));
+    expect(ids.map((itemId) => inspected.has(itemId))).toEqual([false, false, true, true]);
+    expect(inspected.size).toBe(2);
+    expect((await withWorkspace(app, w2, (tx) => readInspectedItemIdsAsSystem(tx, w1, ids))).size).toBe(0);
   });
 });

@@ -15,6 +15,8 @@ import { clientViewFrom, type ClientLinks, type ClientView, type ShareDates } fr
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
+const SENT_STATUS = { queued: 'sending', sent: 'sent', failed: 'notDelivered', bounced: 'notDelivered' } as const;
+
 /**
  * The results emails sent from the pack, newest first (AIV-P1-306): who and when from the audit log, whether it arrived
  * from the send log. Not authorised itself: the caller has read the pack as someone who may share it.
@@ -33,7 +35,7 @@ async function sentResults(ctx: WorkspaceContext, packId: string): Promise<SentR
       id: e.id,
       name: e.note ?? '',
       at: e.occurredAt,
-      status: status === 'sent' ? 'sent' : status === 'queued' ? 'sending' : 'notDelivered',
+      status: status && status !== 'cancelled' ? SENT_STATUS[status] : 'unknown',
     };
   });
 }
