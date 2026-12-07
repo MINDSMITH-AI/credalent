@@ -302,7 +302,7 @@
         "evidence_requested": "Evidence requested",
         "interview_scheduled": "Interview scheduled",
         "round_complete": "Round {round} complete",
-        "round_decided": "Round {round} complete",
+        "round_over": "Round {round} complete",
         "not_taken_forward": "Not taken forward",
         "withdrawn": "Withdrawn"
       },
@@ -312,7 +312,7 @@
         "evidence_requested": "The recruiter asked for more evidence. Use the link in their email to add it.",
         "interview_scheduled": "Round {round}. The recruiter sends you the details.",
         "round_complete": "The recruiter is deciding who goes to Round {next}.",
-        "round_decided": "The recruiter will contact you about the next step.",
+        "round_over": "The recruiter will contact you about the next step.",
         "not_taken_forward": "The hiring team decided not to continue with this application.",
         "withdrawn": "This application is closed."
       }

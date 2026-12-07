@@ -24,13 +24,16 @@ export const CANDIDATE_STAGES = [
   'evidence_requested',
   'interview_scheduled',
   'round_complete',
-  'round_decided',
+  'round_over',
   'not_taken_forward',
   'withdrawn',
 ] as const;
 export type CandidateStage = (typeof CANDIDATE_STAGES)[number];
 
-/** Each recruiter stage before any interview the candidate knows of; total over intake's stages. */
+/**
+ * Each recruiter stage before any interview the candidate knows of; total over intake's stages. Intake has no "assessment
+ * finished" stage: "Evidence reviewed" starts when a person takes the application out of the Inbox.
+ */
 const BEFORE_INTERVIEWS = {
   new: 'received',
   first_pass_done: 'received',
@@ -46,24 +49,31 @@ const BEFORE_INTERVIEWS = {
 export const inProgress = (stage: CandidateStage) => stage !== 'not_taken_forward' && stage !== 'withdrawn';
 
 /**
- * The stage in candidate words. An interview with no time yet is not announced: the recruiter tells the candidate first.
- * `round_decided` is a round whose decision is recorded, so the page no longer says the recruiter is deciding; it does
- * not say what was decided (AGENTS.md 1.5: the recruiter contacts them).
+ * The stage in candidate words; `rounds` is how many the job's plan has. An interview with no time yet is not announced:
+ * the recruiter tells the candidate first. `round_over` is a round after which nobody is being chosen for a next one:
+ * it was the last, its decision is recorded, or the next is already planned. It never says what was decided
+ * (AGENTS.md 1.5: the recruiter contacts them).
  */
+// shortcut: intake records only Round 1's "advance" (`round2_shortlist`), so after a later round the page says the recruiter
+// is deciding until the next interview is planned; read the pack's decision when intake gets a stage per round.
 export function candidateStage(
   stage: RecruiterStage,
   interviews: readonly InterviewState[],
+  rounds: number,
   requestWaiting: boolean,
 ): { stage: CandidateStage; round: number | null } {
   const base = BEFORE_INTERVIEWS[stage];
   if (!inProgress(base)) return { stage: base, round: null };
-  const known = interviews.filter((i) => i.status !== 'cancelled' && i.status !== 'to_schedule');
+  const planned = interviews.filter((i) => i.status !== 'cancelled');
+  const known = planned.filter((i) => i.status !== 'to_schedule');
   if (known.length > 0) {
     const round = Math.max(...known.map((i) => i.round));
-    // A panel round is complete once every interview of it was held; one whose time passed was held (`scorecard_due`).
-    const held = known.every((i) => i.round < round || i.status === 'completed' || i.status === 'scorecard_due');
-    if (!held) return { stage: 'interview_scheduled', round };
-    return { stage: stage === 'round2_shortlist' && round === 1 ? 'round_decided' : 'round_complete', round };
+    // A panel round is complete once none of its interviews is still to come.
+    if (known.some((i) => i.round === round && i.status === 'scheduled'))
+      return { stage: 'interview_scheduled', round };
+    const over =
+      round >= rounds || (stage === 'round2_shortlist' && round === 1) || planned.some((i) => i.round > round);
+    return { stage: over ? 'round_over' : 'round_complete', round };
   }
   return { stage: requestWaiting ? 'evidence_requested' : base, round: null };
 }

@@ -105,8 +105,8 @@ export function mergeUseCases(ports: MergePorts) {
    * nothing is deleted, the merge records what moved, and the audit entry is written last. Refused unless both are
    * different, unmerged people of the workspace; an automatic merge of a pair merged meanwhile is skipped (null).
    */
-  // shortcut: candidate-accounts' workspace_link still names the merged person, so their portal shows that record; move
-  // it with the merge once candidate accounts link to workspaces (AIV-P3-007).
+  // candidate-accounts' workspace_link keeps naming the merged person: My applications follows the merge when it reads
+  // (`survivingPersonAsSystem`, AIV-P3-012), so an undo needs nothing there.
   async function merge(
     ctx: WorkspaceContext,
     survivorId: string,

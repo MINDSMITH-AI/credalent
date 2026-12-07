@@ -8,7 +8,8 @@ import Link from 'next/link';
 // - no Plus tag, "Manage subscription", gap report, portfolio, tailored CVs, interview preparation or matches: Plus
 //   (AIV-P4-009, AIV-P4-013 to AIV-P4-015); the list therefore takes the full width;
 // - no evidence request card yet: AIV-P3-013. The summary line already counts the requests;
-// - "View job" only while the job is open: a job taken down has no page to open.
+// - "View job" only while the job is open: a job taken down has no page to open. It is the standard 40 px button, not
+//   the artboard's small one (target size, DESIGN.md).
 
 export type MyApplicationsProps = { firstName: string; applications: MyApplication[] };
 

@@ -28,7 +28,7 @@ export type AccountStore = {
   /** The consent, locked for update so a link and a withdrawal of it never interleave; null when not this account's. */
   getConsentForUpdate(accountId: string, consentId: string): Promise<Consent | null>;
   setWithdrawn(accountId: string, consentId: string, at: Date): Promise<void>;
-  /** Inserts the link; the existing one when the account is already linked to that workspace candidate. */
+  /** Inserts the link; the existing one when the account is already linked to that candidate by that consent. */
   insertLink(link: WorkspaceLink): Promise<WorkspaceLink>;
   listLinks(accountId: string): Promise<WorkspaceLink[]>;
   listApplicationTargets(accountId: string): Promise<ApplicationTarget[]>;

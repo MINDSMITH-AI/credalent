@@ -1,0 +1,2 @@
+ALTER TABLE "candidate_accounts"."workspace_link" DROP CONSTRAINT "workspace_link_account_workspace_candidate_key";--> statement-breakpoint
+ALTER TABLE "candidate_accounts"."workspace_link" ADD CONSTRAINT "workspace_link_consent_candidate_key" UNIQUE("account_id","consent_id","workspace_candidate_id");

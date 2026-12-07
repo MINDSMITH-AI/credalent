@@ -23,6 +23,7 @@ import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type WorkspacesContract } from '@credalent/workspaces';
 import { effectiveStatus } from './domain/interview.ts';
+import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
@@ -321,10 +322,22 @@ export const isInterviewerAsSystem = async (tx: Tx, workspaceId: string, intervi
 
 /**
  * An application's interviews as the candidate's own list needs them (AIV-P3-012): round and status at `now`, never the
- * interviewer, scorecard or competencies. Not authorised itself.
+ * interviewer, scorecard or competencies, and how many rounds the job's plan has. Not authorised itself.
  */
-export const readInterviewStatesAsSystem = async (tx: Tx, workspaceId: string, applicationId: string, now: Date) =>
-  (await interviewStore(tx).forApplication(workspaceId, applicationId)).map((i) => ({
-    round: i.round,
-    status: effectiveStatus(i, now),
-  }));
+export async function readInterviewStatesAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  application: { id: string; jobId: string },
+  now: Date,
+) {
+  const store = interviewStore(tx);
+  const interviews = await store.forApplication(workspaceId, application.id);
+  const plan =
+    (await store.findPlan(workspaceId, application.jobId)) ??
+    (await store.findPlan(workspaceId, null)) ??
+    BUILT_IN_PLAN;
+  return {
+    interviews: interviews.map((i) => ({ round: i.round, status: effectiveStatus(i, now) })),
+    rounds: plan.length,
+  };
+}

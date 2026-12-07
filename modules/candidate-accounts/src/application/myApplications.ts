@@ -14,7 +14,12 @@ export type MyApplicationsPorts = {
   /** The person a duplicate merge left standing (AIV-P1-018), whose application it now is. */
   survivingPerson: (tx: Tx, workspaceId: string, candidateId: string) => Promise<string>;
   application: Read<{ id: string; stage: RecruiterStage; receivedAt: Date } | null>;
-  interviews: (tx: Tx, workspaceId: string, applicationId: string) => Promise<InterviewState[]>;
+  /** The application's interviews, and how many rounds the job's plan has. */
+  interviews: (
+    tx: Tx,
+    workspaceId: string,
+    application: { id: string; jobId: string },
+  ) => Promise<{ interviews: InterviewState[]; rounds: number }>;
   /** Whether a sent evidence request waits for the candidate's answer. */
   requestWaiting: Read<boolean>;
   listing: (
@@ -30,6 +35,8 @@ export type MyApplicationsPorts = {
  */
 // shortcut: a few small queries per application, one workspace at a time; batch them per workspace if a candidate's list
 // grows past a few dozen.
+// shortcut: when both merged records had applied to the job, the survivor's application stands and the other's interviews
+// stay on the emptied one (interviews schema.ts), so the stage can step back; it follows once a merge moves interviews.
 export async function listMyApplications(ports: MyApplicationsPorts, accountId: string): Promise<MyApplication[]> {
   const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
   // By application: two linked records merged into one person are one application.
@@ -41,8 +48,8 @@ export async function listMyApplications(ports: MyApplicationsPorts, accountId: 
       const listing = await ports.listing(tx, workspaceId, jobId);
       if (!application || !listing) return;
       const requestWaiting = await ports.requestWaiting(tx, workspaceId, candidateId, jobId);
-      const interviews = await ports.interviews(tx, workspaceId, application.id);
-      const stage = candidateStage(application.stage, interviews, requestWaiting);
+      const { interviews, rounds } = await ports.interviews(tx, workspaceId, { id: application.id, jobId });
+      const stage = candidateStage(application.stage, interviews, rounds, requestWaiting);
       // Strict: a field the contract does not name is refused, never sent on.
       const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, requestWaiting });
       found.set(application.id, { receivedAt: application.receivedAt, view });

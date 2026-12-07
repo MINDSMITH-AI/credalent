@@ -18,7 +18,7 @@ export function getMyApplications(userId: string): Promise<MyApplication[]> {
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
       application: readApplicationStageAsSystem,
-      interviews: (tx, workspaceId, applicationId) => readInterviewStatesAsSystem(tx, workspaceId, applicationId, now),
+      interviews: (tx, workspaceId, application) => readInterviewStatesAsSystem(tx, workspaceId, application, now),
       requestWaiting: (tx, workspaceId, candidateId, jobId) =>
         requestWaitingAsSystem(tx, workspaceId, candidateId, jobId, now),
       listing: readListingAsSystem,

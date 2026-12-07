@@ -67,7 +67,7 @@ export function accountStore(tx: Tx): AccountStore {
         .where(
           and(
             eq(workspaceLink.accountId, link.accountId),
-            eq(workspaceLink.workspaceId, link.workspaceId),
+            eq(workspaceLink.consentId, link.consentId),
             eq(workspaceLink.workspaceCandidateId, link.workspaceCandidateId),
           ),
         );
@@ -84,17 +84,17 @@ export function accountStore(tx: Tx): AccountStore {
     listApplicationTargets(accountId) {
       return (
         tx
-          .selectDistinct({
+          .select({
             workspaceId: workspaceLink.workspaceId,
             // Never null: filtered below.
             jobId: sql<string>`${consent.jobId}`,
             workspaceCandidateId: workspaceLink.workspaceCandidateId,
           })
           .from(consent)
-          // By workspace, not consent id: a second application in a workspace keeps the first one's link.
+          // SAFETY: by consent, never by workspace: another link there can name another person (schema.ts).
           .innerJoin(
             workspaceLink,
-            and(eq(workspaceLink.accountId, consent.accountId), eq(workspaceLink.workspaceId, consent.workspaceId)),
+            and(eq(workspaceLink.accountId, consent.accountId), eq(workspaceLink.consentId, consent.id)),
           )
           .where(and(eq(consent.accountId, accountId), isNull(consent.withdrawnAt), isNotNull(consent.jobId)))
       );

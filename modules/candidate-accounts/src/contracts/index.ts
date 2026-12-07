@@ -82,7 +82,7 @@ export interface CandidateAccountsContract {
   /**
    * Links the account to the workspace's candidate record. Throws `CandidateAccountError('consent_required')`, linking
    * nothing, unless the consent is this account's, open, for that workspace, and for the reason's purpose
-   * (`applied` → `apply_to_job`). Linking the same workspace candidate again returns the existing link.
+   * (`applied` → `apply_to_job`). Linking the same candidate by the same consent again returns the existing link.
    * `workspaceId` and `workspaceCandidateId` must be the server-side result of the apply or answer flow in the same
    * request, never client input: the consent check binds the workspace and the purpose, not the job or the candidate
    * record, so AIV-P3-008 must not rely on it to tie a link to one job. The caller audits the
@@ -90,10 +90,10 @@ export interface CandidateAccountsContract {
    */
   linkToWorkspace(ctx: CandidateAccountContext, input: LinkToWorkspaceInput): Promise<WorkspaceLink>;
   /**
-   * The jobs this account shared an application with: each open consent's job with every candidate record the account
-   * is linked to in that workspace (My applications, AIV-P3-012). Opaque ids, for the server only.
+   * The jobs this account shared an application with: each open consent's job with the candidate record that consent's
+   * own link names (My applications, AIV-P3-012). Opaque ids, for the server only.
    */
   listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]>;
-  /** Every workspace link, oldest first (erasure, AIV-P3-014). */
+  /** Every workspace link, oldest first (erasure, AIV-P3-014): one per application, so a candidate record can repeat. */
   listMyWorkspaceLinks(ctx: CandidateAccountContext): Promise<WorkspaceLink[]>;
 }

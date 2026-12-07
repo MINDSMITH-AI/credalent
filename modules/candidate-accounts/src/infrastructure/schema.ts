@@ -98,7 +98,9 @@ export const workspaceLink = candidateAccounts
         columns: [t.accountId, t.consentId],
         foreignColumns: [consent.accountId, consent.id],
       }),
-      unique('workspace_link_account_workspace_candidate_key').on(t.accountId, t.workspaceId, t.workspaceCandidateId),
+      // One link per consent, so an application's consent leads only to the record it was filed under (AIV-P3-012): after
+      // a wrong duplicate merge is undone, an account can hold links to two different people in one workspace.
+      unique('workspace_link_consent_candidate_key').on(t.accountId, t.consentId, t.workspaceCandidateId),
       // Must list exactly LINK_REASONS (domain/account.ts); changing it needs a new migration.
       check('workspace_link_reason_check', sql`${t.reason} in ('applied', 'answered_evidence_request')`),
       candidateAccountPolicy('workspace_link_owner_isolation', t.accountId),

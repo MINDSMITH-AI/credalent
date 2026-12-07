@@ -167,7 +167,7 @@ const listPorts = (): MyApplicationsPorts => ({
   inWorkspace: (workspaceId, work) => withWorkspace(app, workspaceId, work),
   survivingPerson: survivingPersonAsSystem,
   application: readApplicationStageAsSystem,
-  interviews: (tx, workspaceId, applicationId) => readInterviewStatesAsSystem(tx, workspaceId, applicationId, NOW),
+  interviews: (tx, workspaceId, application) => readInterviewStatesAsSystem(tx, workspaceId, application, NOW),
   requestWaiting: (tx, workspaceId, candidateId, jobId) =>
     requestWaitingAsSystem(tx, workspaceId, candidateId, jobId, NOW),
   listing: readListingAsSystem,
@@ -660,25 +660,44 @@ describe('Feature: My applications', () => {
     expect(await mine(HUDA)).toContainEqual(expect.objectContaining({ title: 'QA Automation Engineer', slug: null }));
   });
 
-  it('follows a duplicate merge to the person whose application it now is', async () => {
+  // SAFETY: mutation check: joined consent to workspace_link by workspace instead of consent id -> this test failed
+  it("a merge shows the one application left, and undoing a wrong merge never shows the other person's", async () => {
+    const omar: SignedIn = {
+      accountId: '0190d4a2-0000-7000-8000-00000000c604',
+      verifiedEmail: 'omar.aziz@example.com',
+    };
+    const mineOnSae = await apply(sae, { email: 'x@example.com', name: 'Omar Aziz' }, omar);
     const other = await as((ctx) =>
       intake.receiveApplication(ctx, {
-        jobId: qa,
+        jobId: sae,
         source: 'referral',
         person: {
-          displayName: 'Arjun M.',
+          displayName: 'Omar Azizi',
           synthetic: true,
-          identifiers: [{ type: 'email', value: 'arjun.other@example.com' }],
+          identifiers: [{ type: 'email', value: 'omar.azizi@example.com' }],
         },
       }),
     );
-    await admin.execute(
-      sql`update intake.application set person_id = ${other.personId} where id = ${arjunSae.applicationId}`,
+    const { mergeId } = await as((ctx) =>
+      candidates.mergePeople(ctx, other.personId, mineOnSae.personId, 'Synthetic: same person.'),
     );
-    await admin.execute(
-      sql`update candidates.person set merged_into_id = ${other.personId} where id = ${arjunSae.personId}`,
+    expect((await mine(omar.accountId)).map((a) => a.title)).toEqual(['Senior AI Engineer']);
+    // Applying while merged files the application under the survivor, so the account is linked to both records.
+    await as((ctx) => jobs.publishJob(ctx, qa, { publicDescriptor: 'A logistics platform' }));
+    const onQa = await apply(qa, { email: 'x@example.com', name: 'Omar Aziz' }, omar);
+    expect(onQa.personId).toBe(other.personId);
+
+    await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
+    const listed = (await mine(omar.accountId)).map((a) => a.id);
+    expect(listed.toSorted()).toEqual([mineOnSae.applicationId, onQa.applicationId].toSorted());
+    expect(listed).not.toContain(other.applicationId);
+  });
+
+  it('a withdrawn consent is no longer read', async () => {
+    const [{ id } = { id: '' }] = await admin.execute<{ id: string }>(
+      sql`select id from candidate_accounts.consent where account_id = ${ARJUN}`,
     );
-    // The survivor's other application was never shared by this account, so it stays out of the list.
-    expect((await mine(ARJUN)).map((a) => a.id)).toEqual([arjunSae.applicationId]);
+    await accounts.withAccount(ARJUN, (ctx) => accounts.withdrawConsent(ctx, id));
+    expect(await mine(ARJUN)).toEqual([]);
   });
 });
