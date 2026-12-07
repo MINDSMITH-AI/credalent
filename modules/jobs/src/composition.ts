@@ -37,7 +37,13 @@ import { historyStore } from './infrastructure/catalogue-history.ts';
 import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/catalogue-eval.ts';
 import { publishStore } from './infrastructure/catalogue-publish.ts';
 import { heaviestTwo } from './domain/apply.ts';
-import { findApplyJob, findBySlug, listOpen, workspaceOfOpenSlug } from './infrastructure/public-reads.ts';
+import {
+  findApplyJob,
+  findBySlug,
+  listingForApplicant,
+  listOpen,
+  workspaceOfOpenSlug,
+} from './infrastructure/public-reads.ts';
 import { approvedRubric, countJobs, jobHiringOwner, jobStore, jobTitle } from './infrastructure/repository.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
@@ -220,6 +226,9 @@ export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedR
 
 /** A job's title as the system reads it, for the candidate upload portal (AIV-P1-041); null when there is no such job. */
 export const readJobTitleAsSystem = jobTitle;
+
+/** The candidate's own list's read of a job they applied to (AIV-P3-012): its public listing only. */
+export const readListingAsSystem = listingForApplicant;
 
 /**
  * A job's title and its approved rubric's domain pack by name ("Payments and fintech"; null: none), as the system:

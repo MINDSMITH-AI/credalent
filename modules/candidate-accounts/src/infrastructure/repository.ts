@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { AccountStore } from '../application/accounts.ts';
 import { account, consent, profile, workspaceLink } from './schema.ts';
 
@@ -80,6 +80,24 @@ export function accountStore(tx: Tx): AccountStore {
         .from(workspaceLink)
         .where(eq(workspaceLink.accountId, accountId))
         .orderBy(asc(workspaceLink.createdAt), asc(workspaceLink.id));
+    },
+    listApplicationTargets(accountId) {
+      return (
+        tx
+          .selectDistinct({
+            workspaceId: workspaceLink.workspaceId,
+            // Never null: filtered below.
+            jobId: sql<string>`${consent.jobId}`,
+            workspaceCandidateId: workspaceLink.workspaceCandidateId,
+          })
+          .from(consent)
+          // By workspace, not consent id: a second application in a workspace keeps the first one's link.
+          .innerJoin(
+            workspaceLink,
+            and(eq(workspaceLink.accountId, consent.accountId), eq(workspaceLink.workspaceId, consent.workspaceId)),
+          )
+          .where(and(eq(consent.accountId, accountId), isNull(consent.withdrawnAt), isNotNull(consent.jobId)))
+      );
     },
   };
 }

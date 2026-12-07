@@ -28,10 +28,10 @@ import { RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { budgetResetAt } from './domain/budget.ts';
 import { servedBy } from './domain/mapping.ts';
-import { followUpPolicy } from './domain/request.ts';
+import { followUpPolicy, portalOpen } from './domain/request.ts';
 import { isTestingRubric } from './domain/skill-signals/classify.ts';
 import { cvParseUseCases, parseCv, parseOutcome, type CvPorts, type ParsePorts } from './application/cvParse.ts';
 import type { WorkspacesContract } from '@credalent/workspaces';
@@ -455,6 +455,26 @@ export function createNotDeliveredHandler<P extends NotDelivered>(config: {
         );
     },
   };
+}
+
+/**
+ * Whether a sent evidence request waits for the candidate's answer on this job, as the system reads it for the candidate's
+ * own list (AIV-P3-012). A link that has expired no longer waits. Not authorised itself.
+ */
+export async function requestWaitingAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+  now: Date,
+): Promise<boolean> {
+  const open = await requestStore(tx).getOpen(workspaceId, candidateId, jobId);
+  if (!open) return false;
+  const [link] = await tx
+    .select({ expiresAt: portalToken.expiresAt })
+    .from(portalToken)
+    .where(and(eq(portalToken.workspaceId, workspaceId), eq(portalToken.requestId, open.id)));
+  return !!link && portalOpen(open.status, link.expiresAt, now);
 }
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');

@@ -1,8 +1,10 @@
-// URLs from docs/01-design/screens.md. Only built pages are linked (AIV-P1-095); CV check, Plans, Portfolio, Apply and
-// My applications join when their tickets (AIV-P3-004, -008, -010, -012, AIV-P4) ship.
+// URLs from docs/01-design/screens.md. Only built pages are linked (AIV-P1-095); CV check, Plans and Portfolio join when
+// their tickets (AIV-P3-010, AIV-P4) ship.
 export const headerLinks = [{ key: 'jobs', href: '/candidates/jobs' }] as const;
 
+/** Beside the links: signed out, then signed in (AIV-P3-012). */
 export const accountLink = { key: 'createAccount', href: '/candidates/signup' } as const;
+export const myApplicationsLink = { key: 'myApplications', href: '/candidates/me' } as const;
 
 // "For recruiters" goes to the marketing site, which is the root page until AIV-P5-E01 builds it.
 export const footerLinks = [

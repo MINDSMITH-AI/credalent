@@ -2,7 +2,8 @@
 import type { EventDefinition } from '@credalent/db/outbox';
 import { z } from 'zod';
 import type { CandidateAccountContext, LinkToWorkspaceInput, RecordConsentInput } from '../application/accounts.ts';
-import type { Account, Consent, SignUpInput, WorkspaceLink } from '../domain/account.ts';
+import type { Account, ApplicationTarget, Consent, SignUpInput, WorkspaceLink } from '../domain/account.ts';
+import { CANDIDATE_STAGES } from '../domain/stage.ts';
 
 export {
   CandidateAccountError,
@@ -13,6 +14,7 @@ export {
 } from '../domain/account.ts';
 export type {
   Account,
+  ApplicationTarget,
   CandidateAccountErrorCode,
   Consent,
   ConsentPurpose,
@@ -21,6 +23,24 @@ export type {
   WorkspaceLink,
 } from '../domain/account.ts';
 export type { CandidateAccountContext, LinkToWorkspaceInput, RecordConsentInput } from '../application/accounts.ts';
+export { inProgress } from '../domain/stage.ts';
+export type { CandidateStage } from '../domain/stage.ts';
+
+/**
+ * Everything My applications may show of one application (AIV-P3-012). Strict and complete: no score, rank, pack,
+ * workspace, client, recruiter or note. `slug` is null once the job is no longer open.
+ */
+export const myApplicationSchema = z.strictObject({
+  id: z.uuid(),
+  title: z.string(),
+  descriptor: z.string(),
+  location: z.string().nullable(),
+  slug: z.string().nullable(),
+  stage: z.enum(CANDIDATE_STAGES),
+  round: z.int().nullable(),
+  requestWaiting: z.boolean(),
+});
+export type MyApplication = z.infer<typeof myApplicationSchema>;
 
 /**
  * Written to `candidate_accounts.outbox` in the transaction that stamps a consent's withdrawal (application.consent_
@@ -69,6 +89,11 @@ export interface CandidateAccountsContract {
    * share in that workspace's transaction (AGENTS.md 3.6; AIV-P3-008, AIV-P3-013).
    */
   linkToWorkspace(ctx: CandidateAccountContext, input: LinkToWorkspaceInput): Promise<WorkspaceLink>;
+  /**
+   * The jobs this account shared an application with: each open consent's job with every candidate record the account
+   * is linked to in that workspace (My applications, AIV-P3-012). Opaque ids, for the server only.
+   */
+  listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]>;
   /** Every workspace link, oldest first (erasure, AIV-P3-014). */
   listMyWorkspaceLinks(ctx: CandidateAccountContext): Promise<WorkspaceLink[]>;
 }

@@ -49,6 +49,9 @@ export type WorkspaceLink = {
   createdAt: Date;
 };
 
+/** A job the account shared an application with, and its candidate record in that workspace (AIV-P3-012). */
+export type ApplicationTarget = { workspaceId: string; jobId: string; workspaceCandidateId: string };
+
 /**
  * Field names in this module's contract that hold candidate personal data (AGENTS.md 1.2). apps/web registers them with
  * the telemetry scrubber at start-up (instrumentation.ts), so they are redacted in logs and telemetry. Never log them.

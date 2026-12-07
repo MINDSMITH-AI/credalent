@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountLink, footerLinks, headerLinks, isCurrent } from './links.ts';
+import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink } from './links.ts';
 
 describe('isCurrent', () => {
   it('matches the page and the pages under it, not a sibling that shares a prefix', () => {
@@ -12,7 +12,7 @@ describe('isCurrent', () => {
 
 describe('the frame links', () => {
   it('lead only to pages that exist (AIV-P1-095)', () => {
-    const hrefs = [...headerLinks, accountLink, ...footerLinks].map(({ href }) => href).toSorted();
-    expect(hrefs).toEqual(['/', '/candidates/jobs', '/candidates/jobs', '/candidates/signup']);
+    const hrefs = [...headerLinks, accountLink, myApplicationsLink, ...footerLinks].map(({ href }) => href).toSorted();
+    expect(hrefs).toEqual(['/', '/candidates/jobs', '/candidates/jobs', '/candidates/me', '/candidates/signup']);
   });
 });

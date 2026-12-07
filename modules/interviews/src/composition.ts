@@ -22,6 +22,7 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type WorkspacesContract } from '@credalent/workspaces';
+import { effectiveStatus } from './domain/interview.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
@@ -317,3 +318,13 @@ export const readInterviewJobAsSystem = async (tx: Tx, workspaceId: string, inte
  */
 export const isInterviewerAsSystem = async (tx: Tx, workspaceId: string, interviewId: string, userId: string | null) =>
   userId !== null && (await interviewStore(tx).find(workspaceId, interviewId))?.interviewerUserId === userId;
+
+/**
+ * An application's interviews as the candidate's own list needs them (AIV-P3-012): round and status at `now`, never the
+ * interviewer, scorecard or competencies. Not authorised itself.
+ */
+export const readInterviewStatesAsSystem = async (tx: Tx, workspaceId: string, applicationId: string, now: Date) =>
+  (await interviewStore(tx).forApplication(workspaceId, applicationId)).map((i) => ({
+    round: i.round,
+    status: effectiveStatus(i, now),
+  }));

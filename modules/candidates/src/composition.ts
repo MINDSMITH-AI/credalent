@@ -133,6 +133,21 @@ export const readPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
 };
 
 /**
+ * The person `personId` is part of now, following duplicate merges (AIV-P1-018), as the system reads it for the
+ * candidate's own list (AIV-P3-012). Not authorised itself.
+ */
+export async function survivingPersonAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<string> {
+  const store = candidateStore(tx);
+  let id = personId;
+  for (let hops = 0; hops < 20; hops++) {
+    const next = (await store.getPerson(workspaceId, id))?.mergedIntoId;
+    if (!next) return id;
+    id = next;
+  }
+  throw new Error('merge chain too long');
+}
+
+/**
  * Names a still-unnamed person from their CV, as the system, in the worker's transaction (AIV-P1-090). Never overwrites a
  * name: false when the person is already named. The caller audits it.
  */

@@ -127,7 +127,6 @@
         "jobs": "Jobs",
         "forRecruiters": "For recruiters"
       },
-      "placeholder": "This page is not available yet.",
       "signOut": "Sign out",
       "failed": "We could not load this page. Try again.",
       "retry": "Try again"
@@ -291,6 +290,32 @@
     "signIn": {
       "noAccount": "New to Credalent?",
       "createAccount": "Create free account"
+    },
+    "myApplications": {
+      "summary": "{name}, you have {applications, plural, =0 {no applications} one {# application} other {# applications}} in progress{requests, plural, =0 {.} one { and # request waiting on you.} other { and # requests waiting on you.}}",
+      "applications": "Applications",
+      "empty": "You have not applied to any job yet.",
+      "browse": "Browse jobs",
+      "stage": {
+        "received": "Received",
+        "evidence_reviewed": "Evidence reviewed",
+        "evidence_requested": "Evidence requested",
+        "interview_scheduled": "Interview scheduled",
+        "round_complete": "Round {round} complete",
+        "round_decided": "Round {round} complete",
+        "not_taken_forward": "Not taken forward",
+        "withdrawn": "Withdrawn"
+      },
+      "next": {
+        "received": "A recruiter will review your work. No action needed from you yet.",
+        "evidence_reviewed": "No action needed from you yet.",
+        "evidence_requested": "The recruiter asked for more evidence. Use the link in their email to add it.",
+        "interview_scheduled": "Round {round}. The recruiter sends you the details.",
+        "round_complete": "The recruiter is deciding who goes to Round {next}.",
+        "round_decided": "The recruiter will contact you about the next step.",
+        "not_taken_forward": "The hiring team decided not to continue with this application.",
+        "withdrawn": "This application is closed."
+      }
     }
   },
   "evidence": {

@@ -6,6 +6,7 @@ import {
   signUpName,
   withdrawalAt,
   type Account,
+  type ApplicationTarget,
   type Consent,
   type ConsentPurpose,
   type LinkReason,
@@ -30,6 +31,7 @@ export type AccountStore = {
   /** Inserts the link; the existing one when the account is already linked to that workspace candidate. */
   insertLink(link: WorkspaceLink): Promise<WorkspaceLink>;
   listLinks(accountId: string): Promise<WorkspaceLink[]>;
+  listApplicationTargets(accountId: string): Promise<ApplicationTarget[]>;
 };
 
 export type Ports = {
@@ -126,6 +128,10 @@ export function accountsUseCases({ storeFor, inAccount, publishConsentWithdrawn,
         input.reason,
       );
       return store.insertLink({ id: newId(), accountId: ctx.accountId, ...input, createdAt: now() });
+    },
+
+    listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]> {
+      return storeFor(ctx.tx).listApplicationTargets(ctx.accountId);
     },
 
     /** Every workspace this account reached, oldest first: what erasure (AIV-P3-014) propagates to. */

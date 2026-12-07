@@ -36,9 +36,9 @@ describe('CandidateSite', () => {
   });
 
   // mutation check: swapped the signedIn branch in CandidateShell -> both header tests failed
-  it('shows no Create account and no unbuilt My applications link when signed in', () => {
+  it('shows My applications in place of Create account when signed in (AIV-P3-012)', () => {
     renderSite(true);
-    expect(screen.queryByRole('link', { name: 'My applications' })).toBeNull();
+    expect(header().getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
     expect(screen.queryByRole('link', { name: 'Create account' })).toBeNull();
     expect(header().getByRole('button', { name: 'Sign out' })).toBeDefined();
   });
