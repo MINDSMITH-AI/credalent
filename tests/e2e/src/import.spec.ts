@@ -97,8 +97,8 @@ test.beforeAll(async () => {
     });
     // The hiring owner approves Platform Engineer's and Data Engineer's scoring guides; Staff ML Engineer's waits.
     await workspaces.withWorkspace({ userId: ownerUserId }, workspaceId, async (ctx) => {
-      await jobs.approveRubric(ctx, sent[0] ?? '');
-      await jobs.approveRubric(ctx, sent[2] ?? '');
+      await jobs.approveRubric(ctx, sent[0] ?? '', 'Synthetic: approved for the test.');
+      await jobs.approveRubric(ctx, sent[2] ?? '', 'Synthetic: approved for the test.');
     });
     // Data Engineer: one CV received now, not yet assessed (the worker does not run in this harness). Its progress
     // checks hold for ten minutes after this: with no CV source written, the page then counts him as having no CV

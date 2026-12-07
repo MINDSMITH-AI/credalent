@@ -70,7 +70,7 @@ test.beforeAll(async () => {
         competencies: [competency('Test automation', 60), competency('Release quality', 40)],
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const rubric = await approvedRubric(ctx.tx, created.workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       await receiveConfirmed(intake, ctx, {

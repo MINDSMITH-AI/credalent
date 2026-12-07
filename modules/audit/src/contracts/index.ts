@@ -3,6 +3,7 @@ import type { Tx } from '@credalent/db';
 import type { AuditContext } from '../application/audit.ts';
 import type {
   AuditEntry,
+  JobTrailEntry,
   NewEntry,
   NewPlatformEntry,
   PlatformEntryPage,
@@ -10,13 +11,15 @@ import type {
   Subject,
 } from '../domain/entry.ts';
 
-export { AuditError, PLATFORM_ACTIONS } from '../domain/entry.ts';
+export { AuditError, JOB_TRAIL_ACTIONS, PLATFORM_ACTIONS } from '../domain/entry.ts';
 export type {
   Action,
   Actor,
   ActorType,
   AuditEntry,
   AuditErrorCode,
+  JobTrailAction,
+  JobTrailEntry,
   NewEntry,
   NewPlatformEntry,
   PlatformAction,
@@ -42,6 +45,17 @@ export interface AuditContract {
    * transaction for `workspaceId` (no second connection); otherwise in a transaction of its own.
    */
   listFor(workspaceId: string, subject: Subject, within?: { tx: Tx }): Promise<AuditEntry[]>;
+  /**
+   * One job's audit trail (AIV-P2-133): its `JOB_TRAIL_ACTIONS` entries, oldest first, read in the caller's
+   * `withWorkspace` transaction. A score change names no job, only its stored result, so pass every result id of the job
+   * (`AssessmentContract.resultIdsForJob`); one left out leaves its score changes out. Authorises nothing: the caller
+   * checks `audit.export` on the job first.
+   */
+  listForJob(
+    workspaceId: string,
+    job: { jobId: string; resultIds: readonly string[] },
+    within: { tx: Tx },
+  ): Promise<JobTrailEntry[]>;
   /**
    * The operator console's history of one workspace (ADR-012 points 6 and 8): only entries about the workspace itself
    * whose actor is an operator, oldest first, read inside that workspace's scope. Never a member's entry.

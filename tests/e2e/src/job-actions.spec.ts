@@ -42,7 +42,7 @@ async function jobAtRound1(tag: string) {
           },
         ],
       });
-      await jobs.approveRubric(ctx, version.id);
+      await jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
       await jobs.changeStage(ctx, job.id, 'round_1');
       return job.id;
     });

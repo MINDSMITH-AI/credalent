@@ -393,6 +393,20 @@
       "when": 1796510884470,
       "tag": "0055_interview_panel",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796590730940,
+      "tag": "0056_rubric_approved_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796591462475,
+      "tag": "0057_audit_trail_exported",
+      "breakpoints": true
     }
   ]
 }

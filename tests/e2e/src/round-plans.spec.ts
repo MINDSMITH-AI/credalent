@@ -59,7 +59,7 @@ test.beforeAll(async () => {
           competencies: [competency('System design', 50), competency('Debugging', 50)],
         });
         const sent = await jobs.submitRubric(ctx, saved.id);
-        await jobs.approveRubric(ctx, sent.id, sent.revision);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
         const { applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {

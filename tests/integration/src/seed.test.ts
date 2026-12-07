@@ -1120,7 +1120,7 @@ describe('Scenario: Seeding a fresh database', () => {
           ],
         });
         await jobs.submitRubric(ctx, rubricVersion.id);
-        await jobs.approveRubric(ctx, rubricVersion.id);
+        await jobs.approveRubric(ctx, rubricVersion.id, 'Synthetic: approved for the test.');
         return rubricVersion.id;
       });
       // Raw deletes in the workspace's own scope: no repository, only row-level security and the triggers.

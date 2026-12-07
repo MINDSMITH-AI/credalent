@@ -81,7 +81,7 @@ test.beforeAll(async () => {
             ],
           });
           const sent = await jobs.submitRubric(ctx, saved.id);
-          await jobs.approveRubric(ctx, sent.id, sent.revision);
+          await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
         }
         const { applicationId, personId } = await receiveConfirmed(intake, ctx, {
           jobId: created.id,

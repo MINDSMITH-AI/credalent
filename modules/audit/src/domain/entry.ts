@@ -120,8 +120,26 @@ export const ACTIONS = [
   // user id (opaque), with the reason.
   'interview.interviewer_added',
   'interview.interviewer_withdrawn',
+  // AIV-P2-133: a member downloaded a job's audit trail as CSV; the number of entries in the file, never their text.
+  'audit_trail.exported',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
+
+/**
+ * What a job's exported audit trail holds (AIV-P2-133): every approval, score change, decision, hire and stage change.
+ * Closing and reopening a job are stage changes audited under their own names (AIV-P1-206), so they are in it too.
+ */
+export const JOB_TRAIL_ACTIONS = [
+  'rubric.approved',
+  'score.changed',
+  'decision.recorded',
+  'hire.recorded',
+  'application.stage_changed',
+  'job.stage_changed',
+  'job.closed',
+  'job.reopened',
+] as const satisfies readonly Action[];
+export type JobTrailAction = (typeof JOB_TRAIL_ACTIONS)[number];
 
 /**
  * What a Credalent operator did, recorded in the platform audit log with no workspace (ADR-012). Adding one also needs a
@@ -186,6 +204,7 @@ export const NOTE_REQUIRED: readonly Action[] = [
   'hire.recorded',
   'workspace.connector_enabled',
   'workspace.connector_disabled',
+  'rubric.approved',
 ];
 
 /** `operator` is a Credalent operator acting on a workspace from the console, by identity user id (ADR-012 point 8). */
@@ -243,6 +262,9 @@ export type AuditEntry = Required<Pick<NewEntry, 'action' | 'subject'>> & {
   after: Values | null;
   correlationId: string | null;
 };
+
+/** One entry of a job's exported trail. */
+export type JobTrailEntry = AuditEntry & { action: JobTrailAction };
 
 /** The console's filter for the platform audit log (AIV-P2-053); every field optional, `to` exclusive. */
 export const platformEntryQuerySchema = z

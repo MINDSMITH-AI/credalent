@@ -388,7 +388,7 @@ async function seed(
     });
     // Approved, so the cross-workspace getApprovedRubric check has a real rubric to miss.
     await jobs.submitRubric(ctx, rubric.id);
-    await jobs.approveRubric(ctx, rubric.id);
+    await jobs.approveRubric(ctx, rubric.id, 'Synthetic: approved for the test.');
     // Published, so the candidate site's read model (jobs.public_job, AIV-P3-002) has a row to leak.
     await jobs.publishJob(ctx, job.id, { publicDescriptor: 'A synthetic employer' });
     await workspaces.grantJobAccess(ctx, { userId: LINA, jobId: job.id });

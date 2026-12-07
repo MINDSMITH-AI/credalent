@@ -102,7 +102,9 @@ const sent = async (workspaceId: string, jobId: string, weights: number[]) => {
   return as(ALEX, workspaceId, (ctx) => jobs.submitRubric(ctx, version.id));
 };
 const approve = (workspaceId: string, version: { id: string; revision: number }) =>
-  as(ALEX, workspaceId, (ctx) => jobs.approveRubric(ctx, version.id, version.revision));
+  as(ALEX, workspaceId, (ctx) =>
+    jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.', { revision: version.revision }),
+  );
 
 /** The version's competency ids in position order, read as the migrator. */
 const competencyIds = async (versionId: string) =>

@@ -1,0 +1,62 @@
+import { createAudit } from '@credalent/audit/composition';
+import { displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { applicationPeople } from '@credalent/intake/composition';
+import type { WorkspaceContext } from '@credalent/workspaces';
+import { getAssessment } from '@/server/assessment';
+import { getIdentity } from '@/server/auth';
+import { getDb } from '@/server/db';
+import { getJobs } from '@/server/jobs';
+import { getWorkspaces } from '@/server/workspace';
+import { auditCsv, auditFileName } from '../domain/auditCsv.ts';
+
+/**
+ * One job's audit trail as a CSV file (AIV-P2-133), for its admins and recruiters (`audit.export`; anyone else throws
+ * `ForbiddenError`). Null for a job the workspace does not have. The export is audited as the transaction's last
+ * statement, so a refused request or a file that could not be built leaves no entry.
+ */
+export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Date) {
+  const job = await getJobs().getJob(ctx, id);
+  await getWorkspaces().authorize(ctx, 'audit.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
+  if (!job) return null;
+  // The stored id from here on: the log's values compare as text, and the address may spell the id in capitals.
+  const jobId = job.id;
+  const audit = createAudit(getDb());
+  // shortcut: result ids and entries are two statements, so a score change committed between them is only in the next
+  // export; read both from one snapshot (repeatable read) if an export must be exact to the moment.
+  const resultIds = await getAssessment().resultIdsForJob(ctx, jobId);
+  const entries = await audit.listForJob(ctx.workspaceId, { jobId, resultIds }, ctx);
+
+  const applicants = new Map(
+    (await applicationPeople(ctx.tx, ctx.workspaceId, jobId)).map((a) => [a.applicationId, a.personId]),
+  );
+  const candidateIds = entries.flatMap((e) => (e.subject.type === 'candidate' ? [e.subject.id] : []));
+  const people = await displayNamesInWorkspace(ctx.tx, ctx.workspaceId, [
+    ...new Set([...candidateIds, ...applicants.values()]),
+  ]);
+  const members = new Map<string, string>();
+  // shortcut: one identity read per person in the trail, as the members screen does; batch it with identity.
+  for (const userId of new Set([
+    ctx.userId,
+    ...entries.flatMap((e) => (e.actor.type === 'user' ? [e.actor.id] : [])),
+  ])) {
+    const user = await getIdentity().getUser(userId, ctx);
+    // The name is the sign-in's claim, which may be an email address: the file holds none, so that counts as no name.
+    if (user?.displayName && !user.displayName.includes('@')) members.set(userId, user.displayName);
+  }
+
+  const csv = auditCsv(await getTranslations(defaultLocale, defaultTimeZone), {
+    jobId,
+    exportedAt: at,
+    exportedBy: ctx.userId,
+    entries,
+    members,
+    people: new Map(people.map((p) => [p.id, p.displayName])),
+    applicants,
+  });
+  await audit.record(
+    { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+    { action: 'audit_trail.exported', subject: { type: 'job', id: jobId }, after: { rows: entries.length } },
+  );
+  return { jobId, csv, rows: entries.length, fileName: auditFileName(jobId, at) };
+}

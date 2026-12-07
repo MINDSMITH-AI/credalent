@@ -1,10 +1,10 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { RETURN_NOTE_MAX } from '@credalent/jobs';
+import { APPROVAL_REASON_MAX, RETURN_NOTE_MAX } from '@credalent/jobs';
 import { Button, Card, Label, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId } from 'react';
-import { APPROVAL_REASON_MAX, type ReviewView, type RubricDecisionView } from '../domain/rubric.ts';
+import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
 
 type Props = {
   review: ReviewView | null;

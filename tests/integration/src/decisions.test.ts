@@ -109,7 +109,9 @@ async function approvedJob(
       jobs.saveRubric(ctx, jobId, { successStatement: 'Ships reliable AI features.', competencies }),
     );
     const sent = await as(creator, workspaceId, (ctx) => jobs.submitRubric(ctx, saved.id));
-    await as(creator, workspaceId, (ctx) => jobs.approveRubric(ctx, sent.id, sent.revision));
+    await as(creator, workspaceId, (ctx) =>
+      jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision }),
+    );
   }
   const approved = await withWorkspace(app, workspaceId, (tx) =>
     createApprovedRubricReads().approvedRubric(tx, workspaceId, jobId),

@@ -96,7 +96,7 @@ test.beforeAll(async () => {
         competencies: [competency('Python service engineering', 60), competency('Cost and reliability', 40)],
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       const [python, cost] = ['Python service engineering', 'Cost and reliability'].map(

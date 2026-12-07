@@ -156,7 +156,7 @@ beforeAll(async () => {
     jobs.saveRubric(ctx, sae, { successStatement: 'Ships reliable work.', competencies }),
   );
   await as(ALEX, demo, (ctx) => jobs.submitRubric(ctx, version.id));
-  await as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, version.id));
+  await as(ALEX, demo, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
   const rubric = await withWorkspace(app, demo, (tx) => createApprovedRubricReads().approvedRubric(tx, demo, sae));
   if (!rubric) throw new Error('The Senior AI Engineer rubric was not approved.');
   versionId = rubric.id;

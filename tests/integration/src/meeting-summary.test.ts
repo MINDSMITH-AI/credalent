@@ -300,6 +300,8 @@ beforeAll(async () => {
     previewScoreChange: (ctx, input) => assessment.previewScoreChange(ctx, input),
     applyScoreChange: (ctx, input) => assessment.applyScoreChange(ctx, input),
     recordSummaryEvidence: (ctx, input) => evidence.recordInterviewSummary(ctx, input),
+    // No questions were suggested, so the scorecard shows the interviewer's own (as submit-scorecard.test.ts).
+    suggestedQuestions: async () => new Map(),
   });
   const budget = memoryTokenBudget();
   consumer = createConsumer({
@@ -353,7 +355,9 @@ beforeAll(async () => {
     }),
   );
   const sent = await as(AYESHA, w1, (ctx) => jobs.submitRubric(ctx, saved.id));
-  await as(AYESHA, w1, (ctx) => jobs.approveRubric(ctx, sent.id, sent.revision));
+  await as(AYESHA, w1, (ctx) =>
+    jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision }),
+  );
   const approved = await withWorkspace(app, w1, (tx) => approvedRubric(tx, w1, sae));
   if (!approved) throw new Error('The rubric was not approved');
   rubric = approved;
@@ -514,6 +518,27 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     await expect(
       as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])),
     ).rejects.toMatchObject({ code: 'summary_decided' });
+  });
+
+  // SAFETY: mutation check: auditWith recorded the system for every entry -> this test failed (actor was the system, not Lina)
+  // AIV-P2-134, the meeting summary's writer of a score change: the summary only fills the draft, and the score changes
+  // when the interviewer submits the scorecard, so the entry names her and carries the quoted excerpt as its reason.
+  it("submitting the filled scorecard writes one score.changed entry with Lina's id and a note", async () => {
+    const d = await daniel();
+    const summaryId = await analysed(d.interviewId);
+    const scoreChanges = async () =>
+      (await audit.listFor(w1, { type: 'candidate', id: d.candidateId })).filter((e) => e.action === 'score.changed');
+    const before = (await scoreChanges()).length;
+    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL]));
+    const { previewId } = await as(LINA, w1, (ctx) =>
+      interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
+    );
+    await as(LINA, w1, (ctx) => interviews.submitScorecard(ctx, d.interviewId, { previewId }));
+    const added = (await scoreChanges()).slice(before);
+    // Exactly one, so the checks below read a real entry.
+    expect(added).toHaveLength(1);
+    expect(added[0]?.actor).toEqual({ type: 'user', id: LINA });
+    expect(added[0]?.note).toContain(QUOTE);
   });
 
   it('a competency the summary does not cover is refused, and nothing is written', async () => {

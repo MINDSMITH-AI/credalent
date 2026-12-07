@@ -150,7 +150,7 @@ async function approveDraftedRubric(workspaceId: string, adminId: string, jobId:
   await asAdmin(workspaceId, adminId, async ({ jobs }, ctx) => {
     const [draft] = (await jobs.listRubricVersions(ctx, jobId)) ?? [];
     if (!draft) throw new Error('No drafted scoring guide.');
-    await jobs.approveRubric(ctx, draft.id);
+    await jobs.approveRubric(ctx, draft.id, 'Synthetic: approved for the test.');
   });
 }
 

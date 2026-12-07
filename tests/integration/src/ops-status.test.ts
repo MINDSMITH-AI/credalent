@@ -98,7 +98,7 @@ beforeAll(async () => {
     });
     const version = await jobs.saveRubric(ctx, job.id, { successStatement: 'Ships.', competencies });
     await jobs.submitRubric(ctx, version.id);
-    await jobs.approveRubric(ctx, version.id);
+    await jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
     await jobs.publishJob(ctx, job.id, { publicDescriptor: 'A payments scale-up' });
     for (const [displayName, email] of [
       ['Tarek Mansour', 'tarek@example.com'],

@@ -183,8 +183,8 @@ describe("Scenario: Dev's migration leaves the test database unchanged, and RLS 
     const [who] = await app.execute<{ current_user: string }>(sql`select current_user`);
     expect(who?.current_user).toBe('aivera_app');
     await withWorkspace(app, W1, (tx) =>
-      tx.execute(sql`insert into audit.entry (id, workspace_id, occurred_at, actor_type, action, subject_type, subject_id)
-        values ('0190d4a2-0000-7000-8000-000000000301', ${W1}, now(), 'system', 'rubric.approved', 'candidate', ${W2})`),
+      tx.execute(sql`insert into audit.entry (id, workspace_id, occurred_at, actor_type, action, subject_type, subject_id, note)
+        values ('0190d4a2-0000-7000-8000-000000000301', ${W1}, now(), 'system', 'rubric.approved', 'candidate', ${W2}, 'Synthetic.')`),
     );
     const other = await withWorkspace(app, W2, (tx) => tx.execute(sql`select count(*)::int as n from audit.entry`));
     expect(other[0]).toEqual({ n: 0 });

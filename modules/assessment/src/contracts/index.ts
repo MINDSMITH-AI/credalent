@@ -105,6 +105,12 @@ export interface AssessmentContract {
    */
   scoreHistory(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<HistoryStep[]>;
   /**
+   * The ids of every result stored for the job, on any rubric version and for anyone ever assessed on it, merged people
+   * included (AIV-P2-133): the audit log's `score.changed` entries name the result, not the job. Throws
+   * `ForbiddenError` without `candidate.view` on the job, and for a job the context cannot see.
+   */
+  resultIdsForJob(ctx: WorkspaceContext, jobId: string): Promise<string[]>;
+  /**
    * The competency ids a Round 1 interview should investigate (AIV-P1-114): the gaps of the candidate's latest result
    * on the job's approved rubric version (`selectGaps`: proven below the need, or resting on a claim), heaviest first,
    * at most 4; none without such a result. Writes nothing. Access as `getLatestAssessment`.

@@ -63,7 +63,7 @@ test.beforeAll(async () => {
         competencies: [competency('End-to-end testing', 60), competency('API testing', 40)],
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const rubric = await approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       const e2e = rubric.competencies.find((c) => c.name === 'End-to-end testing')?.id ?? '';

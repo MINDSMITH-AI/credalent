@@ -141,7 +141,7 @@ beforeAll(async () => {
       ],
     });
     await jobs.submitRubric(ctx, saved.id);
-    await jobs.approveRubric(ctx, saved.id);
+    await jobs.approveRubric(ctx, saved.id, 'Synthetic: approved for the test.');
     return saved;
   });
   daniel = (

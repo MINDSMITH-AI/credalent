@@ -86,14 +86,18 @@ describe('Scenario: A note is required where a person changes an outcome', () =>
     expect(() => assertValidEntry(entry(action, { after: { packId: CANDIDATE.id, position: 0 } }))).not.toThrow();
   });
 
-  it.each<Action>(['decision.recorded', 'score.changed'])('"%s" without a note is refused', (action) => {
-    expect(() => assertValidEntry(entry(action))).toThrow('A note is required for this action');
-    expect(() => assertValidEntry(entry(action, { note: '   ' }))).toThrow(new AuditError('note_required'));
-    expect(() => assertValidEntry(entry(action, { note: 'Strong system design round' }))).not.toThrow();
-  });
+  // SAFETY: mutation check: removed 'rubric.approved' from NOTE_REQUIRED -> the rubric.approved case below failed (nothing thrown)
+  it.each<Action>(['decision.recorded', 'score.changed', 'rubric.approved'])(
+    '"%s" without a note is refused',
+    (action) => {
+      expect(() => assertValidEntry(entry(action))).toThrow('A note is required for this action');
+      expect(() => assertValidEntry(entry(action, { note: '   ' }))).toThrow(new AuditError('note_required'));
+      expect(() => assertValidEntry(entry(action, { note: 'Strong system design round' }))).not.toThrow();
+    },
+  );
 
   it('other actions need no note', () => {
-    expect(() => assertValidEntry(entry('rubric.approved'))).not.toThrow();
+    expect(() => assertValidEntry(entry('rubric.saved'))).not.toThrow();
   });
 });
 

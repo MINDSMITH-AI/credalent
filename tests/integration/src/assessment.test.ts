@@ -335,7 +335,7 @@ describe('Claims-only candidates rank in tied bands (AIV-P1-244)', () => {
         })),
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, sent.revision);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
       const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, w1, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       // [candidate, evidence, [competency index, level]]: Kristine claims up to 47, Imran 49; Hessa has checked work.
@@ -431,7 +431,7 @@ describe("My desk's rankings for every job (AIV-P1-266)", () => {
           ],
         });
         const sent = await jobs.submitRubric(ctx, saved.id);
-        await jobs.approveRubric(ctx, sent.id, sent.revision);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
         const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, w1, job.id);
         if (!rubric) throw new Error('The rubric was not approved.');
         const input = harness(rubric.competencies[0]?.id ?? '', 4);

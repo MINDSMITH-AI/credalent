@@ -4,10 +4,11 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AssessmentContract } from '@credalent/assessment';
-import { createAssessment } from '@credalent/assessment/composition';
+import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
+import { JOB_TRAIL_ACTIONS, type AuditContract, type JobTrailEntry } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
+import { createDb, newEnvelope, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery } from '@credalent/db/consumer';
 import { DecisionsRecordedV1, type DecisionsContract } from '@credalent/decisions';
 import { createDecisions, readDecisionsAsSystem } from '@credalent/decisions/composition';
@@ -15,35 +16,40 @@ import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
 import {
+  applicationPeople,
+  applicationRecords,
   createApplicationReads,
   createCandidateJobResolver,
   createDecisionStageHandler,
   createIntake,
 } from '@credalent/intake/composition';
-import type { JobsContract } from '@credalent/jobs';
+import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P2-034 (pilot gate #148): "Every decision is traceable". One role is driven through the real contracts (add job,
-// approve rubric, assess, interview score change, decide, hire) and the workspace's audit rows are read the way an
-// export would read them (a select over audit.entry, oldest first). Every rubric approval, score change, decision and
-// hire must name a person, a time and a reason, and nothing may be rejected without a person's recorded decision.
-// No workspace audit export exists yet: the readers are listFor (per subject) and the operator console (platform log).
+// approve rubric, assess, interview score change, decide, hire) and the job's audit trail is read back, oldest first.
+// Every rubric approval, score change, decision and hire must name a person, a time and a reason, and nothing may be
+// rejected without a person's recorded decision.
+// The trail is read through `listForJob`, as the job's CSV export reads it (AIV-P2-133, apps/web features/audit-trail).
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
 
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1'; // admin, creator of the workspace
 const ZAID = '0190d4a2-0000-7000-8000-000000002a1d'; // recruiter: approves, assesses, decides, records the hire
+const HASSAN = '0190d4a2-0000-7000-8000-0000000ba55a'; // the job's hiring owner
+const RAMI = '0190d4a2-0000-7000-8000-00000000fa31'; // interviewer on the job
 const INTERVIEW = '0190d4a2-0000-7000-8000-0000000000e1';
 const NOW = new Date('2026-11-18T09:30:00.000Z');
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
+let audit: AuditContract;
 let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let evidence: EvidenceContract;
@@ -54,30 +60,35 @@ let w1: string;
 let jobId: string;
 let sara: string;
 let arjun: string;
+let layla: string;
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
-type Row = {
-  action: string;
-  actor_type: string;
-  actor_id: string | null;
-  occurred_at: Date | null;
-  note: string | null;
-  subject_id: string;
-  after: { decision?: string; stage?: string } | null;
-};
-/** The export query: every row of the workspace's trail. */
-const trail = () =>
-  admin.execute<Row>(
-    sql`select action, actor_type, actor_id, occurred_at, note, subject_id, after from audit.entry
-      where workspace_id = ${w1} order by occurred_at, seq`,
-  );
-const ofAction = (rows: Row[], ...actions: string[]) => rows.filter((r) => actions.includes(r.action));
-const named = (r: Row) => r.actor_type === 'user' && !!r.actor_id && !!r.occurred_at;
-const reasoned = (r: Row) => !!r.note?.trim();
+/** The job's trail as its export reads it (apps/web exportAuditTrail.ts): authorised, then by job and result ids. */
+const trailOf = (id: string, userId = ZAID, workspaceId = w1): Promise<JobTrailEntry[]> =>
+  as(userId, workspaceId, async (ctx) => {
+    const job = await jobs.getJob(ctx, id);
+    await workspaces.authorize(ctx, 'audit.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
+    if (!job) return [];
+    const resultIds = await assessment.resultIdsForJob(ctx, id);
+    return audit.listForJob(workspaceId, { jobId: id, resultIds }, ctx);
+  });
+const trail = () => trailOf(jobId);
+const ofAction = (rows: JobTrailEntry[], ...actions: string[]) => rows.filter((r) => actions.includes(r.action));
+const named = (r: JobTrailEntry) => r.actor.type === 'user' && !!r.actor.id && !!r.occurredAt;
+const reasoned = (r: JobTrailEntry) => !!r.note?.trim();
+/** AIV-P2-134: a system assessment is no person, has a time, and says what caused it. */
+const systemAssessment = (r: JobTrailEntry) =>
+  r.actor.type === 'system' &&
+  !('id' in r.actor) &&
+  !!r.occurredAt &&
+  ['evidence', 'contradiction', 'rubric'].includes(String(r.after?.['cause']));
+/** The rule of the pilot gate: every entry has a reason, and is a person's; a score change may be a system assessment. */
+const accepted = (r: JobTrailEntry) =>
+  reasoned(r) && (named(r) || (r.action === 'score.changed' && systemAssessment(r)));
 
 const competency = (name: string, weightPercent: number, type: 'mandatory' | 'desirable') => ({
   name,
@@ -88,7 +99,7 @@ const competency = (name: string, weightPercent: number, type: 'mandatory' | 'de
   origin: 'from_description' as const,
 });
 /** Save, send and approve a two-competency rubric through the contract, as the recruiter, with the given reason. */
-const approve = async (reason?: string) => {
+const approve = async (reason: string) => {
   const saved = await as(ZAID, w1, (ctx) =>
     jobs.saveRubric(ctx, jobId, {
       successStatement: 'Ships reliable AI features.',
@@ -96,7 +107,7 @@ const approve = async (reason?: string) => {
     }),
   );
   const sent = await as(ZAID, w1, (ctx) => jobs.submitRubric(ctx, saved.id));
-  await as(ZAID, w1, (ctx) => jobs.approveRubric(ctx, sent.id, sent.revision, undefined, reason));
+  await as(ZAID, w1, (ctx) => jobs.approveRubric(ctx, sent.id, reason, { revision: sent.revision }));
 };
 
 beforeAll(async () => {
@@ -107,7 +118,7 @@ beforeAll(async () => {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
   app = createDb(urlFor('aivera_app'), { max: 1 });
-  const audit = createAudit(app, () => NOW);
+  audit = createAudit(app, () => NOW);
   workspaces = createWorkspaces(app, audit);
   jobs = createJobs(workspaces, audit, () => NOW);
   intake = createIntake(
@@ -147,7 +158,8 @@ beforeAll(async () => {
   ).id;
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-      (${w1}, ${ZAID}, 'recruiter', 'active')`),
+      (${w1}, ${ZAID}, 'recruiter', 'active'), (${w1}, ${HASSAN}, 'hiring_owner', 'active'),
+      (${w1}, ${RAMI}, 'interviewer', 'active')`),
   );
 }, 180_000);
 
@@ -175,7 +187,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     const llm = rubric.competencies.find((c) => c.type === 'mandatory')?.id ?? '';
     const cost = rubric.competencies.find((c) => c.type === 'desirable')?.id ?? '';
     costId.push(cost);
-    const apply = (name: string) =>
+    const apply = (name: string, assessNow = true) =>
       as(ZAID, w1, async (ctx) => {
         const { personId } = await intake.receiveApplication(ctx, {
           jobId,
@@ -217,17 +229,50 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
           ],
           synthetic: true,
         });
-        const snapshot = await assessment.assessCandidate(ctx, {
-          candidateId: personId,
-          jobId,
-          rubric: { versionId: rubric.id, competencies: rubric.competencies },
-          evidence: await evidence.listEvidenceForCandidate(ctx, personId, jobId),
-        });
-        return { personId, snapshotId: snapshot.id };
+        // Layla is left for the worker, which assesses her after RubricApproved.v1 below.
+        const snapshot = assessNow
+          ? await assessment.assessCandidate(ctx, {
+              candidateId: personId,
+              jobId,
+              rubric: { versionId: rubric.id, competencies: rubric.competencies },
+              evidence: await evidence.listEvidenceForCandidate(ctx, personId, jobId),
+            })
+          : null;
+        return { personId, snapshotId: snapshot?.id ?? '' };
       });
     const first = await apply('Sara Al Qahtani');
     sara = first.personId;
     arjun = (await apply('Arjun Menon')).personId;
+    layla = (await apply('Layla Haddad', false)).personId;
+
+    // The worker's assessment of the job's applicants, through the real consumer on RubricApproved.v1 (AIV-P2-134):
+    // Sara and Arjun are unchanged, so only Layla gets a result, as the system.
+    const approved = newEnvelope(RubricApprovedV1, {
+      workspaceId: w1,
+      payload: { jobId, rubricVersionId: rubric.id, supersededVersionId: null },
+      occurredAt: NOW,
+    });
+    const settled: string[] = [];
+    await createConsumer({
+      db: app,
+      queue: 'assessment',
+      handlers: createAssessmentHandlers({
+        audit,
+        ...createApprovedRubricReads(),
+        evidenceForJob: readEvidenceForJobAsSystem,
+        applications: createApplicationReads(),
+        identifiersOf: async () => null,
+        now: () => NOW,
+      }),
+      now: () => NOW,
+    }).handle({
+      body: approved,
+      deliveryCount: 1,
+      complete: async () => void settled.push('complete'),
+      abandon: async () => void settled.push('abandon'),
+      deadLetter: async () => void settled.push('deadLetter'),
+    });
+    if (settled.join() !== 'complete') throw new Error(`The worker did not complete the assessment: ${settled.join()}`);
 
     // Score change: the interview shows cost control, so the claim becomes backed.
     const input = {
@@ -285,7 +330,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     const handler = createDecisionStageHandler({
       event: DecisionsRecordedV1,
       decisionsOf: readDecisionsAsSystem,
-      audit: createAudit(app, () => NOW),
+      audit,
     });
     await createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW }).handle(delivery);
     await as(ZAID, w1, (ctx) =>
@@ -294,33 +339,42 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
   }, 120_000);
 
   // SAFETY: mutation check: wrote hire.recorded with actor { type: 'system' } instead of the recruiter -> this test failed (hire row not named)
-  it('every rubric approval, score change, decision and hire names a person and a time, and carries a reason', async () => {
+  // SAFETY: mutation check: auditWith recorded a blank note for a system run -> this test failed (the worker abandoned the message; see beforeAll)
+  // SAFETY: mutation check: auditWith recorded a user, Zaid, for a null userId -> this test failed (the system assessment was not a system row)
+  it('every rubric approval, decision and hire names a person; every score change is a person with a reason or a system assessment with a cause and a reason', async () => {
     const covered = ofAction(await trail(), 'rubric.approved', 'score.changed', 'decision.recorded', 'hire.recorded');
-    // One approval; two first assessments and the interview change; two decisions; one hire.
+    // One approval; two first assessments, the worker's and the interview change; two decisions; one hire.
     expect(covered.map((r) => r.action).toSorted()).toEqual(
       [
         'rubric.approved',
-        ...Array<string>(3).fill('score.changed'),
+        ...Array<string>(4).fill('score.changed'),
         ...Array<string>(2).fill('decision.recorded'),
         'hire.recorded',
       ].toSorted(),
     );
-    for (const r of covered) expect([r.action, named(r), reasoned(r)]).toEqual([r.action, true, true]);
+    for (const r of covered) expect([r.action, accepted(r)]).toEqual([r.action, true]);
+    // Only a score change may be the system's, and the one that is Layla's, from the rubric approval.
+    const system = covered.filter((r) => !named(r));
+    expect(system.map((r) => [r.action, r.subject.id, r.after?.['cause']])).toEqual([
+      ['score.changed', layla, 'rubric'],
+    ]);
   });
 
   // SAFETY: mutation check: wrote the application.stage_changed audit with actor { type: 'system' } instead of the deciding user -> this test failed (stage change not named)
   it('no candidate is rejected without a person: the one move to not_advanced follows a user-recorded do_not_advance decision with a reason', async () => {
     const rows = await trail();
-    const rejected = rows.filter((r) => r.action === 'application.stage_changed' && r.after?.stage === 'not_advanced');
+    const rejected = rows.filter(
+      (r) => r.action === 'application.stage_changed' && r.after?.['stage'] === 'not_advanced',
+    );
     expect(rejected).toHaveLength(1);
     for (const r of rejected) {
       expect([named(r), reasoned(r)]).toEqual([true, true]);
       // The stage change is about the application; the decision is about the person.
       const [owner] = await admin.execute<{ person_id: string }>(
-        sql`select person_id from intake.application where id = ${r.subject_id}`,
+        sql`select person_id from intake.application where id = ${r.subject.id}`,
       );
-      const decision = ofAction(rows, 'decision.recorded').find((d) => d.subject_id === owner?.person_id);
-      expect(decision?.after?.decision).toBe('do_not_advance');
+      const decision = ofAction(rows, 'decision.recorded').find((d) => d.subject.id === owner?.person_id);
+      expect(decision?.after?.['decision']).toBe('do_not_advance');
       expect(decision && named(decision) && reasoned(decision)).toBe(true);
     }
     // And the reverse: no application sits in the rejected stage without such an audit row.
@@ -330,13 +384,77 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     expect(Number(stored?.n)).toBe(rejected.length);
   });
 
-  // FINDING (AIV-P2-034): rubric.approved is not in NOTE_REQUIRED (modules/audit/src/domain/entry.ts), and neither the jobs
-  // module nor entry_note_check enforces a reason, so an approval through the contract is stored with no reason. Only the
-  // web server action (decideRubric.ts) insists on one.
-  // shortcut: the gap is open, `it.fails` passes while it is; when #1070 (AIV-P2-132) adds rubric.approved to
-  // NOTE_REQUIRED (and the migration) this starts failing: then make it a plain `it`.
-  // It expects the audit module's own refusal, so an unrelated failure (save, submit) keeps it red.
-  it.fails('a rubric approval without a reason is refused with note_required', async () => {
-    await expect(approve()).rejects.toMatchObject({ code: 'note_required' });
+  // Closes the AIV-P2-034 finding (AIV-P2-132): the jobs module refuses the approval first, before any write.
+  it('a rubric approval without a reason is refused by the module or the database', async () => {
+    await expect(approve('')).rejects.toMatchObject({ code: 'approve_reason' });
+  });
+
+  // SAFETY: mutation check: passed no result ids to listForJob -> this test failed (the score changes left out)
+  it('the export leaves out nothing: it holds every row of its actions the workspace has, with this one job', async () => {
+    await as(ZAID, w1, (ctx) => jobs.changeStage(ctx, jobId, 'decision'));
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, jobId, 'Closed after the hire.'));
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, jobId, 'One more place to fill.'));
+    const stored = await admin.execute<{ id: string; action: string }>(
+      sql`select id, action from audit.entry where workspace_id = ${w1} order by occurred_at, seq`,
+    );
+    const expected = stored.filter((r) => (JOB_TRAIL_ACTIONS as readonly string[]).includes(r.action));
+    // Each action really was written by its module, so none passes by being absent.
+    expect(new Set(expected.map((r) => r.action))).toEqual(new Set(JOB_TRAIL_ACTIONS));
+    expect((await trail()).map((e) => e.id)).toEqual(expected.map((r) => r.id));
+  });
+
+  it("a second job's export holds none of this job's entries, and nothing while its scoring guide is a draft", async () => {
+    const before = (await trail()).map((e) => e.id);
+    const other = await as(ZAID, w1, (ctx) =>
+      jobs.createJob(ctx, {
+        title: 'Data Analyst',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    );
+    expect(await trailOf(other.id)).toEqual([]);
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, other.id, 'Synthetic: not hiring.'));
+    expect((await trailOf(other.id)).map((e) => e.action)).toEqual(['job.closed']);
+    expect((await trail()).map((e) => e.id)).toEqual(before);
+  });
+
+  // SAFETY: mutation check: added hiring_owner and interviewer to audit.export -> this test failed (their trail was read)
+  it("the job's hiring owner and an interviewer on it are refused; another workspace finds no such job", async () => {
+    await as(ALEX, w1, async (ctx) => {
+      for (const userId of [HASSAN, RAMI]) await workspaces.grantJobAccess(ctx, { userId, jobId });
+    });
+    for (const userId of [HASSAN, RAMI]) {
+      // They see the job, so the refusal is the export's own.
+      expect(await as(userId, w1, (ctx) => jobs.getJob(ctx, jobId))).not.toBeNull();
+      await expect(trailOf(jobId, userId)).rejects.toThrow(ForbiddenError);
+    }
+    const { id: w2 } = await workspaces.createWorkspace({
+      name: 'Other Hiring Co',
+      company: 'Other Hiring Co',
+      hiringFocus: 'AI',
+      synthetic: true,
+      creatorUserId: ALEX,
+    });
+    expect(await as(ALEX, w2, (ctx) => jobs.getJob(ctx, jobId))).toBeNull();
+    expect(await trailOf(jobId, ALEX, w2)).toEqual([]);
+  });
+
+  // Last: it merges the two candidates' applications.
+  // SAFETY: mutation check: added `hasSource` to applicationPeople -> this test failed (Arjun's application has no person)
+  it("a duplicate merge leaves the trail whole, and each stage change's application still has its person", async () => {
+    const before = (await trail()).map((e) => e.id);
+    await withWorkspace(app, w1, (tx) => applicationRecords.move(tx, w1, arjun, sara));
+    const after = await trail();
+    expect(after.map((e) => e.id)).toEqual(before);
+    const people = new Map(
+      (await withWorkspace(app, w1, (tx) => applicationPeople(tx, w1, jobId))).map((a) => [
+        a.applicationId,
+        a.personId,
+      ]),
+    );
+    expect(new Set(ofAction(after, 'application.stage_changed').map((e) => people.get(e.subject.id)))).toEqual(
+      new Set([sara, arjun]),
+    );
   });
 });

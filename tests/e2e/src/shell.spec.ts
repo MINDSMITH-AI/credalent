@@ -14,10 +14,11 @@ const nav = (name: RegExp) => ({ name });
 const shellOnly = (page: Page) => page.addStyleTag({ content: 'main#content { visibility: hidden }' });
 
 for (const [path, heading, link] of [
-  ['/app', 'My desk', /^My desk/],
+  // The desk's own heading: "My desk" is only its loading screen's, gone before the check on a fast load (run 47707439419).
+  ['/app', /^Good (morning|afternoon|evening)$/, /^My desk/],
   ['/app/jobs', 'Jobs', /^Jobs/],
 ] as const) {
-  test(`the shell renders on ${heading} (${path})`, async ({ page }) => {
+  test(`the shell renders on ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', nav(link))).toHaveAttribute(

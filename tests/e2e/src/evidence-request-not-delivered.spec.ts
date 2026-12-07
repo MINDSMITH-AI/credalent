@@ -68,7 +68,7 @@ test.beforeAll(async () => {
         successStatement: 'Ships reliable AI features.',
         competencies: [competency('Python service engineering', 60), competency('Arabic evaluation', 40)],
       });
-      await jobs.approveRubric(ctx, saved.id, saved.revision);
+      await jobs.approveRubric(ctx, saved.id, 'Synthetic: approved for the test.', { revision: saved.revision });
       const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);
       if (!rubric) throw new Error('The rubric was not approved.');
       // Sara's bounced yesterday, Arjun's could not be delivered today.
