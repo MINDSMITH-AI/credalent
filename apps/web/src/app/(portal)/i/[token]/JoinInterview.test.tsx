@@ -71,6 +71,16 @@ describe('JoinInterview', () => {
     expect(screen.getByRole('link', { name: 'Join the call in Teams' })).toBeTruthy();
   });
 
+  it('a ticked box ignores another change and is announced as disabled, not removed from the tab order', () => {
+    show({ read: true, meetingUrl: MEETING });
+    const box = screen.getByRole('checkbox');
+    fireEvent.click(box);
+    expect(confirm).not.toHaveBeenCalled();
+    expect((box as HTMLInputElement).checked).toBe(true);
+    expect(box.getAttribute('aria-disabled')).toBe('true');
+    expect((box as HTMLInputElement).disabled).toBe(false);
+  });
+
   it('says the interviewer will send the call details when there is no meeting link', () => {
     show({ meetingTool: null });
     expect(screen.getByText('Your interviewer will send the call details.')).toBeTruthy();

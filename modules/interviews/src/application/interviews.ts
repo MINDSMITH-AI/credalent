@@ -51,6 +51,8 @@ export type InterviewStore = {
   setMeetingUrl(workspaceId: string, interviewId: string, from: InterviewStatus, url: string | null): Promise<boolean>;
   /** Revokes the candidate page links (AIV-P1-199) of interviews that were moved, cancelled or scored; the open ones only. */
   closeLinks(workspaceId: string, interviewIds: readonly string[], at: Date): Promise<void>;
+  /** Points the open candidate page links (AIV-P1-199) of interview `from` at interview `to`, of the same round. */
+  moveLinks(workspaceId: string, from: string, to: string): Promise<void>;
   /** Interviews with a stored status in `statuses`, soonest first and those with no time last; one interviewer's if given. */
   list(workspaceId: string, statuses: readonly InterviewStatus[], interviewerUserId?: string): Promise<Interview[]>;
   findDraft(workspaceId: string, interviewId: string): Promise<ScorecardDraft | null>;
@@ -689,8 +691,8 @@ export function interviewUseCases(ports: Ports) {
       const { interview, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
       if (!ports.auditPanel) throw new Error('The panel audit is not wired in this app');
-      if ((await roundOf(ctx, interview)).every((other) => other.id === interview.id))
-        throw new InterviewError('panel_last');
+      const others = (await roundOf(ctx, interview)).filter((other) => other.id !== interview.id);
+      if (!others.length) throw new InterviewError('panel_last');
       if (
         !canMove(interview.status, 'cancelled') ||
         // shortcut: the withdrawn interviewer is not told and keeps the calendar file; send a cancellation when
@@ -698,7 +700,13 @@ export function interviewUseCases(ports: Ports) {
         !(await storeFor(ctx.tx).moveStatus(ctx.workspaceId, interview.id, interview.status, 'cancelled'))
       )
         throw new InterviewError('status_move');
-      await storeFor(ctx.tx).closeLinks(ctx.workspaceId, [interview.id], now());
+      // The round still happens, so the candidate keeps their page: it moves to a panellist still on it, and with it the
+      // meeting link and time that panellist's interview has. Closed only when none of them is still to come.
+      // shortcut: a panellist added later has no meeting link of their own, so the page then says the interviewer will
+      // send the details; copy the round's link to them when that proves common.
+      const remaining = others.find((other) => other.status !== 'completed');
+      if (remaining) await storeFor(ctx.tx).moveLinks(ctx.workspaceId, interview.id, remaining.id);
+      else await storeFor(ctx.tx).closeLinks(ctx.workspaceId, [interview.id], now());
       await ports.cancelReminder?.(ctx, interviewId);
       await ports.auditPanel(ctx, {
         interviewId,

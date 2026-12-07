@@ -77,6 +77,18 @@ export function interviewStore(tx: Tx): InterviewStore {
           ),
         );
     },
+    async moveLinks(workspaceId, from, to) {
+      await tx
+        .update(candidateLinks)
+        .set({ interviewId: to })
+        .where(
+          and(
+            eq(candidateLinks.workspaceId, workspaceId),
+            eq(candidateLinks.interviewId, from),
+            isNull(candidateLinks.revokedAt),
+          ),
+        );
+    },
     list(workspaceId, statuses, interviewerUserId) {
       return tx
         .select()

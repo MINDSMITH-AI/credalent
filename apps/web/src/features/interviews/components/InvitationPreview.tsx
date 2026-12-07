@@ -5,6 +5,8 @@
 // time"), drafted from the same copy as the email itself (`emails.interviewInvitation`), in the shared preview card.
 // Deviation: the greeting and the footer (privacy and delete-data links) are left out of the card; they are the same on
 // every candidate email.
+// Deviation (AIV-P1-199): the page-link button shows its bold name only, with no address under it, because the link
+// is made when the invitation is sent.
 import { useTranslations } from '@credalent/i18n/react';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import { PreviewBanner } from '@credalent/ui';

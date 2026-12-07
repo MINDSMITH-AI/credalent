@@ -251,6 +251,9 @@ for (const [i, theme] of themes.entries())
     const join = page.getByRole('link', { name: 'Join the call in Teams' });
     await expect(join).toBeVisible();
     await expect(tick).toBeChecked();
+    // Focus stays on the box through the tick, so Tab goes on to the call's link.
+    await page.keyboard.press('Tab');
+    await expect(join).toBeFocused();
     await expectAccessible(page);
     expect(await guidelinesRead(name)).toBe(1);
     // Kept: a reload shows the tick and the call's link at once, and asks nothing again.

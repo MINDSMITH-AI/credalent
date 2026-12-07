@@ -62,8 +62,9 @@ export function JoinPage({ model }: { model: JoinModel }) {
         <Checkbox
           label={g('tick')}
           checked={page.read || model.pending}
-          disabled={page.read || model.pending}
-          onChange={(event) => event.target.checked && model.onRead()}
+          // aria-disabled, not disabled: a disabled box drops the focus when Space ticks it.
+          aria-disabled={page.read || model.pending}
+          onChange={(event) => event.target.checked && !page.read && model.onRead()}
           aria-describedby={errorId}
         />
         {/* Mounted empty, so a message that appears is announced. */}

@@ -301,7 +301,7 @@ export function createInterviewJoin(config: {
           subject: { type: 'interview', id: interviewId },
           // Split at "@": the audit log refuses a value that looks like an email address.
           after: {
-            wording: version.split('@')[0] ?? version,
+            wording: version.split('@')[0] ?? '',
             revision: version.split('@')[1] ?? '',
             via: 'signed link',
           },

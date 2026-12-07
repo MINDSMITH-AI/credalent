@@ -1,7 +1,7 @@
 -- Idempotent grants re-applied after every migrate (packages/db/src/migrate.ts), run as the migrator, which owns the
 -- tables. The candidate's "choose a time" page (AIV-P1-312) finds a link's workspace as aivera_public: the hash and
--- workspace of interviews.time_offers and interviews.candidate_links (the interview page, AIV-P1-199) and nothing else in this schema. Everything the page shows is then read in that
--- workspace's scoped transaction as aivera_app. The role is created outside migrations (local
+-- workspace of interviews.time_offers and interviews.candidate_links (the interview page, AIV-P1-199) and nothing else
+-- in this schema. Everything the page shows is then read in that workspace's scoped transaction as aivera_app. The role is created outside migrations (local
 -- packages/db/sql/roles.sql, Azure infra/sql/bootstrap-roles.sql), so until it exists this grants nothing.
 DO $$
 BEGIN

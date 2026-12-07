@@ -91,7 +91,9 @@ const writes = async () =>
   (
     await admin.execute(sql`select (select count(*) from audit.entry) as audit,
       (select count(*) from interviews.outbox) as events, (select count(*) from notifications.message) as emails,
-      (select string_agg(i::text, '|' order by i.id) from interviews.interview i) as interviews`)
+      (select string_agg(i::text, '|' order by i.id) from interviews.interview i) as interviews,
+      (select string_agg(a.stage, '|' order by a.id) from intake.application a) as stages,
+      (select count(*) from assessment.result) as assessments`)
   )[0];
 
 const link = async (token: string) =>
@@ -290,7 +292,10 @@ describe('Scenario: The candidate opens the call from his page without signing i
     });
     expect(JSON.stringify(entry)).not.toContain(token);
     // Nothing else changed: no interview, stage, event or email, so no score, rank or stage either.
-    expect({ ...(await writes()), audit: before?.['audit'] }).toEqual(before);
+    // Stage and assessment rows are in `writes()`, so they are compared directly; the audit entry is the one addition.
+    const after = await writes();
+    expect(Number(after?.['audit'])).toBe(Number(before?.['audit']) + 1);
+    expect(after).toEqual({ ...before, audit: after?.['audit'] });
     // Once ticked, a reload keeps it; a repeated tick stores and audits nothing more.
     expect(await pages.openJoin(token)).toMatchObject({
       guidelinesVersion: 'interview-guidelines@1',
@@ -360,6 +365,27 @@ describe('Scenario Outline: A link that is no longer open reveals nothing', () =
     const fresh = await issue(interviewId);
     expect(await pages.openJoin(fresh)).toMatchObject({ scheduledAt: LATER });
     expect(await pages.openJoin(old)).toBeNull();
+  });
+
+  // SAFETY: mutation check: withdrawInterviewer closed the link of the interview it cancelled (closeLinks in place of moveLinks) -> this test failed
+  it('withdrawing one of two panellists keeps the candidate page: it moves to the remaining interview, with its own meeting link', async () => {
+    const MEETING_2 = 'https://meet.google.com/abc-defg-hij';
+    const first = await newInterview('Daniel Novak');
+    const token = await issue(first);
+    const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+      interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
+    );
+    await as(AYESHA, w1, (ctx) => interviews.setMeetingLink(ctx, second, MEETING_2));
+    await as(AYESHA, w1, (ctx) => interviews.withdrawInterviewer(ctx, first, 'Travelling that day'));
+    expect((await link(token))?.interview_id).toBe(second);
+    expect((await link(token))?.revoked_at).toBeNull();
+    expect(await pages.openJoin(token)).toMatchObject({
+      round: 1,
+      scheduledAt: AT,
+      meetingTool: 'meet',
+      meetingUrl: null,
+    });
+    expect(await pages.confirmGuidelines(token, GUIDELINES_VERSION)).toMatchObject({ meetingUrl: MEETING_2 });
   });
 
   it('a link of a suspended workspace opens nothing', async () => {

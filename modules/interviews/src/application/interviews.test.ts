@@ -66,6 +66,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     lockInterviewers: vi.fn<InterviewStore['lockInterviewers']>(async () => undefined),
     lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
     closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
+    moveLinks: vi.fn<InterviewStore['moveLinks']>(async () => undefined),
   };
   const ports: Ports = {
     storeFor: () => store,
@@ -713,14 +714,22 @@ describe('the candidate page link closes when the interview ends or moves (AIV-P
     expect(store.closeLinks).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: removed closeLinks from withdrawInterviewer -> this test failed (the cancelled interview's link stayed open)
-  it('a cancelled interview (its interviewer not taking part) closes its link', async () => {
+  // SAFETY: mutation check: withdrawInterviewer closed the link again (closeLinks in place of moveLinks) -> this test failed
+  it('a withdrawn panellist hands the candidate page to a panellist still on the round; it closes only when none is left to come', async () => {
     const { useCases, store } = setup({ auditPanel: async () => undefined }, [
       stored(),
       stored({ id: id(62), interviewerUserId: AYESHA }),
     ]);
     await useCases.withdrawInterviewer(ctxAs('recruiter'), id(60), 'Travelling');
-    expect(store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60)], NOW);
+    expect(store.moveLinks).toHaveBeenCalledExactlyOnceWith('w1', id(60), id(62));
+    expect(store.closeLinks).not.toHaveBeenCalled();
+    const done = setup({ auditPanel: async () => undefined }, [
+      stored(),
+      stored({ id: id(62), interviewerUserId: AYESHA, status: 'completed' }),
+    ]);
+    await done.useCases.withdrawInterviewer(ctxAs('recruiter'), id(60), 'Travelling');
+    expect(done.store.moveLinks).not.toHaveBeenCalled();
+    expect(done.store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60)], NOW);
   });
 });
 
