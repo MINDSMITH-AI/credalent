@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { OfferStore } from '../application/offers.ts';
 import { timeOffers } from './schema.ts';
 
@@ -41,14 +41,7 @@ export function offerStore(tx: Tx): OfferStore {
       const marked = await tx
         .update(timeOffers)
         .set({ undeliveredAt: at })
-        .where(
-          and(
-            eq(timeOffers.workspaceId, workspaceId),
-            eq(timeOffers.id, offerId),
-            isNull(timeOffers.pickedAt),
-            isNull(timeOffers.undeliveredAt),
-          ),
-        )
+        .where(and(eq(timeOffers.workspaceId, workspaceId), eq(timeOffers.id, offerId)))
         .returning({ id: timeOffers.id });
       return marked.length === 1;
     },

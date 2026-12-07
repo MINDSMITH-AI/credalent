@@ -77,7 +77,13 @@ export type TimeOfferView = {
   problem: Refused | null;
   onPreview: () => Promise<void>;
   /** The checked times (ISO) and how the link will go out; null while the times are being chosen. */
-  preview: { offerId: string; times: string[]; linkReason: LinkReason | null; expiresAt: string } | null;
+  preview: {
+    offerId: string;
+    interviewerUserId: string;
+    times: string[];
+    linkReason: LinkReason | null;
+    expiresAt: string;
+  } | null;
   /** Back to the times: nothing was sent. */
   onBack: () => void;
   /** Resolves false when it was refused, shown as `problem`. */

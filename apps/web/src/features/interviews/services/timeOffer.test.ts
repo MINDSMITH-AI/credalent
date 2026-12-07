@@ -172,7 +172,7 @@ describe('sendTimeOffer', () => {
     expect(fake.cancel).not.toHaveBeenCalled();
     fake.replaced = 'an-older-offer';
     await sendTimeOffer(input);
-    expect(fake.cancel).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'an-older-offer');
+    expect(fake.cancel).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'an-older-offer', 'interview-times');
   });
 
   it('no time, four times, the same time twice, a hiring owner and an unknown interview', async () => {

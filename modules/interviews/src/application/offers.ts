@@ -23,7 +23,7 @@ export type OfferStore = {
   find(workspaceId: string, interviewId: string): Promise<TimeOffer | null>;
   findByHash(workspaceId: string, tokenHash: string): Promise<TimeOffer | null>;
   markPicked(workspaceId: string, interviewId: string, at: Date): Promise<void>;
-  /** Marks the offer whose email was not delivered, unless it was replaced or answered; whether it did. */
+  /** Marks the offer whose email was not delivered; false for one replaced since. */
   markUndelivered(workspaceId: string, offerId: string, at: Date): Promise<boolean>;
   list(workspaceId: string): Promise<TimeOffer[]>;
 };
@@ -306,7 +306,12 @@ export function pickUseCases(p: PickPorts) {
   async function alreadyBooked(ctx: Scope, tokenHash: string, at: Date): Promise<PickOutcome | null> {
     const offer = await offersFor(ctx.tx).findByHash(ctx.workspaceId, tokenHash);
     const interview = offer?.pickedAt ? await storeFor(ctx.tx).find(ctx.workspaceId, offer.interviewId) : null;
-    const stands = interview?.status === 'scheduled' && interview.scheduledAt?.getTime() === at.getTime() && at > now();
+    const stands =
+      interview?.status === 'scheduled' &&
+      // Moved since, the candidate learns the new time from the recruiter, never by asking this link.
+      interview.timesMoved === 0 &&
+      interview.scheduledAt?.getTime() === at.getTime() &&
+      at > now();
     return stands ? { status: 'booked', at } : null;
   }
 

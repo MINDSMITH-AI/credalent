@@ -26,6 +26,8 @@ export type ReminderView = {
   /** By interview id, for those a reminder was asked for, in this visit or before. */
   states: Record<string, ReminderState>;
   pendingId: string | null;
+  /** The one just set by a press in this visit: its text takes the focus the button had. */
+  askedId: string | null;
   error: { interviewId: string; reason: Extract<ReminderResult, { ok: false }>['error'] } | null;
   onRemind: (interviewId: string) => void;
 };

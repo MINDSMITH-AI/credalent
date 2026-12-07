@@ -47,8 +47,16 @@ const publishQueued: QueuePorts['publishQueued'] = (tx, row, notBefore) =>
   });
 
 /** `cancelQueued`: the rows are locked first, so a send in progress (which locks its row) finishes before this reads. */
-async function cancelQueued(ctx: { tx: Tx; workspaceId: string }, causedBy: string): Promise<boolean> {
-  const mine = and(eq(message.workspaceId, ctx.workspaceId), eq(message.causedBy, causedBy));
+async function cancelQueued(
+  ctx: { tx: Tx; workspaceId: string },
+  causedBy: string,
+  template?: TemplateName,
+): Promise<boolean> {
+  const mine = and(
+    eq(message.workspaceId, ctx.workspaceId),
+    eq(message.causedBy, causedBy),
+    template && eq(message.template, template),
+  );
   const rows = await ctx.tx.select({ status: message.status }).from(message).where(mine).for('update');
   if (rows.some((r) => r.status === 'sent' || r.status === 'bounced')) return false;
   await ctx.tx

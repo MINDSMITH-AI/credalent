@@ -4182,7 +4182,7 @@
       }
     },
     "timeOffer": {
-      "open": "Let {name} pick a time",
+      "open": "Let {name} pick a time instead",
       "them": "them",
       "title": "Let {name} pick a time",
       "intro": "Offer up to three times. The candidate books one on a page that needs no account.",

@@ -21,7 +21,7 @@ test('Scenario: Email is off: the link is copied, and the candidate books throug
   await page.goto('/app/interviews');
   await hydrated(page.getByRole('radio', { name: 'List' }));
   await page.getByRole('button', { name: 'Find a time for Huda Al Mansoori' }).click();
-  await page.getByRole('button', { name: 'Let Huda pick a time' }).click();
+  await page.getByRole('button', { name: 'Let Huda pick a time instead' }).click();
   const dialog = page.getByRole('dialog', { name: 'Let Huda pick a time' });
   await dialog.getByRole('button', { name: 'Preview' }).click();
   await expect(dialog.getByText(/^Credalent does not send email here\./)).toBeVisible();

@@ -74,7 +74,7 @@ describe('suggestedQuestions and cancelReminder, ports of the scorecard submit',
   // SAFETY: mutation check: cancelReminder did nothing in server/interviews.ts -> this test failed
   it('cancelReminder takes back the email the interview caused, in the same transaction; nothing where email is off', async () => {
     await cancelReminder(ctx, 'i1');
-    expect(fake.cancel).toHaveBeenCalledExactlyOnceWith(ctx, 'i1');
+    expect(fake.cancel).toHaveBeenCalledExactlyOnceWith(ctx, 'i1', 'scorecard-reminder');
     fake.outbound = false;
     await cancelReminder(ctx, 'i2');
     expect(fake.cancel).toHaveBeenCalledOnce();

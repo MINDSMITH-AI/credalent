@@ -1,10 +1,9 @@
 'use client';
-// AIV-P1-312: the recruiter's side of "Let Huda pick a time" and the interviewer's "Remind me at 17:00", both drawn on
-// InterviewsCal.dc.html. Deviations:
-// - both are outlined: "Schedule interview" is the page's one primary button (DESIGN.md);
-// - "Let Huda pick a time" drops "instead": "Choose another time" stands between it and the suggested times;
-// - the dialog, its preview and the waiting or closed offer under the name are not drawn: they follow the Schedule
-//   dialog, the invitation preview and the evidence request's copy-link panel (AIV-P1-204).
+// AIV-P1-312: the recruiter's side of "Let Fatima pick a time instead" and the interviewer's "Remind me at 17:00", as
+// InterviewsCal.dc.html draws both. Deviations:
+// - the dialog, its preview and the offer's state under the name are not drawn: they follow the Schedule dialog, the
+//   invitation preview and the evidence request's copy-link panel (AIV-P1-204);
+// - once asked, "Reminder set for 17:00" takes the reminder button's place: the artboard draws no later state.
 import { useTranslations } from '@credalent/i18n/react';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import {
@@ -23,6 +22,7 @@ import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { ReminderView } from '../domain/reminder.ts';
 import type { TimeOfferView } from '../domain/timeOffer.ts';
+import { EnvelopeIcon } from './CalendarIcons.tsx';
 
 /** What the two buttons call, from the page: `offer` is null for who cannot schedule. */
 export const TimeOfferActions = createContext<{ offer: TimeOfferView | null; reminder: ReminderView | null }>({
@@ -30,13 +30,15 @@ export const TimeOfferActions = createContext<{ offer: TimeOfferView | null; rem
   reminder: null,
 });
 
-/** "Let Huda pick a time", starting from the suggested `times`. */
+/** "Let Huda pick a time instead", starting from the suggested `times`. */
 export function LetPickButton({ row, times }: { row: InterviewRow; times: string[] }) {
   const t = useTranslations('interviews');
   const { offer } = use(TimeOfferActions);
   if (!offer) return null;
   return (
-    <Button size="compact" onClick={() => offer.onOpen(row, times)}>
+    // Pulled to the edge by its own padding: the artboard's has none.
+    <Button size="compact" variant="ghost" className="-ms-3 self-start" onClick={() => offer.onOpen(row, times)}>
+      <EnvelopeIcon className="size-3.5" />
       {t('timeOffer.open', { name: firstNameOf(row.candidate) ?? t('timeOffer.them') })}
     </Button>
   );
@@ -73,21 +75,29 @@ export function RemindMe({ row }: { row: InterviewRow }) {
   return (
     <>
       {reminder.offered && !state && (
-        <Button
-          aria-busy={reminder.pendingId === row.id || undefined}
-          disabled={reminder.pendingId !== null}
-          onClick={() => reminder.onRemind(row.id)}
-        >
+        // Not `disabled` while it waits: that would drop focus to the page. The controller ignores a second press.
+        <Button aria-busy={reminder.pendingId === row.id || undefined} onClick={() => reminder.onRemind(row.id)}>
           {t('ask')}
         </Button>
       )}
       {/* Mounted empty, so what it says is announced. */}
       <output className="w-full text-meta text-text-2 empty:hidden">
-        {state === 'set' ? t('set') : reminder.error?.interviewId === row.id && t(`errors.${reminder.error.reason}`)}
+        {state === 'set' ? (
+          <span ref={reminder.askedId === row.id ? focusIfLost : undefined} tabIndex={-1}>
+            {t('set')}
+          </span>
+        ) : (
+          reminder.error?.interviewId === row.id && t(`errors.${reminder.error.reason}`)
+        )}
       </output>
     </>
   );
 }
+
+/** The pressed button has just gone, and focus with it: what took its place gets it. Never from anywhere else. */
+const focusIfLost = (element: HTMLElement | null) => {
+  if (document.activeElement === document.body) element?.focus();
+};
 
 export function TimeOfferDialog({ view }: { view: TimeOfferView }) {
   const t = useTranslations('interviews');
@@ -199,7 +209,8 @@ function Times({ view }: { view: TimeOfferView }) {
         <Button type="button" onClick={view.onClose} disabled={view.pending}>
           {t('cancel')}
         </Button>
-        <Button type="submit" variant="primary" disabled={view.pending}>
+        {/* Not `disabled` while it waits: that would drop focus out of the dialog. The controller ignores a second press. */}
+        <Button type="submit" variant="primary" aria-busy={view.pending || undefined}>
           {o(view.pending ? 'checking' : 'preview')}
         </Button>
       </DialogFooter>

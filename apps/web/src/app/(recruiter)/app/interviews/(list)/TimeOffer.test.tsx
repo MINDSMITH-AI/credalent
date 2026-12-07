@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -53,7 +53,9 @@ const row: InterviewRow = {
   plannedAt: '2026-11-10T08:00:00.000Z',
   match: null,
   client: null,
+  withdrawn: false,
 };
+const daniel: InterviewRow = { ...row, id: '0190d4a2-0000-7000-9000-000000000061', candidate: 'Daniel Novak' };
 const due: InterviewRow = { ...row, scheduledAt: '2026-12-07T04:30:00.000Z', status: 'scorecard_due' };
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -89,6 +91,7 @@ function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outb
     <TimeOfferActions value={{ offer, reminder }}>
       <OfferStatus row={of} />
       <LetPickButton row={of} times={[TUE, WED]} />
+      <LetPickButton row={daniel} times={[TUE]} />
       <RemindMe row={of} />
       <TimeOfferDialog view={offer} />
     </TimeOfferActions>
@@ -106,7 +109,7 @@ describe('Scenario: Nothing is sent before I confirm', () => {
   // SAFETY: mutation check: "Preview" called sendTimeOffer -> this test failed
   it('opens with the suggested times, checks them for the preview, and sends only on "Send times"', async () => {
     show();
-    await press('Let Huda pick a time');
+    await press('Let Huda pick a time instead');
     expect(screen.getAllByLabelText<HTMLInputElement>('Date').map((f) => f.value)).toEqual([
       '2099-12-08',
       '2099-12-09',
@@ -130,7 +133,7 @@ describe('Scenario: Nothing is sent before I confirm', () => {
 
   it('"Change the times" goes back with what was entered, and closing sends nothing', async () => {
     show();
-    await press('Let Huda pick a time');
+    await press('Let Huda pick a time instead');
     await press('Preview');
     await press('Change the times');
     expect(screen.getAllByLabelText<HTMLInputElement>('Date')[0]?.value).toBe('2099-12-08');
@@ -141,7 +144,7 @@ describe('Scenario: Nothing is sent before I confirm', () => {
 
   it('half a time is said at once; the rules of the times are the server action’s own reasons', async () => {
     show();
-    await press('Let Huda pick a time');
+    await press('Let Huda pick a time instead');
     await userEvent.clear(screen.getAllByLabelText('Date')[1] as HTMLElement);
     await press('Preview');
     expect(screen.getByRole('alert').textContent).toBe('Choose a future time');
@@ -161,7 +164,7 @@ describe('Scenario: Nothing is sent before I confirm', () => {
   it('a lost answer stays on the preview, and the second press is the same offer', async () => {
     services.sendTimeOffer.mockRejectedValueOnce(new Error('network'));
     show();
-    await press('Let Huda pick a time');
+    await press('Let Huda pick a time instead');
     await press('Preview');
     await press('Send times');
     expect(await screen.findByText('We could not confirm this. Try again: the times are not sent twice.')).toBeTruthy();
@@ -171,10 +174,103 @@ describe('Scenario: Nothing is sent before I confirm', () => {
   });
 });
 
+const inDialog = () => screen.getByRole('dialog').textContent;
+/** Every way to close: Escape, the X and a press outside. */
+const tryToClose = async () => {
+  await userEvent.keyboard('{Escape}');
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.pointerDown(document.body);
+  fireEvent.click(document.body);
+};
+
+describe('Every answer belongs to the dialog it was asked in', () => {
+  it.each([
+    ['preview', 'Preview', 'previewTimeOffer', { status: 'ready', offerId: 'o', linkReason: 'off', expiresAt: WED }],
+    ['send', 'Make the link', 'sendTimeOffer', { status: 'linked', path: '/pick/hudas-link', reason: 'off' }],
+  ] as const)(
+    'the dialog does not close while the %s waits, and shows its answer',
+    async (_, button, action, answer) => {
+      services.previewTimeOffer.mockResolvedValue({ status: 'ready', offerId: 'o', linkReason: 'off', expiresAt: WED });
+      const late = Promise.withResolvers<unknown>();
+      show();
+      await press('Let Huda pick a time instead');
+      if (action === 'sendTimeOffer') await press('Preview');
+      services[action].mockReturnValueOnce(late.promise);
+      await press(button);
+      if (action === 'previewTimeOffer') expect(document.activeElement?.textContent).toBe('Checking…');
+      // SAFETY: mutation check: onClose closed while waiting -> this test failed
+      await tryToClose();
+      expect(inDialog()).toContain('Huda Al Mansoori');
+      await act(async () => late.resolve(answer));
+      if (action === 'sendTimeOffer') expect(screen.getByLabelText('Link to choose a time')).toBeTruthy();
+      else expect(screen.getByRole('region', { name: 'Preview: times for Huda Al Mansoori' })).toBeTruthy();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
+
+  // SAFETY: mutation check: `ask` returned the answer whatever the opening -> these tests failed (Huda's link, and her
+  // preview, under Daniel's name)
+  it.each([
+    ['answers', 'resolve'],
+    ['fails', 'reject'],
+  ] as const)("Huda's late send %s after Daniel's dialog opened: nothing of it is shown", async (_, how) => {
+    services.previewTimeOffer.mockResolvedValue({ status: 'ready', offerId: 'o', linkReason: 'off', expiresAt: WED });
+    const late = Promise.withResolvers<unknown>();
+    show();
+    await press('Let Huda pick a time instead');
+    await press('Preview');
+    services.sendTimeOffer.mockReturnValueOnce(late.promise);
+    await press('Make the link');
+    fireEvent.click(screen.getByText('Let Daniel pick a time instead'));
+    await act(async () =>
+      how === 'resolve'
+        ? late.resolve({ status: 'linked', path: '/pick/hudas-link', reason: 'off' })
+        : late.reject(new Error('network')),
+    );
+    expect(inDialog()).toContain('Daniel Novak');
+    expect(screen.queryByLabelText('Link to choose a time')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByLabelText('Date')).toHaveLength(3);
+  });
+
+  it.each([
+    ['answers', 'resolve'],
+    ['fails', 'reject'],
+  ] as const)("Huda's late preview %s after Daniel's dialog opened: nothing of it is shown", async (_, how) => {
+    const late = Promise.withResolvers<unknown>();
+    services.previewTimeOffer.mockReturnValueOnce(late.promise);
+    show();
+    await press('Let Huda pick a time instead');
+    await press('Preview');
+    fireEvent.click(screen.getByText('Let Daniel pick a time instead'));
+    await act(async () =>
+      how === 'resolve'
+        ? late.resolve({ status: 'ready', offerId: 'o', linkReason: null, expiresAt: WED })
+        : late.reject(new Error('network')),
+    );
+    expect(screen.queryByRole('region', { name: /^Preview/ })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(inDialog()).toContain('Daniel Novak');
+  });
+
+  it('an interviewer changed while the preview loads is not the one it sends', async () => {
+    const late = Promise.withResolvers<unknown>();
+    services.previewTimeOffer.mockReturnValueOnce(late.promise);
+    show();
+    await press('Let Huda pick a time instead');
+    await press('Preview');
+    await userEvent.selectOptions(screen.getByLabelText('Interviewer'), '');
+    await act(async () => late.resolve({ status: 'ready', offerId: 'o', linkReason: null, expiresAt: WED }));
+    await press('Send times');
+    expect(services.sendTimeOffer.mock.calls[0]?.[0].interviewerUserId).toBe(LINA);
+  });
+});
+
 it('a time that went since the preview: back to the times, with who is busy and when', async () => {
   services.sendTimeOffer.mockResolvedValueOnce({ status: 'clash', at: WED, clashAt: WED });
   show();
-  await press('Let Huda pick a time');
+  await press('Let Huda pick a time instead');
   await press('Preview');
   await press('Send times');
   expect((await screen.findByRole('alert')).textContent).toBe(
@@ -192,7 +288,7 @@ it('Scenario: Email is off: the preview says so, and the link is shown once to c
   });
   services.sendTimeOffer.mockResolvedValue({ status: 'linked', path: '/pick/synthetic', reason: 'off' });
   show();
-  await press('Let Huda pick a time');
+  await press('Let Huda pick a time instead');
   await press('Preview');
   expect(screen.getByText(/^Credalent does not send email here\./)).toBeTruthy();
   expect(screen.queryByText('Subject:')).toBeNull();
@@ -205,7 +301,7 @@ it('Scenario: Email is off: the preview says so, and the link is shown once to c
   expect(await screen.findByText('Copied.')).toBeTruthy();
   // Closed, it is gone.
   await userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0] as HTMLElement);
-  await press('Let Huda pick a time');
+  await press('Let Huda pick a time instead');
   expect(screen.queryByLabelText('Link to choose a time')).toBeNull();
 });
 
@@ -229,11 +325,14 @@ describe('Scenario: Remind me about a scorecard', () => {
     show({ of: due });
     await press('Remind me at 17:00');
     expect(services.remindAboutScorecard).toHaveBeenCalledExactlyOnceWith({ interviewId: due.id });
-    expect(await screen.findByText('Reminder set for 17:00')).toBeTruthy();
+    // SAFETY: mutation check: the text took no focus -> this test failed (it fell to the page)
+    expect(document.activeElement).toBe(await screen.findByText('Reminder set for 17:00'));
     expect(remindButton()).toBeNull();
     cleanup();
     show({ of: due, reminded: { [due.id]: 'set' } });
     expect(screen.getByText('Reminder set for 17:00')).toBeTruthy();
+    // Read again later, it takes no focus.
+    expect(document.activeElement).toBe(document.body);
     expect(remindButton()).toBeNull();
   });
 
@@ -253,6 +352,6 @@ describe('Scenario: Remind me about a scorecard', () => {
     show({ of: due });
     await press('Remind me at 17:00');
     expect(await screen.findByText('The reminder was not set. Try again.')).toBeTruthy();
-    expect(remindButton()).not.toBeNull();
+    expect(document.activeElement).toBe(remindButton());
   });
 });

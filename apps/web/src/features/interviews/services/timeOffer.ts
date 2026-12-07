@@ -119,7 +119,7 @@ const offer = workspaceAction(
       async (offered) => {
         // The replaced offer's link is dead: its email does not leave, if it has not yet.
         if (offered.replacedId && offered.replacedId !== offerId)
-          await getNotifications()?.notifications.cancelQueued(ctx, offered.replacedId);
+          await getNotifications()?.notifications.cancelQueued(ctx, offered.replacedId, 'interview-times');
         if (!send) return;
         const { notifications, origin } = send.email;
         // SAFETY: queued only here, from the person's confirm in the preview (AGENTS.md 1.5), with the offer or not at all.

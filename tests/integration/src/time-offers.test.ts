@@ -540,6 +540,20 @@ describe('Scenario: One time, one booking', () => {
     expect(await stored(daniel)).toEqual(unbooked);
   });
 
+  it('a double press for the same time: one booking, and both are told it is booked', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    // SAFETY: mutation check: the second press answered null after its wait, not alreadyBooked -> this test failed
+    expect(await both([token, WED], [token, WED])).toEqual([
+      { status: 'booked', at: WED },
+      { status: 'booked', at: WED },
+    ]);
+    const [entries] = await admin.execute<{ n: string }>(
+      sql`select count(*) as n from audit.entry where subject_id = ${huda} and action = 'interview.time_picked'`,
+    );
+    expect(Number(entries?.n)).toBe(1);
+  });
+
   it('a double press gives one booking, one event and one audit entry', async () => {
     const huda = await newInterview('Huda Al Mansoori');
     const token = await offer(huda);
@@ -726,9 +740,17 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     expect(await picks.pickTime(fresh, THU)).toBeNull();
     expect(await picks.pickTime(fresh, WED)).toEqual({ status: 'booked', at: WED });
     expect(await writes()).toEqual(before);
-    // Moved since: it confirms nothing.
+    // Started, or its time reached: it confirms nothing.
+    await admin.execute(sql`update interviews.interview set status = 'in_progress' where id = ${huda}`);
+    expect(await picks.pickTime(fresh, WED)).toBeNull();
+    await admin.execute(sql`update interviews.interview set status = 'scheduled' where id = ${huda}`);
+    at = WED;
+    expect(await picks.pickTime(fresh, WED)).toBeNull();
+    at = NOW;
+    // SAFETY: mutation check: dropped `timesMoved === 0` from alreadyBooked -> this test failed (the new time was confirmed)
     await move(huda, WED, THU);
     await closed(fresh);
+    expect(await picks.pickTime(fresh, THU)).toBeNull();
   });
 
   it.each(['in_progress', 'cancelled'])('the interview is %s', async (status) => {
@@ -911,9 +933,12 @@ describe('Scenario: Remind me about a scorecard', () => {
     // SAFETY: mutation check: dropped message_scorecard_reminder_key -> this test failed (two reminders)
     await expect(ask(daniel)).rejects.toMatchObject({ constraint: 'message_scorecard_reminder_key' });
     expect(await reminders(daniel)).toEqual([{ status: 'queued', held: true }]);
-    expect(await withWorkspace(app, w1, (tx) => notifications().cancelQueued({ tx, workspaceId: w1 }, daniel))).toBe(
-      true,
-    );
+    const cancel = (template: 'interview-times' | 'scorecard-reminder') =>
+      withWorkspace(app, w1, (tx) => notifications().cancelQueued({ tx, workspaceId: w1 }, daniel, template));
+    // SAFETY: mutation check: cancelQueued ignored its template -> this test failed (another email was taken back)
+    await cancel('interview-times');
+    expect(await reminders(daniel)).toEqual([{ status: 'queued', held: true }]);
+    expect(await cancel('scorecard-reminder')).toBe(true);
     // The worker sends queued rows only (modules/notifications sendQueued).
     expect(await reminders(daniel)).toEqual([{ status: 'cancelled', held: true }]);
   });

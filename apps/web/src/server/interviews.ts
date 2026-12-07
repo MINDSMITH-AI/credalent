@@ -78,7 +78,7 @@ export const getInterviews = (): InterviewsContract =>
         ),
       // Where sending is off no reminder was queued. One already sent stays sent.
       cancelReminder: async (ctx, interviewId) => {
-        await getNotifications()?.notifications.cancelQueued(ctx, interviewId);
+        await getNotifications()?.notifications.cancelQueued(ctx, interviewId, 'scorecard-reminder');
       },
       // A submitted scorecard (AIV-P2-006) is judged on the questions its page shows, read as the page reads them.
       suggestedQuestions: async (ctx, candidateId, jobId, rubricVersionId, interviewId) => {

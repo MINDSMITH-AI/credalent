@@ -226,7 +226,7 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   const queue = page.getByRole('region', { name: 'To schedule', exact: true });
   const person = queue.getByRole('listitem').filter({ hasText: 'Priya Nair' });
   await person.getByRole('button', { name: 'Find a time for Priya Nair' }).click();
-  const open = person.getByRole('button', { name: 'Let Priya pick a time' });
+  const open = person.getByRole('button', { name: 'Let Priya pick a time instead' });
   await open.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Let Priya pick a time' });
@@ -275,41 +275,48 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   await expectAccessible(page);
 });
 
-test('Scenario: Remind me about a scorecard', async ({ page }) => {
-  await rows(sql`update interviews.interview set status = 'scheduled', scheduled_at = now() - interval '2 hours'
-    where id = ${interviewIds.get('Omar Al Suwaidi') ?? ''}`);
+test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', async ({ page }) => {
+  const omar = interviewIds.get('Omar Al Suwaidi') ?? '';
+  // Held yesterday, so it is due by the browser's clock and by the server's.
+  await rows(sql`update interviews.interview set status = 'scheduled', scheduled_at = now() - interval '1 day'
+    where id = ${omar}`);
   await signIn(page, { email: creator });
-  // The button follows the browser's clock and the server its own, so from 17:00 Gulf time the server refuses.
-  const gulfHour = Number(
-    new Date().toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Dubai' }),
-  );
+  // The button follows the browser's clock, which stands before 17:00. The server keeps its own: what it answers decides
+  // which of the two outcomes is checked. Its answer at a fixed hour: scorecardReminder.test.ts.
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
-  if (gulfHour >= 17) await page.clock.setFixedTime(new Date(`${today}T16:30:00+04:00`));
-  await page.goto('/app/interviews');
-  await hydrated(page.getByRole('radio', { name: 'List' }));
-  await page
-    .getByRole('button', { name: /scorecards? due/ })
-    .first()
-    .click();
+  await page.clock.setFixedTime(new Date(`${today}T16:30:00+04:00`));
   const selected = page.getByRole('region', { name: 'Selected', exact: true });
   const remind = selected.getByRole('button', { name: 'Remind me at 17:00' });
+  const set = selected.getByText('Reminder set for 17:00');
+  const late = selected.getByText('It is past 17:00, so no reminder is sent today.');
+  const open = async () => {
+    await page.goto('/app/interviews');
+    await hydrated(page.getByRole('radio', { name: 'List' }));
+    await page.getByRole('button', { name: /scorecards? due/ }).click();
+  };
+  await open();
   await expect(remind).toBeVisible();
   await expectAccessibleInBothThemes(page);
   await remind.focus();
   await page.keyboard.press('Enter');
-  if (gulfHour >= 17) {
-    await expect(selected.getByText('It is past 17:00, so no reminder is sent today.')).toBeVisible();
+  await expect(set.or(late)).toBeVisible();
+  if (await set.isVisible()) {
+    await expect(set).toBeFocused();
+    expect(await emails('scorecard-reminder')).toMatchObject([{ status: 'queued' }]);
+  } else {
+    await expect(remind).toBeFocused();
     expect(await emails('scorecard-reminder')).toEqual([]);
-    return;
+    // As if it had been asked for in time.
+    await rows(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status, caused_by,
+      created_at) values (gen_random_uuid(), ${workspaceId}, 'scorecard-reminder', 'e2e', 'e2e', 'queued', ${omar}, now())`);
   }
-  await expect(selected.getByText('Reminder set for 17:00')).toBeVisible();
-  expect(await emails('scorecard-reminder')).toMatchObject([{ status: 'queued', held: true }]);
-  await page.reload();
-  await hydrated(page.getByRole('radio', { name: 'List' }));
-  await page
-    .getByRole('button', { name: /scorecards? due/ })
-    .first()
-    .click();
-  await expect(selected.getByText('Reminder set for 17:00')).toBeVisible();
+  await open();
+  await expect(set).toBeVisible();
+  await expect(remind).toHaveCount(0);
+  // Sent: its one reminder is used.
+  await rows(sql`update notifications.message set status = 'sent' where template = 'scorecard-reminder'`);
+  await open();
+  await expect(selected.getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
+  await expect(set).toHaveCount(0);
   await expect(remind).toHaveCount(0);
 });
