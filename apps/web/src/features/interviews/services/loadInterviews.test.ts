@@ -14,6 +14,7 @@ const fake = vi.hoisted(() => ({
   membership: vi.fn(),
   user: vi.fn(),
   workspace: vi.fn(),
+  offers: vi.fn(async (): Promise<unknown[]> => []),
   members: vi.fn(async (): Promise<unknown[]> => []),
   packs: vi.fn(async (): Promise<unknown[]> => []),
   shares: vi.fn(async (): Promise<unknown[]> => []),
@@ -33,6 +34,7 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     listInterviews: fake.list,
     guideStatuses: async () => new Map(),
+    listTimeOffers: fake.offers,
     // AIV-P2-096: every job plans two rounds, the second named.
     getRoundPlan: async () => ({ rounds: [{ name: null }, { name: 'Technical' }], source: 'job' }),
   }),
@@ -43,7 +45,10 @@ vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ getJob: fake.job, listJobs: fake.jobs }),
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
-vi.mock('@/server/notifications', () => ({ outboundOn: () => true }));
+vi.mock('@/server/notifications', () => ({
+  outboundOn: () => true,
+  getNotifications: () => ({ notifications: { hasQueued: async (_c: unknown, id: string) => id === 'i-asked' } }),
+}));
 // The shortlist links' answers (AIV-P1-282): none unless a test says so.
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs, listShares: fake.shares }) }));
 
@@ -75,6 +80,7 @@ const done = (id: string, candidateId: string, jobId: string) =>
 const inWorkspace = () => {
   // resetAllMocks clears what they answer by default.
   fake.jobs.mockResolvedValue([]);
+  fake.offers.mockResolvedValue([]);
   fake.rankings.mockResolvedValue({});
   fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
 };
@@ -327,4 +333,31 @@ describe("loadInterviews: the hiring owner's I'll join", () => {
       ]),
     ).toBeNull();
   });
+});
+
+it('gives the offers of times still open or with none left, and my due scorecards already asked about (AIV-P1-312)', async () => {
+  inWorkspace();
+  fake.list.mockImplementation(async (_ctx, filter) =>
+    filter === 'ongoing'
+      ? ['i-asked', 'i-not-asked'].map((id) => interview({ id, status: 'scorecard_due', scheduledAt: new Date(0) }))
+      : [],
+  );
+  fake.job.mockResolvedValue({ title: 'Senior AI Engineer' });
+  fake.applicants.mockResolvedValue([]);
+  fake.rubric.mockResolvedValue(null);
+  fake.user.mockResolvedValue({ email: 'me@example.com' });
+  const expiresAt = new Date('2026-12-09T06:00:00.000Z');
+  fake.offers.mockResolvedValueOnce([
+    { interviewId: 'a', state: 'waiting', expiresAt },
+    { interviewId: 'b', state: 'allGone', expiresAt },
+    { interviewId: 'c', state: 'expired', expiresAt },
+    { interviewId: 'd', state: 'picked', expiresAt },
+  ]);
+  const data = await loadInterviews();
+  expect(data?.timeOffers).toEqual({
+    a: { state: 'waiting', until: expiresAt.toISOString() },
+    b: { state: 'closed' },
+    c: { state: 'closed' },
+  });
+  expect(data?.reminded).toEqual(['i-asked']);
 });

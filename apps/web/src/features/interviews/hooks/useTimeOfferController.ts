@@ -1,0 +1,111 @@
+import { useTimeZone } from '@credalent/i18n/react';
+import { useState } from 'react';
+import { absoluteUrl, copyText } from '@/features/members';
+import type { InterviewRow } from '../domain/interviews.ts';
+import { zonedParts, zonedToUtc, type InterviewerOption } from '../domain/schedule.ts';
+import { OFFER_TIMES_MAX, type TimeField, type TimeOfferView } from '../domain/timeOffer.ts';
+import { previewTimeOffer, sendTimeOffer } from '../services/timeOffer.ts';
+
+const EMPTY: TimeField = { date: '', time: '' };
+
+/**
+ * "Let Huda pick a time" (AIV-P1-312): up to three times, starting from those "Find a time" suggests, then a preview the
+ * server has checked, then Send, the only thing that writes. Closing before it sends nothing.
+ */
+export function useTimeOfferController(
+  interviewers: InterviewerOption[],
+  offers: TimeOfferView['offers'],
+  services = { previewTimeOffer, sendTimeOffer, copyText },
+): TimeOfferView {
+  const timeZone = useTimeZone();
+  const [row, setRow] = useState<InterviewRow | null>(null);
+  const [interviewerUserId, setInterviewer] = useState('');
+  const [fields, setFields] = useState<TimeField[]>([]);
+  const [problem, setProblem] = useState<TimeOfferView['problem']>(null);
+  const [preview, setPreview] = useState<TimeOfferView['preview']>(null);
+  const [done, setDone] = useState<TimeOfferView['done']>(null);
+  const [copied, setCopied] = useState<TimeOfferView['copied']>(null);
+  const [pending, setPending] = useState(false);
+
+  return {
+    offers,
+    interviewers,
+    row,
+    onOpen(opened, times) {
+      setRow(opened);
+      setInterviewer(opened.interviewerUserId);
+      setFields(
+        Array.from({ length: OFFER_TIMES_MAX }, (_, i) => {
+          const at = times[i];
+          return at ? zonedParts(at, timeZone) : EMPTY;
+        }),
+      );
+      setProblem(null);
+      setPreview(null);
+      setDone(null);
+      setCopied(null);
+    },
+    onClose: () => setRow(null),
+    timeZone,
+    interviewerUserId,
+    onInterviewerChange(userId) {
+      setInterviewer(userId);
+      setProblem(null);
+    },
+    fields,
+    onFieldChange(index, field) {
+      setFields((now) => now.map((each, i) => (i === index ? { ...each, ...field } : each)));
+      setProblem(null);
+    },
+    pending,
+    problem,
+    async onPreview() {
+      if (!row) return;
+      const filled = fields.filter(({ date, time }) => date || time);
+      const times = filled.map(({ date, time }) => zonedToUtc(date, time, timeZone)?.toISOString());
+      const whole = times.filter((at) => at !== undefined);
+      if (!interviewerUserId) return setProblem('noInterviewer');
+      if (filled.length === 0) return setProblem('noTime');
+      if (whole.length < times.length) return setProblem({ status: 'refused', error: 'pastTime' });
+      if (new Set(whole).size < whole.length) return setProblem('sameTime');
+      setPending(true);
+      try {
+        const result = await services.previewTimeOffer({ interviewId: row.id, interviewerUserId, times: whole });
+        if (result.status === 'ready')
+          setPreview({ times: whole.toSorted(), linkReason: result.linkReason, expiresAt: result.expiresAt });
+        else setProblem(result);
+      } catch {
+        setProblem({ status: 'refused', error: 'failed' });
+      } finally {
+        setPending(false);
+      }
+    },
+    preview,
+    onBack() {
+      setPreview(null);
+      setProblem(null);
+    },
+    async onSend() {
+      if (!row || !preview) return false;
+      setProblem(null);
+      const result = await services.sendTimeOffer({ interviewId: row.id, interviewerUserId, times: preview.times });
+      if (result.status !== 'sent' && result.status !== 'linked') {
+        // Back to the times, with the reason: a time may have gone since the preview.
+        setPreview(null);
+        setProblem(result);
+        return false;
+      }
+      setDone({ link: result.status === 'linked' ? { url: absoluteUrl(result.path), reason: result.reason } : null });
+      return true;
+    },
+    done,
+    copied,
+    onCopy() {
+      if (done?.link)
+        void services.copyText(done.link.url).then(
+          () => setCopied('copied'),
+          () => setCopied('failed'),
+        );
+    },
+  };
+}

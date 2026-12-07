@@ -1,23 +1,29 @@
+import { createDecipheriv, hkdfSync } from 'node:crypto';
 import { createAudit } from '@credalent/audit/composition';
-import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
-import { createIntake, findApplication } from '@credalent/intake/composition';
+import { findApplication } from '@credalent/intake/composition';
 import { createInterviews } from '@credalent/interviews/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import { sql } from 'drizzle-orm';
-import { receiveConfirmed } from '../confirmedBatch.ts';
+import { sql, type SQL } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
-import { approvedWorkspace } from './workspaces.ts';
+import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-312, a step of J3: the candidate chooses one of the offered interview times on a page that needs no account. A
 // workspace of its own: a Senior AI Engineer job and Round 1 interviews with no time yet. Synthetic cast (personas.md).
 
-const NAMES = ['Huda Al Mansoori', 'Daniel Novak', 'Sara Al Qahtani', 'Arjun Menon'] as const;
+const NAMES = [
+  'Huda Al Mansoori',
+  'Daniel Novak',
+  'Sara Al Qahtani',
+  'Arjun Menon',
+  'Priya Nair',
+  'Omar Al Suwaidi',
+] as const;
 type Name = (typeof NAMES)[number];
 
 let creator: string;
@@ -42,26 +48,17 @@ type Ctx = Parameters<Parameters<ReturnType<typeof createWorkspaces>['withWorksp
 const unwired = async (): Promise<never> => {
   throw new Error('not wired in this spec');
 };
-/** Runs `work` as the recruiter, with the modules it needs. */
+/** Runs `work` as the recruiter. */
 async function asRecruiter<T>(
-  work: (
-    ctx: Ctx,
-    modules: {
-      jobs: ReturnType<typeof createJobs>;
-      intake: ReturnType<typeof createIntake>;
-      interviews: ReturnType<typeof createInterviews>;
-    },
-  ) => Promise<T>,
+  work: (ctx: Ctx, interviews: ReturnType<typeof createInterviews>) => Promise<T>,
 ): Promise<T> {
   const pool = createDb(databaseUrl, { max: 1 });
   try {
     const audit = createAudit(pool);
     const workspaces = createWorkspaces(pool, audit);
-    const jobs = createJobs(workspaces, audit);
-    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
     const interviews = createInterviews(
       workspaces,
-      jobs,
+      createJobs(workspaces, audit),
       createApprovedRubricReads().approvedRubric,
       findApplication,
       undefined,
@@ -73,17 +70,41 @@ async function asRecruiter<T>(
         auditTimesOffered: async () => {},
       },
     );
-    return await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
-      work(ctx, { jobs, intake, interviews }),
-    );
+    return await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) => work(ctx, interviews));
   } finally {
     await pool.$client.end();
   }
 }
 
+/** Rows of the spec's workspace, as the app role (row-level security applies). */
+const rows = <R extends Record<string, unknown>>(query: SQL) =>
+  asRecruiter(async ({ tx }) => [...(await tx.execute<R>(query))]);
+const offers = async (name: Name) =>
+  (await rows(sql`select 1 from interviews.time_offers where interview_id = ${interviewIds.get(name) ?? ''}`)).length;
+const emails = (template: string) =>
+  rows<{
+    sealed: string;
+    status: string;
+    held: boolean;
+  }>(sql`select m.sealed, m.status, o.next_attempt_at > now() as held
+    from notifications.message m join notifications.outbox o on o.payload->>'messageId' = m.id::text
+    where m.template = ${template}`);
+
+/** An email's plain text, opened with the e2e server's key as modules/notifications/src/infrastructure/seal.ts seals it. */
+function textOf(sealed: string): string {
+  const [, iv = '', tag = '', body = ''] = sealed.split('.');
+  const key = Buffer.from(
+    hkdfSync('sha256', Buffer.from('e2e-only-not-a-secret-e2e-only!!'), '', 'aivera notifications seal v1', 32),
+  );
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  const json = Buffer.concat([decipher.update(Buffer.from(body, 'base64')), decipher.final()]).toString('utf8');
+  return (JSON.parse(json) as { text: string }).text;
+}
+
 /** Offers `name` the times and returns the link's path. */
 const offer = (name: Name, times: Date[]) =>
-  asRecruiter(async (ctx, { interviews }) => {
+  asRecruiter(async (ctx, interviews) => {
     const result = await interviews.offerTimes(ctx, {
       interviewId: interviewIds.get(name) ?? '',
       interviewerUserId: creatorUserId,
@@ -95,7 +116,7 @@ const offer = (name: Name, times: Date[]) =>
   });
 
 const book = (name: Name, scheduledAt: Date) =>
-  asRecruiter((ctx, { interviews }) =>
+  asRecruiter((ctx, interviews) =>
     interviews.scheduleInterview(ctx, {
       interviewId: interviewIds.get(name) ?? '',
       scheduledAt,
@@ -103,73 +124,34 @@ const book = (name: Name, scheduledAt: Date) =>
     }),
   );
 
-const booking = async (name: Name) => {
-  const pool = createDb(databaseUrl, { max: 1 });
-  try {
-    const [row] = await withWorkspace(pool, workspaceId, (tx) =>
-      tx.execute<{ status: string; at: string | null; picks: number }>(sql`select status,
-        to_char(scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"') as at,
-        (select count(*)::int from audit.entry e where e.subject_id = i.id and e.action = 'interview.time_picked'
-          and e.actor_type = 'candidate') as picks
-        from interviews.interview i where id = ${interviewIds.get(name) ?? ''}`),
-    );
-    return row;
-  } finally {
-    await pool.$client.end();
-  }
-};
+const booking = async (name: Name) =>
+  (
+    await rows(sql`select status,
+      to_char(scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"') as at,
+      (select count(*)::int from audit.entry e where e.subject_id = i.id and e.action = 'interview.time_picked'
+        and e.actor_type = 'candidate') as picks
+      from interviews.interview i where id = ${interviewIds.get(name) ?? ''}`)
+  )[0];
 const unbooked = { status: 'to_schedule', at: null, picks: 0 };
 
 test.beforeAll(async () => {
   const stamp = Date.now();
   creator = `alex+pick-time-${stamp}@example.com`;
   ({ workspaceId, creatorUserId } = await approvedWorkspace(creator, `Pick time ${stamp}`));
-  await asRecruiter(async (ctx, { jobs, intake, interviews }) => {
-    const job = await jobs.createJob(ctx, {
-      title: 'Senior AI Engineer',
-      jobType: 'ai_llm_engineering',
-      description: 'Senior AI Engineer, synthetic e2e job for choosing an interview time.',
-      synthetic: true,
-    });
-    const saved = await jobs.saveRubric(ctx, job.id, {
-      successStatement: 'Ships reliable AI features.',
-      competencies: [
-        {
-          name: 'Retrieval and evaluation',
-          evidenceExpected: 'Evidence of retrieval and evaluation',
-          weightPercent: 100,
-          levelNeeded: 3,
-          type: 'mandatory',
-          origin: 'from_description',
-        },
-      ],
-    });
-    const sent = await jobs.submitRubric(ctx, saved.id);
-    await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
-    for (const [i, displayName] of NAMES.entries())
-      await receiveConfirmed(intake, ctx, {
-        jobId: job.id,
-        person: {
-          displayName,
-          identifiers: [
-            { type: 'email', value: `${displayName.toLowerCase().replaceAll(' ', '.')}+${stamp}@example.com` },
-            { type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') },
-          ],
-          synthetic: true,
-        },
-        source: 'linkedin',
-        fileIds: [crypto.randomUUID()],
-      });
-    for (const application of await intake.listApplicationsForJob(ctx, job.id)) {
-      const { interviewId } = await interviews.createInterview(ctx, {
-        applicationId: application.applicationId,
-        round: 1,
-        interviewerUserId: creatorUserId,
-        competencyIds: [],
-      });
-      interviewIds.set(application.displayName ?? '', interviewId);
-    }
-  });
+  let jobId: string | undefined;
+  for (const candidate of NAMES) {
+    const made = await jobWithInterview(
+      { workspaceId, creatorUserId },
+      {
+        title: 'Senior AI Engineer',
+        candidate,
+        jobId,
+        email: `${candidate.toLowerCase().replaceAll(' ', '.')}+${stamp}@example.com`,
+      },
+    );
+    jobId = made.jobId;
+    interviewIds.set(candidate, made.interviewId);
+  }
 });
 
 test.describe.configure({ mode: 'serial' });
@@ -232,9 +214,101 @@ test('Scenario: A time that is gone, on a phone: it cannot be chosen, and the pr
   expect(await booking('Sara Al Qahtani')).toEqual(unbooked);
 });
 
-test('the recruiter is told on My desk', async ({ page }) => {
+test('Scenario: Offer and pick, from the recruiter to the candidate and back: nothing is sent before the confirm', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   await signIn(page, { email: creator });
+  await page.goto('/app/interviews');
+  await hydrated(page.getByRole('radio', { name: 'List' }));
+  const queue = page.getByRole('region', { name: 'To schedule', exact: true });
+  const person = queue.getByRole('listitem').filter({ hasText: 'Priya Nair' });
+  await person.getByRole('button', { name: 'Find a time for Priya Nair' }).click();
+  const open = person.getByRole('button', { name: 'Let Priya pick a time' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Let Priya pick a time' });
+  // The three suggested times, ready to change.
+  for (const field of await dialog.getByLabel('Date').all()) await expect(field).not.toHaveValue('');
+  await expectAccessibleInBothThemes(page);
+  await dialog.getByRole('button', { name: 'Preview' }).click();
+  const preview = dialog.getByRole('region', { name: 'Preview: times for Priya Nair' });
+  await expect(preview).toContainText('Not sent yet');
+  await expect(preview).toContainText('Nothing changes until you confirm.');
+  await expectAccessibleInBothThemes(page);
+  expect([await offers('Priya Nair'), (await emails('interview-times')).length]).toEqual([0, 0]);
+  await preview.getByRole('button', { name: 'Send times' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByText(/^Sent\. Priya Nair can now choose a time\./)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  // She stays in To schedule, marked with an icon and words.
+  await expect(person.getByText('Waiting for a choice')).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+
+  // The candidate, with no session, from the one email's link.
+  const [email, ...more] = await emails('interview-times');
+  expect(more).toEqual([]);
+  const link = /\/pick\/[A-Za-z0-9_-]{43}/.exec(textOf(email?.sealed ?? ''))?.[0] ?? '';
+  const candidate = await browser.newContext({ ...(baseURL && { baseURL }) });
+  try {
+    const theirs = await candidate.newPage();
+    await theirs.goto(link);
+    await hydrated(theirs.getByRole('radio').first());
+    await theirs.getByRole('radio').nth(1).check();
+    await theirs.getByRole('button', { name: 'Book this time' }).click();
+    await expect(theirs.getByText(/^Booked: /)).toBeVisible();
+  } finally {
+    await candidate.close();
+  }
+  expect(await booking('Priya Nair')).toMatchObject({ status: 'scheduled', picks: 1 });
+  // The interviewer's calendar file and the recruiter's news; nothing more to the candidate.
+  expect((await emails('interview-time-picked')).map((each) => /Priya/.test(textOf(each.sealed)))).toContain(false);
+  expect(await emails('interview-invitation')).toEqual([]);
+  await page.reload();
+  await expect(queue.getByRole('listitem').filter({ hasText: 'Priya Nair' })).toHaveCount(0);
   await page.goto('/app');
+  await expect(page.getByText('Priya Nair chose an interview time')).toBeVisible();
   await expect(page.getByText('Huda Al Mansoori chose an interview time')).toBeVisible();
   await expectAccessible(page);
+});
+
+test('Scenario: Remind me about a scorecard', async ({ page }) => {
+  await rows(sql`update interviews.interview set status = 'scheduled', scheduled_at = now() - interval '2 hours'
+    where id = ${interviewIds.get('Omar Al Suwaidi') ?? ''}`);
+  await signIn(page, { email: creator });
+  // The button follows the browser's clock and the server its own, so from 17:00 Gulf time the server refuses.
+  const gulfHour = Number(
+    new Date().toLocaleString('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Dubai' }),
+  );
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+  if (gulfHour >= 17) await page.clock.setFixedTime(new Date(`${today}T16:30:00+04:00`));
+  await page.goto('/app/interviews');
+  await hydrated(page.getByRole('radio', { name: 'List' }));
+  await page
+    .getByRole('button', { name: /scorecards? due/ })
+    .first()
+    .click();
+  const selected = page.getByRole('region', { name: 'Selected', exact: true });
+  const remind = selected.getByRole('button', { name: 'Remind me at 17:00' });
+  await expect(remind).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+  await remind.focus();
+  await page.keyboard.press('Enter');
+  if (gulfHour >= 17) {
+    await expect(selected.getByText('It is past 17:00, so no reminder is sent today.')).toBeVisible();
+    expect(await emails('scorecard-reminder')).toEqual([]);
+    return;
+  }
+  await expect(selected.getByText('You asked for a reminder about this scorecard.')).toBeVisible();
+  expect(await emails('scorecard-reminder')).toMatchObject([{ status: 'queued', held: true }]);
+  await page.reload();
+  await hydrated(page.getByRole('radio', { name: 'List' }));
+  await page
+    .getByRole('button', { name: /scorecards? due/ })
+    .first()
+    .click();
+  await expect(selected.getByText('You asked for a reminder about this scorecard.')).toBeVisible();
+  await expect(remind).toHaveCount(0);
 });

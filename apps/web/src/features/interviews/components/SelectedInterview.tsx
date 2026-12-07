@@ -3,7 +3,6 @@
 // - its actions are outlined, not ink: "Schedule interview" is the page's one primary button (DESIGN.md);
 // - "More actions" holds what the list offers and the artboard does not draw (start, meeting link, interviewers);
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
-// - "Remind me at 17:00" is AIV-P1-312;
 // - the ring's number is the evidence score; its accessible name adds the "up to" range (AGENTS.md 1.6).
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, MatchRing, buttonClassName } from '@credalent/ui';
@@ -15,6 +14,7 @@ import { scorecardHref, startable, type InterviewRow } from '../domain/interview
 import type { ScheduleView } from '../domain/schedule.ts';
 import { ArrowIcon, ClockIcon, LinkIcon, PeopleIcon, SearchIcon } from './CalendarIcons.tsx';
 import { PanelActions, RowActions } from './InterviewsList.tsx';
+import { RemindMe } from './TimeOffer.tsx';
 
 /** The evidence score as a ring, for who may see it; nothing otherwise. */
 export function Match({ row, size }: { row: InterviewRow; size: 'card' | 'row' }) {
@@ -199,6 +199,7 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
                 : t('openScorecard')}
           </Link>
         )}
+        <RemindMe row={row} />
         {!live && move}
         {nextRound && planNext && (
           <Button

@@ -9,7 +9,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getDecisions } from '@/server/decisions';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
-import { outboundOn } from '@/server/notifications';
+import { getNotifications, outboundOn } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   inListOrder,
@@ -20,6 +20,7 @@ import {
   type InterviewsData,
 } from '../domain/interviews.ts';
 import type { InterviewerOption } from '../domain/schedule.ts';
+import type { OfferState } from '../domain/timeOffer.ts';
 
 /**
  * Interviews as list rows: each one's candidate, job, interviewer and competencies by name. Call it only with interviews
@@ -186,6 +187,29 @@ async function calendarFacts(
   };
 }
 
+/** Each offer of times not yet answered (AIV-P1-312), for who schedules: waiting, or closed with every time gone or past. */
+async function openOffers(ctx: WorkspaceContext): Promise<Record<string, OfferState>> {
+  const offers: [string, OfferState][] = [];
+  for (const offer of await getInterviews().listTimeOffers(ctx))
+    if (offer.state !== 'picked')
+      offers.push([
+        offer.interviewId,
+        offer.state === 'waiting' ? { state: 'waiting', until: offer.expiresAt.toISOString() } : { state: 'closed' },
+      ]);
+  return Object.fromEntries(offers);
+}
+
+/** The member's own interviews a scorecard reminder was already asked for (AIV-P1-312): one per scorecard. */
+async function remindedAlready(ctx: WorkspaceContext, open: InterviewView[]): Promise<string[]> {
+  const email = getNotifications();
+  const due = open.filter((i) => i.status === 'scorecard_due' && i.interviewerUserId === ctx.userId);
+  if (!email || due.length === 0) return [];
+  const me = await getIdentity().getUser(ctx.userId, ctx);
+  const asked = [];
+  for (const { id } of due) if (me && (await email.notifications.hasQueued(ctx, id, me.email))) asked.push(id);
+  return asked;
+}
+
 /**
  * The active members a recruiter may pick as interviewer, by name (AIV-P2-007). The module refuses one the job does
  * not grant, so the dialog says "The interviewer must be an active member who can see this job" for them.
@@ -247,6 +271,8 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       people: new Set(completed.map((i) => i.candidateId)).size,
       jobs: new Set(completed.map((i) => i.jobId)).size,
       interviewers: ctx.role === 'admin' || ctx.role === 'recruiter' ? await interviewerOptions(ctx) : null,
+      timeOffers: await openOffers(ctx),
+      reminded: await remindedAlready(ctx, open),
       canInvite: outboundOn(),
     };
   });

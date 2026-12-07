@@ -87,7 +87,7 @@ const competency = (name: string, weightPercent: number): Competency => ({
 /**
  * A job with an approved rubric in a workspace `approvedWorkspace` made, and `candidate`'s Round 1 interview on it with
  * the creator as interviewer: not scheduled yet, or `held`. `rounds` is the job's own round plan. With `jobId`, on that
- * job, which an earlier call made.
+ * job, which an earlier call made. With no `email` the candidate has none on record.
  */
 export async function jobWithInterview(
   { workspaceId, creatorUserId }: { workspaceId: string; creatorUserId: string },
@@ -97,7 +97,15 @@ export async function jobWithInterview(
     held = false,
     rounds,
     jobId,
-  }: { title: string; candidate: string; held?: boolean; rounds?: RoundPlan; jobId?: string | undefined },
+    email,
+  }: {
+    title: string;
+    candidate: string;
+    held?: boolean;
+    rounds?: RoundPlan;
+    jobId?: string | undefined;
+    email?: string;
+  },
 ): Promise<{ jobId: string; interviewId: string }> {
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -129,7 +137,10 @@ export async function jobWithInterview(
         jobId: job.id,
         person: {
           displayName: candidate,
-          identifiers: [{ type: 'cv_hash', value: crypto.randomUUID().replaceAll('-', '').padStart(64, '0') }],
+          identifiers: [
+            { type: 'cv_hash', value: crypto.randomUUID().replaceAll('-', '').padStart(64, '0') },
+            ...(email ? [{ type: 'email' as const, value: email }] : []),
+          ],
           synthetic: true,
         },
         source: 'linkedin',

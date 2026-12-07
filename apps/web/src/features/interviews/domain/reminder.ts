@@ -15,3 +15,14 @@ export const reminderSchema = z.strictObject({ interviewId: z.uuid() });
 
 /** `late`: it is 17:00 or past. `changed`: the scorecard is not due, or no longer. */
 export type ReminderResult = { ok: true } | { ok: false; error: 'late' | 'changed' | 'failed' };
+
+/** "Remind me at 17:00" on the member's own scorecard that is due. */
+export type ReminderView = {
+  /** Whether a reminder is offered at all now: email is on and it is before 17:00. */
+  offered: boolean;
+  /** The interviews a reminder was asked for, in this visit or before. */
+  asked: readonly string[];
+  pendingId: string | null;
+  error: { interviewId: string; reason: Extract<ReminderResult, { ok: false }>['error'] } | null;
+  onRemind: (interviewId: string) => void;
+};

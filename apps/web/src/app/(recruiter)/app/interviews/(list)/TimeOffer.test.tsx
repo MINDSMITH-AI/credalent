@@ -1,0 +1,229 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  LetPickButton,
+  OfferStatus,
+  RemindMe,
+  TimeOfferActions,
+  TimeOfferDialog,
+} from '@/features/interviews/components/TimeOffer.tsx';
+import type { InterviewRow } from '@/features/interviews/domain/interviews.ts';
+import type { OfferState } from '@/features/interviews/domain/timeOffer.ts';
+import { useReminderController } from '@/features/interviews/hooks/useReminderController.ts';
+import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
+
+// AIV-P1-312: the recruiter's dialog and the reminder button with their controllers, the server actions faked. The whole
+// journey: tests/e2e/src/pick-time.spec.ts. Synthetic cast (personas.md).
+const services = {
+  previewTimeOffer: vi.fn(),
+  sendTimeOffer: vi.fn(),
+  copyText: vi.fn(async () => {}),
+  remindAboutScorecard: vi.fn(),
+};
+const LINA = '0190d4a2-0000-7000-8000-0000000011aa';
+const TUE = '2099-12-08T10:00:00.000Z';
+const WED = '2099-12-09T06:00:00.000Z';
+const row: InterviewRow = {
+  id: '0190d4a2-0000-7000-9000-000000000060',
+  candidate: 'Huda Al Mansoori',
+  job: 'Senior AI Engineer',
+  round: 1,
+  roundName: null,
+  interviewer: null,
+  interviewerUserId: LINA,
+  scheduledAt: null,
+  today: false,
+  status: 'to_schedule',
+  dueDays: null,
+  competencies: [],
+  nextRound: null,
+  guide: null,
+  meetingUrl: null,
+  meetingTool: null,
+  applicationId: 'a-huda',
+  jobId: 'j-ai',
+  panel: null,
+  ownerJoin: null,
+  candidateId: 'c-huda',
+  moved: false,
+  plannedAt: '2026-11-10T08:00:00.000Z',
+  match: null,
+  client: null,
+};
+const due: InterviewRow = { ...row, scheduledAt: '2026-12-07T04:30:00.000Z', status: 'scorecard_due' };
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+beforeEach(() => {
+  services.previewTimeOffer.mockResolvedValue({ status: 'ready', linkReason: null, expiresAt: WED });
+  services.sendTimeOffer.mockResolvedValue({ status: 'sent' });
+  services.remindAboutScorecard.mockResolvedValue({ ok: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+type Props = {
+  of?: InterviewRow;
+  offers?: Record<string, OfferState>;
+  now?: string;
+  outbound?: boolean;
+  reminded?: string[];
+};
+function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outbound = true, reminded = [] }: Props) {
+  const offer = useTimeOfferController([{ value: LINA, label: 'Lina Interviewer' }], offers, services);
+  const reminder = useReminderController({ canInvite: outbound, reminded }, new Date(now), services);
+  return (
+    <TimeOfferActions value={{ offer, reminder }}>
+      <OfferStatus row={of} />
+      <LetPickButton row={of} times={[TUE, WED]} />
+      <RemindMe row={of} />
+      <TimeOfferDialog view={offer} />
+    </TimeOfferActions>
+  );
+}
+const show = (props: Props = {}) =>
+  render(
+    <IntlProvider {...intl}>
+      <Harness {...props} />
+    </IntlProvider>,
+  );
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+describe('Scenario: Nothing is sent before I confirm', () => {
+  // SAFETY: mutation check: "Preview" called sendTimeOffer -> this test failed
+  it('opens with the suggested times, checks them for the preview, and sends only on "Send times"', async () => {
+    show();
+    await press('Let Huda pick a time');
+    expect(screen.getAllByLabelText<HTMLInputElement>('Date').map((f) => f.value)).toEqual([
+      '2099-12-08',
+      '2099-12-09',
+      '',
+    ]);
+    expect(screen.getAllByLabelText<HTMLInputElement>(/^Time \(/).map((f) => f.value)).toEqual(['14:00', '10:00', '']);
+    expect(services.previewTimeOffer).not.toHaveBeenCalled();
+    await press('Preview');
+    const input = { interviewId: row.id, interviewerUserId: LINA, times: [TUE, WED] };
+    expect(services.previewTimeOffer).toHaveBeenCalledExactlyOnceWith(input);
+    const card = screen.getByRole('region', { name: 'Preview: times for Huda Al Mansoori' });
+    expect(card.textContent).toContain('Not sent yet');
+    expect(card.textContent).toContain('Choose your interview time: Senior AI Engineer');
+    expect(card.textContent).toContain('14:00 Gulf time');
+    expect(card.textContent).toContain('Nothing changes until you confirm.');
+    expect(services.sendTimeOffer).not.toHaveBeenCalled();
+    await press('Send times');
+    expect(services.sendTimeOffer).toHaveBeenCalledExactlyOnceWith(input);
+    expect(await screen.findByText(/^Sent\. Huda Al Mansoori can now choose a time\./)).toBeTruthy();
+  });
+
+  it('"Change the times" goes back with what was entered, and closing sends nothing', async () => {
+    show();
+    await press('Let Huda pick a time');
+    await press('Preview');
+    await press('Change the times');
+    expect(screen.getAllByLabelText<HTMLInputElement>('Date')[0]?.value).toBe('2099-12-08');
+    await press('Cancel');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(services.sendTimeOffer).not.toHaveBeenCalled();
+  });
+
+  it('says what is wrong before asking the server: no time, half a time, the same time twice', async () => {
+    show();
+    await press('Let Huda pick a time');
+    const dates = screen.getAllByLabelText('Date');
+    const times = screen.getAllByLabelText(/^Time \(/);
+    await userEvent.clear(dates[1] as HTMLElement);
+    await press('Preview');
+    expect(screen.getByRole('alert').textContent).toBe('Choose a future time');
+    await userEvent.type(dates[1] as HTMLElement, '2099-12-08');
+    await userEvent.clear(times[1] as HTMLElement);
+    await userEvent.type(times[1] as HTMLElement, '14:00');
+    await press('Preview');
+    expect(screen.getByRole('alert').textContent).toBe('Two of these times are the same. Change one.');
+    for (const field of [...dates, ...times]) await userEvent.clear(field);
+    await press('Preview');
+    expect(screen.getByRole('alert').textContent).toBe('Choose at least one time.');
+    expect(services.previewTimeOffer).not.toHaveBeenCalled();
+  });
+});
+
+it('a time that went since the preview: back to the times, with who is busy and when', async () => {
+  services.sendTimeOffer.mockResolvedValueOnce({ status: 'clash', at: WED, clashAt: WED });
+  show();
+  await press('Let Huda pick a time');
+  await press('Preview');
+  await press('Send times');
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Lina Interviewer already has an interview at Wed, 9 Dec, 10:00, so Wed, 9 Dec, 10:00 cannot be offered. Choose another time.',
+  );
+  expect(screen.getAllByLabelText('Date')).toHaveLength(3);
+});
+
+it('Scenario: Email is off: the preview says so, and the link is shown once to copy', async () => {
+  services.previewTimeOffer.mockResolvedValue({ status: 'ready', linkReason: 'off', expiresAt: WED });
+  services.sendTimeOffer.mockResolvedValue({ status: 'linked', path: '/pick/synthetic', reason: 'off' });
+  show();
+  await press('Let Huda pick a time');
+  await press('Preview');
+  expect(screen.getByText(/^Credalent does not send email here\./)).toBeTruthy();
+  expect(screen.queryByText('Subject:')).toBeNull();
+  await press('Make the link');
+  const link = await screen.findByLabelText<HTMLInputElement>('Link to choose a time');
+  expect(link.value).toBe(`${window.location.origin}/pick/synthetic`);
+  expect(document.activeElement).toBe(link);
+  await press('Copy');
+  expect(services.copyText).toHaveBeenCalledExactlyOnceWith(link.value);
+  expect(await screen.findByText('Copied.')).toBeTruthy();
+  // Closed, it is gone.
+  await userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0] as HTMLElement);
+  await press('Let Huda pick a time');
+  expect(screen.queryByLabelText('Link to choose a time')).toBeNull();
+});
+
+it('a waiting offer and one with no times left are said in words', () => {
+  show({ offers: { [row.id]: { state: 'waiting', until: WED } } });
+  expect(screen.getByText('Waiting for a choice')).toBeTruthy();
+  expect(screen.getByText('Open until Wed, 9 Dec, 10:00')).toBeTruthy();
+  cleanup();
+  show({ offers: { [row.id]: { state: 'closed' } } });
+  expect(screen.getByText('No times left')).toBeTruthy();
+  expect(screen.getByText('Offer new times.')).toBeTruthy();
+});
+
+const remindButton = () => screen.queryByRole('button', { name: 'Remind me at 17:00' });
+
+describe('Scenario: Remind me about a scorecard', () => {
+  it('asks once, then says it was asked', async () => {
+    show({ of: due });
+    await press('Remind me at 17:00');
+    expect(services.remindAboutScorecard).toHaveBeenCalledExactlyOnceWith({ interviewId: due.id });
+    expect(await screen.findByText('You asked for a reminder about this scorecard.')).toBeTruthy();
+    expect(remindButton()).toBeNull();
+  });
+
+  it.each<[string, Props]>([
+    ['it is 17:00', { of: due, now: '2026-12-07T13:00:00.000Z' }],
+    ['email is off', { of: due, outbound: false }],
+    ["the scorecard is somebody else's", { of: { ...due, interviewer: 'Lina Interviewer' } }],
+    ['the scorecard is not due', { of: { ...due, status: 'scheduled' } }],
+    ['it was asked for before', { of: due, reminded: [due.id] }],
+  ])('is not offered: %s', (_why, props) => {
+    show(props);
+    expect(remindButton()).toBeNull();
+  });
+
+  it('a refusal is said, and can be tried again', async () => {
+    services.remindAboutScorecard.mockRejectedValueOnce(new Error('network'));
+    show({ of: due });
+    await press('Remind me at 17:00');
+    expect(await screen.findByText('The reminder was not set. Try again.')).toBeTruthy();
+    expect(remindButton()).not.toBeNull();
+  });
+});

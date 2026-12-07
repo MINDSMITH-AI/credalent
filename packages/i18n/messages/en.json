@@ -4179,6 +4179,57 @@
         "min": "{value}m",
         "hour": "{value}h"
       }
+    },
+    "timeOffer": {
+      "open": "Let {name} pick a time",
+      "them": "them",
+      "title": "Let {name} pick a time",
+      "intro": "Offer up to three times. The candidate books one on a page that needs no account.",
+      "time": "Time {n}",
+      "help": "Leave a time empty to offer fewer. An offered time is not booked: it stays free for others until the candidate chooses it.",
+      "preview": "Preview",
+      "checking": "Checking…",
+      "previewTitle": "Preview: times for {name}",
+      "notSent": "Not sent yet",
+      "subject": "Subject:",
+      "replaces": "The link you sent before stops working.",
+      "consequence": "{name} gets this email from you. Replies go to your work email.",
+      "why": {
+        "off": "Credalent does not send email here. You get a link to send to {name} yourself.",
+        "noEmail": "There is no email address for {name}. You get a link to send yourself."
+      },
+      "send": "Send times",
+      "makeLink": "Make the link",
+      "sending": "Sending…",
+      "back": "Change the times",
+      "footer": "Nothing changes until you confirm.",
+      "sent": "Sent. {name} can now choose a time. You see it on My desk when they do.",
+      "once": "Send this link to {name}. It is shown only once. You see the chosen time on My desk.",
+      "link": "Link to choose a time",
+      "copy": "Copy",
+      "copied": {
+        "copied": "Copied.",
+        "failed": "The link was not copied. Select it and copy it."
+      },
+      "waiting": "Waiting for a choice",
+      "until": "Open until {at, date, ::EEEdMMM}, {at, time, ::HHmm}",
+      "closed": "No times left",
+      "offerNew": "Offer new times.",
+      "clash": "{interviewer} already has an interview at {clashAt, date, ::EEEdMMM}, {clashAt, time, ::HHmm}, so {at, date, ::EEEdMMM}, {at, time, ::HHmm} cannot be offered. Choose another time.",
+      "errors": {
+        "noTime": "Choose at least one time.",
+        "sameTime": "Two of these times are the same. Change one.",
+        "failed": "Nothing was sent. Try again."
+      }
+    },
+    "reminder": {
+      "ask": "Remind me at 17:00",
+      "asked": "You asked for a reminder about this scorecard.",
+      "errors": {
+        "late": "It is past 17:00, so no reminder is sent today.",
+        "changed": "This scorecard is no longer due. Reload the page to see it.",
+        "failed": "The reminder was not set. Try again."
+      }
     }
   },
   "roundPlan": {
