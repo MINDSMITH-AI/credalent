@@ -1,4 +1,4 @@
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import type { ReviewView, RubricDecisionView } from '../domain/rubric.ts';
@@ -87,6 +87,8 @@ export function useRubricDecisionController(
         try {
           result = await sendRubricForApproval(review.versionId);
         } catch (error) {
+          // A refused send is already on its way to the 403 page (AIV-P1-302): not a failed save.
+          unstable_rethrow(error);
           return setStatus(saveFailure(error));
         }
         if (!result.ok) return setStatus('failed');

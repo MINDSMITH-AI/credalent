@@ -1,6 +1,8 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expectAccessible, pickJobTypeAndTitle, themes } from './gallery.ts';
+import { expectRefused } from './refused.ts';
 
 // AIV-P1-014 J1 step: Tariq (admin of "Approvals Co", seed.ts) adds a job owned by the Head of Engineering and sends
 // its scoring guide for approval; the Head of Engineering approves it; Tariq sees it approved, and done on My desk. Drafting
@@ -27,7 +29,7 @@ const DESCRIPTION =
   'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
   'The assistant answers merchants in Arabic and English.';
 
-async function addJobAndSend(page: Page, title: string) {
+async function addJob(page: Page, title: string) {
   await signIn(page, { email: 'tariq@example.com' });
   await page.goto('/app/jobs/new');
   await pickJobTypeAndTitle(page, title);
@@ -38,6 +40,10 @@ async function addJobAndSend(page: Page, title: string) {
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
   await expect(page.getByText(/^Job saved\./)).toBeFocused();
+}
+
+async function addJobAndSend(page: Page, title: string) {
+  await addJob(page, title);
 
   // Scenario: Send version 1 for approval from Add a job.
   await page.getByRole('button', { name: 'Send scoring guide for approval' }).click();
@@ -160,4 +166,26 @@ test('Scenario: Approving an outdated version is refused: an old link says a new
   await expect(owner.getByText('A newer version is waiting for you')).toBeVisible();
   await expect(owner.getByRole('button', { name: 'Approve scoring guide' })).toBeVisible();
   await owner.context().close();
+});
+
+// AIV-P1-302: Tariq is made an interviewer with no job granted after the page loaded: the version stays a draft, no
+// approval email is queued, and he sees the 403 page, from Add a job and from the scoring guide page.
+// SAFETY: mutation check: removed the not_found redirect in sendRubricForApproval -> this test failed (no 403 page)
+test('Scenario: A refused send for approval shows the No access page and sends nothing', async ({ page }) => {
+  const title = `Refused AI Engineer ${Date.now()}`;
+  const version = sql`
+    select v.status, (select count(*) from notifications.message where caused_by = v.id) as emails
+    from jobs.rubric_version v join jobs.job j on j.id = v.job_id where j.title = ${title}`;
+  await addJob(page, title);
+  await expectRefused(page, 'tariq@example.com', version, () =>
+    page.getByRole('button', { name: 'Send scoring guide for approval' }).click(),
+  );
+
+  await page.goto('/app/jobs');
+  // A job with a draft opens on its scoring guide; loaded once, so no request is left to render Tariq's lost access.
+  await page.getByRole('link', { name: title, exact: true }).click();
+  await expect(page).toHaveTitle(`${title}: Job and scoring guide · Credalent`);
+  const send = page.getByRole('button', { name: 'Send to the hiring owner' });
+  await expect(send).toBeVisible();
+  await expectRefused(page, 'tariq@example.com', version, () => send.click());
 });

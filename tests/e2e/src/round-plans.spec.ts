@@ -1,19 +1,10 @@
-import { createAudit } from '@credalent/audit/composition';
-import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { createDb } from '@credalent/db/client';
-import { createIntake, findApplication } from '@credalent/intake/composition';
-import { createInterviews } from '@credalent/interviews/composition';
-import type { Competency } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import { createWorkspaces } from '@credalent/workspaces/composition';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
-import { receiveConfirmed } from '../confirmedBatch.ts';
-import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
-import { approvedWorkspace } from './workspaces.ts';
+import { expectRefused } from './refused.ts';
+import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P2-096, journey J3: a recruiter plans a job's interview rounds and plans the next round of a held interview. A
 // workspace of its own, one job per theme with an approved rubric and one candidate whose Round 1 is completed, so the
@@ -23,67 +14,31 @@ let creator: string;
 let defaults: string;
 const jobOf = new Map<string, string>();
 
-const competency = (name: string, weightPercent: number): Competency => ({
-  name,
-  evidenceExpected: `Evidence of ${name.toLowerCase()}`,
-  weightPercent,
-  levelNeeded: 3,
-  type: 'mandatory',
-  origin: 'from_description',
-});
-
 test.beforeAll(async () => {
   const stamp = Date.now();
   creator = `alex+rounds-${stamp}@example.com`;
   const made = await approvedWorkspace(creator, `Rounds ${stamp}`);
   defaults = `alex+round-defaults-${stamp}@example.com`;
   await approvedWorkspace(defaults, `Round defaults ${stamp}`);
-  const db = createDb(databaseUrl, { max: 1 });
-  try {
-    const audit = createAudit(db);
-    const workspaces = createWorkspaces(db, audit);
-    const jobs = createJobs(workspaces, audit);
-    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
-    const { approvedRubric } = createApprovedRubricReads();
-    const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
-    await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
-      for (const [i, theme] of themes.entries()) {
-        const job = await jobs.createJob(ctx, {
-          title: `Platform Engineer ${theme}`,
-          jobType: 'ai_llm_engineering',
-          description: 'Platform Engineer, synthetic e2e job for interview rounds.',
-          synthetic: true,
-        });
-        const saved = await jobs.saveRubric(ctx, job.id, {
-          successStatement: 'Runs reliable services.',
-          competencies: [competency('System design', 50), competency('Debugging', 50)],
-        });
-        const sent = await jobs.submitRubric(ctx, saved.id);
-        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
-        const { applicationId } = await receiveConfirmed(intake, ctx, {
-          jobId: job.id,
-          person: {
-            displayName: `Priya Nair ${theme}`,
-            identifiers: [{ type: 'cv_hash', value: `${stamp}${i}`.padStart(64, '0') }],
-            synthetic: true,
-          },
-          source: 'linkedin',
-          fileIds: [crypto.randomUUID()],
-        });
-        const { interviewId } = await interviews.createInterview(ctx, {
-          applicationId,
-          round: 1,
-          interviewerUserId: made.creatorUserId,
-          competencyIds: [],
-        });
-        // Held and submitted: the scorecard submit itself is submit-scorecard.spec.ts's.
-        await ctx.tx.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
-        jobOf.set(theme, job.id);
-      }
+  for (const theme of themes) {
+    const { jobId } = await jobWithInterview(made, {
+      title: `Platform Engineer ${theme}`,
+      candidate: `Priya Nair ${theme}`,
+      held: true,
     });
-  } finally {
-    await db.$client.end();
+    jobOf.set(theme, jobId);
   }
+  // AIV-P1-302: the refused actions' own job, whose plan already has a Round 2.
+  const { jobId } = await jobWithInterview(made, {
+    title: 'Platform Engineer refused',
+    candidate: 'Priya Nair',
+    held: true,
+    rounds: [
+      { name: 'Phone screen', format: 'phone', competencyIds: [] },
+      { name: 'Technical', format: 'video_call', competencyIds: null },
+    ],
+  });
+  jobOf.set('refused', jobId);
 });
 
 /** The Interviews list's tabs, by keyboard: arrow keys move between them, as interviews.spec.ts does. */
@@ -222,4 +177,55 @@ test('Scenario: An admin sets the rounds every new job starts with', async ({ pa
   await editor.getByRole('button', { name: 'Save rounds' }).click();
   await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
   await expectAccessible(page);
+});
+
+// AIV-P1-302: Alex is made an interviewer with no job granted after the page loaded; each action then shows the 403 page.
+// SAFETY: mutation check: removed the not-found redirects in planNextRound and saveRoundPlan -> both tests failed
+test('Scenario: A refused "Plan the next round" shows the No access page and plans nothing', async ({ page }) => {
+  const jobId = jobOf.get('refused');
+  const plan = page.getByRole('button', { name: 'Plan Technical for Priya Nair', exact: true });
+  await signIn(page, { email: creator });
+  await page.goto(`/app/jobs/${jobId}/interviews`);
+  // Retried until React has hydrated: a tab chosen before that changes no list.
+  await expect(async () => {
+    await page.getByRole('radio', { name: /^Ongoing/ }).check({ force: true });
+    await showTab(page, 'Completed');
+    await expect(plan).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expectRefused(
+    page,
+    creator,
+    sql`select round, status from interviews.interview where job_id = ${jobId} order by round`,
+    () => plan.click(),
+  );
+});
+
+// SAFETY: mutation check: removed the job visibility and interview.schedule checks in the module's saveRoundPlan -> this
+// test failed (the stored plan had "Systems design"); without interview.schedule alone it passes, as the job is hidden
+test('Scenario: A refused "Save rounds" shows the No access page and stores nothing; allowed, it saves', async ({
+  page,
+}) => {
+  const jobId = jobOf.get('refused');
+  const editor = page.getByRole('region', { name: 'Interview rounds' });
+  const addRound = async () => {
+    await page.goto(`/app/jobs/${jobId}/interviews`);
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Edit rounds' }).click({ timeout: 1000 });
+      await expect(editor).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await editor.getByRole('button', { name: 'Add a round' }).click();
+    await round(page, 3).getByLabel('Name').fill('Systems design');
+  };
+  const save = editor.getByRole('button', { name: 'Save rounds' });
+  await signIn(page, { email: creator });
+  await addRound();
+  await expectRefused(
+    page,
+    creator,
+    sql`select rounds, updated_at from interviews.round_plans where job_id = ${jobId}`,
+    () => save.click(),
+  );
+  await addRound();
+  await save.click();
+  await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
 });

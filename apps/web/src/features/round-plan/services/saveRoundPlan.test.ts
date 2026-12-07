@@ -1,3 +1,4 @@
+import { InterviewError } from '@credalent/interviews';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveRoundPlan } from './saveRoundPlan.ts';
 
@@ -9,9 +10,6 @@ vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  notFound: () => {
-    throw new Error('NEXT_HTTP_ERROR_FALLBACK;404');
-  },
   redirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT;${to}`);
   },
@@ -31,6 +29,13 @@ describe('the "Save round plan" action', () => {
     inActiveWorkspace.mockRejectedValueOnce(
       Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }),
     );
+    await expect(saveRoundPlan(JOB, ROUNDS)).rejects.toThrow('NEXT_REDIRECT;/no-access');
+  });
+
+  it('a job hidden from the member, or no active workspace, goes to the 403 page (AIV-P1-302)', async () => {
+    inActiveWorkspace.mockRejectedValueOnce(new InterviewError('job_not_found'));
+    await expect(saveRoundPlan(JOB, ROUNDS)).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    inActiveWorkspace.mockResolvedValueOnce(null);
     await expect(saveRoundPlan(JOB, ROUNDS)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 

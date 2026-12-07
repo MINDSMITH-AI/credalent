@@ -29,7 +29,8 @@ export async function planNextRound(interviewId: unknown): Promise<PlanNextOutco
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
+    // Row-level security hides a job the member is not granted, so a refusal can read as not found (AIV-P1-302).
+    if (error instanceof InterviewError && error.code === 'interview_not_found') redirect(NO_ACCESS);
     if (!(error instanceof InterviewError)) throw error;
     revalidatePath('/app', 'layout');
     return error.code === 'next_round_planned' ||
