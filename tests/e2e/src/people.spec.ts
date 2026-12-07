@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-048: Candidates (all jobs). AP's workspace "Demo" has the seeded Senior AI Engineer ranking (seed.ts); Nadia's
 // workspace has no jobs. Other specs add packs and interview choices in AP's workspace, so the next step and stage are
@@ -45,16 +45,16 @@ test('Scenario: Pool and Inbox are not mixed in: nobody not yet assessed is list
 
 test('Scenario: One job tab, by keyboard, kept in the URL', async ({ page }) => {
   await signIn(page, { email: AP });
+  await page.goto('/app/candidates');
+  const all = page.getByRole('radio', { name: /^All jobs \d+$/ });
+  // AIV-P1-313 (#1126): before React hydrates, the arrow key moves the native radio with no handler, so the tab looks
+  // chosen but the URL keeps no job. Press only once the tabs are hydrated.
+  await hydrated(all);
+  await all.focus();
+  await page.keyboard.press('ArrowRight');
   const job = page.getByRole('radio', { name: /^Senior AI Engineer \d+$/ });
-  // AIV-P1-313 (#1126): retried until React has hydrated. Before that the arrow key moves the native radio with no handler,
-  // so the tab looks chosen but the URL keeps no job. Each try loads the page afresh, as candidate-jobs.spec.ts does.
-  await expect(async () => {
-    await page.goto('/app/candidates');
-    await page.getByRole('radio', { name: /^All jobs \d+$/ }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(page).toHaveURL(/\/app\/candidates\?job=[0-9a-f-]+$/, { timeout: 1_000 });
-  }).toPass();
   await expect(job).toBeChecked();
+  await expect(page).toHaveURL(/\/app\/candidates\?job=[0-9a-f-]+$/);
   await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
   await page.reload();
   await expect(page.getByRole('radio', { name: /^Senior AI Engineer \d+$/ })).toBeChecked();
