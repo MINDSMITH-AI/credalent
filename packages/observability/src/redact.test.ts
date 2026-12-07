@@ -255,6 +255,19 @@ describe('Scenario: URLs lose their query strings', () => {
     expect(span?.attributes['url.full']).toBe('https://app.credalent.example/app/upload/[token]');
     expect(JSON.stringify(span?.attributes)).not.toContain('synthetic_upload_token');
   });
+
+  // SAFETY: mutation check: removed the /pick/<token> replace from stripQuery -> this test failed
+  it("the candidate's choose-a-time link (/pick/<token>) is exported as /pick/[token] (AIV-P1-312)", () => {
+    const token = 'synthetic_pick_token_for_tests_only_0000000';
+    const span = exportSpan(
+      { 'http.target': `/pick/${token}`, 'url.full': `https://app.credalent.example/pick/${token}` },
+      undefined,
+      `GET /pick/${token}`,
+    );
+    expect(span?.name).toBe('GET /pick/[token]');
+    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/pick/[token]');
+    expect(JSON.stringify(span?.attributes)).not.toContain('synthetic_pick_token');
+  });
 });
 
 describe('Scenario: A log keeps its error type in Application Insights', () => {

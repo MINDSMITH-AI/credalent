@@ -321,14 +321,14 @@ export async function approvedRubric(
   }
 }
 
-/** The job's title and hiring owner as the system reads them, with the job scope lifted for this read only. */
-async function jobAsSystem(tx: Tx, workspaceId: string, jobId: string) {
+/** The job's title, client and hiring owner as the system reads them, with the job scope lifted for this read only. */
+export async function jobAsSystem(tx: Tx, workspaceId: string, jobId: string) {
   const [before] = await tx.execute<{ scope: string | null }>(
     sql`select current_setting('app.job_scope', true) as scope, set_config('app.job_scope', 'all', true)`,
   );
   try {
     const [found] = await tx
-      .select({ title: job.title, hiringOwnerUserId: job.hiringOwnerUserId })
+      .select({ title: job.title, clientId: job.clientId, hiringOwnerUserId: job.hiringOwnerUserId })
       .from(job)
       .where(and(eq(job.workspaceId, workspaceId), eq(job.id, jobId)));
     return found ?? null;

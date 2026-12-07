@@ -7,11 +7,13 @@ import { applicationReceived } from './ApplicationReceived.tsx';
 import { evidenceRequest, evidenceRequestReminder } from './EvidenceRequest.tsx';
 import { interviewInvitation } from './InterviewInvitation.tsx';
 import { interviewScheduled } from './InterviewScheduled.tsx';
+import { interviewTimePicked, interviewTimes } from './InterviewTimes.tsx';
 import { memberInvitation } from './MemberInvitation.tsx';
 import { clientResponded } from './ClientResponded.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
+import { scorecardReminder } from './ScorecardReminder.tsx';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
 
 // Renders a template to subject, HTML and plain text with React Email, every string from packages/i18n.
@@ -47,6 +49,9 @@ const TEMPLATES: {
   'evidence-request-reminder': evidenceRequestReminder,
   'interview-invitation': interviewInvitation,
   'interview-scheduled': interviewScheduled,
+  'interview-times': interviewTimes,
+  'interview-time-picked': interviewTimePicked,
+  'scorecard-reminder': scorecardReminder,
   'member-invitation': memberInvitation,
   'rubric-approval': rubricApproval,
   'rubric-approved': rubricApproved,
@@ -67,6 +72,9 @@ const REASONS = {
   'evidence-request-reminder': 'emails.layout.reasonCandidate',
   'interview-invitation': 'emails.layout.reasonCandidate',
   'interview-scheduled': 'emails.layout.reasonMember',
+  'interview-times': 'emails.layout.reasonCandidate',
+  'interview-time-picked': 'emails.layout.reasonMember',
+  'scorecard-reminder': 'emails.layout.reasonMember',
   'member-invitation': 'emails.layout.reasonInvited',
   'rubric-approval': 'emails.layout.reasonMember',
   'rubric-approved': 'emails.layout.reasonMember',

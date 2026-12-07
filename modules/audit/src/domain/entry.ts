@@ -128,6 +128,10 @@ export const ACTIONS = [
   'pack.exported',
   // AIV-P1-310: a recruiter moved a booked interview that had not started; its old and new time (UTC), nothing personal.
   'interview.rescheduled',
+  // AIV-P1-312: a recruiter offered a candidate times to choose from (the times, the channel and the link's end, never
+  // the link), and the candidate chose one by that signed link (the time).
+  'interview.times_offered',
+  'interview.time_picked',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

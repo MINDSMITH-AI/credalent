@@ -63,6 +63,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     forApplication: vi.fn<InterviewStore['forApplication']>(async () => rows),
     setMeetingUrl: vi.fn<InterviewStore['setMeetingUrl']>(async () => true),
     move: vi.fn<InterviewStore['move']>(async () => true),
+    lockInterviewers: vi.fn<InterviewStore['lockInterviewers']>(async () => undefined),
     lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
   };
   const ports: Ports = {

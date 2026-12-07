@@ -77,6 +77,11 @@ const PUBLIC_READ: Record<string, { name: string; qual: string }> = {
     name: 'pack_share_public_read',
     qual: "((CURRENT_USER = 'aivera_public'::name) AND (token_hash = NULLIF(current_setting('app.pack_share_token_hash'::text, true), ''::text)))",
   },
+  // The candidate's choose-a-time link's lookup by hash (AIV-P1-312, column grants in interviews grants.sql): only that row.
+  'interviews.time_offers': {
+    name: 'time_offers_public_read',
+    qual: "((CURRENT_USER = 'aivera_public'::name) AND (token_hash = NULLIF(current_setting('app.time_offer_token_hash'::text, true), ''::text)))",
+  },
 };
 /**
  * The one platform reader (ADR-005 point 4, AIV-P0-014): the outbox relay's policies, on `<schema>.outbox` tables only
@@ -436,6 +441,11 @@ async function seed(
     // Its guide, written as the worker's guide job stores it (interviews.guides, AIV-P2-003).
     await ctx.tx.execute(sql`insert into interviews.guides (interview_id, workspace_id, status, gaps, created_at)
       values (${interviewId}, ${workspaceId}, 'no_gaps', '[]'::jsonb, now())`);
+    // Times offered to its candidate by a signed link (interviews.time_offers, AIV-P1-312).
+    await ctx.tx
+      .execute(sql`insert into interviews.time_offers (id, interview_id, workspace_id, interviewer_user_id, times,
+      token_hash, channel, offered_by, created_at, expires_at) values (gen_random_uuid(), ${interviewId}, ${workspaceId},
+      ${ctx.userId}, array[now()], encode(sha256(${interviewId}::bytea), 'hex'), 'link', ${ctx.userId}, now(), now())`);
     // Its interviewer's scorecard draft (interviews.scorecard_drafts, AIV-P2-004).
     await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null });
     // A pasted meeting summary with one proposal, and its handled analysis message (interviews.meeting_summaries,

@@ -483,6 +483,19 @@ export async function readStatus(tx: Tx, workspaceId: string): Promise<Workspace
   return found ?? null;
 }
 
+/** An active member's role (null for anyone else) and their job grants, over the workspace's own scoped transaction. */
+export async function readAccess(tx: Tx, workspaceId: string, userId: string) {
+  const [found] = await tx
+    .select({ role: member.role })
+    .from(member)
+    .where(and(inWorkspace(workspaceId), eq(member.userId, userId), eq(member.status, 'active')));
+  const grants = await tx
+    .select(grantColumns)
+    .from(jobGrant)
+    .where(and(eq(jobGrant.workspaceId, workspaceId), eq(jobGrant.userId, userId)));
+  return { role: found?.role ?? null, grants };
+}
+
 /** The workspace's first admin, its creator (createWorkspace adds them first), over its own scoped transaction. */
 export async function readCreator(tx: Tx, workspaceId: string): Promise<string | null> {
   const [found] = await tx

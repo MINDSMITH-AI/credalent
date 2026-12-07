@@ -213,6 +213,23 @@ export function ActionCards({
                     }
                   />
                 );
+              case 'timeOffer':
+                return (
+                  <ActionCard
+                    key={item.key}
+                    title={t(item.at ? 'timePicked' : 'timesGone', named(item.candidate))}
+                    context={
+                      item.at
+                        ? t('timePickedContext', { job: item.job, at: new Date(item.at) })
+                        : t('timesGoneContext', { job: item.job })
+                    }
+                    action={{
+                      href: '/app/interviews',
+                      label: t('openInterviews'),
+                      name: t('openInterviewsFor', { ...named(item.candidate), job: item.job }),
+                    }}
+                  />
+                );
               case 'triage':
                 return (
                   <ActionCard

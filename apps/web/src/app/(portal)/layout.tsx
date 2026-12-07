@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 
-// The candidate upload portal (AIV-P1-041): never indexed, and its link (the token is in the path) is never sent on
+// The candidate's pages by link (the upload portal, AIV-P1-041, and choosing a time, AIV-P1-312): never indexed, and its link (the token is in the path) is never sent on
 // as a referrer.
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -13,9 +13,9 @@ export async function generateMetadata(): Promise<Metadata> {
 // Only the strings the portal reads cross to the browser: a public page carries none of the product's other copy.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const { messages, ...intl } = await intlConfig(defaultLocale, defaultTimeZone);
-  const { portal, files, shell, deleteData } = messages;
+  const { portal, files, shell, deleteData, pickTime } = messages;
   return (
-    <RootIntl {...intl} messages={{ portal, files, deleteData, shell: { wordmark: shell.wordmark } }}>
+    <RootIntl {...intl} messages={{ portal, files, deleteData, pickTime, shell: { wordmark: shell.wordmark } }}>
       {children}
     </RootIntl>
   );

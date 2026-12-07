@@ -9,7 +9,6 @@ import {
 import { z } from 'zod';
 import {
   canMove,
-  clashingAt,
   effectiveStatus,
   InterviewError,
   ONGOING,
@@ -22,6 +21,7 @@ import {
 import { meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
 import { BUILT_IN_PLAN, MAX_ROUNDS, roundCompetencies, roundPlanSchema, type RoundPlan } from '../domain/roundPlan.ts';
 import { scorecardDraftSchema, type ScorecardDraft } from '../domain/scorecard.ts';
+import { slotRules } from './slot.ts';
 
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type InterviewStore = {
@@ -40,6 +40,11 @@ export type InterviewStore = {
     scheduledAt: Date,
     interviewerUserId: string,
   ): Promise<boolean>;
+  /**
+   * Holds each interviewer's bookings until commit: whoever books them next waits, then sees this one (AIV-P1-312), so a
+   * clash check and the write after it are one step. Taken after `lockRound`, never before it: one order, no deadlock.
+   */
+  lockInterviewers(workspaceId: string, userIds: readonly string[]): Promise<void>;
   /** Moves a `scheduled` interview's time while it is still `from`, so a start, a cancel or another move meanwhile wins. */
   move(workspaceId: string, interviewId: string, from: Date, to: Date): Promise<boolean>;
   /** Sets or clears the meeting link while the stored status is still `from` (an end meanwhile wins). */
@@ -128,6 +133,11 @@ export type Ports = {
    * an app that does not wire it: such an app cannot move an interview.
    */
   auditRescheduled?(ctx: WorkspaceContext, entry: { interviewId: string; from: Date; to: Date }): Promise<void>;
+  /**
+   * Takes back the scorecard reminder its interviewer asked for, if it has not left yet (AIV-P1-312), in the caller's
+   * transaction: the scorecard is in, or no longer theirs. Undefined in an app that sends no email.
+   */
+  cancelReminder?(ctx: WorkspaceContext, interviewId: string): Promise<void>;
   newId(): string;
   now(): Date;
 };
@@ -247,6 +257,7 @@ export function draftOpen(interview: Interview) {
 
 export function interviewUseCases(ports: Ports) {
   const { storeFor, authorize, jobResource, now } = ports;
+  const { openSlotClash, interviewerClash } = slotRules(ports);
   // SAFETY: the link only for whoever may change it (admins and recruiters) or holds the interview; anyone else learns
   // only which tool is saved (AIV-P1-197).
   const shown =
@@ -310,44 +321,17 @@ export function interviewUseCases(ports: Ports) {
 
   /**
    * What scheduling checks before it writes, reading only (AIV-P2-007; shared with `checkSchedule`, AIV-P1-236):
-   * authorised first, so a granted interviewer or hiring owner is refused (403), not told it does not exist; then the
-   * interview, when there is one yet, has no time, the time is after now, and the interviewer may interview on the job
-   * and inherits no draft. Returns when the interviewer already has another interview within the hour, or null.
+   * authorised first, so a granted interviewer or hiring owner is refused (403), not told it does not exist; then
+   * `openSlotClash`.
    */
   async function slotClash(
     ctx: WorkspaceContext,
     job: JobResource,
     interview: Interview | null,
     slot: { scheduledAt: Date; interviewerUserId: string },
-  ): Promise<Date | null> {
-    await authorize(ctx, 'interview.schedule', job);
-    // A booked one is moved by rescheduleInterview.
-    if (interview && interview.status !== 'to_schedule') throw new InterviewError('not_schedulable');
-    if (slot.scheduledAt <= now()) throw new InterviewError('time_in_past');
-    if (!(await ports.canInterview(ctx, slot.interviewerUserId, job)))
-      throw new InterviewError('interviewer_not_on_job');
-    const store = storeFor(ctx.tx);
-    // SAFETY: a draft is its interviewer's unsubmitted word (holdsScorecard): a new interviewer never inherits it.
-    if (
-      interview &&
-      slot.interviewerUserId !== interview.interviewerUserId &&
-      (await store.findDraft(ctx.workspaceId, interview.id))
-    )
-      throw new InterviewError('interviewer_has_draft');
-    return interviewerClash(ctx, slot, interview ? [interview.id] : []);
-  }
-
-  /** The interviewer's other interview within the hour of the slot, leaving out `except`, or null. */
-  async function interviewerClash(
-    ctx: WorkspaceContext,
-    slot: { scheduledAt: Date; interviewerUserId: string },
-    except: string[],
   ) {
-    const held = await storeFor(ctx.tx).list(ctx.workspaceId, ['scheduled', 'in_progress'], slot.interviewerUserId);
-    return clashingAt(
-      slot.scheduledAt,
-      held.filter((other) => !except.includes(other.id)),
-    );
+    await authorize(ctx, 'interview.schedule', job);
+    return openSlotClash(ctx, job, interview, slot);
   }
 
   /** The round's interviews of `interview`'s application that are not cancelled, itself included. */
@@ -555,6 +539,8 @@ export function interviewUseCases(ports: Ports) {
     ): Promise<{ clashAt: Date | null }> {
       const slot = scheduleSlotSchema.parse(raw);
       if ('jobId' in at) {
+        // Choosing with a time (AIV-P1-247) books in the same transaction, so the answer must stay true until then.
+        await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [slot.interviewerUserId]);
         const job = await jobResource(ctx, z.uuid().parse(at.jobId));
         if (!job) throw new InterviewError('job_not_found');
         return { clashAt: await slotClash(ctx, job, null, slot) };
@@ -569,11 +555,15 @@ export function interviewUseCases(ports: Ports) {
       alongside?: (interviewIds: string[]) => Promise<void>,
     ): Promise<ScheduleResult> {
       const input = scheduleInterviewInputSchema.parse(raw);
+      const store = storeFor(ctx.tx);
+      const { interview: found } = await scheduledOn(ctx, input.interviewId);
+      await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
+      await store.lockInterviewers(ctx.workspaceId, [input.interviewerUserId]);
+      // SAFETY: read again under the locks: the candidate may have booked it meanwhile (AIV-P1-312).
       const { interview, job } = await scheduledOn(ctx, input.interviewId);
       const clashAt = await slotClash(ctx, job, interview, input);
       if (clashAt && !input.keepClash) return { status: 'clash', clashAt };
       const panel = [...new Set(input.panel)].filter((userId) => userId !== input.interviewerUserId);
-      const store = storeFor(ctx.tx);
       if (
         !(await store.schedule(
           ctx.workspaceId,
@@ -635,6 +625,10 @@ export function interviewUseCases(ports: Ports) {
       const moving = await atFrom();
       if (!moving.some((other) => other.id === interview.id)) throw new InterviewError('status_move');
       const ids = moving.map((other) => other.id);
+      await store.lockInterviewers(
+        ctx.workspaceId,
+        moving.map((other) => other.interviewerUserId),
+      );
       const clashes = [];
       for (const { interviewerUserId } of moving) {
         // SAFETY: someone who lost the job is never booked again, nor emailed its calendar file.
@@ -701,6 +695,7 @@ export function interviewUseCases(ports: Ports) {
         !(await storeFor(ctx.tx).moveStatus(ctx.workspaceId, interview.id, interview.status, 'cancelled'))
       )
         throw new InterviewError('status_move');
+      await ports.cancelReminder?.(ctx, interviewId);
       await ports.auditPanel(ctx, {
         interviewId,
         interviewerUserId: interview.interviewerUserId,

@@ -157,6 +157,42 @@ export const interviewScheduledData = z.strictObject({
 });
 export type InterviewScheduledData = z.infer<typeof interviewScheduledData>;
 
+/**
+ * The times a recruiter offered the candidate to choose from (AIV-P1-312). `link` is the choose-a-time page: an opaque
+ * token only. No interviewer is named: the page names nobody either.
+ */
+export const interviewTimesData = z.strictObject({
+  jobTitle: z.string().min(1),
+  firstName: z.string().min(1).nullable(),
+  round: z.int().min(1),
+  roundName: z.string().min(1).nullable(),
+  times: z.array(z.date()).min(1).max(3),
+  expiresAt: z.date(),
+  link: z.url({ protocol: /^https?$/ }),
+  deleteUrl,
+});
+export type InterviewTimesData = z.infer<typeof interviewTimesData>;
+
+/** The candidate chose one of the offered times (AIV-P1-312), to the recruiter who offered them: never the candidate. */
+export const interviewTimePickedData = z.strictObject({
+  jobTitle: z.string().min(1),
+  round: z.int().min(1),
+  scheduledAt: z.date(),
+  link: appLink,
+});
+export type InterviewTimePickedData = z.infer<typeof interviewTimePickedData>;
+
+/** The reminder an interviewer asked for about their own scorecard (EScore, AIV-P1-312): never the candidate. */
+export const scorecardReminderData = z.strictObject({
+  jobTitle: z.string().min(1),
+  round: z.int().min(1),
+  scheduledAt: z.date(),
+  /** How many competencies the interview tests. */
+  competencies: z.int().min(0),
+  link: appLink,
+});
+export type ScorecardReminderData = z.infer<typeof scorecardReminderData>;
+
 /** The most an attachment may hold, in bytes (AIV-P2-091). */
 export const ATTACHMENT_MAX_BYTES = 64 * 1024;
 
@@ -280,6 +316,9 @@ export const TEMPLATES = {
   'evidence-request-reminder': evidenceRequestReminderData,
   'interview-invitation': interviewInvitationData,
   'interview-scheduled': interviewScheduledData,
+  'interview-times': interviewTimesData,
+  'interview-time-picked': interviewTimePickedData,
+  'scorecard-reminder': scorecardReminderData,
   'member-invitation': memberInvitationData,
   'rubric-approval': rubricApprovalData,
   'rubric-approved': rubricApprovedData,

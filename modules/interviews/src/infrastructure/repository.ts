@@ -35,6 +35,13 @@ export function interviewStore(tx: Tx): InterviewStore {
         .returning({ id: interview.id });
       return moved.length === 1;
     },
+    async lockInterviewers(workspaceId, userIds) {
+      // In one order, so two callers that hold several never wait on each other.
+      for (const userId of [...new Set(userIds)].toSorted())
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`interviews.interviewer:${workspaceId}:${userId}`}, 0))`,
+        );
+    },
     async move(workspaceId, interviewId, from, to) {
       const moved = await tx
         .update(interview)

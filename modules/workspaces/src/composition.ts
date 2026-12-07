@@ -22,13 +22,14 @@ import {
   type WorkspaceDirectory,
   type WorkspacesContract,
 } from './contracts/index.ts';
-import { ForbiddenError, grantsCover } from './domain/permissions.ts';
+import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError } from './domain/workspace.ts';
 import {
   aiTokenUsageStore,
   resolveActiveWorkspace,
   listDirectory,
   listOwnMemberships,
+  readAccess,
   readCreator,
   readStatus,
   readSummary,
@@ -136,6 +137,19 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
  */
 export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readStatus(tx, workspaceId))?.status === 'active';
+
+/** The workspace's name as the system reads it, for an email no member sends (AIV-P1-312); null with no such workspace. */
+export const workspaceNameAsSystem = async (tx: Tx, workspaceId: string) =>
+  (await readSummary(tx, workspaceId))?.name ?? null;
+
+/**
+ * Whether `userId` is an active member who can see the job (admin or recruiter, or granted the job or its client), as the
+ * system in the workspace's scoped transaction: an interviewer the candidate's chosen time is booked with (AIV-P1-312).
+ */
+export async function canSeeJobAsSystem(tx: Tx, workspaceId: string, userId: string, job: JobResource) {
+  const { role, grants } = await readAccess(tx, workspaceId, userId);
+  return role !== null && (!JOB_SCOPED_ROLES.includes(role) || grantsCover(grants, job));
+}
 
 /** The operator console's reads (ADR-012 point 6): the directory, then each workspace in its own scoped transaction. */
 export function createWorkspaceDirectory(db: Db): WorkspaceDirectory {

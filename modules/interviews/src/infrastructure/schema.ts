@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgSchema,
   primaryKey,
   text,
@@ -17,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
 import { STATUSES } from '../domain/interview.ts';
+import { OFFER_CHANNELS, OFFER_TIMES_MAX } from '../domain/offer.ts';
 import { MAX_ROUNDS, ROUND_FORMATS, type RoundPlan } from '../domain/roundPlan.ts';
 import { RECOMMENDATIONS, type ScorecardDraft } from '../domain/scorecard.ts';
 import { FINDINGS, PROPOSAL_STATUSES, SUMMARY_STATUSES } from '../domain/summary.ts';
@@ -348,6 +350,50 @@ export const transcriptLines = interviews
       check('transcript_lines_text_check', sql`char_length(${t.text}) between 1 and ${sql.raw(String(LINE_TEXT_MAX))}`),
       check('transcript_lines_offsets_check', sql`${t.startMs} >= 0 and ${t.endMs} >= ${t.startMs}`),
       tenantPolicy('transcript_lines_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The times offered to a candidate to choose from (AIV-P1-312), one offer per interview: a new one replaces it. Only the
+// SHA-256 of the link's token is stored, so a database read cannot open it. The candidate's interview page (AIV-P1-199)
+// has a link and a table of its own: this link closes when the interview gets a time, that one opens then.
+export const timeOffers = interviews
+  .table(
+    'time_offers',
+    {
+      // New with each offer, so it names the offer an email is about.
+      id: uuid().notNull(),
+      interviewId: uuid('interview_id').primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      interviewerUserId: uuid('interviewer_user_id').notNull(),
+      times: timestamp({ withTimezone: true }).array().notNull(),
+      tokenHash: text('token_hash').notNull(),
+      channel: text({ enum: OFFER_CHANNELS }).notNull(),
+      offeredBy: uuid('offered_by').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      pickedAt: timestamp('picked_at', { withTimezone: true }),
+    },
+    (t) => [
+      unique('time_offers_token_hash_key').on(t.tokenHash),
+      foreignKey({
+        name: 'time_offers_interview_fk',
+        columns: [t.workspaceId, t.interviewId],
+        foreignColumns: [interview.workspaceId, interview.id],
+      }).onDelete('cascade'),
+      // Must match OFFER_TIMES_MAX and OFFER_CHANNELS (domain/offer.ts); changing either needs a migration.
+      check('time_offers_times_check', sql`cardinality(${t.times}) between 1 and ${sql.raw(String(OFFER_TIMES_MAX))}`),
+      check('time_offers_channel_check', sql`${t.channel} in ('email', 'link')`),
+      check('time_offers_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+      tenantPolicy('time_offers_tenant_isolation', t.workspaceId),
+      // The pick page's one cross-workspace read, as the upload portal's: aivera_public finds a link's workspace by its
+      // hash (grants.sql), only the row whose hash the transaction set, so the role can never list the links.
+      pgPolicy('time_offers_public_read', {
+        as: 'permissive',
+        for: 'select',
+        using: sql`current_user = 'aivera_public' and ${t.tokenHash} = nullif(current_setting('app.time_offer_token_hash', true), '')`,
+      }),
     ],
   )
   .enableRLS();

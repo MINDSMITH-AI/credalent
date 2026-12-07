@@ -48,6 +48,8 @@ export type YouItem = Queued &
         today: boolean;
       }
     | { kind: 'triage'; count: number }
+    /** The member's offer of interview times (AIV-P1-312): chosen (`at`, ISO), or null with every time gone or past. */
+    | { kind: 'timeOffer'; interviewId: string; candidate: string | null; at: string | null }
     /** An evidence request whose email was not delivered (AIV-P1-170): "Send again" after a preview. */
     | {
         kind: 'undelivered';

@@ -54,6 +54,10 @@ export const message = notifications
       uniqueIndex('message_pack_results_key')
         .on(t.workspaceId, t.causedBy, t.recipientHash)
         .where(sql`${t.template} = 'pack-results'`),
+      // One reminder per scorecard (AIV-P1-312): its cause is the interview's id.
+      uniqueIndex('message_scorecard_reminder_key')
+        .on(t.workspaceId, t.causedBy)
+        .where(sql`${t.template} = 'scorecard-reminder'`),
       tenantPolicy('message_tenant_isolation', t.workspaceId),
       pgPolicy('message_delivery_report_read', { for: 'select', to: 'aivera_app', using: namedProviderId }),
       pgPolicy('message_delivery_report_mark', {

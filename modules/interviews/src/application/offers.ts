@@ -1,0 +1,259 @@
+import type { Tx } from '@credalent/db';
+import { JOB_SCOPED_ROLES, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
+import { z } from 'zod';
+import { InterviewError, type Interview } from '../domain/interview.ts';
+import { OFFER_CHANNELS, OFFER_TIMES_MAX, offerExpiry, type OfferChannel, type TimeOffer } from '../domain/offer.ts';
+import type { Ports } from './interviews.ts';
+import { slotRules, type Scope, type SlotPorts } from './slot.ts';
+
+// The candidate picks the interview time (AIV-P1-312): a recruiter offers one to three times, and the candidate books one
+// of them through a signed link, with no account.
+
+/** The offers over one workspace-scoped transaction. Every method filters by `workspaceId`. */
+export type OfferStore = {
+  /** Stores the interview's offer, replacing an earlier one and with it its link. */
+  save(offer: TimeOffer): Promise<void>;
+  findByHash(workspaceId: string, tokenHash: string): Promise<TimeOffer | null>;
+  markPicked(workspaceId: string, interviewId: string, at: Date): Promise<void>;
+  list(workspaceId: string): Promise<TimeOffer[]>;
+};
+
+export type OfferPorts = Ports & {
+  offersFor(tx: Tx): OfferStore;
+  /** 32 random bytes, URL-safe, and their SHA-256 hex. */
+  newToken(): { token: string; hash: string };
+  /** Appends `interview.times_offered` in the caller's transaction. Undefined in an app that cannot offer times. */
+  auditTimesOffered?(
+    ctx: WorkspaceContext,
+    entry: { interviewId: string; times: Date[]; channel: OfferChannel; expiresAt: Date },
+  ): Promise<void>;
+};
+
+export const offerTimesInputSchema = z.strictObject({
+  interviewId: z.uuid(),
+  interviewerUserId: z.uuid(),
+  times: z
+    .array(z.date())
+    .min(1)
+    .max(OFFER_TIMES_MAX)
+    .refine((times) => new Set(times.map((t) => t.getTime())).size === times.length, 'duplicate_time'),
+  channel: z.enum(OFFER_CHANNELS),
+});
+export type OfferTimesInput = z.input<typeof offerTimesInputSchema>;
+
+/** A stored offer and its token, which exists only here: the caller puts it in the link once. */
+export type OfferedTimes = { offerId: string; interview: Interview; times: Date[]; token: string; expiresAt: Date };
+/** Offered; or not: the interviewer has an interview at `clashAt`, within the hour of `at`, and nothing was written. */
+export type OfferTimesResult = ({ status: 'offered' } & OfferedTimes) | { status: 'clash'; at: Date; clashAt: Date };
+
+/** An offered time, and whether it can no longer be booked: never why, or who has it. */
+export type OfferedTime = { at: Date; gone: boolean };
+
+/** Where an interview's offer stands, for those who schedule. */
+export type TimeOfferView = {
+  interviewId: string;
+  offeredBy: string;
+  channel: OfferChannel;
+  offeredAt: Date;
+  expiresAt: Date;
+} & (
+  | { state: 'waiting' | 'allGone' | 'expired'; times: OfferedTime[] }
+  /** The candidate chose `at`, and nobody has moved it since. */
+  | { state: 'picked'; at: Date }
+);
+
+export function offerUseCases(ports: OfferPorts) {
+  const { storeFor, offersFor, jobResource, authorize, now } = ports;
+  const { openSlotClash, slotGone } = slotRules(ports);
+  return {
+    async offerTimes(
+      ctx: WorkspaceContext,
+      raw: OfferTimesInput,
+      alongside?: (offered: OfferedTimes) => Promise<void>,
+    ): Promise<OfferTimesResult> {
+      if (!ports.auditTimesOffered) throw new Error('The time offer audit is not wired in this app');
+      const { interviewId, interviewerUserId, channel, ...input } = offerTimesInputSchema.parse(raw);
+      const store = storeFor(ctx.tx);
+      const found = await store.find(ctx.workspaceId, interviewId);
+      // The job comes from the stored interview; one the context cannot see hides the interview.
+      const job = found && (await jobResource(ctx, found.jobId));
+      if (!found || !job) throw new InterviewError('interview_not_found');
+      await authorize(ctx, 'interview.schedule', job);
+      await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
+      // SAFETY: read again under the lock: a pick through the old link may have booked it, and then nothing is sent.
+      const interview = await store.find(ctx.workspaceId, interviewId);
+      if (!interview) throw new InterviewError('interview_not_found');
+      const times = input.times.toSorted((a, b) => a.getTime() - b.getTime());
+      for (const at of times) {
+        const clashAt = await openSlotClash(ctx, job, interview, { scheduledAt: at, interviewerUserId });
+        if (clashAt) return { status: 'clash', at, clashAt };
+      }
+      const { token, hash } = ports.newToken();
+      const id = ports.newId();
+      const createdAt = now();
+      const expiresAt = offerExpiry(times, createdAt);
+      await offersFor(ctx.tx).save({
+        id,
+        workspaceId: ctx.workspaceId,
+        interviewId,
+        interviewerUserId,
+        times,
+        tokenHash: hash,
+        channel,
+        offeredBy: ctx.userId,
+        createdAt,
+        expiresAt,
+        pickedAt: null,
+      });
+      const offered = { offerId: id, interview, times, token, expiresAt };
+      await alongside?.(offered);
+      // The last write (AGENTS.md 3.6).
+      await ports.auditTimesOffered(ctx, { interviewId, times, channel, expiresAt });
+      return { status: 'offered', ...offered };
+    },
+
+    // shortcut: checks each waiting offer's times one by one; batch the interviewers' bookings past ~50 open offers.
+    async listTimeOffers(ctx: WorkspaceContext): Promise<TimeOfferView[]> {
+      if (JOB_SCOPED_ROLES.includes(ctx.role)) return [];
+      await authorize(ctx, 'interview.view');
+      const offers = await offersFor(ctx.tx).list(ctx.workspaceId);
+      if (offers.length === 0) return [];
+      const open = new Map(
+        (await storeFor(ctx.tx).list(ctx.workspaceId, ['to_schedule', 'scheduled'])).map((i) => [i.id, i]),
+      );
+      const views: TimeOfferView[] = [];
+      for (const {
+        interviewId,
+        interviewerUserId,
+        offeredBy,
+        channel,
+        createdAt,
+        expiresAt,
+        pickedAt,
+        times,
+      } of offers) {
+        const interview = open.get(interviewId);
+        const offer = { interviewId, offeredBy, channel, offeredAt: createdAt, expiresAt };
+        if (interview?.scheduledAt) {
+          if (pickedAt && interview.timesMoved === 0 && interview.scheduledAt > now())
+            views.push({ ...offer, state: 'picked', at: interview.scheduledAt });
+          continue;
+        }
+        const job = interview && (await jobResource(ctx, interview.jobId));
+        if (!job) continue;
+        const shown: OfferedTime[] = [];
+        for (const at of times)
+          shown.push({ at, gone: await slotGone(ctx, job, interview, { scheduledAt: at, interviewerUserId }) });
+        const state = expiresAt <= now() ? 'expired' : shown.every((t) => t.gone) ? 'allGone' : 'waiting';
+        views.push({ ...offer, state, times: shown });
+      }
+      return views;
+    },
+  };
+}
+
+/** The system's reads and writes behind a link: no member, so each is named here and nothing else is reachable. */
+export type PickPorts = SlotPorts<Scope> & {
+  offersFor(tx: Tx): OfferStore;
+  hash(token: string): string;
+  /** The workspace of the offer with this token hash, or null: the one read outside a workspace's scope. */
+  findWorkspace(tokenHash: string): Promise<string | null>;
+  inWorkspace<T>(workspaceId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
+  /** False while the workspace takes no new work (suspended). */
+  workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
+  readJob(scope: Scope, jobId: string): Promise<{ title: string; resource: JobResource } | null>;
+  publishInterviewScheduled(tx: Tx, interview: Interview): Promise<void>;
+  /** Appends `interview.time_picked` in the pick's transaction, by the candidate. */
+  auditPicked(scope: Scope, entry: { interviewId: string; candidateId: string; at: Date }): Promise<void>;
+};
+
+/** What the link shows: the job, the round and the times. No person, the candidate and the interviewer included. */
+export type PickPage = { jobTitle: string; round: number; roundName: string | null; times: OfferedTime[] };
+
+/** `taken`: the time is gone (or was never offered), and nothing was written; the page as it stands now. */
+export type PickOutcome = { status: 'booked'; at: Date } | { status: 'taken'; page: PickPage };
+
+/** The candidate's own booking, for the caller's emails. */
+export type Picked = { offerId: string; interview: Interview; at: Date; offeredBy: string; jobTitle: string };
+
+const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** The candidate's side of an offer. No session: the link's token is the only credential. */
+export function pickUseCases(p: PickPorts) {
+  const { storeFor, offersFor, now } = p;
+  const { slotGone } = slotRules(p);
+
+  /** Runs `work` in the link's workspace; null for a link of none, or of one that takes no new work (suspended). */
+  async function scoped<T>(
+    token: string,
+    work: (ctx: Scope, tokenHash: string) => Promise<T | null>,
+  ): Promise<T | null> {
+    if (!tokenSchema.safeParse(token).success) return null;
+    const tokenHash = p.hash(token);
+    const workspaceId = await p.findWorkspace(tokenHash);
+    if (!workspaceId) return null;
+    return p.inWorkspace(workspaceId, async (tx) =>
+      (await p.workspaceActive(tx, workspaceId)) ? work({ tx, workspaceId }, tokenHash) : null,
+    );
+  }
+
+  /** The link's open offer with its own interview; null once it expired, was replaced or the interview moved on. */
+  async function openOffer(ctx: Scope, tokenHash: string) {
+    const offer = await offersFor(ctx.tx).findByHash(ctx.workspaceId, tokenHash);
+    if (!offer || offer.expiresAt <= now()) return null;
+    // SAFETY: the interview is the offer's, never one the request names: a link reaches its own interview only.
+    const interview = await storeFor(ctx.tx).find(ctx.workspaceId, offer.interviewId);
+    if (interview?.status !== 'to_schedule') return null;
+    const job = await p.readJob(ctx, interview.jobId);
+    return job && { offer, interview, job: job.resource, jobTitle: job.title };
+  }
+  type Open = NonNullable<Awaited<ReturnType<typeof openOffer>>>;
+
+  async function pageOf(ctx: Scope, { offer, interview, job, jobTitle }: Open): Promise<PickPage> {
+    const { interviewerUserId } = offer;
+    const times: OfferedTime[] = [];
+    for (const at of offer.times)
+      times.push({ at, gone: await slotGone(ctx, job, interview, { scheduledAt: at, interviewerUserId }) });
+    return { jobTitle, round: interview.round, roundName: interview.roundName, times };
+  }
+
+  return {
+    openPick: (token: string): Promise<PickPage | null> =>
+      scoped(token, async (ctx, tokenHash) => {
+        const open = await openOffer(ctx, tokenHash);
+        return open && pageOf(ctx, open);
+      }),
+
+    pickTime: (
+      token: string,
+      at: Date,
+      alongside?: (ctx: Scope, picked: Picked) => Promise<void>,
+    ): Promise<PickOutcome | null> =>
+      scoped(token, async (ctx, tokenHash): Promise<PickOutcome | null> => {
+        const store = storeFor(ctx.tx);
+        const seen = await openOffer(ctx, tokenHash);
+        if (!seen) return null;
+        const { interviewerUserId } = seen.offer;
+        // SAFETY: the round, then the interviewer's bookings, are held until commit, and the offer is read again: another
+        // candidate's pick of the same time, a recruiter's booking or new offer, or a second press waits here, then finds
+        // the time or the link gone.
+        await store.lockRound(ctx.workspaceId, seen.interview.applicationId, seen.interview.round);
+        await store.lockInterviewers(ctx.workspaceId, [interviewerUserId]);
+        const open = await openOffer(ctx, tokenHash);
+        if (!open) return null;
+        const { offer, interview, job, jobTitle } = open;
+        const slot = { scheduledAt: at, interviewerUserId };
+        const offered = offer.times.some((t) => t.getTime() === at.getTime());
+        if (!offered || (await slotGone(ctx, job, interview, slot)))
+          return { status: 'taken', page: await pageOf(ctx, open) };
+        if (!(await store.schedule(ctx.workspaceId, interview.id, 'to_schedule', at, interviewerUserId))) return null;
+        await offersFor(ctx.tx).markPicked(ctx.workspaceId, interview.id, now());
+        const booked: Interview = { ...interview, ...slot, status: 'scheduled' };
+        await p.publishInterviewScheduled(ctx.tx, booked);
+        await alongside?.(ctx, { offerId: offer.id, interview: booked, at, offeredBy: offer.offeredBy, jobTitle });
+        // The last write (AGENTS.md 3.6).
+        await p.auditPicked(ctx, { interviewId: interview.id, candidateId: interview.candidateId, at });
+        return { status: 'booked', at };
+      }),
+  };
+}

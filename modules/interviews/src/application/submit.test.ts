@@ -114,6 +114,21 @@ describe('Scenario: Submitting applies the change', () => {
     });
   });
 
+  // SAFETY: mutation check: removed cancelReminder from submitScorecard -> this test failed (the reminder stood)
+  it('takes back the reminder its interviewer asked for (AIV-P1-312), before the audit, and not on a refusal', async () => {
+    const order: string[] = [];
+    const cancelReminder = vi.fn(async () => void order.push('reminder'));
+    const applyScoreChange = vi.fn(async () => (order.push('audit'), { id: id(71) }));
+    const { submit } = setup({ cancelReminder, applyScoreChange });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    expect(cancelReminder).toHaveBeenCalledExactlyOnceWith(ctxAs('interviewer'), id(60));
+    expect(order).toEqual(['reminder', 'audit']);
+    cancelReminder.mockClear();
+    const refused = setup({ cancelReminder }, interview(), null);
+    await expect(refused.submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toThrow();
+    expect(cancelReminder).not.toHaveBeenCalled();
+  });
+
   // SAFETY: mutation check: recorded Partly shown as Claim only, as before the review -> this test failed (two items).
   it("a Not shown note is the interviewer's word as Claim only, at no level; Partly shown, which the preview shows changing nothing, records nothing", async () => {
     const draft: ScorecardDraft = {

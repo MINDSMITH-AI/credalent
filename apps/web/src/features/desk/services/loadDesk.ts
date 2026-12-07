@@ -205,6 +205,32 @@ async function scorecards(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouI
 }
 
 /**
+ * The member's own offers of interview times that were answered or need new times (AIV-P1-312), until the interview is
+ * held or booked another way.
+ */
+async function timeOffers(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouItem>[]> {
+  const offers = new Map(
+    (await getInterviews().listTimeOffers(ctx))
+      .filter((o) => o.offeredBy === ctx.userId && o.state !== 'waiting')
+      .map((o) => [o.interviewId, o]),
+  );
+  if (!offers.size) return [];
+  const mine = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => offers.has(i.id));
+  return (await toInterviewRows(ctx, mine, now)).map((r) => {
+    const offer = offers.get(r.id);
+    return {
+      kind: 'timeOffer',
+      key: `time-offer-${r.id}`,
+      interviewId: r.id,
+      job: r.job,
+      candidate: r.candidate,
+      at: offer?.state === 'picked' ? offer.at.toISOString() : null,
+      since: offer?.offeredAt ?? now,
+    };
+  });
+}
+
+/**
  * Each hiring owner named as their title in the workspace ("the VP Engineering"), else their name. Every read in the
  * context's transaction: a second pooled connection while it is held can exhaust the pool (as loadMembers).
  */
@@ -279,6 +305,7 @@ export async function loadDesk(): Promise<Desk | null> {
           ...held.triage,
           ...(await undelivered(ctx, notDelivered)),
           ...(await scorecards(ctx, now)),
+          ...(sends ? await timeOffers(ctx, now) : []),
         ],
         now,
         timeZone,

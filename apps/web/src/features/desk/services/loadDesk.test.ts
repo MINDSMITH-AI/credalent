@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => ({
   requests: vi.fn(async (): Promise<unknown[]> => []),
   undelivered: vi.fn(async (): Promise<unknown[]> => []),
   interviews: vi.fn(async (): Promise<unknown[]> => []),
+  offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
   // Each user's own active memberships, as the named read keyed on the user returns them (oldest first).
@@ -55,7 +56,9 @@ vi.mock('@/server/evidence', () => ({
   }),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applications }) }));
-vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ listInterviews: fake.interviews }) }));
+vi.mock('@/server/interviews', () => ({
+  getInterviews: () => ({ listInterviews: fake.interviews, listTimeOffers: fake.offers }),
+}));
 vi.mock('@/features/interviews', () => ({ toInterviewRows: fake.rows }));
 vi.mock('@/server/files', () => ({ getFiles: () => null }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: async () => null }) }));
@@ -128,6 +131,25 @@ describe('loadDesk per role', () => {
       },
     ]);
     expect(desk?.canAddJob).toBe(true);
+  });
+
+  it('my own offers of interview times that were answered or have none left are cards (AIV-P1-312)', async () => {
+    setUp('recruiter');
+    const offered = { offeredBy: ME, offeredAt: at, expiresAt: at };
+    fake.interviews.mockResolvedValue(['i1', 'i2', 'i3', 'i4'].map((id) => ({ id, interviewerUserId: OTHER })));
+    fake.rows.mockImplementation(async (_c: unknown, mine: unknown[]) =>
+      (mine as { id: string }[]).map(({ id }) => ({ id, job: 'Senior AI Engineer', candidate: 'Huda Al Mansoori' })),
+    );
+    fake.offers.mockResolvedValueOnce([
+      { ...offered, interviewId: 'i1', state: 'picked', at },
+      { ...offered, interviewId: 'i2', state: 'allGone', times: [] },
+      { ...offered, interviewId: 'i3', state: 'waiting', times: [] },
+      { ...offered, interviewId: 'i4', state: 'picked', at, offeredBy: OTHER },
+    ]);
+    expect((await loadDesk())?.you.filter((i) => i.kind === 'timeOffer')).toMatchObject([
+      { interviewId: 'i1', candidate: 'Huda Al Mansoori', at: at.toISOString() },
+      { interviewId: 'i2', at: null },
+    ]);
   });
 
   it('a hiring owner gets the rubric sent to them, but no shortlist, invite, proof, triage or client names', async () => {

@@ -2439,6 +2439,37 @@
       "person": "A person makes every decision. Nobody is rejected automatically.",
       "account": "To follow each stage, sign in or create a free account with this email address.",
       "button": "Follow my application"
+    },
+    "interviewTimes": {
+      "subject": "Choose your interview time: {jobTitle}",
+      "preheader": "Open the link to book a time. You need no account.",
+      "heading": "Choose a time for your interview",
+      "intro": "The hiring team would like to meet you about your application for {jobTitle}. {count, plural, one {This is the time} other {These are the times}} you can book.",
+      "time": "{count, plural, one {When} other {Time {n}}}",
+      "ask": "<hl>Choose a time</hl> by {at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm} Gulf time. A time can be booked by someone else before then.",
+      "button": "Choose a time",
+      "reply": "If none of these suits you, reply to this email."
+    },
+    "interviewTimePicked": {
+      "subject": "Interview time chosen: {jobTitle}",
+      "preheader": "The candidate booked one of the times you offered.",
+      "sentBy": "Sent by Credalent",
+      "status": "Booked",
+      "heading": "The candidate chose a time for {jobTitle}",
+      "body": "Round {round} is booked for {at, date, ::EEEE} {at, date, ::dMMMMyyyy}, {at, time, ::HHmm} Gulf time, one of the times you offered. The interviewer has the calendar file.",
+      "callout": "The candidate has no invitation yet. Add the meeting link, then send it from the interview.",
+      "button": "Open interviews"
+    },
+    "scorecardReminder": {
+      "subject": "Scorecard due: Round {round}, {jobTitle}",
+      "preheader": "You asked for this reminder.",
+      "sentBy": "Sent by Credalent, because you asked for a reminder",
+      "status": "Due",
+      "detail": "Round {round} scorecard",
+      "heading": "Your Round {round} scorecard is due",
+      "body": "You held the {jobTitle} interview on {at, date, ::EEEE} {at, date, ::dMMMM}. Open the scorecard to rate {count, plural, =0 {it} one {# competency} other {# competencies}}.",
+      "callout": "The candidate's score does not change until you submit.",
+      "button": "Open the scorecard"
     }
   },
   "members": {
@@ -2642,7 +2673,13 @@
       "toInterview": "{interview} to interview · {verify} to verify",
       "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs more evidence {moreEvidence}",
       "moving": "Moving on its own ({count})"
-    }
+    },
+    "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
+    "timePickedContext": "{job}. Booked for {at, date, ::EEEdMMM}, {at, time, ::HHmm}.",
+    "timesGone": "Offer {named, select, yes {{name}} other {an applicant}} new interview times",
+    "timesGoneContext": "{job}. The times you offered are no longer available.",
+    "openInterviews": "Open interviews",
+    "openInterviewsFor": "Open interviews: {named, select, yes {{name}} other {an applicant}}, {job}"
   },
   "files": {
     "upload": "Upload a file",
@@ -5029,5 +5066,26 @@
       "sendInCredalent": "Send it from Credalent, where you can check the message first.",
       "openRequest": "Open the request in Credalent"
     }
+  },
+  "pickTime": {
+    "pageTitle": "Choose an interview time",
+    "header": "Interview · {jobTitle}",
+    "heading": "Choose a time for your interview",
+    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in Gulf time (Dubai).",
+    "roundNumber": "Round {n}",
+    "legend": "Times you can book",
+    "time": "{at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm}",
+    "timeGone": "No longer available",
+    "book": "Book this time",
+    "booking": "Booking…",
+    "choose": "Choose a time first.",
+    "note": "Nothing is booked until you press the button. If no time suits you, tell your recruiter.",
+    "allGone": "These times are no longer available. Your recruiter will send you new ones. You do not need to do anything.",
+    "taken": "That time has just gone. Choose another one.",
+    "booked": "Booked: {at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm} Gulf time.",
+    "bookedNext": "Keep a note of the time. Your recruiter sends you the call details before the interview.",
+    "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
+    "limited": "Too many tries from here. Wait a minute, then try again.",
+    "failed": "Nothing was booked. Try again."
   }
 }

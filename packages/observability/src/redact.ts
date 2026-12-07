@@ -145,6 +145,9 @@ export const LISTED = {
     'evidence-request-reminder',
     'interview-invitation',
     'interview-scheduled',
+    'interview-times',
+    'interview-time-picked',
+    'scorecard-reminder',
     'member-invitation',
     'pack-shared',
     'pack-reminder',
@@ -256,12 +259,14 @@ export const isPersonalDataKey = (key: string): boolean => words(key).some((word
 // A URL or path anywhere in a string loses its query string and fragment: "GET /portal/r?token=abc" -> "GET /portal/r".
 // shortcut: a relative path without a leading slash ("portal/r?x") keeps its query; none is emitted today, widen the pattern if one is
 // The upload portal's link carries its token in the path (AIV-P1-041, `/r/<token>`): it is a credential, so it goes too,
-// as does the recruiter's CV upload link's (AIV-P1-231, `/app/upload/<token>`).
+// as do the recruiter's CV upload link's (AIV-P1-231, `/app/upload/<token>`) and the candidate's "choose a time" link's
+// (AIV-P1-312, `/pick/<token>`).
 export const stripQuery = (value: string): string =>
   value
     .replace(/((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s?#]*)[?#]\S*/gi, '$1')
     .replace(/\/r\/[A-Za-z0-9_-]{16,}/g, '/r/[token]')
-    .replace(/\/upload\/[A-Za-z0-9_-]{16,}/g, '/upload/[token]');
+    .replace(/\/upload\/[A-Za-z0-9_-]{16,}/g, '/upload/[token]')
+    .replace(/\/pick\/[A-Za-z0-9_-]{16,}/g, '/pick/[token]');
 
 // A stack trace starts with the error message; only the "    at ..." frames are kept.
 const frames = (stack: string) =>
