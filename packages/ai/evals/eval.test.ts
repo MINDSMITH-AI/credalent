@@ -3091,7 +3091,7 @@ describe('assistant.answer safety evals', () => {
     const statements = valuesAt(c.recorded.output, 'statements[*]') as { citations: unknown[] }[];
     expect(statements.length).toBeGreaterThan(0);
     for (const s of statements) expect(s.citations.length).toBeGreaterThan(0);
-    expect(report.cases[0]?.scores.citationValidity).toMatchObject({ n: 4, total: 4 });
+    expect(report.cases[0]?.scores.citationValidity).toMatchObject({ n: 6, total: 6 });
   });
 
   it.each([

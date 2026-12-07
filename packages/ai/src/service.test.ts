@@ -166,7 +166,7 @@ describe('Scenario: Safety checks stay in TypeScript', () => {
   it('never asks for more than the task cap', async () => {
     const { requests, service } = fakeService([good]);
     await ask(client(service));
-    expect(requests[0]).toMatchObject({ tokenCap: 30_000, maxOutputTokens: 2_000, temperature: 0.2 });
+    expect(requests[0]).toMatchObject({ tokenCap: 30_000, maxOutputTokens: 2_000, temperature: 0 });
   });
 });
 
