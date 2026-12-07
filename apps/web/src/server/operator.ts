@@ -368,10 +368,10 @@ export async function retireCatalogueEntry(input: RetireEntryInput): Promise<'re
   return catalogueEditor().live.retireDraftEntry(userId, input);
 }
 
-/** The open draft's eval state (AIV-P2-048), null with no draft. Checks the policy itself too. */
-export async function catalogueDraftEval(): Promise<DraftEval | null> {
+/** The live version's eval state (AIV-P2-048, 136). Checks the policy itself too. */
+export async function catalogueDraftEval(): Promise<DraftEval> {
   await platformOperator();
-  return catalogueEditor().getDraftEval();
+  return catalogueEditor().getLiveEval();
 }
 
 /** Past eval runs with who asked for each. Checks the policy itself too. */

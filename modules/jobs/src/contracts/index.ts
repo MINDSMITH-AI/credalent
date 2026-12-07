@@ -459,10 +459,14 @@ export interface CatalogueEditor {
    * `evalAllowsPublish` (AIV-P2-049).
    */
   getDraftEval(): Promise<DraftEval | null>;
+  /** The live version's eval state (AIV-P2-136): `passed` only on its current content. */
+  getLiveEval(): Promise<DraftEval>;
   /**
    * The saves above, each live at once (AIV-P2-136): `version` is the published version the page showed (`stale`
    * otherwise); a new version is published with the change, no eval gate, `catalogue.published` last.
    */
+  // shortcut: openDraft, publishDraft, discardDraft, getDraftEval and the draft saves have no screen since save went
+  // live (AIV-P2-136); remove them with their tests once the owner confirms drafts are not coming back.
   live: Pick<
     CatalogueEditor,
     | 'saveDraftPack'

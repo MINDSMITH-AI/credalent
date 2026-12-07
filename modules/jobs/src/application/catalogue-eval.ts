@@ -59,9 +59,9 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
     requestEval: async (operatorId: string, raw: EvalRequestInput): Promise<void> => {
       const input = evalRequestSchema.parse(raw);
       return inTransaction(async (store) => {
-        // The open draft's content, or with none the live version's (AIV-P2-136): a check, gating nothing.
+        // The version the page showed: the live one from the console (AIV-P2-136), a leftover draft notwithstanding.
         const { published, draft } = await store.read();
-        const target = draft ? (await begin(store, input)).draft : published;
+        const target = draft?.version === input.version ? (await begin(store, input)).draft : published;
         const { version } = target;
         if (version !== input.version) throw new CatalogueError('stale');
         const at = now();
@@ -90,12 +90,19 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
     // shortcut: the newest 50 runs only, page them when operators need older ones.
     listEvalRuns: (): Promise<EvalRunRecord[]> => inSnapshot((store) => store.recentRuns(50)),
 
+    /** The live version's eval state (AIV-P2-136): what the console shows, whatever draft is left over. */
+    getLiveEval: (): Promise<DraftEval> =>
+      inSnapshot(async (store) => {
+        const { published } = await store.read();
+        return draftEvalState(contentHash(published), await store.latestRun(published.version), now());
+      }),
+
     /** The open draft's eval state, or null when no draft is open. */
     getDraftEval: (): Promise<DraftEval | null> =>
       inSnapshot(async (store) => {
-        const { published, draft } = await store.read();
-        const target = draft ?? published;
-        return draftEvalState(contentHash(target), await store.latestRun(target.version), now());
+        const { draft } = await store.read();
+        if (!draft) return null;
+        return draftEvalState(contentHash(draft), await store.latestRun(draft.version), now());
       }),
   };
 }

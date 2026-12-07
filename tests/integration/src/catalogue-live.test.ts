@@ -8,6 +8,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb, type Db } from '@credalent/db';
 import { CatalogueError, type CatalogueEditor } from '@credalent/jobs';
 import { createCatalogueEditor } from '@credalent/jobs/composition';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P2-136: a master data save is live at once, on real PostgreSQL through the jobs contract as server/operator.ts
@@ -63,7 +64,12 @@ describe('Feature: a master data save is live at once', () => {
     expect(after.version).toBe(before.version + 1);
     expect(after.regions.map((r) => r.key)).toContain('eu');
     const [entry] = (await audit.listPlatformEntries({})).entries;
-    expect(entry).toMatchObject({ action: 'catalogue.published', actorId: PIA, note: 'Saved in master data' });
+    expect(entry).toMatchObject({
+      action: 'catalogue.published',
+      actorId: PIA,
+      note: 'Saved in master data',
+      after: { catalogueVersion: before.version + 1 },
+    });
   });
 
   it('refuses a save made on an older page, changing nothing', async () => {
@@ -72,7 +78,7 @@ describe('Feature: a master data save is live at once', () => {
     expect((await published()).version).toBe(version);
   });
 
-  // SAFETY: mutation check: removed the `published.version !== input.version` check in catalogue-live.ts -> this test failed
+  // SAFETY: mutation check: removed the `published.version !== input.version` check in catalogue-live.ts -> this test failed; so did removing `lockCatalogue` (a unique violation)
   it('of two saves from the same page, one wins and the other is stale', async () => {
     const { version } = await published();
     const results = await Promise.all([
@@ -82,6 +88,7 @@ describe('Feature: a master data save is live at once', () => {
     expect(results.toSorted()).toEqual(['ok', 'stale']);
   });
 
+  // SAFETY: mutation check: removed `assertFairRegion(input)` from saveDraftRegion -> this test failed (ok)
   it('keeps the fairness check: a refused save publishes nothing', async () => {
     const { version } = await published();
     expect(await outcome(addRegion(version, 'uae_r', 'UAE residents'))).toBe('fairness_region');
@@ -96,6 +103,36 @@ describe('Feature: a master data save is live at once', () => {
     expect((await published()).regions.find((r) => r.key === 'eu')).toMatchObject({ retired: true });
   });
 
+  it('a save that changes nothing adds no version', async () => {
+    const before = await published();
+    const [ksa] = before.regions.filter((r) => r.key === 'ksa');
+    if (!ksa) throw new Error('no ksa');
+    const same = { version: before.version, revision: 0, previousKey: 'ksa', key: 'ksa', label: ksa.label.en };
+    expect(await outcome(editor.live.saveDraftRegion(PIA, same))).toBe('no_changes');
+    expect((await published()).version).toBe(before.version);
+  });
+
+  // Jobs and rubrics resolve a stored key against the published version, so a deleted entry must stay in it, whole.
+  it('a deleted pack and job type keep their labels and entries for the jobs that use them', async () => {
+    const before = await published();
+    const pack = before.packs[0];
+    await editor.live.retireDraftEntry(PIA, {
+      version: before.version,
+      revision: 0,
+      entry: 'pack',
+      packKey: pack?.key ?? '',
+    });
+    await editor.live.retireDraftEntry(PIA, {
+      version: before.version + 1,
+      revision: 0,
+      entry: 'jobType',
+      jobTypeKey: 'technical_writing_support',
+    });
+    const after = await published();
+    expect(after.packs.find((p) => p.key === pack?.key)).toEqual({ ...pack, retired: true });
+    expect(after.jobTypes.find((j) => j.key === 'technical_writing_support')).toMatchObject({ retired: true });
+  });
+
   it('drops a draft left from before, never publishing its changes', async () => {
     await editor.openDraft(PIA);
     const { draft } = await editor.getEditor();
@@ -107,7 +144,16 @@ describe('Feature: a master data save is live at once', () => {
       key: 'bahrain',
       label: 'Bahrain',
     });
-    await addRegion((await published()).version, 'kuwait', 'Kuwait');
+    // The eval still targets the live version while the leftover draft exists.
+    const live = (await published()).version;
+    await editor.requestEval(PIA, { version: live, revision: 0 });
+    expect(await editor.getLiveEval()).toEqual({ status: 'running', requestedAt: NOW });
+    await admin.execute(sql`update jobs.catalogue_eval_run set status = 'error', finished_at = ${NOW.toISOString()}`);
+    await addRegion(live, 'kuwait', 'Kuwait');
+    const discarded = (await audit.listPlatformEntries({})).entries.find(
+      (e) => e.action === 'catalogue.draft_discarded',
+    );
+    expect(discarded).toMatchObject({ actorId: PIA, after: { catalogueVersion: live + 1 } });
     const keys = (await published()).regions.map((r) => r.key);
     expect(keys).toContain('kuwait');
     expect(keys).not.toContain('bahrain');
@@ -116,6 +162,6 @@ describe('Feature: a master data save is live at once', () => {
   it('the eval can run on the live version as a check', async () => {
     const { version } = await published();
     await editor.requestEval(PIA, { version, revision: 0 });
-    expect(await editor.getDraftEval()).toEqual({ status: 'running', requestedAt: NOW });
+    expect(await editor.getLiveEval()).toEqual({ status: 'running', requestedAt: NOW });
   });
 });

@@ -121,7 +121,7 @@ const endColumns = <Row extends { status: EntryStatus }>(
     : []),
 ];
 
-/** One list: its heading, its add button while a draft is open, and its table. */
+/** One list: its heading, its add button and its table. */
 function List<Row>({
   title,
   hint,

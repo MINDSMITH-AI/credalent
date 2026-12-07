@@ -43,7 +43,15 @@ export function catalogueLive({
         await store.lockCatalogue();
         // A draft left from before save went live: it was never published, so it is dropped.
         const leftover = await store.lockDraft();
-        if (leftover) await store.discard(leftover.version);
+        if (leftover) {
+          await store.discard(leftover.version);
+          await store.recordPlatform({
+            actorId: operatorId,
+            action: 'catalogue.draft_discarded',
+            note: LIVE_REASON,
+            after: { catalogueVersion: leftover.version, revision: leftover.revision },
+          });
+        }
         const { published } = await store.read();
         if (published.version !== input.version) throw new CatalogueError('stale');
         const editor = catalogueEditor({
@@ -56,6 +64,9 @@ export function catalogueLive({
         const result = await save(editor)(operatorId, { ...input, version, revision: 0 });
         const { draft } = await store.read();
         if (!draft) throw new CatalogueError('no_draft');
+        const changes = catalogueDiff(published, draft);
+        // Saved as it already was: no empty version in the history. Throwing rolls the whole transaction back.
+        if (changes.length === 0) throw new CatalogueError('no_changes');
         await store.publish(version, { operatorId, at: now(), reason: LIVE_REASON });
         await store.recordPlatform({
           actorId: operatorId,
@@ -65,7 +76,7 @@ export function catalogueLive({
             catalogueVersion: version,
             publishedVersion: published.version,
             revision: draft.revision,
-            ...diffCounts(catalogueDiff(published, draft)),
+            ...diffCounts(changes),
           },
         });
         return result;

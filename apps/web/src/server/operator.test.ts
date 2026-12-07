@@ -81,6 +81,7 @@ const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ tota
 const catalogue = vi.hoisted(() => ({
   getEditor: vi.fn(),
   getDraftEval: vi.fn(),
+  getLiveEval: vi.fn(),
   listVersions: vi.fn(),
   listEvalRuns: vi.fn(),
   getVersion: vi.fn(),
