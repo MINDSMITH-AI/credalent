@@ -5,8 +5,8 @@ import { databaseUrl } from '../playwright.config.ts';
 import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
-// AIV-P5-015 (ADR-012): the catalogue at /ops/catalogue. AIV-P2-045 (ADR-013): with no draft it is read-only with
-// "Start a draft"; with one, operators add, edit and retire packs and competencies. playwright.config.ts makes Pia
+// AIV-P5-015 (ADR-012): the catalogue at /ops/master-data. AIV-P2-045 (ADR-013): with no draft it is read-only with
+// "Start a draft"; with one, operators add, edit, delete and retire. AIV-P2-135: one table page per list. playwright.config.ts makes Pia
 // Platform an operator. Synthetic people and catalogue text only (docs/00-product/personas.md).
 //
 // One draft at a time across the whole database, so this file runs in order and starts with none: a draft an earlier
@@ -44,79 +44,76 @@ const PACKS = [
 ];
 const LEDGER = 'Ledger and double-entry accounting';
 
-const packSummary = (page: Page, name: string) => page.locator('main summary').filter({ hasText: name }).first();
-const pack = (page: Page, name: string) =>
-  page
-    .locator('main details')
-    .filter({ has: page.locator('summary').filter({ hasText: name }) })
-    .first();
-const competency = (page: Page, name: string) =>
-  page.locator('main details li').filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+const PAYMENTS = '/industry-packs/payments_fintech';
+const INSURANCE = '/industry-packs/insurance';
+/** A table row on the page, by the exact name in its first cell. */
+const entry = (page: Page, name: string) =>
+  page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
+/** A pack page's section: its competencies, or one region's hints. */
+const section = (page: Page, heading: string) =>
+  page.locator('main section').filter({ has: page.getByRole('heading', { level: 2, name: heading, exact: true }) });
 
 const catalogueTile = (page: Page) =>
   page
     .getByRole('region', { name: 'Platform counts' })
     .locator('div.rounded-card')
-    .filter({ has: page.getByText('Catalogue version', { exact: true }) });
+    .filter({ has: page.getByText('Master data version', { exact: true }) });
 
-async function openCatalogue(page: Page) {
+/** Signed in as Pia, on a master data page: the overview, or `path` under it. */
+async function openCatalogue(page: Page, path = '') {
   await signIn(page, { email: PIA });
-  const response = await page.goto('/ops/catalogue');
+  const response = await page.goto(`/ops/master-data${path}`);
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1, name: 'Catalogue' })).toBeVisible();
-}
-
-async function openPaymentsForSoftwareEngineering(page: Page) {
-  await packSummary(page, 'Payments and fintech').click();
-  await pack(page, 'Payments and fintech').locator('summary').filter({ hasText: 'Software engineering' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
 test.describe('no draft: the published version', () => {
-  test('Scenario: Job types and packs are listed with versions', async ({ page }) => {
+  test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
     await openCatalogue(page);
-    await expect(page).toHaveTitle('Catalogue');
+    await expect(page).toHaveTitle('Master data');
     await expect(
-      page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Catalogue' }),
+      page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
     ).toBeVisible();
-    const jobTypes = page.getByRole('table');
-    await expect(page.getByRole('heading', { level: 2, name: 'Job types · version 2' })).toBeVisible();
-    await expect(jobTypes.getByRole('rowheader')).toHaveCount(10);
-    await expect(jobTypes.getByRole('row').filter({ hasText: 'Software engineering' })).toContainText(
+    const lists = page.getByRole('table', { name: 'Master data' });
+    for (const [name, count] of [
+      ['Job types', '10'],
+      ['Industry packs', '8'],
+      ['Regions', '3'],
+    ] as const)
+      await expect(lists.getByRole('row').filter({ hasText: name })).toContainText(count);
+    await lists.getByRole('link', { name: 'Job types' }).click();
+    const jobTypes = page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
+    await expect(jobTypes).toHaveCount(10);
+    await expect(jobTypes.filter({ hasText: 'Software engineering' })).toContainText(
       'Repositories, shipped products, code reviews',
     );
-    await expect(page.getByRole('heading', { level: 2, name: 'Industry packs · version 2' })).toBeVisible();
-    const summaries = page.locator('main > * details:not(details details) > summary');
-    await expect(summaries).toHaveCount(8);
-    for (const [i, name] of PACKS.entries()) {
-      await expect(summaries.nth(i)).toContainText(name);
-      await expect(summaries.nth(i)).toContainText(/Version 2 · \d+ job types?/);
-    }
+    await page
+      .getByRole('navigation', { name: 'Master data lists' })
+      .getByRole('link', { name: 'Industry packs' })
+      .click();
+    const packs = page.getByRole('table', { name: 'Industry packs' }).locator('tbody tr');
+    await expect(packs).toHaveCount(8);
+    for (const [i, name] of PACKS.entries()) await expect(packs.nth(i)).toContainText(name);
   });
 
-  test('Scenario: A pack shows its competencies per job type', async ({ page }) => {
-    await openCatalogue(page);
-    const payments = pack(page, 'Payments and fintech');
-    await openPaymentsForSoftwareEngineering(page);
-    const swe = payments.locator('details').filter({ hasText: 'Software engineering' }).first();
-    const entry = swe.getByRole('listitem').filter({
-      has: page.getByRole('heading', { name: 'Idempotent payment APIs and retries' }),
-    });
-    await expect(swe.getByRole('heading', { level: 3, name: 'Default suggestions' })).toBeVisible();
-    await expect(entry).toContainText('Code with idempotency keys and retry tests');
-    await expect(entry).toContainText('Level 1Has called a payment API and handled declines');
-    await expect(entry).toContainText('Desirable');
-    await expect(entry).toContainText('Level 3 needed');
-    for (const region of ['Regional hints for the UAE', 'Regional hints for KSA', 'Regional hints for India']) {
-      const group = swe.locator('section').filter({ has: page.getByRole('heading', { level: 3, name: region }) });
-      await expect(group.getByRole('listitem').first()).toContainText('Evidence that counts');
-    }
+  test('Scenario: A pack shows its competencies and regional hints', async ({ page }) => {
+    await openCatalogue(page, PAYMENTS);
+    const row = entry(page, 'Idempotent payment APIs and retries');
+    await expect(row).toContainText('Code with idempotency keys and retry tests');
+    await row.getByText('Level guide').click();
+    await expect(row).toContainText('Level 1 Has called a payment API and handled declines');
+    await expect(row).toContainText('Desirable');
+    await expect(row).toContainText('Level 3 needed');
+    for (const region of ['Regional hints for the UAE', 'Regional hints for KSA', 'Regional hints for India'])
+      await expect(section(page, region).locator('tbody tr').first()).toBeVisible();
   });
 
   test('Scenario Outline: Page states: no draft exists', async ({ page }) => {
-    await openCatalogue(page);
-    await expect(page.getByText('Recruiters see version 2. Start a draft to change it.')).toBeVisible();
+    await openCatalogue(page, PAYMENTS);
+    await expect(
+      page.getByRole('main').getByText('Recruiters see version 2. Start a draft to change it.'),
+    ).toBeVisible();
     // Nothing here edits the published version: the one control is "Start a draft".
-    await openPaymentsForSoftwareEngineering(page);
     await expect(page.locator('main').locator('button, input, textarea, select, form, [contenteditable]')).toHaveCount(
       1,
     );
@@ -133,51 +130,63 @@ test.describe('no draft: the published version', () => {
   // SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and the catalogue page -> this test failed (200)
   test('Scenario: Non-operators are refused', async ({ page }) => {
     await signIn(page, { email: 'alex@example.com' });
-    const response = await page.goto('/ops/catalogue');
+    const response = await page.goto('/ops/master-data');
     expect(response?.status()).toBe(403);
     await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
     expect(await response?.text()).not.toMatch(/Payments and fintech|Job types · version|Start a draft/);
   });
 
-  test('the keyboard path: from "Start a draft" into a pack and a job type', async ({ page }) => {
+  test('the keyboard path: from the lists into a pack', async ({ page }) => {
     await openCatalogue(page);
-    await page.getByRole('button', { name: 'Start a draft' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(packSummary(page, 'Payments and fintech')).toBeFocused();
+    await page
+      .getByRole('navigation', { name: 'Master data lists' })
+      .getByRole('link', { name: 'Industry packs' })
+      .focus();
     await page.keyboard.press('Enter');
-    await expect(pack(page, 'Payments and fintech')).toHaveAttribute('open', '');
-    await page.keyboard.press('Tab');
-    const swe = pack(page, 'Payments and fintech').locator('summary').filter({ hasText: 'Software engineering' });
-    await expect(swe).toBeFocused();
+    await expect(page).toHaveURL('/ops/master-data/industry-packs');
+    await page.getByRole('link', { name: 'Payments and fintech' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Idempotent payment APIs and retries' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Payments and fintech' })).toBeVisible();
+  });
+
+  test('every old catalogue address redirects permanently, query string kept', async ({ page }) => {
+    await signIn(page, { email: PIA });
+    for (const [old, next] of [
+      ['/ops/catalogue', '/ops/master-data'],
+      ['/ops/catalogue/versions', '/ops/master-data/versions'],
+      ['/ops/catalogue/versions/1', '/ops/master-data/versions/1'],
+      ['/ops/catalogue/versions?page=2', '/ops/master-data/versions?page=2'],
+    ] as const) {
+      const response = await page.request.get(old, { maxRedirects: 0 });
+      expect([response.status(), response.headers()['location']]).toEqual([308, next]);
+    }
   });
 
   for (const theme of themes) {
-    test(`axe passes on the catalogue with a pack open (${theme})`, async ({ page, context, baseURL }) => {
+    test(`axe passes on the lists and a pack (${theme})`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await openCatalogue(page);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await openPaymentsForSoftwareEngineering(page);
-      await expect(page.getByRole('heading', { name: 'Idempotent payment APIs and retries' })).toBeVisible();
-      await expectAccessible(page);
+      for (const path of ['', '/job-types', '/industry-packs', '/regions', '/evaluations', PAYMENTS]) {
+        await openCatalogue(page, path);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expectAccessible(page);
+      }
     });
   }
 });
 
 test.describe('the draft', () => {
   test('Scenario: Starting a draft copies the published version', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/industry-packs');
     await page.getByRole('button', { name: 'Start a draft' }).click();
     await expect(page.getByText('Draft — not live. Recruiters see version 2.')).toBeVisible();
-    const summaries = page.locator('main details > summary');
-    await expect(summaries).toHaveCount(8);
+    const packs = page.getByRole('table', { name: 'Industry packs' }).locator('tbody tr');
+    await expect(packs).toHaveCount(8);
     for (const [i, name] of PACKS.entries()) {
-      await expect(summaries.nth(i)).toContainText(name);
-      await expect(summaries.nth(i)).toContainText('Live');
+      await expect(packs.nth(i)).toContainText(name);
+      await expect(packs.nth(i)).toContainText('Live');
     }
     await page.goto('/ops/audit');
-    await expect(page.getByRole('row').filter({ hasText: 'Catalogue draft opened' }).first()).toContainText(
+    await expect(page.getByRole('row').filter({ hasText: 'Master data draft opened' }).first()).toContainText(
       'pia.platform',
     );
   });
@@ -190,12 +199,12 @@ test.describe('the draft', () => {
     await expect(catalogueTile(page)).toContainText(
       /Version 2 live · 1 draft waiting · last edited (just now|\d+ minutes? ago)Eval not run/,
     );
-    await page.getByRole('link', { name: 'Open the catalogue' }).click();
+    await page.getByRole('link', { name: 'Open master data' }).click();
     await expect(page.getByText('Draft — not live. Recruiters see version 2.')).toBeVisible();
   });
 
   test('Scenario: Adding a pack and a competency, by keyboard', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/industry-packs');
     await page.getByRole('button', { name: 'Add a pack' }).focus();
     await page.keyboard.press('Enter');
     const packDialog = page.getByRole('dialog', { name: 'Add a pack' });
@@ -205,10 +214,9 @@ test.describe('the draft', () => {
     await page.keyboard.type('Insurance and insurtech');
     await page.keyboard.press('Enter');
     await expect(packDialog).toBeHidden();
-    const insurance = packSummary(page, 'Insurance and insurtech');
-    await expect(insurance).toContainText('New in draft');
+    await expect(entry(page, 'Insurance and insurtech')).toContainText('New in draft');
 
-    await insurance.click();
+    await page.getByRole('link', { name: 'Insurance and insurtech' }).click();
     await page.getByRole('button', { name: 'Add a competency to Insurance and insurtech' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a competency' });
     await dialog.getByLabel('Name').fill('Claims processing systems');
@@ -226,15 +234,12 @@ test.describe('the draft', () => {
     await expect(dialog).toContainText('Desirable');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
-    await expect(competency(page, 'Claims processing systems')).toContainText('New in draft');
-    await expect(competency(page, 'Claims processing systems')).toContainText(
-      'Default suggestion for Software engineering',
-    );
+    await expect(entry(page, 'Claims processing systems')).toContainText('New in draft');
+    await expect(entry(page, 'Claims processing systems')).toContainText('Default suggestion for Software engineering');
   });
 
   test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
-    await openCatalogue(page);
-    await packSummary(page, 'Insurance and insurtech').click();
+    await openCatalogue(page, INSURANCE);
     await page.getByRole('button', { name: 'Add a competency to Insurance and insurtech' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a competency' });
     await dialog.getByLabel('Name').fill('Worked at a top insurer');
@@ -246,24 +251,22 @@ test.describe('the draft', () => {
     await expect(dialog.getByRole('alert')).toHaveText('A competency is a skill with evidence, never an employer.');
     await expect(dialog.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(competency(page, 'Worked at a top insurer')).toHaveCount(0);
+    await expect(entry(page, 'Worked at a top insurer')).toHaveCount(0);
   });
 
   test('Scenario: A published competency is retired, never deleted', async ({ page }) => {
-    await openCatalogue(page);
-    await packSummary(page, 'Payments and fintech').click();
-    await expect(page.getByRole('button', { name: `Remove ${LEDGER}` })).toHaveCount(0);
+    await openCatalogue(page, PAYMENTS);
+    await expect(page.getByRole('button', { name: `Delete ${LEDGER}` })).toHaveCount(0);
     await page.getByRole('button', { name: `Retire ${LEDGER}` }).click();
-    await expect(competency(page, LEDGER)).toContainText('Retired');
-    await expect(competency(page, LEDGER).getByRole('button')).toHaveCount(0);
+    await expect(entry(page, LEDGER)).toContainText('Retired');
+    await expect(entry(page, LEDGER).getByRole('button')).toHaveCount(0);
   });
 
   for (const theme of themes) {
     test(`axe passes on the draft and its competency form (${theme})`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await openCatalogue(page);
+      await openCatalogue(page, INSURANCE);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await packSummary(page, 'Insurance and insurtech').click();
       await expectAccessible(page);
       await page.getByRole('button', { name: 'Edit Claims processing systems' }).click();
       await expect(page.getByRole('dialog', { name: 'Edit competency' })).toBeVisible();
@@ -275,12 +278,7 @@ test.describe('the draft', () => {
 // AIV-P2-046: a pack's regional hints in the draft. Runs after "the draft" above, on the draft it opened.
 const LOGISTICS = 'Logistics and mobility';
 const FREE_ZONE = 'UAE customs and free-zone procedures';
-const region = (page: Page, heading: string) =>
-  pack(page, LOGISTICS)
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { level: 3, name: heading }) });
-const hint = (page: Page, name: string) =>
-  page.locator('main details section li').filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+const LOGISTICS_PAGE = '/industry-packs/logistics_mobility';
 
 /** Fills the hint form; the name too when given. */
 async function fillHint(page: Page, name?: string) {
@@ -297,10 +295,9 @@ async function fillHint(page: Page, name?: string) {
 
 test.describe('regional hints in the draft', () => {
   test('Scenario: Adding a hint, by keyboard', async ({ page }) => {
-    await openCatalogue(page);
-    await packSummary(page, LOGISTICS).click();
-    await expect(region(page, 'Regional hints for the UAE')).toBeVisible();
-    await expect(region(page, 'Regional hints for India')).toBeVisible();
+    await openCatalogue(page, LOGISTICS_PAGE);
+    await expect(section(page, 'Regional hints for the UAE')).toBeVisible();
+    await expect(section(page, 'Regional hints for India')).toBeVisible();
     await page.getByRole('button', { name: `Add a regional hint to ${LOGISTICS} for KSA` }).focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Add a regional hint' });
@@ -316,20 +313,19 @@ test.describe('regional hints in the draft', () => {
     await dialog.getByRole('button', { name: 'Save' }).focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
-    const added = hint(page, 'FASAH customs integration');
+    const added = entry(page, 'FASAH customs integration');
     await expect(added).toContainText('New in draft');
     await expect(added).toContainText('Desirable');
-    await expect(region(page, 'Regional hints for KSA')).toContainText('FASAH customs integration');
+    await expect(section(page, 'Regional hints for KSA')).toContainText('FASAH customs integration');
     // Newest first: the hint's own entry is the top row.
     await page.goto('/ops/audit');
     const newest = page.getByRole('row').nth(1);
-    await expect(newest).toContainText('Catalogue entry added');
+    await expect(newest).toContainText('Master data entry added');
     await expect(newest).toContainText('pia.platform');
   });
 
   test('Scenario Outline: A hint is a skill, never a residency rule', async ({ page }) => {
-    await openCatalogue(page);
-    await packSummary(page, LOGISTICS).click();
+    await openCatalogue(page, LOGISTICS_PAGE);
     await page.getByRole('button', { name: `Add a regional hint to ${LOGISTICS} for KSA` }).click();
     const dialog = await fillHint(page, 'Must hold a UAE residence visa');
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -338,24 +334,22 @@ test.describe('regional hints in the draft', () => {
     );
     await expect(dialog.getByLabel('Name')).toHaveAttribute('aria-invalid', 'true');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(hint(page, 'Must hold a UAE residence visa')).toHaveCount(0);
+    await expect(entry(page, 'Must hold a UAE residence visa')).toHaveCount(0);
   });
 
   test('Scenario: A published hint is retired, not deleted', async ({ page }) => {
-    await openCatalogue(page);
-    await packSummary(page, LOGISTICS).click();
-    await expect(page.getByRole('button', { name: `Remove ${FREE_ZONE}` })).toHaveCount(0);
+    await openCatalogue(page, LOGISTICS_PAGE);
+    await expect(page.getByRole('button', { name: `Delete ${FREE_ZONE}` })).toHaveCount(0);
     await page.getByRole('button', { name: `Retire ${FREE_ZONE}` }).click();
-    await expect(hint(page, FREE_ZONE)).toContainText('Retired');
-    await expect(hint(page, FREE_ZONE).getByRole('button')).toHaveCount(0);
+    await expect(entry(page, FREE_ZONE)).toContainText('Retired');
+    await expect(entry(page, FREE_ZONE).getByRole('button')).toHaveCount(0);
   });
 
   for (const theme of themes) {
     test(`axe passes on a pack's hints and the hint form (${theme})`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await openCatalogue(page);
+      await openCatalogue(page, LOGISTICS_PAGE);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await packSummary(page, LOGISTICS).click();
       await expectAccessible(page);
       await page.getByRole('button', { name: 'Edit FASAH customs integration' }).click();
       await expect(page.getByRole('dialog', { name: 'Edit regional hint' })).toBeVisible();
@@ -365,9 +359,7 @@ test.describe('regional hints in the draft', () => {
 });
 
 // AIV-P2-047: job types in the draft. Runs after "the draft" above, on the draft it opened.
-const rows = (page: Page) => page.getByRole('list', { name: 'Job types in the draft' }).getByRole('listitem');
-const row = (page: Page, name: string) =>
-  rows(page).filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+const rows = (page: Page) => page.getByRole('table', { name: 'Job types' }).locator('tbody tr');
 
 async function addJobType(page: Page, fields: { key: string; starters: string[] }) {
   await page.getByRole('button', { name: 'Add a job type' }).click();
@@ -383,7 +375,7 @@ async function addJobType(page: Page, fields: { key: string; starters: string[] 
 
 test.describe('job types in the draft', () => {
   test('Scenario: Adding a job type, by keyboard, at the position chosen', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/job-types');
     await page.getByRole('button', { name: 'Add a job type' }).focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Add a job type' });
@@ -415,7 +407,7 @@ test.describe('job types in the draft', () => {
   });
 
   test('Scenario: A job type needs exactly four starters', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/job-types');
     const dialog = await addJobType(page, {
       key: 'cloud_security',
       starters: ['Cloud IAM', 'Network policy', 'Audit'],
@@ -424,10 +416,10 @@ test.describe('job types in the draft', () => {
   });
 
   test('Scenario Outline: Keys are checked', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/job-types');
     const starters = ['Cloud IAM', 'Network policy', 'Audit logging', 'Secrets handling'];
     for (const [key, message] of [
-      ['software_engineering', 'That key is already in the catalogue.'],
+      ['software_engineering', 'That key is already in master data.'],
       ['Security Engineering', 'Use lower-case letters, digits and underscores for the key.'],
     ] as const) {
       const dialog = await addJobType(page, { key, starters });
@@ -438,28 +430,28 @@ test.describe('job types in the draft', () => {
   });
 
   test('Scenario: Starter competencies follow the fairness rule', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/job-types');
     const dialog = await addJobType(page, {
       key: 'cloud_security',
       starters: ['Cloud IAM', 'Network policy', 'Audit logging', 'Ex-Big Four experience'],
     });
     await expect(dialog.getByRole('alert')).toHaveText('A competency is a skill with evidence, never an employer.');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(row(page, 'Cloud security')).toHaveCount(0);
+    await expect(entry(page, 'Cloud security')).toHaveCount(0);
   });
 
   test('Scenario: A published job type is retired, never deleted', async ({ page }) => {
-    await openCatalogue(page);
-    await expect(page.getByRole('button', { name: 'Remove Technical writing and support' })).toHaveCount(0);
+    await openCatalogue(page, '/job-types');
+    await expect(page.getByRole('button', { name: 'Delete Technical writing and support' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Retire Technical writing and support' }).click();
-    await expect(row(page, 'Technical writing and support')).toContainText('Retired');
-    await expect(row(page, 'Technical writing and support').getByRole('button')).toHaveCount(0);
+    await expect(entry(page, 'Technical writing and support')).toContainText('Retired');
+    await expect(entry(page, 'Technical writing and support').getByRole('button')).toHaveCount(0);
   });
 
   for (const theme of themes) {
     test(`axe passes on the job types and the job type form (${theme})`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await openCatalogue(page);
+      await openCatalogue(page, '/job-types');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectAccessible(page);
       await page.getByRole('button', { name: 'Edit Security engineering' }).click();
@@ -470,13 +462,7 @@ test.describe('job types in the draft', () => {
 });
 
 // AIV-P2-059: regions in the draft. Runs after the blocks above, on the draft "the draft" opened.
-const regionRows = (page: Page) => page.getByRole('list', { name: 'Regions in the draft' }).getByRole('listitem');
-const regionRow = (page: Page, name: string) =>
-  regionRows(page).filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
-const hintsFor = (page: Page, packName: string, heading: string) =>
-  pack(page, packName)
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { level: 3, name: heading }) });
+const regionRows = (page: Page) => page.getByRole('table', { name: 'Regions' }).locator('tbody tr');
 /** The newest platform audit row: the action just taken, by Pia. */
 async function expectNewestAudit(page: Page, action: string) {
   await page.goto('/ops/audit');
@@ -487,8 +473,8 @@ async function expectNewestAudit(page: Page, action: string) {
 
 test.describe('regions in the draft', () => {
   test('Scenario: Adding a region, by keyboard', async ({ page }) => {
-    await openCatalogue(page);
-    await expect(regionRows(page).getByRole('heading', { level: 3 })).toHaveText(['UAE', 'KSA', 'India']);
+    await openCatalogue(page, '/regions');
+    await expect(regionRows(page).locator('td:first-child')).toHaveText(['UAE', 'KSA', 'India']);
     await page.getByRole('button', { name: 'Add a region' }).focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Add a region' });
@@ -498,19 +484,17 @@ test.describe('regions in the draft', () => {
     await page.keyboard.type('EU');
     await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
-    await expect(regionRow(page, 'EU')).toContainText('New in draft');
-    await packSummary(page, 'Payments and fintech').click();
-    await expect(hintsFor(page, 'Payments and fintech', 'Regional hints for EU')).toContainText(
-      'No regional hints for EU yet.',
-    );
-    await expectNewestAudit(page, 'Catalogue entry added');
+    await expect(entry(page, 'EU')).toContainText('New in draft');
+    await page.goto(`/ops/master-data${PAYMENTS}`);
+    await expect(section(page, 'Regional hints for EU')).toContainText('No regional hints for EU yet.');
+    await expectNewestAudit(page, 'Master data entry added');
   });
 
   test('Scenario Outline: The region key and label are validated', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/regions');
     for (const [key, label, field, message] of [
       ['EU', 'EU', 'Key', 'Use lower-case letters, digits and underscores for the key.'],
-      ['ksa', 'Saudi Arabia', 'Key', 'That key is already in the catalogue.'],
+      ['ksa', 'Saudi Arabia', 'Key', 'That key is already in master data.'],
       ['gcc', '', 'English label', 'Add an English label.'],
       [
         'uae_r',
@@ -528,11 +512,11 @@ test.describe('regions in the draft', () => {
       await expect(dialog.getByLabel(field)).toHaveAttribute('aria-invalid', 'true');
       await dialog.getByRole('button', { name: 'Cancel' }).click();
     }
-    await expect(regionRow(page, 'UAE residents')).toHaveCount(0);
+    await expect(entry(page, 'UAE residents')).toHaveCount(0);
   });
 
   test("Scenario: Editing a region's label, by keyboard: a published key cannot be renamed", async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/regions');
     await page.getByRole('button', { name: 'Edit KSA' }).focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Edit region' });
@@ -543,43 +527,43 @@ test.describe('regions in the draft', () => {
     await page.keyboard.type('Saudi Arabia');
     await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
-    await expect(regionRow(page, 'Saudi Arabia')).toContainText('Changed in draft');
-    await expect(regionRow(page, 'Saudi Arabia')).toContainText('ksa');
-    await expectNewestAudit(page, 'Catalogue entry edited');
+    await expect(entry(page, 'Saudi Arabia')).toContainText('Changed in draft');
+    await expect(entry(page, 'Saudi Arabia')).toContainText('ksa');
+    await expectNewestAudit(page, 'Master data entry edited');
   });
 
   test('Scenario: A region new in the draft is removed', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/regions');
     await page.getByRole('button', { name: 'Add a region' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a region' });
     await dialog.getByLabel('Key').fill('gcc');
     await dialog.getByLabel('English label').fill('GCC');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(regionRow(page, 'GCC')).toContainText('New in draft');
+    await expect(entry(page, 'GCC')).toContainText('New in draft');
     await expect(page.getByRole('button', { name: 'Retire GCC' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Remove GCC' }).click();
-    await expect(regionRow(page, 'GCC')).toHaveCount(0);
-    await expectNewestAudit(page, 'Catalogue entry removed from draft');
+    await page.getByRole('button', { name: 'Delete GCC' }).click();
+    await page.getByRole('button', { name: 'Confirm delete GCC' }).click();
+    await expect(entry(page, 'GCC')).toHaveCount(0);
+    await expectNewestAudit(page, 'Master data entry removed from draft');
   });
 
   test('Scenario: Retiring a region keeps its hints visible as retired', async ({ page }) => {
-    await openCatalogue(page);
-    await expect(page.getByRole('button', { name: 'Remove India' })).toHaveCount(0);
+    await openCatalogue(page, '/regions');
+    await expect(page.getByRole('button', { name: 'Delete India' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Retire India' }).click();
-    await expect(regionRow(page, 'India')).toContainText('Retired');
-    await expect(regionRow(page, 'India').getByRole('button')).toHaveCount(0);
-    await packSummary(page, 'Payments and fintech').click();
-    const india = hintsFor(page, 'Payments and fintech', 'Regional hints for India');
+    await expect(entry(page, 'India')).toContainText('Retired');
+    await expect(entry(page, 'India').getByRole('button')).toHaveCount(0);
+    await page.goto(`/ops/master-data${PAYMENTS}`);
+    const india = section(page, 'Regional hints for India');
     await expect(india.getByRole('button')).toHaveCount(0);
-    const upi = india.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'UPI and NPCI rules' }) });
-    await expect(upi).toContainText('Retired');
-    await expectNewestAudit(page, 'Catalogue entry retired');
+    await expect(entry(page, 'UPI and NPCI rules')).toContainText('Retired');
+    await expectNewestAudit(page, 'Master data entry retired');
   });
 
   for (const theme of themes) {
     test(`axe passes on the regions and the region form (${theme})`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await openCatalogue(page);
+      await openCatalogue(page, '/regions');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expectAccessible(page);
       await page.getByRole('button', { name: 'Edit EU' }).click();
@@ -625,7 +609,7 @@ const runEval = async (page: Page) => {
 
 test.describe('the draft eval', () => {
   test('Scenario: A new pack without golden cases cannot pass, and its run lists what failed', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/evaluations');
     await expect(panel(page)).toContainText('The eval has not run on this draft.');
     await runEval(page);
     await expect(page.getByRole('button', { name: 'Run the eval' })).toBeDisabled();
@@ -638,7 +622,7 @@ test.describe('the draft eval', () => {
   });
 
   test('Scenario: A failing run lists the failed case ids', async ({ page }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/evaluations');
     await runEval(page);
     await finish('failed', { uncovered: [], tasks: [detectDomain(false)] });
     await page.reload();
@@ -650,7 +634,7 @@ test.describe('the draft eval', () => {
   test('Scenario: A passing run is recorded against the draft content, then an edit invalidates it', async ({
     page,
   }) => {
-    await openCatalogue(page);
+    await openCatalogue(page, '/evaluations');
     await runEval(page);
     await finish('passed', { uncovered: [], tasks: [detectDomain(true)] });
     // The page polls while a run is running, so the result appears without a reload.
@@ -660,20 +644,25 @@ test.describe('the draft eval', () => {
       await expect(panel(page).getByText(metric, { exact: true })).toBeVisible();
     await expect(panel(page).getByText('Observed')).toHaveCount(3);
 
-    await packSummary(page, 'Telecom').click();
+    const runs = page.getByRole('table', { name: 'Past eval runs' }).locator('tbody tr');
+    await expect(runs.first()).toContainText('pia.platform');
+    await expect(runs.first()).toContainText('Eval passed');
+
+    await page.goto('/ops/master-data/industry-packs');
     await page.getByRole('button', { name: 'Edit Telecom' }).click();
     const dialog = page.getByRole('dialog', { name: 'Edit pack' });
     await dialog.getByLabel('English label').fill('Telecoms');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
+    await page.goto('/ops/master-data/evaluations');
     await expect(panel(page)).toContainText('The draft changed after the last eval run. Run it again.');
   });
 
   test('Scenario: Runs do not overlap', async ({ page }) => {
     // The page stays as it loaded: no console-opened re-render shows the run written below (signInOperator).
     await signInOperator(page, PIA);
-    await page.goto('/ops/catalogue');
-    await expect(page.getByRole('heading', { level: 1, name: 'Catalogue' })).toBeVisible();
+    await page.goto('/ops/master-data/evaluations');
+    await expect(page.getByRole('heading', { level: 1, name: 'Master data' })).toBeVisible();
     // Another operator's run starts after this page loaded.
     const db = createDb(databaseUrl, { max: 1 });
     const runs = async () =>
@@ -698,7 +687,7 @@ test.describe('the draft eval', () => {
   for (const theme of themes) {
     test(`axe passes on the eval result (${theme})`, async ({ page, context, baseURL }) => {
       await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-      await openCatalogue(page);
+      await openCatalogue(page, '/evaluations');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await runEval(page);
       await expectAccessible(page);
@@ -712,7 +701,7 @@ test.describe('the draft eval', () => {
 
 // AIV-P2-049: the publish preview and Discard. Publishing itself changes what every recruiter spec sees, so it runs in
 // its own project on its own database (ops-catalogue-publish.spec.ts); here the draft is previewed, then discarded.
-const preview = (page: Page) => page.getByRole('dialog', { name: 'Publish catalogue version 3' });
+const preview = (page: Page) => page.getByRole('dialog', { name: 'Publish master data version 3' });
 
 test.describe('publish preview and discard', () => {
   test('Scenario: The diff is previewed before anything changes, by keyboard', async ({ page }) => {
@@ -767,11 +756,13 @@ test.describe('publish preview and discard', () => {
     await expect(card).toContainText('Nothing changes until you confirm.');
     await card.getByRole('button', { name: 'Discard draft' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Recruiters see version 2. Start a draft to change it.')).toBeVisible();
+    await expect(
+      page.getByRole('main').getByText('Recruiters see version 2. Start a draft to change it.'),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start a draft' })).toBeVisible();
     await page.goto('/ops/audit?action=catalogue.draft_discarded');
-    const discarded = page.getByRole('row').filter({ hasText: 'Catalogue draft discarded' }).first();
+    const discarded = page.getByRole('row').filter({ hasText: 'Master data draft discarded' }).first();
     await expect(discarded).toContainText('pia.platform');
-    await expect(discarded).toContainText('Catalogue version 3');
+    await expect(discarded).toContainText('Master data version 3');
   });
 });

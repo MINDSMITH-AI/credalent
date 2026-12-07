@@ -52,7 +52,8 @@ async function attempt(write: () => Promise<unknown>): Promise<CatalogueSaveResu
     log.error({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'catalogue save failed');
     return { ok: false, error: 'failed' };
   }
-  revalidatePath('/ops/catalogue');
+  // 'layout': every master data page under it shows the draft.
+  revalidatePath('/ops/master-data', 'layout');
   return { ok: true };
 }
 

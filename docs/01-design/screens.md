@@ -62,23 +62,23 @@ Routes are planned; the ticket that builds a screen confirms its route and updat
 
 The operator console, drawn for the first time in the canvas (it had only `operator-console.md`). Operator work is paused until the pilot flow works (epic AIV-P1-E09); routes marked "built" exist today under `/ops` and are checked against these artboards by the ticket that next touches them.
 
-| Artboard file                                          | Title                         | Journey | Route                                                   |
-| ------------------------------------------------------ | ----------------------------- | ------- | ------------------------------------------------------- |
-| [`AOverview.dc.html`](artboards/AOverview.dc.html)     | Platform overview             | J0      | `/ops` (built, AIV-P2-051)                              |
-| [`AHealth.dc.html`](artboards/AHealth.dc.html)         | System health                 | J0      | `/ops/health`                                           |
-| [`AAudit.dc.html`](artboards/AAudit.dc.html)           | Audit log                     | J0      | `/ops/audit` (built, AIV-P2-054)                        |
-| [`AWorkspaces.dc.html`](artboards/AWorkspaces.dc.html) | Workspaces                    | J0      | `/ops/workspaces` (built, AIV-P2-036)                   |
-| [`AWorkspace.dc.html`](artboards/AWorkspace.dc.html)   | Workspace detail              | J0      | `/ops/workspaces/[id]` (built, AIV-P2-036)              |
-| [`ABilling.dc.html`](artboards/ABilling.dc.html)       | Billing                       | J0      | `/ops/billing`                                          |
-| [`APlans.dc.html`](artboards/APlans.dc.html)           | Plans and pricing             | J0      | `/ops/plans`                                            |
-| [`ASubNew.dc.html`](artboards/ASubNew.dc.html)         | Create a subscription         | J0      | `/ops/billing/new`                                      |
-| [`APlanNew.dc.html`](artboards/APlanNew.dc.html)       | Create a plan                 | J0      | `/ops/plans/new`                                        |
-| [`AModeration.dc.html`](artboards/AModeration.dc.html) | Moderation                    | J0      | `/ops/moderation`                                       |
-| [`APrivacy.dc.html`](artboards/APrivacy.dc.html)       | Privacy requests              | J0      | `/ops/privacy`                                          |
-| [`ALibrary.dc.html`](artboards/ALibrary.dc.html)       | Competency library            | J0      | `/ops/catalogue` (built, AIV-P5-015, AIV-P2-044 to 049) |
-| [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html) | Add a job type                | J0      | `/ops/catalogue/job-types/new`                          |
-| [`AJobType.dc.html`](artboards/AJobType.dc.html)       | Job type and its competencies | J0      | `/ops/catalogue/job-types/[id]`                         |
-| [`AQuality.dc.html`](artboards/AQuality.dc.html)       | Scoring quality               | J0      | `/ops/quality`                                          |
+| Artboard file                                          | Title                         | Journey | Route                                                 |
+| ------------------------------------------------------ | ----------------------------- | ------- | ----------------------------------------------------- |
+| [`AOverview.dc.html`](artboards/AOverview.dc.html)     | Platform overview             | J0      | `/ops` (built, AIV-P2-051)                            |
+| [`AHealth.dc.html`](artboards/AHealth.dc.html)         | System health                 | J0      | `/ops/health`                                         |
+| [`AAudit.dc.html`](artboards/AAudit.dc.html)           | Audit log                     | J0      | `/ops/audit` (built, AIV-P2-054)                      |
+| [`AWorkspaces.dc.html`](artboards/AWorkspaces.dc.html) | Workspaces                    | J0      | `/ops/workspaces` (built, AIV-P2-036)                 |
+| [`AWorkspace.dc.html`](artboards/AWorkspace.dc.html)   | Workspace detail              | J0      | `/ops/workspaces/[id]` (built, AIV-P2-036)            |
+| [`ABilling.dc.html`](artboards/ABilling.dc.html)       | Billing                       | J0      | `/ops/billing`                                        |
+| [`APlans.dc.html`](artboards/APlans.dc.html)           | Plans and pricing             | J0      | `/ops/plans`                                          |
+| [`ASubNew.dc.html`](artboards/ASubNew.dc.html)         | Create a subscription         | J0      | `/ops/billing/new`                                    |
+| [`APlanNew.dc.html`](artboards/APlanNew.dc.html)       | Create a plan                 | J0      | `/ops/plans/new`                                      |
+| [`AModeration.dc.html`](artboards/AModeration.dc.html) | Moderation                    | J0      | `/ops/moderation`                                     |
+| [`APrivacy.dc.html`](artboards/APrivacy.dc.html)       | Privacy requests              | J0      | `/ops/privacy`                                        |
+| [`ALibrary.dc.html`](artboards/ALibrary.dc.html)       | Competency library            | J0      | `/ops/master-data` (built, AIV-P2-044 to 049, P2-135) |
+| [`AJobTypeNew.dc.html`](artboards/AJobTypeNew.dc.html) | Add a job type                | J0      | `/ops/master-data/job-types/new`                      |
+| [`AJobType.dc.html`](artboards/AJobType.dc.html)       | Job type and its competencies | J0      | `/ops/master-data/job-types/[id]`                     |
+| [`AQuality.dc.html`](artboards/AQuality.dc.html)       | Scoring quality               | J0      | `/ops/quality`                                        |
 
 ### Emails (canvas page "Emails and print")
 

@@ -1,4 +1,4 @@
-// Publishing or discarding the catalogue draft at /ops/catalogue (AIV-P2-049, ADR-013 point 13). Pure (ADR-003). The
+// Publishing or discarding the catalogue draft at /ops/master-data (AIV-P2-049, ADR-013 point 13). Pure (ADR-003). The
 // server checks the same gate again on the locked draft; this only decides what the card shows.
 import type { CatalogueChange } from '@credalent/jobs';
 import type { Refusal } from './catalogueEditor.ts';

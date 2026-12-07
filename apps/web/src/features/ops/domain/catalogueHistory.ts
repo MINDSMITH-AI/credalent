@@ -1,4 +1,4 @@
-// The catalogue version history at /ops/catalogue/versions (AIV-P2-050, ADR-013 point 13). Pure (ADR-003).
+// The catalogue version history at /ops/master-data/versions (AIV-P2-050, ADR-013 point 13). Pure (ADR-003).
 import { HISTORY_PAGE_SIZE, type CatalogueVersionSummary } from '@credalent/jobs';
 import { z } from 'zod';
 
@@ -23,5 +23,5 @@ export const historyPageCount = (total: number) => Math.max(1, Math.ceil(total /
 
 /** URLs carry the version or page number only. */
 export const versionsHref = (page: number) =>
-  page === 1 ? '/ops/catalogue/versions' : `/ops/catalogue/versions?page=${page}`;
-export const versionHref = (version: number) => `/ops/catalogue/versions/${version}` as const;
+  page === 1 ? '/ops/master-data/versions' : `/ops/master-data/versions?page=${page}`;
+export const versionHref = (version: number) => `/ops/master-data/versions/${version}` as const;

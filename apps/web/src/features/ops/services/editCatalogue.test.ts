@@ -27,7 +27,7 @@ const publishCatalogueDraft = vi.fn(async (..._args: unknown[]) => {});
 const discardCatalogueDraft = vi.fn(async (..._args: unknown[]) => {});
 const revalidatePath = vi.fn();
 
-vi.mock('next/cache', () => ({ revalidatePath: (path: string) => revalidatePath(path) }));
+vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   openCatalogueDraft: async () => {},
@@ -66,7 +66,7 @@ describe('the catalogue draft server actions', () => {
   it('a save goes to the module and the page is reloaded', async () => {
     expect(await saveDraftCompetencyAction(claims)).toEqual({ ok: true });
     expect(saveCatalogueCompetency).toHaveBeenCalledWith(claims);
-    expect(revalidatePath).toHaveBeenCalledWith('/ops/catalogue');
+    expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
   it('a fairness refusal comes back with the field it goes under', async () => {
@@ -128,7 +128,7 @@ describe('Run the eval (AIV-P2-048)', () => {
   it('asks the module for a run on the draft the page showed, and reloads the page', async () => {
     expect(await runCatalogueEvalAction({ version: 2, revision: 4 })).toEqual({ ok: true });
     expect(requestCatalogueEval).toHaveBeenCalledWith({ version: 2, revision: 4 });
-    expect(revalidatePath).toHaveBeenCalledWith('/ops/catalogue');
+    expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
   it('Scenario: Runs do not overlap: a run in progress is refused with its message code', async () => {
@@ -161,7 +161,7 @@ describe('the job type save action', () => {
   it('a save goes to the module and the page is reloaded', async () => {
     expect(await saveDraftJobTypeAction(security)).toEqual({ ok: true });
     expect(saveCatalogueJobType).toHaveBeenCalledWith(security);
-    expect(revalidatePath).toHaveBeenCalledWith('/ops/catalogue');
+    expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
   it('Scenario Outline: Keys are checked; three starters are refused under the starters', async () => {
@@ -244,7 +244,7 @@ describe('the save-region server action', () => {
   it('a region goes to the module and the page reloads; a malformed key or empty label is refused before it', async () => {
     expect(await saveDraftRegionAction(eu)).toEqual({ ok: true });
     expect(saveCatalogueRegion).toHaveBeenCalledWith(eu);
-    expect(revalidatePath).toHaveBeenCalledWith('/ops/catalogue');
+    expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
     expect(await saveDraftRegionAction({ ...eu, key: 'EU' })).toEqual({ ok: false, error: 'invalid', field: 'key' });
     expect(await saveDraftRegionAction({ ...eu, label: ' ' })).toEqual({ ok: false, error: 'invalid', field: 'label' });
     expect(saveCatalogueRegion).toHaveBeenCalledOnce();
@@ -278,7 +278,7 @@ describe('Publish or discard the draft (AIV-P2-049)', () => {
     expect(publishCatalogueDraft).toHaveBeenCalledWith({ version: 2, revision: 4, reason: REASON });
     expect(await discardCatalogueAction({ version: 2, revision: 4 })).toEqual({ ok: true });
     expect(discardCatalogueDraft).toHaveBeenCalledWith({ version: 2, revision: 4 });
-    expect(revalidatePath).toHaveBeenCalledWith('/ops/catalogue');
+    expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
   it('a reason under 10 characters is refused before the module, under the reason field', async () => {

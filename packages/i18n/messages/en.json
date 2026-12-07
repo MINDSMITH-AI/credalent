@@ -1143,10 +1143,10 @@
         "error": "We could not load AI use. Try again."
       },
       "catalogue": {
-        "label": "Catalogue version",
+        "label": "Master data version",
         "live": "Version {version, number} live",
-        "view": "Open the catalogue",
-        "error": "We could not load the catalogue. Try again.",
+        "view": "Open master data",
+        "error": "We could not load master data. Try again.",
         "draft": "1 draft waiting",
         "noDraft": "No draft",
         "edited": {
@@ -1163,7 +1163,7 @@
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
-      "catalogue": "Catalogue",
+      "master-data": "Master data",
       "audit": "Audit log",
       "quality": "Scoring quality",
       "requests": "Requests",
@@ -1309,12 +1309,23 @@
       }
     },
     "catalogue": {
-      "title": "Catalogue",
-      "description": "The job types and industry packs that suggest each new job's competencies.",
+      "title": "Master data",
+      "description": "The lists that suggest each new job's competencies. Changes go into a draft, which you publish.",
       "jobTypes": "Job types · version {version, number}",
       "columns": {
         "jobType": "Job type",
-        "starters": "Starter competencies"
+        "starters": "Starter competencies",
+        "status": "Status",
+        "actions": "Actions",
+        "region": "Region",
+        "pack": "Industry pack",
+        "competency": "Competency",
+        "competencies": "Competencies",
+        "hints": "Regional hints",
+        "levels": "Level guide",
+        "list": "Master data",
+        "entries": "Entries",
+        "subItems": "Sub-items"
       },
       "evidence": "Evidence that counts",
       "domainPacks": "Industry packs · version {version, number}",
@@ -1326,14 +1337,14 @@
       "desirable": "Desirable",
       "levelNeeded": "Level {level, number} needed",
       "level": "Level {level, number}",
-      "loading": "Loading the catalogue…",
-      "error": "We could not load the catalogue. Try again.",
+      "loading": "Loading master data…",
+      "error": "We could not load master data. Try again.",
       "retry": "Try again",
       "historyLink": "Version history",
       "history": {
-        "title": "Catalogue versions",
-        "description": "Every published catalogue version, newest first, with who published it, why and what it changed.",
-        "caption": "Published catalogue versions",
+        "title": "Master data versions",
+        "description": "Every published master data version, newest first, with who published it, why and what it changed.",
+        "caption": "Published master data versions",
         "columns": {
           "version": "Version",
           "publishedAt": "Published ({timeZone})",
@@ -1349,19 +1360,19 @@
         "counts": "{added, number} added · {edited, number} edited · {retired, number} retired",
         "first": "First version",
         "noEval": "No eval run",
-        "empty": "No catalogue version is published yet.",
+        "empty": "No master data version is published yet.",
         "pages": "Page {page, number} of {count, number}",
         "previous": "Previous page",
         "next": "Next page",
-        "loading": "Loading catalogue versions…",
-        "error": "We could not load catalogue versions. Try again.",
-        "notFoundTitle": "Catalogue version",
-        "notFound": "This catalogue version does not exist.",
-        "detailTitle": "Catalogue version {version, number}",
+        "loading": "Loading master data versions…",
+        "error": "We could not load master data versions. Try again.",
+        "notFoundTitle": "Master data version",
+        "notFound": "This master data version does not exist.",
+        "detailTitle": "Master data version {version, number}",
         "facts": "Version facts",
         "changesAgainst": "Changes against version {version, number}",
         "changesTitle": "Changes",
-        "firstBody": "First version: the catalogue as it was in code, so there is nothing before it to compare."
+        "firstBody": "First version: master data as it was in code, so there is nothing before it to compare."
       },
       "editor": {
         "noDraft": "Recruiters see version {version, number}. Start a draft to change it.",
@@ -1382,10 +1393,10 @@
         "editCompetency": "Edit competency",
         "edit": "Edit",
         "retire": "Retire",
-        "remove": "Remove",
+        "remove": "Delete",
         "editNamed": "Edit {name}",
         "retireNamed": "Retire {name}",
-        "removeNamed": "Remove {name}",
+        "removeNamed": "Delete {name}",
         "addCompetencyTo": "Add a competency to {name}",
         "noCompetencies": "No competencies yet.",
         "addHint": "Add a regional hint",
@@ -1416,7 +1427,7 @@
           "coreHint": "At most 4 default suggestions per job type in a pack.",
           "levelNeeded": "Level needed",
           "type": "Type",
-          "typeHint": "The catalogue never makes a competency mandatory.",
+          "typeHint": "Master data never makes a competency mandatory.",
           "hintTypeHint": "A regional hint is market knowledge, never mandatory and never a residency requirement.",
           "desirable": "Desirable"
         },
@@ -1435,10 +1446,10 @@
           "no_draft": "There is no open draft. Reload to see the latest.",
           "draft_open": "A draft is already open. Reload to see it.",
           "not_found": "This entry is no longer in the draft. Reload to see the latest.",
-          "key_taken": "That key is already in the catalogue.",
+          "key_taken": "That key is already in master data.",
           "key_fixed": "Published keys never change.",
           "pack_retired": "This pack is retired. Add competencies to a live pack.",
-          "job_type": "Choose job types the catalogue offers.",
+          "job_type": "Choose job types master data offers.",
           "core_not_applied": "A default suggestion must also apply to that job type.",
           "core_limit": "At most 4 default suggestions per job type in a pack.",
           "evidence_required": "Say what evidence shows this skill.",
@@ -1496,7 +1507,7 @@
         },
         "publish": {
           "open": "Review and publish",
-          "title": "Publish catalogue version {version, number}",
+          "title": "Publish master data version {version, number}",
           "body": "Recruiters see version {version, number} from the next page they open. Rubrics already drafted or approved keep the version that seeded them.",
           "confirm": "Publish version {version, number}",
           "pending": "Publishing…",
@@ -1549,7 +1560,36 @@
             "core": "default suggestion for",
             "levelNeeded": "level needed"
           }
-        }
+        },
+        "confirmRemove": "Confirm delete",
+        "confirmRemoveNamed": "Confirm delete {name}"
+      },
+      "empty": "Nothing here yet.",
+      "lists": {
+        "label": "Master data lists",
+        "names": {
+          "job-types": "Job types",
+          "industry-packs": "Industry packs",
+          "regions": "Regions",
+          "evaluations": "Evaluations"
+        },
+        "subItems": "{competencies, plural, one {# competency} other {# competencies}} · {hints, plural, one {# regional hint} other {# regional hints}}",
+        "none": "None"
+      },
+      "runs": {
+        "title": "Past eval runs",
+        "columns": {
+          "requestedAt": "Asked ({timeZone})",
+          "requestedBy": "Asked by",
+          "draft": "Draft",
+          "status": "Result",
+          "tokens": "Tokens"
+        },
+        "version": "Version {version, number}",
+        "discarded": "Discarded draft",
+        "system": "System",
+        "unknown": "Unknown operator",
+        "empty": "No eval run yet."
       }
     },
     "approvals": {
@@ -1665,7 +1705,7 @@
       "noName": "Name not set",
       "none": "None",
       "workspace": "Workspace {id}",
-      "catalogueVersion": "Catalogue version {version, number}",
+      "catalogueVersion": "Master data version {version, number}",
       "change": "{field}: {before} → {after}",
       "values": {
         "dailyTokenBudget": "Daily AI budget",
@@ -1700,14 +1740,14 @@
           "rejected": "Not approved"
         },
         "catalogue": {
-          "draft_opened": "Catalogue draft opened",
-          "entry_added": "Catalogue entry added",
-          "entry_edited": "Catalogue entry edited",
-          "entry_retired": "Catalogue entry retired",
-          "entry_removed": "Catalogue entry removed from draft",
-          "draft_discarded": "Catalogue draft discarded",
-          "eval_requested": "Catalogue eval requested",
-          "published": "Catalogue published"
+          "draft_opened": "Master data draft opened",
+          "entry_added": "Master data entry added",
+          "entry_edited": "Master data entry edited",
+          "entry_retired": "Master data entry retired",
+          "entry_removed": "Master data entry removed from draft",
+          "draft_discarded": "Master data draft discarded",
+          "eval_requested": "Master data eval requested",
+          "published": "Master data published"
         }
       }
     }

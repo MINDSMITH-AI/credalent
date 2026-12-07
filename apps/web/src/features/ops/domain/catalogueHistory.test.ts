@@ -16,7 +16,7 @@ describe('catalogue history URLs', () => {
 
   it('pages by 20, at least one page, and page 1 has no query', () => {
     expect([0, 20, 21].map(historyPageCount)).toEqual([1, 1, 2]);
-    expect(versionsHref(1)).toBe('/ops/catalogue/versions');
-    expect(versionsHref(2)).toBe('/ops/catalogue/versions?page=2');
+    expect(versionsHref(1)).toBe('/ops/master-data/versions');
+    expect(versionsHref(2)).toBe('/ops/master-data/versions?page=2');
   });
 });

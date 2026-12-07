@@ -158,6 +158,12 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
     expect(calls).toEqual([{ domains: (await draft()).packs.map((p) => p.key), left: 1_500_000 }]);
   });
 
+  it('AIV-P2-135: past runs are listed with who asked, the draft version, result and tokens', async () => {
+    expect(await editor.listEvalRuns()).toEqual([
+      { id: expect.any(String), version: 3, status: 'passed', requestedBy: PIA, requestedAt: NOW, tokens: TOKENS },
+    ]);
+  });
+
   it('Scenario: Retries are idempotent: a redelivered message for the same run records one result', async () => {
     const before = [...(await runs())];
     expect(await deliver(await latestEnvelope())).toEqual(['complete']);
@@ -277,5 +283,25 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
       sql`select count(*)::int as n from jobs.outbox where type = ${CatalogueEvalRequestedV1.type} and sent_at is null`,
     );
     expect(unsent?.n).toBe(failed);
+  });
+});
+
+describe('AIV-P2-135: past eval runs', () => {
+  it('lists every run newest first, a discarded draft’s runs included with no version', async () => {
+    let { version, revision } = (await editor.getEditor()).draft ?? { version: 0, revision: 0 };
+    if (!version) {
+      await editor.openDraft(PIA);
+      ({ version, revision } = await draft());
+    }
+    const before = await editor.listEvalRuns();
+    expect(before.length).toBeGreaterThan(1);
+    await admin.execute(sql`update jobs.catalogue_eval_run set status = 'error', finished_at = ${NOW.toISOString()}
+      where status = 'running'`);
+    await editor.discardDraft(PIA, { version, revision });
+    const after = await editor.listEvalRuns();
+    expect(after.map((r) => r.id)).toEqual(before.map((r) => r.id));
+    expect(after.every((r) => r.version === null)).toBe(true);
+    const times = after.map((r) => r.requestedAt.getTime());
+    expect(times).toEqual(times.toSorted((x, y) => y - x));
   });
 });

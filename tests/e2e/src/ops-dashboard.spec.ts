@@ -28,7 +28,7 @@ test('Scenario: The dashboard shows observed counts with links', async ({ page }
   await expect(tile(page, 'AI tokens today (UTC)')).toContainText(/[\d,]+Observed/);
   await expect(tile(page, 'AI tokens today (UTC)')).toContainText(/\d+ at 80% or more · \d+ at the budget/);
   // Only the version here: ops-catalogue.spec.ts opens drafts in the same database, so it tests the draft line.
-  await expect(tile(page, 'Catalogue version')).toContainText(/Version \d+ live/);
+  await expect(tile(page, 'Master data version')).toContainText(/Version \d+ live/);
 
   await page.getByRole('link', { name: 'View approvals' }).click();
   await expect(page).toHaveURL(/\/ops\/approvals$/);
@@ -78,13 +78,13 @@ test('the keyboard path: from the page content through each tile link', async ({
     'View suspended workspaces',
     'View workspaces not approved',
     'View workspaces by AI use',
-    'Open the catalogue',
+    'Open master data',
   ]) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name })).toBeFocused();
   }
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/ops\/catalogue$/);
+  await expect(page).toHaveURL(/\/ops\/master-data$/);
 });
 
 for (const theme of themes) {

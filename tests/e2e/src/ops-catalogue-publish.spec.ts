@@ -46,12 +46,13 @@ const finish = async (status: 'passed' | 'failed') => {
   }
 };
 const runEval = async (page: Page, status: 'passed' | 'failed') => {
+  await page.goto('/ops/master-data/evaluations');
   await page.getByRole('button', { name: 'Run the eval' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Eval running…' })).toBeVisible();
   await finish(status);
   await page.reload();
 };
-const preview = (page: Page) => page.getByRole('dialog', { name: 'Publish catalogue version 3' });
+const preview = (page: Page) => page.getByRole('dialog', { name: 'Publish master data version 3' });
 /** Opens the preview, checks what it says and that Publish is disabled, and closes it. */
 async function blocked(page: Page, copy: string) {
   await page.getByRole('button', { name: 'Review and publish' }).click();
@@ -65,8 +66,10 @@ test('Scenarios: the gate, publish with a reason, the audit row, and the new pac
   // One journey through two operators and a recruiter, in one test so a retry never splits it: longer than the default.
   test.setTimeout(120_000);
   await signIn(page, { email: 'pia.platform@example.com' });
-  await page.goto('/ops/catalogue');
+  await page.goto('/ops/master-data');
   await page.getByRole('button', { name: 'Start a draft' }).click();
+  await expect(page.getByText('Draft — not live. Recruiters see version 2.')).toBeVisible();
+  await page.goto('/ops/master-data/industry-packs');
   await page.getByRole('button', { name: 'Add a pack' }).click();
   const packDialog = page.getByRole('dialog', { name: 'Add a pack' });
   await packDialog.getByLabel('Key').fill('insurance');
@@ -79,7 +82,7 @@ test('Scenarios: the gate, publish with a reason, the audit row, and the new pac
   await runEval(page, 'failed');
   await blocked(page, 'The last eval run failed. Fix the draft and run it again.');
   await runEval(page, 'passed');
-  await page.locator('main summary').filter({ hasText: 'Telecom' }).first().click();
+  await page.goto('/ops/master-data/industry-packs');
   await page.getByRole('button', { name: 'Edit Telecom' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit pack' });
   await edit.getByLabel('English label').fill('Telecom and 5G');
@@ -87,8 +90,8 @@ test('Scenarios: the gate, publish with a reason, the audit row, and the new pac
   await expect(edit).toBeHidden();
   // AIV-P2-050: version 3 also retires a competency, so its history row reads one added, one edited, one retired.
   // After the edit's refresh, so the retire names the draft's current revision.
-  await expect(page.locator('main summary').filter({ hasText: 'Telecom and 5G' }).first()).toBeVisible();
-  await page.locator('main summary').filter({ hasText: 'Payments and fintech' }).first().click();
+  await expect(page.getByRole('link', { name: 'Telecom and 5G' })).toBeVisible();
+  await page.goto('/ops/master-data/industry-packs/payments_fintech');
   await page.getByRole('button', { name: `Retire ${LEDGER}` }).click();
   await expect(page.getByRole('button', { name: `Retire ${LEDGER}` })).toHaveCount(0);
   await blocked(page, 'The draft changed after the last eval run. Run it again.');
@@ -114,10 +117,10 @@ test('Scenarios: the gate, publish with a reason, the audit row, and the new pac
 
   // Scenario: A catalogue publish appears in the platform audit log (AIV-P2-054).
   await page.goto('/ops/audit?action=catalogue.published');
-  const row = page.getByRole('row').filter({ hasText: 'Catalogue published' });
+  const row = page.getByRole('row').filter({ hasText: 'Master data published' });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('pia.platform');
-  await expect(row).toContainText('Catalogue version 3');
+  await expect(row).toContainText('Master data version 3');
   await expect(row).toContainText(REASON);
   await expect(row).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
 
@@ -141,8 +144,8 @@ test('Scenarios: the gate, publish with a reason, the audit row, and the new pac
   await page.context().clearCookies();
   // Settled before the list opens, so no console-opened re-render swallows the keyboard press on Version 3 below.
   await signInOperator(page, 'theo.platform@example.com');
-  await page.goto('/ops/catalogue/versions');
-  const rows = page.getByRole('table', { name: 'Published catalogue versions' }).getByRole('row');
+  await page.goto('/ops/master-data/versions');
+  const rows = page.getByRole('table', { name: 'Published master data versions' }).getByRole('row');
   // The header row, then version 3 first.
   const first = rows.nth(1);
   await expect(first).toContainText('Version 3');
@@ -155,7 +158,7 @@ test('Scenarios: the gate, publish with a reason, the audit row, and the new pac
 
   await first.getByRole('link', { name: 'Version 3' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/ops/catalogue/versions/3');
+  await expect(page).toHaveURL('/ops/master-data/versions/3');
   await expect(page.getByRole('heading', { level: 2, name: 'Changes against version 2' })).toBeVisible();
   const diff = page.getByRole('main');
   await expect(diff.getByRole('listitem').filter({ hasText: 'Added: Insurance and insurtech' })).toHaveCount(1);

@@ -3,7 +3,7 @@ import { catalogueDiff, diffCounts, type CatalogueChange } from '../domain/catal
 import type { EditorVersion } from '../domain/catalogue-draft.ts';
 import type { EvalRunStatus } from '../domain/catalogue-eval.ts';
 
-// The catalogue's version history at /ops/catalogue/versions (AIV-P2-050, ADR-013 point 13): every published version
+// The catalogue's version history at /ops/master-data/versions (AIV-P2-050, ADR-013 point 13): every published version
 // with what it changed against the version before. Read-only: published versions never change (point 4).
 
 /** Who published version 1, the seed from code (migration 0017). */

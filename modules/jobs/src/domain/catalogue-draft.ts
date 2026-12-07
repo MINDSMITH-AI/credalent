@@ -29,7 +29,7 @@ export type CatalogueDraft = EditorVersion & {
   readonly revisedBy: string | null;
   readonly revisedAt: Date;
 };
-/** What `/ops/catalogue` reads: the latest published version, and the open draft or null. */
+/** What `/ops/master-data` reads: the latest published version, and the open draft or null. */
 export type CatalogueEditorView = { readonly published: EditorVersion; readonly draft: CatalogueDraft | null };
 
 /** The status word an entry shows in the editor (operator-console.md, catalogue editor layout). */
