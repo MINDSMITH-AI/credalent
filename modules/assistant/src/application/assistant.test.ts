@@ -14,6 +14,7 @@ const JOB = '0190d4a2-0000-7000-8000-0000000000a1';
 const W2_JOB = '0190d4a2-0000-7000-8000-0000000000b2';
 const SARA = '0190d4a2-0000-7000-8000-0000000000c1';
 const ARJUN = '0190d4a2-0000-7000-8000-0000000000c2';
+const PACK = '0190d4a2-0000-7000-8000-0000000000f1';
 const R1 = '0190d4a2-0000-7000-8000-0000000000d1';
 const NOW = new Date('2026-12-03T09:00:00Z');
 const ctx = {
@@ -28,9 +29,17 @@ const persons = [
   { id: SARA, name: 'Sara Al Qahtani', emails: ['sara.al.qahtani@example.com'], phones: ['+44 7700 900123'] },
   { id: ARJUN, name: 'Arjun Menon', emails: ['arjun.menon@example.com'], phones: [] },
 ];
-const row = (candidateId: string, rank: number, backedScore: number, upperBound: number, leadItemId: string) => ({
+const row = (
+  candidateId: string,
+  rank: number,
+  backedScore: number,
+  upperBound: number,
+  leadItemId: string,
+  band: { from: number; to: number; width: number } | null = null,
+) => ({
   candidateId,
   rank,
+  band,
   backedScore,
   upperBound,
   meetsNeed: 4,
@@ -192,6 +201,109 @@ describe('Scenario: An answer cites the evidence it uses', () => {
     expect(request).toContain('Why is C1 ranked above C2?');
     for (const value of ['Sara', 'Qahtani', 'Arjun', 'sara.al.qahtani@example.com'])
       expect(request).not.toContain(value);
+  });
+});
+
+const sent = (t: ReturnType<typeof setup>) => JSON.stringify(t.served.service?.mock.calls[0]?.[1]);
+
+describe('Scenario: claims-only candidates are described by their tied band (AIV-P1-253)', () => {
+  const ids = Array.from(
+    { length: 10 },
+    (_, i) => `0190d4a2-0000-7000-8000-00000000e${i.toString(16).padStart(3, '0')}`,
+  );
+  const band = { from: 40, to: 49, width: 10 };
+  // Ten ranked: 1 to 3 backed, 4 to 6 claims only in one band, 7 to 10 claims only in the band below (outside the pack test's pack).
+  const whole = ids.map((id, i) =>
+    i < 3
+      ? row(id, i + 1, 63 - i, 83 - i, `ev-${i}`)
+      : i < 6
+        ? row(id, i + 1, 0, 47 - 3 * (i - 3), `ev-${i}`, band)
+        : row(id, i + 1, 0, 30 - i, `ev-${i}`, { from: 20, to: 29, width: 10 }),
+  );
+  const cast = [
+    'Anjali Iyer',
+    'Arjun Menon',
+    'Daniel Novak',
+    'Hessa Al Mazrouei',
+    'Huda Al Mansoori',
+    'Karim Nasser',
+    'Maria Santos',
+    'Omar Al Suwaidi',
+    'Priya Nair',
+    'Tarek Mansour',
+  ];
+  const named = ids.map((id, i) => ({ id, name: cast[i] ?? '', emails: [], phones: [] }));
+  const withRanking = () =>
+    setup({
+      ranking: async () => whole,
+      people: async () => named,
+      person: async (_c, id) => named.find((p) => p.id === id) ?? null,
+    });
+
+  // SAFETY: mutation check: rowLine ignoring band -> the claims-only candidate's line names the band test failed
+  it("the claims-only candidate's line names the band and its positions, never a single rank", async () => {
+    const t = withRanking();
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does she rank?', { page: 'candidates', jobId: JOB, candidateId: ids[4] }));
+    expect(sent(t)).toContain(
+      'claims only, in the band up to 40–49 of the \\"up to\\" score (positions 4 to 6 of 10), listed in application order, not ranked within the band; 0 of 100 backed by evidence, up to 44 if claims hold.',
+    );
+    expect(sent(t)).not.toContain('ranked 5 of 10');
+  });
+
+  it('a band of one reads as its own position, like the ranking page, with no order inside it', async () => {
+    const lone = whole.map((r, i) => (i === 6 ? { ...r, upperBound: 35, band: { from: 30, to: 39, width: 10 } } : r));
+    const t = setup({
+      ranking: async () => lone,
+      people: async () => named,
+      person: async (_c, id) => named.find((p) => p.id === id) ?? null,
+    });
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does this candidate rank?', { page: 'candidates', jobId: JOB, candidateId: ids[6] }));
+    expect(sent(t)).toContain(
+      'C1: claims only, in the band up to 30–39 of the \\"up to\\" score (position 7 of 10); 0 of 100 backed by evidence, up to 35 if claims hold.',
+    );
+    expect(sent(t)).not.toContain('application order');
+  });
+
+  it('a candidate with a backed score above 0 keeps the positional line', async () => {
+    const t = withRanking();
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does this candidate rank?', { page: 'candidates', jobId: JOB, candidateId: ids[0] }));
+    expect(sent(t)).toContain('C1: ranked 1 of 10, 63 of 100 backed by evidence, up to 83 if claims hold.');
+  });
+
+  it('getRanking on a pack lists the band with positions of the whole ranking, not the pack', async () => {
+    const t = setup({
+      ranking: async () => whole,
+      people: async () => named,
+      pack: async () => ({ id: PACK, name: 'Shortlist', jobId: JOB, candidateIds: ids.slice(5, 7) }),
+    });
+    await t
+      .use(answer({}))
+      .ask(
+        ctx,
+        asked('Who is the best of the claims-only candidates?', { page: 'candidates', jobId: JOB, packId: PACK }),
+      );
+    expect(sent(t)).toContain('(positions 4 to 6 of 10)');
+    expect(sent(t)).toContain('(positions 7 to 10 of 10)');
+  });
+
+  it.each([
+    [47, { from: 40, to: 49, width: 10 }, 'up to 40–49'],
+    [95, { from: 90, to: 100, width: 10 }, 'up to 90–100'],
+    [85, { from: 80, to: 100, width: 20 }, 'up to 80–100'],
+    [33, { from: 20, to: 39, width: 20 }, 'up to 20–39'],
+  ])('up to %i: the band comes from the ranking contract as %j', async (upTo, b, text) => {
+    const t = setup({ ranking: async () => [row(SARA, 1, 0, upTo, 'ev-sara', b)] });
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does she rank?', { page: 'candidates', jobId: JOB, candidateId: SARA }));
+    expect(sent(t)).toContain(`in the band ${text} of the`);
+    expect(sent(t)).toContain('(position 1 of 1); 0 of 100');
   });
 });
 

@@ -32,6 +32,7 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 const AYESHA = '0190d4a2-0000-7000-8000-0000000a1e5a'; // admin of both workspaces
 const ZAID = '0190d4a2-0000-7000-8000-00000000a1d0'; // recruiter
 const RANA = '0190d4a2-0000-7000-8000-00000000ba1a'; // a second recruiter
+const HANA = '0190d4a2-0000-7000-8000-00000000ca1a'; // hiring owner, no job granted
 const LINA = '0190d4a2-0000-7000-8000-0000000011aa'; // interviewer granted Senior AI Engineer
 const NOW = new Date('2026-12-03T05:00:00.000Z');
 
@@ -74,6 +75,9 @@ const unused = async () => {
   throw new Error('not in this suite');
 };
 
+/** The tied band the stubbed ranking gives every row (AIV-P1-253); null: backed rows ranked by position. */
+let rankBand: { from: number; to: number; width: number; measured: Date } | null = null;
+
 const service: AiService = async (_task, request) => {
   sent.push(request.prompt);
   return { output: reply, usage: { inputTokens: 900, outputTokens: 100 } };
@@ -93,7 +97,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
         rows: [sara, w2Sara].map((candidateId, i) => ({
           candidateId,
           rank: i + 1,
-          backedScore: 72,
+          backedScore: rankBand ? 0 : 72,
           upperBound: 85,
           verifiedScore: null,
           skills: [],
@@ -103,7 +107,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
           missingCritical: [],
           gaps: [],
           cited: null,
-          band: null,
+          band: rankBand,
           assessedAt: NOW,
         })),
       }),
@@ -189,7 +193,7 @@ beforeAll(async () => {
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
       (${w1}, ${ZAID}, 'recruiter', 'active'), (${w1}, ${RANA}, 'recruiter', 'active'),
-      (${w1}, ${LINA}, 'interviewer', 'active')`),
+      (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active')`),
   );
   const newJob = async (workspaceId: string) => {
     const created = await as(AYESHA, workspaceId, (ctx) =>
@@ -257,6 +261,45 @@ describe('Scenario: Context outside my workspace is refused', () => {
     await expect(ask(ZAID, 'Why?', { page: 'candidate', candidateId: w2Sara, jobId: job })).rejects.toThrow(
       ForbiddenError,
     );
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('Scenario: A claims-only candidate is described by the tied band (AIV-P1-253)', () => {
+  it('the ranking read carries the band through createAssistant to the facts the model reads', async () => {
+    sent.length = 0;
+    reply = answer({});
+    rankBand = { from: 80, to: 100, width: 20, measured: NOW };
+    try {
+      await ask(ZAID, 'Where does she rank?', { page: 'candidate', candidateId: sara, jobId: job });
+    } finally {
+      rankBand = null;
+    }
+    expect(sent[0]).toContain('in the band up to 80–100 of the');
+    expect(sent[0]).toContain('(positions 1 to 2 of 2)');
+    expect(sent[0]).not.toContain('ranked 1 of 2');
+  });
+});
+
+describe('Scenario: Someone not granted the job learns nothing about bands (AIV-P1-253)', () => {
+  // SAFETY: mutation check: removed the assistant.ask role gate (hiring_owner added to its roles), the job-scoped check in
+  // authorize (`!resource || !grants.covers`, workspaces context.ts:104) and gather's job, candidate and job-of-page 403
+  // throws together -> 'a hiring owner with no job grant asking about a banded
+  // candidate or the ranking gets 403 and no model call' failed (single layers are each covered by the others: with the gate and the
+  // grant check removed, gather's null job from row-level security still refuses; with the throws and the grant check
+  // removed, the role gate still refuses).
+  it('a hiring owner with no job grant asking about a banded candidate or the ranking gets 403 and no model call', async () => {
+    sent.length = 0;
+    rankBand = { from: 80, to: 100, width: 20, measured: NOW };
+    try {
+      for (const context of [
+        { page: 'candidate', candidateId: sara, jobId: job },
+        { page: 'candidates', jobId: job },
+      ])
+        await expect(ask(HANA, 'Where does she rank?', context)).rejects.toThrow(ForbiddenError);
+    } finally {
+      rankBand = null;
+    }
     expect(sent).toEqual([]);
   });
 });
