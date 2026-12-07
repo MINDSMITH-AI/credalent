@@ -160,7 +160,7 @@ export function AppShell({
       >
         {t('skipToContent')}
       </a>
-      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:col-start-2 lg:px-8 print:hidden">
+      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-3 lg:col-start-2 print:hidden">
         <Button
           variant="ghost"
           size="iconOnly"
@@ -304,7 +304,7 @@ export function AppShell({
           </form>
         </div>
       </nav>
-      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 pt-6 pb-14 lg:col-start-2 lg:px-8">
+      <main id="content" tabIndex={-1} className="w-full px-[clamp(1rem,3vw,2rem)] pt-6 pb-14 lg:col-start-2">
         {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
         {member.workspace.status === 'suspended' && (
           <p className="mb-6 flex items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-4 text-body text-warn-text">

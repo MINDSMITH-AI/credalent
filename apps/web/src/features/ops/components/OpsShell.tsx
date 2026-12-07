@@ -210,7 +210,7 @@ export function OpsShell({
           </div>
         </div>
       </nav>
-      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 pt-8 pb-14 lg:px-10">
+      <main id="content" tabIndex={-1} className="w-full px-[clamp(1rem,3vw,2rem)] pt-8 pb-14">
         {children}
       </main>
     </div>

@@ -61,7 +61,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
       {points.length > 0 && (
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="block h-auto w-full text-text"
+          className="block h-auto w-full max-w-4xl text-text"
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart: a group of named marks, not a form
           role="group"
           aria-label={t('simple.chart.label', { count: points.length })}
