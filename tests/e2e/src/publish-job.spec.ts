@@ -1,6 +1,13 @@
+import { createAudit } from '@credalent/audit/composition';
+import { createDb } from '@credalent/db/client';
+import { createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
+import { expectRefused, whileDemoted } from './refused.ts';
 
 // AIV-P1-015 J1 step: Tariq (admin of "Approvals Co", seed.ts) previews, publishes, views and unpublishes Senior AI
 // Engineer (approved rubric, AED 35,000 to 48,000) from its scoring guide page; Senior Product Designer has only a draft. Its
@@ -84,4 +91,61 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   await expect(publishThis(page)).toBeVisible();
   await page.goto(listing);
   await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toHaveCount(0);
+});
+
+// AIV-P1-302: Tariq is made an interviewer with no job granted after the page loaded.
+const PUBLICATION = sql`select published, public_descriptor from jobs.job where title = 'Senior AI Engineer'`;
+
+/** Lists Senior AI Engineer or takes it off, through the jobs contract, so a retry starts where this one did. */
+async function setListed(listed: boolean) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const [tariq] = await db.execute<{ id: string }>(
+      sql`select id from identity."user" where email = 'tariq@example.com'`,
+    );
+    const userId = tariq?.id ?? '';
+    await workspaces.withWorkspace({ userId }, (await workspaces.activeWorkspace(userId)) ?? '', async (ctx) => {
+      const id = (await jobs.listJobs(ctx)).find((j) => j.title === 'Senior AI Engineer')?.id ?? '';
+      if (listed) await jobs.publishJob(ctx, id, { publicDescriptor: 'An AI product studio' });
+      else await jobs.unpublishJob(ctx, id);
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
+
+// SAFETY: mutation check: removed the not_found redirect in publishListing -> this test failed (no redirect)
+test('Scenario: A refused "Unpublish" shows the No access page and the job stays published', async ({ page }) => {
+  await setListed(true);
+  try {
+    await signIn(page, { email: 'tariq@example.com' });
+    await openRubric(page, 'Senior AI Engineer');
+    const unpublish = page.getByRole('button', { name: 'Unpublish' });
+    await expect(unpublish).toBeVisible();
+    await expectRefused(page, 'tariq@example.com', PUBLICATION, () => unpublish.click());
+  } finally {
+    await setListed(false);
+  }
+});
+
+// SAFETY: mutation check: made publishListing redirect on publish too -> this test failed (the preview was gone)
+test('Scenario: A refused "Publish" keeps the preview, its message and what was typed', async ({ page }) => {
+  await setListed(false);
+  await signIn(page, { email: 'tariq@example.com' });
+  await openRubric(page, 'Senior AI Engineer');
+  await publishThis(page).click();
+  const preview = page.getByRole('region', { name: 'Preview: what candidates will see' });
+  const descriptor = preview.getByLabel('How candidates see the employer');
+  await descriptor.fill('A Gulf fintech building AI for merchants');
+  await whileDemoted('tariq@example.com', async (stored) => {
+    const before = await stored(PUBLICATION);
+    expect(before.rows).toMatchObject([{ published: false }]);
+    await preview.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(preview.getByRole('alert')).toHaveText('That did not go through. Nothing was changed.');
+    await expect(descriptor).toHaveValue('A Gulf fintech building AI for merchants');
+    expect(await stored(PUBLICATION)).toEqual(before);
+  });
 });

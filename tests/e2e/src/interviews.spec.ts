@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
 import { seededInterviewLabels } from '../gulfDay.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
+import { expectRefused } from './refused.ts';
+import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P2-002, journey J3: the Interviews list. AP's workspace "Demo" has four ongoing interviews and one completed on
 // its Senior AI Engineer job, on days counted from the seed's run (seed.ts), so the day-relative labels come from
@@ -140,6 +143,36 @@ test("Scenario: Another workspace's interviews are not reachable", async ({ page
     expect((await page.goto(path))?.status()).toBe(404);
     await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
   }
+});
+
+// AIV-P1-302: a workspace of Ayesha's own, so no other spec sees her demoted or Arjun's seeded interview started.
+// SAFETY: mutation check: removed the job visibility and interview.conduct checks in the module's startInterview -> this
+// test failed (status in_progress); without interview.conduct alone it passes, as row-level security hides the job first
+// SAFETY: mutation check: removed the interview_not_found redirect in the action -> this test failed (no 403 page)
+test('Scenario: A refused "Start interview" shows the No access page; allowed, it opens the scorecard', async ({
+  page,
+}) => {
+  const email = `ayesha+start-${Date.now()}@example.com`;
+  const { interviewId } = await jobWithInterview(await approvedWorkspace(email, 'Start interviews'), {
+    title: 'Senior AI Engineer',
+    candidate: 'Arjun Menon',
+  });
+  const start = page.getByRole('button', { name: 'Start interview with Arjun Menon' });
+  await signIn(page, { email });
+  await page.goto('/app/interviews');
+  await expect(start).toBeVisible();
+  await expectRefused(
+    page,
+    email,
+    sql`select status, (select count(*) from interviews.scorecard_drafts where interview_id = ${interviewId}) as drafts
+      from interviews.interview where id = ${interviewId}`,
+    () => start.click(),
+  );
+  await page.goto('/app/interviews');
+  await start.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Arjun Menon' })).toBeVisible();
+  await page.goto('/app/interviews');
+  await expect(row(page, 'Arjun Menon').getByRole('cell').nth(4)).toHaveText('In progress');
 });
 
 // AIV-P1-220: the ongoing view includes Arjun's "Guide ready" beside "Start interview" (seed.ts).

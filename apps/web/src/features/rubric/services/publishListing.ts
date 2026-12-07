@@ -3,9 +3,11 @@
 import { JobError, PUBLIC_DESCRIPTOR_MAX } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
-import { forbidden, unstable_rethrow } from 'next/navigation';
+import { forbidden, redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
+import { refusedToNoAccess } from '@/server/noAccess';
 import { outboundOn } from '@/server/notifications';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { PublishResult } from '../domain/rubric.ts';
@@ -18,23 +20,28 @@ const input = z.object({
 
 /**
  * "Publish" in the preview and "Unpublish" (AIV-P1-015), each in one transaction with its audit entry and its
- * JobPublished.v1 or JobUnpublished.v1 event. The jobs module authorises `job.publish` (admins and recruiters; anyone
- * else gets the 403 page) and needs an approved rubric to publish. Where sending is off (the pilot, AIV-P1-165) nothing
- * is published; unpublishing still works.
+ * JobPublished.v1 or JobUnpublished.v1 event. The jobs module authorises `job.publish` (admins and recruiters) and needs
+ * an approved rubric to publish. Anyone else: "Unpublish" redirects to the 403 page; "Publish" fails in its preview,
+ * which keeps the descriptor typed (AIV-P1-302). Where sending is off (the pilot, AIV-P1-165) nothing is published;
+ * unpublishing still works.
  */
 export async function publishListing(raw: z.input<typeof input>): Promise<PublishResult> {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { error: 'failed' };
   const { jobId, publicDescriptor } = parsed.data;
   if (publicDescriptor !== undefined && !outboundOn()) return { error: 'failed' };
+  const unpublish = publicDescriptor === undefined;
   let result;
   try {
     result = await inActiveWorkspace((ctx) =>
-      publicDescriptor === undefined
-        ? getJobs().unpublishJob(ctx, jobId)
-        : getJobs().publishJob(ctx, jobId, { publicDescriptor }),
+      unpublish ? getJobs().unpublishJob(ctx, jobId) : getJobs().publishJob(ctx, jobId, { publicDescriptor }),
     );
   } catch (error) {
+    if (unpublish) {
+      refusedToNoAccess(error);
+      // Row-level security hides a job the member is not granted, so a refusal can read as not found.
+      if (error instanceof JobError && error.code === 'not_found') redirect(NO_ACCESS);
+    }
     unstable_rethrow(error);
     if (error instanceof JobError && error.code === 'public_descriptor') return { error: 'descriptor' };
     // The name and code only: an error's detail can repeat what was typed (AGENTS.md 1.2).
@@ -48,7 +55,10 @@ export async function publishListing(raw: z.input<typeof input>): Promise<Publis
     );
     return { error: 'failed' };
   }
-  if (!result) forbidden();
+  if (!result) {
+    if (unpublish) redirect(NO_ACCESS);
+    forbidden();
+  }
   revalidatePath(`/app/jobs/${jobId}`, 'layout');
   return { ok: true };
 }

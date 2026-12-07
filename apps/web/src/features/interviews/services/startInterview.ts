@@ -15,8 +15,8 @@ import { scorecardHref } from '../domain/interviews.ts';
 /**
  * "Start interview" (AIV-P1-165 §12): marks the interview started and opens its scorecard. The interviews module
  * authorises it on the stored interview's job (`interview.conduct`; a hiring owner or interviewer only their own) and
- * refuses a move the status does not allow; an interview already started still opens its scorecard. Anyone else gets
- * the 403 page, and a malformed id or another workspace's interview is not found. It contacts nobody and changes no
+ * refuses a move the status does not allow; an interview already started still opens its scorecard. Anyone else,
+ * and another workspace's interview, gets the 403 page; a malformed id is not found. It contacts nobody and changes no
  * stage or score (AGENTS.md 1.5). Logs the opaque id only.
  */
 export async function startInterview(interviewId: unknown): Promise<never> {
@@ -31,7 +31,8 @@ export async function startInterview(interviewId: unknown): Promise<never> {
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
+    // Row-level security hides a job the member is not granted, so a refusal can read as not found (AIV-P1-302).
+    if (error instanceof InterviewError && error.code === 'interview_not_found') redirect(NO_ACCESS);
     // Already started, completed or cancelled (`status_move`): its scorecard says which.
     if (!(error instanceof InterviewError)) throw error;
   }

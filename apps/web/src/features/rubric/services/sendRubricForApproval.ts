@@ -1,10 +1,13 @@
 'use server';
 
+import { JobError } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
-import { forbidden, unstable_rethrow } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
+import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
 import { queueApprovalRequest } from './rubricEmails.ts';
 
@@ -27,11 +30,14 @@ export async function sendRubricForApproval(rubricVersionId: string): Promise<{ 
       return emailed;
     });
   } catch (error) {
+    refusedToNoAccess(error);
     unstable_rethrow(error);
+    // Row-level security hides a job the member is not granted, so a refusal can read as not found (AIV-P1-302).
+    if (error instanceof JobError && error.code === 'not_found') redirect(NO_ACCESS);
     log.error({ area: 'rubric', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'send failed');
     return { ok: false };
   }
-  if (!result) forbidden();
+  if (!result) redirect(NO_ACCESS);
   revalidatePath('/app/jobs');
   return { ok: true, emailed: result.value };
 }

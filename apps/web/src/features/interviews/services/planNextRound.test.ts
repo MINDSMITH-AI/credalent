@@ -54,9 +54,10 @@ describe('the "Plan the next round" action', () => {
     await expect(planNextRound(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
-  it('another workspace’s interview, or a malformed id, is not found', async () => {
+  it('another workspace’s interview, or one hidden from the member, goes to the 403 page (AIV-P1-302)', async () => {
     interviews.planNextRound.mockRejectedValueOnce(new InterviewError('interview_not_found'));
-    await expect(planNextRound(INTERVIEW)).rejects.toThrow('404');
+    await expect(planNextRound(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    // A malformed id is not found.
     await expect(planNextRound('not-an-id')).rejects.toThrow('404');
   });
 });

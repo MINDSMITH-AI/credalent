@@ -12,10 +12,16 @@ const forbidden = Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { dig
 const refresh = vi.fn();
 const saveRubricDraft = vi.fn();
 const decideRubric = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const sendRubricForApproval = vi.fn();
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh }),
+}));
 vi.mock('../services/saveRubricDraft.ts', () => ({ saveRubricDraft: (...a: unknown[]) => saveRubricDraft(...a) }));
 vi.mock('../services/decideRubric.ts', () => ({ decideRubric: (...a: unknown[]) => decideRubric(...a) }));
-vi.mock('../services/sendRubricForApproval.ts', () => ({ sendRubricForApproval: vi.fn() }));
+vi.mock('../services/sendRubricForApproval.ts', () => ({
+  sendRubricForApproval: (...a: unknown[]) => sendRubricForApproval(...a),
+}));
 
 const competency = {
   name: 'API design',
@@ -132,5 +138,16 @@ describe('Scenario Outline: A rejected save keeps the form', () => {
       'Weight the API work higher.',
       false,
     ]);
+  });
+
+  // SAFETY: mutation check: removed unstable_rethrow in onSend -> this test failed (the redirect became "saveFailed")
+  it('a refused send passes its redirect to the router; a lost connection is said in the panel (AIV-P1-302)', async () => {
+    const { result } = renderHook(() => useRubricDecisionController(JOB, review));
+    sendRubricForApproval.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await act(async () => result.current.onSend());
+    expect(result.current.status).toBe('saveFailed');
+    const redirected = Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/no-access;307;' });
+    sendRubricForApproval.mockRejectedValueOnce(redirected);
+    await expect(act(async () => result.current.onSend())).rejects.toBe(redirected);
   });
 });

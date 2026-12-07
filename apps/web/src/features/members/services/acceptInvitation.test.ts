@@ -9,6 +9,8 @@ const TOKEN = `0190d4a2-0000-7000-8000-000000000001.${'a'.repeat(43)}`;
 const ctx = { userId: 'u-huda', workspaceId: 'w1', role: 'hiring_owner', status: 'active', tx: {} };
 const fake = vi.hoisted(() => ({
   invitation: {} as Record<string, unknown>,
+  user: vi.fn(async (): Promise<{ email: string } | null> => ({ email: 'huda@example.com' })),
+  accept: vi.fn(),
   assign: vi.fn(async () => true),
   versions: vi.fn(async () => [{ id: 'v1', status: 'awaiting_approval' }]),
   queue: vi.fn(async () => {}),
@@ -16,6 +18,7 @@ const fake = vi.hoisted(() => ({
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
     acceptInvitation: async (_user: unknown, _token: string, alongside?: (c: unknown, i: unknown) => Promise<void>) => {
+      fake.accept();
       await alongside?.(ctx, fake.invitation);
       return { workspaceId: 'w1' };
     },
@@ -27,12 +30,12 @@ vi.mock('@/server/jobs', () => ({
 vi.mock('@/features/rubric/server.ts', () => ({ queueApprovalRequest: fake.queue }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u-huda',
-  getIdentity: () => ({ getUser: async () => ({ email: 'huda@example.com' }) }),
+  getIdentity: () => ({ getUser: fake.user }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  redirect: () => {
-    throw new Error('NEXT_REDIRECT');
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT;${to}`);
   },
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -79,5 +82,13 @@ describe('accepting an invitation', () => {
     fake.invitation = invitation(changes);
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
     expect(fake.assign).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-302: the module's acceptInvitation writes both the membership and its audit row.
+  // SAFETY: mutation check: removed the `!user` redirect in acceptInvitation -> this test failed (it joined)
+  it('a session whose user is gone goes to the 403 page and joins nothing', async () => {
+    fake.user.mockResolvedValueOnce(null);
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    expect(fake.accept).not.toHaveBeenCalled();
   });
 });
