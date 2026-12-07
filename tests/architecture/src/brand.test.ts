@@ -81,8 +81,8 @@ describe('Scenario: No user-visible "Aivera" remains (AIV-P0-035)', () => {
 });
 
 describe('Scenario: No stale repository name in tracked files (AIV-P5-029, AIV-P5-030)', () => {
-  // SAFETY: mutation check: set IMAGES back to ghcr.io/alfred-lucifer/aivera in deploy-dev.yml -> this test failed
-  // SAFETY: mutation check: set IMAGES back to ghcr.io/alfred-lucifer/credalent in deploy-dev.yml -> this test failed
+  // SAFETY: mutation check: set IMAGES back to ghcr.io/alfred-lucifer/aivera in release.yml -> this test failed
+  // SAFETY: mutation check: set IMAGES back to ghcr.io/alfred-lucifer/credalent in release.yml -> this test failed
   // SAFETY: mutation check: set githubRepo back to 'ALFRED-LUCIFER/credalent' in main.bicep -> this test failed
   // SAFETY: mutation check: set githubOidcRepo back to 'ALFRED-LUCIFER@95878204/credalent@1462479700' -> this test failed
   // Old issue and pull links stay allowed: GitHub redirects them.

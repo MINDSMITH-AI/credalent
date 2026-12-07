@@ -1,4 +1,4 @@
-// Deploy smoke test (AIV-P0-006), run by deploy-dev.yml against the public dev URL: passes when /api/health reports
+// Deploy smoke test (AIV-P0-006), run by deploy.yml against the public dev URL: passes when /api/health reports
 // the expected commit, /api/ready answers 200, the logo from public/ loads (AIV-P0-933) and the OAuth metadata names
 // this host's own MCP endpoint (AIV-P1-250), retrying while the app scales from zero. Exit 0 = live, 1 = roll back.
 // Usage: SMOKE_URL=https://<web fqdn> COMMIT=<sha> node infra/scripts/smoke.mjs

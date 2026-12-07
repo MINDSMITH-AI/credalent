@@ -1,4 +1,4 @@
-# Images for Azure dev (AIV-P0-006), built by .github/workflows/deploy-dev.yml:
+# Images for Azure dev (AIV-P0-006), built by .github/workflows/release.yml:
 #   docker build --target web .       Next.js standalone server, non-root, port 3000
 #   docker build --target migrate .   `pnpm db:migrate` (node packages/db/src/cli.ts migrate), non-root
 #   docker build --target worker .    the worker host (node apps/backend/worker/src/main.ts), non-root, probes on 8080

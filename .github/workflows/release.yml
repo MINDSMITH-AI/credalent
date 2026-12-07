@@ -1,0 +1,131 @@
+name: release
+# AIV-P1-122, ADR-017: a manual run from main (Actions > release > Run workflow, or `gh workflow run release --ref main`)
+# builds each image once, records its digest in release.json (a run artifact), then deploys those digests to dev and,
+# only if dev's smoke test passed, to test (deploy.yml). deploy-pilot.yml promotes the same digests. Nothing is rebuilt
+# after this run. Manual only (owner, 20 Nov and 4 Dec 2026): main merges many small PRs a day, so the owner chooses when.
+# Every action is pinned to a commit SHA because the deploy jobs can mint Azure tokens. Until the owner sets the Azure
+# variables after the first Bicep apply (infra/README.md), only the images are built.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs of one commit never build at the same time (each would push its own digest under the tag).
+concurrency:
+  group: release-${{ github.sha }}
+  cancel-in-progress: false
+
+# Every pipe fails its step (bash -o pipefail), so no check passes because a later command in its pipe did.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # AIV-P1-093: only a commit whose pr run (the required checks) succeeded is released. Stops before building.
+  gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: pr run is green for this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          green=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr --commit "$GITHUB_SHA" --event push \
+            --json conclusion --jq 'map(select(.conclusion == "success")) | length')
+          if ! [ "$green" -ge 1 ]; then
+            echo "pr run not green: not deployed ($GITHUB_SHA; failed, cancelled or still running)" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+  images:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      release: ${{ steps.release.outputs.release }}
+    env:
+      IMAGES: ghcr.io/mindsmith-ai/credalent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: log in to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      # Built once per commit: a rerun reuses the images the tag already names, so a tag never moves to a digest that test
+      # did not run. The digest is read back from the registry the same way deploy-pilot re-reads it (release-check.mjs).
+      - name: build once, push, write release.json
+        id: release
+        run: |
+          for app in web migrate worker ai-service; do
+            ref="$IMAGES/$app:$GITHUB_SHA"
+            # Build only when the registry says the tag does not exist; any other error stops here, so a tag never moves.
+            if err=$(docker buildx imagetools inspect "$ref" 2>&1 > /dev/null); then :
+            elif grep -qi 'not found' <<< "$err"; then
+              # AIV-P2-068: the Python AI service builds from its own folder.
+              if [ "$app" = ai-service ]; then docker build -t "$ref" apps/backend/ai-service
+              else docker build --target "$app" -t "$ref" .; fi
+              docker push "$ref"
+            else echo "$err" && exit 1
+            fi
+            digest=$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}')
+            case "$digest" in sha256:*) ;; *) echo "no digest for $app" && exit 1 ;; esac
+            echo "$app $IMAGES/$app@$digest"
+          done > refs.txt
+          jq -Rn --arg commit "$GITHUB_SHA" '{commit: $commit, images: ([inputs | split(" ") | {(.[0]): .[1]}] | add)}' \
+            < refs.txt > release.json
+          cat release.json
+          echo "release=$(jq -c . release.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release.json
+
+  # Environment variables are not visible to a job's `if`: the repository-level one stands for the first apply.
+  deploy-dev:
+    needs: images
+    if: vars.AZURE_SUBSCRIPTION_ID != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      release: ${{ needs.images.outputs.release }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # Test runs only what dev's smoke test passed. deploy-pilot.yml requires this run to conclude success (the promotable job).
+  deploy-test:
+    needs: [images, deploy-dev]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: test
+      release: ${{ needs.images.outputs.release }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # deploy-pilot.yml promotes a commit only from a release run that concluded success. Skipped jobs do not fail a run, so this
+  # job does: the run passes only when test was deployed and every check after it passed (AIV-P1-123 adds them to needs).
+  promotable:
+    needs: [deploy-test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every stage passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then
+              echo "a stage did not pass ($RESULTS): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
