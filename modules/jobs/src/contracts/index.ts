@@ -499,6 +499,8 @@ export type ApplyTarget = {
   workspaceId: string;
   jobId: string;
   title: string;
+  /** The listing's public words for the employer, never its name. */
+  descriptor: string;
   /** The two competencies the job weighs most, without their weights. */
   competencies: ApplyCompetency[];
   /** How many competencies the approved rubric has, for "reviewed against the six competencies". */

@@ -69,7 +69,8 @@ const linksOf = (account: string) => accounts.withAccount(account, (ctx) => acco
 const accountTables = async () => [
   ...(await admin.execute<{ name: string; key: string }>(sql`
       select c.relname as name,
-        case c.relname when 'account' then 'identity_user_id' when 'outbox' then 'candidate_account_id' else 'account_id' end as key
+        case c.relname when 'account' then 'identity_user_id' when 'outbox' then 'candidate_account_id'
+          when 'guest_application' then 'guest_key' else 'account_id' end as key
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'candidate_accounts' and c.relkind in ('r', 'p') order by name`)),
 ];
@@ -154,8 +155,19 @@ describe("Scenario: One candidate cannot read another's account", () => {
   // SAFETY: mutation check: consent_owner_isolation replaced by USING (true) in 0000_init -> this test failed (saw Arjun's consent)
   // SAFETY: mutation check: dropped consent_owner_isolation from 0000_init -> the suite failed (Sara's own consent writes refused)
   it("as Sara's account, a query with no WHERE clause returns only Sara's rows, in every table", async () => {
+    // A guest's claim is keyed on an id derived from their email (AIV-P3-009): here the two accounts' own ids stand for it.
+    for (const key of [SARA, ARJUN])
+      await admin.execute(sql`insert into candidate_accounts.guest_application
+        values (${key}, ${demo}, gen_random_uuid(), gen_random_uuid(), now(), 'apply-v1')`);
     const tables = await accountTables();
-    expect(tables.map((t) => t.name)).toEqual(['account', 'consent', 'outbox', 'profile', 'workspace_link']);
+    expect(tables.map((t) => t.name)).toEqual([
+      'account',
+      'consent',
+      'guest_application',
+      'outbox',
+      'profile',
+      'workspace_link',
+    ]);
     for (const { name, key } of tables) {
       const from = sql`candidate_accounts.${sql.identifier(name)}`;
       const [seeded] = await admin.execute<{ n: number }>(

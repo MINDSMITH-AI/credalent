@@ -3,6 +3,7 @@ import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 import type { Attachment, Sender, TemplateData, TemplateName } from '../../domain/email.ts';
 import type { Direction, LayoutCopy } from './components.tsx';
+import { applicationReceived } from './ApplicationReceived.tsx';
 import { evidenceRequest, evidenceRequestReminder } from './EvidenceRequest.tsx';
 import { interviewInvitation } from './InterviewInvitation.tsx';
 import { interviewScheduled } from './InterviewScheduled.tsx';
@@ -40,6 +41,7 @@ const TEMPLATES: {
     context: TemplateContext,
   ) => { subject: string; element: ReactElement; text: string[]; attachments?: Attachment[] };
 } = {
+  'application-received': applicationReceived,
   'evidence-request': evidenceRequest,
   'evidence-request-reminder': evidenceRequestReminder,
   'interview-invitation': interviewInvitation,
@@ -58,6 +60,7 @@ const TEMPLATES: {
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, or the
  * creator's new workspace was decided. */
 const REASONS = {
+  'application-received': 'emails.layout.reasonApplied',
   'evidence-request': 'emails.layout.reasonCandidate',
   'evidence-request-reminder': 'emails.layout.reasonCandidate',
   'interview-invitation': 'emails.layout.reasonCandidate',
@@ -80,7 +83,9 @@ export async function renderEmail<T extends TemplateName>(
 ): Promise<Rendered> {
   const t = await getTranslations(ctx.locale, ctx.timeZone);
   const privacyUrl = `${ctx.origin}/privacy`;
-  const replies = t('emails.layout.repliesGoTo', { name: ctx.sender.name });
+  const replies = ctx.sender.email
+    ? t('emails.layout.repliesGoTo', { name: ctx.sender.name })
+    : t('emails.layout.repliesNotRead');
   const reason = t(REASONS[template as TemplateName]);
   // Only a candidate's email carries their signed "Ask us to delete your data" link; a member's has none.
   const deleteData = 'deleteUrl' in data &&

@@ -148,6 +148,7 @@ export const LISTED = {
     'member-invitation',
     'pack-shared',
     'pack-reminder',
+    'application-received',
     'client-responded',
     'rubric-approval',
     'rubric-approved',

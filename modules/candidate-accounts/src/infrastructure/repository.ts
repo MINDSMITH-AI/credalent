@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { AccountStore } from '../application/accounts.ts';
-import { account, consent, profile, workspaceLink } from './schema.ts';
+import { account, consent, guestApplication, profile, workspaceLink } from './schema.ts';
 
 /**
  * The store over an account-scoped transaction. The `account_id` filter here is the first layer; row-level security
@@ -80,6 +80,12 @@ export function accountStore(tx: Tx): AccountStore {
         .from(workspaceLink)
         .where(eq(workspaceLink.accountId, accountId))
         .orderBy(asc(workspaceLink.createdAt), asc(workspaceLink.id));
+    },
+    async insertGuestApplication(row) {
+      await tx.insert(guestApplication).values(row);
+    },
+    takeGuestApplications(guestKey) {
+      return tx.delete(guestApplication).where(eq(guestApplication.guestKey, guestKey)).returning();
     },
     listApplicationTargets(accountId) {
       return (

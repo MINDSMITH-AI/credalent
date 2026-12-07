@@ -43,6 +43,20 @@
       "when": 1796618449506,
       "tag": "0005_link_per_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796618572068,
+      "tag": "0006_guest_application",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796618572328,
+      "tag": "0007_guest_application_force_rls",
+      "breakpoints": true
     }
   ]
 }

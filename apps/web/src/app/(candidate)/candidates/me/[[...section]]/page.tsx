@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
-import { getCandidateAccounts } from '@/server/candidateAccounts';
+import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 import { getMyApplications } from '@/server/candidateApplications';
@@ -23,7 +23,13 @@ export default async function MyApplicationsPage({ params }: PageProps<'/candida
   const userId = await getCandidateSessionUserId();
   if (!userId) redirect(CANDIDATE_SIGN_IN);
   const accounts = getCandidateAccounts();
-  const { fullName } = await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx));
+  // Applications sent as a guest with this account's email join it first (AIV-P3-009), whether it is new or the candidate
+  // was signed out when applying. Identity holds verified emails only.
+  const verifiedEmail = await identityEmail(userId);
+  const { fullName } = await accounts.withAccount(userId, async (ctx) => {
+    if (verifiedEmail) await accounts.linkGuestApplications(ctx, verifiedEmail);
+    return accounts.getMyAccount(ctx);
+  });
   return (
     <MyApplicationsView firstName={fullName?.split(' ')[0] ?? ''} applications={await getMyApplications(userId)} />
   );

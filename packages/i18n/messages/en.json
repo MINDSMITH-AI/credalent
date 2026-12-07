@@ -2268,7 +2268,9 @@
       "reasonMember": "You are receiving this because you are a member of this workspace.",
       "reasonClient": "You are receiving this because a recruiter shared a shortlist with you.",
       "reasonCreator": "You are receiving this because you created this workspace on Credalent.",
-      "sentByOperator": "Sent by {sender}, Credalent"
+      "sentByOperator": "Sent by {sender}, Credalent",
+      "repliesNotRead": "Replies to this email are not read.",
+      "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -2420,6 +2422,20 @@
       "reasonLabel": "Reason",
       "quoted": "“{reason}”",
       "next": "Questions? Reply to this email and it goes to {name}."
+    },
+    "applicationReceived": {
+      "subject": "Application sent for {jobTitle}",
+      "preheader": "What happens next, and how your application will be judged.",
+      "sentBy": "Sent by Credalent for the hiring team",
+      "status": "Received",
+      "receivedAt": "{at, date, ::dMMMyyyy}",
+      "heading": "Your application for {jobTitle} is in",
+      "intro": "Employer: {descriptor}. A recruiter will review your work against the {competencies} competencies. You do not need to do anything now.",
+      "judged": "You are judged on work you can show. There is no test.",
+      "evidence": "If something needs more evidence, you will be asked for it.",
+      "person": "A person makes every decision. Nobody is rejected automatically.",
+      "account": "To follow each stage, sign in or create a free account with this email address.",
+      "button": "Follow my application"
     }
   },
   "members": {

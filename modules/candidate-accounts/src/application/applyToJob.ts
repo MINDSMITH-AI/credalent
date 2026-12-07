@@ -47,6 +47,11 @@ export type ApplyPorts<C extends Scoped> = {
   accountsIn: (tx: Tx) => CandidateAccountsContract;
   /** True only for this form's own clean CV (the files composition's `createApplyUploads().cleanCvHash`). */
   isOwnCleanCv: (ctx: C, applyKey: string, fileId: string) => Promise<boolean>;
+  /**
+   * Queues the confirmation email in the same transaction (AIV-P3-009), so one application queues one email and a failed
+   * send never touches the application; null where nothing may be sent (OUTBOUND).
+   */
+  confirm: ((ctx: C, sent: { applicationId: string; personId: string; to: string }) => Promise<unknown>) | null;
   /** The audit contract's `record`. */
   audit: {
     record(
@@ -78,7 +83,8 @@ export type SignedIn = { accountId: string; verifiedEmail: string } | null;
 /**
  * Sends one application, in one workspace transaction: the person and application with source "Careers page" and the
  * `ApplicationReceived.v1` outbox event (intake), then for a signed-in candidate the consent and the consented
- * workspace link, then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace gets
+ * workspace link, or for a guest the same kept for an account with their email,
+ * then the confirmation email, then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace gets
  * what the form sent and the candidate's record id as audit actor, never the account id or profile.
  *
  * A guest's typed email proves nothing, so a guest is a new, unmatched person (intake's `emailVerified: false`): never
@@ -93,6 +99,7 @@ export async function submitApplication<C extends Scoped>(
   signedIn: SignedIn,
 ): Promise<{ applicationId: string; personId: string }> {
   const { workspaceId, jobId } = target;
+  const email = signedIn ? signedIn.verifiedEmail : form.email;
   return ports.site.inWorkspace(workspaceId, async (ctx, workspace) => {
     if (form.cvFileId && !(await ports.isOwnCleanCv(ctx, form.applyKey, form.cvFileId))) throw new CvNotAccepted();
     const { applicationId, personId } = await ports.intake.receiveCareersApplication(ctx, {
@@ -101,7 +108,7 @@ export async function submitApplication<C extends Scoped>(
       applicantConsented: true,
       applicant: {
         displayName: form.fullName,
-        email: signedIn ? signedIn.verifiedEmail : form.email,
+        email,
         location: form.location || null,
         // Synthetic exactly when the workspace is (AGENTS.md 1.1).
         synthetic: workspace.synthetic,
@@ -110,8 +117,8 @@ export async function submitApplication<C extends Scoped>(
       fileIds: form.cvFileId ? [form.cvFileId] : [],
       links: form.links,
     });
+    const accounts = ports.accountsIn(ctx.tx);
     if (signedIn) {
-      const accounts = ports.accountsIn(ctx.tx);
       await accounts.withAccount(signedIn.accountId, async (account) => {
         const consent = await accounts.recordConsent(account, {
           purpose: 'apply_to_job',
@@ -127,7 +134,16 @@ export async function submitApplication<C extends Scoped>(
           reason: 'applied',
         });
       });
+    } else {
+      await accounts.keepGuestApplication({
+        email,
+        workspaceId,
+        jobId,
+        workspaceCandidateId: personId,
+        textVersion: CONSENT_TEXT_VERSION,
+      });
     }
+    await ports.confirm?.(ctx, { applicationId, personId, to: email });
     await ports.audit.record(
       { tx: ctx.tx, workspaceId, actor: { type: 'candidate', id: personId } },
       {

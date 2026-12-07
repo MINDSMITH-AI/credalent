@@ -9,6 +9,7 @@ import {
   type ApplicationTarget,
   type Consent,
   type ConsentPurpose,
+  type GuestApplication,
   type LinkReason,
   type SignUpInput,
   type WorkspaceLink,
@@ -32,12 +33,19 @@ export type AccountStore = {
   insertLink(link: WorkspaceLink): Promise<WorkspaceLink>;
   listLinks(accountId: string): Promise<WorkspaceLink[]>;
   listApplicationTargets(accountId: string): Promise<ApplicationTarget[]>;
+  insertGuestApplication(row: GuestApplication): Promise<void>;
+  /** Deletes and returns the guest's applications in one statement, so two sign-ins never link one twice. */
+  takeGuestApplications(guestKey: string): Promise<GuestApplication[]>;
 };
 
 export type Ports = {
   storeFor(tx: Tx): AccountStore;
   /** Runs `work` in a transaction scoped to the account (`withCandidateAccount`). */
   inAccount<T>(accountId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
+  /** Runs `work` in `tx` scoped to `accountId`, then puts the transaction's own scope back. */
+  scopedIn<T>(tx: Tx, accountId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
+  /** Where a guest's applications wait: an id derived from the email, never an account's. */
+  guestKey(email: string): string;
   /** Writes `ConsentWithdrawn.v1` to the outbox in `tx`, so it commits only with the withdrawal (AIV-P0-014). */
   publishConsentWithdrawn(
     tx: Tx,
@@ -63,7 +71,13 @@ export type LinkToWorkspaceInput = {
   reason: LinkReason;
 };
 
-export function accountsUseCases({ storeFor, inAccount, publishConsentWithdrawn, newId, now }: Ports) {
+export type GuestApplicationInput = Omit<GuestApplication, 'guestKey' | 'grantedAt'> & {
+  /** As the guest typed it: it proves nothing until someone signs in with it verified. */
+  email: string;
+};
+
+export function accountsUseCases(ports: Ports) {
+  const { storeFor, inAccount, scopedIn, guestKey, publishConsentWithdrawn, newId, now } = ports;
   async function getMyAccount(ctx: CandidateAccountContext): Promise<Account> {
     const account = await storeFor(ctx.tx).getAccount(ctx.accountId);
     if (!account) throw new Error('candidate account missing inside withAccount');
@@ -128,6 +142,40 @@ export function accountsUseCases({ storeFor, inAccount, publishConsentWithdrawn,
         input.reason,
       );
       return store.insertLink({ id: newId(), accountId: ctx.accountId, ...input, createdAt: now() });
+    },
+
+    async keepGuestApplication({ email, ...input }: GuestApplicationInput): Promise<void> {
+      const key = guestKey(email);
+      await inAccount(key, (tx) => storeFor(tx).insertGuestApplication({ ...input, guestKey: key, grantedAt: now() }));
+    },
+
+    async linkGuestApplications(ctx: CandidateAccountContext, verifiedEmail: string): Promise<void> {
+      const key = guestKey(verifiedEmail);
+      const waiting = await scopedIn(ctx.tx, key, (tx) => storeFor(tx).takeGuestApplications(key));
+      const store = storeFor(ctx.tx);
+      const { accountId } = ctx;
+      for (const { workspaceId, workspaceCandidateId, jobId, grantedAt, textVersion } of waiting) {
+        const consentId = newId();
+        await store.insertConsent({
+          id: consentId,
+          accountId,
+          purpose: 'apply_to_job',
+          workspaceId,
+          jobId,
+          grantedAt,
+          textVersion,
+          withdrawnAt: null,
+        });
+        await store.insertLink({
+          id: newId(),
+          accountId,
+          workspaceId,
+          workspaceCandidateId,
+          reason: 'applied',
+          consentId,
+          createdAt: now(),
+        });
+      }
     },
 
     listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]> {

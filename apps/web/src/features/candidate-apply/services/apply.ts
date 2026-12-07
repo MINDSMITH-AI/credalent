@@ -4,9 +4,11 @@ import { createAudit } from '@credalent/audit/composition';
 import { candidateAccountsIn, CvNotAccepted, submitApplication } from '@credalent/candidate-accounts/composition';
 import { FileError, type FileStatus } from '@credalent/files';
 import { IntakeError } from '@credalent/intake';
+import { credalentSender } from '@credalent/notifications';
 import { log } from '@credalent/observability';
 import { ForbiddenError, WorkspacePausedError } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
+import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '@/features/files/domain/files.ts';
 import { getApplyReads, getApplyUploads, getCandidateSite } from '@/server/apply';
 import { identityEmail } from '@/server/candidateAccounts';
@@ -14,8 +16,9 @@ import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { getDb } from '@/server/db';
 import { candidateSite } from '@/server/flags';
 import { getIntake } from '@/server/intake';
+import { getNotifications } from '@/server/notifications';
 import { publicEntry } from '@/server/publicEntry';
-import { applyInput, filledLinks, type SendResult } from '../domain/apply.ts';
+import { applyInput, countWord, filledLinks, type SendResult } from '../domain/apply.ts';
 import { applyAllowed } from './limit.ts';
 
 // The apply form's actions (AIV-P3-008). Guests may apply: no session is required, and the job is named by its public
@@ -43,6 +46,7 @@ export const sendApplication = publicEntry(
       if (accountId && !verified) return { ok: false, error: 'failed' };
       const intake = getIntake();
       const uploads = getApplyUploads();
+      const outbound = getNotifications();
       await submitApplication(
         {
           site: getCandidateSite(),
@@ -51,6 +55,24 @@ export const sendApplication = publicEntry(
           isOwnCleanCv: async (ctx, applyKey, fileId) =>
             ((await uploads?.cleanCvHash({ tx: ctx.tx, workspaceId: ctx.workspaceId, userId: applyKey }, fileId)) ??
               null) !== null,
+          // Caused by the candidate's own send; the worker sends it, and a failure there leaves the application as it is.
+          confirm:
+            outbound &&
+            ((ctx, { applicationId, personId, to }) =>
+              outbound.notifications.queueEmail(ctx, {
+                template: 'application-received',
+                to,
+                causedBy: applicationId,
+                sender: credalentSender(target.descriptor),
+                data: {
+                  jobTitle: target.title,
+                  descriptor: target.descriptor,
+                  competencies: countWord(target.competencyCount),
+                  receivedAt: new Date(),
+                  link: `${outbound.origin}${CANDIDATE_HOME}`,
+                  deleteUrl: outbound.notifications.deleteUrl(ctx.workspaceId, personId),
+                },
+              })),
           audit: createAudit(getDb()),
         },
         target,

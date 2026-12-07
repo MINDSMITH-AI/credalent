@@ -1,7 +1,12 @@
 // The only public surface of @credalent/candidate-accounts (ADR-002). Recruiter-side modules never import it (ADR-009).
 import type { EventDefinition } from '@credalent/db/outbox';
 import { z } from 'zod';
-import type { CandidateAccountContext, LinkToWorkspaceInput, RecordConsentInput } from '../application/accounts.ts';
+import type {
+  CandidateAccountContext,
+  GuestApplicationInput,
+  LinkToWorkspaceInput,
+  RecordConsentInput,
+} from '../application/accounts.ts';
 import type { Account, ApplicationTarget, Consent, SignUpInput, WorkspaceLink } from '../domain/account.ts';
 import { CANDIDATE_STAGES } from '../domain/stage.ts';
 
@@ -22,7 +27,12 @@ export type {
   SignUpInput,
   WorkspaceLink,
 } from '../domain/account.ts';
-export type { CandidateAccountContext, LinkToWorkspaceInput, RecordConsentInput } from '../application/accounts.ts';
+export type {
+  CandidateAccountContext,
+  GuestApplicationInput,
+  LinkToWorkspaceInput,
+  RecordConsentInput,
+} from '../application/accounts.ts';
 export { inProgress } from '../domain/stage.ts';
 export type { CandidateStage } from '../domain/stage.ts';
 
@@ -89,6 +99,17 @@ export interface CandidateAccountsContract {
    * share in that workspace's transaction (AGENTS.md 3.6; AIV-P3-008, AIV-P3-013).
    */
   linkToWorkspace(ctx: CandidateAccountContext, input: LinkToWorkspaceInput): Promise<WorkspaceLink>;
+  /**
+   * Keeps a guest's application for an account with the same email (AIV-P3-009), with the consent they gave on the form.
+   * It links nothing and reveals nothing: the typed email proves nothing until someone signs in with it verified.
+   */
+  keepGuestApplication(input: GuestApplicationInput): Promise<void>;
+  /**
+   * Turns every application a guest sent with `verifiedEmail` into this account's consent (as given then) and workspace
+   * link; a second call finds none. `verifiedEmail` is the identity user's own, which identity stores only once
+   * verified (ADR-009 point 4), never a typed one. The workspace learns nothing.
+   */
+  linkGuestApplications(ctx: CandidateAccountContext, verifiedEmail: string): Promise<void>;
   /**
    * The jobs this account shared an application with: each open consent's job with the candidate record that consent's
    * own link names (My applications, AIV-P3-012). Opaque ids, for the server only.

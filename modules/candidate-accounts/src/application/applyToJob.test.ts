@@ -34,11 +34,14 @@ function setup(ownCv = true) {
     return { id: 'consent-1' };
   });
   const linkToWorkspace = vi.fn(async () => void calls.push('link'));
+  const keepGuestApplication = vi.fn(async () => void calls.push('guest'));
+  const confirm = vi.fn(async () => void calls.push('email'));
   const withAccount = vi.fn(async (_id: string, work: (c: unknown) => Promise<unknown>) =>
     work({ accountId: ACCOUNT }),
   );
   const accountsIn = vi.fn(
-    () => ({ withAccount, recordConsent, linkToWorkspace }) as unknown as CandidateAccountsContract,
+    () =>
+      ({ withAccount, recordConsent, linkToWorkspace, keepGuestApplication }) as unknown as CandidateAccountsContract,
   );
   const record = vi.fn(async () => void calls.push('audit'));
   const ports: ApplyPorts<typeof ctx> = {
@@ -46,16 +49,17 @@ function setup(ownCv = true) {
     intake: { receiveCareersApplication: receive },
     accountsIn,
     isOwnCleanCv: async () => ownCv,
+    confirm,
     audit: { record },
   };
-  return { ports, calls, receive, recordConsent, linkToWorkspace, accountsIn, record };
+  return { ports, calls, receive, recordConsent, linkToWorkspace, keepGuestApplication, confirm, accountsIn, record };
 }
 
 describe('submitApplication', () => {
   it('Scenario: A signed-in application: the application, the consent, the link, then the audit entry last, in one transaction', async () => {
     const { ports, calls, receive, recordConsent, linkToWorkspace, accountsIn, record } = setup();
     await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, signedIn);
-    expect(calls).toEqual(['application', 'consent', 'link', 'audit']);
+    expect(calls).toEqual(['application', 'consent', 'link', 'email', 'audit']);
     // The candidate-accounts module runs on the workspace transaction itself, not a second one.
     expect(accountsIn).toHaveBeenCalledWith(ctx.tx);
     expect(receive).toHaveBeenCalledWith(ctx, {
@@ -98,11 +102,9 @@ describe('submitApplication', () => {
   });
 
   // SAFETY: mutation check: made the guest's applicant `emailVerified: true` -> this test failed (a typed email was offered for matching)
-  it('Scenario: A guest applies: the typed email is unverified, so intake is told to match no one; no account, consent or link is touched', async () => {
-    const { ports, calls, accountsIn, receive } = setup();
+  it('Scenario: A guest applies: the typed email is unverified, so intake is told to match no one', async () => {
+    const { ports, receive } = setup();
     await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, null);
-    expect(calls).toEqual(['application', 'audit']);
-    expect(accountsIn).not.toHaveBeenCalled();
     expect(receive).toHaveBeenCalledWith(
       ctx,
       expect.objectContaining({
@@ -112,10 +114,32 @@ describe('submitApplication', () => {
   });
 
   // SAFETY: mutation check: removed the `if (signedIn)` guard so a guest also recorded consent -> this test failed
-  it('a guest never records a consent or a link', async () => {
-    const { ports, recordConsent, linkToWorkspace } = setup();
+  it('a guest never records a consent or a link: the application is kept for an account with their email', async () => {
+    const { ports, calls, recordConsent, linkToWorkspace, keepGuestApplication } = setup();
     await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, null);
     expect([recordConsent.mock.calls, linkToWorkspace.mock.calls]).toEqual([[], []]);
+    expect(calls).toEqual(['application', 'guest', 'email', 'audit']);
+    expect(keepGuestApplication).toHaveBeenCalledWith({
+      email: 'typed.by.anyone@example.com',
+      workspaceId: WS,
+      jobId: JOB,
+      workspaceCandidateId: PERSON,
+      textVersion: 'apply-to-job-v1',
+    });
+  });
+
+  it('confirms to the verified email when signed in, and sends nothing where sending is off', async () => {
+    const { ports, confirm } = setup();
+    await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, signedIn);
+    expect(confirm).toHaveBeenCalledWith(ctx, {
+      applicationId: APPLICATION,
+      personId: PERSON,
+      to: 'sara.alqahtani@example.com',
+    });
+    await expect(
+      submitApplication({ ...ports, confirm: null }, { workspaceId: WS, jobId: JOB }, form, null),
+    ).resolves.toEqual({ applicationId: APPLICATION, personId: PERSON });
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 
   // SAFETY: mutation check: removed the `throw new CvNotAccepted()` -> this test failed (the application was written)
