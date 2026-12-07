@@ -59,7 +59,7 @@ const FOCUS_RING = 4;
  */
 function clearPinnedRows({ currentTarget: panel, target }: FocusEvent<HTMLElement>) {
   const footer = panel.querySelector('[data-dialog-footer]');
-  // Not on a mouse press: moving a checkbox between press and release would lose the click.
+  // Not a checkbox or button pressed by mouse (below): moving it between press and release would lose the click.
   if (!panel.querySelector('[data-dialog-body]')?.contains(target) || footer?.contains(target)) return;
   if (!target.matches(':focus-visible')) return;
   const under = footer ? target.getBoundingClientRect().bottom + FOCUS_RING - footer.getBoundingClientRect().top : 0;
