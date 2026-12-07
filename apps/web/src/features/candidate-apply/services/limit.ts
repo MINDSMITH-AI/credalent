@@ -14,3 +14,10 @@ export async function applyAllowed(kind: 'write' | 'step' = 'step'): Promise<boo
   const forwarded = (await headers()).get('x-forwarded-for');
   return (kind === 'write' ? allowWrites : allowSteps)(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now());
 }
+
+// A guest can type anyone's address, so one address gets at most 3 confirmations an hour, whoever sends them (AIV-P3-009).
+const allowConfirmations = windowLimiter(3, 3_600_000);
+
+/** False once this address had its confirmations for the hour; the application itself is never refused for it. */
+export const confirmationAllowed = (email: string): boolean =>
+  allowConfirmations(email.trim().toLowerCase(), Date.now());

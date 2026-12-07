@@ -1,7 +1,7 @@
 import { accountOutboxTable } from '@credalent/db/outbox';
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgSchema, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { CONSENT_PURPOSES, LINK_REASONS } from '../domain/account.ts';
 
 export const candidateAccounts = pgSchema('candidate_accounts');
@@ -104,6 +104,34 @@ export const workspaceLink = candidateAccounts
       // Must list exactly LINK_REASONS (domain/account.ts); changing it needs a new migration.
       check('workspace_link_reason_check', sql`${t.reason} in ('applied', 'answered_evidence_request')`),
       candidateAccountPolicy('workspace_link_owner_isolation', t.accountId),
+    ],
+  )
+  .enableRLS();
+
+// A guest's application, kept until a person signs in with the email they typed (AIV-P3-009): then it becomes that account's
+// consent and link, and the row goes. `guest_key` is derived from the email (guestKey.ts) and stands where an account id
+// does, so the same policy isolates it, and it has no foreign key to `account`. It is an unsalted hash, so whoever reads it
+// can test a known address: pseudonymous personal data, never logged.
+// shortcut: a guest who never signs up leaves their row. Erasure (AIV-P3-014) must derive the key from the record's email
+// before it erases that email, and delete in that key's scope: by workspace candidate alone the policy shows no row.
+export const guestApplication = candidateAccounts
+  .table(
+    'guest_application',
+    {
+      guestKey: uuid('guest_key').notNull(),
+      workspaceId: uuid('workspace_id').notNull(),
+      workspaceCandidateId: uuid('workspace_candidate_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      // What the guest agreed to on the form, and when: the consent row's own values once linked.
+      grantedAt: timestamp('granted_at', { withTimezone: true }).notNull(),
+      textVersion: text('text_version').notNull(),
+    },
+    (t) => [
+      primaryKey({
+        name: 'guest_application_pkey',
+        columns: [t.guestKey, t.workspaceId, t.workspaceCandidateId, t.jobId],
+      }),
+      candidateAccountPolicy('guest_application_owner_isolation', t.guestKey),
     ],
   )
   .enableRLS();

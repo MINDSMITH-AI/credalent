@@ -28,15 +28,42 @@ export type EvidenceRequestData = z.infer<typeof evidenceRequestData>;
 export const evidenceRequestReminderData = evidenceRequestData.extend({ sentAt: z.date(), last: z.boolean() });
 export type EvidenceRequestReminderData = z.infer<typeof evidenceRequestReminderData>;
 
-/** The recruiter an email is sent for: named in it, and its replies go to their work email. */
+/**
+ * The recruiter an email is sent for: named in it, and its replies go to their work email. An email no person sends has
+ * a null `email` (`credalentSender`): it has no reply-to and says replies are not read.
+ */
 export const senderSchema = z.strictObject({
   name: z.string().min(1),
   /** "Questions? Reply to this email and it goes to {shortName}." */
   shortName: z.string().min(1),
-  email: z.email(),
+  email: z.email().nullable(),
   workspace: z.string().min(1),
 });
 export type Sender = z.infer<typeof senderSchema>;
+
+/**
+ * The candidate's own "Send application", confirmed (EApplied artboard, AIV-P3-009). The job and its public descriptor
+ * only: no score, and no workspace, client or recruiter, whom the listing may not name.
+ */
+export const applicationReceivedData = z.strictObject({
+  jobTitle: z.string().min(1),
+  descriptor: z.string().min(1),
+  /** The rubric's competency count in words ("six"). */
+  competencies: z.string().min(1),
+  receivedAt: z.date(),
+  /** My applications. http only for a local or end-to-end origin. */
+  link: z.url({ protocol: /^https?$/ }),
+  deleteUrl,
+});
+export type ApplicationReceivedData = z.infer<typeof applicationReceivedData>;
+
+/** Credalent itself, for an email no recruiter sends; the footer names `descriptor` where a workspace's name would be. */
+export const credalentSender = (descriptor: string): Sender => ({
+  name: 'Credalent',
+  shortName: 'Credalent',
+  email: null,
+  workspace: descriptor,
+});
 
 /** An invitation to join a workspace (EInvite and ERoles artboards, AIV-P1-003). Sent to a member, never a candidate. */
 export const memberInvitationData = z.strictObject({
@@ -193,6 +220,7 @@ export type WorkspaceRejectedData = z.infer<typeof workspaceRejectedData>;
 
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
+  'application-received': applicationReceivedData,
   'evidence-request': evidenceRequestData,
   'evidence-request-reminder': evidenceRequestReminderData,
   'interview-invitation': interviewInvitationData,

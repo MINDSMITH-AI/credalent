@@ -65,9 +65,9 @@ export async function findApplyJob(
   tx: Tx,
   workspaceId: string,
   slug: string,
-): Promise<{ jobId: string; title: string } | null> {
+): Promise<{ jobId: string; title: string; descriptor: string } | null> {
   const [row] = await tx
-    .select({ jobId: publicJob.jobId, title: publicJob.title })
+    .select({ jobId: publicJob.jobId, title: publicJob.title, descriptor: publicJob.descriptor })
     .from(publicJob)
     .where(
       and(

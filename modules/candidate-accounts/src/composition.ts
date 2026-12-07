@@ -11,6 +11,7 @@ export { CONSENT_TEXT_VERSION, CvNotAccepted, submitApplication } from './applic
 export type { ApplyForm, ApplyPorts, SignedIn } from './application/applyToJob.ts';
 export { listMyApplications, type MyApplicationsPorts } from './application/myApplications.ts';
 import { ConsentWithdrawnV1, type CandidateAccountsContract } from './contracts/index.ts';
+import { guestKey } from './infrastructure/guestKey.ts';
 import { accountStore } from './infrastructure/repository.ts';
 import { outbox } from './infrastructure/schema.ts';
 
@@ -22,18 +23,34 @@ const publishConsentWithdrawn: Ports['publishConsentWithdrawn'] = (tx, consent, 
     occurredAt: withdrawnAt,
   });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const scopedIn: Ports['scopedIn'] = async (tx, accountId, work) => {
+  if (!UUID.test(accountId)) throw new Error('candidateAccountsIn needs a candidate account id (uuid)');
+  // Put back what the transaction had after the work, so a workspace transaction never keeps the account's scope
+  // (the files policies show an account's files to whoever holds its setting).
+  const [before] = await tx.execute<{ account: string | null }>(
+    sql`select current_setting('app.candidate_account_id', true) as account`,
+  );
+  await tx.execute(sql`select set_config('app.candidate_account_id', ${accountId}, true)`);
+  // Not in a `finally`: after a failed statement the transaction is aborted and rolls back anyway.
+  const result = await work(tx);
+  await tx.execute(sql`select set_config('app.candidate_account_id', ${before?.account ?? ''}, true)`);
+  return result;
+};
+
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createCandidateAccounts(db: Db, now: () => Date = () => new Date()): CandidateAccountsContract {
   return accountsUseCases({
     storeFor: accountStore,
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, work),
+    scopedIn,
+    guestKey,
     publishConsentWithdrawn,
     newId: () => uuidv7(),
     now,
   });
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The same module over a transaction the caller already holds (AIV-P3-008): an application from a signed-in candidate
@@ -44,19 +61,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function candidateAccountsIn(tx: Tx, now: () => Date = () => new Date()): CandidateAccountsContract {
   return accountsUseCases({
     storeFor: accountStore,
-    inAccount: async (accountId, work) => {
-      if (!UUID.test(accountId)) throw new Error('candidateAccountsIn needs a candidate account id (uuid)');
-      // Put back what the transaction had after the work, so a workspace transaction never keeps the account's scope
-      // (the files policies show an account's files to whoever holds its setting).
-      const [before] = await tx.execute<{ account: string | null }>(
-        sql`select current_setting('app.candidate_account_id', true) as account`,
-      );
-      await tx.execute(sql`select set_config('app.candidate_account_id', ${accountId}, true)`);
-      // Not in a `finally`: after a failed statement the transaction is aborted and rolls back anyway.
-      const result = await work(tx);
-      await tx.execute(sql`select set_config('app.candidate_account_id', ${before?.account ?? ''}, true)`);
-      return result;
-    },
+    inAccount: (accountId, work) => scopedIn(tx, accountId, work),
+    scopedIn,
+    guestKey,
     publishConsentWithdrawn,
     newId: () => uuidv7(),
     now,

@@ -49,6 +49,16 @@ export type WorkspaceLink = {
   createdAt: Date;
 };
 
+/** A guest's application waiting for an account with the email they typed (AIV-P3-009). */
+export type GuestApplication = {
+  guestKey: string;
+  workspaceId: string;
+  workspaceCandidateId: string;
+  jobId: string;
+  grantedAt: Date;
+  textVersion: string;
+};
+
 /** A job the account shared an application with, and its candidate record in that workspace (AIV-P3-012). */
 export type ApplicationTarget = { workspaceId: string; jobId: string; workspaceCandidateId: string };
 

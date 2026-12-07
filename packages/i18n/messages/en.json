@@ -2268,7 +2268,9 @@
       "reasonMember": "You are receiving this because you are a member of this workspace.",
       "reasonClient": "You are receiving this because a recruiter shared a shortlist with you.",
       "reasonCreator": "You are receiving this because you created this workspace on Credalent.",
-      "sentByOperator": "Sent by {sender}, Credalent"
+      "sentByOperator": "Sent by {sender}, Credalent",
+      "repliesNotRead": "Replies to this email are not read.",
+      "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -2420,6 +2422,20 @@
       "reasonLabel": "Reason",
       "quoted": "“{reason}”",
       "next": "Questions? Reply to this email and it goes to {name}."
+    },
+    "applicationReceived": {
+      "subject": "Application sent for {jobTitle}",
+      "preheader": "What happens next, and how your application will be judged.",
+      "sentBy": "Sent by Credalent for the hiring team",
+      "status": "Received",
+      "receivedAt": "{at, date, ::dMMMyyyy}",
+      "heading": "Your application for {jobTitle} is in",
+      "intro": "Employer: {descriptor}. A recruiter will review your work against the {competencies} competencies. You do not need to do anything now.",
+      "judged": "You are judged on work you can show. There is no test.",
+      "evidence": "If something needs more evidence, you will be asked for it.",
+      "person": "A person makes every decision. Nobody is rejected automatically.",
+      "account": "To follow each stage, sign in or create a free account with this email address.",
+      "button": "Follow my application"
     }
   },
   "members": {
@@ -4550,9 +4566,9 @@
     "body": "The hiring team that emailed you holds your application, your CV and anything you sent them. Ask, and they delete it. Nothing changes until you choose the button below.",
     "ask": "Ask us to delete my data",
     "asking": "Sending your request…",
-    "recorded": "We have your request. The hiring team acts on it and may reply to the email to confirm.",
+    "recorded": "We have your request. The hiring team acts on it and may email you to confirm.",
     "already": "We already have your request. You do not need to ask again.",
-    "invalid": "This link is not valid. Use the link in the email exactly as it came, or reply to the email to ask.",
+    "invalid": "This link is not valid. Use the link in the email exactly as it came.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "Your request did not go through. Try again in a moment."
   },

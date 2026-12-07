@@ -22,6 +22,7 @@ import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, displayNamesInWorkspace, survivingPersonAsSystem } from '@credalent/candidates/composition';
 import { createEvidenceRecords, requestWaitingAsSystem } from '@credalent/evidence/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createConsumer, type Handler } from '@credalent/db/consumer';
 import { createApplyUploads, createBlobStore } from '@credalent/files/composition';
 import { IntakeError, STAGES, type IntakeContract } from '@credalent/intake';
 import {
@@ -32,6 +33,9 @@ import {
 } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import type { ApplyReads, Competency, JobsContract } from '@credalent/jobs';
+import { createIdentity } from '@credalent/identity/composition';
+import { credalentSender } from '@credalent/notifications';
+import { createEmailHandler, createNotifications, NOTIFICATIONS_QUEUE } from '@credalent/notifications/composition';
 import { createApplyReads, createJobs, createPublicJobs, readListingAsSystem } from '@credalent/jobs/composition';
 import {
   WorkspacePausedError,
@@ -41,7 +45,7 @@ import {
 } from '@credalent/workspaces';
 import { createCandidateSite, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P3-008 "Apply for a job" against real PostgreSQL (as the non-owner aivera_app role) and Azurite: the apply form's
 // read of a published job, its CV upload, and the one workspace transaction that writes the application, its outbox
@@ -140,6 +144,10 @@ const ports = (): ApplyPorts<WorkspaceContext> => ({
   accountsIn: (tx) => candidateAccountsIn(tx, () => NOW),
   isOwnCleanCv: async (ctx, applyKey, fileId) =>
     (await uploads.cleanCvHash({ tx: ctx.tx, workspaceId: w1, userId: applyKey }, fileId)) !== null,
+  confirm: async () => undefined,
+  notConfirmed: (error) => {
+    throw error;
+  },
   audit: createAudit(app, () => NOW),
 });
 const apply = (jobId: string, form: Form, signedIn: SignedIn, wired = ports()) =>
@@ -699,5 +707,188 @@ describe('Feature: My applications', () => {
     );
     await accounts.withAccount(ARJUN, (ctx) => accounts.withdrawConsent(ctx, id));
     expect(await mine(ARJUN)).toEqual([]);
+  });
+});
+
+const EMAIL_KEY = Buffer.alloc(32, 7).toString('base64');
+const ISSUER = 'https://tenant.example/v2.0';
+
+const PRIYA = 'priya.nair@example.com';
+/** The confirmation queued as apps/web's `sendApplication` queues it. */
+const confirming = (): ApplyPorts<WorkspaceContext> => {
+  const notifications = createNotifications({
+    encryptionKey: EMAIL_KEY,
+    origin: 'https://credalent.example',
+    synthetic: true,
+    now: () => NOW,
+  });
+  return {
+    ...ports(),
+    confirm: (ctx, { applicationId, personId, to }) =>
+      notifications.queueEmail(ctx, {
+        template: 'application-received',
+        to,
+        causedBy: applicationId,
+        sender: credalentSender('A BNPL fintech'),
+        data: {
+          jobTitle: 'Senior AI Engineer',
+          descriptor: 'A BNPL fintech',
+          competencies: 'six',
+          receivedAt: NOW,
+          link: 'https://credalent.example/candidates/me',
+          deleteUrl: notifications.deleteUrl(w1, personId),
+        },
+      }),
+  };
+};
+/** Delivers the application's EmailQueued.v1 to the worker's consumer, with ACS answering `status`. */
+async function deliver(applicationId: string, status: number) {
+  const [event] = await admin.execute<{ id: string; type: string; payload: unknown }>(sql`
+    select o.id, o.type, o.payload from notifications.outbox o
+    join notifications.message m on m.id = (o.payload->>'messageId')::uuid where m.caused_by = ${applicationId}`);
+  const bodies: Record<string, unknown>[] = [];
+  const settled: string[] = [];
+  const consumer = createConsumer({
+    db: app,
+    queue: NOTIFICATIONS_QUEUE,
+    now: () => NOW,
+    handlers: [
+      createEmailHandler({
+        encryptionKey: EMAIL_KEY,
+        now: () => NOW,
+        acs: {
+          endpoint: 'https://acs.credalent.example',
+          senderAddress: 'DoNotReply@credalent.example',
+          token: async () => 'test-token',
+          fetch: async (_url, init) => {
+            bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+            return Response.json({ id: `acs-${applicationId}` }, { status });
+          },
+        },
+      }) as Handler<unknown>,
+    ],
+  });
+  await consumer.handle({
+    body: { ...event, workspaceId: w1, occurredAt: NOW.toISOString(), correlationId: null },
+    deliveryCount: 1,
+    complete: async () => void settled.push('complete'),
+    abandon: async () => void settled.push('abandon'),
+    deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+  });
+  return { bodies, settled };
+}
+const statusOf = async (applicationId: string) =>
+  (
+    await admin.execute<{ status: string }>(
+      sql`select status from notifications.message where caused_by = ${applicationId}`,
+    )
+  ).map((r) => r.status);
+const signInToken = (subject: string, email: string, emailVerified: boolean | undefined) => ({
+  issuer: ISSUER,
+  subject,
+  email,
+  emailVerified,
+  displayName: null,
+});
+/** My applications as its page loads it: the account's verified email claims first, then the list. */
+const openPage = async (accountId: string, verifiedEmail: string) => {
+  await accounts.withAccount(accountId, (ctx) => accounts.linkGuestApplications(ctx, verifiedEmail));
+  return listMyApplications(listPorts(), accountId);
+};
+
+describe('Feature: Application confirmation and guest linking', () => {
+  it('Scenario: Confirmation email, and the message is delivered once', async () => {
+    const { applicationId } = await apply(sae, { email: PRIYA, name: 'Priya Nair' }, null, confirming());
+    const first = await deliver(applicationId, 202);
+    expect(first.settled).toEqual(['complete']);
+    expect(first.bodies).toHaveLength(1);
+    expect(first.bodies[0]).toMatchObject({
+      recipients: { to: [{ address: PRIYA }] },
+      content: { subject: 'Application sent for Senior AI Engineer' },
+    });
+    // No recruiter sends it, so there is nobody to reply to; and no score, workspace or client is named.
+    expect(first.bodies[0]).not.toHaveProperty('replyTo');
+    expect(JSON.stringify(first.bodies[0])).toContain(
+      'A recruiter will review your work against the six competencies.',
+    );
+    expect(JSON.stringify(first.bodies[0])).not.toMatch(/score|Demo Hiring Co|Priya Nair/i);
+    const again = await deliver(applicationId, 202);
+    expect(again).toEqual({ bodies: [], settled: ['complete'] });
+    expect(await statusOf(applicationId)).toEqual(['sent']);
+  });
+
+  it('Scenario: Email failure does not lose the application: it stays recorded and the worker retries', async () => {
+    const { applicationId } = await apply(sae, { email: 'b.retry@example.com' }, null, confirming());
+    expect((await deliver(applicationId, 503)).settled).toEqual(['abandon']);
+    expect(await count(`intake.application where id = '${applicationId}'`)).toBe(1);
+    expect(await statusOf(applicationId)).toEqual(['queued']);
+    expect((await deliver(applicationId, 202)).settled).toEqual(['complete']);
+    expect(await statusOf(applicationId)).toEqual(['sent']);
+  });
+
+  // SAFETY: mutation check: called ports.confirm in the application's own transaction, with no savepoint -> this test failed
+  it('a confirmation that cannot be queued is dropped, and the application and its claim stand', async () => {
+    const notConfirmed = vi.fn();
+    const { applicationId } = await apply(sae, { email: 'c.nomail@example.com' }, null, {
+      ...ports(),
+      // A failed statement: without a savepoint it would abort the whole transaction.
+      confirm: (ctx) => ctx.tx.execute(sql`select 1 / 0`),
+      notConfirmed,
+    });
+    expect(notConfirmed).toHaveBeenCalledOnce();
+    expect(await count(`intake.application where id = '${applicationId}'`)).toBe(1);
+    expect(await statusOf(applicationId)).toEqual([]);
+  });
+
+  it('a guest application that fails to commit keeps no claim and queues no email', async () => {
+    const tables = ['candidate_accounts.guest_application', 'notifications.message', 'intake.application'];
+    const before = await Promise.all(tables.map(count));
+    const failing = { ...confirming(), audit: { record: () => Promise.reject(new Error('boom')) } };
+    await expect(apply(sae, { email: PRIYA }, null, failing)).rejects.toThrow('boom');
+    expect(await Promise.all(tables.map(count))).toEqual(before);
+  });
+
+  // SAFETY: mutation check: removed the isEmailVerified check from upsertUserFromIdToken (identity) -> this test failed
+  it('Scenario: An unverified email links nothing; once verified, the guest applications are linked after sign-up', async () => {
+    const identity = createIdentity(app, { trustedIssuer: ISSUER });
+    await expect(identity.upsertUserFromIdToken(signInToken('priya', PRIYA, false))).rejects.toMatchObject({
+      code: 'unverified_email',
+    });
+    expect(await count('candidate_accounts.guest_application')).toBeGreaterThan(0);
+
+    const user = await identity.upsertUserFromIdToken(signInToken('priya', 'Priya.Nair@example.com', true));
+    const [{ id, title } = { id: '', title: '' }, ...more] = await openPage(user.id, user.email);
+    expect([title, more]).toEqual(['Senior AI Engineer', []]);
+    // The consent is the one given on the form; the claim is gone, so opening the page again adds nothing.
+    const consents = () =>
+      admin.execute(
+        sql`select purpose, job_id, text_version from candidate_accounts.consent where account_id = ${user.id}`,
+      );
+    expect([...(await consents())]).toEqual([
+      { purpose: 'apply_to_job', job_id: sae, text_version: 'apply-to-job-v1' },
+    ]);
+    expect((await openPage(user.id, user.email)).map((a) => a.id)).toEqual([id]);
+    expect(await consents()).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: takeGuestApplications without its key filter, policy USING (true) -> this test failed
+  it("another account's verified email claims nobody else's guest application", async () => {
+    await apply(qa, { email: 'lina.haddad@example.com', name: 'Lina Haddad' }, null);
+    const before = await count('candidate_accounts.guest_application');
+    expect(await openPage('0190d4a2-0000-7000-8000-00000000c701', 'someone.else@example.com')).toEqual([]);
+    expect(await count('candidate_accounts.guest_application')).toBe(before);
+    // Row-level security alone: with no filter, a transaction sees no claim but its own scope's.
+    const seen = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`select 1 from candidate_accounts.guest_application`),
+    );
+    expect(seen).toHaveLength(0);
+  });
+
+  it('two sign-ins at once link a guest application once', async () => {
+    const email = 'nour.twice@example.com';
+    const account = '0190d4a2-0000-7000-8000-00000000c702';
+    await apply(sae, { email, name: 'Nour Saleh' }, null);
+    await Promise.all([openPage(account, email), openPage(account, email)]);
+    expect(await count(`candidate_accounts.consent where account_id = '${account}'`)).toBe(1);
   });
 });

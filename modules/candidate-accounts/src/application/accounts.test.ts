@@ -29,6 +29,8 @@ function build(consent: Consent) {
   const ports: Ports = {
     storeFor: () => store,
     inAccount: (_id, work) => work(tx),
+    scopedIn: (inner, _id, work) => work(inner),
+    guestKey: () => 'guest',
     publishConsentWithdrawn: async (...args) => void published.push(args),
     newId: () => 'id',
     now: () => NOW,

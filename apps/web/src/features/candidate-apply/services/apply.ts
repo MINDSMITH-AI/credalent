@@ -16,6 +16,7 @@ import { candidateSite } from '@/server/flags';
 import { getIntake } from '@/server/intake';
 import { publicEntry } from '@/server/publicEntry';
 import { applyInput, filledLinks, type SendResult } from '../domain/apply.ts';
+import { confirmApplication } from './confirmation.ts';
 import { applyAllowed } from './limit.ts';
 
 // The apply form's actions (AIV-P3-008). Guests may apply: no session is required, and the job is named by its public
@@ -51,6 +52,8 @@ export const sendApplication = publicEntry(
           isOwnCleanCv: async (ctx, applyKey, fileId) =>
             ((await uploads?.cleanCvHash({ tx: ctx.tx, workspaceId: ctx.workspaceId, userId: applyKey }, fileId)) ??
               null) !== null,
+          confirm: (ctx, sent) => confirmApplication(ctx, target, sent),
+          notConfirmed: (error) => failed('application confirmation not queued', error),
           audit: createAudit(getDb()),
         },
         target,

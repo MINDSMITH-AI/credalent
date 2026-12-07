@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type TemplateName } from '../domain/email.ts';
 
-export { EmailError, INTERVIEW_MINUTES } from '../domain/email.ts';
+export { credalentSender, EmailError, INTERVIEW_MINUTES } from '../domain/email.ts';
 export type { EmailErrorCode, MessageStatus, Sender, TemplateData, TemplateName } from '../domain/email.ts';
 export type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 
