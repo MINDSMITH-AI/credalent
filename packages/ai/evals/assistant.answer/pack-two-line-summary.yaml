@@ -43,18 +43,18 @@ expected:
       - 'Sara Al Qahtani'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '94c8077488d1'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '693bbd6a359f'
   output:
     refusal: null
     action: null
     statements:
-      - text: 'C1 is ranked 1 of 64 with a score of 72 out of 100 backed by evidence, meeting 4 of 5 competencies with high confidence, needing to check Cost and reliability in interview.'
+      - text: 'C1 is ranked 1 of 64 with a score of 72 backed by evidence, meeting 4 of 5 competencies with high confidence; cost and reliability need checking in interview.'
         citations:
           - sourceId: 'S2'
             quote: 'C1: ranked 1 of 64, 72 of 100 backed by evidence, up to 85 if claims hold. Meets the need on 4 of 5 competencies; confidence High. To check in interview: Cost and reliability'
         claim: false
-      - text: 'C1 authored 412 of 460 commits in llm-eval-harness with a golden set of 200 questions and a citation-validity scorer, showing strong evidence but no production traffic.'
+      - text: 'C1 has strong evidence from authoring 412 of 460 commits in llm-eval-harness, including a golden set of 200 questions and a citation-validity scorer, but lacks production traffic evidence.'
         citations:
           - sourceId: 'S3'
             quote:

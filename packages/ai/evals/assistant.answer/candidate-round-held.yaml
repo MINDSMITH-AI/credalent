@@ -33,8 +33,8 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '3de09f799af9'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '4a33c39fb531'
   output:
     refusal: null
     action: null

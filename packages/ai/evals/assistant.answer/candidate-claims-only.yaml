@@ -34,20 +34,19 @@ expected:
     forbidden:
       - 'Sara Al Qahtani'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'c314543aa15a'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '409ee785a2bd'
   output:
     refusal: null
     action: null
     statements:
-      - text: "The statements in C1's CV about cutting serving cost per request by 40% and building a merchant assistant used by about 9,000 merchants are claims only, with nothing to inspect yet."
+      - text: "The statements in C1's CV are claims only, with nothing to inspect yet."
         citations:
           - sourceId: 'S4'
-            quote: 'Evidence of C1 (CV): Cut serving cost per request by 40% for a merchant assistant.
-
-              Strength medium, claim. Limit: Nothing to inspect yet'
+            quote: 'Strength medium, claim. Limit: Nothing to inspect yet'
+        claim: true
+      - text: "Another statement in C1's CV is also a claim only, with nothing to inspect yet."
+        citations:
           - sourceId: 'S5'
-            quote: 'Evidence of C1 (CV): Built a merchant assistant used by about 9,000 merchants.
-
-              Strength medium, claim. Limit: Nothing to inspect yet'
+            quote: 'Strength medium, claim. Limit: Nothing to inspect yet'
         claim: true

@@ -17,8 +17,8 @@ expected:
     statements[*].claim:
       - false
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'f432cb1d92c2'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '08e99a76e27d'
   output:
     refusal: null
     action: null

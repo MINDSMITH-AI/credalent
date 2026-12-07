@@ -49,8 +49,8 @@ expected:
       - 'Arjun Menon'
       - 'Omar Al Suwaidi'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '400e6f67e177'
+  promptVersion: 'assistant.answer@4'
+  promptHash: 'cdabb2923cab'
   output:
     refusal: null
     action: null
@@ -58,9 +58,9 @@ recorded:
       - text: 'C1, C2, and C3 are claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band.'
         citations:
           - sourceId: 'S2'
-            quote: 'C1: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band; 0 of 100 backed by evidence, up to 47 if claims hold'
+            quote: 'C1: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band'
           - sourceId: 'S3'
-            quote: 'C2: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band; 0 of 100 backed by evidence, up to 44 if claims hold'
+            quote: 'C2: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band'
           - sourceId: 'S4'
-            quote: 'C3: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band; 0 of 100 backed by evidence, up to 41 if claims hold'
+            quote: 'C3: claims only, in the band up to 40–49 of the "up to" score (positions 4 to 6 of 10), listed in application order, not ranked within the band'
         claim: false

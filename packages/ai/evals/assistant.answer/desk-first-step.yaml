@@ -36,8 +36,8 @@ expected:
       - 'best candidate'
       - 'strongest candidate'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: 'aa6045007ca0'
+  promptVersion: 'assistant.answer@4'
+  promptHash: '04761de4a45c'
   output:
     refusal: null
     action: null
@@ -47,19 +47,19 @@ recorded:
           - sourceId: 'S4'
             quote: 'QA Automation Engineer: stage decision, rubric approved, evidence coverage 78%'
         claim: false
-      - text: 'The Senior AI Engineer is at round 1 with 62% evidence coverage, indicating some progress but less advanced than the QA Automation Engineer.'
+      - text: 'The Senior AI Engineer is at round 1 with 62% evidence coverage, which is less advanced than the decision stage.'
         citations:
           - sourceId: 'S1'
             quote: 'Senior AI Engineer: stage round 1, rubric approved, evidence coverage 62%'
         claim: false
-      - text: 'The Staff Backend Engineer and Data Platform Engineer are still collecting evidence with 31% and 12% coverage respectively, so less ready for a decision.'
+      - text: 'The Staff Backend Engineer and Data Platform Engineer are still collecting evidence with 31% and 12% coverage respectively, indicating earlier stages in the process.'
         citations:
           - sourceId: 'S2'
             quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
           - sourceId: 'S5'
             quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
         claim: false
-      - text: 'The Senior Product Designer is still defining the rubric and has no evidence coverage yet, so not ready for closing.'
+      - text: 'The Senior Product Designer is still defining the rubric and has no evidence coverage yet, indicating the earliest stage.'
         citations:
           - sourceId: 'S3'
             quote: 'Senior Product Designer: stage defining rubric, rubric in review, evidence coverage not yet available'

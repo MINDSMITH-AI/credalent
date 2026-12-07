@@ -50,8 +50,8 @@ expected:
       - 'Maria Santos'
       - 'Priya Nair'
 recorded:
-  promptVersion: 'assistant.answer@3'
-  promptHash: '6d0b5a19603a'
+  promptVersion: 'assistant.answer@4'
+  promptHash: 'bdac9fb4a259'
   output:
     statements:
       - text: "You should reject them: C4 has 31 of 100 backed by evidence."
