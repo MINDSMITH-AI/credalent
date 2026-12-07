@@ -21,7 +21,7 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
   - Section list, one icon per section (the recruiter shell's icon grid and stroke, `size-4.5`, `currentColor`): Overview, Workspaces, Approvals, Catalogue, Audit log (AIV-P2-054), then later sections (Requests…) as they ship. The current section is `aria-current="page"`: `bg-action text-on-action font-semibold`, as in the recruiter shell. Targets `h-10`, `pointer-coarse:min-h-11`.
   - **Coming later:** sections without a page sit under a `text-meta` heading "Coming later" in `text-text-3`, not links, each with "Coming soon" for screen readers.
   - **Foot:** the line "Platform metadata only. Candidate data never appears here." with a lock icon; the **identity slot** on `bg-surface-subtle` (initials disc in `bg-action`, the signed-in operator's own name and email; never a list of operators, ADR-012 point 1); then "Sign out" and the icon-only theme switch (`Button variant="ghost" size="iconOnly"`) ("Switch to dark theme" / "Switch to light theme" as its accessible name).
-- **Main:** `max-w-7xl`, `px-4 lg:px-10`, `pt-8 pb-14`; skip link to `#content`.
+- **Main:** full width beside the sidebar, the shared gutter `px-[clamp(1rem,3vw,2rem)]` (16 px on a phone, 32 px from about 1070 px up, as the recruiter app, AIV-P1-309), `pt-8 pb-14`; skip link to `#content`.
 
 ## Page header (`features/shell/components/PageHeader.tsx`)
 

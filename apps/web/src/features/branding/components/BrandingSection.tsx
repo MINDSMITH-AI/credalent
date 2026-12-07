@@ -56,7 +56,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
           }}
         >
           <p className={`${note} pb-1.5`}>{t('intro')}</p>
-          {!canEdit && <p className="mb-3 rounded-card bg-surface-subtle p-3 text-body">{t('readOnly')}</p>}
+          {!canEdit && <p className="mb-3 max-w-none rounded-card bg-surface-subtle p-3 text-body">{t('readOnly')}</p>}
 
           <div className={row}>
             <div className={titleCol}>

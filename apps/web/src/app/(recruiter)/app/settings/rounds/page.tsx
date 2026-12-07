@@ -20,7 +20,9 @@ export default async function RoundsSettingsPage() {
   return (
     <>
       <PageHeader title={t('roundPlan.pageTitle')} />
-      <RoundPlanClient {...data} />
+      <div className="max-w-3xl">
+        <RoundPlanClient {...data} />
+      </div>
     </>
   );
 }

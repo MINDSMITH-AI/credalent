@@ -358,7 +358,7 @@ function Note({ view }: { view: SendView }) {
       <Textarea
         id={id}
         rows={3}
-        className="resize-y"
+        className="max-w-3xl resize-y"
         aria-describedby={`${id}-hint${view.noteTooLong ? ` ${id}-error` : ''}`}
         aria-invalid={view.noteTooLong || undefined}
         value={view.note}

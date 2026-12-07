@@ -161,7 +161,7 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, canS
           </>
         )}
         {problem && (
-          <p role="alert" className="rounded-control border border-err-border bg-err-bg p-3 text-err-text">
+          <p role="alert" className="max-w-none rounded-control border border-err-border bg-err-bg p-3 text-err-text">
             {problem}
           </p>
         )}
