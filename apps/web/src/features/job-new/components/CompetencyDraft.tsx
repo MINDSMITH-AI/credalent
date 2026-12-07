@@ -59,7 +59,7 @@ type CompetencyDraftProps = RowHandlers & {
   packs: readonly Choice[];
   /** "More from this pack": the pack's other competencies, each with Add. */
   more: readonly DraftCompetency[];
-  /** The regional hint the recruiter last tried to make mandatory. */
+  /** The competency named as a regional hint that the recruiter last tried to make mandatory. */
   refusedId: string | null;
   onIndustry: (key: string | null) => void;
   /** "Add industry skills" or "Not this industry" is open: the industries to choose from show. */

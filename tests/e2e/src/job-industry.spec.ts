@@ -77,6 +77,19 @@ for (const theme of themes) {
     await expect(packTable(page, 'Payments and fintech')).toContainText('3-D Secure and SCA flows');
     await expect(page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' })).toHaveCount(0);
 
+    // Scenario: a competency typed with a regional hint's name still cannot be mandatory (AIV-P2-137).
+    await page.getByRole('button', { name: 'Add competency' }).click();
+    // A new row is Mandatory, which refuses the name outright: Desirable first.
+    await page.getByLabel('Type, New competency').selectOption({ label: 'Desirable' });
+    await page.getByLabel('Competency name, New competency').fill('Aani instant payments');
+    const type = page.getByLabel('Type, Aani instant payments');
+    await type.selectOption({ label: 'Mandatory' });
+    await expect(page.getByRole('alert').filter({ hasText: 'Regional knowledge' })).toHaveText(
+      'Regional knowledge is shown through evidence, so it can only be desirable.',
+    );
+    await expect(type).toHaveValue('desirable');
+    await page.getByRole('button', { name: 'Done' }).click();
+
     await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText(SAVED)).toBeFocused();

@@ -180,6 +180,7 @@ describe('the job type save action', () => {
 
 // AIV-P2-137: regions and regional hints have no screen, so no action changes them.
 describe('regions and regional hints', () => {
+  // SAFETY: mutation check: removed the region and regionalHint refusal from retireDraftEntryAction -> this test failed
   it('a delete for one is refused before the module', async () => {
     for (const entry of [
       { entry: 'region', region: 'uae' },
