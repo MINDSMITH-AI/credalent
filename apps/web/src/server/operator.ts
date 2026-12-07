@@ -7,16 +7,13 @@ import type {
   CatalogueEditor,
   CatalogueEditorView,
   CatalogueVersionDetail,
-  DiscardDraftInput,
   DraftCompetencyInput,
   DraftEval,
-  DraftHintInput,
+  EvalRunRecord,
   DraftJobTypeInput,
   DraftPackInput,
-  DraftRegionInput,
   EvalRequestInput,
   JobCounts,
-  PublishDraftInput,
   RetireEntryInput,
 } from '@credalent/jobs';
 import { SEED_ACTOR } from '@credalent/jobs';
@@ -286,8 +283,7 @@ const failed = (read: string) => (error: unknown) => {
 
 /**
  * The console home's reads (AIV-P2-051): each workspace's status and today's AI tokens, each in its own
- * withWorkspace(<it>) through the named contracts (ADR-012 point 6), and the catalogue version with its open draft's
- * last save and eval state. Only ids, numbers, times and states come back; a failed read is null so only its tile shows the error. Checks the policy itself too.
+ * withWorkspace(<it>) through the named contracts (ADR-012 point 6), and the live master data version. Only ids, numbers, times and states come back; a failed read is null so only its tile shows the error. Checks the policy itself too.
  */
 export async function dashboardReads(): Promise<DashboardReads> {
   await platformOperator();
@@ -296,11 +292,9 @@ export async function dashboardReads(): Promise<DashboardReads> {
   const [workspaces, ai, catalogue] = await Promise.all([
     statuses.catch(failed('workspaces')),
     statuses.then((all) => Promise.all(all.map(({ id }) => opsReads().ai.usage(id, today, 1)))).catch(failed('ai')),
-    Promise.all([catalogueEditor().getEditor(), catalogueEditor().getDraftEval()])
-      .then(([{ published, draft }, state]) => ({
-        version: published.version,
-        draft: draft && { editedAt: draft.revisedAt, eval: state?.status ?? 'not_run' },
-      }))
+    catalogueEditor()
+      .getEditor()
+      .then(({ published }) => ({ version: published.version }))
       .catch(failed('catalogue')),
   ]);
   return { workspaces, ai, catalogue };
@@ -331,77 +325,56 @@ let editor: CatalogueEditor | undefined;
 // The catalogue editor (AIV-P2-045, ADR-013 point 15): only this file calls its writes (operator-only-writes).
 const catalogueEditor = () => (editor ??= createCatalogueEditor(getDb(), getAudit()));
 
-/** The latest published catalogue and the open draft, for /ops/catalogue. Checks the policy itself too. */
+/** The latest published catalogue and the open draft, for /ops/master-data. Checks the policy itself too. */
 export async function catalogueEditorView(): Promise<CatalogueEditorView> {
   await platformOperator();
   return catalogueEditor().getEditor();
 }
 
 /**
- * The catalogue draft's writes as the signed-in operator (AIV-P2-045): the operator id comes from the session, the
- * input is validated again by the jobs module, and each is audited in the platform log. Each checks the policy too.
- * Throws `CatalogueError` from the contract.
+ * The master data saves as the signed-in operator (AIV-P2-045, 136), each live at once: the operator id comes from the
+ * session, the input is validated again by the jobs module, and each is audited in the platform log. Each checks the
+ * policy too. Throws `CatalogueError` from the contract.
  */
-export async function openCatalogueDraft(): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().openDraft(userId);
-}
-
 export async function saveCataloguePack(input: DraftPackInput): Promise<void> {
   const { userId } = await platformOperator();
-  await catalogueEditor().saveDraftPack(userId, input);
+  await catalogueEditor().live.saveDraftPack(userId, input);
 }
 
 export async function saveCatalogueCompetency(input: DraftCompetencyInput): Promise<void> {
   const { userId } = await platformOperator();
-  await catalogueEditor().saveDraftCompetency(userId, input);
-}
-
-export async function saveCatalogueHint(input: DraftHintInput): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().saveDraftHint(userId, input);
-}
-
-export async function saveCatalogueRegion(input: DraftRegionInput): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().saveDraftRegion(userId, input);
+  await catalogueEditor().live.saveDraftCompetency(userId, input);
 }
 
 export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {
   const { userId } = await platformOperator();
-  await catalogueEditor().saveDraftJobType(userId, input);
+  await catalogueEditor().live.saveDraftJobType(userId, input);
 }
 
 export async function retireCatalogueEntry(input: RetireEntryInput): Promise<'retired' | 'removed'> {
   const { userId } = await platformOperator();
-  return catalogueEditor().retireDraftEntry(userId, input);
+  return catalogueEditor().live.retireDraftEntry(userId, input);
 }
 
-/** The open draft's eval state (AIV-P2-048), null with no draft. Checks the policy itself too. */
-export async function catalogueDraftEval(): Promise<DraftEval | null> {
+/** The live version's eval state (AIV-P2-048, 136). Checks the policy itself too. */
+export async function catalogueDraftEval(): Promise<DraftEval> {
   await platformOperator();
-  return catalogueEditor().getDraftEval();
+  return catalogueEditor().getLiveEval();
+}
+
+/** Past eval runs with who asked for each. Checks the policy itself too. */
+export async function catalogueEvalRuns(): Promise<(EvalRunRecord & { requesterName: string | null })[]> {
+  await platformOperator();
+  const runs = await catalogueEditor().listEvalRuns();
+  const ids = [...new Set(runs.map((r) => r.requestedBy))].filter((id) => id !== SEED_ACTOR);
+  const names = new Map(await Promise.all(ids.map(async (id) => [id, await nameOf(id)] as const)));
+  return runs.map((r) => ({ ...r, requesterName: names.get(r.requestedBy) ?? null }));
 }
 
 /** "Run the eval" on the draft as the signed-in operator (AIV-P2-048), audited. Throws `CatalogueError`. */
 export async function requestCatalogueEval(input: EvalRequestInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().requestEval(userId, input);
-}
-
-/**
- * "Publish version N" as the signed-in operator (AIV-P2-049): the module re-checks the eval on the locked draft. Throws
- * `CatalogueError`.
- */
-export async function publishCatalogueDraft(input: PublishDraftInput): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().publishDraft(userId, input);
-}
-
-/** "Discard draft" as the signed-in operator (AIV-P2-049), audited. Throws `CatalogueError`. */
-export async function discardCatalogueDraft(input: DiscardDraftInput): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().discardDraft(userId, input);
 }
 
 /** A version's publisher by display name, or email when they have none; null for the seed or an unknown id. */

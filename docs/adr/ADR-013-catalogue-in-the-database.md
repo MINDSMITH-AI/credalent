@@ -2,6 +2,7 @@
 
 - **Status:** Accepted, 20 Nov 2026. The owner confirmed the eval gate, labels per locale, the fairness list, no rollback and no stages, and decided that regions are open worldwide (point 16).
 - **Ticket:** AIV-P2-042, for epic AIV-P2-E08 (build: AIV-P2-043 to 050)
+- **Amended:** 7 Dec 2026 (AIV-P2-136, owner decision): a save is live at once; see the amendment at the end. It replaces the draft and publish workflow of points 3, 6 (removal), 12 (the gate) and 13.
 - **Amends:** [ADR-012](ADR-012-operator-console.md): operators may now change the catalogue, only as described here. Who is an operator is unchanged. [ADR-006](ADR-006-ai-on-azure-foundry.md) point 8: a worker job may run the live eval for a catalogue draft (point 12), besides the `ai-eval-live` CI job.
 
 ## Context
@@ -56,3 +57,20 @@ Owner decision of 20 Nov 2026: the catalogue (job types, domain packs and their 
 ## Owner decisions (20 Nov 2026)
 
 Confirmed as proposed: the eval gate on every draft, including label-only and retire-only drafts (point 12); golden cases in a code PR for a new pack or region key (points 12, 16); labels per locale with English required (point 10); the fairness rule list (point 11); no rollback (point 13); job types carry no stages (point 17). Changed: regions are not fixed; operators may add any region worldwide (point 16). One version number for the whole catalogue (point 3) is the design default; the owner did not object.
+
+## Amendment (7 Dec 2026, AIV-P2-136): a save is live
+
+The owner's words: "remove the publish. As soon as we save, it's publish" and "it will be a soft delete because it might be linked to a lot of jobs".
+
+- Each save copies the published version, applies the one change and publishes it as the next version, in one transaction, one save at a time (an advisory lock); a save from an older page is refused. Reason recorded: "Saved in master data". A draft left from before is discarded by the first save. No schema change; published versions stay immutable (point 4) and rubrics keep the version that seeded them (point 8).
+- **Delete is a retire** (point 6): every saved entry is published, so nothing is ever removed. The console shows it as "Deleted". There is no restore.
+- **The eval gates nothing** (point 12). "Run the eval" stays as an optional check of the live version. Accepted consequence: a new pack or region key reaches `jobs.detectDomain` before golden cases cover it, and a change can lower domain accuracy before anyone runs the eval. The fairness rules on save (point 11) are unchanged and are now the only check before recruiters see an entry. Upgrade path if the pilot shows a bad suggestion: run the eval automatically after each save and show the result.
+- Publish and discard stay in the `jobs` module for now with their tests, called by no screen.
+
+## Amendment (7 Dec 2026, AIV-P2-137): no regional hints
+
+The owner's words: "Remove Regional Hints ... only competency is enough", and the Regions list with them.
+
+- Master data has no Regions list and no regional hints, and no server action changes either (points 11 and 16). Add a job suggests a pack's competencies only.
+- No schema change: stored regions and hints stay in every version, so history reads unchanged. A competency a job already holds from a hint keeps it and still cannot be made mandatory.
+- `jobs.detectDomain` still answers regions, which nothing reads: dropping them is a prompt change that needs its own eval run.

@@ -84,8 +84,6 @@ export type CastIndustryJob = {
   jobType: string;
   /** A pack key of the published catalogue. */
   pack: string;
-  /** Whose regional hints the rubric holds: a region key of the published catalogue. */
-  region: string;
   team: string;
   location: string;
   /** `key` of the hiring owner in `HIRING_OWNERS`. */
@@ -330,7 +328,6 @@ export const INDUSTRY_JOBS: CastIndustryJob[] = [
     title: 'Senior Backend Engineer, Payments',
     jobType: 'software_engineering',
     pack: 'payments_fintech',
-    region: 'uae',
     team: 'Engineering',
     location: 'DIFC, Dubai',
     hiringOwner: 'vp.engineering',
@@ -341,7 +338,6 @@ export const INDUSTRY_JOBS: CastIndustryJob[] = [
     title: 'Integration Engineer, Health Records',
     jobType: 'forward_deployed_engineering',
     pack: 'healthcare',
-    region: 'uae',
     team: 'Engineering',
     location: 'Abu Dhabi',
     hiringOwner: 'head.engineering',
@@ -352,7 +348,6 @@ export const INDUSTRY_JOBS: CastIndustryJob[] = [
     title: 'Data Engineer, Marketplace',
     jobType: 'data_ml',
     pack: 'ecommerce_marketplaces',
-    region: 'ksa',
     team: 'Data',
     location: 'Riyadh',
     hiringOwner: 'vp.engineering',
@@ -363,7 +358,6 @@ export const INDUSTRY_JOBS: CastIndustryJob[] = [
     title: 'SRE, Core Banking',
     jobType: 'devops_sre',
     pack: 'banking_islamic_finance',
-    region: 'ksa',
     team: 'Platform',
     location: 'Riyadh, hybrid',
     hiringOwner: 'vp.engineering',
@@ -374,7 +368,6 @@ export const INDUSTRY_JOBS: CastIndustryJob[] = [
     title: 'QA Engineer, Payments',
     jobType: 'qa_test_automation',
     pack: 'payments_fintech',
-    region: 'india',
     team: 'Quality',
     location: 'Bengaluru, hybrid',
     hiringOwner: 'head.quality',
@@ -385,16 +378,13 @@ export const INDUSTRY_JOBS: CastIndustryJob[] = [
 
 /**
  * The job's draft rubric, as Add a job would build it with the industry chosen (AIV-P1-064): the job type's starter
- * competencies, then the pack's core competencies and its regional hints, each recording the pack and the version of
+ * competencies, then the pack's core competencies, each recording the pack and the version of
  * `catalogue` (the published one) that seeded it.
  * Weights need not total 100; the jobs module rebalances them when it saves the draft.
  * shortcut: repeats starterCompetencies and packCompetencies of apps/web job-new/domain/draft.ts (a tool cannot import an
  * app); move one builder into @credalent/jobs when either changes how a pack becomes rubric rows.
  */
-export function industryRubric(
-  { jobType, pack: key, region }: CastIndustryJob,
-  catalogue: CatalogueVersion,
-): Competency[] {
+export function industryRubric({ jobType, pack: key }: CastIndustryJob, catalogue: CatalogueVersion): Competency[] {
   const pack = packForJobType(catalogue, key, jobType);
   if (!pack) throw new Error(`No domain pack ${key}`);
   const starters: Competency[] = (catalogue.jobTypes.find((e) => e.key === jobType)?.starterCompetencies ?? []).map(
@@ -407,7 +397,7 @@ export function industryRubric(
       origin: 'added_by_recruiter',
     }),
   );
-  const fromPack: Competency[] = [...pack.core, ...pack.hints.filter((h) => h.region === region)].map((c) => ({
+  const fromPack: Competency[] = pack.core.map((c) => ({
     name: c.name,
     evidenceExpected: c.evidence,
     weightPercent: 10,

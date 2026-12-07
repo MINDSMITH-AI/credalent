@@ -89,6 +89,10 @@ export default (phase: string): NextConfig => {
   const withHeaders: NextConfig = {
     ...config,
     headers: async () => [{ source: '/:path*', headers: securityHeaders(phase) }],
+    // The catalogue became master data: old bookmarks still work.
+    redirects: async () => [
+      { source: '/ops/catalogue/:path*', destination: '/ops/master-data/:path*', permanent: true },
+    ],
   };
   return phase === PHASE_DEVELOPMENT_SERVER
     ? { ...withHeaders, pageExtensions: ['dev.tsx', 'tsx', 'ts', 'jsx', 'js'] }

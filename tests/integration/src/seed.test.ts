@@ -806,21 +806,21 @@ describe('Scenario: Seeding a fresh database', () => {
       ]);
     });
 
-    // Scenario Outline: Each industry job uses its pack and region.
+    // Scenario Outline: Each industry job uses its pack; no regional hint since AIV-P2-137.
     it.each([
       ['Integration Engineer, Health Records', 'healthcare', 'DHA NABIDH health information exchange'],
       ['Data Engineer, Marketplace', 'ecommerce_marketplaces', 'ZATCA e-invoicing (Fatoora)'],
       ['SRE, Core Banking', 'banking_islamic_finance', 'SAMA cyber security framework'],
       ['QA Engineer, Payments', 'payments_fintech', 'UPI and NPCI rules'],
-    ])('%s has competencies from pack %s and the regional hint "%s"', async (title, pack, hint) => {
+    ])('%s has competencies from pack %s and not the regional hint "%s"', async (title, pack, hint) => {
       const rows = await competenciesOf(title);
       const packed = rows.filter((c) => c.origin === 'domain_pack');
-      expect(packed.length).toBeGreaterThan(1);
+      expect(packed.length).toBeGreaterThan(0);
       expect(packed.every((c) => c.pack_key === pack && c.pack_version === 2)).toBe(true);
-      expect(packed.map((c) => c.name)).toContain(hint);
+      expect(packed.map((c) => c.name)).not.toContain(hint);
     });
 
-    it('Scenario: Rubrics are valid drafts: weights total 100, levels 1 to 5, every regional hint desirable', async () => {
+    it('Scenario: Rubrics are valid drafts: weights total 100, levels 1 to 5, every pack competency desirable', async () => {
       for (const { title } of await jobsOf()) {
         const rows = await competenciesOf(title);
         expect(

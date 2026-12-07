@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // The catalogue version history (AIV-P2-050, ADR-013 point 13), read-only. Loading and error: loading.tsx and
 // error.tsx beside this page. A malformed page number or one past the last page is a 404.
-export default async function CatalogueVersionsPage({ searchParams }: PageProps<'/ops/catalogue/versions'>) {
+export default async function CatalogueVersionsPage({ searchParams }: PageProps<'/ops/master-data/versions'>) {
   await platformOperator();
   const page = historyPage((await searchParams)['page']);
   if (page === null) notFound();
@@ -30,7 +30,7 @@ export default async function CatalogueVersionsPage({ searchParams }: PageProps<
       <PageHeader
         breadcrumb={
           <nav aria-label={t('ops.workspaces.detail.breadcrumb')} className="text-meta text-text-2">
-            <Link href="/ops/catalogue" className="underline underline-offset-2 hover:text-text">
+            <Link href="/ops/master-data" className="underline underline-offset-2 hover:text-text">
               {t('ops.catalogue.title')}
             </Link>
           </nav>

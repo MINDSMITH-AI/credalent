@@ -9,7 +9,7 @@ import { versionNumber } from '@/features/ops/domain/catalogueHistory.ts';
 import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { getCatalogueVersion, platformOperator } from '@/server/operator';
 
-export async function generateMetadata({ params }: PageProps<'/ops/catalogue/versions/[n]'>): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<'/ops/master-data/versions/[n]'>): Promise<Metadata> {
   await platformOperator();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const n = versionNumber((await params).n);
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<'/ops/catalogue/ver
 
 // One published catalogue version, read-only, with its diff against the version before (AIV-P2-050). Anything that is
 // not a published version number (a draft's included) is a 404: not-found.tsx beside this page.
-export default async function CatalogueVersionPage({ params }: PageProps<'/ops/catalogue/versions/[n]'>) {
+export default async function CatalogueVersionPage({ params }: PageProps<'/ops/master-data/versions/[n]'>) {
   await platformOperator();
   const n = versionNumber((await params).n);
   const detail = n === null ? null : await getCatalogueVersion(n);
@@ -29,7 +29,7 @@ export default async function CatalogueVersionPage({ params }: PageProps<'/ops/c
       <PageHeader
         breadcrumb={
           <nav aria-label={t('ops.workspaces.detail.breadcrumb')} className="text-meta text-text-2">
-            <Link href="/ops/catalogue/versions" className="underline underline-offset-2 hover:text-text">
+            <Link href="/ops/master-data/versions" className="underline underline-offset-2 hover:text-text">
               {t('ops.catalogue.history.title')}
             </Link>
           </nav>

@@ -14,7 +14,7 @@ import type {
   SaveRubricInput,
 } from '../application/jobs.ts';
 import type { CatalogueVersion, CompetencyCodeAnchors } from '../domain/catalogue.ts';
-import type { DraftEval, EvalRequestInput } from '../domain/catalogue-eval.ts';
+import type { DraftEval, EvalRequestInput, EvalRunRecord } from '../domain/catalogue-eval.ts';
 import type {
   CatalogueEditorView,
   DiscardDraftInput,
@@ -151,7 +151,7 @@ export type { DetectDomainInput, DomainDetection } from '../application/detect-d
 export { HISTORY_PAGE_SIZE, SEED_ACTOR } from '../application/catalogue-history.ts';
 export type { CatalogueVersionDetail, CatalogueVersionSummary } from '../application/catalogue-history.ts';
 export { evalAllowsPublish, evalRequestSchema } from '../domain/catalogue-eval.ts';
-export type { DraftEval, EvalRequestInput } from '../domain/catalogue-eval.ts';
+export type { DraftEval, EvalRequestInput, EvalRunRecord } from '../domain/catalogue-eval.ts';
 export type { ApplyCompetency } from '../domain/apply.ts';
 export { SLUG, toPublicJobJson } from '../domain/public-job.ts';
 export type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
@@ -459,6 +459,25 @@ export interface CatalogueEditor {
    * `evalAllowsPublish` (AIV-P2-049).
    */
   getDraftEval(): Promise<DraftEval | null>;
+  /** The live version's eval state (AIV-P2-136): `passed` only on its current content. */
+  getLiveEval(): Promise<DraftEval>;
+  /**
+   * The saves above, each live at once (AIV-P2-136): `version` is the published version the page showed (`stale`
+   * otherwise); a new version is published with the change, no eval gate, `catalogue.published` last.
+   */
+  // shortcut: openDraft, publishDraft, discardDraft, getDraftEval and the draft saves have no screen since save went
+  // live (AIV-P2-136), nor do the region and hint saves (AIV-P2-137); remove them with their tests once the owner confirms drafts are not coming back.
+  live: Pick<
+    CatalogueEditor,
+    | 'saveDraftPack'
+    | 'saveDraftCompetency'
+    | 'saveDraftHint'
+    | 'saveDraftRegion'
+    | 'saveDraftJobType'
+    | 'retireDraftEntry'
+  >;
+  /** The newest eval runs of every draft, newest first (at most 50). */
+  listEvalRuns(): Promise<EvalRunRecord[]>;
   /**
    * "Publish version N" (AIV-P2-049, ADR-013 point 13): the draft as the page showed it becomes the latest published
    * version with the operator, time and reason (10 to 500 characters), in one transaction; readers get it on their next

@@ -19,21 +19,21 @@ beforeAll(async () => {
 const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 
 describe('Scenario Outline: States', () => {
-  it('the read fails: "We could not load catalogue versions. Try again."', async () => {
+  it('the read fails: "We could not load master data versions. Try again."', async () => {
     const retry = vi.fn();
     show(<CatalogueVersionsError error={new Error('x')} retry={retry} />);
-    expect(screen.getByRole('alert').textContent).toBe('We could not load catalogue versions. Try again.');
+    expect(screen.getByRole('alert').textContent).toBe('We could not load master data versions. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('version 99 is missing: "This catalogue version does not exist."', async () => {
+  it('version 99 is missing: "This master data version does not exist."', async () => {
     show(await CatalogueVersionNotFound());
-    expect(screen.getByText('This catalogue version does not exist.')).toBeTruthy();
+    expect(screen.getByText('This master data version does not exist.')).toBeTruthy();
   });
 
-  it('the page is loading: "Loading catalogue versions…"', async () => {
+  it('the page is loading: "Loading master data versions…"', async () => {
     show(await CatalogueVersionsLoading());
-    expect(screen.getByRole('status').textContent).toBe('Loading catalogue versions…');
+    expect(screen.getByRole('status').textContent).toBe('Loading master data versions…');
   });
 });

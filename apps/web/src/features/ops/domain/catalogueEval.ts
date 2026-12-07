@@ -1,4 +1,4 @@
-// The eval on the catalogue draft at /ops/catalogue (AIV-P2-048, ADR-013 point 12): what the page shows of the draft's
+// The eval on the catalogue draft at /ops/master-data (AIV-P2-048, ADR-013 point 12): what the page shows of the draft's
 // eval state. Pure (ADR-003). The state and its rules are the jobs module's.
 import { evalRequestSchema, type DraftEval } from '@credalent/jobs';
 import type { Refusal } from './catalogueEditor.ts';

@@ -62,15 +62,18 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 ## Home (AIV-P2-051)
 
 - Header "Credalent operations" with a one-line summary.
-- First, **Needs an operator**: rows with an icon, what is waiting and a link (workspaces waiting for approval, oldest first; workspaces near their AI budget; a catalogue draft waiting to publish).
+- First, **Needs an operator**: rows with an icon, what is waiting and a link (workspaces waiting for approval, oldest first; workspaces near their AI budget; a failed master data eval).
 - Then a row of stat tiles: workspaces by status, AI tokens today against budgets, approval mode on or off. Each tile links to the filtered list.
-- Built (AIV-P2-051): the stat tiles for workspaces by status, AI tokens today and the catalogue (live version, "1 draft waiting · last edited …" or "No draft", and the draft's eval state as icon and word). Not yet: the "Needs an operator" rows and the approval-mode tile.
+- Built (AIV-P2-051): the stat tiles for workspaces by status, AI tokens today and the live master data version. Not yet: the "Needs an operator" rows and the approval-mode tile.
 
-## Catalogue editor layout (AIV-P2-045 to 049, AIV-P2-059)
+## Master data layout (AIV-P2-045 to 047, 135 to 137)
 
-- **Draft banner** above the entries while a draft exists: "Draft — not live. Recruiters see version N." with Discard and "Review and publish" (the page's one primary action).
-- **Entry list** grouped by job type or pack, each entry with a status word and icon: Live, Changed in draft, New in draft, Retired.
-- **Regions** (AIV-P2-059): a list of the draft's regions with their status word; add (key and English label), edit the label (a published key never changes), remove one new in the draft, retire a published one. A retired region's hints stay listed under each pack, marked Retired, with no controls.
-- **Entry form** in the main column, the entry's meaning, evidence and levels as labelled fields; the fairness check's message under the field it refers to.
-- **Diff list** on the publish preview-confirm card: added, changed (before and after), retired, with the reason field and the eval result.
-- **Version history** (AIV-P2-050) at `/ops/catalogue/versions`, linked from the catalogue header: a table of published versions, newest first, 20 a page (version, published at with its time zone, published by, reason, change counts, eval status with icon and word); `/ops/catalogue/versions/N` shows the version's facts, the same diff list against the version before ("First version" for version 1) and its entries, read-only.
+Operators see the catalogue (ADR-013) as **Master data**; code and database names stay "catalogue". Old `/ops/catalogue` URLs redirect.
+
+- **Lists:** `/ops/master-data` is a table of the lists with their entry and sub-item counts. Tabs lead to `job-types`, `industry-packs` and `evaluations`, one table each. A pack opens at `industry-packs/[key]` with its competencies. There are no regions or regional hints (AIV-P2-137).
+- **A save is live** to recruiters at once: no draft banner, publish or discard. A save from an older page is refused with "Reload".
+- **Rows** carry a status word and icon: Live or Deleted. Icon buttons for Edit and Delete, each with an accessible name and hover title; Delete takes a second press, is soft (the row stays, jobs keep it) and a deleted row has no actions.
+- **Entry form** in a dialog, the entry's meaning, evidence and levels as labelled fields; the fairness check's message under the field it refers to.
+- **Evaluations:** "Run the eval" on the live version, a check that blocks nothing, then past runs, read-only (asked at, by, version, result, tokens).
+- Icons are `lucide-react`.
+- **Version history** (AIV-P2-050) at `/ops/master-data/versions`, linked from each page's header: a table of published versions, newest first, 20 a page (version, published at with its time zone, published by, reason, change counts, eval status with icon and word); `/ops/master-data/versions/N` shows the version's facts, the same diff list against the version before ("First version" for version 1) and its entries, read-only.

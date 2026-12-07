@@ -34,20 +34,12 @@ describe('catalogueView', () => {
     }
   });
 
-  it('splits Payments and fintech for Software engineering into defaults, the rest and hints for each region', () => {
+  it('splits Payments and fintech for Software engineering into defaults and the rest', () => {
     const swe = view.domainPacks.packs[0]?.jobTypes.find((e) => e.jobType === 'software_engineering');
     expect(swe?.label).toBe('Software engineering');
     expect(swe?.core.map((c) => c.name)).toContain('Idempotent payment APIs and retries');
     expect(swe?.core.every((c) => c.core.includes('software_engineering'))).toBe(true);
     expect(swe?.more.some((c) => c.core.includes('software_engineering'))).toBe(false);
-    expect(swe?.hints.map((h) => [h.region, h.label])).toEqual([
-      ['uae', 'UAE'],
-      ['ksa', 'KSA'],
-      ['india', 'India'],
-    ]);
-    for (const { entries } of swe?.hints ?? []) {
-      expect(entries.length).toBeGreaterThan(0);
-      expect(entries.every((h) => h.appliesTo.includes('software_engineering'))).toBe(true);
-    }
+    expect(swe).not.toHaveProperty('hints');
   });
 });

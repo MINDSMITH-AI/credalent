@@ -1,25 +1,25 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Chip, StatusBadge, type StatusBadgeStatus } from '@credalent/ui';
-import type { ReactNode } from 'react';
+import { Button, Chip, DataTable, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
+import { Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { useState, type ReactNode } from 'react';
 import type {
   CompetencyRow,
+  DraftModel,
   EditorViewModel,
   EntryStatus,
-  HintRow,
   JobTypeRow,
   PackRow,
-  Refusal,
-  RegionRow,
 } from '../domain/catalogueEditor.ts';
+import { MASTER_DATA, masterDataHref, packHref, type MasterDataList } from '../domain/masterData.ts';
 import { CompetencyFormDialog, JobTypeFormDialog, PackFormDialog, RefusalText } from './CatalogueForms.tsx';
 
 /*
- * The catalogue editor (AIV-P2-045), from the console spec's catalogue editor layout (operator-console.md); there is no
- * artboard for it. Deviations: job types are one list, then the regions (AIV-P2-059), and entries are grouped by pack,
- * a pack's regional hints (AIV-P2-046) following its competencies, one section per region; the entry form opens in a
- * dialog rather than in the main column, so the long pack list keeps its place.
+ * Master data (AIV-P2-045 to 047, 059, 136; a save is live at once): one table per list, with a pack's competencies as its
+ * sub-items. From the console spec's table rules (operator-console.md); there is no artboard for these tables.
  */
 
 const BADGES: Record<Exclude<EntryStatus, 'retired'>, StatusBadgeStatus> = {
@@ -52,289 +52,287 @@ export function EntryStatusBadge({ status }: { status: EntryStatus }) {
   );
 }
 
-/** No draft open: what recruiters see, and "Start a draft". */
-export function StartDraft({
-  version,
-  pending,
-  error,
-  onStart,
-}: {
-  version: number;
-  pending: boolean;
-  error: Refusal | null;
-  onStart: () => void;
-}) {
-  const t = useTranslations('ops.catalogue.editor');
+/** The four lists, on every master data page. */
+export function MasterDataTabs({ current }: { current?: MasterDataList }) {
+  const t = useTranslations('ops.catalogue.lists');
   return (
-    <Card className="flex flex-col gap-3">
-      <p className="text-body text-text">{t('noDraft', { version })}</p>
-      <div>
-        <Button variant="primary" onClick={onStart} disabled={pending}>
-          {pending ? t('starting') : t('start')}
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-body font-semibold text-err-text">
-          <RefusalText error={error} />
-        </p>
-      )}
-    </Card>
+    <nav aria-label={t('label')}>
+      <ul className="flex flex-wrap gap-1 border-b border-border">
+        {MASTER_DATA.map((list) => (
+          <li key={list}>
+            <Link
+              href={masterDataHref(list) as Route}
+              aria-current={list === current ? 'page' : undefined}
+              className="inline-flex min-h-10 items-center border-b-2 border-transparent px-3 text-body text-text-2 hover:text-text aria-[current=page]:border-action aria-[current=page]:font-semibold aria-[current=page]:text-text pointer-coarse:min-h-11"
+            >
+              {t(`names.${list}`)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
-const summary =
-  'flex min-h-10 cursor-pointer flex-wrap items-center gap-2 rounded-control px-2 font-semibold text-text pointer-coarse:min-h-11';
+const muted = (value: string) => <span className="text-text-2">{value}</span>;
+const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
+const strong = (value: string) => <span className="font-semibold">{value}</span>;
 
-function RetireButton({ name, removable, onRetire }: { name: string; removable: boolean; onRetire: () => void }) {
-  const t = useTranslations('ops.catalogue.editor');
+/** An icon button: the name is its accessible name and its hover title. */
+function IconButton({ name, icon: Icon, onClick }: { name: string; icon: LucideIcon; onClick: () => void }) {
   return (
-    <Button aria-label={t(removable ? 'removeNamed' : 'retireNamed', { name })} onClick={onRetire}>
-      {t(removable ? 'remove' : 'retire')}
+    <Button aria-label={name} title={name} onClick={onClick}>
+      <Icon aria-hidden="true" className="size-4" />
     </Button>
   );
 }
 
-/** A competency, or a regional hint (no core); its Edit and Retire act on the entry it is. */
-function Competency({
-  row,
-  pack,
-  view,
-  onEdit,
-  onRetire,
-}: {
-  row: CompetencyRow | HintRow;
-  pack: PackRow;
-  view: EditorViewModel;
-  onEdit: () => void;
-  onRetire: () => void;
-}) {
-  const t = useTranslations('ops.catalogue');
-  const labels = (keys: readonly string[]) =>
-    keys.map((key) => view.draft.jobTypeEntries.find((j) => j.key === key)?.label ?? key).join(', ');
+/** Edit and Delete. Delete is soft (the entry stays, marked "Deleted") and takes a second press. */
+function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+  const t = useTranslations('ops.catalogue.editor');
+  const [confirming, setConfirming] = useState(false);
   return (
-    <li className="flex flex-col gap-2 border-t border-border pt-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-body font-semibold text-text">{row.name}</h3>
-        <EntryStatusBadge status={row.status} />
-      </div>
-      <p className="text-body text-text-2">{row.meaning}</p>
-      <p className="flex flex-wrap gap-2">
-        <Chip>{t('desirable')}</Chip>
-        <Chip>{t('levelNeeded', { level: row.levelNeeded })}</Chip>
-      </p>
-      <p className="text-meta text-text-2">{t('editor.appliesTo', { jobTypes: labels(row.appliesTo) })}</p>
-      {'core' in row && row.core.length > 0 && (
-        <p className="text-meta text-text-2">{t('editor.coreFor', { jobTypes: labels(row.core) })}</p>
-      )}
-      {/* A retired entry stays listed with no controls: it is never deleted (ADR-013 point 6). */}
-      {row.status !== 'retired' && pack.status !== 'retired' && (
-        <div className="flex flex-wrap gap-2">
-          <Button aria-label={t('editor.editNamed', { name: row.name })} onClick={onEdit}>
-            {t('editor.edit')}
-          </Button>
-          <RetireButton name={row.name} removable={row.removable} onRetire={onRetire} />
-        </div>
-      )}
-    </li>
+    <div className="flex flex-wrap gap-2">
+      <IconButton name={t('editNamed', { name })} icon={Pencil} onClick={onEdit} />
+      <Button
+        aria-label={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
+        title={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
+        onClick={() => (confirming ? onDelete() : setConfirming(true))}
+        onBlur={() => setConfirming(false)}
+      >
+        {confirming ? t('confirmRemove') : <Trash2 aria-hidden="true" className="size-4" />}
+      </Button>
+    </div>
   );
 }
 
-/** A pack's regional hints for one region (AIV-P2-046): never a residency rule, always Desirable. */
-function RegionHints({ region, pack, view }: { region: RegionRow; pack: PackRow; view: EditorViewModel }) {
-  const t = useTranslations('ops.catalogue');
-  const hints = pack.hints.filter((h) => h.region === region.key);
-  const names = { region: region.key, label: region.label };
-  const heading = t('hintsFor', names);
+type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
+
+/** The status column every list ends with, then its actions while a draft is open; a retired row has none. */
+const endColumns = <Row extends { status: EntryStatus }>(
+  t: T,
+  actions: ((row: Row) => ReactNode) | undefined,
+): DataTableColumn<Row>[] => [
+  { id: 'status', header: t('columns.status'), cell: (row) => <EntryStatusBadge status={row.status} /> },
+  ...(actions
+    ? [{ id: 'actions', header: t('columns.actions'), cell: (row: Row) => row.status !== 'retired' && actions(row) }]
+    : []),
+];
+
+/** One list: its heading, its add button and its table. */
+function List<Row>({
+  title,
+  hint,
+  add,
+  columns,
+  rows,
+  getRowId,
+  empty,
+}: {
+  title: string;
+  hint?: string;
+  add?: { label: string; name?: string; onClick: () => void } | undefined;
+  columns: DataTableColumn<Row>[];
+  rows: Row[];
+  getRowId: (row: Row) => string;
+  empty: string;
+}) {
   return (
-    <section className="flex flex-col gap-3 border-t border-border pt-3">
-      <h3 className="text-body font-semibold text-text">{heading}</h3>
-      {pack.status !== 'retired' && region.status !== 'retired' && (
-        <div>
-          <Button
-            aria-label={t('editor.addHintTo', { ...names, name: pack.label })}
-            onClick={() => view.onAddHint(pack.key, region.key)}
-          >
-            {t('editor.addHint')}
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-body font-semibold text-text">{title}</h2>
+        {add && (
+          <Button aria-label={add.name} title={add.name ?? add.label} onClick={add.onClick}>
+            <Plus aria-hidden="true" className="size-4" />
+            {add.label}
           </Button>
-        </div>
-      )}
-      {hints.length === 0 ? (
-        <p className="text-body text-text-2">{t('editor.noHints', names)}</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {hints.map((row) => (
-            <Competency
-              key={row.position}
-              row={row}
-              pack={pack}
-              view={view}
-              onEdit={() => view.onEditHint(pack.key, row)}
-              onRetire={() => void view.onRetireHint(pack.key, row)}
-            />
-          ))}
-        </ul>
-      )}
+        )}
+      </div>
+      {hint && <p className="text-meta text-text-2">{hint}</p>}
+      <DataTable caption={title} columns={columns} rows={rows} getRowId={getRowId} emptyMessage={empty} />
     </section>
   );
 }
 
-/** A region in the draft (AIV-P2-059): a market, never a residency; a retired one keeps its row with no controls. */
-function Region({ row, view }: { row: RegionRow; view: EditorViewModel }) {
-  const t = useTranslations('ops.catalogue.editor');
-  return (
-    <li className="flex flex-wrap items-center gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-      <h3 className="text-body font-semibold text-text">{row.label}</h3>
-      <span className="font-mono text-meta text-text-2">{row.key}</span>
-      <EntryStatusBadge status={row.status} />
-      {row.status !== 'retired' && (
-        <div className="ms-auto flex flex-wrap gap-2">
-          <Button aria-label={t('editNamed', { name: row.label })} onClick={() => view.onEditRegion(row)}>
-            {t('edit')}
-          </Button>
-          <RetireButton name={row.label} removable={row.removable} onRetire={() => void view.onRetireRegion(row.key)} />
-        </div>
-      )}
-    </li>
-  );
-}
+const starterList = (row: JobTypeRow) => (
+  <ul>
+    {row.starters.map((name) => (
+      <li key={name}>{name}</li>
+    ))}
+  </ul>
+);
 
-/** A job type in the draft (AIV-P2-047): a retired one keeps its row with no controls. */
-function JobType({ row, view }: { row: JobTypeRow; view: EditorViewModel }) {
+const jobTypeColumns = (t: T, view: EditorViewModel): DataTableColumn<JobTypeRow>[] => [
+  { id: 'name', header: t('columns.jobType'), cell: (row) => strong(row.label) },
+  { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+  { id: 'evidence', header: t('evidence'), cell: (row) => muted(row.evidence) },
+  { id: 'starters', header: t('columns.starters'), cell: starterList },
+  ...endColumns<JobTypeRow>(t, (row) => (
+    <RowActions
+      name={row.label}
+      onEdit={() => view.onEditJobType(row)}
+      onDelete={() => void view.onRetireJobType(row.key)}
+    />
+  )),
+];
+
+export function JobTypesTable({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue');
   return (
-    <li className="flex flex-col gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-body font-semibold text-text">{row.label}</h3>
-        <span className="font-mono text-meta text-text-2">{row.key}</span>
-        <EntryStatusBadge status={row.status} />
-      </div>
-      <p className="text-meta text-text-2">{t('editor.evidenceIs', { evidence: row.evidence })}</p>
-      <p className="text-meta text-text-2">{t('editor.startersAre', { starters: row.starters.join(', ') })}</p>
-      {row.status !== 'retired' && (
-        <div className="flex flex-wrap gap-2">
-          <Button aria-label={t('editor.editNamed', { name: row.label })} onClick={() => view.onEditJobType(row)}>
-            {t('editor.edit')}
-          </Button>
-          <RetireButton
-            name={row.label}
-            removable={row.status === 'new'}
-            onRetire={() => void view.onRetireJobType(row.key)}
-          />
-        </div>
-      )}
-    </li>
+    <List
+      title={t('lists.names.job-types')}
+      add={{ label: t('editor.addJobType'), onClick: view.onAddJobType }}
+      columns={jobTypeColumns(t, view)}
+      rows={draft.jobTypeEntries}
+      getRowId={(row) => row.key}
+      empty={t('empty')}
+    />
   );
 }
 
-/** The open draft: its banner, every pack with its status and competencies, and the entry forms. */
-export function CatalogueEditor({
-  publishedVersion,
-  view,
-  actions,
-}: {
-  publishedVersion: number;
-  view: EditorViewModel;
-  /** The banner's Discard and "Review and publish" (AIV-P2-049). */
-  actions?: ReactNode;
-}) {
+const live = (rows: readonly { status: EntryStatus }[]) => rows.filter((r) => r.status !== 'retired').length;
+
+const packLink = (row: PackRow) => (
+  <Link
+    href={packHref(row.key) as Route}
+    className="inline-flex min-h-10 items-center font-semibold text-text underline underline-offset-2 pointer-coarse:min-h-11"
+  >
+    {row.label}
+  </Link>
+);
+
+const packColumns = (t: T, view: EditorViewModel): DataTableColumn<PackRow>[] => [
+  { id: 'name', header: t('columns.pack'), cell: packLink },
+  { id: 'key', header: t('editor.fields.key'), cell: (row) => keyText(row.key) },
+  { id: 'competencies', header: t('columns.competencies'), numeric: true, cell: (row) => live(row.competencies) },
+  ...endColumns<PackRow>(t, (row) => (
+    <RowActions name={row.label} onEdit={() => view.onEditPack(row)} onDelete={() => void view.onRetire(row.key)} />
+  )),
+];
+
+export function PacksTable({ draft, view }: { draft: DraftModel; view: EditorViewModel }) {
+  const t = useTranslations('ops.catalogue');
+  return (
+    <List
+      title={t('lists.names.industry-packs')}
+      add={{ label: t('editor.addPack'), onClick: view.onAddPack }}
+      columns={packColumns(t, view)}
+      rows={draft.packs}
+      getRowId={(row) => row.key}
+      empty={t('empty')}
+    />
+  );
+}
+
+/** A competency's own columns. */
+const entryColumns = (t: T, draft: DraftModel): DataTableColumn<CompetencyRow>[] => {
+  const labels = (keys: readonly string[]) =>
+    keys.map((key) => draft.jobTypeEntries.find((j) => j.key === key)?.label ?? key).join(', ');
+  return [
+    {
+      id: 'name',
+      header: t('columns.competency'),
+      cell: (row) => (
+        <div className="flex flex-col gap-1">
+          {strong(row.name)}
+          {muted(row.meaning)}
+        </div>
+      ),
+    },
+    {
+      id: 'evidence',
+      header: t('evidence'),
+      cell: (row) => (
+        <div className="flex flex-col gap-1">
+          <span>{row.evidence}</span>
+          <details className="text-meta text-text-2">
+            <summary className="min-h-10 cursor-pointer content-center pointer-coarse:min-h-11">
+              {t('columns.levels')}
+            </summary>
+            {([1, 3, 5] as const).map((level) => (
+              <p key={level}>
+                <span className="font-semibold">{t('level', { level })}</span> {row.levels[level]}
+              </p>
+            ))}
+          </details>
+        </div>
+      ),
+    },
+    {
+      id: 'appliesTo',
+      header: t('editor.fields.appliesTo'),
+      cell: (row) => (
+        <div className="flex flex-col gap-1 text-meta text-text-2">
+          <span>{labels(row.appliesTo)}</span>
+          {row.core.length > 0 && <span>{t('editor.coreFor', { jobTypes: labels(row.core) })}</span>}
+        </div>
+      ),
+    },
+    {
+      id: 'level',
+      header: t('editor.fields.levelNeeded'),
+      cell: (row) => (
+        <div className="flex flex-wrap gap-1">
+          <Chip>{t('desirable')}</Chip>
+          <Chip>{t('levelNeeded', { level: row.levelNeeded })}</Chip>
+        </div>
+      ),
+    },
+  ];
+};
+
+const competencyActions = (view: EditorViewModel, pack: string) => (row: CompetencyRow) => (
+  <RowActions
+    name={row.name}
+    onEdit={() => view.onEditCompetency(pack, row)}
+    onDelete={() => void view.onRetire(pack, row.position)}
+  />
+);
+
+/** One pack's sub-items: its competencies. */
+export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: PackRow; view: EditorViewModel }) {
+  const t = useTranslations('ops.catalogue');
+  const editable = pack.status === 'retired' ? undefined : view;
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center gap-2">
+        {keyText(pack.key)}
+        <EntryStatusBadge status={pack.status} />
+      </div>
+      <List
+        title={t('columns.competencies')}
+        add={
+          editable && {
+            label: t('editor.addCompetency'),
+            name: t('editor.addCompetencyTo', { name: pack.label }),
+            onClick: () => editable.onAddCompetency(pack.key),
+          }
+        }
+        columns={[
+          ...entryColumns(t, draft),
+          ...endColumns<CompetencyRow>(t, editable && competencyActions(editable, pack.key)),
+        ]}
+        rows={pack.competencies}
+        getRowId={(row) => String(row.position)}
+        empty={t('editor.noCompetencies')}
+      />
+    </div>
+  );
+}
+
+/** A master data page's table with the refusal outside a form and the entry forms. */
+export function CatalogueEditor({ view, children }: { view: EditorViewModel; children?: ReactNode }) {
   const t = useTranslations('ops.catalogue');
   const formOpen = view.packForm !== null || view.competencyForm !== null || view.jobTypeForm !== null;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface-subtle p-4">
-        <p className="text-body font-semibold text-text">{t('editor.banner', { version: publishedVersion })}</p>
-        {actions}
-      </div>
       {!formOpen && view.error && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-body font-semibold text-err-text">
           <RefusalText error={view.error} />
           {view.error.error === 'stale' && <Button onClick={view.onReload}>{t('editor.reload')}</Button>}
         </div>
       )}
-      <Card title={t('editor.jobTypes')} level={2}>
-        <div className="mb-3">
-          <Button onClick={view.onAddJobType}>{t('editor.addJobType')}</Button>
-        </div>
-        <ol aria-label={t('editor.jobTypes')} className="flex flex-col gap-3">
-          {view.draft.jobTypeEntries.map((row) => (
-            <JobType key={row.key} row={row} view={view} />
-          ))}
-        </ol>
-      </Card>
-      <Card title={t('editor.regions')} level={2}>
-        <p className="mb-3 text-meta text-text-2">{t('editor.regionsHint')}</p>
-        <div className="mb-3">
-          <Button onClick={view.onAddRegion}>{t('editor.addRegion')}</Button>
-        </div>
-        <ul aria-label={t('editor.regions')} className="flex flex-col gap-3">
-          {view.draft.regions.map((row) => (
-            <Region key={row.key} row={row} view={view} />
-          ))}
-        </ul>
-      </Card>
-      <Card title={t('editor.packs')} level={2}>
-        <div className="mb-3">
-          <Button onClick={view.onAddPack}>{t('editor.addPack')}</Button>
-        </div>
-        <ul className="flex flex-col gap-1">
-          {view.draft.packs.map((pack) => (
-            <li key={pack.key}>
-              <details className="rounded-control border border-border">
-                <summary className={summary}>
-                  {pack.label}
-                  <span className="font-mono text-meta font-normal text-text-2">{pack.key}</span>
-                  <EntryStatusBadge status={pack.status} />
-                  <span className="ms-auto text-meta font-normal text-text-2">
-                    {t('competencies', { count: pack.competencies.filter((c) => c.status !== 'retired').length })}
-                  </span>
-                </summary>
-                <div className="flex flex-col gap-3 px-2 pt-2 pb-4">
-                  {pack.status !== 'retired' && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        aria-label={t('editor.addCompetencyTo', { name: pack.label })}
-                        onClick={() => view.onAddCompetency(pack.key)}
-                      >
-                        {t('editor.addCompetency')}
-                      </Button>
-                      <Button
-                        aria-label={t('editor.editNamed', { name: pack.label })}
-                        onClick={() => view.onEditPack(pack)}
-                      >
-                        {t('editor.edit')}
-                      </Button>
-                      <RetireButton
-                        name={pack.label}
-                        removable={pack.removable}
-                        onRetire={() => void view.onRetire(pack.key)}
-                      />
-                    </div>
-                  )}
-                  {pack.competencies.length === 0 ? (
-                    <p className="text-body text-text-2">{t('editor.noCompetencies')}</p>
-                  ) : (
-                    <ul className="flex flex-col gap-3">
-                      {pack.competencies.map((row) => (
-                        <Competency
-                          key={row.position}
-                          row={row}
-                          pack={pack}
-                          view={view}
-                          onEdit={() => view.onEditCompetency(pack.key, row)}
-                          onRetire={() => void view.onRetire(pack.key, row.position)}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                  {view.draft.regions.map((region) => (
-                    <RegionHints key={region.key} region={region} pack={pack} view={view} />
-                  ))}
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {children}
       <JobTypeFormDialog view={view} />
       <PackFormDialog view={view} />
       <CompetencyFormDialog view={view} />

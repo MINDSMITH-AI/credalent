@@ -5,13 +5,13 @@ import { Card, Chip } from '@credalent/ui';
 import type { CatalogueView } from '../domain/catalogue.ts';
 
 type PackJobType = CatalogueView['domainPacks']['packs'][number]['jobTypes'][number];
-type Entry = PackJobType['core'][number] | PackJobType['hints'][number]['entries'][number];
+type Entry = PackJobType['core'][number];
 
 const LEVELS = [1, 3, 5] as const;
 const summary =
   'flex min-h-10 cursor-pointer items-center gap-2 rounded-control px-2 font-semibold text-text pointer-coarse:min-h-11';
 
-/** One competency or regional hint: what it means, the evidence that counts and its level guide. Always desirable. */
+/** One competency: what it means, the evidence that counts and its level guide. Always desirable. */
 function CatalogueEntry({ entry }: { entry: Entry }) {
   const t = useTranslations('ops.catalogue');
   return (
@@ -123,13 +123,6 @@ export function Catalogue({ view }: { view: CatalogueView }) {
                         <div className="flex flex-col gap-4 px-2 pt-2 pb-4">
                           <EntryGroup title={t('ops.catalogue.core')} entries={entry.core} />
                           <EntryGroup title={t('ops.catalogue.more')} entries={entry.more} />
-                          {entry.hints.map(({ region, label, entries }) => (
-                            <EntryGroup
-                              key={region}
-                              title={t('ops.catalogue.hintsFor', { region, label })}
-                              entries={entries}
-                            />
-                          ))}
                         </div>
                       </details>
                     </li>

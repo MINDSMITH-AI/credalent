@@ -71,7 +71,7 @@ describe('the eval panel', () => {
 
   it('stale, could not run and running each say so; running cannot start another', () => {
     show({ status: 'stale' });
-    expect(screen.getByText('The draft changed after the last eval run. Run it again.')).toBeTruthy();
+    expect(screen.getByText('Master data changed after the last eval run. Run it again.')).toBeTruthy();
     cleanup();
     show({ status: 'error' });
     expect(screen.getByText('The eval could not run. Try again.')).toBeTruthy();

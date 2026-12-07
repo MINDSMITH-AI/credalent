@@ -20,16 +20,13 @@ import {
 import {
   retireDraftEntryAction,
   saveDraftCompetencyAction,
-  saveDraftHintAction,
   saveDraftJobTypeAction,
   saveDraftPackAction,
-  saveDraftRegionAction,
-  startCatalogueDraft,
 } from '../services/editCatalogue.ts';
 
 /**
- * Editing the catalogue draft (AIV-P2-045): each save sends the draft's version and the revision the page was loaded
- * with, so a save after another operator's is refused, never overwrites; after a save the page reloads the draft.
+ * Editing master data (AIV-P2-045, 136): each save sends the version the page was loaded with and is live at once, so a
+ * save after another operator's is refused, never overwrites; after a save the page reloads.
  */
 export function useCatalogueEditorController(draft: DraftModel): EditorViewModel {
   const router = useRouter();
@@ -70,13 +67,8 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
     onAddPack: () => open(newPackForm(), null),
     onEditPack: (pack) => open(packFormFor(pack), null),
     onPackChange: (patch) => setPackForm((form) => form && { ...form, ...patch }),
-    onAddRegion: () => open(newPackForm('region'), null),
-    onEditRegion: (row) => open(packFormFor(row, 'region'), null),
-    onRetireRegion: (region) => send(() => retireDraftEntryAction({ version, revision, entry: 'region', region })),
     onAddCompetency: (packKey) => open(null, newCompetencyForm(packKey)),
     onEditCompetency: (packKey, row) => open(null, competencyFormFor(packKey, row)),
-    onAddHint: (packKey, region) => open(null, newCompetencyForm(packKey, region)),
-    onEditHint: (packKey, row) => open(null, competencyFormFor(packKey, row)),
     onCompetencyChange: (patch) => setCompetencyForm((form) => form && { ...form, ...patch }),
     onToggleJobType: (list, key) => setCompetencyForm((form) => form && toggleJobType(form, list, key)),
     onAddJobType: () => open(null, null, newJobTypeForm(draft)),
@@ -88,15 +80,11 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
       send(() => {
         if (jobTypeForm) return saveDraftJobTypeAction(jobTypeInput(draft, jobTypeForm));
         if (packForm) {
-          const { entry, previousKey, key, label } = packForm;
-          const save = entry === 'region' ? saveDraftRegionAction : saveDraftPackAction;
-          return save({ version, revision, previousKey, key: key.trim(), label });
+          const { previousKey, key, label } = packForm;
+          return saveDraftPackAction({ version, revision, previousKey, key: key.trim(), label });
         }
         if (!competencyForm) return Promise.resolve<CatalogueSaveResult>({ ok: false, error: 'failed' });
-        const { region, core, ...fields } = competencyForm;
-        return region === null
-          ? saveDraftCompetencyAction({ version, revision, ...fields, core })
-          : saveDraftHintAction({ version, revision, ...fields, region });
+        return saveDraftCompetencyAction({ version, revision, ...competencyForm });
       }),
     onClose: () => open(null, null),
     onReload: () => {
@@ -111,23 +99,5 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
             : { version, revision, entry: 'competency', packKey, position },
         ),
       ),
-    onRetireHint: (packKey, { region, position }) =>
-      send(() => retireDraftEntryAction({ version, revision, entry: 'regionalHint', packKey, region, position })),
-  };
-}
-
-/** "Start a draft" (AIV-P2-045): a copy of the published version, then the page shows the editor. */
-export function useStartDraftController() {
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState<Refusal | null>(null);
-  return {
-    pending,
-    error: failed,
-    onStart: async () => {
-      setPending(true);
-      const result = await startCatalogueDraft().catch((): CatalogueSaveResult => ({ ok: false, error: 'failed' }));
-      setPending(false);
-      if (!result.ok) setFailed(result);
-    },
   };
 }

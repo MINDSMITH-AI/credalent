@@ -18,16 +18,16 @@ beforeAll(async () => {
 const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 
 describe('Scenario Outline: Page states', () => {
-  it('the catalogue read fails: "We could not load the catalogue. Try again."', async () => {
+  it('the catalogue read fails: "We could not load master data. Try again."', async () => {
     const retry = vi.fn();
     show(<CatalogueError error={new Error('x')} retry={retry} />);
-    expect(screen.getByRole('alert').textContent).toBe('We could not load the catalogue. Try again.');
+    expect(screen.getByRole('alert').textContent).toBe('We could not load master data. Try again.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('the page is loading: "Loading the catalogue…"', async () => {
+  it('the page is loading: "Loading master data…"', async () => {
     show(await CatalogueLoading());
-    expect(screen.getByRole('status').textContent).toBe('Loading the catalogue…');
+    expect(screen.getByRole('status').textContent).toBe('Loading master data…');
   });
 });

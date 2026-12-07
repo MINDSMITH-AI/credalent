@@ -7,7 +7,6 @@ import {
   packForJobType,
   rebalanceWeights,
   type CatalogueCompetency,
-  type CatalogueHint,
   type CatalogueContent,
   type Competency,
   type DomainDetection,
@@ -34,8 +33,8 @@ export type DraftCompetency = Pick<
   why: string | null;
   /** Empty for a competency the recruiter added or took from the job type's starters, or from a domain pack. */
   excerpts: Excerpt[];
-  /** The domain pack and catalogue version it came from, and a regional hint's region; null for any other competency. */
-  pack: { key: string; version: number; region: string | null } | null;
+  /** The domain pack and catalogue version it came from; null for any other competency. */
+  pack: { key: string; version: number } | null;
 };
 /** `removed`: taken out of the rubric, kept on the page so it can be restored with its weight. */
 export type DraftRow = DraftCompetency & { id: string; removed: boolean };
@@ -59,8 +58,6 @@ export type DraftResult =
       jobType: string;
       /** The hiring company's industry and the description sentence it rests on; null when none is clear. */
       industry: { key: string; excerpts: Excerpt[] } | null;
-      /** The job's regions, whose hints a pack suggests. */
-      regions: string[];
     }
   /** The model failed, or its answer was rejected twice by the citation contract. */
   | { status: 'failed' }
@@ -100,7 +97,7 @@ export const toDraftCompetency = (
   pack: null,
 });
 
-/** The detected industry with its cited sentences, and the regions; no detection (it failed) is no industry. */
+/** The detected industry with its cited sentences; no detection (it failed) is no industry. */
 export const toDetectedIndustry = (description: string, detection: DomainDetection | null) => ({
   industry:
     detection && detection.domain !== 'none'
@@ -111,22 +108,15 @@ export const toDetectedIndustry = (description: string, detection: DomainDetecti
             .map((c) => excerptOf(description, c.start, c.end)),
         }
       : null,
-  regions: detection?.regions.map((r) => r.region) ?? [],
 });
 
-/** The industries "Add industry skills" offers and the regions whose hints it shows: the catalogue's, not retired. */
+/** The industries "Add industry skills" offers: the catalogue's, not retired. */
 export const catalogueChoices = (catalogue: CatalogueContent) => ({
   packs: catalogue.packs.filter((p) => !p.retired).map((p) => ({ key: p.key, label: p.label.en })),
-  regions: catalogue.regions.filter((r) => !r.retired).map((r) => ({ key: r.key, label: r.label.en })),
 });
 export type Choice = { key: string; label: string };
 
-const fromPack = (
-  c: CatalogueCompetency | CatalogueHint,
-  key: string,
-  version: number,
-  region: string | null,
-): DraftCompetency => ({
+const fromPack = (c: CatalogueCompetency, key: string, version: number): DraftCompetency => ({
   name: c.name,
   evidenceExpected: c.evidence,
   weightPercent: 10,
@@ -135,27 +125,15 @@ const fromPack = (
   origin: 'domain_pack',
   why: null,
   excerpts: [],
-  pack: { key, version, region },
+  pack: { key, version },
 });
 
 /**
- * A pack's suggestions for the job type: its core competencies, then its hints for the job's regions (AIV-P1-064), each
- * recording the catalogue version they are copied from.
+ * A pack's suggestions for the job type: its core competencies (AIV-P1-064), each recording the catalogue version they
+ * are copied from. Regional hints are no longer suggested (AIV-P2-137).
  */
-export function packCompetencies(
-  catalogue: CatalogueContent,
-  key: string,
-  jobType: string,
-  regions: readonly string[],
-): DraftCompetency[] {
-  const pack = packForJobType(catalogue, key, jobType);
-  if (!pack) return [];
-  return [
-    ...pack.core.map((c) => fromPack(c, key, catalogue.version, null)),
-    ...regions.flatMap((region) =>
-      pack.hints.filter((h) => h.region === region).map((h) => fromPack(h, key, catalogue.version, region)),
-    ),
-  ];
+export function packCompetencies(catalogue: CatalogueContent, key: string, jobType: string): DraftCompetency[] {
+  return (packForJobType(catalogue, key, jobType)?.core ?? []).map((c) => fromPack(c, key, catalogue.version));
 }
 
 /** "More from this pack": the pack's other competencies for the job type that no row is named like yet. */
@@ -167,7 +145,7 @@ export const morePackCompetencies = (
 ) =>
   (packForJobType(catalogue, key, jobType)?.more ?? [])
     .filter((c) => !rows.some((row) => nameKey(row.name) === nameKey(c.name)))
-    .map((c) => fromPack(c, key, catalogue.version, null));
+    .map((c) => fromPack(c, key, catalogue.version));
 
 /**
  * The rows with the pack's suggestions swapped for `pack`: every row of the previous pack goes, kept or removed, and a
@@ -200,7 +178,7 @@ export function changeRow<T extends DraftCompetency>(
   change: Partial<DraftCompetency>,
 ): T | null {
   const next = { ...row, ...change };
-  return next.type === 'mandatory' && (row.pack?.region || isRegionalHint(catalogue, next.name)) ? null : next;
+  return next.type === 'mandatory' && isRegionalHint(catalogue, next.name) ? null : next;
 }
 
 /** The fallback when there is no draft: the job type's four starter competencies, equal weights, for the recruiter to edit. */
@@ -250,7 +228,7 @@ export const weightsTotal = (rows: readonly DraftRow[]) =>
   rows.reduce((sum, row) => (row.removed ? sum : sum + row.weightPercent), 0);
 
 /**
- * A suggestion: from Credalent, a domain pack or a regional hint. It starts out of the rubric, unticked, for the
+ * A suggestion: from Credalent or a domain pack. It starts out of the rubric, unticked, for the
  * recruiter to add (AIV-P1-289); while out, it is listed in full rather than as removed.
  */
 export const isSuggestion = (row: Pick<DraftCompetency, 'origin'>) =>
@@ -282,7 +260,7 @@ export function balanced<T extends DraftRow>(rows: readonly T[], typed: readonly
   return rows.map((row) => byId.get(row.id) ?? row);
 }
 
-/** At most this many competencies in a rubric: 12 drafted, 2 suggested, a pack's core and regional hints, and room. */
+/** At most this many competencies in a rubric: 12 drafted, 2 suggested, a pack's core, and room. */
 export const RUBRIC_MAX = 30;
 
 const competency = z.object({

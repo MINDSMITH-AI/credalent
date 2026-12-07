@@ -5,6 +5,7 @@ import {
   dashboardReads,
   getCatalogueVersion,
   getWorkspaceFacts,
+  catalogueEvalRuns,
   listCatalogueVersions,
   isPlatformOperator,
   listOperatorActions,
@@ -80,7 +81,9 @@ const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ tota
 const catalogue = vi.hoisted(() => ({
   getEditor: vi.fn(),
   getDraftEval: vi.fn(),
+  getLiveEval: vi.fn(),
   listVersions: vi.fn(),
+  listEvalRuns: vi.fn(),
   getVersion: vi.fn(),
 }));
 vi.mock('@credalent/workspaces/composition', () => ({
@@ -250,7 +253,7 @@ describe('dashboardReads (AIV-P2-051)', () => {
   const use = { dailyBudget: 2_000_000, overridden: false, days: [{ day: '2026-11-25', tokens: 1_500 }] };
   const statuses = [{ id: DEMO, status: 'active', createdAt: new Date('2026-11-19T00:00:00Z') }];
   const EDITED = new Date('2026-11-25T07:00:00Z');
-  const live = { version: 1, draft: { editedAt: EDITED, eval: 'not_run' } };
+  const live = { version: 1 };
   beforeEach(() => {
     session.mockResolvedValue(PIA);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-25T09:00:00Z') });
@@ -274,14 +277,14 @@ describe('dashboardReads (AIV-P2-051)', () => {
   });
 
   it('the catalogue read failing leaves the workspace and AI tiles', async () => {
-    catalogue.getDraftEval.mockRejectedValue(new Error('down'));
+    catalogue.getEditor.mockRejectedValue(new Error('down'));
     expect(await dashboardReads()).toEqual({ workspaces: statuses, ai: [use], catalogue: null });
   });
 
-  it('no open draft: the version alone', async () => {
+  it('the live version, whatever the draft state', async () => {
     catalogue.getEditor.mockResolvedValue({ published: { version: 3 }, draft: null });
     catalogue.getDraftEval.mockResolvedValue(null);
-    expect((await dashboardReads()).catalogue).toEqual({ version: 3, draft: null });
+    expect((await dashboardReads()).catalogue).toEqual({ version: 3 });
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from dashboardReads -> this test failed (statuses read)
@@ -543,17 +546,26 @@ describe('the catalogue version history (AIV-P2-050)', () => {
     expect(getUser).not.toHaveBeenCalledWith('system:seed');
   });
 
+  it('AIV-P2-135: names who asked for each eval run; a system actor is never looked up as a user', async () => {
+    session.mockResolvedValue(THEO);
+    catalogue.listEvalRuns.mockResolvedValue([{ requestedBy: PIA }, { requestedBy: 'system:seed' }]);
+    expect((await catalogueEvalRuns()).map((r) => r.requesterName)).toEqual(['Pia Platform', null]);
+    expect(getUser).not.toHaveBeenCalledWith('system:seed');
+  });
+
   it('a missing version is null', async () => {
     session.mockResolvedValue(THEO);
     catalogue.getVersion.mockResolvedValue(null);
     expect(await getCatalogueVersion(99)).toBeNull();
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from listCatalogueVersions and getCatalogueVersion -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator()` from listCatalogueVersions, getCatalogueVersion and catalogueEvalRuns -> this test failed (resolved)
   it('Scenario: Only operators can read the history: Riya gets 403 before anything is read', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listCatalogueVersions(1)).rejects.toThrow('403');
     await expect(getCatalogueVersion(2)).rejects.toThrow('403');
+    await expect(catalogueEvalRuns()).rejects.toThrow('403');
+    expect(catalogue.listEvalRuns).not.toHaveBeenCalled();
     expect(catalogue.listVersions).not.toHaveBeenCalled();
     expect(catalogue.getVersion).not.toHaveBeenCalled();
   });
