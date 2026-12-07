@@ -1,6 +1,8 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import { createAudit } from '@credalent/audit/composition';
+import { isSignedUp } from '@credalent/candidate-accounts';
 import { candidateAccountsIn, CvNotAccepted, submitApplication } from '@credalent/candidate-accounts/composition';
 import { FileError, type FileStatus } from '@credalent/files';
 import { IntakeError } from '@credalent/intake';
@@ -9,39 +11,57 @@ import { ForbiddenError, WorkspacePausedError } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '@/features/files/domain/files.ts';
 import { getApplyReads, getApplyUploads, getCandidateSite } from '@/server/apply';
-import { identityEmail } from '@/server/candidateAccounts';
+import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { getDb } from '@/server/db';
 import { candidateSite } from '@/server/flags';
 import { getIntake } from '@/server/intake';
-import { publicEntry } from '@/server/publicEntry';
+import { sessionEntry } from '@/server/publicEntry';
 import { applyInput, filledLinks, type SendResult } from '../domain/apply.ts';
 import { confirmApplication } from './confirmation.ts';
 import { applyAllowed } from './limit.ts';
 
-// The apply form's actions (AIV-P3-008). Guests may apply: no session is required, and the job is named by its public
-// slug, never an id. A signed-in candidate's account comes from the candidate session only. Nothing about the
-// candidate, their files or links reaches a log (AGENTS.md 1.2): error types only.
+// The apply form's actions (AIV-P3-008). Applying needs a completed candidate account (AIV-P3-016), which comes from the
+// candidate session only; the job is named by its public slug, never an id. Nothing about the candidate, their files or
+// links reaches a log (AGENTS.md 1.2): error types only.
 const failed = (area: string, error: unknown) =>
   log.warn({ area: 'apply', 'error.type': error instanceof Error ? error.name : 'unknown' }, area);
 
-/** "Send application": one application, its consent and (signed in) workspace link in one transaction. */
-export const sendApplication = publicEntry(
-  "guests can apply: the open job is found by its public slug, the application is written in that job's workspace as the candidate site, and a signed-in candidate's account is the session user's own",
+/** The session user's account once sign-up is complete (full name and kind of work), else null: a guest is refused here. */
+async function applicantAccount(userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const accounts = getCandidateAccounts();
+  return isSignedUp(await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx))) ? userId : null;
+}
+
+/**
+ * The form's key as the server stores it, on the uploads and on the application: bound to the account, so another
+ * account holding the browser's key reaches nothing. A hash (UUID version 8), because the workspace must not learn the
+ * account id (ADR-009).
+ */
+const ownKey = (accountId: string, applyKey: string): string =>
+  createHash('sha256')
+    .update(`apply:${accountId}:${applyKey}`)
+    .digest('hex')
+    .replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-8$3-8$4-$5');
+
+/** "Send application": one application, its consent and workspace link in one transaction. */
+export const sendApplication = sessionEntry(
+  "applies as the signed-in candidate's own account, with its verified email, to the open job its public slug finds",
   async (input: unknown): Promise<SendResult> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
     if (!(await applyAllowed('write'))) return { ok: false, error: 'limited' };
-    const parsed = applyInput.safeParse(input);
-    if (!parsed.success) return { ok: false, error: 'invalid' };
     try {
+      const accountId = await applicantAccount(await getCandidateSessionUserId());
+      if (!accountId) return { ok: false, error: 'accountNeeded' };
+      const parsed = applyInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: 'invalid' };
       const target = await getApplyReads().findApplyTarget(parsed.data.slug);
       if (!target) return { ok: false, error: 'gone' };
-      // A signed-in candidate's email is the identity user's verified one, never the typed one (the account is linked to
-      // the record that email finds); a guest's typed email proves nothing and matches no one (AIV-P3-008, ADR-009).
-      const accountId = await getCandidateSessionUserId();
-      const verified = accountId ? await identityEmail(accountId) : null;
-      if (accountId && !verified) return { ok: false, error: 'failed' };
+      // The identity user's verified email, never one from the browser: the account is linked to the record it finds.
+      const verifiedEmail = await identityEmail(accountId);
+      if (!verifiedEmail) return { ok: false, error: 'failed' };
       const intake = getIntake();
       const uploads = getApplyUploads();
       await submitApplication(
@@ -57,8 +77,12 @@ export const sendApplication = publicEntry(
           audit: createAudit(getDb()),
         },
         target,
-        { ...parsed.data, links: filledLinks(parsed.data.workLinks) },
-        accountId && verified ? { accountId, verifiedEmail: verified } : null,
+        {
+          ...parsed.data,
+          applyKey: ownKey(accountId, parsed.data.applyKey),
+          links: filledLinks(parsed.data.workLinks),
+        },
+        { accountId, verifiedEmail },
       );
       return { ok: true };
     } catch (error) {
@@ -75,8 +99,9 @@ export const sendApplication = publicEntry(
 );
 
 type Uploads = NonNullable<ReturnType<typeof getApplyUploads>>;
-/** Runs `work` as this form's uploader, or null for a closed job, a bad key, a spent budget or no storage. */
+/** Runs `work` as this account's form, or null for a guest, a closed job, a bad key, a spent budget or no storage. */
 async function asUploader<T>(
+  userId: string | null,
   slug: unknown,
   applyKey: unknown,
   work: (uploads: Uploads, u: Parameters<Uploads['getStatus']>[0]) => Promise<T>,
@@ -86,13 +111,15 @@ async function asUploader<T>(
   const key = applyInput.shape.applyKey.safeParse(applyKey);
   const where = applyInput.shape.slug.safeParse(slug);
   if (!uploads || !key.success || !where.success || !(await applyAllowed(kind))) return null;
+  const accountId = await applicantAccount(userId);
+  if (!accountId) return null;
   const target = await getApplyReads().findApplyTarget(where.data);
-  return target ? uploads.inUploader(target.workspaceId, key.data, (u) => work(uploads, u)) : null;
+  return target ? uploads.inUploader(target.workspaceId, ownKey(accountId, key.data), (u) => work(uploads, u)) : null;
 }
 
 /** Checks the limits and returns the SAS URL the browser PUTs the CV to (AIV-P0-016), as a `cv` file of this form's key. */
-export const requestApplyUpload = publicEntry(
-  "the open job's public slug and the form's own random key are the only credentials: it uploads only as that key, in that job's workspace",
+export const requestApplyUpload = sessionEntry(
+  "uploads only as the signed-in candidate's own form, in the open job's workspace",
   async (slug: unknown, applyKey: unknown, input: unknown): Promise<RequestUploadResult> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
@@ -101,7 +128,8 @@ export const requestApplyUpload = publicEntry(
     if (!request.success || request.data.purpose !== 'cv') return { ok: false, error: 'failed' };
     const { purpose: _cv, ...file } = request.data;
     try {
-      const ticket = await asUploader(slug, applyKey, (uploads, u) => uploads.requestUpload(u, file), 'write');
+      const userId = await getCandidateSessionUserId();
+      const ticket = await asUploader(userId, slug, applyKey, (uploads, u) => uploads.requestUpload(u, file), 'write');
       return ticket ? { ok: true, fileId: ticket.fileId, uploadUrl: ticket.uploadUrl } : { ok: false, error: 'failed' };
     } catch (error) {
       unstable_rethrow(error);
@@ -114,23 +142,25 @@ export const requestApplyUpload = publicEntry(
 );
 
 /** The browser finished its PUT: settled here where scanning is off (dev only), otherwise the scan's status so far. */
-export const completeApplyUpload = publicEntry(
-  "the open job's public slug and the form's own random key are the only credentials: it settles only that key's upload",
+export const completeApplyUpload = sessionEntry(
+  "settles only an upload of the signed-in candidate's own form",
   async (slug: unknown, applyKey: unknown, fileId: unknown): Promise<FileStatus | null> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
     const id = fileIdSchema.safeParse(fileId);
-    return id.success ? asUploader(slug, applyKey, (uploads, u) => uploads.complete(u, id.data)) : null;
+    const userId = await getCandidateSessionUserId();
+    return id.success ? asUploader(userId, slug, applyKey, (uploads, u) => uploads.complete(u, id.data)) : null;
   },
 );
 
 /** This form's own upload's status, while the scan runs. */
-export const applyUploadStatus = publicEntry(
-  "the open job's public slug and the form's own random key are the only credentials: it reads only that key's upload status",
+export const applyUploadStatus = sessionEntry(
+  "reads only the status of an upload of the signed-in candidate's own form",
   async (slug: unknown, applyKey: unknown, fileId: unknown): Promise<FileStatus | null> => {
     // Closed while the recruiter pilot runs, before any input is read (AIV-P2-094).
     candidateSite();
     const id = fileIdSchema.safeParse(fileId);
-    return id.success ? asUploader(slug, applyKey, (uploads, u) => uploads.getStatus(u, id.data)) : null;
+    const userId = await getCandidateSessionUserId();
+    return id.success ? asUploader(userId, slug, applyKey, (uploads, u) => uploads.getStatus(u, id.data)) : null;
   },
 );

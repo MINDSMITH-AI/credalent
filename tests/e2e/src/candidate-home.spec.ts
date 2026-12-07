@@ -14,7 +14,7 @@ test('the hero states the promise, and New this week lists the three newest jobs
   await expect(fresh.getByRole('heading', { level: 3 }).nth(0)).toHaveText('Real Estate Sales Consultant');
   await expect(fresh.getByRole('heading', { level: 3 }).nth(1)).toHaveText('Senior AI Engineer');
   await expect(fresh).toContainText('A BNPL fintech · DIFC, Dubai');
-  await expect(fresh.getByRole('link', { name: 'All jobs' })).toHaveAttribute('href', '/candidates/jobs');
+  await expect(fresh.getByRole('link', { name: 'All jobs' })).toHaveAttribute('href', '/jobs');
   await expect(page.getByText('Pricing is coming soon.')).toBeVisible();
   await expect(page.getByText('AED 49')).toHaveCount(0);
   await expect(page.getByRole('contentinfo')).toContainText('Paying never changes how recruiters rank you.');
@@ -24,7 +24,7 @@ test('searching from the hero opens the jobs list filtered by the words', async 
   await page.goto('/candidates');
   await page.getByRole('searchbox', { name: 'Job title or skill' }).fill('AI');
   await page.getByRole('button', { name: 'Find jobs' }).click();
-  await expect(page).toHaveURL(/\/candidates\/jobs\?q=AI$/);
+  await expect(page).toHaveURL(/\/jobs\?q=AI$/);
   await expect(page.getByRole('searchbox', { name: 'Job title or skill' })).toHaveValue('AI');
   await expect(page.getByRole('listitem').getByRole('heading', { level: 2 })).toContainText(['Senior AI Engineer']);
 });

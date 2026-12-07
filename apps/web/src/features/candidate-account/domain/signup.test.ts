@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
+import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { parseSignUpForm, signUpHref, signUpNext, signUpStep } from './signup.ts';
 
 const form = (fields: Record<string, string>) => {
@@ -58,11 +59,18 @@ describe('parseSignUpForm', () => {
 });
 
 describe('signUpNext and signUpHref', () => {
-  const apply = '/candidates/jobs/senior-ai-engineer/apply';
+  const apply = '/jobs/senior-ai-engineer/apply';
   it('keeps a candidate page and round-trips it through the sign-up address', () => {
     expect(signUpNext(apply)).toBe(apply);
-    expect(signUpHref(apply)).toBe('/candidates/signup?next=%2Fcandidates%2Fjobs%2Fsenior-ai-engineer%2Fapply');
+    expect(signUpHref(apply)).toBe('/candidates/signup?next=%2Fjobs%2Fsenior-ai-engineer%2Fapply');
     expect(signUpNext(new URL(signUpHref(apply), 'http://x').searchParams.get('next'))).toBe(apply);
+  });
+
+  it('keeps the job when a sign-up or sign-in that failed is tried again', () => {
+    expect(signUpNext(signUpHref(apply))).toBe(apply);
+    expect(signUpNext(signInHref(`${apply}?a=1`))).toBe(`${apply}?a=1`);
+    expect(signUpHref(signUpHref(apply))).toBe(signUpHref(apply));
+    expect(signUpNext(signInHref('/app'))).toBe('/candidates/me');
   });
 
   // SAFETY: mutation check: returned candidateSafeNext(value) without the sign-up and sign-in check -> this test failed
@@ -70,6 +78,12 @@ describe('signUpNext and signUpHref', () => {
     for (const value of [
       '/app',
       'https://evil.example/candidates',
+      'https://other.example/jobs',
+      '//other.example/jobs',
+      '/jobs/../app/jobs',
+      '/jobs/%2e%2e/app',
+      '/jobs\\..\\app',
+      '/jobsearch',
       '/candidates/signup',
       '/candidates/signup?next=x',
       '/candidates/sign-in',

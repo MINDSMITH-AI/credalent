@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { withWorkspace } from '@credalent/db';
+import { withCandidateAccount, withWorkspace } from '@credalent/db';
 import { createDb, type Db } from '@credalent/db/client';
 import { createIdentity } from '@credalent/identity/composition';
 import { createIntake, findApplication } from '@credalent/intake/composition';
@@ -154,6 +155,47 @@ export async function decisionEmails(creatorEmail: string): Promise<string[]> {
       ),
     );
     return rows.map((row) => row.template);
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/**
+ * An application a guest sent to the candidate-site employer's `title` before applying needed an account (AIV-P3-016), as it
+ * was stored: the application, and its claim under the key candidate-accounts derives from the email they typed.
+ */
+export async function earlierGuestApplication(title: string, displayName: string, email: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    const userId = await syntheticUser(db, 'employer@example.com');
+    const workspaceId = (await workspaces.activeWorkspace(userId)) ?? '';
+    const { jobId, personId } = await workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const job = (await jobs.listJobs(ctx)).find((j) => j.title === title);
+      if (!job) throw new Error(`seed.ts made no job "${title}"`);
+      const received = await intake.receiveApplication(ctx, {
+        jobId: job.id,
+        source: 'careers_page',
+        person: {
+          displayName,
+          synthetic: true,
+          identifiers: [{ type: 'cv_hash', value: createHash('sha256').update(email).digest('hex') }],
+        },
+      });
+      return { jobId: job.id, personId: received.personId };
+    });
+    const key = createHash('sha256').update(`guest-application:${email}`).digest('hex').slice(0, 32).split('');
+    key[12] = '8';
+    key[16] = ((Number.parseInt(key[16] ?? '', 16) & 3) | 8).toString(16);
+    const guestKey = key.join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    await withCandidateAccount(db, guestKey, (tx) =>
+      tx.execute(sql`insert into candidate_accounts.guest_application
+        (guest_key, workspace_id, workspace_candidate_id, job_id, granted_at, text_version)
+        values (${guestKey}, ${workspaceId}, ${personId}, ${jobId}, now(), 'apply-to-job-v1')`),
+    );
   } finally {
     await db.$client.end();
   }

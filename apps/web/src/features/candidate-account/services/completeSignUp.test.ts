@@ -59,8 +59,8 @@ describe('completeSignUp (server action)', () => {
 
   // Scenario: Signing in returns me where I was (a new candidate signs up on the way).
   it('lands on the sanitised next after sign-up, never outside the candidate site', async () => {
-    await expect(submit({ ...huda, next: '/candidates/jobs/senior-ai-engineer/apply' })).rejects.toThrow(
-      'NEXT_REDIRECT;/candidates/jobs/senior-ai-engineer/apply',
+    await expect(submit({ ...huda, next: '/jobs/senior-ai-engineer/apply' })).rejects.toThrow(
+      'NEXT_REDIRECT;/jobs/senior-ai-engineer/apply',
     );
     await expect(submit({ ...huda, next: '/app/jobs' })).rejects.toThrow('NEXT_REDIRECT;/candidates/me');
   });

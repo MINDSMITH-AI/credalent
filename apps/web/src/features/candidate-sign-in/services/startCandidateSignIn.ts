@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { candidateAuthConfigured, signIn } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 import { publicEntry } from '@/server/publicEntry';
-import { CANDIDATE_SIGN_IN, candidateSafeNext } from '../domain/candidateSignIn';
+import { CANDIDATE_HOME, CANDIDATE_SIGN_IN, candidateSafeNext } from '../domain/candidateSignIn';
 
 /**
  * Starts the candidate OIDC sign-in at the External ID tenant (there is no session yet). Both buttons open the
@@ -19,7 +19,10 @@ export const startCandidateSignIn = publicEntry(
     // Before the input is read: no email or name is touched while the pilot runs (AIV-P2-094).
     candidateSite();
     const next = candidateSafeNext(form.get('next'));
-    if (!candidateAuthConfigured()) redirect(`${CANDIDATE_SIGN_IN}?error=unavailable`);
+    if (!candidateAuthConfigured())
+      redirect(
+        `${CANDIDATE_SIGN_IN}?${new URLSearchParams({ error: 'unavailable', ...(next !== CANDIDATE_HOME && { next }) })}`,
+      );
     await signIn('entra', { redirectTo: next }, { prompt: 'login' });
   },
 );

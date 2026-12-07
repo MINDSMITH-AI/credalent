@@ -4,7 +4,6 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
-import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
 import { badLink, countWord, LOCATION_MAX, type ApplyModel } from '../domain/apply.ts';
 import { NAME_MAX } from '@credalent/candidates';
 
@@ -14,16 +13,15 @@ import { NAME_MAX } from '@credalent/candidates';
 //   teaser is not evidence; the teasers show no price and "See an example" links nowhere until the tailored CV exists
 //   (AIV-P4-013), and the second teaser waits for portfolio attach (AIV-P4-018);
 // - the CV picker is the shared FilePicker, whose progress, status and error lines the artboard does not draw;
-// - "Create a free account" shows only to a guest: a signed-in candidate has one;
+// - applying needs an account, by owner decision (AIV-P3-016), so the lead drops "New here? Create a free account to
+//   follow your application.";
 // - the artboard's header "My applications" button follows the shell's own links (AIV-P1-095);
 // - no GitHub login field: the artboard has none, so a repository link is read by its address alone;
 // - error and failure lines (words in ink, never colour alone) are not drawn by the artboard;
 // - the sent state keeps the breadcrumb and heading but drops the lead, which describes the form it replaces;
-// - the email placeholder is "you@mail.example", not the artboard's @example.com (the ops console specs forbid that
-//   address in any page's messages);
 // - the heading uses the product type token (text-title), not the artboard's 32 px;
-// - the sent copy names the job's own competency count in words (the artboard says "six"); a signed-in candidate's email is
-//   the verified one and is read-only.
+// - the sent copy names the job's own competency count in words (the artboard says "six"); the email is the
+//   account's verified one and is read-only.
 
 type Props = {
   title: string;
@@ -31,7 +29,8 @@ type Props = {
   slug: string;
   /** The two competencies the job weighs most, with the evidence expected; never their weights. */
   competencies: { name: string; evidenceExpected: string }[];
-  signedIn: boolean;
+  /** The account's verified email: shown, never sent. The server reads it from the session. */
+  email: string;
   model: ApplyModel;
 };
 
@@ -52,11 +51,11 @@ function Crumbs({ title, slug }: { title: string; slug: string }) {
   return (
     <>
       <nav aria-label={t('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
-        <Link href="/candidates/jobs" className="underline underline-offset-3">
+        <Link href="/jobs" className="underline underline-offset-3">
           {t('jobs')}
         </Link>
         <span aria-hidden>{'/'}</span>
-        <Link href={`/candidates/jobs/${slug}`} className="underline underline-offset-3">
+        <Link href={`/jobs/${slug}`} className="underline underline-offset-3">
           {title}
         </Link>
         <span aria-hidden>{'/'}</span>
@@ -67,7 +66,7 @@ function Crumbs({ title, slug }: { title: string; slug: string }) {
   );
 }
 
-export function ApplyForm({ title, slug, competencies, signedIn, model }: Props) {
+export function ApplyForm({ title, slug, competencies, email, model }: Props) {
   const t = useTranslations('candidate.apply');
   const files = useTranslations('files');
   const id = useId();
@@ -89,22 +88,7 @@ export function ApplyForm({ title, slug, competencies, signedIn, model }: Props)
     <div className="flex flex-col gap-7">
       <div className="flex max-w-205 flex-col gap-2">
         <Crumbs title={title} slug={slug} />
-        <p className="max-w-[66ch] text-body text-text-2">
-          {t('lead')}
-          {!signedIn && (
-            <>
-              {' '}
-              {t('newHere')}{' '}
-              <Link
-                href={signUpHref(`/candidates/jobs/${slug}/apply`)}
-                className="font-semibold text-text underline underline-offset-3"
-              >
-                {t('createAccount')}
-              </Link>{' '}
-              {t('toFollow')}
-            </>
-          )}
-        </p>
+        <p className="max-w-[66ch] text-body text-text-2">{t('lead')}</p>
       </div>
       {/* Validated in the browser for the messages and again on the server; noValidate so the messages are ours. */}
       <form
@@ -142,21 +126,7 @@ export function ApplyForm({ title, slug, competencies, signedIn, model }: Props)
             </div>
             <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
               <Label htmlFor={`${id}-email`}>{t('email')}</Label>
-              <Input
-                id={`${id}-email`}
-                type="email"
-                autoComplete="email"
-                maxLength={254}
-                placeholder={t('emailPlaceholder')}
-                className="min-h-11"
-                aria-required
-                aria-invalid={Boolean(errors.email) || undefined}
-                aria-describedby={errors.email ? `${id}-email-error` : undefined}
-                readOnly={signedIn}
-                value={values.email}
-                onChange={(e) => model.onChange('email', e.target.value)}
-              />
-              {errors.email && <Message id={`${id}-email-error`}>{t(`errors.${errors.email}`)}</Message>}
+              <Input id={`${id}-email`} type="email" className="min-h-11" readOnly value={email} />
             </div>
             <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
               <Label htmlFor={`${id}-location`}>{t('location')}</Label>
@@ -237,7 +207,7 @@ export function ApplyForm({ title, slug, competencies, signedIn, model }: Props)
           >
             {sending ? t('sending') : t('send')}
           </Button>
-          <Link href={`/candidates/jobs/${slug}`} className={buttonClassName('ghost', 'large')}>
+          <Link href={`/jobs/${slug}`} className={buttonClassName('ghost', 'large')}>
             {t('cancel')}
           </Link>
         </div>

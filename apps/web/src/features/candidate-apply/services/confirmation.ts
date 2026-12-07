@@ -4,11 +4,10 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { getNotifications } from '@/server/notifications';
 import { countWord } from '../domain/apply.ts';
-import { confirmationAllowed } from './limit.ts';
 
 /**
  * Queues "Application sent for …" (AIV-P3-009), caused by the candidate's own send; the worker sends and retries it.
- * Nothing where sending is off (OUTBOUND), or once the address had its confirmations for the hour.
+ * Nothing where sending is off (OUTBOUND).
  */
 export async function confirmApplication(
   ctx: WorkspaceContext,
@@ -16,7 +15,7 @@ export async function confirmApplication(
   { applicationId, personId, to }: { applicationId: string; personId: string; to: string },
 ): Promise<void> {
   const outbound = getNotifications();
-  if (!outbound || !confirmationAllowed(to)) return;
+  if (!outbound) return;
   const { notifications, origin } = outbound;
   await notifications.queueEmail(ctx, {
     template: 'application-received',

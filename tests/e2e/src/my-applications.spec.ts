@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { completeCandidateSignUp, newAddress } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
+import { earlierGuestApplication } from './workspaces.ts';
 
 // AIV-P3-012, journey J5 step 10: My applications at /candidates/me, against the mocked tenant (tests/e2e/mock-oidc.ts).
 // Every stage, the isolation between candidates and the contract are proven against PostgreSQL in
@@ -9,29 +11,18 @@ import { expectAccessible, themes } from './gallery.ts';
 // Its own client address: the apply form allows 10 sends a minute from one, and apply.spec.ts sends its own.
 test.use({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.12' } });
 
-const newAddress = () => `my.applications.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`;
-
-async function signUp(page: Page, fullName: string, email = newAddress()) {
+async function signUp(page: Page, fullName: string, email = newAddress('my.applications')) {
   await page.goto('/candidates/signup');
-  await page.getByRole('button', { name: 'Create free account', exact: true }).click();
-  await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('Full name').fill(fullName);
-  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
-  await page.getByRole('button', { name: 'Create free account' }).click();
+  await completeCandidateSignUp(page, fullName, email);
   await expect(page).toHaveURL(/\/candidates\/me$/);
 }
 
-/** Sends the apply form; a guest also types their name and email, which a signed-in candidate has filled in. */
-async function apply(page: Page, title: string, guest?: { name: string; email: string }) {
-  await page.goto('/candidates/jobs');
+/** Sends the apply form, with the name and email the account filled in. */
+async function apply(page: Page, title: string) {
+  await page.goto('/jobs');
   await page.getByRole('link', { name: `View job: ${title}` }).click();
   await page.getByRole('link', { name: 'Apply' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
-  if (guest) {
-    await page.getByLabel('Full name').fill(guest.name);
-    await page.getByLabel('Email').fill(guest.email);
-  }
   await page.getByRole('checkbox', { name: /^I agree that the hiring team/ }).check();
   await page.getByRole('button', { name: 'Send application' }).click();
   await expect(page.getByText(`Application sent for ${title}.`)).toBeVisible();
@@ -44,7 +35,7 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
 }) => {
   await signUp(page, 'Huda Al Mansoori');
   await expect(page.getByText('You have not applied to any job yet.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/candidates/jobs');
+  await expect(page.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
   await expectAccessible(page);
 
   await apply(page, 'Senior AI Engineer');
@@ -68,16 +59,16 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   // The keyboard path: the row's link opens the job.
   await page.getByRole('link', { name: 'View job: Senior AI Engineer' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/candidates\/jobs\/senior-ai-engineer-/);
+  await expect(page).toHaveURL(/\/jobs\/senior-ai-engineer-/);
 });
 
 // AIV-P3-009, journey J5 step 7. The confirmation email is proven in apply.test.ts (integration): no worker runs here.
-test('Scenario: Guest applications are linked after sign-up with the same email, and to nobody else', async ({
+test('Scenario: Earlier guest applications are still found after sign-up with the same email, and by nobody else', async ({
   page,
   browser,
 }) => {
-  const priya = { name: 'Priya Nair', email: newAddress() };
-  await apply(page, 'Senior AI Engineer', priya);
+  const priya = { name: 'Priya Nair', email: newAddress('priya.nair') };
+  await earlierGuestApplication('QA Automation Engineer', priya.name, priya.email);
   const other = await (await browser.newContext()).newPage();
   await signUp(other, 'Arjun Mehta');
   await expect(other.getByText('You have not applied to any job yet.')).toBeVisible();
@@ -85,7 +76,7 @@ test('Scenario: Guest applications are linked after sign-up with the same email,
 
   await signUp(page, priya.name, priya.email);
   await expect(page.getByText('Priya, you have 1 application in progress.')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('listitem')).toContainText(['Senior AI Engineer']);
+  await expect(page.getByRole('main').getByRole('listitem')).toContainText(['QA Automation Engineer']);
 });
 
 test("Scenario: One candidate never sees another's applications: an application id opens nothing", async ({ page }) => {

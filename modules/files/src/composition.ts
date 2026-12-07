@@ -106,8 +106,8 @@ export function createPortalUploads(config: { db: Db; blobs: BlobStore; malwareS
 export const APPLY_FILES_PER_KEY = 3;
 
 /**
- * CV uploads from the candidate site's apply form (AIV-P3-008), where a guest has no member and no account: the
- * form's random `applyKey` is the uploader, in the job's workspace-scoped transaction. Only `cv` files (10 MB, PDF or
+ * CV uploads from the candidate site's apply form (AIV-P3-008), where there is no member: the form's `applyKey`, which the
+ * web app binds to the signed-in candidate's account (AIV-P3-016), is the uploader, in the job's workspace-scoped transaction. Only `cv` files (10 MB, PDF or
  * Word), at most `APPLY_FILES_PER_KEY` per key. The caller has checked the job is published; nothing here does.
  * shortcut: nothing deletes the files of a form that was never sent, and a client can mint any number of keys; the web
  * app rate limits the actions per address, and unsent uploads should be swept if pilot storage shows it matters.

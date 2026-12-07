@@ -9,16 +9,22 @@ import { CANDIDATE_HOME, candidateSafeNext } from '@/features/candidate-sign-in/
 export const CANDIDATE_SIGN_UP = '/candidates/signup';
 /**
  * Where sign-up ends: the sanitised candidate page the person was going to (the apply form, say), never sign-up or
- * sign-in (that would loop); My applications by default.
+ * sign-in (that would loop) but where those were going; My applications by default.
  */
 export function signUpNext(value: unknown): string {
   const next = candidateSafeNext(value);
-  return /^\/candidates\/(?:signup|sign-in)(?:[/?#]|$)/.test(next) ? CANDIDATE_HOME : next;
+  return /^\/candidates\/(?:signup|sign-in)(?:[/?#]|$)/.test(next)
+    ? signUpNext(new URLSearchParams(next.slice(next.indexOf('?') + 1)).get('next'))
+    : next;
 }
 
 /** Sign-up, remembering where to go after it; the plain address when that is My applications. */
-export const signUpHref = (next: string) =>
-  next === CANDIDATE_HOME ? CANDIDATE_SIGN_UP : (`${CANDIDATE_SIGN_UP}?next=${encodeURIComponent(next)}` as const);
+export function signUpHref(value: string) {
+  const next = signUpNext(value);
+  return next === CANDIDATE_HOME
+    ? CANDIDATE_SIGN_UP
+    : (`${CANDIDATE_SIGN_UP}?next=${encodeURIComponent(next)}` as const);
+}
 
 /** Shows "Create account and start Plus" once Plus payment exists (AIV-P4-004); off until then. */
 export const PLUS_SIGN_UP_FLAG = 'candidatePlusSignUp';

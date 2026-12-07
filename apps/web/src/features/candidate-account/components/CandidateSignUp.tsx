@@ -1,7 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, Select } from '@credalent/ui';
 import Link from 'next/link';
-import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpHref, type SignUpState, type SignUpStep } from '../domain/signup.ts';
 
 export type CandidateSignUpProps = {
@@ -77,7 +77,7 @@ function Start({ startAction, next }: CandidateSignUpProps) {
       </form>
       <p className="text-text-2">
         {t('haveAccount')}{' '}
-        <Link href={CANDIDATE_SIGN_IN} className="font-semibold text-text underline underline-offset-3">
+        <Link href={signInHref(next)} className="font-semibold text-text underline underline-offset-3">
           {t('signIn')}
         </Link>
       </p>

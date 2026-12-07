@@ -53,6 +53,10 @@ describe('startCandidateSignIn', () => {
     await expect(startCandidateSignIn(form({ next: '/candidates/me' }))).rejects.toThrow(
       'NEXT_REDIRECT;/candidates/sign-in?error=unavailable',
     );
+    // The job chosen is kept.
+    await expect(startCandidateSignIn(form({ next: '/jobs/qa-lead/apply' }))).rejects.toThrow(
+      'NEXT_REDIRECT;/candidates/sign-in?error=unavailable&next=%2Fjobs%2Fqa-lead%2Fapply',
+    );
     expect(auth.signIn).not.toHaveBeenCalled();
   });
 

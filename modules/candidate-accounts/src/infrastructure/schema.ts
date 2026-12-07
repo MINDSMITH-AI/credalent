@@ -108,6 +108,7 @@ export const workspaceLink = candidateAccounts
   )
   .enableRLS();
 
+// Written only before applying needed an account (AIV-P3-016); read since, so those applications are still found.
 // A guest's application, kept until a person signs in with the email they typed (AIV-P3-009): then it becomes that account's
 // consent and link, and the row goes. `guest_key` is derived from the email (guestKey.ts) and stands where an account id
 // does, so the same policy isolates it, and it has no foreign key to `account`. It is an unsalted hash, so whoever reads it

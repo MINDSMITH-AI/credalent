@@ -2,7 +2,7 @@
 
 AIV-P0-011. Candidates sign in on the **same** dev External ID tenant as recruiters, through a **separate app registration, user flow and session** ([ADR-009](../adr/ADR-009-identity-and-account-model.md)). One person is one `identity.user` per verified email, so a recruiter who is also a candidate keeps one account, but the two sides never share a session. The recruiter setup is in [recruiter-sign-in.md](recruiter-sign-in.md).
 
-Creating the app registration, the user flow and the Key Vault secret, and applying infrastructure, are **owner actions** (CLAUDE.md). The steps are below. Until they are done, candidate sign-in is off: `/candidates/sign-in` says "Sign-in is not set up in this environment yet.", every `/candidates/me` page redirects to `/candidates/sign-in` (fails closed), and the public candidate pages (`/candidates`, `/candidates/jobs`) keep working.
+Creating the app registration, the user flow and the Key Vault secret, and applying infrastructure, are **owner actions** (CLAUDE.md). The steps are below. Until they are done, candidate sign-in is off: `/candidates/sign-in` says "Sign-in is not set up in this environment yet.", every `/candidates/me` page redirects to `/candidates/sign-in` (fails closed), and the public candidate pages (`/candidates`, `/jobs` and each job) keep working; applying needs an account, so "Apply" then ends at that message.
 
 ## What exists (dev)
 
@@ -25,7 +25,7 @@ The owner fills this table in while following the steps.
 - `/candidates/sign-in` has "Sign in" and "Continue with Google". Both open the candidate user flow, where the email and password, or Google, are entered on the tenant's own page. There is no email field and **no `login_hint`**: the candidate's email never goes into a URL (AGENTS.md 1.2). There is no "Email me a code" (one email method per user flow) and no "Continue with Microsoft" (AIV-P1-058, #243).
 - The ID token goes through the same `upsertUserFromIdToken` as recruiters. The candidate app has the same issuer but its own subject per user, so a verified email that already signs in as a recruiter joins that same user. There is no candidate user table; the candidate's own data comes with `@credalent/candidate-accounts` (AIV-P3-006).
 - `identity` exposes nothing that tells recruiter-side code whether a user has a candidate session or account.
-- `/candidates/signup` (AIV-P3-007): signed out, "Create free account" and "Continue with Google" start the same candidate user flow and return to `/candidates/signup`. Signed in, the page asks only for full name and kind of work (`@credalent/candidate-accounts` `signUp`), then goes to `/candidates/me`. `/candidates/me` sends a signed-in person who has not done that to `/candidates/signup`. "Sign out" in the candidate header clears only `__Host-credalent-candidate`.
+- `/candidates/signup` (AIV-P3-007): signed out, "Create free account" and "Continue with Google" start the same candidate user flow and return to `/candidates/signup`. Signed in, the page asks only for full name and kind of work (`@credalent/candidate-accounts` `signUp`), then goes to `/candidates/me`. `/candidates/me` and the apply form send a signed-in person who has not done that to `/candidates/signup`. Signed out, the apply form (`/jobs/[slug]/apply`) goes to sign-in, and sign-in, sign-up and a failed try all return to the same job (AIV-P3-016). `next` accepts only `/candidates`, `/jobs` and the pages under them. "Sign out" in the candidate header clears only `__Host-credalent-candidate`.
 
 ## Settings
 

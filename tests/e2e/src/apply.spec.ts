@@ -1,29 +1,34 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './auth.ts';
+import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
 import { expectAccessible, primaryButtons, themes } from './gallery.ts';
 
-// AIV-P3-008, journey J5 step 6: the apply form at /candidates/jobs/[slug]/apply, for the five synthetic jobs published
+// AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
 // by seed.ts ("Candidate site employers"). This harness has no Blob storage (AZURE_STORAGE_BLOB_URL unset), so no CV is
 // stored here: the upload, the application, consent, link and outbox event in one transaction are proven against
 // Azurite and PostgreSQL in tests/integration/src/apply.test.ts, and the scan message in ApplyForm.test.tsx. This spec
-// covers the page, the guest path into the recruiter's Inbox, the keyboard path and axe. Synthetic people only; each
-// signed-in candidate uses a new address, so a retry or a reused database never starts from "already applied".
+// covers the page, the way in from a job through sign-up (AIV-P3-016), the application in the recruiter's Inbox, the
+// keyboard path and axe. A guest calling the actions is tests/integration/src/apply.test.ts. Synthetic people only; each
+// candidate uses a new address, so a retry or a reused database never starts from "already applied".
 
 const EMPLOYER = 'employer@example.com';
-const stamp = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
-const openApply = async (page: Page, title: string) => {
-  await page.goto('/candidates/jobs');
+const formHeading = (page: Page, title: string) => page.getByRole('heading', { level: 1, name: `Apply for ${title}` });
+
+/** The job from the list, and Apply on it: the form when signed in, candidate sign-in when not. */
+const chooseApply = async (page: Page, title: string) => {
+  await page.goto('/jobs');
   await page.getByRole('link', { name: `View job: ${title}` }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await page.getByRole('link', { name: 'Apply' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
 };
 
-const fill = async (page: Page, name: string, email: string) => {
-  await page.getByLabel('Full name').fill(name);
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Where you are based').fill('Dubai, UAE');
+/** The form for `title`, reached as a new candidate reaches it: Apply, Create free account, back to the same job. */
+const openApply = async (page: Page, title: string, fullName = 'Omar Rahman', email = newAddress('apply')) => {
+  await chooseApply(page, title);
+  await page.getByRole('main').getByRole('link', { name: 'Create free account' }).click();
+  await completeCandidateSignUp(page, fullName, email);
+  await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+\/apply$/);
+  await expect(formHeading(page, title)).toBeVisible();
 };
 const consent = (page: Page) =>
   page.getByRole('checkbox', {
@@ -58,24 +63,25 @@ test('the form follows the artboard: three numbered sections, the Plus teasers w
   await expect(page.getByText('Attach evidence from your portfolio in one click.')).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/AED|a month|\/mo/i);
   await expect(primaryButtons(page)).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'Create a free account' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
-    'href',
-    /^\/candidates\/jobs\/senior-ai-engineer-/,
-  );
+  await expect(page.getByRole('main')).not.toContainText(/New here|free account/);
+  await expect(page.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', /^\/jobs\/senior-ai-engineer-/);
 });
 
-test('Scenario: Sending an application as a guest, by keyboard: it arrives in the recruiter Inbox as "Careers page"', async ({
+test('Scenario: Apply, create an account, come back to the same job and send by keyboard; it reaches the recruiter Inbox', async ({
   page,
   browser,
 }) => {
-  const name = `Layla Haddad ${stamp()}`;
-  await openApply(page, 'Senior AI Engineer');
+  const email = newAddress('priya.nair');
+  const name = `Priya Nair ${email.replace(/\D/g, '')}`;
+  await openApply(page, 'Senior AI Engineer', name, email);
+  await expect(page.getByLabel('Full name')).toHaveValue(name);
+  await expect(page.getByLabel('Email')).toHaveValue(email);
+  // The verified email is read-only: the account links to the record that email finds, so it cannot be another's.
+  await expect(page.getByLabel('Email')).toHaveAttribute('readonly', '');
   // The keyboard path: every field in order, the box ticked with Space, the application sent with Enter.
   await page.getByLabel('Full name').focus();
-  await page.keyboard.type(name);
   await page.keyboard.press('Tab');
-  await page.keyboard.type(`layla.${stamp()}@example.com`);
+  await expect(page.getByLabel('Email')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.type('Dubai, UAE');
   await page.keyboard.press('Tab');
@@ -108,11 +114,59 @@ test('Scenario: Sending an application as a guest, by keyboard: it arrives in th
   const row = recruiter.getByRole('row').filter({ has: recruiter.getByText(name, { exact: true }) });
   await expect(row).toContainText('Careers page');
   await recruiter.context().close();
+
+  await page.getByRole('link', { name: 'Go to My applications' }).click();
+  await expect(page.getByRole('main').getByRole('listitem')).toContainText(['Senior AI Engineer']);
+
+  // Scenario: Applying twice to the same job: the candidate is told, and no second application is created.
+  await chooseApply(page, 'Senior AI Engineer');
+  await consent(page).check();
+  await send(page).click();
+  await expect(
+    page.getByRole('alert').filter({
+      hasText: 'You have already applied. Add work to your application from My applications.',
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Full name')).toHaveValue(name);
+});
+
+test('Scenario: A failed sign-in keeps the job chosen, and signing in returns to its form', async ({ page }) => {
+  await chooseApply(page, 'QA Automation Engineer');
+  await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
+  const email = newAddress('huda');
+  await signIn(page, { email, verified: false });
+  await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
+  // Both ways on still carry the job, and so does going back and forth between them.
+  const create = page.getByRole('main').getByRole('link', { name: 'Create free account' });
+  await expect(create).toHaveAttribute('href', /\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
+  await create.click();
+  await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
+  await signIn(page, { email });
+  // Signed in with no full name or kind of work yet: sign-up first, then the same form.
+  await expect(page).toHaveURL(/\/candidates\/signup\?next=%2Fjobs%2Fqa-automation-engineer-[0-9a-f]+%2Fapply$/);
+  await page.getByLabel('Full name').fill('Huda Al Mansoori');
+  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'QA and test automation' });
+  await page.getByRole('button', { name: 'Create free account' }).click();
+  await expect(formHeading(page, 'QA Automation Engineer')).toBeVisible();
+});
+
+test('a session that ends while the form is open: nothing is sent, and the form says to sign in', async ({
+  page,
+  context,
+}) => {
+  await openApply(page, 'Senior AI Engineer');
+  await consent(page).check();
+  await context.clearCookies({ name: '__Host-credalent-candidate' });
+  await send(page).click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'You are signed out. Sign in, then send your application again.' }),
+  ).toBeVisible();
+  await expect(page.getByText('Application sent for')).toHaveCount(0);
 });
 
 test('Scenario: Consent is required: nothing is sent and the box has its message', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
-  await fill(page, 'Omar Rahman', `omar.${stamp()}@example.com`);
   await send(page).click();
   await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
   await expect(consent(page)).toHaveAttribute('aria-invalid', 'true');
@@ -123,13 +177,12 @@ test('Scenario: Consent is required: nothing is sent and the box has its message
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });
 
-test('a name and a well-formed email are asked for, each with its own message', async ({ page }) => {
+test('a name is asked for, with its own message', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
   await consent(page).check();
-  await page.getByLabel('Email').fill('not-an-email');
+  await page.getByLabel('Full name').fill('');
   await send(page).click();
   await expect(page.getByText('Enter your full name.')).toBeVisible();
-  await expect(page.getByText('Enter an email address, like you@mail.example.')).toBeVisible();
   await expect(page.getByLabel('Full name')).toHaveAttribute('aria-invalid', 'true');
 });
 
@@ -137,7 +190,6 @@ test('Scenario: Evidence is optional: sending with no work links says evidence c
   page,
 }) => {
   await openApply(page, 'QA Automation Engineer');
-  await fill(page, 'Yusuf Karim', `yusuf.${stamp()}@example.com`);
   await consent(page).check();
   await send(page).click();
   await expect(page.getByText('Application sent for QA Automation Engineer.')).toBeVisible();
@@ -148,25 +200,11 @@ test('Scenario: Evidence is optional: sending with no work links says evidence c
 
 test('Scenario: A link that is not a web address is refused before anything is sent', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
-  await fill(page, 'Omar Rahman', `omar.${stamp()}@example.com`);
   await page.getByLabel('LLM systems in production').fill('javascript:alert(1)');
   await consent(page).check();
   await send(page).click();
   await expect(page.getByText('Enter a web link, like https://example.com.')).toBeVisible();
   await expect(page.getByText('Application sent for')).toHaveCount(0);
-});
-
-test('a guest who sends again with the same email is told nothing: a second, unmatched application, never "already applied"', async ({
-  page,
-}) => {
-  const email = `nour.${stamp()}@example.com`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await openApply(page, 'Real Estate Sales Consultant');
-    await fill(page, 'Nour Saleh', email);
-    await consent(page).check();
-    await send(page).click();
-    await expect(page.getByText('Application sent for Real Estate Sales Consultant.')).toBeVisible();
-  }
 });
 
 for (const [file, payload] of [
@@ -183,39 +221,8 @@ for (const [file, payload] of [
     await expect(page.getByRole('main').getByText('PDF or Word, up to 10 MB.')).toHaveCount(2);
   });
 
-// A new candidate address each run, so a retry or a reused database never starts from "already applied".
-test('Scenario: A signed-in candidate has the fields filled in and is not offered an account', async ({ page }) => {
-  await page.goto('/candidates/sign-in');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
-  const email = `sara.${stamp()}@example.com`;
-  await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  // A new address has no profile yet, so sign-in lands on sign-up's profile step; either way the session is the candidate's.
-  await expect(page).toHaveURL(/\/candidates\/(?:me|signup)$/);
-  await openApply(page, 'Senior AI Engineer');
-  await expect(page.getByLabel('Full name')).not.toHaveValue('');
-  await expect(page.getByLabel('Email')).toHaveValue(email);
-  await expect(page.getByRole('link', { name: 'Create a free account' })).toHaveCount(0);
-  // The verified email is read-only: the account links to the record that email finds, so it cannot be another's.
-  await expect(page.getByLabel('Email')).toHaveAttribute('readonly', '');
-  await consent(page).check();
-  await send(page).click();
-  await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
-  // Scenario: Applying twice to the same job: the verified candidate is told, and no second application is created.
-  await openApply(page, 'Senior AI Engineer');
-  await consent(page).check();
-  await send(page).click();
-  await expect(
-    page.getByRole('alert').filter({
-      hasText: 'You have already applied. Add work to your application from My applications.',
-    }),
-  ).toBeVisible();
-  await expect(page.getByLabel('Full name')).not.toHaveValue('');
-});
-
 test('a job that is no longer open, or a slug no job had, answers 404', async ({ page }) => {
-  const response = await page.goto('/candidates/jobs/no-longer-open-000000000000/apply');
+  const response = await page.goto('/jobs/no-longer-open-000000000000/apply');
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'This job is no longer open' })).toBeVisible();
 });
@@ -230,7 +237,6 @@ for (const theme of themes)
     await send(page).click();
     await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
     await expectAccessible(page);
-    await fill(page, 'Layla Haddad', `layla.${stamp()}@example.com`);
     await consent(page).check();
     await send(page).click();
     await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();

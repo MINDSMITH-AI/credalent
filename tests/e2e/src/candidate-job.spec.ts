@@ -3,7 +3,7 @@ import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P3-005, journey J5 step 4: each of the five synthetic jobs published by seed.ts, opened from the jobs list.
 const open = async (page: Page, title: string) => {
-  await page.goto('/candidates/jobs');
+  await page.goto('/jobs');
   await page.getByRole('link', { name: `View job: ${title}` }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 };
@@ -47,7 +47,9 @@ for (const [title, descriptor, pay, competency, evidence] of [
 ] as const) {
   test(`${title}: its own needs, with the evidence and level`, async ({ page }) => {
     await open(page, title);
+    await expect(page).toHaveURL(/\/jobs\/[a-z0-9-]+-[0-9a-f]{12}$/);
     await expect(page.getByText(descriptor, { exact: true })).toBeVisible();
+    await expect(page.getByText('You need a free account to apply.')).toBeVisible();
     await expect(page.getByText(pay, { exact: true })).toBeVisible();
     const needs = page.getByRole('region', { name: 'What this job needs' });
     await expect(needs.getByRole('listitem')).toHaveCount(6);
@@ -67,18 +69,19 @@ test('the page states how candidates are judged and links to no unbuilt page', a
     'What you state without evidence is treated as a claim, and you may be asked for more.',
   );
   await expect(judged).toContainText('A person makes every decision. Nobody is rejected automatically.');
-  // AIV-P1-095: no CV check or Plans link until those pages are built; Apply opens the form (AIV-P3-008).
+  // AIV-P1-095: no CV check or Plans link until those pages are built; Apply is the only way on.
   await expect(page.getByRole('main').getByRole('link')).toHaveText(['Apply']);
+  // Signed out, Apply asks for the free account (AIV-P3-016).
   await page.getByRole('link', { name: 'Apply' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Apply for Senior AI Engineer' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 });
 
 test('a job that is no longer open answers 404 with a link to all jobs', async ({ page }) => {
-  const response = await page.goto('/candidates/jobs/no-longer-open-000000000000');
+  const response = await page.goto('/jobs/no-longer-open-000000000000');
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: 'This job is no longer open' })).toBeVisible();
   await page.getByRole('link', { name: 'See all jobs' }).click();
-  await expect(page).toHaveURL('/candidates/jobs');
+  await expect(page).toHaveURL('/jobs');
 });
 
 for (const theme of themes)

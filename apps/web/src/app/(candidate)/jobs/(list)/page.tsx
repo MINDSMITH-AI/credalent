@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Public: the candidate site's jobs list (AIV-P3-004), read as aivera_public; a failed read renders error.tsx.
 // shortcut: search, chips and paging run over every open job in memory; move them into SQL on jobs.public_job when
 // the open jobs pass a few hundred.
-export default async function JobsPage({ searchParams }: PageProps<'/candidates/jobs'>) {
+export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
   candidateSite();
   const query = parseJobsQuery(await searchParams);
   const [jobs, catalogue] = await Promise.all([

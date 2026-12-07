@@ -6,8 +6,8 @@ import type { DirectUpload } from '@/features/files/domain/files.ts';
 // The candidate site's apply form (AIV-P3-008). Pure: no React, no I/O (ADR-003).
 
 /** Messages are keys under `apply.errors` in packages/i18n. */
-export type ApplyErrorKey = 'fullNameRequired' | 'emailInvalid' | 'linkInvalid' | 'consentRequired';
-type ApplyField = 'fullName' | 'email' | 'workLinks' | 'consent';
+export type ApplyErrorKey = 'fullNameRequired' | 'linkInvalid' | 'consentRequired';
+type ApplyField = 'fullName' | 'workLinks' | 'consent';
 
 const LINK_MAX = 2048;
 /** "Where you are based": a city and country, nothing longer. */
@@ -27,13 +27,12 @@ const link = z
 /**
  * What the form sends, validated in the browser for the messages and again on the server (AGENTS.md 3.7). The job is
  * named by its public slug, never an id; the workspace and job come from the slug on the server. `applyKey` is the
- * form's random upload key.
+ * form's random key. No email: it is the account's verified one, read from the session (AIV-P3-016).
  */
 export const applyInput = z.strictObject({
   slug: z.string().max(100).regex(SLUG),
   applyKey: z.uuid(),
   fullName: z.string().trim().min(1, 'fullNameRequired').max(NAME_MAX, 'fullNameRequired'),
-  email: z.email('emailInvalid').max(254, 'emailInvalid'),
   location: z.string().trim().max(LOCATION_MAX),
   cvFileId: z.uuid().nullable(),
   workLinks: z.array(link).max(2),
@@ -51,7 +50,7 @@ export function applyErrors(input: unknown): Partial<Record<ApplyField, ApplyErr
   const found: Partial<Record<ApplyField, ApplyErrorKey>> = {};
   for (const issue of parsed.error.issues) {
     const field = issue.path[0];
-    if (field === 'fullName' || field === 'email' || field === 'workLinks' || field === 'consent')
+    if (field === 'fullName' || field === 'workLinks' || field === 'consent')
       found[field] ??= issue.message as ApplyErrorKey;
   }
   return found;
@@ -59,17 +58,21 @@ export function applyErrors(input: unknown): Partial<Record<ApplyField, ApplyErr
 
 /** What `sendApplication` answers. `alreadyApplied` and `cvNotAccepted` have their own words; the rest are one retry. */
 export type SendResult =
-  { ok: true } | { ok: false; error: 'invalid' | 'alreadyApplied' | 'cvNotAccepted' | 'gone' | 'limited' | 'failed' };
+  | { ok: true }
+  | {
+      ok: false;
+      error: 'accountNeeded' | 'invalid' | 'alreadyApplied' | 'cvNotAccepted' | 'gone' | 'limited' | 'failed';
+    };
 
-/** A signed-in candidate's fields, prefilled; a guest's are empty. */
-export type ApplyPrefill = { fullName: string; email: string; location: string };
+/** The account's own fields, prefilled. */
+export type ApplyPrefill = { fullName: string; location: string };
 
 export type ApplyPhase = 'editing' | 'sending' | 'sent';
 
 /** What the form shows and does: the controller hook returns it, the component only renders it. */
 export type ApplyModel = {
   phase: ApplyPhase;
-  values: { fullName: string; email: string; location: string; workLinks: [string, string]; consent: boolean };
+  values: { fullName: string; location: string; workLinks: [string, string]; consent: boolean };
   /** Each field's message after a refused send; empty before the first send. */
   errors: Partial<Record<ApplyField, ApplyErrorKey>>;
   /** The server's refusal of the last send, or null. */
@@ -77,7 +80,7 @@ export type ApplyModel = {
   upload: DirectUpload;
   /** The picker's `accept`. */
   accept: string;
-  onChange: (field: 'fullName' | 'email' | 'location', value: string) => void;
+  onChange: (field: 'fullName' | 'location', value: string) => void;
   onLink: (index: 0 | 1, value: string) => void;
   onConsent: (checked: boolean) => void;
   onFile: (file: File) => void;

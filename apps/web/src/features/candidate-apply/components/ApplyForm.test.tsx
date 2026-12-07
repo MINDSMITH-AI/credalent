@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 const model = (patch: Partial<ApplyModel> = {}): ApplyModel => ({
   phase: 'editing',
-  values: { fullName: '', email: '', location: '', workLinks: ['', ''], consent: false },
+  values: { fullName: '', location: '', workLinks: ['', ''], consent: false },
   errors: {},
   failure: null,
   upload: { phase: 'idle' },
@@ -33,14 +33,14 @@ const competencies = [
   { name: 'LLM systems in production', evidenceExpected: 'A shipped assistant or RAG system with real users' },
   { name: 'Retrieval and evaluation', evidenceExpected: 'Eval sets and retrieval metrics' },
 ];
-const show = (m: ApplyModel, signedIn = false) =>
+const show = (m: ApplyModel) =>
   render(
     <IntlProvider {...intl}>
       <ApplyForm
         title="Senior AI Engineer"
         slug="senior-ai-engineer-3f9a1c0b2d4e"
         competencies={competencies}
-        signedIn={signedIn}
+        email="sara.alqahtani@example.com"
         model={m}
       />
     </IntlProvider>,
@@ -93,14 +93,18 @@ describe('ApplyForm', () => {
     expect(screen.getByText('Checking the file…')).toBeDefined();
   });
 
-  it('a guest is offered a free account; a signed-in candidate is not', () => {
+  it("shows the account's verified email read-only, and offers no account", () => {
     show(model());
-    expect(screen.getByRole('link', { name: 'Create a free account' }).getAttribute('href')).toBe(
-      '/candidates/signup?next=%2Fcandidates%2Fjobs%2Fsenior-ai-engineer-3f9a1c0b2d4e%2Fapply',
+    const email = screen.getByLabelText<HTMLInputElement>('Email');
+    expect([email.value, email.readOnly]).toEqual(['sara.alqahtani@example.com', true]);
+    expect(screen.queryByText(/New here|free account/)).toBeNull();
+  });
+
+  it('says so when the session ended while the form was open', () => {
+    show(model({ failure: 'accountNeeded' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'You are signed out. Sign in, then send your application again.',
     );
-    cleanup();
-    show(model(), true);
-    expect(screen.queryByRole('link', { name: 'Create a free account' })).toBeNull();
   });
 
   it('shows the already-applied refusal as an alert and keeps the form', () => {

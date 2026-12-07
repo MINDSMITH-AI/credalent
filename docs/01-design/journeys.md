@@ -40,7 +40,7 @@ Not user-visible. Repository rules, toolchain, migrations, CI, Azure dev environ
 
 ## J5 Candidate site
 
-Home → jobs (each shows what it needs) → job detail (competencies and levels, how you will be judged) → apply (about you, CV, links to work for the two heaviest competencies, consent) → my applications (stages, evidence requests). Free CV check against one job at a time. Create account.
+Home → jobs at `/jobs` (each shows what it needs; reading needs no account) → job detail (competencies and levels, how you will be judged) → sign in or create a free account, which applying needs (AIV-P3-016) → apply (about you, CV, links to work for the two heaviest competencies, consent) → my applications (stages, evidence requests). Free CV check against one job at a time.
 
 ## J6 Candidate Plus
 

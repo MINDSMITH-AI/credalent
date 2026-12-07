@@ -56,7 +56,7 @@ describe('CandidateSite', () => {
   });
 
   it('marks the current section, including the pages under it', () => {
-    pathname = '/candidates/jobs/qa-lead';
+    pathname = '/jobs/qa-lead';
     renderSite(false);
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
     expect(nav.getByRole('link', { name: 'Jobs' }).getAttribute('aria-current')).toBe('page');

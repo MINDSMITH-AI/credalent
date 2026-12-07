@@ -76,8 +76,8 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await page.goto('/candidates/me');
   await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fcandidates%2Fme$/);
 
-  // Scenario: Signing in returns me where I was (a page that needs the account; the apply form, AIV-P3-008, will be one).
-  const apply = '/candidates/jobs';
+  // Scenario: Signing in returns me where I was (the apply form is apply.spec.ts).
+  const apply = '/jobs';
   await page.goto(`/candidates/sign-in?next=${encodeURIComponent(apply)}`);
   await throughTenant(page, email, 'Sign in');
   await expect(page).toHaveURL(new RegExp(`${apply}$`));
@@ -85,8 +85,8 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
 });
 
 test('Scenario: Signing in returns me where I was, for a new candidate who signs up on the way', async ({ page }) => {
-  // AIV-P3-008's apply form will send a signed-out candidate to sign-in with a next like this one.
-  const apply = '/candidates/jobs';
+  // As the apply form sends a signed-out candidate (apply.spec.ts).
+  const apply = '/jobs';
   const next = `next=${encodeURIComponent(apply)}`;
   await page.goto(`/candidates/sign-in?${next}`);
   await page.getByRole('link', { name: 'Create free account' }).click();

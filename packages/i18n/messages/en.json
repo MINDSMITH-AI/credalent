@@ -177,7 +177,8 @@
       "allJobs": "See all jobs",
       "failed": "We could not load this job. Try again.",
       "retry": "Try again",
-      "apply": "Apply"
+      "apply": "Apply",
+      "accountNeeded": "You need a free account to apply."
     },
     "apply": {
       "pageTitle": "Apply for {title}",
@@ -186,13 +187,9 @@
       "applyCrumb": "Apply",
       "title": "Apply for {title}",
       "lead": "About five minutes. Evidence is optional now. You can add it later, and the recruiter may ask for it.",
-      "newHere": "New here?",
-      "createAccount": "Create a free account",
-      "toFollow": "to follow your application.",
       "about": "1. About you",
       "fullName": "Full name",
       "email": "Email",
-      "emailPlaceholder": "you@mail.example",
       "location": "Where you are based",
       "locationPlaceholder": "City, country",
       "cv": "2. Your CV",
@@ -211,7 +208,7 @@
       "cancel": "Cancel",
       "errors": {
         "fullNameRequired": "Enter your full name.",
-        "emailInvalid": "Enter an email address, like you@mail.example.",
+        "accountNeeded": "You are signed out. Sign in, then send your application again.",
         "linkInvalid": "Enter a web link, like https://example.com.",
         "consentRequired": "Tick the box to agree before you send.",
         "alreadyApplied": "You have already applied. Add work to your application from My applications.",

@@ -6,7 +6,7 @@ import * as actions from '../services/apply.ts';
 
 /**
  * The apply form's fields, the CV's direct upload and the send (AIV-P3-008). The CV goes straight to Blob storage through
- * the files feature's `uploadFile`, as this form's own key (a random id made here, which is all a guest has). The send is
+ * the files feature's `uploadFile`, under this form's own key (a random id made here, which the server ties to the account). The send is
  * validated here for the messages and again on the server. A refused send keeps everything typed.
  */
 export function useApplyController(

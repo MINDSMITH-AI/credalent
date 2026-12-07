@@ -1,5 +1,12 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import base from '@credalent/config/vitest';
 
-// Starting a PostgreSQL container takes longer than a unit test.
-export default mergeConfig(base, defineConfig({ test: { hookTimeout: 180_000, testTimeout: 60_000 } }));
+// Starting a PostgreSQL container takes longer than a unit test. The "@/" alias is apps/web's own, for the suites that
+// call its server actions (apply.test.ts).
+export default mergeConfig(
+  base,
+  defineConfig({
+    resolve: { alias: { '@': new URL('../../apps/web/src', import.meta.url).pathname } },
+    test: { hookTimeout: 180_000, testTimeout: 60_000 },
+  }),
+);

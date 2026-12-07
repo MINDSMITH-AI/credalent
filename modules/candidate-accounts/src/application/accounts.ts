@@ -33,7 +33,6 @@ export type AccountStore = {
   insertLink(link: WorkspaceLink): Promise<WorkspaceLink>;
   listLinks(accountId: string): Promise<WorkspaceLink[]>;
   listApplicationTargets(accountId: string): Promise<ApplicationTarget[]>;
-  insertGuestApplication(row: GuestApplication): Promise<void>;
   /** Deletes and returns the guest's applications in one statement, so two sign-ins never link one twice. */
   takeGuestApplications(guestKey: string): Promise<GuestApplication[]>;
 };
@@ -69,11 +68,6 @@ export type LinkToWorkspaceInput = {
   workspaceId: string;
   workspaceCandidateId: string;
   reason: LinkReason;
-};
-
-export type GuestApplicationInput = Omit<GuestApplication, 'guestKey' | 'grantedAt'> & {
-  /** As the guest typed it: it proves nothing until someone signs in with it verified. */
-  email: string;
 };
 
 export function accountsUseCases(ports: Ports) {
@@ -142,11 +136,6 @@ export function accountsUseCases(ports: Ports) {
         input.reason,
       );
       return store.insertLink({ id: newId(), accountId: ctx.accountId, ...input, createdAt: now() });
-    },
-
-    async keepGuestApplication({ email, ...input }: GuestApplicationInput): Promise<void> {
-      const key = guestKey(email);
-      await inAccount(key, (tx) => storeFor(tx).insertGuestApplication({ ...input, guestKey: key, grantedAt: now() }));
     },
 
     async linkGuestApplications(ctx: CandidateAccountContext, verifiedEmail: string): Promise<void> {

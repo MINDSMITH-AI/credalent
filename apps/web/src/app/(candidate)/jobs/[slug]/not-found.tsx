@@ -9,7 +9,7 @@ export default async function JobNotFound() {
     <div className="flex flex-col items-start gap-3">
       <h1 className="font-display text-title tracking-tight">{t('candidate.job.closedTitle')}</h1>
       <p className="text-text-2">{t('candidate.job.closedBody')}</p>
-      <Link href="/candidates/jobs" className={buttonClassName('secondary')}>
+      <Link href="/jobs" className={buttonClassName('secondary')}>
         {t('candidate.job.allJobs')}
       </Link>
     </div>

@@ -11,8 +11,10 @@ export type JobDetailProps = {
   /** "AED 35,000 to 48,000 a month" or "Pay band not disclosed", formatted on the server. */
   pay: string;
   postedDays: number;
-  /** The job's public slug: Apply opens `/candidates/jobs/<slug>/apply` (AIV-P3-008). */
+  /** The job's public slug: Apply opens `/jobs/<slug>/apply` (AIV-P3-008). */
   slug: string;
+  /** Signed out, the page says applying needs a free account (AIV-P3-016). */
+  signedIn: boolean;
   competencies: { name: string; evidenceExpected: string; levelNeeded: number }[];
 };
 
@@ -20,7 +22,7 @@ const section = 'font-display text-section tracking-tight';
 
 export function JobDetail(props: JobDetailProps) {
   const t = useTranslations();
-  const { title, descriptor, location, jobTypeLabel, pay, postedDays, slug, competencies } = props;
+  const { title, descriptor, location, jobTypeLabel, pay, postedDays, slug, signedIn, competencies } = props;
   return (
     <article className="max-w-3xl">
       <div className="flex min-w-0 flex-col gap-8">
@@ -34,10 +36,11 @@ export function JobDetail(props: JobDetailProps) {
             <span>{pay}</span>
             <span>{t('candidate.jobs.posted', { days: postedDays })}</span>
           </p>
-          <div>
-            <Link href={`/candidates/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href={`/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>
               {t('candidate.job.apply')}
             </Link>
+            {!signedIn && <p className="text-text-2">{t('candidate.job.accountNeeded')}</p>}
           </div>
         </header>
 
@@ -76,7 +79,8 @@ export function JobDetail(props: JobDetailProps) {
           </ul>
         </section>
       </div>
-      {/* Deviation from the CJob artboard: no CV check or Plus gap-report cards until their tickets ship (AIV-P1-095). */}
+      {/* Deviations from the CJob artboard: no CV check or Plus gap-report cards until their tickets ship (AIV-P1-095);
+          "You need a free account to apply." beside Apply, by owner decision (AIV-P3-016). */}
     </article>
   );
 }
@@ -91,7 +95,7 @@ export function JobDetailFailed({ onRetry }: { onRetry: () => void }) {
       </p>
       <div className="flex flex-wrap gap-2">
         <Button onClick={onRetry}>{t('retry')}</Button>
-        <Link href="/candidates/jobs" className={buttonClassName('ghost')}>
+        <Link href="/jobs" className={buttonClassName('ghost')}>
           {t('allJobs')}
         </Link>
       </div>
