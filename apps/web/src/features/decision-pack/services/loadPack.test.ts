@@ -1,6 +1,6 @@
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadPack, loadPackPreview } from './loadPack.ts';
+import { loadPack, loadPackPreview, resultsIn } from './loadPack.ts';
 
 // AIV-P2-010, AIV-P2-011: the pack page's reads, with the workspace context, decisions, jobs and intake faked. Their own checks are
 // proven against PostgreSQL in tests/integration/src/decisions.test.ts. Synthetic cast and ids only.
@@ -658,5 +658,33 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
     fake.getPack.mockRejectedValue(new ForbiddenError());
     await expect(loadPackPreview(JOB, PACK)).rejects.toThrow('403');
     expect(await loadPackPreview(JOB, 'not-a-uuid')).toBe('notFound');
+  });
+});
+
+// AIV-P1-306: the results report never says "Preparing summary".
+describe('resultsIn', () => {
+  it('a member still being summarised reads as one with no summary, with the levels they joined with', async () => {
+    fake.getPack.mockResolvedValue({ ...stored(), members: [{ ...joined('p1', 60, 80), assessmentId: 'a1' }] });
+    fake.snapshot.mockResolvedValue({
+      competencies: [
+        { competencyId: LLM, weightPercent: 60, levelNeeded: 3, claimedLevel: 4, proven: { level: 4, itemIds: [] } },
+        { competencyId: COST, weightPercent: 40, levelNeeded: 2, claimedLevel: 2, proven: { level: 0, itemIds: [] } },
+      ],
+    });
+    const pack = await resultsIn(fake.ctx as WorkspaceContext, JOB, PACK);
+    expect(pack).toMatchObject({
+      members: [
+        {
+          summary: {
+            status: 'unavailable',
+            strengths: [{ name: 'LLM systems in production', proven: 4 }],
+            risks: [{ name: 'Cost and reliability', proven: 0, claimed: 2 }],
+          },
+        },
+      ],
+    });
+    expect(fake.snapshot).toHaveBeenCalledExactlyOnceWith(fake.ctx, 'a1');
+    fake.getPack.mockResolvedValue(stored(OTHER_JOB));
+    expect(await resultsIn(fake.ctx as WorkspaceContext, JOB, PACK)).toBe('notFound');
   });
 });

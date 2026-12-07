@@ -191,6 +191,22 @@ export function createDecisions(
             after: { jobId: pack.jobId, shareId: share.id },
           },
         ),
+      auditResultsEmailed: (ctx, pack, { name, sendId, messageId }) =>
+        audit.record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          {
+            action: 'pack.results_emailed',
+            subject: { type: 'pack', id: pack.id },
+            // To whom: their name; the address stays sealed on the email (audit values hold no contact detail).
+            note: name,
+            after: { jobId: pack.jobId, sendId, messageId },
+          },
+        ),
+      auditExported: (ctx, pack, format) =>
+        audit.record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          { action: 'pack.exported', subject: { type: 'pack', id: pack.id }, after: { jobId: pack.jobId, format } },
+        ),
     }),
   };
 }

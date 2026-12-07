@@ -25,6 +25,7 @@ import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import type { QuestionsView } from '@/features/evidence-profile/domain/questions.ts';
 import type { OverviewCompetency } from './overview.ts';
 import type { JoinDraft } from './client.ts';
+import type { SentResult } from './resultsReport.ts';
 import type { SimpleView } from './send.ts';
 
 export { DECISIONS, NOTE_MAX, type DecisionValue };
@@ -540,6 +541,8 @@ export type ShareResult =
 /** The pack's client links and what "Share with client" needs; null for a reader who may not share. */
 export type ClientLinks = {
   links: ShareSummary[];
+  /** The results emails sent from the pack, newest first (AIV-P1-306). */
+  results: SentResult[];
   /** The workspace's `clientShareLinkDays` setting now, and when a link made now would expire. */
   days: number;
   expiresAt: Date;

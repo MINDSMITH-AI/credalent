@@ -1,7 +1,7 @@
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { withWorkspace } from '@credalent/db';
+import { withWorkspace, type Tx } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import type { ClientView } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
@@ -17,7 +17,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-033, journey J3 (interviews and decisions) as one flow, in a workspace of its own so no other spec's rows move
@@ -31,6 +31,8 @@ import { approvedWorkspace } from './workspaces.ts';
 //  - Recording decisions locks the pack, and a client can only answer an undecided pack: so the client chooses and
 //    sends first, the recruiter sees it on My desk and records decisions, then the pack is shared again and the client
 //    link shows the decisions, with "Candidates are not contacted from this page."
+// AIV-P1-306: once the decisions are recorded, the results are emailed, with the report in the email itself. With email
+// off the report is copied instead: pack-results.unconfigured.spec.ts.
 // Serial: each step needs the one before it.
 test.describe.configure({ mode: 'serial' });
 
@@ -159,25 +161,33 @@ test.beforeAll(async () => {
   }
 });
 
-/** What the journey wrote or queued in this spec's workspace. */
-async function stored() {
+/** `work` in this spec's workspace, past the app. */
+async function inWorkspace<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   const db = createDb(databaseUrl, { max: 1 });
   try {
-    return await withWorkspace(db, workspaceId, async (tx) => {
-      const n = async (query: ReturnType<typeof sql>) => Number((await tx.execute<{ n: number }>(query))[0]?.n);
-      return {
-        decisions: await n(sql`select count(*)::int as n from decisions.decision`),
-        shared: await n(sql`select count(*)::int as n from notifications.message where template = 'pack-shared'`),
-        // Anything that could reach a candidate: every template but the two to the recruiter's own side.
-        toCandidates: await n(
-          sql`select count(*)::int as n from notifications.message where template not in ('pack-shared', 'client-responded')`,
-        ),
-      };
-    });
+    return await withWorkspace(db, workspaceId, work);
   } finally {
     await db.$client.end();
   }
 }
+
+/** What the journey wrote or queued in this spec's workspace. */
+const stored = () =>
+  inWorkspace(async (tx) => {
+    const n = async (query: ReturnType<typeof sql>) => Number((await tx.execute<{ n: number }>(query))[0]?.n);
+    return {
+      decisions: await n(sql`select count(*)::int as n from decisions.decision`),
+      shared: await n(sql`select count(*)::int as n from notifications.message where template = 'pack-shared'`),
+      results: await n(sql`select count(*)::int as n from notifications.message where template = 'pack-results'`),
+      resultsAudited: await n(
+        sql`select count(*)::int as n from audit.entry where action = 'pack.results_emailed' and subject_id = ${packId}`,
+      ),
+      // Anything that could reach a candidate: every template but the three to the recruiter's own side.
+      toCandidates: await n(
+        sql`select count(*)::int as n from notifications.message where template not in ('pack-shared', 'client-responded', 'pack-results')`,
+      ),
+    };
+  });
 
 /** Another link to the view the last share stored, as client-share.spec.ts makes it: the emailed token is sealed. */
 async function linkToLatestShare(): Promise<string> {
@@ -220,6 +230,17 @@ async function sharePack(page: Page) {
   await expect(dialog.getByText('Not sent yet')).toBeVisible();
   await expect(dialog.getByText('Nothing changes until you confirm.')).toBeVisible();
   await expectAccessible(page);
+  return dialog;
+}
+
+/** "Email the results" by keyboard, repeated until the page has hydrated. */
+async function openResults(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Preview: email the results' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Email the results' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible({ timeout: 500 });
+  }).toPass();
   return dialog;
 }
 
@@ -284,6 +305,13 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expect(member.getByRole('img', { name: /^75 of 100 backed by evidence/ })).toBeVisible();
   await expect(member.getByRole('list', { name: 'Interview results' })).toContainText(/^Round 1 · 1 scorecard/);
   await expectAccessible(page);
+
+  // AIV-P1-306 Scenario Outline: Nothing is sent: the pack has no recorded decisions.
+  const early = await openResults(page);
+  await expect(early.getByRole('alert')).toHaveText('Record the decisions first.');
+  await expect(early.getByRole('button', { name: 'Send email' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(early).toHaveCount(0);
 
   // Share with the client: nothing is sent until the preview is confirmed.
   // SAFETY: mutation check: counted shares after the confirm click instead of before -> the "shared is 0" check failed (1)
@@ -381,4 +409,73 @@ test('Scenario: the client view shows the decisions and "Candidates are not cont
   await expectAccessible(decidedPage);
   await decided.close();
   expect((await stored()).toCandidates).toBe(0);
+});
+
+test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that does not arrive', async ({ page }) => {
+  await signIn(page, { email: recruiter });
+  const [{ job_id: jobId } = { job_id: '' }] = await inWorkspace((tx) =>
+    tx.execute<{ job_id: string }>(sql`select job_id from decisions.pack where id = ${packId}`),
+  );
+  await page.goto(`/app/jobs/${jobId}/packs/${packId}`);
+  const dialog = await openResults(page);
+  const email = dialog.getByRole('region', { name: 'The email' });
+  await expect(email).toContainText('Subject: Interview results: Senior AI Engineer');
+  await expect(email).toContainText(/Decisions recorded by .+ on \d{1,2} [A-Z][a-z]{2} \d{4}/);
+  // In the pack's order, whatever their decision: Daniel's 75 first.
+  await expect(email.getByRole('heading', { level: 4 })).toHaveText(NAMES);
+  const daniel = email.getByRole('region', { name: 'Daniel Novak' });
+  await expect(daniel).toContainText('Advance to Round 2');
+  await expect(daniel).toContainText('75 of 100 backed by evidence · up to 75 if claims hold');
+  await expect(daniel).toContainText('Round 1 · 1 scorecard');
+  // Nobody wrote his summary here (no worker), so his competencies are listed, each with its source.
+  await expect(daniel).toContainText('Python service engineering: Proven 5 of 5 · job needs 4');
+  await expect(daniel).toContainText('Source: the assessment');
+  await expect(email).toContainText('Ranking orders attention. A person made every decision here.');
+  // Never the scorecard's note, the CV's words or the recorded reason.
+  await expect(email).not.toContainText(/200-question|71% to 88%|evidence reviewed|Recommendation/);
+  await expect(dialog).toContainText('You cannot unsend this email.');
+  await expect(dialog).toContainText('Nothing changes until you confirm.');
+
+  const people = [
+    ['Hassan Barakat', 'hassan.barakat@example.com'],
+    ['Panel lead', 'panel.lead@example.com'],
+  ] as const;
+  await dialog.getByRole('button', { name: 'Add another person' }).click();
+  for (const [i, [name, address]] of people.entries()) {
+    const person = dialog.getByRole('group', { name: `Person ${i + 1}` });
+    await person.getByRole('textbox', { name: 'Name' }).fill(name);
+    await person.getByRole('textbox', { name: 'Email' }).fill(address);
+  }
+  for (const theme of themes) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset['theme'] = value;
+    }, theme);
+    await expectAccessible(page);
+  }
+  expect(await stored()).toMatchObject({ results: 0, resultsAudited: 0 });
+
+  // Confirm by keyboard, pressed twice: each recipient has one email and one audit entry.
+  await dialog.getByRole('button', { name: 'Send email' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  const sent = page.getByRole('region', { name: 'Results emailed' }).getByRole('listitem');
+  await expect(sent).toHaveText([/^Panel lead · .+Sending$/, /^Hassan Barakat · .+Sending$/]);
+  expect(await stored()).toMatchObject({ results: 2, resultsAudited: 2, toCandidates: 0 });
+
+  // The worker's send and the mail service's bounce report, as they mark the send log (proven on PostgreSQL in
+  // tests/integration/src/pack-results.test.ts).
+  await inWorkspace((tx) =>
+    tx.execute(sql`update notifications.message m set status = case when e.note = 'Hassan Barakat' then 'bounced' else 'sent' end
+      from audit.entry e where e.action = 'pack.results_emailed' and e.after->>'messageId' = m.id::text`),
+  );
+  await page.reload();
+  await expect(sent).toHaveText([/^Panel lead · .+Sent$/, /^Hassan Barakat · .+Not delivered$/]);
+  await expect(sent.filter({ hasText: 'Not delivered' }).locator('svg')).toHaveCount(1);
+  for (const theme of themes) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset['theme'] = value;
+    }, theme);
+    await expectAccessible(page);
+  }
 });

@@ -23,7 +23,9 @@ import type {
   ScoreNow,
   ShareView,
 } from '../domain/pack.ts';
+import type { ResultsView } from '../domain/resultsReport.ts';
 import { Needs, SummaryText } from './CardSummary.tsx';
+import { EmailResults, SentResults } from './EmailResults.tsx';
 import { MemberFacts, PackNote } from './PackFacts.tsx';
 import { DecisionChoice, RecordSection } from './RecordDecisions.tsx';
 import { HireSection } from './RecordHire.tsx';
@@ -69,6 +71,7 @@ import { TopSummary } from './TopSummary.tsx';
 // - "Open comparison" shows for a pack of 2 to 10 candidates, what one comparison holds (AIV-P1-047);
 // - "Preview the client view" opens the branded preview inside Credalent; "Share with client" beside it and the pack's
 //   client links (AIV-P2-013) are in ShareWithClient.tsx, with their deviations;
+// - "Email the results" beside it and the list of results emailed (AIV-P1-306) are in EmailResults.tsx, with theirs;
 // - the cards' padding is the shared Card's 16 px, not 24 px;
 // - no "Decision packs" sidebar count: that item waits behind its flag for the packs list (AIV-P2-E02, #19);
 // - no Credalent assistant panel: the assistant is AIV-P2-028 (#142);
@@ -96,7 +99,7 @@ export function DecisionPack({
   note?: NoteView;
   facts?: FactsView;
   /** "Share with client" and the client links (AIV-P2-013), for a reader who may share. */
-  share?: { view: ShareView; links: ClientLinks } | undefined;
+  share?: { view: ShareView; links: ClientLinks; results: ResultsView } | undefined;
 }) {
   const t = useTranslations();
   if (view.status === 'loading')
@@ -130,7 +133,7 @@ function Pack({
   hire: HireView | undefined;
   note: NoteView | undefined;
   facts: FactsView | undefined;
-  share: { view: ShareView; links: ClientLinks } | undefined;
+  share: { view: ShareView; links: ClientLinks; results: ResultsView } | undefined;
 }) {
   const t = useTranslations();
   const names = new Map(pack.members.map((m) => [m.candidateId, m.name ?? t('ranking.unnamed')] as const));
@@ -187,9 +190,11 @@ function Pack({
               }}
             />
           )}
+          {share && pack.members.length > 0 && <EmailResults view={share.results} links={share.links} />}
         </div>
       </div>
       {share && <ClientLinksList view={share.view} links={share.links} />}
+      {share && share.links.results.length > 0 && <SentResults results={share.links.results} />}
       {pack.role && (
         <Card>
           <div className="flex flex-wrap gap-x-10 gap-y-5">

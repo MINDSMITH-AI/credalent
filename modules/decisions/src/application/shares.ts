@@ -54,6 +54,14 @@ export type SharePorts = Pick<PackPorts, 'storeFor' | 'authorize' | 'job' | 'new
   auditRevoked(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
   /** `pack.share_undone` (the pack, with the share), last (AIV-P1-268). */
   auditUndone(ctx: WorkspaceContext, pack: DecisionPack, share: PackShare): Promise<void>;
+  /** `pack.results_emailed` (the pack; the recipient's name as the note, never the address), last (AIV-P1-306). */
+  auditResultsEmailed(
+    ctx: WorkspaceContext,
+    pack: DecisionPack,
+    sent: { name: string; sendId: string; messageId: string },
+  ): Promise<void>;
+  /** `pack.exported` (the pack, with the format), last (AIV-P1-306). */
+  auditExported(ctx: WorkspaceContext, pack: DecisionPack, format: 'text'): Promise<void>;
 };
 
 /** Validated in the use case, whatever the caller checked (AGENTS.md 3.7). */
@@ -80,6 +88,29 @@ export const shareInputSchema = z
   })
   .refine((input) => !input.remind || input.answerBy !== undefined, { path: ['remind'], message: 'no_answer_by' });
 export type ShareInput = z.input<typeof shareInputSchema>;
+
+/** Who a decided pack's results are emailed to (AIV-P1-306): 1 to 10 people, one address once, one `sendId` a preview. */
+export const resultsInputSchema = z.strictObject({
+  packId: z.uuid(),
+  sendId: z.uuid(),
+  recipients: z
+    .array(
+      z.strictObject({
+        // SAFETY: the name is the audit note, so an address typed as the name is refused (AGENTS.md 1.2).
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(CLIENT_NAME_MAX)
+          .regex(/^[^@]*$/),
+        email: z.email().max(254),
+      }),
+    )
+    .min(1)
+    .max(RECIPIENTS_MAX)
+    .refine((recipients) => !hasDuplicateEmail(recipients.map((r) => r.email)), 'duplicate_email'),
+});
+export type ResultsInput = z.input<typeof resultsInputSchema>;
 
 /** A share as the pack page lists it: never the token or the view. */
 export type ShareSummary = Pick<
@@ -117,6 +148,16 @@ export function shareUseCases(ports: SharePorts) {
     return pack;
   }
 
+  /** `preparing`, for what may leave with the decisions (AIV-P1-306): a decided pack, with no raw file or contact detail. */
+  async function releasing(ctx: WorkspaceContext, packId: string, content: object, lock: boolean) {
+    const pack = await preparing(ctx, packId, lock);
+    // SAFETY: results go out only once a person recorded every decision (AGENTS.md 1.5).
+    if (pack.status !== 'decided') throw new PackError('pack_not_ready');
+    // SAFETY: an email cannot be taken back, so a file link or a contact detail refuses the whole send (AGENTS.md 1.9).
+    if (carriesRawFileOrContact(content)) throw new PackError('raw_data_in_view');
+    return pack;
+  }
+
   return {
     /** One link per recipient in the caller's one transaction: all of them, or none (AIV-P1-218). */
     async sharePack(
@@ -127,8 +168,7 @@ export function shareUseCases(ports: SharePorts) {
       const input = shareInputSchema.parse(raw);
       const pack = await preparing(ctx, input.packId);
       // SAFETY: a view with a file link or a contact detail is never shared (AGENTS.md 1.9).
-      if (input.recipients.some((r) => carriesRawFileOrContact(r.view as ClientView)))
-        throw new PackError('raw_data_in_view');
+      if (input.recipients.some((r) => carriesRawFileOrContact(r.view))) throw new PackError('raw_data_in_view');
       const sharedAt = now();
       const expiresAt = shareExpiry(sharedAt, await ports.shareDays(ctx));
       const made: { share: PackShare; token: string }[] = [];
@@ -239,6 +279,33 @@ export function shareUseCases(ports: SharePorts) {
       for (const share of shares)
         await ports.auditUndone(ctx, pack, { ...share, revokedAt: at, revokedBy: ctx.userId });
       return { undone: shares.length };
+    },
+
+    async checkResults(ctx: WorkspaceContext, packId: string, content: object): Promise<void> {
+      await releasing(ctx, packId, content, false);
+    },
+
+    async emailResults(
+      ctx: WorkspaceContext,
+      raw: ResultsInput,
+      content: object,
+      queue: (recipient: { name: string; email: string }) => Promise<{ messageId: string } | null>,
+    ): Promise<{ queued: number }> {
+      const { packId, sendId, recipients } = resultsInputSchema.parse(raw);
+      // Locked: a second confirm of the same send waits here, then finds each email queued.
+      const pack = await releasing(ctx, packId, content, true);
+      const sent: { name: string; sendId: string; messageId: string }[] = [];
+      for (const r of recipients) {
+        const queued = await queue(r);
+        if (queued) sent.push({ name: r.name, sendId, messageId: queued.messageId });
+      }
+      // The audit entries are the transaction's last writes (AGENTS.md 3.6).
+      for (const s of sent) await ports.auditResultsEmailed(ctx, pack, s);
+      return { queued: sent.length };
+    },
+
+    async exportResults(ctx: WorkspaceContext, packId: string, content: object): Promise<void> {
+      await ports.auditExported(ctx, await releasing(ctx, packId, content, true), 'text');
     },
   };
 }

@@ -115,9 +115,9 @@ const RAW_OR_CONTACT = [
 
 /**
  * Whether the view carries a raw file link or a contact detail. The view has no such field by construction; this is
- * the second check, on the stored JSON as a whole, before anything is shared.
+ * the second check, on the JSON as a whole, before anything is shared or sent (AIV-P1-306).
  */
-export const carriesRawFileOrContact = (view: ClientView): boolean => {
+export const carriesRawFileOrContact = (view: object): boolean => {
   const json = JSON.stringify(view);
   return RAW_OR_CONTACT.some((pattern) => pattern.test(json));
 };

@@ -196,6 +196,61 @@ export const packReminderData = packSharedData.extend({ answerBy: z.iso.date() }
 export type PackReminderData = z.infer<typeof packReminderData>;
 
 /**
+ * The results of a decided pack, in the email itself (AIV-P1-306), to the people the recruiter confirmed. The one email
+ * that carries candidate data to someone else: AGENTS.md 1.2 names the exception. Finished text in named fields only, built by the web
+ * app's `resultsReport`; `resultsText` is its plain-text form, the same text "Copy report" gives.
+ */
+export const packResultsData = z.strictObject({
+  /** The subject too: the event and the job, never a name or a score. */
+  title: z.string().min(1),
+  /** "Decisions recorded by Ayesha Perera on 7 Dec 2026". */
+  recorded: z.string().min(1),
+  /** In the pack's order. */
+  people: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        decision: z.string().min(1),
+        /** The score line, and "N now · M when added" where the pack shows both. */
+        scores: z.array(z.string().min(1)).min(1),
+        sections: z.array(
+          z.strictObject({
+            title: z.string().min(1),
+            /** `source`: what the line rests on; null for a line that states no finding ("No scorecard submitted yet"). */
+            items: z.array(z.strictObject({ text: z.string().min(1), source: z.string().min(1).nullable() })).min(1),
+          }),
+        ),
+      }),
+    )
+    .min(1),
+  /** The scores' basis, then "Ranking orders attention. A person made every decision here.", last. */
+  closing: z.array(z.string().min(1)).min(1),
+});
+export type PackResultsData = z.infer<typeof packResultsData>;
+
+/** The report as plain text: the email's plain-text body and the copied report, so the two are always the same. */
+export const resultsText = (report: PackResultsData): string =>
+  [
+    report.title,
+    report.recorded,
+    ...report.people.flatMap((p) => [
+      '',
+      '',
+      p.name,
+      p.decision,
+      ...p.scores,
+      ...p.sections.flatMap((s) => [
+        '',
+        s.title,
+        ...s.items.flatMap((i) => [`- ${i.text}`, ...(i.source ? [`  ${i.source}`] : [])]),
+      ]),
+    ]),
+    '',
+    '',
+    ...report.closing,
+  ].join('\n');
+
+/**
  * A client sent their choices on a shared decision pack (AIV-P2-015), to the recruiter who shared it, from the client.
  * The job and the client's name only: no choice, feedback or candidate evidence leaves in the email.
  */
@@ -231,6 +286,7 @@ export const TEMPLATES = {
   'rubric-returned': rubricReturnedData,
   'pack-shared': packSharedData,
   'pack-reminder': packReminderData,
+  'pack-results': packResultsData,
   'client-responded': clientRespondedData,
   'workspace-approved': workspaceApprovedData,
   'workspace-rejected': workspaceRejectedData,

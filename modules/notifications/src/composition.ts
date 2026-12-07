@@ -5,7 +5,7 @@ import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   queueEmail,
   queueReminder,
@@ -18,6 +18,7 @@ import {
   EmailNotDeliveredV1,
   EmailQueuedV1,
   type EmailNotDelivered,
+  type MessageStatus,
   type NotificationsContract,
   type ReminderQueue,
 } from './contracts/index.ts';
@@ -56,6 +57,23 @@ async function cancelQueued(ctx: { tx: Tx; workspaceId: string }, causedBy: stri
   return true;
 }
 
+/**
+ * The send log's status per message id, in the caller's workspace transaction (AIV-P1-306): the pack page's "Not
+ * delivered". Opens nothing sealed, so it works where sending is off too. Not authorised itself: pass only ids read from
+ * a record the member may see.
+ */
+export async function messageStatuses(
+  ctx: { tx: Tx; workspaceId: string },
+  ids: string[],
+): Promise<Map<string, MessageStatus>> {
+  if (ids.length === 0) return new Map();
+  const rows = await ctx.tx
+    .select({ id: message.id, status: message.status })
+    .from(message)
+    .where(and(eq(message.workspaceId, ctx.workspaceId), inArray(message.id, ids)));
+  return new Map(rows.map((r) => [r.id, r.status]));
+}
+
 /** EmailNotDelivered.v1 for a row just marked failed or bounced, in that transaction; once per message (AIV-P1-170). */
 const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, status: 'failed' | 'bounced') =>
   enqueue(tx, outbox, EmailNotDeliveredV1, {
@@ -87,6 +105,20 @@ export function createNotifications(config: {
   return {
     deleteUrl: (workspaceId, candidateId) => `${config.origin}/l/delete/${deleteLinks.token(workspaceId, candidateId)}`,
     cancelQueued,
+    hasQueued: async (ctx, causedBy, to) =>
+      (
+        await ctx.tx
+          .select({ id: message.id })
+          .from(message)
+          .where(
+            and(
+              eq(message.workspaceId, ctx.workspaceId),
+              eq(message.causedBy, causedBy),
+              eq(message.recipientHash, sealer.hash(to)),
+            ),
+          )
+          .limit(1)
+      ).length > 0,
     queueEmail: (ctx, input) =>
       queueEmail(
         {

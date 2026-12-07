@@ -30,6 +30,7 @@ const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')
 const HASSAN = { name: 'Hassan Barakat', email: 'hassan.barakat@example.com' };
 const links = (over: Partial<ClientLinks> = {}): ClientLinks => ({
   links: [],
+  results: [],
   days: 14,
   expiresAt: new Date('2026-12-18T08:00:00.000Z'),
   outbound: true,

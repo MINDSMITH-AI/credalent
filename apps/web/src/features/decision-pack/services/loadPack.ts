@@ -54,6 +54,25 @@ export const loadPackPreview = (jobId: string, packId: string): Promise<PackPrev
 export const previewIn = (ctx: WorkspaceContext, jobId: string, packId: string): Promise<PackPreview | 'notFound'> =>
   isId(jobId) && isId(packId) ? openPack(ctx, jobId, packId, readPreview) : Promise.resolve('notFound');
 
+/**
+ * The pack for its results report (AIV-P1-306), inside a context already open. A member whose summary is still being
+ * written reads as one with none, with the competencies of the assessment they joined with: an email cannot say
+ * "Preparing summary". Throws what `getPack` throws.
+ */
+export const resultsIn = (ctx: WorkspaceContext, jobId: string, packId: string): Promise<PackPage | 'notFound'> =>
+  openPack(ctx, jobId, packId, async (_ctx, page, { pack, rubric }) => {
+    const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const) ?? []);
+    const joined = new Map(pack.members.map((m) => [m.candidateId, m.assessmentId] as const));
+    const members: PackPage['members'] = [];
+    for (const m of page.members)
+      members.push(
+        m.summary.status === 'preparing'
+          ? { ...m, summary: await withoutSummary(ctx, joined.get(m.candidateId) ?? '', names) }
+          : m,
+      );
+    return { ...page, members };
+  });
+
 const readPreview = async (
   ctx: WorkspaceContext,
   page: PackPage,
@@ -138,8 +157,17 @@ async function cardOf(
 ): Promise<CardSummary> {
   if (!stored) return { status: 'preparing' };
   if (stored.summary) return { status: 'ready', summary: stored.summary };
+  return withoutSummary(ctx, member.assessmentId, names);
+}
+
+/** An unavailable card: the competencies meeting the job's need and those short of it, from the named assessment. */
+async function withoutSummary(
+  ctx: WorkspaceContext,
+  assessmentId: string,
+  names: ReadonlyMap<string, string>,
+): Promise<CardSummary> {
   // The snapshot the member joined with, never a newer result. Not authorised itself: `getPack` authorised this job.
-  const snapshot = names.size ? await readSnapshotAsSystem(ctx, member.assessmentId) : null;
+  const snapshot = names.size ? await readSnapshotAsSystem(ctx, assessmentId) : null;
   const rows = snapshot ? byNeed(needRows(snapshot.competencies, names)) : null;
   return { status: 'unavailable', strengths: rows?.strengths ?? [], risks: rows?.risks ?? [] };
 }

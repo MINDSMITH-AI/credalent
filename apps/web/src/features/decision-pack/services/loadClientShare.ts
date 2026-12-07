@@ -1,17 +1,42 @@
 import { PackError, type ClientResponse } from '@credalent/decisions';
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { getIdentity } from '@/server/auth';
 import { getClientShares, getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
-import { outboundOn } from '@/server/notifications';
+import { messageStatuses, outboundOn } from '@/server/notifications';
+import { getAudit } from '@/server/operator';
 import { publicEntry } from '@/server/publicEntry';
 import { windowLimiter } from '@/server/rateLimit';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import type { SentResult } from '../domain/resultsReport.ts';
 import { clientViewFrom, type ClientLinks, type ClientView, type ShareDates } from '../domain/pack.ts';
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
+
+/**
+ * The results emails sent from the pack, newest first (AIV-P1-306): who and when from the audit log, whether it arrived
+ * from the send log. Not authorised itself: the caller has read the pack as someone who may share it.
+ */
+async function sentResults(ctx: WorkspaceContext, packId: string): Promise<SentResult[]> {
+  const entries = (await getAudit().listFor(ctx.workspaceId, { type: 'pack', id: packId }, ctx)).filter(
+    (e) => e.action === 'pack.results_emailed',
+  );
+  const statuses = await messageStatuses(
+    ctx,
+    entries.map((e) => String(e.after?.['messageId'])),
+  );
+  return entries.toReversed().map((e) => {
+    const status = statuses.get(String(e.after?.['messageId']));
+    return {
+      id: e.id,
+      name: e.note ?? '',
+      at: e.occurredAt,
+      status: status === 'sent' ? 'sent' : status === 'queued' ? 'sending' : 'notDelivered',
+    };
+  });
+}
 
 /**
  * The pack's client links for its page (AIV-P2-013), with the workspace's link length and who the email is from; null
@@ -34,6 +59,7 @@ export async function loadClientLinks(jobId: string, packId: string): Promise<Cl
       const owner = ownerId ? await getIdentity().getUser(ownerId) : null;
       return {
         links,
+        results: await sentResults(ctx, packId),
         days,
         expiresAt: new Date(Date.now() + days * 86_400_000),
         outbound: outboundOn(),

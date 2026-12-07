@@ -1,0 +1,41 @@
+Practice data: nothing here is a real person
+
+Sent by Ayesha Perera at Meridian Talent through Credalent
+
+Interview results: Senior AI Engineer
+Decisions recorded by Ayesha Perera on 7 Dec 2026
+
+
+Sara Al Qahtani
+Advance to Round 2
+75 of 100 backed by evidence · up to 100 if claims hold
+
+Interview results
+- Round 1 · 1 scorecard
+
+Strengths shown by evidence
+- Built and ran the merchant assistant.
+  Source: llm-eval-harness
+
+Outstanding risks
+- The 40% cost cut rests on her word.
+  Claim, not yet shown in work. Source: CV
+
+
+Arjun Menon
+Hold
+60 of 100 backed by evidence · up to 70 if claims hold
+64 now · 60 when added on 1 Dec
+
+Interview results
+- No scorecard submitted yet
+
+
+Observed: counted from inspected work.
+Ranking orders attention. A person made every decision here.
+
+--
+Meridian Talent
+You are receiving this because a recruiter sent you the interview results.
+Replies go to Ayesha Perera.
+Privacy: https://credalent.example/privacy

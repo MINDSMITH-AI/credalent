@@ -18,6 +18,7 @@ import type {
   OpenedShare,
   RespondAlongside,
   RespondOutcome,
+  ResultsInput,
   ShareInput,
   ShareSummary,
 } from '../application/shares.ts';
@@ -66,6 +67,7 @@ export type {
   OpenedShare,
   RespondAlongside,
   RespondOutcome,
+  ResultsInput,
   ShareInput,
   ShareSummary,
 } from '../application/shares.ts';
@@ -226,6 +228,27 @@ export interface DecisionsContract {
     packId: string,
     cancel?: (shareId: string) => Promise<boolean>,
   ): Promise<{ undone: number }>;
+  /**
+   * Whether the decided pack's results may leave (AIV-P1-306), for their preview: writes nothing. `content` is the report
+   * and the cited sources it was built from. Access as `sharePack`. Throws `PackError` `pack_not_found`,
+   * `pack_not_ready` (no recorded decisions), `raw_data_in_view` (a file link, an email or a phone number in `content`).
+   */
+  checkResults(ctx: WorkspaceContext, packId: string, content: object): Promise<void>;
+  /**
+   * Emails the results to 1 to 10 people (AIV-P1-306), only from the person's confirm: checks as `checkResults` with the
+   * pack locked, runs `queue` per recipient (the caller queues that email, or returns null when this `sendId` already
+   * did), then audits one `pack.results_emailed` per email queued (the recipient's name as the note, never the address),
+   * last. All in the caller's transaction: every email and entry, or none. Also throws a zod error for a malformed input
+   * or an address listed twice.
+   */
+  emailResults(
+    ctx: WorkspaceContext,
+    input: ResultsInput,
+    content: object,
+    queue: (recipient: { name: string; email: string }) => Promise<{ messageId: string } | null>,
+  ): Promise<{ queued: number }>;
+  /** Records that the results were copied out as text (AIV-P1-306): checks as `checkResults`, audits `pack.exported`. */
+  exportResults(ctx: WorkspaceContext, packId: string, content: object): Promise<void>;
   /**
    * The member's own client links on jobs they can see, newest first, each with its pack's job, the client's name, its
    * state and when the client responded (AIV-P2-015): My desk's "Client decisions received" and what waits on a client.

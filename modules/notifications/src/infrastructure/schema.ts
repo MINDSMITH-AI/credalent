@@ -47,6 +47,11 @@ export const message = notifications
       uniqueIndex('message_pack_reminder_key')
         .on(t.workspaceId, t.causedBy)
         .where(sql`${t.template} = 'pack-reminder'`),
+      // One results email per recipient and send (AIV-P1-306): its cause is the send id made with the preview, so a double
+      // click or a repeated confirm queues nothing more.
+      uniqueIndex('message_pack_results_key')
+        .on(t.workspaceId, t.causedBy, t.recipientHash)
+        .where(sql`${t.template} = 'pack-results'`),
       tenantPolicy('message_tenant_isolation', t.workspaceId),
       pgPolicy('message_delivery_report_read', { for: 'select', to: 'aivera_app', using: namedProviderId }),
       pgPolicy('message_delivery_report_mark', {

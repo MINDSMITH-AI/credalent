@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { resultsText, type PackResultsData } from '@credalent/notifications';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EmailResults, SentResults } from '@/features/decision-pack/components/EmailResults.tsx';
+import type { ClientLinks } from '@/features/decision-pack/domain/pack.ts';
+import { useResultsController } from '@/features/decision-pack/hooks/useResultsController.ts';
+
+// AIV-P1-306: "Email the results" with its controller; the server actions, the clipboard and the router are faked. What
+// the server checks is results.test.ts and tests/integration/src/pack-results.test.ts. Synthetic cast only.
+const fake = vi.hoisted(() => ({
+  previewResults: vi.fn(),
+  sendResults: vi.fn(),
+  copyResults: vi.fn(),
+  write: vi.fn(),
+  refresh: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fake.refresh }) }));
+vi.mock('@/features/decision-pack/services/results.ts', () => ({
+  previewResults: fake.previewResults,
+  sendResults: fake.sendResults,
+  copyResults: fake.copyResults,
+}));
+vi.mock('@/features/decision-pack/services/clipboard.ts', () => ({ copyWhenReady: fake.write }));
+
+const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')}`;
+const HASSAN = { name: 'Hassan Barakat', email: 'hassan.barakat@example.com' };
+const ids = { jobId: id(1), packId: id(2) };
+const report = (score = 75): PackResultsData => ({
+  title: 'Interview results: Senior AI Engineer',
+  recorded: 'Decisions recorded by Ayesha Perera on 7 Dec 2026',
+  people: [
+    {
+      name: 'Sara Al Qahtani',
+      decision: 'Advance to Round 2',
+      scores: [`${score} of 100 backed by evidence · up to 100 if claims hold`],
+      sections: [{ title: 'Strengths shown by evidence', items: [{ text: 'Built it.', source: 'Source: repo' }] }],
+    },
+  ],
+  closing: ['Ranking orders attention. A person made every decision here.'],
+});
+const ready = (over: object = {}) => ({
+  status: 'ready',
+  report: report(),
+  digest: 'a'.repeat(64),
+  sendId: id(5),
+  ...over,
+});
+const links = (over: Partial<ClientLinks> = {}): ClientLinks => ({
+  links: [],
+  results: [],
+  days: 14,
+  expiresAt: new Date('2026-12-18T08:00:00.000Z'),
+  outbound: true,
+  sender: 'Ayesha Perera',
+  workspace: 'Meridian Talent',
+  hiringOwner: HASSAN,
+  ...over,
+});
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+beforeEach(() => void fake.previewResults.mockResolvedValue(ready()));
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+function Harness({ value }: { value: ClientLinks }) {
+  return <EmailResults view={useResultsController(ids, value)} links={value} />;
+}
+async function open(value = links()) {
+  render(
+    <IntlProvider {...intl}>
+      <Harness value={value} />
+    </IntlProvider>,
+  );
+  expect(fake.previewResults).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole('button', { name: value.outbound ? 'Email the results' : 'Copy the results' }),
+  );
+  return screen.getByRole('dialog');
+}
+const press = (dialog: HTMLElement, name: string) => userEvent.click(within(dialog).getByRole('button', { name }));
+
+describe('Scenario: Preview, confirm, send', () => {
+  it('offers the hiring owner first, shows every line of the email and both warnings, and sends nothing yet', async () => {
+    const dialog = await open();
+    expect(within(dialog).getAllByRole('group')[0]).toBe(
+      within(dialog).getByRole('group', { name: 'Hassan Barakat, hiring owner' }),
+    );
+    const email = within(dialog).getByRole('region', { name: 'The email' });
+    for (const line of resultsText(report()).split('\n'))
+      expect(email.textContent).toContain(line.replace(/^(- | {2})/, ''));
+    expect(email.textContent).toContain('Subject: Interview results: Senior AI Engineer');
+    expect(email.textContent).toContain('Replies go to Ayesha Perera.');
+    expect(dialog.textContent).toContain('You cannot unsend this email.');
+    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
+    expect(fake.sendResults).not.toHaveBeenCalled();
+  });
+
+  it('offers up to 9 more people', async () => {
+    const dialog = await open();
+    for (let i = 0; i < 9; i += 1) await press(dialog, 'Add another person');
+    expect(within(dialog).getByRole('group', { name: 'Person 10' })).toBeDefined();
+    expect(within(dialog).queryByRole('button', { name: 'Add another person' })).toBeNull();
+  });
+
+  it('a double click sends once: the digest, the send id and the people, never the report', async () => {
+    fake.sendResults.mockResolvedValue({ status: 'sent' });
+    const dialog = await open();
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Send email' }));
+    expect(fake.sendResults).toHaveBeenCalledExactlyOnceWith({
+      ...ids,
+      digest: 'a'.repeat(64),
+      sendId: id(5),
+      recipients: [HASSAN],
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fake.refresh).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Scenario Outline: Nothing is sent', () => {
+  it.each([
+    ['notDecided', 'Record the decisions first.'],
+    ['rawData', 'This pack quotes a contact detail or a file link, so it cannot be shared. Nothing was sent.'],
+  ])('a preview refused as %s says why, with no report and Send disabled', async (error, message) => {
+    fake.previewResults.mockResolvedValue({ status: 'error', error });
+    const dialog = await open();
+    expect(within(dialog).getByRole('alert').textContent).toBe(message);
+    expect(within(dialog).getByRole('button', { name: 'Send email' })).toHaveProperty('disabled', true);
+  });
+
+  it('a pack that changed sends nothing and shows its new preview; the next confirm sends that one', async () => {
+    const dialog = await open();
+    fake.sendResults.mockResolvedValueOnce({ status: 'error', error: 'changed' });
+    fake.previewResults.mockResolvedValue(ready({ report: report(81), digest: 'b'.repeat(64), sendId: id(6) }));
+    await press(dialog, 'Send email');
+    expect(within(dialog).getByRole('alert').textContent).toBe('The pack changed. Check the email again.');
+    expect(dialog.textContent).toContain('81 of 100 backed by evidence');
+    fake.sendResults.mockResolvedValue({ status: 'sent' });
+    await press(dialog, 'Send email');
+    expect(fake.sendResults).toHaveBeenLastCalledWith(
+      expect.objectContaining({ digest: 'b'.repeat(64), sendId: id(6) }),
+    );
+  });
+
+  it('an address listed twice is named on its row, and a failed send keeps the dialog with what was typed', async () => {
+    const dialog = await open();
+    await press(dialog, 'Add another person');
+    const person = within(dialog).getByRole('group', { name: 'Person 2' });
+    await userEvent.type(within(person).getByRole('textbox', { name: 'Name' }), 'Hassan again');
+    const email = within(person).getByRole('textbox', { name: 'Email' });
+    await userEvent.type(email, 'HASSAN.barakat@example.com');
+    await press(dialog, 'Send email');
+    expect(within(person).getByRole('alert').textContent).toBe('This address is already listed.');
+    expect(fake.sendResults).not.toHaveBeenCalled();
+
+    await userEvent.clear(email);
+    await userEvent.type(email, 'panel.lead@example.com');
+    fake.sendResults.mockRejectedValue(new Error('offline'));
+    await press(dialog, 'Send email');
+    expect(within(dialog).getByRole('alert').textContent).toBe('That did not go through. Nothing was sent.');
+    expect(email).toHaveProperty('value', 'panel.lead@example.com');
+  });
+});
+
+describe('Scenario: Email is off in the pilot', () => {
+  const off = links({ outbound: false });
+  beforeEach(() => {
+    fake.copyResults.mockResolvedValue({ status: 'copied', text: resultsText(report()) });
+  });
+
+  it('offers "Copy report", no recipients and no send, and copies the text the server gave out', async () => {
+    const copied: string[] = [];
+    fake.write.mockImplementation(async (text: Promise<string>) => void copied.push(await text));
+    const dialog = await open(off);
+    expect(within(dialog).queryByRole('button', { name: 'Send email' })).toBeNull();
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    await press(dialog, 'Copy report');
+    expect(fake.copyResults).toHaveBeenCalledExactlyOnceWith({ ...ids, digest: 'a'.repeat(64) });
+    expect(copied).toEqual([resultsText(report())]);
+    expect(within(dialog).getByRole('status').textContent).toBe('Report copied.');
+    expect(fake.sendResults).not.toHaveBeenCalled();
+  });
+
+  it('a clipboard the browser refuses says so; a changed pack copies nothing and reloads', async () => {
+    fake.write.mockRejectedValue(new Error('NotAllowedError'));
+    const dialog = await open(off);
+    await press(dialog, 'Copy report');
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/^The report was not copied\./);
+    fake.copyResults.mockResolvedValue({ status: 'error', error: 'changed' });
+    fake.write.mockImplementation(async (text: Promise<string>) => void (await text));
+    await press(dialog, 'Copy report');
+    expect(within(dialog).getByRole('alert').textContent).toBe('The pack changed. Check the email again.');
+    expect(fake.previewResults).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Scenario: An email that does not arrive', () => {
+  it('reads "Not delivered" with an icon for that person only', () => {
+    const at = new Date('2026-12-07T08:00:00.000Z');
+    render(
+      <IntlProvider {...intl}>
+        <SentResults
+          results={[
+            { id: 'a', name: 'Hassan Barakat', at, status: 'notDelivered' },
+            { id: 'b', name: 'Panel lead', at, status: 'sent' },
+            { id: 'c', name: 'CPO, Payments', at, status: 'sending' },
+          ]}
+        />
+      </IntlProvider>,
+    );
+    const items = within(screen.getByRole('region', { name: 'Results emailed' })).getAllByRole('listitem');
+    expect(items.map((item) => [item.textContent, item.querySelector('svg') !== null])).toEqual([
+      ['Hassan Barakat · 7 Dec 2026Not delivered', true],
+      ['Panel lead · 7 Dec 2026Sent', false],
+      ['CPO, Payments · 7 Dec 2026Sending', false],
+    ]);
+  });
+});
