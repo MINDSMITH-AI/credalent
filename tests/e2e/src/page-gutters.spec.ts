@@ -95,8 +95,26 @@ test.describe('recruiter app', () => {
     await expectGutters(page, href ?? '');
   });
 
+  // The base-layer rule caps a plain paragraph, and a max-w utility on a paragraph still wins over it.
+  test('Scenario: a max-w class beats the paragraph rule', async ({ page }) => {
+    await page.goto('/app/jobs');
+    const limits = await page.evaluate(() => {
+      const main = document.querySelector('main#content');
+      const make = (cls: string) => {
+        const p = document.createElement('p');
+        p.className = cls;
+        main?.append(p);
+        return getComputedStyle(p).maxWidth;
+      };
+      return [make(''), make('max-w-none'), make('max-w-3xl')];
+    });
+    expect(limits[0]).not.toBe('none');
+    expect(limits[1]).toBe('none');
+    expect(limits[2]).toBe('768px');
+  });
+
   // The ranking chart keeps a readable size on a wide screen, start-aligned, instead of filling the page.
-  test('Scenario: text and charts stay readable at 2560 px', async ({ page }) => {
+  test('Scenario: the ranking chart keeps a readable size at 2560 px', async ({ page }) => {
     await page.setViewportSize({ width: 2560, height: 900 });
     await page.goto('/app/jobs');
     const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).first().getAttribute('href');

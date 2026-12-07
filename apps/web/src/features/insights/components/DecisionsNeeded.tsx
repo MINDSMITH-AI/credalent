@@ -133,7 +133,7 @@ export function DecisionsNeeded({ items }: { items: DecisionItem[] }) {
         <p className="text-meta text-text-2">{t('lead')}</p>
       </div>
       {items.length === 0 ? (
-        <p className="border-t border-border px-5 py-4 text-body text-text-2">{t('none')}</p>
+        <p className="max-w-none border-t border-border px-5 py-4 text-body text-text-2">{t('none')}</p>
       ) : (
         <ul>
           {items.map((item) => (

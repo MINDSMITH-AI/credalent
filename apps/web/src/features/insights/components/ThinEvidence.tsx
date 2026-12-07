@@ -49,11 +49,11 @@ export function ThinEvidence({
         <p className="text-meta text-text-2">{t('lead')}</p>
       </div>
       {rows === null ? (
-        <p role="alert" className="border-t border-border px-5 py-4 text-body text-text-2">
+        <p role="alert" className="max-w-none border-t border-border px-5 py-4 text-body text-text-2">
           {tMetrics('error')}
         </p>
       ) : rows.length === 0 ? (
-        <p className="border-t border-border px-5 py-4 text-body text-text-2">{t('none')}</p>
+        <p className="max-w-none border-t border-border px-5 py-4 text-body text-text-2">{t('none')}</p>
       ) : (
         <ul>
           {rows.map((row) => (

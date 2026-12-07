@@ -34,9 +34,9 @@
 }
 
 /* AIV-P1-309: the shells no longer cap the page width, so reading text keeps a line length of its own. In the base layer,
-   so any max-w class on a paragraph still wins. */
+   so any max-w class on a paragraph still wins. Only the two shells' mains carry the attribute, not the candidate site or sign-in. */
 @layer base {
-  main#content p {
+  main#content[data-page-shell] p {
     max-width: 72ch;
   }
 }

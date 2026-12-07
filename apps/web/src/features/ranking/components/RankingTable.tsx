@@ -279,7 +279,7 @@ export function RankingTable({
         </details>
       </div>
       {ready?.awaitingRubric && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border bg-surface-subtle px-3.5 py-3 text-body text-text">
+        <p className="flex max-w-none flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border bg-surface-subtle px-3.5 py-3 text-body text-text">
           <span className="font-semibold">{t('awaitingRubric')}</span>
           {/* jobPageHref builds the path from the job id, which typed routes cannot check. */}
           <Link href={jobPageHref(ready.jobId, 'rubric') as Route} className="underline underline-offset-3">

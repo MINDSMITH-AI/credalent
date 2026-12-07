@@ -71,7 +71,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
           {t('undone')}
         </output>
       )}
-      <div className="grid max-w-6xl items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-4">
           {view.showSent && page.sent ? (
             <SentShortlist page={page} sent={page.sent} view={view} />
@@ -358,7 +358,7 @@ function Note({ view }: { view: SendView }) {
       <Textarea
         id={id}
         rows={3}
-        className="resize-y"
+        className="max-w-3xl resize-y"
         aria-describedby={`${id}-hint${view.noteTooLong ? ` ${id}-error` : ''}`}
         aria-invalid={view.noteTooLong || undefined}
         value={view.note}

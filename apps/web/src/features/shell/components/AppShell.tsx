@@ -304,10 +304,15 @@ export function AppShell({
           </form>
         </div>
       </nav>
-      <main id="content" tabIndex={-1} className="w-full px-[clamp(1rem,3vw,2rem)] pt-6 pb-14 lg:col-start-2">
+      <main
+        id="content"
+        data-page-shell
+        tabIndex={-1}
+        className="w-full px-[clamp(1rem,3vw,2rem)] pt-6 pb-14 lg:col-start-2"
+      >
         {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
         {member.workspace.status === 'suspended' && (
-          <p className="mb-6 flex items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-4 text-body text-warn-text">
+          <p className="mb-6 flex max-w-none items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-4 text-body text-warn-text">
             <svg {...icon} className="mt-0.5 size-5 shrink-0">
               <rect x="7" y="5" width="3" height="14" rx="1" />
               <rect x="14" y="5" width="3" height="14" rx="1" />
