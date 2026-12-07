@@ -435,6 +435,13 @@
       "when": 1796673320412,
       "tag": "0061_guidelines_read_action",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796675633786,
+      "tag": "0062_consent_recorded_action",
+      "breakpoints": true
     }
   ]
 }

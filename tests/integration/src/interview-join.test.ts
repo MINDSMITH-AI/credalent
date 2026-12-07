@@ -8,7 +8,12 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createIntake, findApplication } from '@credalent/intake/composition';
-import { GUIDELINES_VERSION, type InterviewJoin, type InterviewsContract } from '@credalent/interviews';
+import {
+  CONSENT_VERSION,
+  GUIDELINES_VERSION,
+  type InterviewJoin,
+  type InterviewsContract,
+} from '@credalent/interviews';
 import { createInterviewJoin, createInterviews } from '@credalent/interviews/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
@@ -25,6 +30,8 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 
 const AYESHA = '0190d4a2-0000-7000-8000-0000000a1e5a'; // recruiter and admin, creator of both workspaces
 const LINA = '0190d4a2-0000-7000-8000-0000000011aa'; // interviewer granted Senior AI Engineer
+const HANA = '0190d4a2-0000-7000-8000-0000000b0a4a'; // hiring owner granted Senior AI Engineer
+const OMAR = '0190d4a2-0000-7000-8000-0000000b0a4b'; // interviewer with no grant
 const NOW = new Date('2026-12-08T09:55:00.000Z'); // Tue 8 Dec, 13:55 in Dubai
 const TWO_HOURS = 2 * 3_600_000;
 const AT = new Date('2026-12-08T10:00:00.000Z'); // 14:00 in Dubai
@@ -157,7 +164,8 @@ beforeAll(async () => {
   w2 = await newWorkspace('Gulf Talent Partners');
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-      (${w1}, ${LINA}, 'interviewer', 'active')`),
+      (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active'),
+      (${w1}, ${OMAR}, 'interviewer', 'active')`),
   );
   jobId = await as(
     AYESHA,
@@ -189,6 +197,7 @@ beforeAll(async () => {
     const sent = await jobs.submitRubric(ctx, saved.id);
     await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
     await workspaces.grantJobAccess(ctx, { userId: LINA, jobId });
+    await workspaces.grantJobAccess(ctx, { userId: HANA, jobId });
   });
   const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
   competencyId = rubric?.competencies[0]?.id ?? '';
@@ -266,6 +275,8 @@ describe('Scenario: The candidate opens the call from his page without signing i
       guidelinesVersion: null,
       meetingTool: 'teams',
       meetingUrl: null,
+      consent: null,
+      started: false,
     });
     // The page names nobody, and the response holds nothing of the link.
     expect(JSON.stringify(page)).not.toMatch(/Daniel|Novak|microsoft/);
@@ -438,5 +449,169 @@ describe('Scenario: The token lookup is tenant-safe', () => {
     // Column grants: the role reads the hash and workspace of the row and nothing else (no interview id, no tick).
     await expect(publicRead(sha256(token), 'interview_id')).rejects.toThrow(/42501|permission denied/);
     await expect(publicRead(sha256(token), 'guidelines_read_at')).rejects.toThrow(/42501|permission denied/);
+  });
+});
+
+// AIV-P1-200: the candidate's answers about a transcript, live tasks and extra time, written from the same page link.
+const YES = { transcription: true, challenges: true, extraTime: true };
+const NO = { transcription: false, challenges: false, extraTime: false };
+const CALL_LINES = [
+  { role: 'interviewer', startMs: 60_000, endMs: 65_000, text: 'Did you build the evaluation set?' },
+  { role: 'candidate', startMs: 66_000, endMs: 72_000, text: 'I built a 200-question set with two reviewers.' },
+  { role: 'candidate', startMs: 25 * 60_000, endMs: 25 * 60_000 + 5000, text: 'Later, after I stopped it.' },
+] as const;
+const answers = (interviewId: string) =>
+  admin.execute<{ transcription: boolean; challenges: boolean; extra_time: boolean; wording_version: string }>(
+    sql`select transcription, challenges, extra_time, wording_version from interviews.candidate_consents
+      where interview_id = ${interviewId} order by answered_at`,
+  );
+const upload = (interviewId: string, userId = AYESHA, workspaceId = w1) =>
+  as(userId, workspaceId, (ctx) => interviews.storeTranscript(ctx, interviewId, CALL_LINES));
+const storedLines = async (interviewId: string) =>
+  (
+    await admin.execute<{ n: number }>(sql`select count(*)::int as n from interviews.transcript_lines l
+      join interviews.transcripts t on t.id = l.transcript_id where t.interview_id = ${interviewId}`)
+  )[0]?.n;
+
+describe('Scenario: Agree to both and ask for extra time (AIV-P1-200)', () => {
+  it('stores one row with the wording and the time, audits it last by the candidate, and lets a transcript through', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    const before = await writes();
+    const saved = await pages.recordConsent(token, CONSENT_VERSION, YES);
+    expect(saved).toMatchObject({
+      page: { consent: { ...YES, wordingVersion: 'interview-consent@1' }, started: false },
+      taken: true,
+    });
+    expect([...(await answers(interviewId))]).toEqual([
+      { transcription: true, challenges: true, extra_time: true, wording_version: 'interview-consent@1' },
+    ]);
+    const entry = await lastEntry();
+    expect(entry).toMatchObject({
+      action: 'interview.consent_recorded',
+      actor_type: 'candidate',
+      subject_id: interviewId,
+      // The answers stay in the row: the audit copy is append-only, and an extra-time request can stand in for health information.
+      after: { wording: 'interview-consent', revision: '1', via: 'signed link' },
+    });
+    expect(JSON.stringify(entry)).not.toContain(token);
+    // Nothing else changed: no interview, event or email, so no stage, score or rank either.
+    expect({ ...(await writes()), audit: before?.['audit'] }).toEqual(before);
+    // The recruiter and the interviewer read it, and the transcript gate lets a transcript through.
+    const seen = { ...YES, wordingVersion: 'interview-consent@1', withdrawnAt: null };
+    expect(await as(AYESHA, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toMatchObject(seen);
+    expect(await as(LINA, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toMatchObject(seen);
+    await upload(interviewId);
+    expect(await storedLines(interviewId)).toBe(3);
+  });
+
+  it('a repeat of the same answer stores and audits nothing more, a changed one is a new row in force', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    await pages.recordConsent(token, CONSENT_VERSION, YES);
+    const audited = (await writes())?.['audit'];
+    await pages.recordConsent(token, CONSENT_VERSION, YES);
+    expect((await writes())?.['audit']).toBe(audited);
+    expect(await answers(interviewId)).toHaveLength(1);
+    at = new Date(NOW.getTime() + 1000);
+    await pages.recordConsent(token, CONSENT_VERSION, { ...YES, challenges: false });
+    expect(await answers(interviewId)).toHaveLength(2);
+    expect(await as(AYESHA, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toMatchObject({
+      transcription: true,
+      challenges: false,
+    });
+  });
+});
+
+describe('Scenario: No consent means notes only (AIV-P1-200)', () => {
+  // SAFETY: mutation check: removed the `!window.agreed` refusal from `storeTranscript` -> the "No, notes only" and "never answered" cases stored lines
+  it.each([
+    ['"No, notes only"', NO],
+    ['no answer at all', null],
+  ])('%s: a transcript is refused, getConsent is %o and the call is still joinable', async (_what, given) => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    if (given) await pages.recordConsent(token, CONSENT_VERSION, given);
+    await expect(upload(interviewId)).rejects.toMatchObject({ code: 'no_transcription_consent' });
+    expect(await storedLines(interviewId)).toBe(0);
+    const consent = await as(AYESHA, w1, (ctx) => interviews.getConsent(ctx, interviewId));
+    expect(consent?.transcription ?? false).toBe(false);
+    if (!given) expect(consent).toBeNull();
+    // Joining never depends on the answer.
+    expect(await pages.confirmGuidelines(token, GUIDELINES_VERSION)).toMatchObject({ meetingUrl: MEETING });
+  });
+});
+
+describe('Scenario: Withdrawing during the call is honoured from that moment (AIV-P1-200)', () => {
+  it('after the start only "stop transcription" is taken, and only lines before it are kept', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    await pages.recordConsent(token, CONSENT_VERSION, YES);
+    at = new Date(AT.getTime() + 2 * 60_000);
+    // A change of mind to "no tasks" after the start is not taken.
+    expect(await pages.recordConsent(token, CONSENT_VERSION, { ...YES, challenges: false })).toMatchObject({
+      page: { started: true, consent: YES },
+      taken: false,
+    });
+    expect(await answers(interviewId)).toHaveLength(1);
+    at = new Date(AT.getTime() + 20 * 60_000);
+    expect(await pages.recordConsent(token, CONSENT_VERSION, { ...YES, transcription: false })).toMatchObject({
+      page: { consent: { transcription: false, challenges: true, extraTime: true } },
+      taken: true,
+    });
+    expect(await answers(interviewId)).toHaveLength(2);
+    expect(await as(AYESHA, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toMatchObject({
+      transcription: false,
+      withdrawnAt: new Date(AT.getTime() + 20 * 60_000),
+    });
+    await upload(interviewId);
+    expect(await storedLines(interviewId)).toBe(2);
+  });
+});
+
+describe('Scenario: The wording shown is the wording recorded, and answers stay private (AIV-P1-200)', () => {
+  it('keeps the wording version of each answer, whatever the page says now', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    await pages.recordConsent(await issue(interviewId), CONSENT_VERSION, YES);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`insert into interviews.candidate_consents
+        (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+        values (gen_random_uuid(), ${w1}, ${interviewId}, true, true, true, 'interview-consent@0', ${new Date(NOW.getTime() - 60_000).toISOString()})`),
+    );
+    // The newer answer is in force, with the wording it was given on.
+    expect(await as(AYESHA, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toMatchObject({
+      wordingVersion: 'interview-consent@1',
+    });
+  });
+
+  it('a wording that is not the current one, a closed link and a malformed answer record nothing', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const token = await issue(interviewId);
+    const before = await writes();
+    expect(await pages.recordConsent(token, 'interview-consent@0', YES)).toBeNull();
+    expect(await pages.recordConsent(token, CONSENT_VERSION, { transcription: true })).toBeNull();
+    expect(await pages.recordConsent('x'.repeat(43), CONSENT_VERSION, YES)).toBeNull();
+    const second = await issue(interviewId);
+    expect(await pages.recordConsent(token, CONSENT_VERSION, YES)).toBeNull();
+    expect(await pages.recordConsent(second, CONSENT_VERSION, YES)).not.toBeNull();
+    expect(await answers(interviewId)).toHaveLength(1);
+    expect((await writes())?.['emails']).toBe(before?.['emails']);
+  });
+
+  it('another workspace reads no answer, and a hiring owner and an interviewer with no grant see none', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    await pages.recordConsent(await issue(interviewId), CONSENT_VERSION, YES);
+    expect(await as(AYESHA, w2, (ctx) => interviews.getConsent(ctx, interviewId))).toBeUndefined();
+    expect(await as(AYESHA, w2, (ctx) => interviews.listConsents(ctx, [interviewId]))).toEqual({});
+    // SAFETY: mutation check: skipped the `interview.schedule` check for a viewer who is not the interviewer -> the hiring owner case failed (D2)
+    for (const who of [HANA, OMAR]) {
+      expect(await as(who, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toBeUndefined();
+      expect(await as(who, w1, (ctx) => interviews.listConsents(ctx, [interviewId]))).toEqual({});
+    }
+    // The recruiter and the interview's own interviewer do read it.
+    for (const who of [AYESHA, LINA])
+      expect(await as(who, w1, (ctx) => interviews.listConsents(ctx, [interviewId]))).toMatchObject({
+        [interviewId]: YES,
+      });
   });
 });

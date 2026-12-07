@@ -26,6 +26,7 @@ import type {
   TimeOfferView,
 } from '../application/offers.ts';
 import type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
+import type { Consent } from '../domain/consent.ts';
 import type { StoredGuide } from '../application/guide.ts';
 import type { SubmitScorecardInput, SubmittedScorecard } from '../application/submit.ts';
 import type { GuideStatus } from '../domain/guide.ts';
@@ -52,6 +53,7 @@ export type {
 export { OFFER_TIMES_MAX, pickPath, type OfferChannel } from '../domain/offer.ts';
 export type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
 export { GUIDELINES_VERSION, joinPath } from '../domain/candidateLink.ts';
+export { CONSENT_VERSION, type Consent, type ConsentAnswers } from '../domain/consent.ts';
 export type { StoredGuide } from '../application/guide.ts';
 export { AI_POLICIES, GUIDE_STATUSES, type GuideGap, type GuideStatus } from '../domain/guide.ts';
 export { MEETING_URL_MAX, meetingToolOf, meetingUrlSchema, type MeetingTool } from '../domain/meetingLink.ts';
@@ -190,6 +192,14 @@ export interface InterviewJoin {
    * Null for a closed link or another wording version. Changes no score, rank or stage.
    */
   confirmGuidelines(token: string, version: string): Promise<JoinPage | null>;
+  /**
+   * The candidate's answers (AIV-P1-200): a transcript, live tasks and extra time (`ConsentAnswers`). Stores a new row with
+   * the time and the wording version (`CONSENT_VERSION`) and audits `interview.consent_recorded` last, by the candidate;
+   * the newest row is in force. Until the scheduled time any answer is taken, then only "stop transcription". A repeat of
+   * the answer in force writes nothing; `taken` is false for an answer not allowed after the start. Null for a closed link, another wording version or input that is not three
+   * booleans. Joining never depends on it, and nothing that scores, ranks or moves a candidate reads it.
+   */
+  recordConsent(token: string, version: string, answers: unknown): Promise<{ page: JoinPage; taken: boolean } | null>;
 }
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
@@ -281,6 +291,15 @@ export interface InterviewsContract {
    * 2 hours after the scheduled time, or when the interview is moved, cancelled or its scorecard submitted.
    */
   issueCandidateLink(ctx: WorkspaceContext, interviewId: string): Promise<IssuedLink>;
+  /**
+   * The candidate's answer in force for an interview (AIV-P1-200): null when there is none (counts as no), undefined when
+   * the member is neither a holder of `interview.schedule` on its job (admins, recruiters) nor its own interviewer, so a
+   * hiring owner never sees it and the page shows no consent lines. Read only by the transcript and challenge gates, the
+   * live page and the interview calendar's panel.
+   */
+  getConsent(ctx: WorkspaceContext, interviewId: string): Promise<Consent | null | undefined>;
+  /** `getConsent` for several interviews at once, by interview id; a not visible interview is absent, one with no answer is null. */
+  listConsents(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, Consent | null>>;
   /** What `offerTimes` would answer, with the same refusals, writing nothing: for its preview. */
   checkTimes(ctx: WorkspaceContext, input: CheckTimesInput): Promise<CheckTimesResult>;
   /**

@@ -243,7 +243,7 @@ for (const [i, theme] of themes.entries())
     await expect(page.getByRole('link', { name: /Join the call/ })).toHaveCount(0);
     const tick = page.getByRole('checkbox', { name: 'I have read the guidelines' });
     await hydrated(tick);
-    // Keyboard: Tab from the top reaches the box, Space ticks it, and the call's link is the next stop.
+    // Keyboard: Tab from the top reaches the box, Space ticks it, and the call's link is reached after the consent questions.
     for (let n = 0; n < 5 && !(await tick.evaluate((el) => el === document.activeElement)); n++)
       await page.keyboard.press('Tab');
     await expect(tick).toBeFocused();
@@ -251,8 +251,12 @@ for (const [i, theme] of themes.entries())
     const join = page.getByRole('link', { name: 'Join the call in Teams' });
     await expect(join).toBeVisible();
     await expect(tick).toBeChecked();
-    // Focus stays on the box through the tick, so Tab goes on to the call's link.
+    // Focus stays on the box through the tick, so Tab goes on to the next control: the consent questions (AIV-P1-200)
+    // sit between the guidelines and the call's link, so the link is reached after them (two radio groups, extra time, Save).
+    await expect(tick).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('radio', { name: 'No, notes only' })).toBeFocused();
+    for (let n = 0; n < 4; n++) await page.keyboard.press('Tab');
     await expect(join).toBeFocused();
     await expectAccessible(page);
     expect(await guidelinesRead(name)).toBe(1);

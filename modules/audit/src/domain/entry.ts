@@ -135,6 +135,7 @@ export const ACTIONS = [
   // AIV-P1-199: the candidate ticked "I have read the guidelines" on their interview page, by the signed link: the
   // wording version only, never a name or the link.
   'interview.guidelines_read',
+  'interview.consent_recorded',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

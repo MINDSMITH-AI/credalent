@@ -16,6 +16,8 @@ const page: JoinPage = {
   guidelinesVersion: null,
   meetingTool: 'teams',
   meetingUrl: null,
+  consent: null,
+  started: false,
 };
 const fake = vi.hoisted(() => ({
   address: '203.0.113.1',
@@ -50,6 +52,9 @@ describe('loadJoin', () => {
         read: false,
         meetingTool: 'teams',
         meetingUrl: null,
+        consent: null,
+        consentWording: 'interview-consent@1',
+        started: false,
       },
     });
     expect(await loadJoin(TOKEN)).toEqual({ status: 'gone' });

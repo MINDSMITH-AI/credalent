@@ -6,7 +6,7 @@
 // window; it appears only after the guidelines are ticked, because the server sends the meeting link only then.
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Checkbox } from '@credalent/ui';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { GUIDELINE_LINES, type JoinModel } from '../domain/joinInterview.ts';
 
 const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
@@ -23,14 +23,13 @@ export function JoinClosed({ reason }: { reason: 'gone' | 'limited' }) {
   );
 }
 
-export function JoinPage({ model }: { model: JoinModel }) {
+export function JoinPage({ model, consent }: { model: JoinModel; consent?: ReactNode }) {
   const t = useTranslations('interviewJoin');
   // shortcut: one wording exists (interview-guidelines@1, which `page.wording` always names); a second version adds its
   // namespace here and picks by `page.wording`, so a tick made on the first keeps showing it.
   const g = useTranslations('interviewJoin.guidelines.interview-guidelines@1');
   const errorId = useId();
   const { page, result } = model;
-  if (result?.status === 'gone') return <JoinClosed reason="gone" />;
   const at = new Date(page.scheduledAt);
   const problem = result && result.status !== 'read' ? result.status : null;
   return (
@@ -72,6 +71,7 @@ export function JoinPage({ model }: { model: JoinModel }) {
           {problem && t(problem)}
         </p>
       </section>
+      {consent}
       {page.meetingTool === null && <p className="text-[16px] leading-6">{t('noLink')}</p>}
       {page.meetingTool && page.meetingUrl && (
         <div className="flex flex-col gap-3">

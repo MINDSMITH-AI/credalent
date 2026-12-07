@@ -9,6 +9,7 @@ import { Button, MatchRing, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { use, useState } from 'react';
+import { ConsentLines } from '@/features/interview-consent';
 import { dayIn, isRunning, untilStart, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
 import { scorecardHref, startable, type InterviewRow } from '../domain/interviews.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
@@ -106,6 +107,7 @@ function Chosen({
             ))}
         </p>
       </div>
+      {first.consent !== undefined && <ConsentLines consent={first.consent} scheduledAt={first.scheduledAt} />}
       {entry.look === 'withdrawn' && (
         <p className="text-meta text-text-2">
           {first.interviewer ? c('withdrawn', { name: first.interviewer }) : c('youWithdrawn')}

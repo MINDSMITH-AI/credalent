@@ -169,6 +169,24 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['modules/assessment/src/application/rank.ts', 'modules/assessment/src/infrastructure/repository.ts']);
   });
 
+  // SAFETY: mutation check: removed `interview-join` from the reader allow-list -> 'the repository has no violations' failed; removed the check itself -> this test failed
+  it('a file outside the consent readers list naming the candidate consent answers is reported, a listed reader is not (AIV-P1-200)', () => {
+    expect(
+      findViolations(fixture('consent-not-assessed'))
+        .filter((v) => v.rule === 'consent-not-assessed')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'modules/assessment/src/application/rank.ts',
+      'modules/assessment/src/infrastructure/repository.ts',
+      // SAFETY: mutation check: re-added `^modules/candidate-accounts/` to the allow-list -> this entry went missing and the test failed
+      'modules/candidate-accounts/src/reads.ts',
+      'modules/decisions/src/application/decide.ts',
+      'modules/interviews/src/application/submit.ts',
+      'packages/ai/src/x.ts',
+    ]);
+  });
+
   // SAFETY: mutation check: removed the notes-not-evidence check -> this test failed
   it('the assessment module, the AI package or a file calling @credalent/ai importing the notes contract is reported (AIV-P1-208)', () => {
     expect(

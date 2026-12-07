@@ -1,10 +1,16 @@
-import { GUIDELINES_VERSION, type JoinPage } from '@credalent/interviews';
+import { CONSENT_VERSION, GUIDELINES_VERSION, type JoinPage } from '@credalent/interviews';
 import { getInterviewJoin } from '@/server/interviews';
 import type { JoinLoad, JoinView } from '../domain/joinInterview.ts';
 import { joinAllowed } from './limit.ts';
 
-export const toJoinView = ({ guidelinesVersion, scheduledAt, ...page }: JoinPage): JoinView => ({
+export const toJoinView = ({ guidelinesVersion, scheduledAt, consent, ...page }: JoinPage): JoinView => ({
   ...page,
+  consent: consent && {
+    transcription: consent.transcription,
+    challenges: consent.challenges,
+    extraTime: consent.extraTime,
+  },
+  consentWording: consent?.wordingVersion ?? CONSENT_VERSION,
   scheduledAt: scheduledAt.toISOString(),
   wording: guidelinesVersion ?? GUIDELINES_VERSION,
   read: guidelinesVersion !== null,

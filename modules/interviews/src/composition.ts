@@ -28,6 +28,7 @@ import { effectiveStatus, type Interview } from './domain/interview.ts';
 import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { joinUseCases, linkUseCases } from './application/candidateLinks.ts';
+import { consentUseCases } from './application/consent.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
   offerUseCases,
@@ -53,6 +54,8 @@ import {
   type InterviewsContract,
   type TimePicks,
 } from './contracts/index.ts';
+import { wordingParts } from './domain/consent.ts';
+import { consentStore } from './infrastructure/consentRepository.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
 import { linkStore } from './infrastructure/linkRepository.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
@@ -149,6 +152,7 @@ export function createInterviews(
     ...interviewReads,
     ...offerUseCases(ports),
     ...linkUseCases({ ...ports, linksFor: linkStore }),
+    ...consentUseCases({ ...ports, consentsFor: consentStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
     ...guideUseCases({ ...ports, guidesFor: guideStore }, interviewReads),
     ...(decisions?.suggestedQuestions
@@ -274,6 +278,8 @@ export function createInterviewJoin(config: {
   return joinUseCases({
     storeFor: interviewStore,
     linksFor: linkStore,
+    consentsFor: consentStore,
+    newId: () => uuidv7(),
     now: config.now ?? (() => new Date()),
     hash: hashToken,
     workspaceActive,
@@ -299,12 +305,17 @@ export function createInterviewJoin(config: {
         {
           action: 'interview.guidelines_read',
           subject: { type: 'interview', id: interviewId },
-          // Split at "@": the audit log refuses a value that looks like an email address.
-          after: {
-            wording: version.split('@')[0] ?? '',
-            revision: version.split('@')[1] ?? '',
-            via: 'signed link',
-          },
+          after: { ...wordingParts(version), via: 'signed link' },
+        },
+      ),
+    // The answers stay in the row, never in this append-only copy: erasure can delete the row, and an extra-time request can stand in for health information.
+    auditConsentRecorded: ({ tx, workspaceId }, { interviewId, candidateId, version }) =>
+      audit.record(
+        { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
+        {
+          action: 'interview.consent_recorded',
+          subject: { type: 'interview', id: interviewId },
+          after: { ...wordingParts(version), via: 'signed link' },
         },
       ),
   });

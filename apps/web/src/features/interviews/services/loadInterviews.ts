@@ -3,6 +3,7 @@ import { scorecardDueDays, type InterviewFilter, type InterviewView } from '@cre
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
+import { toConsentView } from '@/features/interview-consent';
 import { getIdentity } from '@/server/auth';
 import { getAssessment } from '@/server/assessment';
 import { getIntake } from '@/server/intake';
@@ -242,9 +243,16 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
     const guides = await getInterviews().guideStatuses(ctx);
     const open = await list('ongoing');
     const waiting = open.filter((i) => i.status === 'to_schedule');
+    // The candidate's answers (AIV-P1-200) for the panel beside the calendar: booked interviews only.
+    const consents = await getInterviews().listConsents(
+      ctx,
+      open.filter((i) => i.scheduledAt).map((i) => i.id),
+    );
     const ongoing = (await toInterviewRows(ctx, open, now)).map((r) => ({
       ...r,
       guide: guides.get(r.id) ?? null,
+      // Unscheduled rows and rows this member may not see answers for: consent stays undefined.
+      ...(r.scheduledAt && r.id in consents && { consent: toConsentView(consents[r.id]) }),
     }));
     const held = await toInterviewRows(ctx, completed, now);
     const joins = ctx.role === 'admin' || ctx.role === 'recruiter' ? await ownerJoins(ctx, waiting) : new Map();

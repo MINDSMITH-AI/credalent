@@ -1,6 +1,7 @@
 import type { TimeRange } from '@credalent/decisions';
 import { PANEL_REASON_MAX, type GuideStatus, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
 import { z } from 'zod';
+import type { ConsentView } from '@/features/interview-consent';
 import type { InterviewerOption } from './schedule.ts';
 import type { ReminderState } from './reminder.ts';
 import type { OfferState } from './timeOffer.ts';
@@ -69,6 +70,8 @@ export type InterviewRow = {
    * that suit them. Null otherwise.
    */
   ownerJoin: { client: string; userId: string | null; times: TimeRange[] } | null;
+  /** What the candidate agreed to (AIV-P1-200), for ongoing booked interviews; null: no answer, counts as no; undefined: not visible. Display only: never read for a hiring decision (consent-not-assessed). */
+  consent?: ConsentView | null;
 };
 
 /** Each row's round progress among `among` (ongoing and completed; cancelled ones are not listed): `panel`. */

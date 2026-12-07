@@ -1,5 +1,6 @@
 import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
+import { toConsentView } from '@/features/interview-consent';
 import { evidenceCards } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
@@ -57,6 +58,9 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
     );
     // Stored reads only: the guide the worker wrote (AIV-P2-003), else the suggested questions, which are asked for on
     // the evidence profile. Neither calls a model.
+    const answer = await getInterviews().getConsent(ctx, interviewId);
+    // undefined: not visible to this member (a hiring owner), so no consent lines at all; null: visible, no answer.
+    const consent = answer === undefined ? undefined : toConsentView(answer);
     const guide = await getInterviews().getGuide(ctx, interviewId);
     const stored = assessed && questionSet(guide, await getAssessment().getSuggestedQuestions(ctx, candidateId, jobId));
     const view = stored && questionsView(stored, names, evidence);
@@ -103,6 +107,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       assessed: assessed && { at: assessed.assessedAt.toISOString(), backedScore: assessed.backedScore },
       competencies,
       guide: guide && { status: guide.status, gaps: guide.gaps.length },
+      consent,
       canEdit,
       draft: startingDraft(competencies, scorecard.draft),
     };
