@@ -2,7 +2,7 @@
 // - A suggestion's "Why:" sentence and the description lines it rests on sit behind "Why suggested?"; the artboard
 //   shows them open. The list of competencies leads.
 // - "Duplicate an earlier job or rubric" is not on the artboard: it copies an earlier job's competencies into the draft.
-// - AIV-P1-289: suggestions (Credalent's, a pack's, regional hints) start unticked, with Add, where the artboard shows
+// - AIV-P1-289: suggestions (Credalent's, a pack's) start unticked, with Add, where the artboard shows
 //   them kept with Remove; the drafted ones alone start in the scoring guide. An unticked suggestion shows no weight,
 //   level or type until added: they apply only once it is in the scoring guide.
 // - AIV-P1-289: weights rebalance to 100% at once on every tick and edit, so the artboard's "Weights rebalance when you
@@ -55,9 +55,8 @@ type CompetencyDraftProps = RowHandlers & {
   errors: RowErrors;
   /** The chosen industry, whose pack's suggestions are rows (AIV-P1-064); null for none. */
   industry: string | null;
-  /** The industries to choose from and the regions whose hints show, from the published catalogue, in its order. */
+  /** The industries to choose from, from the published catalogue, in its order. */
   packs: readonly Choice[];
-  regions: readonly Choice[];
   /** "More from this pack": the pack's other competencies, each with Add. */
   more: readonly DraftCompetency[];
   /** The regional hint the recruiter last tried to make mandatory. */
@@ -127,7 +126,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
     }));
   const suggested = rows.filter((row) => row.origin === 'suggested_by_aivera');
   const own = rows.filter((row) => row.origin !== 'suggested_by_aivera' && row.origin !== 'domain_pack');
-  const fromPack = rows.filter((row) => row.pack && !row.pack.region);
+  const fromPack = rows.filter((row) => row.pack);
   const kept = (origin: DraftRow['origin']) => rows.filter((row) => row.origin === origin && !row.removed).length;
   const industryLabel = industry && packLabel(industry);
   const detected = result.status === 'drafted' && result.industry?.key === industry ? result.industry : null;
@@ -327,26 +326,6 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                   </ul>
                 </>
               )}
-              {props.regions.map(({ key, label }) => {
-                const hints = rows.filter((row) => row.pack?.region === key);
-                if (hints.length === 0) return null;
-                return (
-                  <div key={key} className="flex flex-col gap-3">
-                    {/* shortcut: regionHeading and regionCaption keep version 1's wording ("the UAE") by region key in
-                        en.json; take the wording from the stored label alone when labels are edited (AIV-P2-045). */}
-                    <h3 className="mt-3 text-body font-semibold text-text">
-                      {t('regionHeading', { region: key, label })}
-                    </h3>
-                    <DataTable
-                      caption={t('regionCaption', { region: key, label })}
-                      columns={columns}
-                      rows={toRows(hints)}
-                      getRowId={(row) => row.id}
-                      emptyMessage={t('noRows')}
-                    />
-                  </div>
-                );
-              })}
             </>
           )}
         </>

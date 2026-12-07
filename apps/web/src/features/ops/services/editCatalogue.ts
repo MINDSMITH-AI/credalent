@@ -10,17 +10,13 @@ import {
   requestCatalogueEval,
   retireCatalogueEntry,
   saveCatalogueCompetency,
-  saveCatalogueHint,
   saveCatalogueJobType,
   saveCataloguePack,
-  saveCatalogueRegion,
 } from '@/server/operator';
 import {
   draftCompetencySchema,
-  draftHintSchema,
   draftJobTypeSchema,
   draftPackSchema,
-  draftRegionSchema,
   invalidResult,
   retireEntrySchema,
   type CatalogueSaveResult,
@@ -66,20 +62,6 @@ export async function saveDraftCompetencyAction(input: unknown): Promise<Catalog
   return parsed.success ? attempt(() => saveCatalogueCompetency(parsed.data)) : invalidResult(parsed.error);
 }
 
-/** Adds or edits a regional hint (AIV-P2-046), after the residency and fairness checks; never mandatory. */
-export async function saveDraftHintAction(input: unknown): Promise<CatalogueSaveResult> {
-  await platformOperator();
-  const parsed = draftHintSchema.safeParse(input);
-  return parsed.success ? attempt(() => saveCatalogueHint(parsed.data)) : invalidResult(parsed.error);
-}
-
-/** Adds a region, or edits its label (and its key while it is new in the draft) (AIV-P2-059). */
-export async function saveDraftRegionAction(input: unknown): Promise<CatalogueSaveResult> {
-  await platformOperator();
-  const parsed = draftRegionSchema.safeParse(input);
-  return parsed.success ? attempt(() => saveCatalogueRegion(parsed.data)) : invalidResult(parsed.error);
-}
-
 /** Adds a job type, or edits its texts, starters and place in the Add a job list (AIV-P2-047). */
 export async function saveDraftJobTypeAction(input: unknown): Promise<CatalogueSaveResult> {
   await platformOperator();
@@ -87,11 +69,13 @@ export async function saveDraftJobTypeAction(input: unknown): Promise<CatalogueS
   return parsed.success ? attempt(() => saveCatalogueJobType(parsed.data)) : invalidResult(parsed.error);
 }
 
-/** Retires a published pack, competency, job type, region or regional hint, or removes one new in the draft. */
+/** Deletes (retires) a pack, competency or job type. Regions and regional hints have no screen (AIV-P2-137). */
 export async function retireDraftEntryAction(input: unknown): Promise<CatalogueSaveResult> {
   await platformOperator();
   const parsed = retireEntrySchema.safeParse(input);
-  return parsed.success ? attempt(() => retireCatalogueEntry(parsed.data)) : { ok: false, error: 'failed' };
+  if (!parsed.success || parsed.data.entry === 'region' || parsed.data.entry === 'regionalHint')
+    return { ok: false, error: 'failed' };
+  return attempt(() => retireCatalogueEntry(parsed.data));
 }
 
 /** "Run the eval" on the draft as the page showed it (AIV-P2-048): queues a worker run; one at a time per draft. */

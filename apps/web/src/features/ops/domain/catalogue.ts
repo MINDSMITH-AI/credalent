@@ -2,11 +2,10 @@
 import { packForJobType, type CatalogueVersion } from '@credalent/jobs';
 
 /**
- * Every job type, and every pack split by the job types it covers (a job type with no competency and no hint is left
- * out), each pack's hints grouped by region in catalogue order.
+ * Every job type, and every pack split by the job types it covers (a job type with no competency is left
+ * out).
  */
 export function catalogueView(catalogue: CatalogueVersion) {
-  const regions = catalogue.regions.filter((r) => !r.retired);
   return {
     jobTypes: {
       version: catalogue.version,
@@ -25,9 +24,9 @@ export function catalogueView(catalogue: CatalogueVersion) {
         jobTypes: catalogue.jobTypes.flatMap((jobType) => {
           const forJobType = packForJobType(catalogue, pack.key, jobType.key);
           if (!forJobType) return [];
-          const { core, more, hints } = forJobType;
+          const { core, more } = forJobType;
           const count = core.length + more.length;
-          if (!count && !hints.length) return [];
+          if (!count) return [];
           return [
             {
               jobType: jobType.key,
@@ -35,11 +34,6 @@ export function catalogueView(catalogue: CatalogueVersion) {
               count,
               core,
               more,
-              hints: regions.map((r) => ({
-                region: r.key,
-                label: r.label.en,
-                entries: hints.filter((h) => h.region === r.key),
-              })),
             },
           ];
         }),

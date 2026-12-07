@@ -11,13 +11,11 @@ import {
   draftModel,
   newCompetencyForm,
   newJobTypeForm,
-  newPackForm,
-  packFormFor,
   type DraftModel,
   type EditorViewModel,
   type Refusal,
 } from '../domain/catalogueEditor.ts';
-import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable, RegionsTable } from './CatalogueEditor.tsx';
+import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable } from './CatalogueEditor.tsx';
 
 // AIV-P2-045: the catalogue editor's states, statuses and refusals. Synthetic catalogue text only.
 afterEach(cleanup);
@@ -93,14 +91,8 @@ const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   onAddPack: vi.fn(),
   onEditPack: vi.fn(),
   onPackChange: vi.fn(),
-  onAddRegion: vi.fn(),
-  onEditRegion: vi.fn(),
-  onRetireRegion: vi.fn(async () => {}),
   onAddCompetency: vi.fn(),
   onEditCompetency: vi.fn(),
-  onAddHint: vi.fn(),
-  onEditHint: vi.fn(),
-  onRetireHint: vi.fn(async () => {}),
   onCompetencyChange: vi.fn(),
   onToggleJobType: vi.fn(),
   onAddJobType: vi.fn(),
@@ -195,54 +187,6 @@ describe('the draft', () => {
   });
 });
 
-// AIV-P2-046: regional hints in the draft.
-describe('Feature: Edit regional hints in a catalogue draft', () => {
-  it('Scenario: Empty state: "No regional hints for India yet." with a way to add one', async () => {
-    const view = viewModel();
-    show(detail(model, 'telecom', view));
-    const india = section('Regional hints for India');
-    expect(within(india).getByText('No regional hints for India yet.')).toBeTruthy();
-    await userEvent.click(within(india).getByRole('button', { name: 'Add a regional hint to Telecom for India' }));
-    expect(view.onAddHint).toHaveBeenCalledWith('telecom', 'india');
-  });
-
-  it('Scenario: A deleted hint stays listed: "Deleted" with no controls; a live one can be deleted', () => {
-    show(detail(model, 'logistics_mobility'));
-    const retired = within(section('Regional hints for the UAE')).getAllByRole('row')[1] as HTMLElement;
-    expect(within(retired).getByText('Deleted')).toBeTruthy();
-    expect(within(retired).queryAllByRole('button')).toEqual([]);
-    const ksa = section('Regional hints for KSA');
-    expect(within(ksa).getByText('Live')).toBeTruthy();
-    expect(within(ksa).getByText('Desirable')).toBeTruthy();
-    expect(within(ksa).getByRole('button', { name: 'Delete FASAH customs platform' })).toBeTruthy();
-  });
-
-  it('Scenario: A hint cannot be made mandatory: Desirable, no Mandatory option, no default suggestions', () => {
-    show(<CatalogueEditor view={viewModel({ competencyForm: newCompetencyForm('logistics_mobility', 'ksa') })} />);
-    const dialog = screen.getByRole('dialog', { name: 'Add a regional hint' });
-    expect(within(dialog).getByText('Desirable', { selector: 'dd' })).toBeTruthy();
-    expect(within(dialog).queryByText(/mandatory/i, { selector: 'label, option, button' })).toBeNull();
-    expect(within(dialog).queryByRole('group', { name: 'Default suggestion for' })).toBeNull();
-    expect(within(dialog).getByRole('group', { name: 'Applies to job types' })).toBeTruthy();
-  });
-
-  it('the residency refusal shows under the name; a failed save says nothing was changed', () => {
-    const form = { ...newCompetencyForm('logistics_mobility', 'ksa'), name: 'Must hold a UAE residence visa' };
-    show(
-      <CatalogueEditor
-        view={viewModel({ competencyForm: form, error: { ok: false, error: 'fairness_residency', field: 'name' } })}
-      />,
-    );
-    const name = screen.getByLabelText('Name');
-    expect(document.getElementById(name.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'A regional hint is market knowledge shown with evidence, never where someone lives or is from.',
-    );
-    cleanup();
-    show(<CatalogueEditor view={viewModel({ competencyForm: form, error: { ok: false, error: 'failed' } })} />);
-    expect(screen.getByRole('alert').textContent).toBe('That did not go through. Nothing was changed.');
-  });
-});
-
 describe('job types in the draft (AIV-P2-047)', () => {
   it('Scenario: Adding a job type: "New in draft" at the position chosen; recruiters\' list is not this one', () => {
     show(<JobTypesTable draft={model} view={viewModel()} />);
@@ -284,88 +228,6 @@ describe('job types in the draft (AIV-P2-047)', () => {
     );
     expect(screen.getByRole('dialog').querySelector('[role="alert"]')?.textContent).toBe(
       'That did not go through. Nothing was changed.',
-    );
-  });
-});
-
-// AIV-P2-059: India retired, EU new in the draft.
-const regionsModel = draftModel({
-  published: v1,
-  draft: {
-    ...draft,
-    regions: [
-      ...v1.regions.map((r) => ({ ...r, retired: r.key === 'india' })),
-      { key: 'eu', label: { en: 'EU' }, retired: false },
-    ],
-  },
-}) as DraftModel;
-const regionRow = (label: string) => rowOf(label);
-
-const regionForm = (error: Refusal) => (
-  <IntlProvider {...intl}>
-    <CatalogueEditor view={viewModel({ draft: withPacks(regionsModel), packForm: newPackForm('region'), error })} />
-  </IntlProvider>
-);
-
-describe('Feature: Add and retire regions in a catalogue draft (AIV-P2-059)', () => {
-  it('Scenario: Adding a region: "EU" shows "New in draft" and each pack shows its empty hint section', async () => {
-    const onAddRegion = vi.fn();
-    show(<RegionsTable draft={regionsModel} view={viewModel({ onAddRegion })} />);
-    expect(within(regionRow('EU')).getByText('New in draft')).toBeTruthy();
-    expect(within(regionRow('EU')).getByRole('button', { name: 'Delete EU' })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Add a region' }));
-    expect(onAddRegion).toHaveBeenCalledOnce();
-    cleanup();
-    show(detail(regionsModel, 'payments_fintech'));
-    const eu = section('Regional hints for EU');
-    expect(within(eu).getByText('No regional hints for EU yet.')).toBeTruthy();
-    expect(within(eu).getByRole('button', { name: /Add a regional hint to .* for EU/ })).toBeTruthy();
-  });
-
-  it('Scenario: Retiring a region keeps its hints visible as retired, with no edit, delete or add control', () => {
-    show(<RegionsTable draft={regionsModel} view={viewModel()} />);
-    expect(within(regionRow('India')).getByText('Deleted')).toBeTruthy();
-    expect(within(regionRow('India')).queryByRole('button')).toBeNull();
-    cleanup();
-    show(detail(regionsModel, 'payments_fintech'));
-    const india = section('Regional hints for India');
-    expect(within(rowOf('UPI and NPCI rules', india)).getByText('Deleted')).toBeTruthy();
-    expect(within(india).queryByRole('button')).toBeNull();
-  });
-
-  it('Scenario: A published region key cannot be renamed: its form has a read-only key, only its label to edit', () => {
-    const ksa = regionsModel.regions.find((r) => r.key === 'ksa');
-    if (!ksa) throw new Error('no ksa');
-    // A published region is retired, never removed.
-    show(<RegionsTable draft={regionsModel} view={viewModel()} />);
-    expect(within(regionRow('KSA')).getByRole('button', { name: 'Delete KSA' })).toBeTruthy();
-    cleanup();
-    show(
-      <CatalogueEditor view={viewModel({ draft: withPacks(regionsModel), packForm: packFormFor(ksa, 'region') })} />,
-    );
-    const dialog = screen.getByRole('dialog', { name: 'Edit region' });
-    expect(within(dialog).getByLabelText('Key').hasAttribute('readonly')).toBe(true);
-    expect(within(dialog).getByLabelText('English label').hasAttribute('readonly')).toBe(false);
-  });
-
-  it('the region refusals read as the ticket says, under their fields', () => {
-    // One open form, re-rendered with each refusal rather than mounted six times.
-    const { rerender } = render(regionForm({ ok: false, error: 'failed' }));
-    const refusedRegion = (error: Refusal) => {
-      rerender(regionForm(error));
-      return within(screen.getByRole('dialog', { name: 'Add a region' })).getByRole('alert').textContent;
-    };
-    expect(refusedRegion({ ok: false, error: 'invalid', field: 'key' })).toBe(
-      'Use lower-case letters, digits and underscores for the key.',
-    );
-    expect(refusedRegion({ ok: false, error: 'key_taken', field: 'key' })).toBe('That key is already in master data.');
-    expect(refusedRegion({ ok: false, error: 'invalid', field: 'label' })).toBe('Add an English label.');
-    expect(refusedRegion({ ok: false, error: 'fairness_region', field: 'label' })).toBe(
-      'A region is a market whose rules a candidate can show skill in, never where someone lives or is from.',
-    );
-    expect(refusedRegion({ ok: false, error: 'failed' })).toBe('That did not go through. Nothing was changed.');
-    expect(refusedRegion({ ok: false, error: 'stale', by: 'Theo Platform' })).toContain(
-      'Theo Platform changed master data. Reload to see the latest.',
     );
   });
 });

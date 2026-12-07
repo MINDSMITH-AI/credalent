@@ -40,12 +40,12 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
   const setRows = (next: (current: DraftRow[]) => DraftRow[], held: readonly string[] = typed) =>
     setAllRows((current) => balanced(next(current), held));
   const [industry, setIndustry] = useState<string | null>(null);
-  // A regional hint the recruiter tried to make mandatory, until the next accepted change.
+  // A competency named as a regional hint the recruiter tried to make mandatory, until the next accepted change.
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const rows = visibleRows(allRows, industry);
   const drafted = result.status === 'drafted' ? result : null;
   const pack = (key: string | null) =>
-    key && drafted ? packCompetencies(catalogue, key, drafted.jobType, drafted.regions).map(offered) : [];
+    key && drafted ? packCompetencies(catalogue, key, drafted.jobType).map(offered) : [];
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drafting, startDrafting] = useTransition();
   const [removedId, setRemovedId] = useState<string | null>(null);
@@ -67,7 +67,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
       setResult(next);
       if (next.status === 'drafted') {
         const key = next.industry?.key ?? null;
-        const suggested = key ? packCompetencies(catalogue, key, next.jobType, next.regions).map(offered) : [];
+        const suggested = key ? packCompetencies(catalogue, key, next.jobType).map(offered) : [];
         setTyped([]);
         setRows(() => withPack(next.competencies.map(offered), suggested), []);
         setIndustry(key);
@@ -79,7 +79,7 @@ export function useCompetencyDraftController(catalogue: CatalogueContent) {
     result,
     rows,
     industry,
-    /** The industries to choose from and the regions whose hints show, in catalogue order. */
+    /** The industries to choose from, in catalogue order. */
     ...catalogueChoices(catalogue),
     /** "More from this pack", each with Add. */
     more: industry && drafted ? morePackCompetencies(catalogue, industry, drafted.jobType, allRows) : [],

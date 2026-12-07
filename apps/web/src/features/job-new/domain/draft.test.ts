@@ -155,18 +155,15 @@ const byName = (list: readonly DraftRow[], name: string) => {
 };
 
 describe("Scenario: The pack's core competencies are suggested", () => {
-  const pack = packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering', ['uae']);
+  const pack = packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering');
 
-  it('suggests the four core competencies, then the UAE hints, each desirable, from the pack at its version', () => {
-    expect(names(pack.filter((c) => !c.pack?.region))).toEqual([
+  it('suggests the four core competencies only, each desirable, from the pack at its version', () => {
+    expect(names(pack)).toEqual([
       'Idempotent payment APIs and retries',
       'Ledger and double-entry accounting',
       'Reconciliation and settlement',
       'PCI DSS scope reduction and tokenisation',
     ]);
-    expect(names(pack.filter((c) => c.pack?.region === 'uae'))).toEqual(
-      expect.arrayContaining(['CBUAE payment and stored-value rules', 'Aani instant payments']),
-    );
     for (const c of pack) {
       expect(c).toMatchObject({
         type: 'desirable',
@@ -197,18 +194,14 @@ describe("Scenario: The pack's core competencies are suggested", () => {
     };
     expect(toDetectedIndustry(text, detection)).toEqual({
       industry: { key: 'payments_fintech', excerpts: [{ text: PAYMENTS, start: 19, end: 33 }] },
-      regions: ['uae'],
     });
-    expect(toDetectedIndustry(text, { domain: 'none', citations: [], regions: [] })).toEqual({
-      industry: null,
-      regions: [],
-    });
-    expect(toDetectedIndustry(text, null)).toEqual({ industry: null, regions: [] });
+    expect(toDetectedIndustry(text, { domain: 'none', citations: [], regions: [] })).toEqual({ industry: null });
+    expect(toDetectedIndustry(text, null)).toEqual({ industry: null });
   });
 
-  it('every pack competency and hint passes the scoring guide the server reads', () => {
+  it('every pack competency passes the scoring guide the server reads', () => {
     for (const key of ['payments_fintech', 'healthcare', 'telecom'] as const) {
-      const rows = ids(packCompetencies(CATALOGUE_V1, key, 'software_engineering', ['uae', 'ksa', 'india']));
+      const rows = ids(packCompetencies(CATALOGUE_V1, key, 'software_engineering'));
       expect(parseRubric(rubricJson(rows))).toHaveLength(rows.length);
     }
   });
@@ -216,7 +209,7 @@ describe("Scenario: The pack's core competencies are suggested", () => {
 
 describe('Scenario: I decide what stays', () => {
   it('posts a kept pack competency with origin domain_pack, its pack and the catalogue version; a removed one not', () => {
-    const pack = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering', []));
+    const pack = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering'));
     const rows = [
       byName(pack, 'Idempotent payment APIs and retries'),
       { ...byName(pack, 'Reconciliation and settlement'), removed: true },
@@ -243,11 +236,11 @@ describe('Scenario: I decide what stays', () => {
 
 describe('Scenario: Wrong industry', () => {
   const drafted = row('d', { name: 'Card acquiring platform', origin: 'from_description' });
-  const payments = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering', ['uae']));
+  const payments = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering'));
 
   it('a new pack replaces every row of the old one, kept or removed; no industry leaves the rest', () => {
     const rows = [drafted, ...payments.map((r, i) => (i === 0 ? { ...r, removed: true } : r))];
-    const ecommerce = ids(packCompetencies(CATALOGUE_V1, 'ecommerce_marketplaces', 'software_engineering', ['uae']));
+    const ecommerce = ids(packCompetencies(CATALOGUE_V1, 'ecommerce_marketplaces', 'software_engineering'));
     const swapped = withPack(rows, ecommerce);
     expect(swapped[0]).toBe(drafted);
     expect(swapped.slice(1)).toEqual(ecommerce);
@@ -258,10 +251,7 @@ describe('Scenario: Wrong industry', () => {
 describe('Scenario: No duplicates with the description or AIV-P1-009', () => {
   it('a pack competency the description already asks for appears once, as drafted', () => {
     const drafted = row('d', { name: 'PCI DSS scope reduction and tokenisation ', origin: 'from_description' });
-    const rows = withPack(
-      [drafted],
-      ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering', [])),
-    );
+    const rows = withPack([drafted], ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering')));
     expect(rows.filter((r) => /PCI DSS/.test(r.name))).toEqual([drafted]);
     expect(rows).toHaveLength(4);
   });
@@ -280,17 +270,14 @@ describe('Scenario: No duplicates with the description or AIV-P1-009', () => {
 });
 
 describe('Scenario: Regional knowledge never becomes mandatory or a location filter', () => {
-  const pack = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering', ['uae']));
-  const hint = byName(pack, 'Aani instant payments');
+  const pack = ids(packCompetencies(CATALOGUE_V1, 'payments_fintech', 'software_engineering'));
+  const hint = row('h', { type: 'desirable', name: 'Aani instant payments', origin: 'domain_pack' });
 
-  // SAFETY: mutation check: changeRow allowed type mandatory on a regional hint -> this test failed
-  it('refuses Mandatory on a regional hint, even renamed, and on a row named like one', () => {
-    expect(hint.pack?.region).toBe('uae');
+  // SAFETY: mutation check: changeRow allowed type mandatory on a row named as a regional hint -> this test failed
+  it('refuses Mandatory on a competency named as a regional hint', () => {
+    expect(names(pack)).not.toContain(hint.name);
     expect(changeRow(CATALOGUE_V1, hint, { type: 'mandatory' })).toBeNull();
-    expect(changeRow(CATALOGUE_V1, { ...hint, name: 'Gulf payment rules' }, { type: 'mandatory' })).toBeNull();
-    expect(
-      changeRow(CATALOGUE_V1, row('r', { type: 'desirable', name: 'Aani instant payments' }), { type: 'mandatory' }),
-    ).toBeNull();
+    expect(changeRow(CATALOGUE_V1, { ...hint, name: ' aani  INSTANT payments ' }, { type: 'mandatory' })).toBeNull();
   });
 
   it('allows any other change, and Mandatory on a core pack competency', () => {

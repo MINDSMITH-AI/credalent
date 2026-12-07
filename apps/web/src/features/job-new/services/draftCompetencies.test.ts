@@ -108,7 +108,6 @@ describe('draftCompetencies (server action)', () => {
       leftOutLine: null,
       jobType: 'ai_llm_engineering',
       industry: null,
-      regions: [],
     });
     expect(detect).toHaveBeenCalledWith(
       'w1',
@@ -127,8 +126,8 @@ describe('draftCompetencies (server action)', () => {
     expect(detect).not.toHaveBeenCalled();
   });
 
-  // Feature: Suggest an industry's competencies (AIV-P1-064): the detected industry, its cited sentence and regions.
-  it('returns the detected industry with its cited sentence and the regions', async () => {
+  // Feature: Suggest an industry's competencies (AIV-P1-064): the detected industry and its cited sentence.
+  it('returns the detected industry with its cited sentence, and no regions', async () => {
     const at = description.indexOf('decide what we ship');
     detect.mockResolvedValueOnce({
       domain: 'payments_fintech',
@@ -138,7 +137,6 @@ describe('draftCompetencies (server action)', () => {
     await expect(submit({ ...job, location: 'DIFC, Dubai' })).resolves.toMatchObject({
       status: 'drafted',
       industry: { key: 'payments_fintech', excerpts: [{ text: description, start: at, end: at + 19 }] },
-      regions: ['uae'],
     });
   });
 
@@ -148,7 +146,7 @@ describe('draftCompetencies (server action)', () => {
   ])('when detecting the industry %s, the draft still shows, with no industry', async (_case, error) => {
     const log = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     detect.mockRejectedValueOnce(error);
-    await expect(submit(job)).resolves.toMatchObject({ status: 'drafted', industry: null, regions: [] });
+    await expect(submit(job)).resolves.toMatchObject({ status: 'drafted', industry: null });
     expect(log.mock.calls.join('')).not.toContain('eval sets');
     log.mockRestore();
   });

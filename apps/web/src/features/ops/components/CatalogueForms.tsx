@@ -91,7 +91,7 @@ const submit = (view: EditorViewModel) => (event: FormEvent) => {
   void view.onSave();
 };
 
-/** Add a pack or a region (AIV-P2-059), or edit its label (and its key while it is new in the draft). */
+/** Add a pack, or edit its label (and its key while it is new in the draft). */
 export function PackFormDialog({ view }: { view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue.editor');
   const form = view.packForm;
@@ -99,15 +99,7 @@ export function PackFormDialog({ view }: { view: EditorViewModel }) {
     <Dialog
       open={form !== null}
       onOpenChange={(open) => !open && view.onClose()}
-      title={t(
-        form?.entry === 'region'
-          ? form.previousKey
-            ? 'editRegion'
-            : 'addRegion'
-          : form?.previousKey
-            ? 'editPack'
-            : 'addPack',
-      )}
+      title={t(form?.previousKey ? 'editPack' : 'addPack')}
       closeLabel={t('close')}
     >
       {form && (
@@ -256,19 +248,13 @@ export function JobTypeFormDialog({ view }: { view: EditorViewModel }) {
 const LEVELS = [1, 3, 5] as const;
 const COMPETENCY_FIELDS: readonly (EditorField | undefined)[] = [...FORM_FIELDS, 'appliesTo', 'core'];
 
-const TITLES = {
-  competency: { add: 'addCompetency', edit: 'editCompetency' },
-  hint: { add: 'addHint', edit: 'editHint' },
-} as const;
-
 /**
- * Add or edit a pack competency, or a regional hint (a form with a region: no core): always Desirable; the fairness
+ * Add or edit a pack competency: always Desirable; the fairness
  * check's message goes under the field it names.
  */
 export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue.editor');
   const form = view.competencyForm;
-  const isHint = typeof form?.region === 'string';
   const jobTypeGroup = (list: 'appliesTo' | 'core', legend: string, hint?: string) => (
     <fieldset className="flex flex-col" aria-describedby={view.error?.field === list ? errorId(list) : undefined}>
       <legend className="mb-1 text-body font-semibold text-text">{legend}</legend>
@@ -294,7 +280,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
     <Dialog
       open={form !== null}
       onOpenChange={(open) => !open && view.onClose()}
-      title={t(TITLES[isHint ? 'hint' : 'competency'][form?.position === null ? 'add' : 'edit'])}
+      title={t(form?.position === null ? 'addCompetency' : 'editCompetency')}
       closeLabel={t('close')}
       className="max-w-2xl"
     >
@@ -345,7 +331,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
             </p>
           )}
           {jobTypeGroup('appliesTo', t('fields.appliesTo'))}
-          {!isHint && jobTypeGroup('core', t('fields.core'), t('fields.coreHint'))}
+          {jobTypeGroup('core', t('fields.core'), t('fields.coreHint'))}
           <RadioGroup
             legend={t('fields.levelNeeded')}
             options={[2, 3].map((level) => ({ value: String(level), label: t('fields.level', { level }) }))}
@@ -355,7 +341,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
           <dl className="flex flex-col gap-1">
             <dt className="text-body font-semibold text-text">{t('fields.type')}</dt>
             <dd className="text-body text-text">{t('fields.desirable')}</dd>
-            <dd className="text-meta text-text-2">{t(isHint ? 'fields.hintTypeHint' : 'fields.typeHint')}</dd>
+            <dd className="text-meta text-text-2">{t('fields.typeHint')}</dd>
           </dl>
           <FormRefusal view={view} shown={COMPETENCY_FIELDS} />
           <Actions view={view} />

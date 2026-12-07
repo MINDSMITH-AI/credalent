@@ -59,10 +59,9 @@ for (const theme of themes) {
       await expect(cells.nth(1)).toHaveText('');
       await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
     }
-    const uae = page.getByRole('table', { name: 'Regional suggestions for the UAE' });
-    await expect(page.getByRole('heading', { name: 'In the UAE' })).toBeVisible();
-    await expect(uae).toContainText('CBUAE payment and stored-value rules');
-    await expect(uae).toContainText('Aani instant payments');
+    // AIV-P2-137: the pack's competencies only, no regional hints.
+    await expect(page.getByRole('table', { name: /Regional suggestions/ })).toHaveCount(0);
+    await expect(page.getByText('Aani instant payments')).toHaveCount(0);
     // Scenario: No duplicates with AIV-P1-009: the generic industry suggestion gives way to the pack.
     await expect(page.getByText('Banking and payments domain')).toHaveCount(0);
     await expectAccessible(page);
@@ -77,20 +76,6 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     await expect(packTable(page, 'Payments and fintech')).toContainText('3-D Secure and SCA flows');
     await expect(page.getByRole('button', { name: 'Add 3-D Secure and SCA flows' })).toHaveCount(0);
-
-    // Scenario: Regional knowledge never becomes mandatory or a location filter.
-    await page.getByRole('button', { name: 'Add Aani instant payments' }).click();
-    await page.getByRole('button', { name: 'Edit Aani instant payments' }).focus();
-    await page.keyboard.press('Enter');
-    const type = page.getByLabel('Type, Aani instant payments');
-    await type.selectOption({ label: 'Mandatory' });
-    await expect(page.getByRole('alert').filter({ hasText: 'Regional knowledge' })).toHaveText(
-      'Regional knowledge is shown through evidence, so it can only be desirable.',
-    );
-    await expect(type).toHaveValue('desirable');
-    await expectAccessible(page);
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(rowOf(page, 'Aani instant payments').getByRole('cell').nth(3)).toHaveText('Desirable');
 
     await page.getByRole('button', { name: 'Save job and scoring guide' }).focus();
     await page.keyboard.press('Enter');
@@ -113,10 +98,7 @@ test('Scenario: Wrong industry', async ({ page }) => {
   await expect(ecommerce).toContainText('Catalogue and search relevance');
   await expect(ecommerce).toContainText('Cash on delivery reconciliation');
   await expect(page.getByText('Idempotent payment APIs and retries')).toHaveCount(0);
-  await expect(page.getByRole('table', { name: 'Regional suggestions for the UAE' })).toContainText(
-    'UAE VAT on e-commerce',
-  );
-
+  await expect(page.getByRole('table', { name: /Regional suggestions/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'No industry' }).click();
   await expect(page.getByRole('heading', { name: /^For an? .* job/ })).toHaveCount(0);
   await expect(page.getByText('Catalogue and search relevance')).toHaveCount(0);

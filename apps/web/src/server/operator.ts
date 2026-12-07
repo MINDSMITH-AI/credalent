@@ -10,10 +10,8 @@ import type {
   DraftCompetencyInput,
   DraftEval,
   EvalRunRecord,
-  DraftHintInput,
   DraftJobTypeInput,
   DraftPackInput,
-  DraftRegionInput,
   EvalRequestInput,
   JobCounts,
   RetireEntryInput,
@@ -346,16 +344,6 @@ export async function saveCataloguePack(input: DraftPackInput): Promise<void> {
 export async function saveCatalogueCompetency(input: DraftCompetencyInput): Promise<void> {
   const { userId } = await platformOperator();
   await catalogueEditor().live.saveDraftCompetency(userId, input);
-}
-
-export async function saveCatalogueHint(input: DraftHintInput): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().live.saveDraftHint(userId, input);
-}
-
-export async function saveCatalogueRegion(input: DraftRegionInput): Promise<void> {
-  const { userId } = await platformOperator();
-  await catalogueEditor().live.saveDraftRegion(userId, input);
 }
 
 export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {

@@ -66,11 +66,11 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 - Then a row of stat tiles: workspaces by status, AI tokens today against budgets, approval mode on or off. Each tile links to the filtered list.
 - Built (AIV-P2-051): the stat tiles for workspaces by status, AI tokens today and the live master data version. Not yet: the "Needs an operator" rows and the approval-mode tile.
 
-## Master data layout (AIV-P2-045 to 047, 059, 135, 136)
+## Master data layout (AIV-P2-045 to 047, 135 to 137)
 
 Operators see the catalogue (ADR-013) as **Master data**; code and database names stay "catalogue". Old `/ops/catalogue` URLs redirect.
 
-- **Lists:** `/ops/master-data` is a table of the lists with their entry and sub-item counts. Tabs lead to `job-types`, `industry-packs`, `regions` and `evaluations`, one table each. A pack opens at `industry-packs/[key]` with its competencies and, per region, its regional hints.
+- **Lists:** `/ops/master-data` is a table of the lists with their entry and sub-item counts. Tabs lead to `job-types`, `industry-packs` and `evaluations`, one table each. A pack opens at `industry-packs/[key]` with its competencies. There are no regions or regional hints (AIV-P2-137).
 - **A save is live** to recruiters at once: no draft banner, publish or discard. A save from an older page is refused with "Reload".
 - **Rows** carry a status word and icon: Live or Deleted. Icon buttons for Edit and Delete, each with an accessible name and hover title; Delete takes a second press, is soft (the row stays, jobs keep it) and a deleted row has no actions.
 - **Entry form** in a dialog, the entry's meaning, evidence and levels as labelled fields; the fairness check's message under the field it refers to.
