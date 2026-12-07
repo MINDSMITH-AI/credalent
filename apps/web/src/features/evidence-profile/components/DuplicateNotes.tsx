@@ -2,7 +2,7 @@
 
 import type { DuplicateResolution } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, RadioGroup } from '@credalent/ui';
+import { Button, Dialog, DialogFooter, RadioGroup } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
@@ -115,19 +115,19 @@ export function ResolveDialog({
           value={view.resolution ?? ''}
           onValueChange={(value) => view.onResolutionChange(value as DuplicateResolution)}
         />
-        {view.failed && (
-          <p role="alert" className="text-meta font-semibold text-err-text">
-            {t('dialog.failed')}
-          </p>
-        )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogFooter>
+          {view.failed && (
+            <p role="alert" className="w-full text-meta font-semibold text-err-text">
+              {t('dialog.failed')}
+            </p>
+          )}
           <Button type="button" onClick={() => flagId && view.onOpenChange(flagId, false)} disabled={view.pending}>
             {t('dialog.cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={view.pending || !view.resolution}>
             {view.pending ? t('dialog.confirming') : t('dialog.confirm')}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );

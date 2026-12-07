@@ -10,7 +10,7 @@
 //   assistant's or a bulk action (DESIGN.md).
 
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, Dialog, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, Dialog, DialogFooter, type DataTableColumn } from '@credalent/ui';
 import { useRef, type ReactNode } from 'react';
 import type { ConnectedApp, ConnectedAppsView } from '../domain/connectedApps.ts';
 
@@ -87,21 +87,19 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
           title={t('dialogTitle', { app: confirming.name })}
           description={t('dialogBody', { app: confirming.name })}
         >
-          <div className="mt-4 flex flex-col gap-4">
+          <DialogFooter>
             {view.failed && (
-              <p role="alert" className="text-body text-err-text">
+              <p role="alert" className="w-full text-body text-err-text">
                 {t('failed', { app: confirming.name })}
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              <Button type="button" disabled={view.pending} onClick={view.onCancel}>
-                {t('cancel')}
-              </Button>
-              <Button type="button" variant="primary" disabled={view.pending} onClick={() => void view.onConfirm()}>
-                {t('disconnect')}
-              </Button>
-            </div>
-          </div>
+            <Button type="button" disabled={view.pending} onClick={view.onCancel}>
+              {t('cancel')}
+            </Button>
+            <Button type="button" variant="primary" disabled={view.pending} onClick={() => void view.onConfirm()}>
+              {t('disconnect')}
+            </Button>
+          </DialogFooter>
         </Dialog>
       )}
     </section>

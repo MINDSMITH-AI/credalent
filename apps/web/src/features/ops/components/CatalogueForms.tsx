@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Checkbox, Dialog, Input, Label, RadioGroup, Textarea } from '@credalent/ui';
+import { Button, Checkbox, Dialog, DialogFooter, Input, Label, RadioGroup, Textarea } from '@credalent/ui';
 import type { FormEvent, ReactNode } from 'react';
 import type { EditorField, EditorViewModel, Refusal } from '../domain/catalogueEditor.ts';
 
@@ -67,22 +67,23 @@ function FormRefusal({ view, shown }: { view: EditorViewModel; shown: readonly (
   const { error } = view;
   if (!error || (error.field && shown.includes(error.field))) return null;
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-body font-semibold text-err-text">
+    <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-body font-semibold text-err-text">
       <RefusalText error={error} />
       {error.error === 'stale' && <Button onClick={view.onReload}>{t('reload')}</Button>}
     </div>
   );
 }
 
-function Actions({ view }: { view: EditorViewModel }) {
+function Actions({ view, shown }: { view: EditorViewModel; shown: readonly (EditorField | undefined)[] }) {
   const t = useTranslations('ops.catalogue.editor');
   return (
-    <div className="flex flex-wrap gap-2">
+    <DialogFooter>
+      <FormRefusal view={view} shown={shown} />
+      <Button onClick={view.onClose}>{t('cancel')}</Button>
       <Button type="submit" variant="primary" disabled={view.pending}>
         {view.pending ? t('saving') : t('save')}
       </Button>
-      <Button onClick={view.onClose}>{t('cancel')}</Button>
-    </div>
+    </DialogFooter>
   );
 }
 
@@ -131,8 +132,7 @@ export function PackFormDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
-          <FormRefusal view={view} shown={FORM_FIELDS} />
-          <Actions view={view} />
+          <Actions view={view} shown={FORM_FIELDS} />
         </form>
       )}
     </Dialog>
@@ -152,7 +152,6 @@ export function JobTypeFormDialog({ view }: { view: EditorViewModel }) {
       onOpenChange={(open) => !open && view.onClose()}
       title={form?.adding ? t('addJobType') : t('editJobType')}
       closeLabel={t('close')}
-      className="max-w-2xl"
     >
       {form && (
         <form noValidate className="flex flex-col gap-4" onSubmit={submit(view)}>
@@ -237,8 +236,7 @@ export function JobTypeFormDialog({ view }: { view: EditorViewModel }) {
               />
             )}
           </Field>
-          <FormRefusal view={view} shown={JOB_TYPE_FIELDS} />
-          <Actions view={view} />
+          <Actions view={view} shown={JOB_TYPE_FIELDS} />
         </form>
       )}
     </Dialog>
@@ -282,7 +280,6 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
       onOpenChange={(open) => !open && view.onClose()}
       title={t(form?.position === null ? 'addCompetency' : 'editCompetency')}
       closeLabel={t('close')}
-      className="max-w-2xl"
     >
       {form && (
         <form noValidate className="flex flex-col gap-4" onSubmit={submit(view)}>
@@ -343,8 +340,7 @@ export function CompetencyFormDialog({ view }: { view: EditorViewModel }) {
             <dd className="text-body text-text">{t('fields.desirable')}</dd>
             <dd className="text-meta text-text-2">{t('fields.typeHint')}</dd>
           </dl>
-          <FormRefusal view={view} shown={COMPETENCY_FIELDS} />
-          <Actions view={view} />
+          <Actions view={view} shown={COMPETENCY_FIELDS} />
         </form>
       )}
     </Dialog>

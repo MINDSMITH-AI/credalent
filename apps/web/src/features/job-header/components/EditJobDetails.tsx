@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, DialogClose, Input, Label, Select, Textarea } from '@credalent/ui';
+import { Button, Dialog, DialogClose, DialogFooter, Input, Label, Select, Textarea } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -120,19 +120,19 @@ export function EditJobDetails({
             </div>
           </div>
         </fieldset>
-        {view.failed && (
-          <p role="alert" className="text-meta text-err-text">
-            {view.failed === 'saveForbidden' ? ta('saveForbidden') : t('failed')}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant="primary">
-            {view.pending ? t('saving') : t('save')}
-          </Button>
+        <DialogFooter>
+          {view.failed && (
+            <p role="alert" className="w-full text-meta text-err-text">
+              {view.failed === 'saveForbidden' ? ta('saveForbidden') : t('failed')}
+            </p>
+          )}
           <DialogClose asChild>
             <Button type="button">{tCard('cancel')}</Button>
           </DialogClose>
-        </div>
+          <Button type="submit" variant="primary">
+            {view.pending ? t('saving') : t('save')}
+          </Button>
+        </DialogFooter>
       </form>
     </Dialog>
   );

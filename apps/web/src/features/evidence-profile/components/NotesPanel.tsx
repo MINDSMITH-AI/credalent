@@ -1,7 +1,7 @@
 'use client';
 
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Dialog, Label, Textarea } from '@credalent/ui';
+import { Button, Card, Dialog, DialogFooter, Label, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import type { NotesView } from '../domain/notes.ts';
 
@@ -91,14 +91,14 @@ export function NotesPanel({ view }: { view: NotesView }) {
                         </Button>
                       }
                     >
-                      <div className="flex flex-wrap justify-end gap-2">
+                      <DialogFooter>
                         <Button type="button" onClick={() => view.onConfirmChange(null)} disabled={view.pending}>
                           {t('cancel')}
                         </Button>
                         <Button type="button" variant="primary" onClick={view.onDelete} disabled={view.pending}>
                           {t('confirmDelete')}
                         </Button>
-                      </div>
+                      </DialogFooter>
                     </Dialog>
                   </div>
                 )}

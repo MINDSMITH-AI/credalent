@@ -1,6 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ROLES } from '@credalent/workspaces';
-import { Button, DataTable, Dialog, Select, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, Dialog, DialogFooter, Select, type DataTableColumn } from '@credalent/ui';
 import {
   JOB_SCOPED,
   jobsCell,
@@ -181,21 +181,21 @@ export function MembersTable(props: MembersTableProps) {
           title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { email: open.email })}
           description={dialog.kind === 'remove' ? t('removeDialog.body') : undefined}
         >
-          <form action={action} className="mt-4 flex flex-col gap-4">
+          <form action={action} className="flex flex-col gap-4">
             <Hidden name="intent" value={dialog.kind} />
             <Hidden name="userId" value={open.id} />
             {dialog.kind === 'jobs' && (
               <JobPicker jobs={jobs} clients={clients} defaultJobIds={open.jobIds} defaultClientIds={open.clientIds} />
             )}
-            {error}
-            <div className="flex justify-end gap-2">
+            <DialogFooter>
+              {error && <div className="w-full">{error}</div>}
               <Button type="button" onClick={onCloseDialog}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" variant="primary" disabled={pending}>
                 {t(dialog.kind === 'jobs' ? 'jobsDialog.save' : 'removeDialog.confirm')}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </Dialog>
       )}

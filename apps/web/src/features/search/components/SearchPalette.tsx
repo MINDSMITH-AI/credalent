@@ -58,7 +58,6 @@ export function SearchPalette({ view }: { view: SearchView }) {
       onOpenChange={view.onOpenChange}
       title={t('title')}
       closeLabel={t('close')}
-      className="sm:max-w-xl"
       // Typing goes straight into the box, whether opened from the field or with "/".
       onOpenAutoFocus={(event) => {
         event.preventDefault();

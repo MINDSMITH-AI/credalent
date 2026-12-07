@@ -11,6 +11,7 @@ import {
   ClockIcon,
   Dialog,
   DialogClose,
+  DialogFooter,
   FilePicker,
   PeopleIcon,
   RadioGroup,
@@ -277,16 +278,6 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
           )}
         </div>
         {(check.files > 0 || props.checking) && <CheckSummary check={check} checking={props.checking} />}
-        {error && (
-          <p role="alert" className="flex items-center gap-1.5 text-meta font-semibold text-err-text">
-            {errorIcon}
-            {error}
-          </p>
-        )}
-        <SuccessBanner>
-          {result?.ok &&
-            t('added', { count: result.applications.filter((a) => a.created).length, title: props.jobTitle })}
-        </SuccessBanner>
         <div className="flex flex-col gap-1">
           <Checkbox
             checked={props.confirmed}
@@ -300,7 +291,19 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogFooter>
+          <div className="flex w-full flex-col gap-2">
+            {error && (
+              <p role="alert" className="flex items-center gap-1.5 text-meta font-semibold text-err-text">
+                {errorIcon}
+                {error}
+              </p>
+            )}
+            <SuccessBanner>
+              {result?.ok &&
+                t('added', { count: result.applications.filter((a) => a.created).length, title: props.jobTitle })}
+            </SuccessBanner>
+          </div>
           <DialogClose asChild>
             <Button>{t('done')}</Button>
           </DialogClose>
@@ -321,7 +324,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
               {t('submit', { count: props.readyCount })}
             </Button>
           )}
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );
