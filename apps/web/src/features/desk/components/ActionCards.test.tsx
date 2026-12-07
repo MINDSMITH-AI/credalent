@@ -123,14 +123,16 @@ describe('Scenario: The things that need her, one card each', () => {
 });
 
 it('a candidate who chose an interview time, and one whose offered times are gone (AIV-P1-312)', () => {
-  const offer = { kind: 'timeOffer' as const, job: 'Senior AI Engineer', since, age: 0 };
+  const offer = { kind: 'timeOffer' as const, undelivered: false, job: 'Senior AI Engineer', since, age: 0 };
   show([
     { ...offer, key: 'a', interviewId: 'i1', candidate: 'Huda Al Mansoori', at: '2026-12-09T06:00:00.000Z' },
     { ...offer, key: 'b', interviewId: 'i2', candidate: null, at: null },
+    { ...offer, key: 'c', interviewId: 'i3', candidate: 'Daniel Novak', at: null, undelivered: true },
   ]);
   expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
     'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed, 9 Dec, 10:00.Open interviews',
     'Offer an applicant new interview timesSenior AI Engineer. The times you offered are no longer available.Open interviews',
+    'Offer Daniel Novak new interview timesSenior AI Engineer. The email with the times was not delivered.Open interviews',
   ]);
 });
 

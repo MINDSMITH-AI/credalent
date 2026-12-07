@@ -56,7 +56,7 @@ export function OfferStatus({ row }: { row: InterviewRow }) {
         </>
       ) : (
         <>
-          <StatusBadge status="needsValidation" label={t('closed')} />
+          <StatusBadge status="needsValidation" label={t(found.state)} />
           {t('offerNew')}
         </>
       )}
@@ -64,15 +64,15 @@ export function OfferStatus({ row }: { row: InterviewRow }) {
   );
 }
 
-/** "Remind me at 17:00" on the member's own scorecard that is due; once asked, that it was. */
+/** "Remind me at 17:00" on the member's own scorecard that is due; then "Reminder set", and nothing once it was sent. */
 export function RemindMe({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews.reminder');
   const { reminder } = use(TimeOfferActions);
   if (!reminder || row.status !== 'scorecard_due' || row.interviewer !== null) return null;
-  const asked = reminder.asked.includes(row.id);
+  const state = reminder.states[row.id];
   return (
     <>
-      {reminder.offered && !asked && (
+      {reminder.offered && !state && (
         <Button
           aria-busy={reminder.pendingId === row.id || undefined}
           disabled={reminder.pendingId !== null}
@@ -83,7 +83,7 @@ export function RemindMe({ row }: { row: InterviewRow }) {
       )}
       {/* Mounted empty, so what it says is announced. */}
       <output className="w-full text-meta text-text-2 empty:hidden">
-        {asked ? t('asked') : reminder.error?.interviewId === row.id && t(`errors.${reminder.error.reason}`)}
+        {state === 'set' ? t('set') : reminder.error?.interviewId === row.id && t(`errors.${reminder.error.reason}`)}
       </output>
     </>
   );
@@ -127,20 +127,20 @@ function Times({ view }: { view: TimeOfferView }) {
   const { problem } = view;
   const says = !problem
     ? null
-    : problem === 'noInterviewer'
-      ? t('errors.noInterviewer')
-      : typeof problem === 'string'
-        ? o(`errors.${problem}`)
-        : problem.status === 'clash'
-          ? o('clash', {
-              at: new Date(problem.at),
-              interviewer:
-                view.interviewers.find((each) => each.value === view.interviewerUserId)?.label ?? t('anInterviewer'),
-              clashAt: new Date(problem.clashAt),
-            })
-          : problem.error === 'failed'
-            ? o('errors.failed')
-            : t(`errors.${problem.error}`);
+    : problem.status === 'clash'
+      ? o('clash', {
+          at: new Date(problem.at),
+          interviewer:
+            view.interviewers.find((each) => each.value === view.interviewerUserId)?.label ?? t('anInterviewer'),
+          clashAt: new Date(problem.clashAt),
+        })
+      : problem.error === 'noTime' ||
+          problem.error === 'tooMany' ||
+          problem.error === 'sameTime' ||
+          problem.error === 'notInterviewing' ||
+          problem.error === 'failed'
+        ? o(`errors.${problem.error}`)
+        : t(`errors.${problem.error}`);
   return (
     <form
       className="flex flex-col gap-4"

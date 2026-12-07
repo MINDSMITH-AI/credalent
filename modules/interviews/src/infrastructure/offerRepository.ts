@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { OfferStore } from '../application/offers.ts';
 import { timeOffers } from './schema.ts';
 
@@ -17,6 +17,13 @@ export function offerStore(tx: Tx): OfferStore {
           setWhere: eq(timeOffers.workspaceId, offer.workspaceId),
         });
     },
+    async find(workspaceId, interviewId) {
+      const [row] = await tx
+        .select()
+        .from(timeOffers)
+        .where(and(eq(timeOffers.workspaceId, workspaceId), eq(timeOffers.interviewId, interviewId)));
+      return row ?? null;
+    },
     async findByHash(workspaceId, tokenHash) {
       const [row] = await tx
         .select()
@@ -29,6 +36,21 @@ export function offerStore(tx: Tx): OfferStore {
         .update(timeOffers)
         .set({ pickedAt: at })
         .where(and(eq(timeOffers.workspaceId, workspaceId), eq(timeOffers.interviewId, interviewId)));
+    },
+    async markUndelivered(workspaceId, offerId, at) {
+      const marked = await tx
+        .update(timeOffers)
+        .set({ undeliveredAt: at })
+        .where(
+          and(
+            eq(timeOffers.workspaceId, workspaceId),
+            eq(timeOffers.id, offerId),
+            isNull(timeOffers.pickedAt),
+            isNull(timeOffers.undeliveredAt),
+          ),
+        )
+        .returning({ id: timeOffers.id });
+      return marked.length === 1;
     },
     list: (workspaceId) => tx.select().from(timeOffers).where(eq(timeOffers.workspaceId, workspaceId)),
   };

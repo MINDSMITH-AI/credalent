@@ -2679,7 +2679,8 @@
     "timesGone": "Offer {named, select, yes {{name}} other {an applicant}} new interview times",
     "timesGoneContext": "{job}. The times you offered are no longer available.",
     "openInterviews": "Open interviews",
-    "openInterviewsFor": "Open interviews: {named, select, yes {{name}} other {an applicant}}, {job}"
+    "openInterviewsFor": "Open interviews: {named, select, yes {{name}} other {an applicant}}, {job}",
+    "timesUndeliveredContext": "{job}. The email with the times was not delivered."
   },
   "files": {
     "upload": "Upload a file",
@@ -4219,17 +4220,21 @@
       "errors": {
         "noTime": "Choose at least one time.",
         "sameTime": "Two of these times are the same. Change one.",
-        "failed": "Nothing was sent. Try again."
-      }
+        "failed": "We could not confirm this. Try again: the times are not sent twice.",
+        "tooMany": "Offer three times at most.",
+        "notInterviewing": "The job is closed, or this candidate is no longer in it. Nothing was sent."
+      },
+      "undelivered": "Email not delivered"
     },
     "reminder": {
       "ask": "Remind me at 17:00",
-      "asked": "You asked for a reminder about this scorecard.",
       "errors": {
         "late": "It is past 17:00, so no reminder is sent today.",
         "changed": "This scorecard is no longer due. Reload the page to see it.",
-        "failed": "The reminder was not set. Try again."
-      }
+        "failed": "The reminder was not set. Try again.",
+        "used": "You already had the one reminder for this scorecard."
+      },
+      "set": "Reminder set for 17:00"
     }
   },
   "roundPlan": {
@@ -5137,6 +5142,6 @@
     "bookedNext": "Keep a note of the time. Your recruiter sends you the call details before the interview.",
     "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
-    "failed": "Nothing was booked. Try again."
+    "failed": "We could not confirm this. Press the button again: a time that was booked is not booked twice."
   }
 }

@@ -10,6 +10,8 @@ CREATE TABLE "interviews"."time_offers" (
 	"created_at" timestamp with time zone NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"picked_at" timestamp with time zone,
+	"undelivered_at" timestamp with time zone,
+	CONSTRAINT "time_offers_id_key" UNIQUE("id"),
 	CONSTRAINT "time_offers_token_hash_key" UNIQUE("token_hash"),
 	CONSTRAINT "time_offers_times_check" CHECK (cardinality("interviews"."time_offers"."times") between 1 and 3),
 	CONSTRAINT "time_offers_channel_check" CHECK ("interviews"."time_offers"."channel" in ('email', 'link')),

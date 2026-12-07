@@ -1,6 +1,6 @@
 {
-  "id": "31d21cf9-9e8c-4c88-8525-823652e9ad94",
-  "prevId": "ded1dea7-021c-4319-bb78-3f4ad6e68463",
+  "id": "dcc666db-3c65-4c72-a049-14585d97772a",
+  "prevId": "c0373716-3861-47fb-a057-09841a69f24b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1096,6 +1096,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "undelivered_at": {
+          "name": "undelivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -1119,6 +1125,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "time_offers_id_key": {
+          "name": "time_offers_id_key",
+          "columns": [
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
         "time_offers_token_hash_key": {
           "name": "time_offers_token_hash_key",
           "columns": [

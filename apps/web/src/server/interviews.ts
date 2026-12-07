@@ -101,6 +101,7 @@ export const getTimePicks = (): TimePicks =>
   (timePicks ??= createTimePicks({
     db: getDb(),
     readJob: readJobAsSystem,
+    findApplication,
     canInterview: canSeeJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
     audit: getAudit(),

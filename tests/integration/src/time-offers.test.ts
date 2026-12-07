@@ -9,10 +9,10 @@ import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type TimePicks } from '@credalent/interviews';
-import { createInterviews, createTimePicks } from '@credalent/interviews/composition';
+import { createInterviews, createTimePicks, createTimesNotDeliveredHandler } from '@credalent/interviews/composition';
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
-import { credalentSender } from '@credalent/notifications';
+import { credalentSender, EmailNotDeliveredV1 } from '@credalent/notifications';
 import { createNotifications } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { canSeeJobAsSystem, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
@@ -61,6 +61,7 @@ const picksOn = (db: Db) =>
   createTimePicks({
     db,
     readJob: readJobAsSystem,
+    findApplication,
     canInterview: canSeeJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
     audit: createAudit(db),
@@ -97,11 +98,34 @@ const newInterview = async (name: string) => {
 
 const offer = async (interviewId: string, times = [TUE, WED, THU], interviewerUserId = LINA) => {
   const result = await as(AYESHA, w1, (ctx) =>
-    interviews.offerTimes(ctx, { interviewId, interviewerUserId, times, channel: 'link' }),
+    interviews.offerTimes(ctx, {
+      offerId: crypto.randomUUID(),
+      interviewId,
+      interviewerUserId,
+      times,
+      channel: 'link',
+    }),
   );
   if (result.status !== 'offered') throw new Error(`not offered: ${result.status}`);
   return result.token;
 };
+
+/** The offers as the recruiter's list has them. */
+const listed = () => as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx));
+/** The recruiter moves a booked interview, on `by`'s connection. */
+const move = (interviewId: string, from: Date, to: Date, by = workspaces) =>
+  by.withWorkspace({ userId: AYESHA }, w1, (ctx) =>
+    interviews.rescheduleInterview(ctx, { interviewId, from, scheduledAt: to }),
+  );
+/** One confirm of a preview; `sent` collects what each one replaced. */
+const confirm = (interviewId: string, offerId: string, channel: 'email' | 'link', sent: (string | null)[] = []) =>
+  as(AYESHA, w1, (ctx) =>
+    interviews.offerTimes(
+      ctx,
+      { offerId, interviewId, interviewerUserId: LINA, times: [WED], channel },
+      async ({ replacedId }) => void sent.push(replacedId),
+    ),
+  );
 
 const stored = async (interviewId: string) =>
   (
@@ -146,6 +170,7 @@ beforeAll(async () => {
     applyScoreChange: unwired,
     recordSummaryEvidence: unwired,
     auditPanel: async () => {},
+    auditRescheduled: async () => {},
     auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -231,7 +256,13 @@ describe('Scenario: Offer and pick', () => {
     const result = await as(AYESHA, w1, (ctx) =>
       interviews.offerTimes(
         ctx,
-        { interviewId: huda, interviewerUserId: LINA, times: [THU, TUE, WED], channel: 'email' },
+        {
+          offerId: crypto.randomUUID(),
+          interviewId: huda,
+          interviewerUserId: LINA,
+          times: [THU, TUE, WED],
+          channel: 'email',
+        },
         // The caller's email goes in before the audit entry, the last write (AGENTS.md 3.6).
         async () => {
           const [row] = await ctx.tx.execute(
@@ -266,6 +297,7 @@ describe('Scenario: Offer and pick', () => {
     // Times further than a week away: the link still closes after 7 days.
     const far = await as(AYESHA, w1, (ctx) =>
       interviews.offerTimes(ctx, {
+        offerId: crypto.randomUUID(),
         interviewId: huda,
         interviewerUserId: LINA,
         times: [new Date(NOW.getTime() + 30 * 24 * HOUR)],
@@ -304,10 +336,72 @@ describe('Scenario: Offer and pick', () => {
     });
     const events = await admin.execute(sql`select type from interviews.outbox where payload->>'interviewId' = ${huda}`);
     expect([...events]).toEqual([{ type: 'InterviewScheduled.v1' }]);
-    expect(await as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx))).toMatchObject([
-      { interviewId: huda, offeredBy: AYESHA, state: 'picked', at: WED },
-    ]);
+    expect(await listed()).toMatchObject([{ interviewId: huda, offeredBy: AYESHA, state: 'picked', at: WED }]);
   });
+});
+
+// SAFETY: mutation check: dropped `timesMoved === 0`, then `scheduledAt > now()`, from listTimeOffers -> this test failed
+it('the pick is news until the interview is moved or held', async () => {
+  const huda = await newInterview('Huda Al Mansoori');
+  await picks.pickTime(await offer(huda), WED);
+  expect(await listed()).toMatchObject([{ state: 'picked' }]);
+  at = WED;
+  expect(await listed()).toEqual([]);
+  at = NOW;
+  await move(huda, WED, THU);
+  expect(await listed()).toEqual([]);
+});
+
+describe('Scenario: Confirming twice is one offer', () => {
+  // SAFETY: mutation check: dropped the `repeated` answer from offerTimes -> this test failed (the first link died)
+  it('by email: the second sends nothing, and the link that was emailed stays good', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const offerId = crypto.randomUUID();
+    const sent: (string | null)[] = [];
+    const first = await confirm(huda, offerId, 'email', sent);
+    const before = await writes();
+    expect(await confirm(huda, offerId, 'email', sent)).toEqual({ status: 'repeated' });
+    expect(await writes()).toEqual(before);
+    expect(sent).toEqual([null]);
+    const token = first.status === 'offered' ? first.token : '';
+    expect(await picks.pickTime(token, WED)).toEqual({ status: 'booked', at: WED });
+    // Even once the candidate has chosen: it was sent.
+    expect(await confirm(huda, offerId, 'email')).toEqual({ status: 'repeated' });
+  });
+
+  it('by a link to copy: the first was never seen, so a new one is made; another offer names the one it replaces', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const offerId = crypto.randomUUID();
+    const first = await confirm(huda, offerId, 'link');
+    const second = await confirm(huda, offerId, 'link');
+    if (first.status !== 'offered' || second.status !== 'offered') throw new Error('not offered');
+    expect(await picks.openPick(first.token)).toBeNull();
+    expect(await picks.openPick(second.token)).not.toBeNull();
+    const sent: (string | null)[] = [];
+    await confirm(huda, crypto.randomUUID(), 'email', sent);
+    expect(sent).toEqual([offerId]);
+  });
+});
+
+it("the email with the times was not delivered: its offer says so; another offer's, or another template, changes nothing", async () => {
+  const huda = await newInterview('Huda Al Mansoori');
+  const token = await offer(huda);
+  const [row] = await admin.execute<{ id: string }>(sql`select id from interviews.time_offers`);
+  const handler = createTimesNotDeliveredHandler({ event: EmailNotDeliveredV1, now: clock });
+  const bounce = (template: 'interview-times' | 'interview-invitation', causedBy: string, workspaceId = w1) =>
+    withWorkspace(app, workspaceId, (tx) =>
+      handler.handle(tx, { messageId: crypto.randomUUID(), causedBy, template, status: 'bounced' }, {
+        workspaceId,
+      } as Parameters<typeof handler.handle>[2]),
+    );
+  await bounce('interview-times', crypto.randomUUID());
+  await bounce('interview-invitation', row?.id ?? '');
+  await bounce('interview-times', row?.id ?? '', w2);
+  expect(await listed()).toMatchObject([{ state: 'waiting' }]);
+  await bounce('interview-times', row?.id ?? '');
+  expect(await listed()).toMatchObject([{ state: 'undelivered' }]);
+  // The link itself still works, if it reached her another way.
+  expect(await picks.openPick(token)).not.toBeNull();
 });
 
 describe('Scenario: Opening the link changes nothing', () => {
@@ -378,14 +472,12 @@ describe('Scenario: A time that is gone, and one that was never offered', () => 
     const huda = await newInterview('Huda Al Mansoori');
     const daniel = await newInterview('Daniel Novak');
     const token = await offer(huda, [TUE]);
-    expect(await as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx))).toMatchObject([{ state: 'waiting' }]);
+    expect(await listed()).toMatchObject([{ state: 'waiting' }]);
     await as(AYESHA, w1, (ctx) =>
       interviews.scheduleInterview(ctx, { interviewId: daniel, scheduledAt: TUE, interviewerUserId: LINA }),
     );
     expect((await picks.openPick(token))?.times).toEqual([{ at: TUE, gone: true }]);
-    expect(await as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx))).toMatchObject([
-      { interviewId: huda, state: 'allGone', times: [{ at: TUE, gone: true }] },
-    ]);
+    expect(await listed()).toMatchObject([{ interviewId: huda, state: 'allGone', times: [{ at: TUE, gone: true }] }]);
   });
 
   it('an interviewer who lost the job, and a time that has passed, are gone too', async () => {
@@ -394,6 +486,15 @@ describe('Scenario: A time that is gone, and one that was never offered', () => 
     at = new Date(TUE.getTime() + 60_000);
     expect((await picks.openPick(token))?.times.map((t) => t.gone)).toEqual([true, false, false]);
     expect((await picks.pickTime(token, TUE))?.status).toBe('taken');
+    // SAFETY: mutation check: canSeeJobAsSystem true for every active member (no grantsCover) -> this test failed
+    await as(AYESHA, w1, async (ctx) => {
+      const grant = (await workspaces.listJobGrants(ctx)).find((g) => g.userId === LINA);
+      await workspaces.revokeJobAccess(ctx, grant?.id ?? '');
+    });
+    expect((await picks.openPick(token))?.times.map((t) => t.gone)).toEqual([true, true, true]);
+    expect((await picks.pickTime(token, WED))?.status).toBe('taken');
+    await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: LINA, jobId }));
+    expect((await picks.openPick(token))?.times.map((t) => t.gone)).toEqual([true, false, false]);
     await admin.execute(sql`update workspaces.member set status = 'removed' where user_id = ${LINA}`);
     try {
       expect((await picks.openPick(token))?.times.map((t) => t.gone)).toEqual([true, true, true]);
@@ -481,6 +582,7 @@ const closed = async (token: string) => {
   expect(await writes()).toEqual(before);
 };
 
+// SAFETY: mutation check: removed lockRound from offerTimes -> this test failed (sent for a booked interview)
 it('a new offer waits for a pick through the old link, then sends nothing: the interview is booked', async () => {
   const huda = await newInterview('Huda Al Mansoori');
   const token = await offer(huda);
@@ -495,7 +597,13 @@ it('a new offer waits for a pick through the old link, then sends nothing: the i
           .withWorkspace({ userId: AYESHA }, w1, (ctx) =>
             interviews.offerTimes(
               ctx,
-              { interviewId: huda, interviewerUserId: AYESHA, times: [THU], channel: 'email' },
+              {
+                offerId: crypto.randomUUID(),
+                interviewId: huda,
+                interviewerUserId: AYESHA,
+                times: [THU],
+                channel: 'email',
+              },
               async () => void (sent = true),
             ),
           )
@@ -512,6 +620,83 @@ it('a new offer waits for a pick through the old link, then sends nothing: the i
   }
 });
 
+/** Runs `late` on another connection while `first` is still open, and waits until it is held by a lock. */
+const meanwhile = async (late: () => Promise<unknown>) => {
+  const outcome = late().catch((error: unknown) => error);
+  await expect
+    .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
+    .toBeGreaterThan(0);
+  return { outcome };
+};
+
+describe('What waits for what', () => {
+  let other: Db;
+  let own: WorkspacesContract;
+  beforeAll(async () => {
+    other = createDb(urlFor('aivera_app'), { max: 4 });
+    own = createWorkspaces(other, createAudit(other));
+  });
+  afterAll(() => other.$client.end());
+
+  // SAFETY: mutation check: removed lockRound, or the read after it, from pickTime -> this test failed (booked)
+  it('the old link waits for a new offer being made, then finds itself closed and books nothing', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const old = await offer(huda);
+    let late: Promise<unknown> | undefined;
+    await as(AYESHA, w1, (ctx) =>
+      interviews.offerTimes(
+        ctx,
+        { offerId: crypto.randomUUID(), interviewId: huda, interviewerUserId: LINA, times: [THU], channel: 'link' },
+        async () => void (late = (await meanwhile(() => picksOn(other).pickTime(old, WED))).outcome),
+      ),
+    );
+    expect(await late).toBeNull();
+    expect(await stored(huda)).toEqual(unbooked);
+  });
+
+  // SAFETY: mutation check: removed lockInterviewers from rescheduleInterview -> this test failed (moved onto the pick)
+  it('moving another interview of the same interviewer waits for the pick, then is warned of the clash', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const daniel = await newInterview('Daniel Novak');
+    const token = await offer(huda);
+    await as(AYESHA, w1, (ctx) =>
+      interviews.scheduleInterview(ctx, { interviewId: daniel, scheduledAt: THU, interviewerUserId: LINA }),
+    );
+    let late: Promise<unknown> | undefined;
+    await picks.pickTime(token, WED, async () => {
+      late = (await meanwhile(() => move(daniel, THU, WED, own))).outcome;
+    });
+    expect(await late).toEqual({ status: 'clash', clashes: [{ interviewerUserId: LINA, clashAt: WED }] });
+  });
+
+  // SAFETY: mutation check: removed lockRound from scheduleInterview -> this test failed (deadlock detected)
+  it('a recruiter booking the same interview as the candidate picks never deadlock: the first in line books', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    let booking: Promise<unknown> | undefined;
+    let pick: Promise<unknown> | undefined;
+    // Someone else is booking Lina: both wait behind it, the recruiter first.
+    await app.transaction(async (tx) => {
+      const key = `interviews.interviewer:${w1}:${LINA}`;
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+      const book = () =>
+        own.withWorkspace({ userId: AYESHA }, w1, (ctx) =>
+          interviews.scheduleInterview(ctx, { interviewId: huda, scheduledAt: TUE, interviewerUserId: LINA }),
+        );
+      booking = (await meanwhile(book)).outcome;
+      pick = picksOn(other)
+        .pickTime(token, WED)
+        .catch((error: unknown) => error);
+      await expect
+        .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length)
+        .toBeGreaterThan(1);
+    });
+    expect(await booking).toEqual({ status: 'scheduled' });
+    expect(await pick).toBeNull();
+    expect(await stored(huda)).toMatchObject({ at: TUE.toISOString() });
+  });
+});
+
 describe('Scenario Outline: A link that is not open says one thing', () => {
   it('unknown or malformed', async () => {
     await offer(await newInterview('Huda Al Mansoori'));
@@ -526,7 +711,7 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     at = new Date(NOW.getTime() + 7 * 24 * HOUR);
     await closed(token);
     expect(await picks.pickTime(token, far)).toBeNull();
-    expect(await as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx))).toMatchObject([{ state: 'expired' }]);
+    expect(await listed()).toMatchObject([{ state: 'expired' }]);
   });
 
   it('replaced by a new offer, whose link works', async () => {
@@ -535,7 +720,14 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     const fresh = await offer(huda, [WED]);
     await closed(old);
     expect(await picks.pickTime(fresh, WED)).toEqual({ status: 'booked', at: WED });
-    // Scenario Outline: used.
+    // Scenario Outline: used. Opened, it says the same as any other; pressed again for the time it booked, "booked".
+    const before = await writes();
+    expect(await picks.openPick(fresh)).toBeNull();
+    expect(await picks.pickTime(fresh, THU)).toBeNull();
+    expect(await picks.pickTime(fresh, WED)).toEqual({ status: 'booked', at: WED });
+    expect(await writes()).toEqual(before);
+    // Moved since: it confirms nothing.
+    await move(huda, WED, THU);
     await closed(fresh);
   });
 
@@ -544,7 +736,7 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
     const token = await offer(huda);
     await admin.execute(sql`update interviews.interview set status = ${status} where id = ${huda}`);
     await closed(token);
-    expect(await as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx))).toEqual([]);
+    expect(await listed()).toEqual([]);
   });
 
   it('a recruiter booked it, and moved it since', async () => {
@@ -554,7 +746,37 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
       interviews.scheduleInterview(ctx, { interviewId: huda, scheduledAt: TUE, interviewerUserId: LINA }),
     );
     await closed(token);
-    expect(await as(AYESHA, w1, (ctx) => interviews.listTimeOffers(ctx))).toEqual([]);
+    expect(await listed()).toEqual([]);
+  });
+
+  // SAFETY: mutation check: dropped takesInterviews from openOffer -> these tests failed (the page opened)
+  it.each(['withdrawn', 'not_advanced'])('the candidate is %s, and no times can be offered either', async (stage) => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    await admin.execute(sql`update intake.application set stage = ${stage}
+      where id = (select application_id from interviews.interview where id = ${huda})`);
+    await closed(token);
+    expect(await listed()).toEqual([]);
+    await expect(tryOffer(AYESHA, huda, [WED])).rejects.toEqual(new InterviewError('not_interviewing'));
+    await expect(
+      as(AYESHA, w1, (ctx) => interviews.checkTimes(ctx, { interviewId: huda, interviewerUserId: LINA, times: [WED] })),
+    ).rejects.toEqual(new InterviewError('not_interviewing'));
+  });
+
+  it('the job is closed, and no times can be offered either', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const token = await offer(huda);
+    const [job] = await admin.execute<{ stage: string }>(sql`select stage from jobs.job where id = ${jobId}`);
+    await admin.execute(sql`update jobs.job set stage = 'closed', stage_before_close = stage where id = ${jobId}`);
+    try {
+      await closed(token);
+      await expect(tryOffer(AYESHA, huda, [WED])).rejects.toEqual(new InterviewError('not_interviewing'));
+    } finally {
+      await admin.execute(
+        sql`update jobs.job set stage = ${job?.stage ?? ''}, stage_before_close = null where id = ${jobId}`,
+      );
+    }
+    expect(await picks.openPick(token)).not.toBeNull();
   });
 
   it('its workspace is suspended', async () => {
@@ -570,7 +792,13 @@ describe('Scenario Outline: A link that is not open says one thing', () => {
 
 const tryOffer = (userId: string, interviewId: string, times: Date[], interviewerUserId = LINA, workspaceId = w1) =>
   as(userId, workspaceId, (ctx) =>
-    interviews.offerTimes(ctx, { interviewId, interviewerUserId, times, channel: 'link' }),
+    interviews.offerTimes(ctx, {
+      offerId: crypto.randomUUID(),
+      interviewId,
+      interviewerUserId,
+      times,
+      channel: 'link',
+    }),
   );
 
 /** What the public role reads with the lookup's setting at `hash`. */

@@ -2,6 +2,7 @@ import type { TimeRange } from '@credalent/decisions';
 import { PANEL_REASON_MAX, type GuideStatus, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
 import { z } from 'zod';
 import type { InterviewerOption } from './schedule.ts';
+import type { ReminderState } from './reminder.ts';
 import type { OfferState } from './timeOffer.ts';
 
 /** One row of the Interviews list (AIV-P2-002): names for people to read, joined on the server from opaque ids. */
@@ -154,8 +155,8 @@ export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   interviewers: InterviewerOption[] | null;
   /** Times offered to candidates to choose from, by interview id (AIV-P1-312); none for members who cannot schedule. */
   timeOffers: Record<string, OfferState>;
-  /** The member's own interviews they already asked a scorecard reminder for (AIV-P1-312). */
-  reminded: string[];
+  /** The member's own scorecards they already asked a reminder for (AIV-P1-312), by interview id. */
+  reminded: Record<string, ReminderState>;
   /** Email can be sent here (OUTBOUND, AIV-P1-165), so a saved time offers the candidate's invitation (AIV-P2-090). */
   canInvite: boolean;
 };

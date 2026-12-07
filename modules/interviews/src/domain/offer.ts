@@ -14,7 +14,7 @@ export type OfferChannel = (typeof OFFER_CHANNELS)[number];
  * any calendar. It closes by itself once the interview has a time, has started or is cancelled.
  */
 export type TimeOffer = {
-  /** New with each offer: the cause of its emails. */
+  /** Made with the preview, so a repeated confirm is the same offer: the cause of its emails. */
   id: string;
   workspaceId: string;
   interviewId: string;
@@ -30,7 +30,16 @@ export type TimeOffer = {
   expiresAt: Date;
   /** When the candidate chose one of the times; null before. */
   pickedAt: Date | null;
+  /** When its email came back as not delivered; null while none did. */
+  undeliveredAt: Date | null;
 };
+
+/**
+ * Whether the candidate can still be interviewed: not once the job is closed, or they withdrew or were not advanced. A null
+ * application was emptied by a duplicate merge (AIV-P1-018): its own stage says nothing about the person any more.
+ */
+export const takesInterviews = ({ job, application }: { job: string; application: string | null }) =>
+  job !== 'closed' && application !== 'withdrawn' && application !== 'not_advanced';
 
 /** 7 days after `now`, or the last offered time if that is sooner (default of 7 Dec 2026, for the owner to change). */
 export const offerExpiry = (times: Date[], now: Date) =>

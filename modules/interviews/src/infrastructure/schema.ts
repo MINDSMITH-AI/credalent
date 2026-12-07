@@ -361,7 +361,7 @@ export const timeOffers = interviews
   .table(
     'time_offers',
     {
-      // New with each offer, so it names the offer an email is about.
+      // Made with the preview: it names the offer an email is about, and a repeated confirm.
       id: uuid().notNull(),
       interviewId: uuid('interview_id').primaryKey(),
       workspaceId: uuid('workspace_id').notNull(),
@@ -374,8 +374,10 @@ export const timeOffers = interviews
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
       expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
       pickedAt: timestamp('picked_at', { withTimezone: true }),
+      undeliveredAt: timestamp('undelivered_at', { withTimezone: true }),
     },
     (t) => [
+      unique('time_offers_id_key').on(t.id),
       unique('time_offers_token_hash_key').on(t.tokenHash),
       foreignKey({
         name: 'time_offers_interview_fk',

@@ -29,6 +29,7 @@ const picked = {
 };
 const fake = vi.hoisted(() => ({
   outbound: true,
+  recruits: true,
   address: '203.0.113.1',
   open: vi.fn(),
   pick: vi.fn(),
@@ -51,7 +52,10 @@ vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     fake.outbound ? { origin: 'https://credalent.example', notifications: { queueEmail: fake.queueEmail } } : null,
 }));
-vi.mock('@credalent/workspaces/composition', () => ({ workspaceNameAsSystem: async () => 'Meridian Talent' }));
+vi.mock('@credalent/workspaces/composition', () => ({
+  workspaceNameAsSystem: async () => 'Meridian Talent',
+  recruitsAsSystem: async () => fake.recruits,
+}));
 vi.mock('@credalent/observability', () => ({ log: { info: fake.log, error: fake.log } }));
 vi.mock('next/navigation', () => ({ unstable_rethrow: () => {} }));
 
@@ -59,6 +63,7 @@ let caller = 0;
 beforeEach(() => {
   vi.clearAllMocks();
   fake.outbound = true;
+  fake.recruits = true;
   fake.address = `203.0.113.${++caller}`;
 });
 
@@ -138,6 +143,25 @@ describe('pickTime', () => {
       },
     );
     expect((await pickTime({ token: TOKEN, at: WED })).status).toBe('booked');
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped recruitsAsSystem from tellTheTeam -> this test failed (who left was emailed and named)
+  it('whoever offered has left or no longer recruits: the booking stands, and they are neither told nor named', async () => {
+    fake.recruits = false;
+    fake.pick.mockImplementationOnce(
+      async (_token: string, at: Date, alongside: (scope: object, p: typeof picked) => Promise<void>) => {
+        await alongside({ tx: {}, workspaceId: 'w1' }, picked);
+        return { status: 'booked', at };
+      },
+    );
+    expect((await pickTime({ token: TOKEN, at: WED })).status).toBe('booked');
+    expect(fake.calendarFile.mock.calls[0]?.[1].sender).toEqual({
+      name: 'Credalent',
+      shortName: 'Credalent',
+      email: null,
+      workspace: 'Meridian Talent',
+    });
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 

@@ -151,6 +151,15 @@ export async function canSeeJobAsSystem(tx: Tx, workspaceId: string, userId: str
   return role !== null && (!JOB_SCOPED_ROLES.includes(role) || grantsCover(grants, job));
 }
 
+/**
+ * Whether `userId` is still an active admin or recruiter, who see every job, as the system: who may be told what a
+ * candidate did by a signed link (AIV-P1-312). False for someone who left or changed role.
+ */
+export const recruitsAsSystem = async (tx: Tx, workspaceId: string, userId: string) => {
+  const { role } = await readAccess(tx, workspaceId, userId);
+  return role !== null && !JOB_SCOPED_ROLES.includes(role);
+};
+
 /** The operator console's reads (ADR-012 point 6): the directory, then each workspace in its own scoped transaction. */
 export function createWorkspaceDirectory(db: Db): WorkspaceDirectory {
   return directoryUseCases({

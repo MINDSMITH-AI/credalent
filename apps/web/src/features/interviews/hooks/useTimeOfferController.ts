@@ -64,15 +64,18 @@ export function useTimeOfferController(
       const filled = fields.filter(({ date, time }) => date || time);
       const times = filled.map(({ date, time }) => zonedToUtc(date, time, timeZone)?.toISOString());
       const whole = times.filter((at) => at !== undefined);
-      if (!interviewerUserId) return setProblem('noInterviewer');
-      if (filled.length === 0) return setProblem('noTime');
+      if (!interviewerUserId) return setProblem({ status: 'refused', error: 'noInterviewer' });
       if (whole.length < times.length) return setProblem({ status: 'refused', error: 'pastTime' });
-      if (new Set(whole).size < whole.length) return setProblem('sameTime');
       setPending(true);
       try {
         const result = await services.previewTimeOffer({ interviewId: row.id, interviewerUserId, times: whole });
         if (result.status === 'ready')
-          setPreview({ times: whole.toSorted(), linkReason: result.linkReason, expiresAt: result.expiresAt });
+          setPreview({
+            offerId: result.offerId,
+            times: whole.toSorted(),
+            linkReason: result.linkReason,
+            expiresAt: result.expiresAt,
+          });
         else setProblem(result);
       } catch {
         setProblem({ status: 'refused', error: 'failed' });
@@ -88,7 +91,12 @@ export function useTimeOfferController(
     async onSend() {
       if (!row || !preview) return false;
       setProblem(null);
-      const result = await services.sendTimeOffer({ interviewId: row.id, interviewerUserId, times: preview.times });
+      const result = await services.sendTimeOffer({
+        offerId: preview.offerId,
+        interviewId: row.id,
+        interviewerUserId,
+        times: preview.times,
+      });
       if (result.status !== 'sent' && result.status !== 'linked') {
         // Back to the times, with the reason: a time may have gone since the preview.
         setPreview(null);

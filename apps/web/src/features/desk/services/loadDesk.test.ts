@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => ({
   requests: vi.fn(async (): Promise<unknown[]> => []),
   undelivered: vi.fn(async (): Promise<unknown[]> => []),
   interviews: vi.fn(async (): Promise<unknown[]> => []),
+  other: { role: 'recruiter', status: 'active' },
   offers: vi.fn(async (): Promise<unknown[]> => []),
   rows: vi.fn(async (_ctx: unknown, _mine: unknown[], _now: Date): Promise<unknown[]> => []),
   openSynthetic: false,
@@ -31,7 +32,7 @@ vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
   currentMembership: async () => ({ workspaceId: ctx.workspaceId, synthetic: fake.openSynthetic }),
   getWorkspaces: () => ({
-    listMembers: async () => [{ userId: OTHER, title: 'VP Engineering' }],
+    listMembers: async () => [{ userId: OTHER, title: 'VP Engineering', ...fake.other }],
     listClients: fake.clients,
     listMyWorkspaces: fake.listMyWorkspaces,
   }),
@@ -102,6 +103,7 @@ const setUp = (role: string) => {
   // The faked row builder returns one scorecard per interview it is handed: only my interviews reach it.
   fake.rows.mockImplementation(async (_c: unknown, mine: unknown[]) => mine.map(() => scorecard));
 };
+const offerCards = async () => (await loadDesk())?.you.filter((i) => i.kind === 'timeOffer');
 const kinds = (items: { kind: string }[] | undefined) => (items ?? []).map((i) => i.kind);
 
 afterEach(() => {
@@ -140,16 +142,27 @@ describe('loadDesk per role', () => {
     fake.rows.mockImplementation(async (_c: unknown, mine: unknown[]) =>
       (mine as { id: string }[]).map(({ id }) => ({ id, job: 'Senior AI Engineer', candidate: 'Huda Al Mansoori' })),
     );
-    fake.offers.mockResolvedValueOnce([
+    fake.offers.mockResolvedValue([
       { ...offered, interviewId: 'i1', state: 'picked', at },
       { ...offered, interviewId: 'i2', state: 'allGone', times: [] },
       { ...offered, interviewId: 'i3', state: 'waiting', times: [] },
       { ...offered, interviewId: 'i4', state: 'picked', at, offeredBy: OTHER },
     ]);
-    expect((await loadDesk())?.you.filter((i) => i.kind === 'timeOffer')).toMatchObject([
-      { interviewId: 'i1', candidate: 'Huda Al Mansoori', at: at.toISOString() },
+    expect(await offerCards()).toMatchObject([
+      { interviewId: 'i1', candidate: 'Huda Al Mansoori', at: at.toISOString(), undelivered: false },
       { interviewId: 'i2', at: null },
     ]);
+    // Whoever offered i4 has left, or no longer recruits: it reaches the other recruiters instead of nobody.
+    // SAFETY: mutation check: showed only the member's own offers again -> this test failed (i4 reached nobody)
+    for (const other of [
+      { role: 'recruiter', status: 'removed' },
+      { role: 'hiring_owner', status: 'active' },
+    ]) {
+      fake.other = other;
+      expect((await offerCards())?.map((c) => 'interviewId' in c && c.interviewId)).toEqual(['i1', 'i2', 'i4']);
+    }
+    fake.other = { role: 'recruiter', status: 'active' };
+    fake.offers.mockResolvedValue([]);
   });
 
   it('a hiring owner gets the rubric sent to them, but no shortlist, invite, proof, triage or client names', async () => {

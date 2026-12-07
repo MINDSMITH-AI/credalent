@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 // AIV-P2-006: the questions a submitted scorecard is judged on, read as the scorecard page reads them. The interviews
 // composition is faked to capture what this composition root hands it; the assessment's reads are faked.
-const fake = vi.hoisted(() => ({ create: vi.fn(), latest: vi.fn(), questions: vi.fn(), guide: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  create: vi.fn(),
+  latest: vi.fn(),
+  questions: vi.fn(),
+  guide: vi.fn(),
+  cancel: vi.fn(),
+  outbound: true,
+}));
 vi.mock('@credalent/interviews/composition', () => ({ createInterviews: fake.create }));
 vi.mock('@credalent/intake/composition', () => ({ findApplication: vi.fn() }));
 vi.mock('./assessment', () => ({
@@ -12,6 +19,9 @@ vi.mock('./assessment', () => ({
 vi.mock('./evidence', () => ({ getEvidence: vi.fn() }));
 vi.mock('./jobs', () => ({ getApprovedRubricReads: () => ({ approvedRubric: vi.fn() }), getJobs: vi.fn() }));
 vi.mock('./workspace', () => ({ getWorkspaces: vi.fn() }));
+vi.mock('./notifications', () => ({
+  getNotifications: () => (fake.outbound ? { notifications: { cancelQueued: fake.cancel } } : null),
+}));
 
 const { getInterviews } = await import('./interviews');
 
@@ -22,12 +32,15 @@ const stored = {
   gaps: [{ competencyId: RETRIEVAL, questions: [{ text: 'How was the 71% measured?' }] }],
 };
 
-describe('suggestedQuestions, the port the scorecard submit rebuilds its draft on', () => {
+describe('suggestedQuestions and cancelReminder, ports of the scorecard submit', () => {
   fake.create.mockReturnValue({ getGuide: fake.guide });
   getInterviews();
   const suggestedQuestions = fake.create.mock.calls[0]?.[5]?.suggestedQuestions as (
     ...args: [WorkspaceContext, string, string, string, string]
   ) => Promise<Map<string, string[]>>;
+  const cancelReminder = fake.create.mock.calls[0]?.[5]?.cancelReminder as (
+    ...args: [WorkspaceContext, string]
+  ) => Promise<void>;
   fake.questions.mockResolvedValue(stored);
   fake.guide.mockResolvedValue(null);
 
@@ -56,5 +69,14 @@ describe('suggestedQuestions, the port the scorecard submit rebuilds its draft o
       new Map([[RETRIEVAL, ['Which grading rules did you use?']]]),
     );
     expect(fake.guide).toHaveBeenLastCalledWith(ctx, 'i1');
+  });
+
+  // SAFETY: mutation check: cancelReminder did nothing in server/interviews.ts -> this test failed
+  it('cancelReminder takes back the email the interview caused, in the same transaction; nothing where email is off', async () => {
+    await cancelReminder(ctx, 'i1');
+    expect(fake.cancel).toHaveBeenCalledExactlyOnceWith(ctx, 'i1');
+    fake.outbound = false;
+    await cancelReminder(ctx, 'i2');
+    expect(fake.cancel).toHaveBeenCalledOnce();
   });
 });

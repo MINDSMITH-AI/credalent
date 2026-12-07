@@ -9,7 +9,7 @@ import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getIdentity } from '@/server/auth';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
-import { getNotifications } from '@/server/notifications';
+import { getNotifications, statusesByCause } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { scorecardHref } from '../domain/interviews.ts';
 import { reminderSchema, reminderTime, type ReminderResult } from '../domain/reminder.ts';
@@ -17,7 +17,8 @@ import { reminderSchema, reminderTime, type ReminderResult } from '../domain/rem
 /**
  * "Remind me at 17:00" (AIV-P1-312): one email to the member about their own scorecard that is due, queued now and held
  * by the outbox until 17:00 today in the workspace's time zone. Submitting the scorecard before takes it back
- * (`cancelReminder`). One per scorecard: asking again answers as asked (`message_scorecard_reminder_key`). Only its
+ * (`cancelReminder`). One per scorecard (`message_scorecard_reminder_key`): asking again while it waits answers as asked,
+ * and once it was sent `used`. Only its
  * interviewer, on a job they can see; anyone else gets the 403 page. Refused where sending is off. Logs ids only.
  */
 export async function remindAboutScorecard(input: unknown): Promise<ReminderResult> {
@@ -33,12 +34,16 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
       if (!interview) notFound();
       if (interview.interviewerUserId !== ctx.userId) throw new ForbiddenError();
       if (interview.status !== 'scorecard_due' || !interview.scheduledAt) return { ok: false, error: 'changed' };
+      const before = (await statusesByCause(ctx, 'scorecard-reminder', [interviewId])).get(interviewId);
+      if (before) return before === 'queued' ? { ok: true } : { ok: false, error: 'used' };
       const at = reminderTime(new Date(), defaultTimeZone);
       if (!at) return { ok: false, error: 'late' };
       const job = await getJobs().getJob(ctx, interview.jobId);
       const user = await getIdentity().getUser(ctx.userId, ctx);
       const workspace = await getWorkspaces().getWorkspace(ctx);
       if (!job || !user || !workspace) throw new Error('job, member or workspace not found');
+      // shortcut: a scorecard submitted between the read above and this write is still reminded about once; lock the
+      // interview here if anyone reports it.
       await email.notifications.queueEmail(
         { tx: ctx.tx, workspaceId: ctx.workspaceId },
         {
@@ -64,7 +69,7 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
-    // Already asked for: the second one rolled back whole.
+    // Asked twice at once: the second one rolled back whole.
     if (error instanceof DbQueryError && error.constraint === 'message_scorecard_reminder_key') return { ok: true };
     log.error(
       { area: 'interviews', 'error.type': error instanceof Error ? error.name : 'unknown' },

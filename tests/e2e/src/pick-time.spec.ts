@@ -106,6 +106,7 @@ function textOf(sealed: string): string {
 const offer = (name: Name, times: Date[]) =>
   asRecruiter(async (ctx, interviews) => {
     const result = await interviews.offerTimes(ctx, {
+      offerId: crypto.randomUUID(),
       interviewId: interviewIds.get(name) ?? '',
       interviewerUserId: creatorUserId,
       times,
@@ -301,7 +302,7 @@ test('Scenario: Remind me about a scorecard', async ({ page }) => {
     expect(await emails('scorecard-reminder')).toEqual([]);
     return;
   }
-  await expect(selected.getByText('You asked for a reminder about this scorecard.')).toBeVisible();
+  await expect(selected.getByText('Reminder set for 17:00')).toBeVisible();
   expect(await emails('scorecard-reminder')).toMatchObject([{ status: 'queued', held: true }]);
   await page.reload();
   await hydrated(page.getByRole('radio', { name: 'List' }));
@@ -309,6 +310,6 @@ test('Scenario: Remind me about a scorecard', async ({ page }) => {
     .getByRole('button', { name: /scorecards? due/ })
     .first()
     .click();
-  await expect(selected.getByText('You asked for a reminder about this scorecard.')).toBeVisible();
+  await expect(selected.getByText('Reminder set for 17:00')).toBeVisible();
   await expect(remind).toHaveCount(0);
 });

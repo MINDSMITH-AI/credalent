@@ -47,7 +47,8 @@ vi.mock('@/server/jobs', () => ({
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/notifications', () => ({
   outboundOn: () => true,
-  getNotifications: () => ({ notifications: { hasQueued: async (_c: unknown, id: string) => id === 'i-asked' } }),
+  statusesByCause: async (_ctx: object, _template: string, ids: string[]) =>
+    new Map(ids.flatMap((id) => (id === 'i-asked' ? [[id, 'queued']] : id === 'i-sent' ? [[id, 'sent']] : []))),
 }));
 // The shortlist links' answers (AIV-P1-282): none unless a test says so.
 vi.mock('@/server/decisions', () => ({ getDecisions: () => ({ listPacks: fake.packs, listShares: fake.shares }) }));
@@ -339,7 +340,9 @@ it('gives the offers of times still open or with none left, and my due scorecard
   inWorkspace();
   fake.list.mockImplementation(async (_ctx, filter) =>
     filter === 'ongoing'
-      ? ['i-asked', 'i-not-asked'].map((id) => interview({ id, status: 'scorecard_due', scheduledAt: new Date(0) }))
+      ? ['i-asked', 'i-sent', 'i-not-asked'].map((id) =>
+          interview({ id, status: 'scorecard_due', scheduledAt: new Date(0) }),
+        )
       : [],
   );
   fake.job.mockResolvedValue({ title: 'Senior AI Engineer' });
@@ -352,12 +355,14 @@ it('gives the offers of times still open or with none left, and my due scorecard
     { interviewId: 'b', state: 'allGone', expiresAt },
     { interviewId: 'c', state: 'expired', expiresAt },
     { interviewId: 'd', state: 'picked', expiresAt },
+    { interviewId: 'e', state: 'undelivered', expiresAt },
   ]);
   const data = await loadInterviews();
   expect(data?.timeOffers).toEqual({
     a: { state: 'waiting', until: expiresAt.toISOString() },
     b: { state: 'closed' },
     c: { state: 'closed' },
+    e: { state: 'undelivered' },
   });
-  expect(data?.reminded).toEqual(['i-asked']);
+  expect(data?.reminded).toEqual({ 'i-asked': 'set', 'i-sent': 'used' });
 });

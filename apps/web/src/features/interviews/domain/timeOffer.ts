@@ -8,30 +8,53 @@ import type { InterviewerOption, ScheduleError } from './schedule.ts';
 
 export { OFFER_TIMES_MAX };
 
-/** What the preview and the send both post; the times are UTC instants. */
+/** What the preview posts; the times are UTC instants. */
 export const timeOfferSchema = z.strictObject({
   interviewId: z.uuid(),
   interviewerUserId: z.uuid(),
-  times: z.array(z.iso.datetime()).min(1).max(OFFER_TIMES_MAX),
+  times: z
+    .array(z.iso.datetime())
+    .min(1, 'noTime')
+    .max(OFFER_TIMES_MAX, 'tooMany')
+    .refine((times) => new Set(times.map((at) => Date.parse(at))).size === times.length, 'sameTime'),
 });
 export type TimeOfferInput = z.infer<typeof timeOfferSchema>;
+
+/** What the confirm posts: the same times, with the id made with the preview, so confirming twice is one offer. */
+export const sendTimeOfferSchema = timeOfferSchema.extend({ offerId: z.uuid() });
+export type SendTimeOfferInput = z.infer<typeof sendTimeOfferSchema>;
 
 /** Why the recruiter copies the link: sending is off here (OUTBOUND), or the candidate has no email on record. */
 export type LinkReason = 'off' | 'noEmail';
 
+/** The three reasons the schema names, which the dialog says before asking the server too. */
+export const TIMES_PROBLEMS = ['noTime', 'tooMany', 'sameTime'] as const;
+
 type Refused =
-  | { status: 'refused'; error: Extract<ScheduleError, 'pastTime' | 'notOnJob' | 'hasDraft' | 'changed' | 'failed'> }
+  | {
+      status: 'refused';
+      error:
+        | Extract<ScheduleError, 'pastTime' | 'noInterviewer' | 'notOnJob' | 'hasDraft' | 'changed'>
+        | (typeof TIMES_PROBLEMS)[number]
+        /** The job is closed, or the candidate withdrew or was not advanced. */
+        | 'notInterviewing'
+        | 'failed';
+    }
   /** The interviewer already has an interview within the hour of the offered `at` (both ISO). */
   | { status: 'clash'; at: string; clashAt: string };
 
 /** The server decides how the link will go out (`linkReason` null: by email), so the preview says what will happen. */
-export type TimeOfferPreview = { status: 'ready'; linkReason: LinkReason | null; expiresAt: string } | Refused;
+export type TimeOfferPreview =
+  { status: 'ready'; offerId: string; linkReason: LinkReason | null; expiresAt: string } | Refused;
 
 /** `linked`: the link's path, returned this once for the recruiter to copy. */
 export type TimeOfferResult = { status: 'sent' } | { status: 'linked'; path: string; reason: LinkReason } | Refused;
 
-/** Where an interview's offer stands, for who may schedule: `closed` once every time is gone or past. */
-export type OfferState = { state: 'waiting'; until: string } | { state: 'closed' };
+/**
+ * Where an interview's offer stands, for who may schedule: `undelivered` when its email never arrived, `closed` once
+ * every time is gone or past.
+ */
+export type OfferState = { state: 'waiting'; until: string } | { state: 'undelivered' | 'closed' };
 
 /** One of the dialog's three times, as its fields hold it; both empty offers nothing. */
 export type TimeField = { date: string; time: string };
@@ -51,11 +74,10 @@ export type TimeOfferView = {
   fields: TimeField[];
   onFieldChange: (index: number, field: Partial<TimeField>) => void;
   pending: boolean;
-  /** Nothing typed, the same time twice, or the server's refusal. */
-  problem: 'noTime' | 'sameTime' | 'noInterviewer' | Refused | null;
+  problem: Refused | null;
   onPreview: () => Promise<void>;
   /** The checked times (ISO) and how the link will go out; null while the times are being chosen. */
-  preview: { times: string[]; linkReason: LinkReason | null; expiresAt: string } | null;
+  preview: { offerId: string; times: string[]; linkReason: LinkReason | null; expiresAt: string } | null;
   /** Back to the times: nothing was sent. */
   onBack: () => void;
   /** Resolves false when it was refused, shown as `problem`. */

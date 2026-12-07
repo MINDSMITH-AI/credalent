@@ -61,7 +61,12 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 beforeEach(() => {
-  services.previewTimeOffer.mockResolvedValue({ status: 'ready', linkReason: null, expiresAt: WED });
+  services.previewTimeOffer.mockResolvedValue({
+    status: 'ready',
+    offerId: 'offer-1',
+    linkReason: null,
+    expiresAt: WED,
+  });
   services.sendTimeOffer.mockResolvedValue({ status: 'sent' });
   services.remindAboutScorecard.mockResolvedValue({ ok: true });
 });
@@ -75,9 +80,9 @@ type Props = {
   offers?: Record<string, OfferState>;
   now?: string;
   outbound?: boolean;
-  reminded?: string[];
+  reminded?: Record<string, 'set' | 'used'>;
 };
-function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outbound = true, reminded = [] }: Props) {
+function Harness({ of = row, offers = {}, now = '2026-12-07T05:00:00.000Z', outbound = true, reminded = {} }: Props) {
   const offer = useTimeOfferController([{ value: LINA, label: 'Lina Interviewer' }], offers, services);
   const reminder = useReminderController({ canInvite: outbound, reminded }, new Date(now), services);
   return (
@@ -119,7 +124,7 @@ describe('Scenario: Nothing is sent before I confirm', () => {
     expect(card.textContent).toContain('Nothing changes until you confirm.');
     expect(services.sendTimeOffer).not.toHaveBeenCalled();
     await press('Send times');
-    expect(services.sendTimeOffer).toHaveBeenCalledExactlyOnceWith(input);
+    expect(services.sendTimeOffer).toHaveBeenCalledExactlyOnceWith({ ...input, offerId: 'offer-1' });
     expect(await screen.findByText(/^Sent\. Huda Al Mansoori can now choose a time\./)).toBeTruthy();
   });
 
@@ -134,23 +139,35 @@ describe('Scenario: Nothing is sent before I confirm', () => {
     expect(services.sendTimeOffer).not.toHaveBeenCalled();
   });
 
-  it('says what is wrong before asking the server: no time, half a time, the same time twice', async () => {
+  it('half a time is said at once; the rules of the times are the server action’s own reasons', async () => {
     show();
     await press('Let Huda pick a time');
-    const dates = screen.getAllByLabelText('Date');
-    const times = screen.getAllByLabelText(/^Time \(/);
-    await userEvent.clear(dates[1] as HTMLElement);
+    await userEvent.clear(screen.getAllByLabelText('Date')[1] as HTMLElement);
     await press('Preview');
     expect(screen.getByRole('alert').textContent).toBe('Choose a future time');
-    await userEvent.type(dates[1] as HTMLElement, '2099-12-08');
-    await userEvent.clear(times[1] as HTMLElement);
-    await userEvent.type(times[1] as HTMLElement, '14:00');
-    await press('Preview');
-    expect(screen.getByRole('alert').textContent).toBe('Two of these times are the same. Change one.');
-    for (const field of [...dates, ...times]) await userEvent.clear(field);
-    await press('Preview');
-    expect(screen.getByRole('alert').textContent).toBe('Choose at least one time.');
     expect(services.previewTimeOffer).not.toHaveBeenCalled();
+    await userEvent.type(screen.getAllByLabelText('Date')[1] as HTMLElement, '2099-12-09');
+    for (const [error, says] of [
+      ['noTime', 'Choose at least one time.'],
+      ['sameTime', 'Two of these times are the same. Change one.'],
+      ['notInterviewing', 'The job is closed, or this candidate is no longer in it. Nothing was sent.'],
+    ] as const) {
+      services.previewTimeOffer.mockResolvedValueOnce({ status: 'refused', error });
+      await press('Preview');
+      expect(screen.getByRole('alert').textContent).toBe(says);
+    }
+  });
+
+  it('a lost answer stays on the preview, and the second press is the same offer', async () => {
+    services.sendTimeOffer.mockRejectedValueOnce(new Error('network'));
+    show();
+    await press('Let Huda pick a time');
+    await press('Preview');
+    await press('Send times');
+    expect(await screen.findByText('We could not confirm this. Try again: the times are not sent twice.')).toBeTruthy();
+    await press('Send times');
+    expect(await screen.findByText(/^Sent\./)).toBeTruthy();
+    expect(services.sendTimeOffer.mock.calls.map(([sent]) => sent.offerId)).toEqual(['offer-1', 'offer-1']);
   });
 });
 
@@ -167,7 +184,12 @@ it('a time that went since the preview: back to the times, with who is busy and 
 });
 
 it('Scenario: Email is off: the preview says so, and the link is shown once to copy', async () => {
-  services.previewTimeOffer.mockResolvedValue({ status: 'ready', linkReason: 'off', expiresAt: WED });
+  services.previewTimeOffer.mockResolvedValue({
+    status: 'ready',
+    offerId: 'offer-1',
+    linkReason: 'off',
+    expiresAt: WED,
+  });
   services.sendTimeOffer.mockResolvedValue({ status: 'linked', path: '/pick/synthetic', reason: 'off' });
   show();
   await press('Let Huda pick a time');
@@ -194,17 +216,24 @@ it('a waiting offer and one with no times left are said in words', () => {
   cleanup();
   show({ offers: { [row.id]: { state: 'closed' } } });
   expect(screen.getByText('No times left')).toBeTruthy();
+  cleanup();
+  show({ offers: { [row.id]: { state: 'undelivered' } } });
+  expect(screen.getByText('Email not delivered')).toBeTruthy();
   expect(screen.getByText('Offer new times.')).toBeTruthy();
 });
 
 const remindButton = () => screen.queryByRole('button', { name: 'Remind me at 17:00' });
 
 describe('Scenario: Remind me about a scorecard', () => {
-  it('asks once, then says it was asked', async () => {
+  it('asks once, then says it is set, also after a reload', async () => {
     show({ of: due });
     await press('Remind me at 17:00');
     expect(services.remindAboutScorecard).toHaveBeenCalledExactlyOnceWith({ interviewId: due.id });
-    expect(await screen.findByText('You asked for a reminder about this scorecard.')).toBeTruthy();
+    expect(await screen.findByText('Reminder set for 17:00')).toBeTruthy();
+    expect(remindButton()).toBeNull();
+    cleanup();
+    show({ of: due, reminded: { [due.id]: 'set' } });
+    expect(screen.getByText('Reminder set for 17:00')).toBeTruthy();
     expect(remindButton()).toBeNull();
   });
 
@@ -213,7 +242,7 @@ describe('Scenario: Remind me about a scorecard', () => {
     ['email is off', { of: due, outbound: false }],
     ["the scorecard is somebody else's", { of: { ...due, interviewer: 'Lina Interviewer' } }],
     ['the scorecard is not due', { of: { ...due, status: 'scheduled' } }],
-    ['it was asked for before', { of: due, reminded: [due.id] }],
+    ['its one reminder was sent', { of: due, reminded: { [due.id]: 'used' } }],
   ])('is not offered: %s', (_why, props) => {
     show(props);
     expect(remindButton()).toBeNull();

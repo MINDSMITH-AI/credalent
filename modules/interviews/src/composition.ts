@@ -17,7 +17,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import type { Handler, Scheduler } from '@credalent/db/consumer';
-import { enqueue, newEnvelope } from '@credalent/db/outbox';
+import { enqueue, newEnvelope, type EventDefinition } from '@credalent/db/outbox';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { ApprovedRubricReads, JobsContract } from '@credalent/jobs';
@@ -28,7 +28,13 @@ import { effectiveStatus, type Interview } from './domain/interview.ts';
 import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
-import { offerUseCases, pickUseCases, type OfferPorts } from './application/offers.ts';
+import {
+  offerUseCases,
+  pickUseCases,
+  recordNotDelivered,
+  type NotDelivered,
+  type OfferPorts,
+} from './application/offers.ts';
 import {
   analyseSummary,
   summaryUseCases,
@@ -105,6 +111,11 @@ export function createInterviews(
     jobResource: async (ctx, jobId) => {
       const job = await jobs.getJob(ctx, jobId);
       return job && { jobId: job.id, clientId: job.clientId };
+    },
+    async stages(ctx, interview) {
+      const job = await jobs.getJob(ctx, interview.jobId);
+      const application = await findApplication(ctx.tx, ctx.workspaceId, interview.applicationId);
+      return job && { job: job.stage, application: application?.stage ?? null };
     },
     findApplication,
     approvedRubric,
@@ -184,17 +195,22 @@ export function createInterviews(
  * switched to aivera_public (SET LOCAL ROLE, undone at its end), which may read only the two columns grants.sql names;
  * the offer is then read, and the time booked, in that workspace's scoped transaction as aivera_app. The reads of the
  * job and the interviewer come from the app's composition root, as the system: `canInterview` is the workspaces
- * composition's `canSeeJobAsSystem`.
+ * composition's `canSeeJobAsSystem`, `findApplication` the intake composition's.
  */
 export function createTimePicks(config: {
   db: Db;
-  readJob: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ title: string; clientId: string | null } | null>;
+  readJob: (
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ) => Promise<{ title: string; stage: string; clientId: string | null } | null>;
+  findApplication: Ports['findApplication'];
   canInterview: (tx: Tx, workspaceId: string, userId: string, job: JobResource) => Promise<boolean>;
   workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
   audit: Pick<AuditContract, 'record'>;
   now?: () => Date;
 }): TimePicks {
-  const { db, readJob, canInterview, workspaceActive, audit } = config;
+  const { db, readJob, findApplication, canInterview, workspaceActive, audit } = config;
   const now = config.now ?? (() => new Date());
   return pickUseCases({
     storeFor: interviewStore,
@@ -218,8 +234,10 @@ export function createTimePicks(config: {
     inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
     async readJob({ tx, workspaceId }, jobId) {
       const job = await readJob(tx, workspaceId, jobId);
-      return job && { title: job.title, resource: { jobId, clientId: job.clientId } };
+      return job && { title: job.title, stage: job.stage, resource: { jobId, clientId: job.clientId } };
     },
+    applicationStage: async ({ tx, workspaceId }, applicationId) =>
+      (await findApplication(tx, workspaceId, applicationId))?.stage ?? null,
     auditPicked: ({ tx, workspaceId }, { interviewId, candidateId, at }) =>
       audit.record(
         { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
@@ -231,6 +249,25 @@ export function createTimePicks(config: {
       ),
   });
 }
+
+/**
+ * The worker job `interviews.times.not-delivered` (AIV-P1-312), on the queue that carries EmailNotDelivered.v1 (the
+ * notifications module's `event`, passed in by the worker): an email with interview times that never arrived marks its
+ * offer, so the recruiter offers them another way. Logs ids only.
+ */
+export const createTimesNotDeliveredHandler = <P extends NotDelivered>(config: {
+  event: EventDefinition<P>;
+  now?: () => Date;
+}): Handler<P> => ({
+  event: config.event,
+  inbox,
+  consumer: 'interviews.times.not-delivered',
+  async handle(tx, payload, { workspaceId }) {
+    const at = (config.now ?? (() => new Date()))();
+    if (await recordNotDelivered({ offersFor: offerStore }, { tx, workspaceId }, payload, at))
+      log.info({ 'workspace.id': workspaceId }, 'interview times email not delivered');
+  },
+});
 
 /**
  * The worker's job `interviews.guide.generate` (AIV-P2-003), on `SUMMARY_QUEUE`: after `InterviewScheduled.v1` it asks

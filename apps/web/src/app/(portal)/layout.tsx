@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 
-// The candidate's pages by link (the upload portal, AIV-P1-041, and choosing a time, AIV-P1-312): never indexed, and its link (the token is in the path) is never sent on
-// as a referrer.
+// The candidate's pages opened by a link (the upload portal, AIV-P1-041, and others since): never indexed, and the link,
+// whose token is in the path, is never sent on as a referrer.
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('portal.pageTitle'), robots: { index: false, follow: false }, referrer: 'no-referrer' };

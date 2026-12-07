@@ -21,6 +21,7 @@ import {
   type MessageStatus,
   type NotificationsContract,
   type ReminderQueue,
+  type TemplateName,
 } from './contracts/index.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks } from './infrastructure/deleteLink.ts';
@@ -72,6 +73,25 @@ export async function messageStatuses(
     .from(message)
     .where(and(eq(message.workspaceId, ctx.workspaceId), inArray(message.id, ids)));
   return new Map(rows.map((r) => [r.id, r.status]));
+}
+
+/**
+ * The status of the `template` email each cause queued, in the caller's workspace transaction (AIV-P1-312: the scorecard
+ * reminder, one per interview). Opens nothing sealed. Not authorised itself, as `messageStatuses`.
+ */
+export async function statusesByCause(
+  ctx: { tx: Tx; workspaceId: string },
+  template: TemplateName,
+  causes: string[],
+): Promise<Map<string, MessageStatus>> {
+  if (causes.length === 0) return new Map();
+  const rows = await ctx.tx
+    .select({ causedBy: message.causedBy, status: message.status })
+    .from(message)
+    .where(
+      and(eq(message.workspaceId, ctx.workspaceId), eq(message.template, template), inArray(message.causedBy, causes)),
+    );
+  return new Map(rows.map((r) => [r.causedBy, r.status]));
 }
 
 /** EmailNotDelivered.v1 for a row just marked failed or bounced, in that transaction; once per message (AIV-P1-170). */

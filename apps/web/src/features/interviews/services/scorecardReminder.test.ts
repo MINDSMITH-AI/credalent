@@ -6,7 +6,12 @@ import { remindAboutScorecard } from './scorecardReminder.ts';
 // tests/integration/src/time-offers.test.ts. Synthetic cast (personas.md).
 const INTERVIEW = '0190d4a2-0000-7000-9000-000000000060';
 const ME = 'u-lina';
-const fake = vi.hoisted(() => ({ outbound: true, interview: vi.fn(), queueEmail: vi.fn() }));
+const fake = vi.hoisted(() => ({
+  status: null as string | null,
+  outbound: true,
+  interview: vi.fn(),
+  queueEmail: vi.fn(),
+}));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => Promise<unknown>) => ({
     value: await fn({ tx: {}, workspaceId: 'w1', userId: ME, role: 'interviewer' }),
@@ -19,6 +24,8 @@ vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUser: async () => ({ email: 'lina.interviewer@example.com' }) }),
 }));
 vi.mock('@/server/notifications', () => ({
+  statusesByCause: async (_ctx: object, _template: string, [id]: string[]) =>
+    new Map(fake.status ? [[id, fake.status]] : []),
   getNotifications: () =>
     fake.outbound ? { origin: 'https://credalent.example', notifications: { queueEmail: fake.queueEmail } } : null,
 }));
@@ -50,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ now: new Date('2026-12-07T05:00:00.000Z'), toFake: ['Date'] }); // 09:00 in Dubai
   fake.outbound = true;
+  fake.status = null;
   fake.interview.mockResolvedValue(due());
 });
 afterEach(() => void vi.useRealTimers());
@@ -74,7 +82,11 @@ describe('Scenario: Remind me about a scorecard', () => {
     });
   });
 
-  it('asking twice answers as asked', async () => {
+  it('asking twice answers as asked, at once or while it waits', async () => {
+    fake.status = 'queued';
+    expect(await ask()).toEqual({ ok: true });
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+    fake.status = null;
     fake.queueEmail.mockRejectedValueOnce(
       Object.assign(Object.create(DbQueryError.prototype) as object, { constraint: 'message_scorecard_reminder_key' }),
     );
@@ -89,6 +101,14 @@ describe('Scenario Outline: No reminder is offered, and the server refuses it', 
     vi.setSystemTime(new Date('2026-12-07T13:00:00.000Z'));
     expect(await ask()).toEqual({ ok: false, error: 'late' });
   });
+  // SAFETY: mutation check: answered ok whatever the first reminder's status -> this test failed
+  it.each(['sent', 'failed', 'bounced', 'cancelled'])(
+    'its one reminder was used (%s), on this day or another',
+    async (status) => {
+      fake.status = status;
+      expect(await ask()).toEqual({ ok: false, error: 'used' });
+    },
+  );
   it('email is off', async () => {
     fake.outbound = false;
     expect(await ask()).toEqual({ ok: false, error: 'failed' });

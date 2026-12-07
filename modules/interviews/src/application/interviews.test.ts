@@ -72,7 +72,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     authorize: vi.fn(async () => undefined),
     jobResource: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
     findApplication: async (_tx, _w, applicationId) =>
-      applicationId === APPLICATION ? { personId: DANIEL, jobId: JOB.jobId } : null,
+      applicationId === APPLICATION ? { personId: DANIEL, jobId: JOB.jobId, stage: 'interview' } : null,
     approvedRubric: async () => RUBRIC,
     canInterview: async (_ctx, userId) => userId === LINA || userId === AYESHA,
     isSyntheticWorkspace: async () => false,
@@ -692,5 +692,22 @@ describe('scorecard draft (AIV-P2-004)', () => {
     expect(await useCases.getScorecard(ctxAs('interviewer', LINA), closed.id)).toMatchObject({ canEdit: false });
     // Another interviewer's interview is not theirs to see.
     expect(await useCases.getScorecard(ctxAs('interviewer', HUDA), started.id)).toBeNull();
+  });
+});
+
+describe('withdrawInterviewer', () => {
+  // SAFETY: mutation check: removed cancelReminder from withdrawInterviewer -> this test failed
+  it('takes back the scorecard reminder of who is not taking part (AIV-P1-312), before the audit', async () => {
+    const order: string[] = [];
+    const other = stored({ id: id(62), interviewerUserId: AYESHA });
+    const { useCases } = setup(
+      {
+        auditPanel: async () => void order.push('audit'),
+        cancelReminder: async (_ctx, interviewId) => void order.push(interviewId),
+      },
+      [stored(), other],
+    );
+    await useCases.withdrawInterviewer(ctxAs('recruiter'), id(60), 'Travelling');
+    expect(order).toEqual([id(60), 'audit']);
   });
 });

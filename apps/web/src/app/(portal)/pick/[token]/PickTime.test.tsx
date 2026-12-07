@@ -88,12 +88,14 @@ describe('PickTime', () => {
     expect(screen.queryByText(/Senior AI Engineer/)).toBeNull();
   });
 
-  it('a failure keeps the choice and says nothing was booked', async () => {
-    pick.mockRejectedValueOnce(new Error('network'));
+  it('a lost answer claims nothing either way, and pressing again tells the booked time', async () => {
+    pick.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ status: 'booked', at: WED });
     show();
     fireEvent.click(radio(/Wednesday/));
     book();
-    expect(await screen.findByText('Nothing was booked. Try again.')).toBeTruthy();
+    expect(await screen.findByText(/^We could not confirm this\. Press the button again/)).toBeTruthy();
     expect(radio(/Wednesday/).checked).toBe(true);
+    book();
+    expect(await screen.findByText('Booked: Wednesday 9 December, 10:00 Gulf time.')).toBeTruthy();
   });
 });

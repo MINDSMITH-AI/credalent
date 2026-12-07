@@ -221,7 +221,7 @@ export function ActionCards({
                     context={
                       item.at
                         ? t('timePickedContext', { job: item.job, at: new Date(item.at) })
-                        : t('timesGoneContext', { job: item.job })
+                        : t(item.undelivered ? 'timesUndeliveredContext' : 'timesGoneContext', { job: item.job })
                     }
                     action={{
                       href: '/app/interviews',

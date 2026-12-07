@@ -248,7 +248,7 @@ export const createApprovedRubricReads = (): ApprovedRubricReads => ({ approvedR
 /** A job's title as the system reads it, for the candidate upload portal (AIV-P1-041); null when there is no such job. */
 export const readJobTitleAsSystem = jobTitle;
 
-/** A job's title and client as the system reads them, for the time a candidate chooses by a signed link (AIV-P1-312). */
+/** A job's title, stage and client as the system reads them, for the time a candidate chooses by a signed link (AIV-P1-312). */
 export const readJobAsSystem = jobAsSystem;
 
 /** The candidate's own list's read of a job they applied to (AIV-P3-012): its public listing only. */

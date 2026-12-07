@@ -95,7 +95,7 @@ export type Ports = {
     tx: Tx,
     workspaceId: string,
     applicationId: string,
-  ): Promise<{ personId: string; jobId: string } | null>;
+  ): Promise<{ personId: string; jobId: string; stage: string } | null>;
   /** The job's approved rubric version and its competency ids, or null (the jobs module's unauthorised read). */
   approvedRubric(
     tx: Tx,
@@ -539,8 +539,6 @@ export function interviewUseCases(ports: Ports) {
     ): Promise<{ clashAt: Date | null }> {
       const slot = scheduleSlotSchema.parse(raw);
       if ('jobId' in at) {
-        // Choosing with a time (AIV-P1-247) books in the same transaction, so the answer must stay true until then.
-        await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [slot.interviewerUserId]);
         const job = await jobResource(ctx, z.uuid().parse(at.jobId));
         if (!job) throw new InterviewError('job_not_found');
         return { clashAt: await slotClash(ctx, job, null, slot) };
@@ -559,7 +557,8 @@ export function interviewUseCases(ports: Ports) {
       const { interview: found } = await scheduledOn(ctx, input.interviewId);
       await store.lockRound(ctx.workspaceId, found.applicationId, found.round);
       await store.lockInterviewers(ctx.workspaceId, [input.interviewerUserId]);
-      // SAFETY: read again under the locks: the candidate may have booked it meanwhile (AIV-P1-312).
+      // SAFETY: the round first, as the pick does, or the two could wait on each other; read again under the locks, as the
+      // candidate may have booked it meanwhile (AIV-P1-312).
       const { interview, job } = await scheduledOn(ctx, input.interviewId);
       const clashAt = await slotClash(ctx, job, interview, input);
       if (clashAt && !input.keepClash) return { status: 'clash', clashAt };

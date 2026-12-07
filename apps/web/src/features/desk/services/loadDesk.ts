@@ -205,16 +205,18 @@ async function scorecards(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouI
 }
 
 /**
- * The member's own offers of interview times that were answered or need new times (AIV-P1-312), until the interview is
- * held or booked another way.
+ * The offers of interview times that were answered or need new times (AIV-P1-312), until the interview is held or booked
+ * another way: the member's own, and those of someone who has left or no longer recruits, which would reach nobody.
  */
 async function timeOffers(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouItem>[]> {
-  const offers = new Map(
-    (await getInterviews().listTimeOffers(ctx))
-      .filter((o) => o.offeredBy === ctx.userId && o.state !== 'waiting')
-      .map((o) => [o.interviewId, o]),
+  const news = (await getInterviews().listTimeOffers(ctx)).filter((o) => o.state !== 'waiting');
+  if (!news.length) return [];
+  const others = (await getWorkspaces().listMembers(ctx)).filter(
+    (m) => m.userId !== ctx.userId && m.status === 'active' && (m.role === 'admin' || m.role === 'recruiter'),
   );
-  if (!offers.size) return [];
+  const offers = new Map(
+    news.filter((o) => others.every((m) => m.userId !== o.offeredBy)).map((o) => [o.interviewId, o]),
+  );
   const mine = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => offers.has(i.id));
   return (await toInterviewRows(ctx, mine, now)).map((r) => {
     const offer = offers.get(r.id);
@@ -225,6 +227,7 @@ async function timeOffers(ctx: WorkspaceContext, now: Date): Promise<Unaged<YouI
       job: r.job,
       candidate: r.candidate,
       at: offer?.state === 'picked' ? offer.at.toISOString() : null,
+      undelivered: offer?.state === 'undelivered',
       since: offer?.offeredAt ?? now,
     };
   });
