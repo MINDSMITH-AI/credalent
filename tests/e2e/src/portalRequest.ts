@@ -1,0 +1,55 @@
+import { createAudit } from '@credalent/audit/composition';
+import { createDb } from '@credalent/db/client';
+import type { EvidenceContract } from '@credalent/evidence';
+import { createEvidence } from '@credalent/evidence/composition';
+import type { WorkspaceContext } from '@credalent/workspaces';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
+
+// A real evidence request to Youssef Aziz in AP's workspace "Demo" (seed.ts), for the specs that open its emailed link.
+export const AP = 'ap@example.com';
+
+/** Runs `work` as AP in Demo, on its own connection. */
+export async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceContract) => Promise<T>) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${AP}`);
+    const userId = user?.id ?? '';
+    const workspaceId = (await workspaces.activeWorkspace(userId)) ?? '';
+    return await workspaces.withWorkspace({ userId }, workspaceId, (ctx) =>
+      work(ctx, createEvidence(workspaces, audit)),
+    );
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/** A fresh request to Youssef for Senior AI Engineer, sent: its id and the link's token. Any earlier one is closed. */
+export const sendToYoussef = () =>
+  asAp(async (ctx, evidence) => {
+    const [ids] = await ctx.tx.execute<{ candidateId: string; jobId: string }>(sql`
+      select (select id from candidates.person where display_name = 'Youssef Aziz') as "candidateId",
+             (select id from jobs.job where title = 'Senior AI Engineer') as "jobId"`);
+    const { candidateId = '', jobId = '' } = ids ?? {};
+    const open = await evidence.getOpenRequest(ctx, candidateId, jobId);
+    if (open) await evidence.closeRequest(ctx, open.id);
+    const draft = await evidence.createDraftRequest(ctx, { candidateId, jobId });
+    const { portalToken } = await evidence.sendRequest(
+      ctx,
+      draft.id,
+      { message: 'Hi, a link please.', followUp: false },
+      async () => ({ messageId: crypto.randomUUID() }),
+    );
+    return { requestId: draft.id, token: portalToken };
+  });
+
+export const statusOf = (requestId: string) =>
+  asAp(async (ctx) => {
+    const [row] = await ctx.tx.execute<{ status: string }>(
+      sql`select status from evidence.request where id = ${requestId}`,
+    );
+    return row?.status;
+  });

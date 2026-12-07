@@ -59,13 +59,15 @@ export function usePortalController(
     setLoginError(false);
     busy.current = true;
     setPhase(send ? 'sending' : 'saving');
-    const save = send && linkConsent && sendAndLink ? sendAndLink : services.savePortalAnswers;
-    const result = await save({
+    const input = {
       token,
       answers: answersOf(items),
       send,
       login: page.confirmLogin && typed ? typed : null,
-    }).catch(() => 'failed' as const);
+    };
+    const result = await (
+      send && linkConsent && sendAndLink ? sendAndLink({ ...input, linkConsent }) : services.savePortalAnswers(input)
+    ).catch(() => 'failed' as const);
     busy.current = false;
     setPhase(result);
   }

@@ -11,8 +11,11 @@ export type MyApplicationsPorts = {
   accounts: Pick<CandidateAccountsContract, 'withAccount' | 'listMyApplicationTargets'>;
   /** `withWorkspace`: the workspace comes from the account's own link, never from the request. */
   inWorkspace<T>(workspaceId: string, work: (tx: Tx) => Promise<T>): Promise<T>;
-  /** The person a duplicate merge left standing (AIV-P1-018), whose application it now is. */
-  survivingPerson: (tx: Tx, workspaceId: string, candidateId: string) => Promise<string>;
+  /**
+   * The person a duplicate merge left standing (AIV-P1-018), whose application it now is; null when the link was made
+   * during a merge that has since been undone, so it may name someone else.
+   */
+  survivingPerson: (tx: Tx, workspaceId: string, candidateId: string, linkedAt: Date) => Promise<string | null>;
   application: Read<{ id: string; stage: RecruiterStage; receivedAt: Date } | null>;
   /** The application's interviews, and how many rounds the job's plan has. */
   interviews: (
@@ -41,9 +44,10 @@ export async function listMyApplications(ports: MyApplicationsPorts, accountId: 
   const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
   // By application: two linked records merged into one person are one application.
   const found = new Map<string, { receivedAt: Date; view: MyApplication }>();
-  for (const { workspaceId, jobId, workspaceCandidateId } of targets) {
+  for (const { workspaceId, jobId, workspaceCandidateId, grantedAt } of targets) {
     await ports.inWorkspace(workspaceId, async (tx) => {
-      const candidateId = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId);
+      const candidateId = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, grantedAt);
+      if (!candidateId) return;
       const application = await ports.application(tx, workspaceId, candidateId, jobId);
       const listing = await ports.listing(tx, workspaceId, jobId);
       if (!application || !listing) return;
@@ -68,11 +72,12 @@ export async function findMyRequest(
   requestId: string,
 ): Promise<{ workspaceId: string; requestId: string } | null> {
   const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
-  for (const { workspaceId, jobId, workspaceCandidateId } of targets) {
-    const request = await ports.inWorkspace(workspaceId, async (tx) =>
-      ports.request(tx, workspaceId, await ports.survivingPerson(tx, workspaceId, workspaceCandidateId), jobId),
-    );
-    if (request?.id === requestId) return { workspaceId, requestId };
+  for (const { workspaceId, jobId, workspaceCandidateId, grantedAt } of targets) {
+    const request = await ports.inWorkspace(workspaceId, async (tx) => {
+      const candidateId = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, grantedAt);
+      return candidateId && ports.request(tx, workspaceId, candidateId, jobId);
+    });
+    if (request && request.id === requestId) return { workspaceId, requestId };
   }
   return null;
 }

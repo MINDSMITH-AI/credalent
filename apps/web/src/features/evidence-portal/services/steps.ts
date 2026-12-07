@@ -30,25 +30,30 @@ export async function saveAnswers(
   }
 }
 
+/** Finds the request, or null; run only once the caller's address is within its limit. */
+type Resolve = () => PortalKey | null | Promise<PortalKey | null>;
+
 type Uploads = NonNullable<ReturnType<typeof getPortalUploads>>;
 /** Runs `work` as the request's uploader, or null for a dead key or an environment with no storage. */
 async function asUploader<T>(
-  key: PortalKey | null,
+  resolve: Resolve,
   work: (uploads: Uploads, u: Parameters<Uploads['getStatus']>[0], request: PortalScope['request']) => Promise<T>,
 ): Promise<T | null> {
   const uploads = getPortalUploads();
-  if (!uploads || !key || !(await portalAllowed())) return null;
+  if (!uploads || !(await portalAllowed())) return null;
+  const key = await resolve();
+  if (!key) return null;
   const done = await getPortal().withToken(key, ({ tx, workspaceId, request }) =>
     work(uploads, { tx, workspaceId, userId: request.id }, request),
   );
   return done?.value ?? null;
 }
 
-export async function requestUpload(key: PortalKey | null, input: unknown): Promise<RequestUploadResult> {
+export async function requestUpload(resolve: Resolve, input: unknown): Promise<RequestUploadResult> {
   const request = uploadRequestSchema.safeParse(input);
   if (!request.success) return { ok: false, error: 'failed' };
   try {
-    const ticket = await asUploader(key, (uploads, u, { items }) =>
+    const ticket = await asUploader(resolve, (uploads, u, { items }) =>
       uploads.requestUpload(u, request.data, items.length * PORTAL_FILES_PER_ITEM),
     );
     return ticket ? { ok: true, fileId: ticket.fileId, uploadUrl: ticket.uploadUrl } : { ok: false, error: 'failed' };
@@ -61,12 +66,12 @@ export async function requestUpload(key: PortalKey | null, input: unknown): Prom
   }
 }
 
-export async function completeUpload(key: PortalKey | null, fileId: unknown): Promise<FileStatus | null> {
+export async function completeUpload(resolve: Resolve, fileId: unknown): Promise<FileStatus | null> {
   const id = fileIdSchema.safeParse(fileId);
-  return id.success ? asUploader(key, (uploads, u) => uploads.complete(u, id.data)) : null;
+  return id.success ? asUploader(resolve, (uploads, u) => uploads.complete(u, id.data)) : null;
 }
 
-export async function uploadStatus(key: PortalKey | null, fileId: unknown): Promise<FileStatus | null> {
+export async function uploadStatus(resolve: Resolve, fileId: unknown): Promise<FileStatus | null> {
   const id = fileIdSchema.safeParse(fileId);
-  return id.success ? asUploader(key, (uploads, u) => uploads.getStatus(u, id.data)) : null;
+  return id.success ? asUploader(resolve, (uploads, u) => uploads.getStatus(u, id.data)) : null;
 }

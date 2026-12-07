@@ -5,7 +5,7 @@ import type { PortalKey } from '@credalent/evidence';
 import type { FileStatus } from '@credalent/files';
 import { z } from 'zod';
 import { completeUpload, portalAllowed, requestUpload, saveAnswers, uploadStatus } from '@/features/evidence-portal';
-import { accountSaveInput, saveInput, type SaveResult } from '@/features/evidence-portal/domain/portal.ts';
+import { accountSaveInput, linkingSaveInput, type SaveResult } from '@/features/evidence-portal/domain/portal.ts';
 import type { RequestUploadResult } from '@/features/files/domain/files.ts';
 import { getMyRequest } from '@/server/candidateApplications';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
@@ -38,7 +38,8 @@ export const requestPortalUpload = sessionEntry(
   "uploads only to a request the signed-in candidate's own workspace links lead to",
   async (requestId: unknown, input: unknown): Promise<RequestUploadResult> => {
     candidateSite();
-    return requestUpload(await mine(await getCandidateSessionUserId(), requestId), input);
+    const userId = await getCandidateSessionUserId();
+    return requestUpload(() => mine(userId, requestId), input);
   },
 );
 
@@ -46,7 +47,8 @@ export const completePortalUpload = sessionEntry(
   "settles only an upload of a request the signed-in candidate's own workspace links lead to",
   async (requestId: unknown, fileId: unknown): Promise<FileStatus | null> => {
     candidateSite();
-    return completeUpload(await mine(await getCandidateSessionUserId(), requestId), fileId);
+    const userId = await getCandidateSessionUserId();
+    return completeUpload(() => mine(userId, requestId), fileId);
   },
 );
 
@@ -54,7 +56,8 @@ export const portalUploadStatus = sessionEntry(
   "reads only an upload of a request the signed-in candidate's own workspace links lead to",
   async (requestId: unknown, fileId: unknown): Promise<FileStatus | null> => {
     candidateSite();
-    return uploadStatus(await mine(await getCandidateSessionUserId(), requestId), fileId);
+    const userId = await getCandidateSessionUserId();
+    return uploadStatus(() => mine(userId, requestId), fileId);
   },
 );
 
@@ -68,11 +71,11 @@ export const sendAndLink = sessionEntry(
     candidateSite();
     if (!(await portalAllowed())) return 'limited';
     const userId = await getCandidateSessionUserId();
-    const parsed = saveInput.safeParse(input);
+    const parsed = linkingSaveInput.safeParse(input);
     if (!parsed.success) return 'invalid';
     // Signed out since the page opened: nothing is sent, so the candidate does not think it was linked.
     if (!userId) return 'failed';
-    const { token, ...answers } = parsed.data;
+    const { token, linkConsent: _agreed, ...answers } = parsed.data;
     return saveAnswers(token, answers, ({ tx, workspaceId, request: { jobId, candidateId } }) =>
       linkAnsweredRequest(candidateAccountsIn(tx), userId, { workspaceId, jobId, candidateId }),
     );

@@ -19,7 +19,10 @@ export type MyApplicationsProps = { firstName: string; applications: MyApplicati
 export function MyApplications({ firstName, applications }: MyApplicationsProps) {
   const t = useTranslations('candidate');
   const format = useFormatter();
-  const waiting = applications.flatMap((a) => (a.request?.state === 'waiting' ? [{ ...a, request: a.request }] : []));
+  // A closed application asks for nothing more, even with its request still open.
+  const waiting = applications.flatMap((a) =>
+    a.request?.state === 'waiting' && inProgress(a.stage) ? [{ ...a, request: a.request }] : [],
+  );
   return (
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-2">

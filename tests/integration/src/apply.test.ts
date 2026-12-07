@@ -724,9 +724,8 @@ describe('Feature: My applications', () => {
     expect(onQa.personId).toBe(other.personId);
 
     await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
-    const listed = (await mine(omar.accountId)).map((a) => a.id);
-    expect(listed.toSorted()).toEqual([mineOnSae.applicationId, onQa.applicationId].toSorted());
-    expect(listed).not.toContain(other.applicationId);
+    // The application sent while merged is filed under the other person, so that link leads nowhere now (AIV-P3-013).
+    expect((await mine(omar.accountId)).map((a) => a.id)).toEqual([mineOnSae.applicationId]);
   });
 
   it('a withdrawn consent is no longer read', async () => {
@@ -997,7 +996,7 @@ describe('Feature: Evidence requests in My applications', () => {
   const SALMA = '0190d4a2-0000-7000-8000-00000000c801';
   const OMAR = '0190d4a2-0000-7000-8000-00000000c802';
   const STRANGER = '0190d4a2-0000-7000-8000-00000000c803';
-  // SAFETY: mutation check: findMyRequest returned the id without comparing the account's own requests -> this test failed
+  // SAFETY: mutation check: removed the `request.id === requestId` comparison from findMyRequest -> this test failed
   it("Scenario: A waiting request is shown, answered from the account, and another candidate's cannot be opened", async () => {
     const { personId, applicationId } = await apply(
       sae,
@@ -1013,8 +1012,14 @@ describe('Feature: Evidence requests in My applications', () => {
     });
     expect((await listOf(SALMA))[0]?.request?.names.toSorted()).toEqual(names.toSorted());
 
-    // Scenario: Another candidate's request cannot be opened.
-    await accounts.withAccount(STRANGER, (ctx) => accounts.getMyAccount(ctx));
+    // Scenario: Another candidate's request cannot be opened, by someone with a request of their own on the same job.
+    const stranger = await apply(
+      sae,
+      { email: 'x@example.com', name: 'Rami Khalil' },
+      { accountId: STRANGER, verifiedEmail: 'rami.khalil@example.com' },
+    );
+    const theirs = await sendRequest(stranger.personId, sae);
+    expect(await mineOf(STRANGER, theirs.requestId)).toEqual({ workspaceId: w1, requestId: theirs.requestId });
     expect(await mineOf(STRANGER, requestId)).toBeNull();
 
     const key = await mineOf(SALMA, requestId);
@@ -1086,6 +1091,41 @@ describe('Feature: Evidence requests in My applications', () => {
     expect(await portal().saveAnswers(token, answers, true)).toBe('sent');
     expect(await statusOfRequest(requestId)).toBe('answered');
     expect(await Promise.all(tables.map(count))).toEqual(before);
+  });
+
+  // SAFETY: mutation check: removed the splitSince check from survivingPersonAsSystem -> this test failed
+  it("a link made during a wrong merge never opens the other person's later request, once the merge is undone", async () => {
+    const account = '0190d4a2-0000-7000-8000-00000000c804';
+    const layla = await recruiterAdded('Layla Nasser', 'layla.nasser@example.com');
+    const other = await as((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: sae,
+        source: 'referral',
+        person: {
+          displayName: 'Laila Nasir',
+          synthetic: true,
+          identifiers: [{ type: 'email', value: 'laila.nasir@example.com' }],
+        },
+      }),
+    );
+    const { mergeId } = await as((ctx) =>
+      candidates.mergePeople(ctx, other.personId, layla.personId, 'Synthetic: same person.'),
+    );
+    const answers = await ratherInInterview(layla.token);
+    await portal().saveAnswers(layla.token, answers, true, null, ({ tx, workspaceId, request }) => {
+      expect(request.candidateId).toBe(other.personId);
+      return linkAnsweredRequest(
+        candidateAccountsIn(tx, () => NOW),
+        account,
+        { workspaceId, jobId: request.jobId, candidateId: request.candidateId },
+      );
+    });
+    expect(await listOf(account)).toHaveLength(1);
+
+    await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
+    const { requestId } = await sendRequest(other.personId, sae);
+    expect(await listOf(account)).toEqual([]);
+    expect(await mineOf(account, requestId)).toBeNull();
   });
 
   it('never links on "Save and finish later"', async () => {

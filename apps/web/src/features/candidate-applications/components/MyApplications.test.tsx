@@ -80,6 +80,12 @@ describe('MyApplications (AIV-P3-012)', () => {
     expect(screen.getByText('Round 1 complete')).toBeDefined();
   });
 
+  it('an application not taken forward asks for nothing more', () => {
+    show([{ ...sae, stage: 'not_taken_forward', round: null }]);
+    expect(screen.queryByRole('link', { name: /Add evidence/ })).toBeNull();
+    expect(screen.getByText('Sara, you have no applications in progress.')).toBeDefined();
+  });
+
   it('a job that was never published shows its title alone', () => {
     show([{ ...bank, descriptor: null, location: null }]);
     expect(screen.getByRole('listitem').textContent).toBe(

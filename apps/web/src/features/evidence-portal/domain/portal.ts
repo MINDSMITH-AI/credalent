@@ -47,6 +47,9 @@ export const saveInput = z.strictObject({
 /** The same answers to one of the signed-in candidate's own requests (AIV-P3-013): its id stands where the token does. */
 export const accountSaveInput = saveInput.extend({ token: z.uuid() });
 
+/** A send from an emailed link with "link it to my account" ticked (AIV-P3-013): never without the tick. */
+export const linkingSaveInput = saveInput.extend({ send: z.literal(true), linkConsent: z.literal(true) });
+
 /** The portal's own upload limit message: "Files can be up to 20 MB." */
 export const PORTAL_MAX_BYTES = UPLOAD_LIMITS.portal.maxBytes;
 

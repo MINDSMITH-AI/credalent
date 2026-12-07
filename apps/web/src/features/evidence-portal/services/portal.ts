@@ -50,17 +50,17 @@ const keyOf = (token: unknown) => portalToken.safeParse(token).data ?? null;
 /** Checks the limits and returns the SAS URL the browser PUTs the file to (AIV-P0-016), as a `portal` file. */
 export const requestPortalUpload = publicEntry(
   "the link's token is the only credential: it uploads only as its own request, in its own workspace",
-  async (token: unknown, input: unknown): Promise<RequestUploadResult> => requestUpload(keyOf(token), input),
+  async (token: unknown, input: unknown): Promise<RequestUploadResult> => requestUpload(() => keyOf(token), input),
 );
 
 /** The browser finished its PUT: settled here where scanning is off (dev only), otherwise the scan's status so far. */
 export const completePortalUpload = publicEntry(
   "the link's token is the only credential: it settles only its own request's upload",
-  async (token: unknown, fileId: unknown): Promise<FileStatus | null> => completeUpload(keyOf(token), fileId),
+  async (token: unknown, fileId: unknown): Promise<FileStatus | null> => completeUpload(() => keyOf(token), fileId),
 );
 
 /** This link's own upload's status, while the scan runs. */
 export const portalUploadStatus = publicEntry(
   "the link's token is the only credential: it reads only its own request's upload status",
-  async (token: unknown, fileId: unknown): Promise<FileStatus | null> => uploadStatus(keyOf(token), fileId),
+  async (token: unknown, fileId: unknown): Promise<FileStatus | null> => uploadStatus(() => keyOf(token), fileId),
 );

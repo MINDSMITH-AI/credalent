@@ -4405,7 +4405,8 @@
       "invalid": "Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters."
     },
     "linkConsent": "I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.",
-    "savedAccount": "Saved. Open it again from My applications to finish."
+    "savedAccount": "Saved. Open it again from My applications to finish.",
+    "goneAccount": "This request is no longer open. You do not need to do anything else."
   },
   "assistant": {
     "open": "Ask Credalent",

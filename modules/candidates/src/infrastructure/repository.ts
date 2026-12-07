@@ -1,5 +1,5 @@
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
 import type { NoteStore } from '../application/notes.ts';
 import type { CandidateStore } from '../application/people.ts';
@@ -199,6 +199,21 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .select({ id: person.id, displayName: person.displayName, emails: person.emails })
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, personIds)));
+    },
+    async splitSince(workspaceId, personId, at) {
+      // The minute covers a link committed while the undo, its time already taken, waited for that link's locks.
+      const active = sql`m.workspace_id = ${workspaceId} and m.merged_at <= ${at.toISOString()}::timestamptz
+        and (m.undone_at is null or m.undone_at + interval '1 minute' >= ${at.toISOString()}::timestamptz)`;
+      const [row] = await tx.execute<{ split: boolean }>(sql`
+        with recursive part(id) as (
+          select ${personId}::uuid
+          union
+          select m.merged_id from ${merge} m join part on m.survivor_id = part.id where ${active}
+        )
+        select exists (
+          select 1 from ${merge} m join part on m.survivor_id = part.id where ${active} and m.undone_at is not null
+        ) as split`);
+      return row?.split === true;
     },
     lockPeople(workspaceId, personIds) {
       return tx

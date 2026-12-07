@@ -23,6 +23,8 @@ export type MergeRecord = {
 export type MergeStore = {
   /** The people, locked for update in id order so two merges over the same people never deadlock. */
   lockPeople(workspaceId: string, personIds: string[]): Promise<Person[]>;
+  /** Whether anyone merged into the person at `at`, directly or through others, has been split off again since. */
+  splitSince(workspaceId: string, personId: string, at: Date): Promise<boolean>;
   setMergedInto(workspaceId: string, personId: string, survivorId: string | null): Promise<void>;
   /** Moves every team note (AIV-P1-208) of `fromId` to `toId`, deleted ones too; returns the moved note ids. */
   moveNotes(workspaceId: string, fromId: string, toId: string): Promise<string[]>;
@@ -106,7 +108,8 @@ export function mergeUseCases(ports: MergePorts) {
    * different, unmerged people of the workspace; an automatic merge of a pair merged meanwhile is skipped (null).
    */
   // candidate-accounts' workspace_link keeps naming the merged person: My applications follows the merge when it reads
-  // (`survivingPersonAsSystem`, AIV-P3-012), so an undo needs nothing there.
+  // (`survivingPersonAsSystem`, AIV-P3-012), and an undo closes
+  // the links made during the merge, so neither needs anything there.
   async function merge(
     ctx: WorkspaceContext,
     survivorId: string,

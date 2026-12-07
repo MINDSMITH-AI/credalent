@@ -390,7 +390,7 @@ function Actions({ model }: { model: PortalModel }) {
         {problem && (
           <span className="flex items-start gap-1.5 text-err-text">
             <InfoIcon />
-            {t(phase)}
+            {t(phase === 'gone' && model.account ? 'goneAccount' : phase)}
           </span>
         )}
       </output>
