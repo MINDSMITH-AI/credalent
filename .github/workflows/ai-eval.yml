@@ -13,6 +13,18 @@ on:
     # apps/backend/ai-service builds the model call for its tasks (AGENTS.md 3.18).
     paths: ['packages/ai/**', 'apps/backend/ai-service/**', 'infra/modules/ai.bicep', '.github/workflows/ai-eval.yml']
   workflow_dispatch:
+  # AIV-P1-123: the release flow calls this on its commit; the caller grants contents: read and id-token: write. The live job
+  # keeps its own gates (main only, the ai-eval environment, the same thresholds), so a call cannot weaken them.
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit to evaluate; empty means the triggering one.
+        type: string
+        default: ''
+    # "true" only when the live job ran to its end: a skipped or failed live run never passes as a success for the caller.
+    outputs:
+      passed:
+        value: ${{ jobs.ai-eval-live.outputs.passed }}
 
 permissions:
   contents: read
@@ -27,6 +39,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -60,8 +74,12 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      passed: ${{ steps.passed.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -84,3 +102,6 @@ jobs:
           name: ai-eval-live-${{ github.sha }}
           path: ${{ runner.temp }}/ai-eval-live.json
           retention-days: 90
+      # Last: reached only when the live eval passed its hard gates (release.yml's test stage requires it).
+      - id: passed
+        run: echo "passed=true" >> "$GITHUB_OUTPUT"

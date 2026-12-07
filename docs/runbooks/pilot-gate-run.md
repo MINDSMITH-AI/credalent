@@ -29,3 +29,17 @@ From a machine instead: `E2E_BASE_URL=https://<web fqdn> E2E_RECRUITER_EMAIL=...
 - The Microsoft sign-in page is driven by role and label (email, Next, password, Sign in, "Stay signed in?") and has not met the live tenant yet. If the first run fails at sign-in, fix `sign-in.setup.ts`; the rest does not depend on it.
 - The spec fails, by design, if the workspace has no job, candidate or interview: seed dev first (the `pnpm db:seed` row in [local-development.md](local-development.md), run by the owner).
 - Entra's smart lockout can lock the account after repeated wrong passwords; use a dedicated account.
+
+## Test environment: the seeded suite and the nightly journey (AIV-P1-123)
+
+The same config also runs, on the test environment only (it writes synthetic rows and spends AI calls), the project `stage` (`test-stage.stage.spec.ts`, tagged `@deployed`: the reseeded "Senior AI Engineer" ranking at the figures [personas.md](../00-product/personas.md) lists, then a new job, its approved rubric, two synthetic CVs and a ranked list showing "backed by evidence" and "if claims hold") and the project `nightly` (`nightly.journey.spec.ts`, tagged `@journey`: five CVs, no fixed figure, since the scores come from live AI calls). `e2e:deployed` is still `journeys` only, so `dev-journeys` writes nothing. The CVs are one-page PDFs built in `tests/e2e/deployed/steps.ts` from persona names; no file is committed. `.github/workflows/nightly-journey.yml` runs `e2e:nightly` at 02:00 UTC and on request.
+
+**Owner's inputs (once):**
+
+1. Create `recruiter.e2e@example.com` in the non-prod External ID tenant: email and password, **no MFA**, never a person's account.
+2. In the GitHub environment `test`: the secrets `E2E_RECRUITER_EMAIL` and `E2E_RECRUITER_PASSWORD`, and the variable `TEST_WEB_URL` (`https://<web fqdn>`).
+3. Apply the Bicep for the seed job (`job-credalent-seed-test`, created only when `env == 'test'`; `infra/modules/database.bicep`), then make the account a member of the seeded workspace: run the job with `SEED_ADMIN_EMAILS` set to that address (below).
+
+**The seed job.** It runs `node tools/seed/src/cli.ts --reset` from the migrate image (the whole install stage already holds `tools/seed`, so no new image is built or pushed), as the app role under row-level security, with `APP_ENV=test`. The seed refuses any other value than `local`, `dev` or `test` (`tests/integration/src/seed.test.ts`, "APP_ENV pilot writes nothing"). `SEED_ADMIN_EMAILS` is never in the template: a run adds it in an execution template, written outside the repository and deleted after the start: `RG=rg-credalent-nonprod sh infra/scripts/run-job.sh job-credalent-seed-test /path/outside/repo/seed-run.json` (the template repeats the container's `name`, `image`, `command`, and `env` with the extra `SEED_ADMIN_EMAILS`).
+
+**Flake policy.** Deployed runs retry once (`retries: 1`). A spec that passes only on its retry is listed under "Passed on retry" in the run summary and filed as a `bug` named "Flaky spec: ..." by `infra/scripts/notify-failure.mjs`, then ticketed and fixed. A spec is never skipped, quarantined or given a longer timeout without a ticket and a written reason (AGENTS.md 2.7). A red run opens or updates one issue per workflow ("Nightly pilot journey failed", "Test stage failed") with the run URL and spec names only, and the next green run closes it.

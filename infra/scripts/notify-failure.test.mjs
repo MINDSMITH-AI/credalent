@@ -1,0 +1,101 @@
+// node --test infra/scripts (pr.yml): the failure notification's open, update and close rules (AIV-P1-123).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { notify, readResults, summary } from './notify-failure.mjs';
+
+const TITLE = 'Nightly pilot journey failed';
+const RUN = 'https://github.com/example/repo/actions/runs/1';
+
+/** A fake `gh` with these open issues (`[number, title]`); records every call. */
+function fake(issues = []) {
+  const calls = [];
+  const gh = (args) => {
+    calls.push(args);
+    if (args[1] === 'list') return JSON.stringify(issues.map(([number, title]) => ({ number, title })));
+    return '';
+  };
+  return { gh, calls, writes: () => calls.filter((a) => a[1] !== 'list') };
+}
+
+// SAFETY: mutation check: made a failure always create -> the "updates the one open issue" test failed
+test('a failure opens one issue labelled bug and ci, naming the run and the failed specs only', () => {
+  const { gh, writes } = fake();
+  notify({ gh, title: TITLE, outcome: 'failure', runUrl: RUN, failed: ['a.spec.ts > one'] });
+  assert.deepEqual(writes(), [
+    ['issue', 'create', '--title', TITLE, '--label', 'bug,ci', '--body', `Run: ${RUN}\n\n- a.spec.ts > one`],
+  ]);
+});
+
+test('a failure updates the one open issue with the same title instead of opening another', () => {
+  const { gh, writes } = fake([
+    [7, TITLE],
+    [8, 'Test stage failed'],
+  ]);
+  notify({ gh, title: TITLE, outcome: 'failure', runUrl: RUN });
+  assert.equal(writes().length, 1);
+  assert.deepEqual(writes()[0].slice(0, 3), ['issue', 'comment', '7']);
+});
+
+// SAFETY: mutation check: removed the close call -> this test failed
+test('a green run closes the open issue, and does nothing when none is open', () => {
+  const open = fake([[7, TITLE]]);
+  notify({ gh: open.gh, title: TITLE, outcome: 'success', runUrl: RUN });
+  assert.deepEqual(
+    open.writes().map((a) => a.slice(0, 3)),
+    [
+      ['issue', 'comment', '7'],
+      ['issue', 'close', '7'],
+    ],
+  );
+  const none = fake();
+  notify({ gh: none.gh, title: TITLE, outcome: 'success', runUrl: RUN });
+  assert.deepEqual(none.writes(), []);
+});
+
+test('a cancelled run neither opens nor closes anything', () => {
+  const { gh, writes } = fake([[7, TITLE]]);
+  notify({ gh, title: TITLE, outcome: 'cancelled', runUrl: RUN });
+  assert.deepEqual(writes(), []);
+});
+
+test('a spec that passed only on retry is filed as a bug naming it, once', () => {
+  const first = fake();
+  notify({ gh: first.gh, title: TITLE, outcome: 'success', runUrl: RUN, retried: ['a.spec.ts > flaky'] });
+  assert.deepEqual(first.writes()[0].slice(0, 6), [
+    'issue',
+    'create',
+    '--title',
+    'Flaky spec: a.spec.ts > flaky',
+    '--label',
+    'bug,ci',
+  ]);
+  const again = fake([[9, 'Flaky spec: a.spec.ts > flaky']]);
+  notify({ gh: again.gh, title: TITLE, outcome: 'success', runUrl: RUN, retried: ['a.spec.ts > flaky'] });
+  assert.deepEqual(again.writes()[0].slice(0, 3), ['issue', 'comment', '9']);
+});
+
+const spec = (title, ok, results) => ({
+  title,
+  ok,
+  file: 'f.spec.ts',
+  tests: [{ results: results.map((status) => ({ status })) }],
+});
+
+// SAFETY: mutation check: counted every spec with one result as retried -> this test failed
+test("Playwright's JSON splits failed specs from the ones that passed on retry", () => {
+  const report = {
+    suites: [
+      {
+        file: 'f.spec.ts',
+        specs: [
+          spec('clean', true, ['passed']),
+          spec('flaky', true, ['failed', 'passed']),
+          spec('broken', false, ['failed', 'failed']),
+        ],
+      },
+    ],
+  };
+  const read = readResults(report);
+  assert.deepEqual(read, { failed: ['f.spec.ts > broken'], retried: ['f.spec.ts > flaky'] });
+  assert.match(summary(read.retried), /## Passed on retry\n\n- f\.spec\.ts > flaky/);
+});

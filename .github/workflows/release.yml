@@ -111,10 +111,102 @@ jobs:
       contents: read
       id-token: write
 
+  # AIV-P1-123: the live AI eval on the release's commit, with its usual hard gates (ai-eval.yml).
+  live-eval:
+    needs: deploy-test
+    uses: ./.github/workflows/ai-eval.yml
+    with:
+      commit: ${{ github.sha }}
+    permissions:
+      contents: read
+      id-token: write
+
+  # AIV-P1-123: after test's smoke test, reseed test, then run the deployed stage specs with real sign-in. Its failure (or
+  # the live eval's) fails the promotable job, so deploy-pilot refuses the commit. It never rolls test back: the failure
+  # stays visible on test.
+  test-stage:
+    needs: [images, deploy-test, live-eval]
+    if: always() && needs.deploy-test.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: test
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    env:
+      RG: rg-credalent-nonprod
+      E2E_BASE_URL: ${{ vars.TEST_WEB_URL }}
+      E2E_RECRUITER_EMAIL: ${{ secrets.E2E_RECRUITER_EMAIL }}
+      E2E_RECRUITER_PASSWORD: ${{ secrets.E2E_RECRUITER_PASSWORD }}
+    steps:
+      - name: live eval passed
+        env:
+          EVAL: ${{ needs.live-eval.outputs.passed }}
+        run: |
+          if [ "$EVAL" != true ]; then
+            echo "live AI eval did not pass (failed, skipped or not configured): release not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      # Fails closed until the owner sets them (docs/runbooks/pilot-gate-run.md).
+      - name: test stage is configured
+        run: |
+          if [ -z "$E2E_BASE_URL" ] || [ -z "$E2E_RECRUITER_EMAIL" ] || [ -z "$E2E_RECRUITER_PASSWORD" ]; then
+            echo "test stage not configured (TEST_WEB_URL, E2E_RECRUITER_EMAIL, E2E_RECRUITER_PASSWORD on the test environment): release not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # The synthetic cast from this release's migrate image, with the test recruiter as an admin of the demo workspace (AIV-P0-931). The address goes only
+      # into this execution's template, written outside the repository.
+      - name: reseed test
+        env:
+          RELEASE: ${{ needs.images.outputs.release }}
+        run: |
+          az containerapp job update -g "$RG" -n job-credalent-seed-test --image "$(printf '%s' "$RELEASE" | jq -r .images.migrate)" -o none
+          tpl="$RUNNER_TEMP/seed-execution.json"
+          az containerapp job show -g "$RG" -n job-credalent-seed-test --query properties.template -o json |
+            jq --arg e "$E2E_RECRUITER_EMAIL" '{containers: (.containers | map(.env += [{name: "SEED_ADMIN_EMAILS", value: $e}]))}' > "$tpl"
+          sh infra/scripts/run-job.sh job-credalent-seed-test "$tpl"
+          rm -f "$tpl"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @credalent/tests-e2e exec playwright install --with-deps chromium
+      - id: stage
+        run: pnpm --filter @credalent/tests-e2e e2e:stage
+        continue-on-error: true
+      # The report only: test-results and .auth hold the saved session.
+      - if: always() && steps.stage.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-stage-report
+          path: tests/e2e/playwright-report
+          retention-days: 14
+      # "Passed on retry" in the summary, one "Test stage failed" issue (closed again on green), a bug per flaky spec.
+      - if: always() && steps.stage.outcome != 'skipped'
+        run: >
+          node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "${{ steps.stage.outcome }}"
+          --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --results tests/e2e/results.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.stage.outcome == 'failure'
+        run: exit 1
+
   # deploy-pilot.yml promotes a commit only from a release run that concluded success. Skipped jobs do not fail a run, so this
-  # job does: the run passes only when test was deployed and every check after it passed (AIV-P1-123 adds them to needs).
+  # job does: the run passes only when test was deployed and every check after it passed.
   promotable:
-    needs: [deploy-test]
+    needs: [deploy-test, live-eval, test-stage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

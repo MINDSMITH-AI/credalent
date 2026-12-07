@@ -19,6 +19,9 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' existing = {
 resource migrateJob 'Microsoft.App/jobs@2024-03-01' existing = {
   name: 'job-${brand}-migrate-${env}'
 }
+resource seedJob 'Microsoft.App/jobs@2024-03-01' existing = if (env == 'test') {
+  name: 'job-${brand}-seed-${env}'
+}
 resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
   name: 'id-${brand}-${env}'
 }
@@ -63,6 +66,13 @@ resource onWeb 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 resource onJob 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(migrateJob.id, cicdPrincipalId, contributor)
   scope: migrateJob
+  properties: { roleDefinitionId: contributor, principalId: cicdPrincipalId, principalType: 'ServicePrincipal' }
+}
+
+// AIV-P1-123: the test stage starts the seed job (test only).
+resource onSeedJob 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (env == 'test') {
+  name: guid(seedJob.id, cicdPrincipalId, contributor)
+  scope: seedJob
   properties: { roleDefinitionId: contributor, principalId: cicdPrincipalId, principalType: 'ServicePrincipal' }
 }
 

@@ -9,6 +9,8 @@ param containerAppsEnvName string
 param cicdIdentityId string
 param cicdIdentityClientId string
 param migrateImage string
+param appIdentityId string
+param appIdentityClientId string
 
 resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' existing = {
   name: postgresServerName
@@ -56,6 +58,45 @@ resource migrateJob 'Microsoft.App/jobs@2024-03-01' = {
               value: 'postgres://${database.name}_migrator@${server.properties.fullyQualifiedDomainName}:5432/${database.name}?sslmode=verify-full&role=aivera_migrator'
             }
             { name: 'AZURE_CLIENT_ID', value: cicdIdentityClientId }
+          ]
+          resources: { cpu: json('0.5'), memory: '1Gi' }
+        }
+      ]
+    }
+  }
+}
+
+// AIV-P1-123: test only. Reseeds the synthetic cast (`pnpm db:seed --reset`: node tools/seed/src/cli.ts --reset) before the deployed
+// suite runs. It reuses the migrate image (the whole install stage, so tools/seed is in it): no extra image to build or push.
+// It runs as the app role like the worker, under row-level security. APP_ENV=test is what lets the seed run; SEED_ADMIN_EMAILS
+// is never set here: the run adds it in an execution template (infra/scripts/run-job.sh) so no address is stored.
+resource seedJob 'Microsoft.App/jobs@2024-03-01' = if (env == 'test') {
+  name: 'job-${brand}-seed-${env}'
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${appIdentityId}': {} }
+  }
+  properties: {
+    environmentId: environment.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Manual'
+      manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
+      replicaTimeout: 600
+      replicaRetryLimit: 0
+    }
+    template: {
+      containers: [
+        {
+          name: 'seed'
+          image: migrateImage
+          command: ['node', 'tools/seed/src/cli.ts', '--reset']
+          env: [
+            { name: 'APP_ENV', value: 'test' }
+            { name: 'DATABASE_URL', value: 'postgres://${database.name}_app@${server.properties.fullyQualifiedDomainName}:5432/${database.name}?sslmode=verify-full&role=aivera_app' }
+            { name: 'AZURE_CLIENT_ID', value: appIdentityClientId }
           ]
           resources: { cpu: json('0.5'), memory: '1Gi' }
         }

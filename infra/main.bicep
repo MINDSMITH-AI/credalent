@@ -148,6 +148,8 @@ module database 'modules/database.bicep' = {
     cicdIdentityId: foundation.outputs.cicdIdentityId
     cicdIdentityClientId: foundation.outputs.cicdIdentityClientId
     migrateImage: '${images}/migrate:${imageTag}'
+    appIdentityId: foundation.outputs.appIdentityId
+    appIdentityClientId: foundation.outputs.appIdentityClientId
   }
   dependsOn: [network] // the server: referenced by name only
 }
