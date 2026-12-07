@@ -3,7 +3,9 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import {
   dayIn,
+  drawnTimes,
   gridOf,
+  isRunning,
   parseCalendarParams,
   shiftDate,
   shownDays,
@@ -65,7 +67,10 @@ export function useInterviewCalendarController(
       return from.show === 'list' || (day >= days.first && day <= days.last) ? {} : { date: day };
     });
 
-  const next = entries.find((entry) => entry.look === 'next') ?? null;
+  const next = entries.find((entry) => isRunning(entry, now)) ?? entries.find((entry) => entry.look === 'next') ?? null;
+  const chosen = entries.find((entry) => entry.rows.some((row) => row.id === selectedId)) ?? null;
+  const grid = gridOf(date, show, entries, timeZone);
+  const times = (row: InterviewRow) => suggestTimes(row, rows, now, timeZone);
   const due = entries.filter((entry) => entry.status === 'scorecard_due');
   const week = shownDays(today, 'week');
   const finding = untimed.find((row) => row.id === findingId && row.status === 'to_schedule');
@@ -76,7 +81,7 @@ export function useInterviewCalendarController(
     narrow: narrow === true,
     show,
     date,
-    grid: gridOf(date, show, entries, timeZone),
+    grid,
     onShowChange: (value) => replaceCalendarInUrl(() => ({ show: value })),
     onToday: () => replaceCalendarInUrl(() => ({ date: today })),
     onPrevious: () => step(-1),
@@ -87,7 +92,8 @@ export function useInterviewCalendarController(
     thisWeek: entries.filter(({ day, status }) => day >= week.first && day <= week.last && status !== 'cancelled')
       .length,
     untimed,
-    selected: entries.find((entry) => entry.rows.some((row) => row.id === selectedId)) ?? next ?? due[0] ?? null,
+    selected: chosen ?? next ?? due[0] ?? null,
+    chosen,
     onSelect: setSelectedId,
     onGoTo: (entry) => {
       setSelectedId(entry.id);
@@ -98,11 +104,13 @@ export function useInterviewCalendarController(
         show: shown(before).show === 'day' ? 'list' : 'day',
         date: dayIn(at, timeZone),
       })),
-    finding: finding ? { row: finding, times: suggestTimes(finding, rows, now, timeZone) } : null,
+    finding: finding
+      ? { row: finding, times: times(finding), drawn: drawnTimes(times(finding), entries, grid.stack) }
+      : null,
     onFind: (row) => {
       if (row.id === findingId) return setFindingId(null);
       setFindingId(row.id);
-      const first = suggestTimes(row, rows, now, timeZone)[0];
+      const first = times(row)[0];
       if (first) reveal(dayIn(new Date(first.start), timeZone));
     },
     bookedId,

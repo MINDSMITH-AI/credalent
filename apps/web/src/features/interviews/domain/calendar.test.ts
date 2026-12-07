@@ -3,7 +3,9 @@ import {
   atNow,
   byJob,
   dayIn,
+  drawnTimes,
   gridOf,
+  isRunning,
   parseCalendarParams,
   shiftDate,
   shownDays,
@@ -45,6 +47,7 @@ const row = (over: Partial<InterviewRow>): InterviewRow => ({
   ownerJoin: null,
   candidateId: 'c1',
   moved: false,
+  withdrawn: false,
   plannedAt: '2026-11-10T08:00:00.000Z',
   match: null,
   client: null,
@@ -236,5 +239,41 @@ describe('dates', () => {
 
   it("reads today in the workspace's zone", () => {
     expect(dayIn(new Date('2026-11-19T20:30:00Z'), ZONE)).toBe('2026-11-20');
+  });
+});
+
+describe('a page left open, and a crowded time', () => {
+  it('isRunning from the start until the end, unless its scorecard is in', () => {
+    const [entry] = entriesOf([person('p', at(16, '09:20'))]).entries;
+    if (!entry) throw new Error('no entry');
+    const running = (time: string, over = {}) => isRunning({ ...entry, ...over }, new Date(at(16, time)));
+    expect([running('09:19'), running('09:20'), running('10:04'), running('10:05')]).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+    expect(running('09:30', { status: 'completed' })).toBe(false);
+  });
+
+  // SAFETY: mutation check: drawnTimes returns every time -> this test failed (a full time drawn)
+  it('draws a suggested time only where an interview does not need the place', () => {
+    const times = [at(17, '10:00'), at(18, '10:00')].map((start) => ({ start, client: null }));
+    const { entries } = entriesOf([
+      person('a', at(17, '10:15')),
+      person('b', at(17, '09:30')),
+      person('c', at(18, '10:45')),
+    ]);
+    const drawn = (stack: number) => drawnTimes(times, entries, stack).map(({ start }) => start);
+    expect(drawn(2)).toEqual([at(18, '10:00')]);
+    expect(drawn(3)).toHaveLength(2);
+  });
+
+  it("an interviewer's cancelled part of a round that goes on is not a cancelled interview", () => {
+    const looks = entriesOf([
+      person('part', at(17, '10:00'), { status: 'cancelled', withdrawn: true }),
+      person('off', at(18, '10:00'), { status: 'cancelled' }),
+    ]).entries.map((entry) => entry.look);
+    expect(looks).toEqual(['withdrawn', 'cancelled']);
   });
 });

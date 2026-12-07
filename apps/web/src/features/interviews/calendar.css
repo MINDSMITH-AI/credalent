@@ -47,7 +47,8 @@
     --look-border: var(--ok-border);
     --look-state: var(--ok-text);
   }
-  .look-cancelled {
+  .look-cancelled,
+  .look-withdrawn {
     --look-bg: var(--surface-subtle);
     --look-border: var(--border-strong);
     --look-state: var(--text-2);
@@ -93,7 +94,8 @@
   line-height: 18px;
   color: var(--text-3);
 }
-.interview-calendar .calendar-hour:not([data-time='08:00:00']) > * {
+/* The first hour's line is the grid's own edge. */
+.interview-calendar .calendar-hour:not(.calendar-first) > * {
   transform: translateY(-11px);
 }
 .interview-calendar .calendar-half {
@@ -136,6 +138,13 @@
   box-shadow:
     0 0 0 1px var(--surface),
     0 0 0 4px var(--hl);
+}
+/* The dark highlighter is close to the dark ground: a thin ink line holds the ring. */
+[data-theme='dark'] .interview-calendar .calendar-entry.is-selected {
+  box-shadow:
+    0 0 0 1px var(--surface),
+    0 0 0 4px var(--hl),
+    0 0 0 5px var(--text);
 }
 .interview-calendar .calendar-face {
   display: flex;
@@ -220,11 +229,13 @@
 }
 @container (width < 80px) {
   .interview-calendar .calendar-face {
-    padding-inline: 3px;
+    padding-inline: 0;
+  }
+  .interview-calendar .calendar-face .calendar-state {
+    gap: 2px;
   }
   .interview-calendar :is(.look-next, .look-scorecard_due) .calendar-state {
     padding-inline: 4px;
-    gap: 2px;
   }
   .interview-calendar .calendar-new {
     display: none;
@@ -279,18 +290,18 @@
   color: var(--on-action);
 }
 
-/* "+2" sits over the end of a crowded time: that day's entries make room, so it never covers a state. */
-.interview-calendar .calendar-more {
-  width: 1.75rem;
-}
-.interview-calendar .calendar-more * {
-  font-size: 13px;
-}
-.interview-calendar [role='list']:has(.calendar-more) > [role='listitem']:not(:has(.calendar-more)) {
-  margin-inline-end: 1.75rem;
-}
-
 /* Entries keep 4 px from both edges of their day, as the artboard draws them. */
 .interview-calendar [data-date] > [role='list'] {
   margin-inline: 4px;
+}
+/* "+2" stands beside a crowded day's entries, which make room for it once, so it never covers a state. */
+.interview-calendar [data-date] > [role='list']:has(.calendar-more) {
+  margin-inline: 2px 1.625rem;
+}
+.interview-calendar .calendar-more {
+  width: 1.5rem;
+  margin-inline-end: -1.625rem;
+}
+.interview-calendar .calendar-more * {
+  font-size: 13px;
 }

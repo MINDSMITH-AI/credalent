@@ -43,6 +43,7 @@ const daniel: InterviewRow = {
   ownerJoin: null,
   candidateId: 'c1',
   moved: false,
+  withdrawn: false,
   plannedAt: '2026-11-10T08:00:00.000Z',
   match: null,
   client: null,

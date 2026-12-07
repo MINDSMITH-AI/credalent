@@ -57,4 +57,5 @@ export const LOOK_ICONS: Record<CalendarLook, typeof ClockIcon> = {
   scorecard_due: PenIcon,
   completed: TickIcon,
   cancelled: CrossIcon,
+  withdrawn: CrossIcon,
 };

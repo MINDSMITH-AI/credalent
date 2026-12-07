@@ -166,6 +166,7 @@ describe('loadInterviews', () => {
         ownerJoin: null,
         candidateId: 'p-daniel',
         moved: false,
+        withdrawn: false,
         plannedAt: '2026-11-14T08:00:00.000Z',
         match: null,
         client: null,
@@ -193,6 +194,7 @@ describe('loadInterviews', () => {
         ownerJoin: null,
         candidateId: 'p-anjali',
         moved: false,
+        withdrawn: false,
         plannedAt: '2026-11-14T08:00:00.000Z',
         match: null,
         client: null,
@@ -231,7 +233,7 @@ describe('loadInterviews', () => {
   });
 
   // AIV-P1-311: the calendar's match ring and "from Falcon Pay", from one read each.
-  // SAFETY: mutation check: the interviewer's exception dropped from withCalendarFacts -> this test failed (a score)
+  // SAFETY: mutation check: the interviewer's exception dropped from calendarFacts -> this test failed (a score)
   it.each([
     ['recruiter', { backed: 64, upTo: 78 }, 'Falcon Pay'],
     ['hiring_owner', { backed: 64, upTo: 78 }, null],
@@ -254,7 +256,9 @@ describe('loadInterviews', () => {
     });
     const data = await loadInterviews();
     expect(data?.cancelled).toEqual([expect.objectContaining({ status: 'cancelled', match, client })]);
-    if (role === 'interviewer') expect(fake.rankings).not.toHaveBeenCalled();
+    // One read for every list of the page, or none.
+    expect(fake.rankings).toHaveBeenCalledTimes(role === 'interviewer' ? 0 : 1);
+    expect(fake.jobs).toHaveBeenCalledTimes(role === 'recruiter' ? 1 : 0);
   });
 
   it('is null with no workspace', async () => {

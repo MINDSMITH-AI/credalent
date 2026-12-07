@@ -87,6 +87,7 @@ export async function toInterviewRows(
       jobId: i.jobId,
       candidateId: i.candidateId,
       moved: i.timesMoved > 0,
+      withdrawn: false,
       plannedAt: i.createdAt.toISOString(),
       match: null,
       client: null,
@@ -154,22 +155,25 @@ async function nextRoundPlans(ctx: WorkspaceContext, completed: InterviewView[])
 }
 
 /**
- * Adds what the calendar shows beside the list (AIV-P1-311): each candidate's evidence score on the job, from one read
- * of the jobs' rankings, and the client a hiring owner who interviews comes from. Both through their contracts, which
- * check the member's job scope again.
+ * What the calendar shows beside the list (AIV-P1-311), read once for all the page's jobs: each candidate's evidence
+ * score on the job, and the client a hiring owner who interviews comes from. Both through their contracts, which check
+ * the member's job scope again. Returns what adds them to a row.
  */
-async function withCalendarFacts(ctx: WorkspaceContext, rows: InterviewRow[]): Promise<InterviewRow[]> {
-  const jobIds = [...new Set(rows.map((r) => r.jobId))];
+async function calendarFacts(
+  ctx: WorkspaceContext,
+  rows: InterviewRow[],
+): Promise<(row: InterviewRow) => InterviewRow> {
   // SAFETY: an interviewer gets no score: they judge what they see in the interview, not the ranking (`evidence.matrix`
   // refuses them too).
-  const rankings = ctx.role === 'interviewer' ? {} : await getAssessment().listRankings(ctx, jobIds);
+  const rankings =
+    ctx.role === 'interviewer' ? {} : await getAssessment().listRankings(ctx, [...new Set(rows.map((r) => r.jobId))]);
   const clientOf = new Map<string, { ownerId: string | null; client: string | null }>();
   if (ctx.role === 'admin' || ctx.role === 'recruiter') {
     const clients = new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name]));
     for (const { id, clientId, hiringOwnerUserId: ownerId } of await getJobs().listJobs(ctx))
       if (clientId) clientOf.set(id, { ownerId, client: clients.get(clientId) ?? null });
   }
-  return rows.map((row) => {
+  return (row) => {
     const ranking = rankings[row.jobId];
     const score =
       ranking?.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === row.candidateId) : undefined;
@@ -179,7 +183,7 @@ async function withCalendarFacts(ctx: WorkspaceContext, rows: InterviewRow[]): P
       match: score ? { backed: score.backedScore, upTo: score.upperBound } : null,
       client: from && from.ownerId === row.interviewerUserId ? from.client : null,
     };
-  });
+  };
 }
 
 /**
@@ -224,15 +228,18 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
     const plans = ctx.role === 'admin' || ctx.role === 'recruiter' ? await nextRoundPlans(ctx, completed) : new Map();
     const cancelled = await toInterviewRows(ctx, await list('cancelled'), now);
     const all = [...ongoing, ...held];
-    const facts = (rows: InterviewRow[]) => (jobId ? rows : withCalendarFacts(ctx, rows));
+    const facts = jobId ? (row: InterviewRow) => row : await calendarFacts(ctx, [...all, ...cancelled]);
     return {
       now: now.toISOString(),
       // "2 of 3 scorecards in" on a round with several interviewers (AIV-P1-281).
-      ongoing: await facts(
-        inListOrder(withPanels(ongoing, all)).map((r) => ({ ...r, ownerJoin: joins.get(r.id) ?? null })),
+      ongoing: inListOrder(withPanels(ongoing, all)).map((r) => facts({ ...r, ownerJoin: joins.get(r.id) ?? null })),
+      completed: withNextRounds(withPanels(held, all), all, plans).map(facts),
+      cancelled: cancelled.map((r) =>
+        facts({
+          ...r,
+          withdrawn: all.some((other) => other.applicationId === r.applicationId && other.round === r.round),
+        }),
       ),
-      completed: await facts(withNextRounds(withPanels(held, all), all, plans)),
-      cancelled: await facts(cancelled),
       people: new Set(completed.map((i) => i.candidateId)).size,
       jobs: new Set(completed.map((i) => i.jobId)).size,
       interviewers: ctx.role === 'admin' || ctx.role === 'recruiter' ? await interviewerOptions(ctx) : null,

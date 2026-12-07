@@ -45,6 +45,8 @@ export type InterviewRow = {
   candidateId: string;
   /** Its booked time was moved (AIV-P1-310): an invitation sent before shows the old one. */
   moved: boolean;
+  /** Cancelled because its interviewer is not taking part, while others interview in the round (AIV-P1-281). */
+  withdrawn: boolean;
   /** ISO time the interview was planned: "Planned 5 Dec". */
   plannedAt: string;
   /**

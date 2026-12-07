@@ -74,8 +74,11 @@ const expectStateInside = (shown: Locator) =>
 /**
  * Opens the page at 09:40 on this Monday and waits until React has hydrated it, so no press is lost.
  */
-async function open(page: Page, query = '') {
-  await page.clock.setFixedTime(gulf(0, '09:40'));
+async function open(page: Page, query = '', at = gulf(0, '09:40')) {
+  await page.clock.setFixedTime(at);
+  await visit(page, query);
+}
+async function visit(page: Page, query = '') {
   await page.goto(`/app/interviews${query}`);
   await hydrated(page.getByRole('radio', { name: 'List' }));
 }
@@ -152,6 +155,13 @@ test.beforeAll(async () => {
   const khoury = await make('Rana Khoury', PAYMENTS);
   const karim = await make('Karim Nasser', PAYMENTS);
   const hessa = await make('Hessa Al Mazrouei', PAYMENTS);
+  // A week of its own: five at one time, three at another, and one at 06:30.
+  const five: string[] = [];
+  for (const name of ['Tarek Mansour', 'Imran Qureshi', 'Sneha Iyer', 'Kristine Dela Cruz', 'Youssef Aziz'])
+    five.push(await make(name));
+  const three: string[] = [];
+  for (const name of ['Fatima Al Hammadi', 'Layla Hassan', 'Maha Saleh']) three.push(await make(name));
+  const early = await make('Hala Saleh');
   Object.assign(ids, { priya, huda, arjun });
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -175,6 +185,15 @@ test.beforeAll(async () => {
       await book(khoury, gulf(9, '10:00'));
       await book(karim, gulf(19, '19:00'));
       await book(hessa, gulf(9, '15:00'), 'cancelled');
+      for (const id of five) await book(id, gulf(23, '10:00'), 'scheduled', ramiId);
+      for (const id of three) await book(id, gulf(22, '10:00'), 'scheduled', ramiId);
+      await book(early, gulf(24, '06:30'));
+      // Karim's round was moved after Rami was marked not taking part: his part stays at the old time.
+      await tx.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id, round,
+          interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, created_by, created_at)
+        select gen_random_uuid(), workspace_id, application_id, job_id, candidate_id, 1, ${ramiId},
+          ${gulf(-3, '12:00').toISOString()}, 'cancelled', rubric_version_id, competency_ids, created_by, now()
+        from interviews.interview where id = ${karim}`);
       await tx.execute(sql`update interviews.interview set meeting_url = ${MEETING} where id = ${priya}`);
       await tx.execute(sql`update interviews.interview i set round = 2, competency_ids = (select array_agg(c.id)
         from jobs.competency c where c.rubric_version_id = i.rubric_version_id) where id = ${arjun}`);
@@ -557,7 +576,7 @@ test('The library loads only on this page, and not for List', async ({ page }) =
 });
 
 // SAFETY: mutation check: loadInterviews lists as an admin (an unscoped read feeding the calendar) -> this test failed
-// SAFETY: mutation check: withCalendarFacts reads the ranking for an interviewer too -> this test failed (a score)
+// SAFETY: mutation check: calendarFacts reads the ranking for an interviewer too -> this test failed (a score)
 test('Scenario: No more than before', async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, { email: rami });
@@ -617,6 +636,186 @@ test('A direct call is still refused', async ({ page, context }) => {
   });
   expect(response.status()).toBe(403);
   expect(await stored(ids.priya)).toEqual(before);
+});
+
+// SAFETY: mutation check: the day read from the UTC date -> this test failed (today was taken for yesterday)
+test('Month: a day, and a name dropped on it, open the dialog on that day; a past day does not', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1500 });
+  await signIn(page, { email: ayesha });
+  // The 15th, so the days around it are on show.
+  const middle = `${day(0).slice(0, 8)}15`;
+  await open(page, `?show=month&date=${middle}`, new Date(`${middle}T09:40:00+04:00`));
+  const cell = (date: string) => grid(page).locator(`[role="cell"][data-date="${date}"]`);
+  const corner = { position: { x: 8, y: 8 } };
+  const dialog = page.getByRole('dialog');
+  await cell(plus(middle, -1)).click(corner);
+  await expect(dialog).toHaveCount(0);
+  for (const date of [middle, plus(middle, 12)]) {
+    await cell(date).click(corner);
+    await dialog.getByLabel('Candidate').selectOption({ label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
+    await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(date);
+    await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+  const from = await queue(page).locator('[data-person]').filter({ hasText: 'Anjali Iyer' }).boundingBox();
+  const to = await cell(plus(middle, 12)).boundingBox();
+  if (!from || !to) throw new Error('not drawn');
+  await page.mouse.move(from.x + 60, from.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 20, { steps: 3 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(dialog).toContainText('Anjali Iyer');
+  await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(plus(middle, 12));
+});
+
+// SAFETY: mutation check: `now` given as a function of the opening time -> this test failed (the line stayed)
+test('The now line moves with the clock, and today with midnight', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1500 });
+  await signIn(page, { email: ayesha });
+  await page.clock.install({ time: gulf(0, '09:40') });
+  await visit(page);
+  const line = grid(page).locator('.calendar-now');
+  await expect(line).toBeVisible();
+  const top = async () => (await line.boundingBox())?.y ?? 0;
+  const before = await top();
+  await page.clock.fastForward('02:00:00');
+  // Two hours of 76 px.
+  await expect.poll(async () => Math.round((await top()) - before)).toBeGreaterThan(145);
+  expect((await top()) - before).toBeLessThan(159);
+  const tint = await background(column(page, 0).last());
+  expect(tint).not.toBe(await background(column(page, 1).last()));
+  await page.clock.fastForward('13:00:00');
+  await expect.poll(() => background(column(page, 1).last())).toBe(tint);
+  expect(await background(column(page, 0).last())).not.toBe(tint);
+  await expect(grid(page).locator('[data-today]')).toHaveText(/^Tue/);
+});
+
+// SAFETY: mutation check: Up next only before the start -> this test failed (Up next named someone else at 10:05)
+test('A page left open over a start keeps "Join" and the interview in view until its end', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  await page.clock.install({ time: gulf(0, '09:40') });
+  await visit(page);
+  const next = page.getByRole('button', { name: /^Up next/ });
+  const joinNext = page.getByRole('link', { name: 'Join the call with Priya Nair in Teams' });
+  const joinSelected = selected(page).getByRole('link', { name: /^Join on Teams/ });
+  await expect(next).toContainText('Priya Nair');
+  await expect(joinSelected).toBeVisible();
+  await page.clock.fastForward('00:25:00');
+  const now = page.getByRole('button', { name: /^Now · 10:00/ });
+  await expect(now).toContainText('Priya Nair');
+  await expect(joinNext).toBeVisible();
+  await expect(selected(page).getByRole('heading', { name: 'Priya Nair' })).toBeVisible();
+  await expect(selected(page)).toContainText('10:00 to 10:45 · now');
+  await expect(joinSelected).toBeVisible();
+  await page.clock.fastForward('00:45:00');
+  await expect(next).toBeVisible();
+  await expect(next).not.toContainText('Priya Nair');
+});
+
+test('Choosing an interview is said once, and the entry says it is chosen; the countdown is not read out', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  await open(page);
+  const said = page.getByRole('status').filter({ hasText: /^Selected: / });
+  await expect(said).toHaveCount(0);
+  await expect(entry(page, 'Priya Nair')).toHaveAttribute('aria-pressed', 'true');
+  await entry(page, 'Arjun Menon').click();
+  await expect(said).toHaveText('Selected: Arjun Menon, Round 2');
+  await expect(entry(page, 'Arjun Menon')).toHaveAttribute('aria-pressed', 'true');
+  await expect(entry(page, 'Priya Nair')).toHaveAttribute('aria-pressed', 'false');
+  await expect(selected(page).locator('[aria-live]')).toHaveCount(0);
+});
+
+test('An early interview: every hour stands on its line but the first', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await open(page, `?show=week&date=${day(21)}`);
+  await expect(column(page, 24)).toContainText(/06:30.*Hala Saleh/);
+  /** How far an hour's text starts below its line. */
+  const offset = (hour: string) =>
+    grid(page)
+      .locator(`.calendar-hour[data-time="${hour}:00:00"]`)
+      .evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return Math.round(words.getBoundingClientRect().top - el.getBoundingClientRect().top);
+      });
+  expect(await offset('06')).toBeGreaterThanOrEqual(0);
+  expect(await offset('08')).toBeLessThan(0);
+  expect(await offset('08')).toBe(await offset('09'));
+});
+
+test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested time never takes a place', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  await open(page, '', gulf(21, '09:40'));
+  // Three at once on Tuesday, all Rami's: Ayesha is free then, so 10:00 is suggested, and the third still says "+1".
+  const tuesday = column(page, 22);
+  await queue(page).getByRole('button', { name: 'Find a time for Anjali Iyer' }).click();
+  const times = queue(page).getByRole('group', { name: 'Suggested times for Anjali Iyer' }).getByRole('button');
+  await expect(times.first()).toHaveText(`Tue ${Number(day(22).slice(8))}, 10:00`);
+  await expect(tuesday.locator('[data-entry]')).toHaveCount(2);
+  for (const shown of await tuesday
+    .locator('[role="button"]')
+    .filter({ has: page.locator('[data-entry]') })
+    .all())
+    await expectStateInside(shown);
+  const more = tuesday.getByRole('button', { name: 'Show 1 more interview at this time', exact: true });
+  await expect(tuesday.locator('.calendar-slot')).toHaveCount(0);
+  await expect(queue(page)).not.toContainText('Also shown on the calendar.');
+  // Friday has room: the dashed slot itself opens the dialog.
+  const slot = grid(page).locator('.calendar-slot').last();
+  const drawn = await slot.evaluate((el) => el.closest('[data-date]')?.getAttribute('data-date'));
+  await slot.click();
+  const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
+  await expect(dialog).toContainText('Anjali Iyer');
+  await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(drawn ?? '');
+  await page.keyboard.press('Escape');
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`show=day&date=${day(22)}$`));
+  await expect(grid(page).locator('[data-entry]')).toHaveCount(3);
+  // Five at once on Wednesday: Day has room for four.
+  await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(grid(page).locator('[data-entry]')).toHaveCount(4);
+  await column(page, 23).getByRole('button', { name: 'Show 1 more interview at this time', exact: true }).click();
+  await expect(page).toHaveURL(/show=list/);
+  const table = page.getByRole('table', { name: 'Interviews' });
+  for (const name of ['Tarek Mansour', 'Imran Qureshi', 'Sneha Iyer', 'Kristine Dela Cruz', 'Youssef Aziz'])
+    await expect(table).toContainText(name);
+  // No calendar to drag onto, so List offers no dragging.
+  await expect(queue(page)).not.toContainText('drag a name');
+  await expect(queue(page).locator('[data-person]')).toHaveCount(0);
+});
+
+test('An interviewer marked not taking part is a record of their part, not of a cancelled interview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  await open(page, `?show=week&date=${day(-7)}`);
+  const part = entry(page, 'Karim Nasser');
+  await expect(part).toContainText('Not taking part');
+  await expect(part).toContainText('Rami Panel');
+  await expect(part).not.toContainText('Cancelled');
+  await part.click();
+  await expect(selected(page)).toContainText('Rami Panel is not taking part. The interview goes on without them.');
+  await open(page, '?show=list');
+  await page.locator('label').filter({ hasText: 'Cancelled' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Karim Nasser' })).toContainText('Not taking part');
+});
+
+test('"Nothing booked ahead" points to To schedule only for someone who can schedule', async ({ page }) => {
+  await signIn(page, { email: rami });
+  await open(page, '', gulf(40, '09:40'));
+  await expect(page.getByText('Nothing booked ahead')).toBeVisible();
+  await expect(page.getByText('Find a time for someone under To schedule.')).toHaveCount(0);
 });
 
 test('"Plan Round 2" says what it did beside the record, and the round waits under To schedule', async ({ page }) => {

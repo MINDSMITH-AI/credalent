@@ -40,7 +40,7 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
       ))}
       {schedule && waiting.length > 0 && (
         <p className="text-meta text-text-2">
-          <span className="hidden sm:inline">{c('tip')} </span>
+          {view.show !== 'list' && <span className="hidden sm:inline">{c('tip')} </span>}
           {c('limit')}
         </p>
       )}
@@ -71,14 +71,18 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
   const { start } = use(RowActions);
   const name = row.candidate ?? t('unnamed');
   const round = row.roundName ?? t('roundNumber', { n: row.round });
-  const times = view.finding?.row.id === row.id ? view.finding.times : null;
+  const finding = view.finding?.row.id === row.id ? view.finding : null;
+  const times = finding?.times ?? null;
+  // List has no calendar to drag onto or draw a time on.
+  const draggable = schedule && view.show !== 'list';
+  const drawn = view.show !== 'list' && finding?.drawn.length === times?.length;
   return (
     <li className="border-t border-border py-3">
       <div className="flex items-center gap-2.5">
         {/* Dragging is a shortcut for "Find a time", which the keyboard has too. */}
         <div
-          className={`flex min-w-0 flex-1 items-center gap-2.5 ${schedule ? 'cursor-grab touch-pan-y' : ''}`}
-          {...(schedule && { 'data-person': row.id })}
+          className={`flex min-w-0 flex-1 items-center gap-2.5 ${draggable ? 'cursor-grab touch-pan-y' : ''}`}
+          {...(draggable && { 'data-person': row.id })}
         >
           <Match row={row} size="row" />
           <span className="min-w-0 flex-1">
@@ -105,7 +109,10 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
       </div>
       {schedule && times && (
         <div className="flex flex-col gap-2 pt-2.5">
-          <p className="text-meta text-text-2">{c(times.length > 0 ? 'free' : 'noneFree')}</p>
+          <p className="text-meta text-text-2">
+            {c(times.length > 0 ? 'free' : 'noneFree')}
+            {times.length > 0 && drawn && ` ${c('alsoDrawn')}`}
+          </p>
           {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a named group of buttons, not a form's fieldset */}
           <div role="group" aria-label={c('times', { name })} className="flex flex-wrap gap-1.5">
             {times.map(({ start: at, client }) => (

@@ -335,7 +335,7 @@ function WhenCell({ row }: { row: InterviewRow }) {
   );
 }
 
-function StatusCell({ row: { status, today } }: { row: InterviewRow }) {
+function StatusCell({ row: { status, today, withdrawn } }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   return (
     <Chip
@@ -343,7 +343,8 @@ function StatusCell({ row: { status, today } }: { row: InterviewRow }) {
       {...(status === 'scheduled' && today && { tone: 'warn' })}
       className="whitespace-nowrap"
     >
-      {t(`status.${status}`)}
+      {/* Their part, not the candidate's interview, was called off (AIV-P1-281). */}
+      {withdrawn ? t('panel.withdraw') : t(`status.${status}`)}
     </Chip>
   );
 }

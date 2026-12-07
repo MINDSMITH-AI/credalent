@@ -2,10 +2,12 @@
 // AIV-P1-311: the three cards over the calendar (InterviewsCal.dc.html). Choosing one goes to what it names. Deviations:
 // - scorecards due are red, not the artboard's orange: orange is "Today" (owner, 7 Dec 2026);
 // - "Join" shows only with a saved meeting link this member may read (AIV-P1-197);
+// - the first scorecard due reads "today, 08:30", not "this morning";
+// - during an interview the card stays on it, as "Now", until its end;
 // - "3 for Senior AI Engineer", not a shortened job title: the app has no short titles.
 import { useTranslations } from '@credalent/i18n/react';
 import type { ReactNode } from 'react';
-import { byJob, dayIn, untilStart, type CalendarView } from '../domain/calendar.ts';
+import { byJob, dayIn, isRunning, untilStart, type CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 
 const card = 'relative flex min-w-0 rounded-card border p-5 text-start shadow-1';
@@ -40,7 +42,7 @@ export function SummaryCards({
     <div
       className={`grid grid-cols-1 gap-4 ${waiting ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]'}`}
     >
-      <UpNext view={view} />
+      <UpNext view={view} canSchedule={waiting !== null} />
       <Count
         tone={due.length > 0 ? 'due' : 'plain'}
         value={scorecards}
@@ -105,7 +107,7 @@ function Count({
   );
 }
 
-function UpNext({ view: { next, now, timeZone, onGoTo } }: { view: CalendarView }) {
+function UpNext({ view: { next, now, timeZone, onGoTo }, canSchedule }: { view: CalendarView; canSchedule: boolean }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
   const tools = useTranslations('interviews.meetingTool');
@@ -117,10 +119,11 @@ function UpNext({ view: { next, now, timeZone, onGoTo } }: { view: CalendarView 
         <p>
           <span className="block text-meta opacity-75">{c('next.label')}</span>
           <b className="block text-section">{c('next.none')}</b>
-          <span className="text-body opacity-80">{c('next.noneHelp')}</span>
+          {canSchedule && <span className="text-body opacity-80">{c('next.noneHelp')}</span>}
         </p>
       </div>
     );
+  const running = isRunning(next, now);
   const until = untilStart(next.start, now);
   const at = new Date(next.start);
   const name = first.candidate ?? t('unnamed');
@@ -133,12 +136,18 @@ function UpNext({ view: { next, now, timeZone, onGoTo } }: { view: CalendarView 
   return (
     <div className={ink}>
       <span className="flex shrink-0 flex-col items-center rounded-card bg-hl px-3.5 py-2 text-hl-text">
-        <b className={number}>{until.value}</b>
-        <span className="text-meta font-bold">{c(`next.units.${until.unit}`, { value: until.value })}</span>
+        {running ? (
+          <b className="text-card">{c('next.now')}</b>
+        ) : (
+          <>
+            <b className={number}>{until.value}</b>
+            <span className="text-meta font-bold">{c(`next.units.${until.unit}`, { value: until.value })}</span>
+          </>
+        )}
       </span>
       <button type="button" onClick={() => onGoTo(next)} className={`min-w-0 flex-1 ${stretched}`}>
         <span className="block text-meta opacity-75">
-          {c(next.day === dayIn(now, timeZone) ? 'next.at' : 'next.onDay', { at })}
+          {c(`next.${running ? 'nowAt' : next.day === dayIn(now, timeZone) ? 'at' : 'onDay'}`, { at })}
         </span>
         <b className="block text-section">
           {c('next.who', { name, round: first.roundName ?? t('roundNumber', { n: first.round }) })}

@@ -10,7 +10,7 @@ import { Button, MatchRing, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { use, useState } from 'react';
-import { dayIn, untilStart, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
+import { dayIn, isRunning, untilStart, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
 import { scorecardHref, startable, type InterviewRow } from '../domain/interviews.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { ArrowIcon, ClockIcon, LinkIcon, PeopleIcon, SearchIcon } from './CalendarIcons.tsx';
@@ -70,7 +70,7 @@ function Chosen({
   const taking = entry.rows.filter((row) => row.status !== 'cancelled' || entry.status === 'cancelled');
   const tests = [...new Set(entry.rows.flatMap((row) => row.competencies))];
   return (
-    <div className="flex flex-col gap-3" aria-live="polite">
+    <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <Match row={first} size="card" />
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -106,6 +106,11 @@ function Chosen({
             ))}
         </p>
       </div>
+      {entry.look === 'withdrawn' && (
+        <p className="text-meta text-text-2">
+          {c('withdrawn', { name: format.list(entry.rows.map((row) => row.interviewer ?? t('you'))) })}
+        </p>
+      )}
       {tests.length > 0 && (
         <div>
           <h4 className="text-meta font-semibold text-text-2">{c('test')}</h4>
@@ -121,7 +126,7 @@ function Chosen({
           </ul>
         </div>
       )}
-      <Actions entry={entry} schedule={schedule} />
+      <Actions entry={entry} now={view.now} schedule={schedule} />
     </div>
   );
 }
@@ -137,12 +142,13 @@ function When({ entry, view }: { entry: CalendarEntry; view: CalendarView }) {
     const until = untilStart(entry.start, view.now);
     return c(`selected.starts.${until.unit}`, { when, value: until.value });
   }
+  if (isRunning(entry, view.now)) return c('selected.running', { when });
   if (entry.look === 'scorecard_due') return c('selected.done', { when });
   return entry.status === 'scheduled' ? when : c('selected.state', { when, state: c(`looks.${entry.look}`) });
 }
 
 /** The two or three things to do now, then the rest of what the list offers, per interviewer. */
-function Actions({ entry, schedule }: { entry: CalendarEntry; schedule: ScheduleView | null }) {
+function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; schedule: ScheduleView | null }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar.selected');
   const { start, planNext } = use(RowActions);
@@ -154,7 +160,7 @@ function Actions({ entry, schedule }: { entry: CalendarEntry; schedule: Schedule
     entry.rows.find((r) => r.status === entry.status);
   if (!row || entry.status === 'cancelled') return null;
   const booked = entry.status === 'scheduled';
-  const live = entry.look === 'next' || entry.status === 'in_progress';
+  const live = entry.look === 'next' || entry.status === 'in_progress' || isRunning(entry, now);
   const call =
     entry.status === 'completed'
       ? undefined

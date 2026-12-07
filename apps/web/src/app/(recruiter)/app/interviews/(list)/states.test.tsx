@@ -8,13 +8,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import InterviewsError from './error.tsx';
 import InterviewsLoading from './loading.tsx';
 
-// AIV-P1-305: the calendar and the list are one route, so its loading and error files answer for ?view=calendar too.
+// AIV-P1-311: the calendar and the list are one route, so its loading and error files answer for every view.
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
-  window.history.replaceState(null, '', '/app/interviews?view=calendar');
+  window.history.replaceState(null, '', '/app/interviews?show=week');
 });
 const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 

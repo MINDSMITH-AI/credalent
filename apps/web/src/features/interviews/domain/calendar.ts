@@ -38,7 +38,9 @@ export const LOOKS = [
   'scorecard_due',
   'completed',
   'cancelled',
-] as const satisfies readonly (InterviewStatus | 'next' | 'today' | 'upcoming')[];
+  // One interviewer's part in a round that goes on without them (AIV-P1-281).
+  'withdrawn',
+] as const satisfies readonly (InterviewStatus | 'next' | 'today' | 'upcoming' | 'withdrawn')[];
 export type CalendarLook = (typeof LOOKS)[number];
 
 /** One calendar entry: a round, with every interviewer's row (AIV-P1-281). */
@@ -90,7 +92,7 @@ export const atNow = (rows: InterviewRow[], now: Date, timeZone: string): Interv
 const lookOf = (entry: Omit<CalendarEntry, 'look'>, next: string | undefined, today: string): CalendarLook => {
   if (entry.status === 'scheduled' || entry.status === 'to_schedule')
     return entry.id === next ? 'next' : entry.day === today ? 'today' : 'upcoming';
-  return entry.status;
+  return entry.rows.every((row) => row.withdrawn) ? 'withdrawn' : entry.status;
 };
 
 /** Rows with a time (`atNow`) become entries, one per round and time, soonest first; rows with none wait in `untimed`. */
@@ -125,6 +127,10 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
   const today = dayIn(now, timeZone);
   return { entries: timed.map((entry): CalendarEntry => ({ ...entry, look: lookOf(entry, next, today) })), untimed };
 }
+
+/** Between its start and its end, and not finished: "Join" and the page's attention stay on it. */
+export const isRunning = ({ status, start, end }: CalendarEntry, now: Date) =>
+  (status === 'in_progress' || status === 'scorecard_due') && new Date(start) <= now && now < new Date(end);
 
 /** Interviews with no time, by job, each application once (its earliest round). */
 export function byJob(rows: InterviewRow[]) {
@@ -187,6 +193,8 @@ export function gridOf(date: string, show: CalendarShow, entries: CalendarEntry[
     first: days.first,
     last: hiddenDays.includes(0) ? addDays(days.last, hiddenDays.includes(6) ? -2 : -1) : days.last,
     hiddenDays,
+    // A state must stay readable in a narrow day: how many stand side by side before "+1" leads on.
+    stack: show === 'day' ? 4 : show === 'month' ? Infinity : hiddenDays.length === WEEKEND.length ? 2 : 1,
     start: [WORKDAY.start, ...early].toSorted()[0] ?? WORKDAY.start,
     end: [WORKDAY.end, ...late].toSorted().at(-1) ?? WORKDAY.end,
     shown,
@@ -242,6 +250,16 @@ export function suggestTimes(row: InterviewRow, rows: InterviewRow[], now: Date,
   return found.slice(0, SUGGESTIONS);
 }
 
+/**
+ * The suggested times the calendar has room for: one at a time already full of interviews stays in the list only, so it
+ * never takes an interview's place or counts in its "+1".
+ */
+export const drawnTimes = (times: Suggestion[], entries: CalendarEntry[], stack: number) =>
+  times.filter(({ start }) => {
+    const at = Date.parse(start);
+    return entries.filter((e) => Date.parse(e.start) < at + LENGTH && at < Date.parse(e.end)).length < stack;
+  });
+
 /** A time picked on the calendar; `time` is empty when only the day is known (Month). */
 export type PickedTime = { date: string; time: string };
 
@@ -262,7 +280,7 @@ export type CalendarView = {
   onPrevious: () => void;
   onNext: () => void;
   entries: CalendarEntry[];
-  /** The soonest booked interview still to come. */
+  /** The interview under way, until its end, or else the soonest booked one still to come. */
   next: CalendarEntry | null;
   /** Interviews whose scorecard is due, oldest first. */
   due: CalendarEntry[];
@@ -271,13 +289,15 @@ export type CalendarView = {
   /** Interviews with no time, by status: still to schedule, and those held without one. */
   untimed: InterviewRow[];
   selected: CalendarEntry | null;
+  /** The entry a person chose, as against the one shown until they do: what the page says aloud. */
+  chosen: CalendarEntry | null;
   onSelect: (id: string) => void;
   /** Selects an entry and shows its day. */
   onGoTo: (entry: CalendarEntry) => void;
   /** "+2" on a crowded time: the day, or from the day the list, which has room for them all. */
   onMore: (at: Date) => void;
-  /** The interview "Find a time" is open for, and what it suggests. */
-  finding: { row: InterviewRow; times: Suggestion[] } | null;
+  /** The interview "Find a time" is open for, what it suggests, and which of those the calendar draws. */
+  finding: { row: InterviewRow; times: Suggestion[]; drawn: Suggestion[] } | null;
   onFind: (row: InterviewRow) => void;
   /** The interview just booked, marked "New". */
   bookedId: string | null;

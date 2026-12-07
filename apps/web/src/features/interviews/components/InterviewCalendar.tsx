@@ -13,6 +13,7 @@ import { useFormatter, useLocale, useTranslations } from '@credalent/i18n/react'
 import { createContext, use, useEffect, useRef, type RefObject } from 'react';
 import {
   dayIn,
+  INTERVIEW_MINUTES,
   LUNCH,
   PRIORITY,
   untilStart,
@@ -33,21 +34,26 @@ const VIEWS: Record<Exclude<CalendarShow, 'list'>, string> = {
 const time24 = { hour: '2-digit', minute: '2-digit', hour12: false } as const;
 const plugins = [dayGrid, timeGrid, interaction, classic];
 
-type Face = { entry: CalendarEntry; now: Date; isNew: boolean };
+type Face = { entry: CalendarEntry; now: Date; isNew: boolean; isSelected: boolean };
 /** Where the entry is drawn: while it is dragged, the time it would be dropped at. */
 type At = { at: Date | null };
 
 /** Time and name, then the state's icon and word (a shorter word where two stand side by side), then round and job. */
-function EntryFace({ entry, now, isNew, at }: Face & At) {
+function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
+  const face = useRef<HTMLSpanElement>(null);
+  // The button is the library's, so its pressed state is set on it here.
+  useEffect(() => {
+    face.current?.closest('[role="button"]')?.setAttribute('aria-pressed', String(isSelected));
+  }, [isSelected]);
   const [first] = entry.rows;
   const Icon = LOOK_ICONS[entry.look];
   const until = entry.look === 'next' ? untilStart(entry.start, now) : null;
   const word = until ? c(`until.${until.unit}`, { value: until.value }) : c(`looks.${entry.look}`);
   const short = until ? c(`untilShort.${until.unit}`, { value: until.value }) : c(`short.${entry.look}`);
   return (
-    <span data-entry={entry.id} data-look={entry.look} className="calendar-face">
+    <span ref={face} data-entry={entry.id} data-look={entry.look} className="calendar-face">
       <span className="calendar-name">
         <b className="tabular-nums">{c('at', { at: at ?? new Date(entry.start) })}</b>{' '}
         {first?.candidate ?? t('unnamed')}
@@ -65,7 +71,11 @@ function EntryFace({ entry, now, isNew, at }: Face & At) {
             <span className="sr-only">{c('clientJoins')} </span>
           </>
         )}
-        {c('meta', { round: first?.roundName ?? t('roundNumber', { n: first?.round ?? 1 }), job: first?.job ?? '' })}
+        {c('meta', {
+          round: first?.roundName ?? t('roundNumber', { n: first?.round ?? 1 }),
+          // Whose part it was: the candidate's interview is not the one that was called off.
+          job: entry.look === 'withdrawn' ? (first?.interviewer ?? t('you')) : (first?.job ?? ''),
+        })}
       </span>
     </span>
   );
@@ -153,8 +163,6 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
   const { date, timeZone, grid } = view;
   const show = view.show === 'list' ? 'week' : view.show;
   const draggable = schedule !== null;
-  // Read once, when the calendar is drawn; from there the library keeps its own time.
-  const now = useRef(view.now);
   // The URL is the source of truth: the toolbar changes it, and the library follows.
   useEffect(() => {
     controller.changeView(VIEWS[show]);
@@ -165,14 +173,14 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
     // `create: false`: a dropped person only opens the dialog, so nothing is ever added to the calendar to take back.
     const people = new Draggable(queue.current, {
       itemSelector: '[data-person]',
-      eventData: { create: false, duration: '00:45' },
+      eventData: { create: false, duration: { minutes: INTERVIEW_MINUTES } },
     });
     return () => people.destroy();
   }, [draggable, queue]);
 
   /** Where a press or a drop landed, as the dialog's fields take it: in Month the day only. */
   const picked = (at: Date, allDay: boolean): PickedTime =>
-    allDay ? { date: at.toISOString().slice(0, 10), time: '' } : { ...zonedParts(at.toISOString(), timeZone) };
+    allDay ? { date: dayIn(at, timeZone), time: '' } : zonedParts(at.toISOString(), timeZone);
   const entries: EventInput[] = view.entries.map((entry) => ({
     id: entry.id,
     start: entry.start,
@@ -181,22 +189,24 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
     className: `calendar-entry look-${entry.look}${entry.id === view.selected?.id ? ' is-selected' : ''}`,
     startEditable: draggable && entry.status === 'scheduled',
     extendedProps: {
+      suggested: 0,
       priority: PRIORITY.indexOf(entry.status),
       face: {
         entry,
         now: view.now,
         isNew: entry.rows.some((row) => row.id === view.bookedId),
+        isSelected: entry.id === view.selected?.id,
       } satisfies Face,
     },
   }));
-  const slots: EventInput[] = (view.finding?.times ?? []).map(({ start }) => ({
+  const slots: EventInput[] = (view.finding?.drawn ?? []).map(({ start }) => ({
     id: `slot-${start}`,
     start,
-    end: new Date(Date.parse(start) + 45 * 60_000).toISOString(),
+    end: new Date(Date.parse(start) + INTERVIEW_MINUTES * 60_000).toISOString(),
     title: c('freeSlot'),
     className: 'calendar-entry calendar-slot',
     startEditable: false,
-    extendedProps: { slot: start, priority: PRIORITY.length },
+    extendedProps: { slot: start, suggested: 1 },
   }));
   return (
     <DayHeads value={view}>
@@ -206,7 +216,6 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
         plugins={plugins}
         locale={locale}
         timeZone={timeZone}
-        now={() => now.current}
         initialView={VIEWS[show]}
         initialDate={date}
         headerToolbar={false}
@@ -223,7 +232,7 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
         slotHeaderInterval="01:00"
         slotHeaderFormat={time24}
         slotMinHeight={38}
-        slotHeaderClass="calendar-hour"
+        slotHeaderClass={({ isFirst }) => (isFirst ? 'calendar-hour calendar-first' : 'calendar-hour')}
         slotLaneClass={({ isMinor }) => (isMinor ? 'calendar-half' : '')}
         nowIndicatorHeaderClass="calendar-now-arrow"
         nowIndicatorLineClass="calendar-now"
@@ -231,12 +240,9 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
         displayEventEnd={false}
         eventDisplay="block"
         slotEventOverlap={false}
-        // A state must stay readable in a narrow day: two at a time in the working week, "+1" leads on from there.
-        views={{
-          timeGridWeek: { eventMaxStack: grid.hiddenDays.length === 2 ? 2 : 1 },
-          timeGridDay: { eventMaxStack: 4 },
-        }}
-        eventOrder="start,priority,title"
+        eventMaxStack={grid.stack}
+        // Interviews take their places before any suggested time.
+        eventOrder="suggested,start,priority,title"
         moreLinkClick={({ date: at }) => {
           onMore(at);
           return 'url'; // no view of the library's, so it opens no popover of its own
@@ -277,7 +283,8 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
           else if (event.extendedProps['face']) onSelect(event.id);
         }}
         dateClick={({ date: at, allDay }) => {
-          if (schedule && (allDay || at > view.now)) schedule.onEmpty(picked(at, allDay));
+          const picks = picked(at, allDay);
+          if (schedule && (allDay ? picks.date >= dayIn(view.now, timeZone) : at > view.now)) schedule.onEmpty(picks);
         }}
         drop={({ draggedEl, date: at, allDay }) =>
           schedule?.onDropPerson(draggedEl.dataset['person'] ?? '', picked(at, allDay))

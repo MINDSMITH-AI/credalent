@@ -5,7 +5,10 @@
 // - colours by state (owner, 7 Dec 2026): upcoming blue, today orange, scorecard due red, done green; each with its icon
 //   and word, and "New" on the one just booked;
 // - no text under 13 px, the product's smallest (the artboard uses 10.5 to 12), so an hour is 76 px tall, not 70;
-// - the right-hand column stands below the calendar where a day would be too narrow for a state's word, and in List;
+// - the right-hand column stands below the calendar where a day would be too narrow for a state's word (a window under
+//   about 1,392 px), and in List;
+// - the toolbar is the shared buttons and segmented control, so its other views have no white ground;
+// - the legend says "Suggested time", as the rest of the page does, not "Suggested slot";
 // - an interview is drawn 45 minutes long, the one length the product has;
 // - Monday to Friday for every workspace: workspaces have no country yet.
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
@@ -46,7 +49,9 @@ export function CalendarSection({
   /** The id of "Selected", where focus goes after a time is saved. */
   selectedId: string;
 }) {
+  const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
+  const said = view.chosen?.rows[0];
   const heading = useRef<HTMLHeadingElement>(null);
   const calendar = useRef<HTMLElement>(null);
   const selected = useRef<HTMLElement>(null);
@@ -61,6 +66,14 @@ export function CalendarSection({
   };
   return (
     <div className="flex flex-col gap-6">
+      {/* Says who was chosen, once: the card itself counts down, so it is not a live region. */}
+      <output className="sr-only">
+        {said &&
+          c('selected.said', {
+            name: said.candidate ?? t('unnamed'),
+            round: said.roundName ?? t('roundNumber', { n: said.round }),
+          })}
+      </output>
       <SummaryCards
         view={{
           ...view,

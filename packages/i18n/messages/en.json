@@ -3999,7 +3999,9 @@
           "hour": "{value, plural, one {hour} other {hours}}",
           "day": "{value, plural, one {day} other {days}}"
         },
-        "from": "{name} from {client}"
+        "from": "{name} from {client}",
+        "now": "Now",
+        "nowAt": "Now · {at, time, ::HHmm}"
       },
       "due": {
         "label": "{count, plural, one {scorecard due} other {scorecards due}}",
@@ -4057,7 +4059,8 @@
         "completed": "Completed",
         "cancelled": "Cancelled",
         "suggested": "Suggested time",
-        "booked": "New"
+        "booked": "New",
+        "withdrawn": "Not taking part"
       },
       "short": {
         "next": "Next",
@@ -4066,7 +4069,8 @@
         "in_progress": "Now",
         "scorecard_due": "Due",
         "completed": "Done",
-        "cancelled": "Off"
+        "cancelled": "Off",
+        "withdrawn": "Out"
       },
       "until": {
         "min": "In {value} min",
@@ -4074,8 +4078,8 @@
         "day": "Next"
       },
       "untilShort": {
-        "min": "{value} min",
-        "hour": "{value} h",
+        "min": "{value}m",
+        "hour": "{value}h",
         "day": "Next"
       },
       "freeSlot": "Free slot",
@@ -4103,7 +4107,10 @@
         "invite": "Send invitation",
         "inviteFor": "Send invitation to {name}",
         "newWindow": "(opens in a new window)",
-        "linkSaved": "{tool} meeting link saved"
+        "linkSaved": "{tool} meeting link saved",
+        "running": "{when} · now",
+        "said": "Selected: {name}, {round}",
+        "withdrawn": "{name} is not taking part. The interview goes on without them."
       },
       "queue": {
         "title": "To schedule",
@@ -4114,7 +4121,7 @@
         "find": "Find a time",
         "findFor": "Find a time for {name}",
         "times": "Suggested times for {name}",
-        "free": "No other interview in Credalent then. Also shown on the calendar.",
+        "free": "No other interview in Credalent then.",
         "noneFree": "No free time in the next four weeks. Choose another time.",
         "slot": "{at, date, ::EEEd}, {at, time, ::HHmm}",
         "offered": "{slot} · {client} offered this",
@@ -4124,7 +4131,8 @@
         "none": "Everyone has a time.",
         "in_progress": "Started without a booked time",
         "completed": "Done without a booked time",
-        "cancelled": "Cancelled without a booked time"
+        "cancelled": "Cancelled without a booked time",
+        "alsoDrawn": "Also shown on the calendar."
       },
       "at": "{at, time, ::HHmm}",
       "justBooked": "Just booked"
