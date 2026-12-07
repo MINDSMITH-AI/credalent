@@ -3,7 +3,6 @@
 import {
   catalogueDiff,
   competencyStatus,
-  discardDraftSchema,
   draftCompetencySchema,
   draftHintSchema,
   draftJobTypeSchema,
@@ -15,7 +14,6 @@ import {
   isRegionNewInDraft,
   jobTypeStatus,
   packStatus,
-  publishDraftSchema,
   regionStatus,
   retireEntrySchema,
   type CatalogueChange,
@@ -29,13 +27,11 @@ import {
 import type { ZodError } from 'zod';
 
 export {
-  discardDraftSchema,
   draftCompetencySchema,
   draftHintSchema,
   draftJobTypeSchema,
   draftPackSchema,
   draftRegionSchema,
-  publishDraftSchema,
   retireEntrySchema,
 };
 export type { EntryStatus } from '@credalent/jobs';

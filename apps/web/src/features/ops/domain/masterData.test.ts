@@ -13,15 +13,15 @@ const published = {
 } as CatalogueEditorView['published'];
 
 describe('master data', () => {
-  it('with no draft shows the published version, read-only and all live', () => {
-    const { editing, model } = tablesModel({ published, draft: null });
-    expect(editing).toBe(false);
+  it('shows the published version, whatever draft is left over', () => {
+    const model = tablesModel({ published, draft: null });
+    expect(model.version).toBe(published.version);
     expect(model.changes).toEqual([]);
     expect(model.packs.every((p) => p.status === 'live')).toBe(true);
   });
 
   it('counts each list and the pack list’s sub-items, leaving retired ones out', () => {
-    const { model } = tablesModel({ published, draft: null });
+    const model = tablesModel({ published, draft: null });
     const [first, ...rest] = model.jobTypeEntries;
     if (!first) throw new Error('no job types');
     const rows = overviewRows({ ...model, jobTypeEntries: [{ ...first, status: 'retired' }, ...rest] }, 5);

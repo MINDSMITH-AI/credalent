@@ -29,7 +29,7 @@ const published = {
 
 describe('master data', () => {
   it('lists each master data table with a link and its count', () => {
-    show(<Overview draft={tablesModel({ published, draft: null }).model} evalRuns={5} />);
+    show(<Overview draft={tablesModel({ published, draft: null })} evalRuns={5} />);
     expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe('/ops/master-data/job-types');
     expect(screen.getByRole('row', { name: /Industry packs 8 / })).toBeTruthy();
     expect(screen.getByRole('row', { name: /Evaluations 5 / })).toBeTruthy();

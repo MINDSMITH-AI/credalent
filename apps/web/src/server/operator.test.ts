@@ -252,7 +252,7 @@ describe('dashboardReads (AIV-P2-051)', () => {
   const use = { dailyBudget: 2_000_000, overridden: false, days: [{ day: '2026-11-25', tokens: 1_500 }] };
   const statuses = [{ id: DEMO, status: 'active', createdAt: new Date('2026-11-19T00:00:00Z') }];
   const EDITED = new Date('2026-11-25T07:00:00Z');
-  const live = { version: 1, draft: { editedAt: EDITED, eval: 'not_run' } };
+  const live = { version: 1 };
   beforeEach(() => {
     session.mockResolvedValue(PIA);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-25T09:00:00Z') });
@@ -276,14 +276,14 @@ describe('dashboardReads (AIV-P2-051)', () => {
   });
 
   it('the catalogue read failing leaves the workspace and AI tiles', async () => {
-    catalogue.getDraftEval.mockRejectedValue(new Error('down'));
+    catalogue.getEditor.mockRejectedValue(new Error('down'));
     expect(await dashboardReads()).toEqual({ workspaces: statuses, ai: [use], catalogue: null });
   });
 
-  it('no open draft: the version alone', async () => {
+  it('the live version, whatever the draft state', async () => {
     catalogue.getEditor.mockResolvedValue({ published: { version: 3 }, draft: null });
     catalogue.getDraftEval.mockResolvedValue(null);
-    expect((await dashboardReads()).catalogue).toEqual({ version: 3, draft: null });
+    expect((await dashboardReads()).catalogue).toEqual({ version: 3 });
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from dashboardReads -> this test failed (statuses read)

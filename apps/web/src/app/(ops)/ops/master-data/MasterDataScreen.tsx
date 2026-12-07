@@ -1,5 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { buttonClassName } from '@credalent/ui';
+import { History } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { MasterDataTabs } from '@/features/ops/components/CatalogueEditor.tsx';
@@ -19,7 +20,7 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
     catalogueDraftEval(),
     section.name === 'evaluations' || section.name === 'overview' ? catalogueEvalRuns() : undefined,
   ]);
-  const { editing, model } = tablesModel(view);
+  const model = tablesModel(view);
   const pack = section.name === 'pack' ? model.packs.find((p) => p.key === section.key) : undefined;
   if (section.name === 'pack' && !pack) notFound();
   const list = section.name === 'pack' ? 'industry-packs' : section.name === 'overview' ? undefined : section.name;
@@ -43,6 +44,7 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
         description={t('ops.catalogue.description')}
         actions={
           <Link href="/ops/master-data/versions" className={buttonClassName('secondary')}>
+            <History aria-hidden="true" className="size-4" />
             {t('ops.catalogue.historyLink')}
           </Link>
         }
@@ -50,11 +52,8 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
       <div className="flex flex-col gap-6">
         <MasterDataTabs {...(list && { current: list })} />
         <MasterDataClient
-          editing={editing}
           section={section}
-          publishedVersion={view.published.version}
           draft={model}
-          // Its own snapshot: a draft opened after the editor read has no eval yet. Publish re-checks it (AIV-P2-049).
           evalView={evalView(draftEval) ?? { status: 'not_run' }}
           runs={runs}
         />

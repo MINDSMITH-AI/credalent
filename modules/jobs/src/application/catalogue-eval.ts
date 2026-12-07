@@ -59,7 +59,11 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
     requestEval: async (operatorId: string, raw: EvalRequestInput): Promise<void> => {
       const input = evalRequestSchema.parse(raw);
       return inTransaction(async (store) => {
-        const { draft, version } = await begin(store, input);
+        // The open draft's content, or with none the live version's (AIV-P2-136): a check, gating nothing.
+        const { published, draft } = await store.read();
+        const target = draft ? (await begin(store, input)).draft : published;
+        const { version } = target;
+        if (version !== input.version) throw new CatalogueError('stale');
         const at = now();
         const latest = await store.latestRun(version);
         if (isRunning(latest, at)) throw new CatalogueError('eval_running');
@@ -69,8 +73,8 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
         await store.startRun({
           id,
           version,
-          contentHash: contentHash(draft),
-          keys: evalKeys(draft),
+          contentHash: contentHash(target),
+          keys: evalKeys(target),
           requestedBy: operatorId,
           requestedAt: at,
         });
@@ -78,7 +82,7 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
         await store.recordPlatform({
           actorId: operatorId,
           action: 'catalogue.eval_requested',
-          after: { catalogueVersion: version, revision: draft.revision },
+          after: { catalogueVersion: version, revision: draft?.revision ?? 0 },
         });
       });
     },
@@ -89,9 +93,9 @@ export function catalogueEval({ inTransaction, inSnapshot, newId, now }: Catalog
     /** The open draft's eval state, or null when no draft is open. */
     getDraftEval: (): Promise<DraftEval | null> =>
       inSnapshot(async (store) => {
-        const { draft } = await store.read();
-        if (!draft) return null;
-        return draftEvalState(contentHash(draft), await store.latestRun(draft.version), now());
+        const { published, draft } = await store.read();
+        const target = draft ?? published;
+        return draftEvalState(contentHash(target), await store.latestRun(target.version), now());
       }),
   };
 }

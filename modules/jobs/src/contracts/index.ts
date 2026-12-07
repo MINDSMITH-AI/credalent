@@ -459,6 +459,19 @@ export interface CatalogueEditor {
    * `evalAllowsPublish` (AIV-P2-049).
    */
   getDraftEval(): Promise<DraftEval | null>;
+  /**
+   * The saves above, each live at once (AIV-P2-136): `version` is the published version the page showed (`stale`
+   * otherwise); a new version is published with the change, no eval gate, `catalogue.published` last.
+   */
+  live: Pick<
+    CatalogueEditor,
+    | 'saveDraftPack'
+    | 'saveDraftCompetency'
+    | 'saveDraftHint'
+    | 'saveDraftRegion'
+    | 'saveDraftJobType'
+    | 'retireDraftEntry'
+  >;
   /** The newest eval runs of every draft, newest first (at most 50). */
   listEvalRuns(): Promise<EvalRunRecord[]>;
   /**

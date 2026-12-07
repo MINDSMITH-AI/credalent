@@ -12,6 +12,7 @@ import { log } from '@credalent/observability';
 import { catalogueEditor } from './application/catalogue-editor.ts';
 import { catalogueHistory } from './application/catalogue-history.ts';
 import { cataloguePublish } from './application/catalogue-publish.ts';
+import { catalogueLive } from './application/catalogue-live.ts';
 import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './application/catalogue-eval.ts';
 import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
@@ -168,6 +169,19 @@ export function createCatalogueEditor(
       inTransaction: (work) => withWorkspace(db, CATALOGUE_EVAL_SCOPE, (tx) => work(evalStore(tx, audit))),
       inSnapshot: (work) => db.transaction((tx) => work(evalStore(tx, audit)), snapshot),
       newId: uuidv7,
+      now,
+    }),
+    // Save is live (AIV-P2-136): one transaction over the draft and publish stores, one save at a time.
+    live: catalogueLive({
+      inTransaction: (work) =>
+        db.transaction((tx) =>
+          work({
+            ...draftStore(tx, audit),
+            ...publishStore(tx, audit),
+            lockCatalogue: async () =>
+              void (await tx.execute(sql`select pg_advisory_xact_lock(hashtext('jobs.catalogue'))`)),
+          }),
+        ),
       now,
     }),
     ...cataloguePublish({ inTransaction: (work) => db.transaction((tx) => work(publishStore(tx, audit))), now }),

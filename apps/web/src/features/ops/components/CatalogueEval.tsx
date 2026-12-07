@@ -2,13 +2,13 @@
 
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, StatusBadge, ValueBasis, type StatusBadgeStatus } from '@credalent/ui';
+import { Play } from 'lucide-react';
 import type { CatalogueEvalViewModel, EvalView } from '../domain/catalogueEval.ts';
 import { RefusalText } from './CatalogueForms.tsx';
 
 /*
- * The draft's AI eval (AIV-P2-048), from the console spec's catalogue editor layout (operator-console.md); there is no
- * artboard for it. "Review and publish" in the draft banner (AIV-P2-049) is gated by this state, and the server
- * checks it again through `evalAllowsPublish`.
+ * The AI eval of the live version (AIV-P2-048, 136), from the console spec (operator-console.md); there is no artboard.
+ * A check only: it gates nothing since a save is live at once.
  */
 
 const BADGES: Record<EvalView['status'], StatusBadgeStatus> = {
@@ -79,7 +79,8 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
           </>
         )}
         <div>
-          <Button onClick={() => void onRun()} disabled={pending || view.status === 'running'}>
+          <Button title={t('run')} onClick={() => void onRun()} disabled={pending || view.status === 'running'}>
+            <Play aria-hidden="true" className="size-4" />
             {pending ? t('requesting') : t('run')}
           </Button>
         </div>
