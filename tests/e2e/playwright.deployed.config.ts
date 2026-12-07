@@ -5,6 +5,10 @@ import { defineConfig, devices } from '@playwright/test';
 const baseURL = process.env['E2E_BASE_URL'];
 if (!baseURL) throw new Error('Set E2E_BASE_URL to the deployed web app, e.g. https://<web fqdn>.');
 
+// No "error-context" page snapshot on a failed test either: the HTML report copies it into the uploaded artifact, and a
+// snapshot of the Entra page shows the typed address. Workers load this file too, so the switch reaches them.
+process.env['PLAYWRIGHT_NO_COPY_PROMPT'] = '1';
+
 /** The signed-in session, written by the setup project and never uploaded. */
 export const authFile = '.auth/recruiter.json';
 

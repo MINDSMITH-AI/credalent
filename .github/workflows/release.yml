@@ -129,9 +129,6 @@ jobs:
     # Above the stage step's 70 minutes plus the reseed (up to 15) and setup.
     timeout-minutes: 100
     environment: test
-    concurrency:
-      group: deploy-test
-      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -195,18 +192,19 @@ jobs:
         run: |
           run=$(az containerapp show -g "$RG" -n ca-credalent-web-test --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)
           if [ "$run" != "$GITHUB_SHA" ]; then echo "test runs ${run:-unknown}, not $GITHUB_SHA: not promotable" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
-      # The report only, and it holds no trace or screenshot (the deployed config records none); test-results and .auth hold the saved session.
+      # The report only: the deployed config records no trace, screenshot, video or page snapshot; test-results and .auth hold the saved session.
       - if: always() && steps.stage.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-stage-report
           path: tests/e2e/playwright-report
           retention-days: 14
-      # "Passed on retry" in the summary, one "Test stage failed" issue (closed again on green), a bug per flaky spec. Runs on
-      # any failure: setup, eval, a timeout or a cancel too, so a hung run opens the issue.
+      # "Passed on retry" in the summary and a bug per flaky spec. A failure here (setup, reseed, specs, a timeout or a cancel)
+      # opens or updates "Test stage failed" with the failed spec names; "report" opens and closes nothing: only promotable,
+      # which also sees the live eval, closes the issue.
       - if: always()
         env:
-          OUTCOME: ${{ steps.stage.outcome == 'success' && steps.after.outcome == 'success' && 'success' || 'failure' }}
+          OUTCOME: ${{ steps.stage.outcome == 'success' && steps.after.outcome == 'success' && 'report' || 'failure' }}
           GH_TOKEN: ${{ github.token }}
         run: >
           node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "$OUTCOME"
@@ -221,20 +219,35 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: every stage passed
+        id: check
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
           EVAL: ${{ needs.live-eval.outputs.passed }}
         run: |
-          # "passed" is set only at the live eval's end: a skipped, failed or unconfigured eval never promotes.
-          if [ "$EVAL" != true ]; then
-            echo "live AI eval did not pass (failed, skipped or not configured): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
           for r in $RESULTS; do
             if [ "$r" != success ]; then
               echo "a stage did not pass ($RESULTS): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
           done
+          # "passed" is set only at the live eval's end: a skipped, failed or unconfigured eval never promotes.
+          if [ "$EVAL" != true ]; then
+            echo "live AI eval did not pass (failed, skipped or not configured): not promotable" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The one place "Test stage failed" closes: only when the whole release passed. A failure the stage did not report
+      # itself (the live eval, deploy-test, a cancel) opens or updates it here.
+      - if: always()
+        env:
+          OUTCOME: ${{ steps.check.outcome == 'success' && 'success' || (needs.test-stage.result == 'failure' && 'report' || 'failure') }}
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "$OUTCOME"
+          --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

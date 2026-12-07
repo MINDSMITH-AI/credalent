@@ -17,7 +17,6 @@ function fake(issues = []) {
   return { gh, calls, writes: () => calls.filter((a) => a[1] !== 'list') };
 }
 
-// SAFETY: mutation check: made a failure always create -> the "updates the one open issue" test failed
 test('a failure opens one issue labelled bug and ci, naming the run and the failed specs only', () => {
   const { gh, writes } = fake();
   notify({ gh, title: TITLE, outcome: 'failure', runUrl: RUN, failed: ['a.spec.ts > one'] });
@@ -26,6 +25,7 @@ test('a failure opens one issue labelled bug and ci, naming the run and the fail
   ]);
 });
 
+// SAFETY: mutation check: made a failure always create -> this test failed
 test('a failure updates the one open issue with the same title instead of opening another', () => {
   const { gh, writes } = fake([
     [7, TITLE],
@@ -50,6 +50,17 @@ test('a green run closes the open issue, and does nothing when none is open', ()
   const none = fake();
   notify({ gh: none.gh, title: TITLE, outcome: 'success', runUrl: RUN });
   assert.deepEqual(none.writes(), []);
+});
+
+// The release's test stage reports "report" when its own specs passed: only promotable, which also sees the live eval, closes.
+test('a report neither opens nor closes the issue, and still files flaky bugs', () => {
+  const { gh, writes } = fake([[7, TITLE]]);
+  notify({ gh, title: TITLE, outcome: 'report', runUrl: RUN, retried: ['a.spec.ts > one'] });
+  assert.deepEqual(
+    writes().map((a) => a.slice(0, 3)),
+    [['issue', 'create', '--title']],
+  );
+  assert.equal(writes()[0][3], 'Flaky spec: a.spec.ts > one');
 });
 
 test('a cancelled run neither opens nor closes anything', () => {

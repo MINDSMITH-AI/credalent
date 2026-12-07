@@ -31,6 +31,11 @@ test('no project records a trace, screenshot or video, so none reaches the uploa
     );
 });
 
+// SAFETY: mutation check: removed the PLAYWRIGHT_NO_COPY_PROMPT line from the config -> this test failed
+test('a failed test writes no page snapshot into the report', () => {
+  assert.equal(process.env.PLAYWRIGHT_NO_COPY_PROMPT, '1');
+});
+
 test('a wrong password costs one sign-in attempt', () => {
   assert.equal(project('sign-in')?.retries, 0);
 });

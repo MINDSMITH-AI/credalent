@@ -1,7 +1,8 @@
 // AIV-P1-123: one issue per failing workflow, and a bug per spec that passed only on retry.
 //   node infra/scripts/notify-failure.mjs --title "Nightly pilot journey failed" --outcome <outcome> --run <url> [--results tests/e2e/results.json]
 // The issue holds the run URL and spec titles only: never a report, a screenshot or a value from the page (AGENTS.md 1.2).
-// Run with GH_TOKEN and `issues: write`. A green run closes the open issue; "Passed on retry" goes to the run summary.
+// Run with GH_TOKEN and `issues: write`. --outcome: "failure" opens or updates the issue, "success" closes it, anything else
+// (e.g. "report") does neither. Flaky-spec bugs are filed on every outcome; "Passed on retry" goes to the run summary.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
