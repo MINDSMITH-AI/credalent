@@ -52,10 +52,8 @@ describe('Scenario Outline: Filtering by chip', () => {
   });
 
   it('the URL keeps the search and filter, and leaves defaults out', () => {
-    expect(jobsHref({ q: 'AI', filter: 'engineering', page: 2 })).toBe(
-      '/candidates/jobs?q=AI&filter=engineering&page=2',
-    );
-    expect(jobsHref({ q: '', filter: 'all', page: 1 })).toBe('/candidates/jobs');
+    expect(jobsHref({ q: 'AI', filter: 'engineering', page: 2 })).toBe('/jobs?q=AI&filter=engineering&page=2');
+    expect(jobsHref({ q: '', filter: 'all', page: 1 })).toBe('/jobs');
   });
 });
 

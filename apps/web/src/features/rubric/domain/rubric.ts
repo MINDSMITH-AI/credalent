@@ -161,7 +161,7 @@ export type PublishView = {
 export type PublishResult = { ok: true } | { error: 'descriptor' | 'failed' };
 
 /** The candidate site's page for a published job. */
-export const publicListingPath = (slug: string) => `/candidates/jobs/${slug}`;
+export const publicListingPath = (slug: string) => `/jobs/${slug}`;
 
 /**
  * What the approval panel offers (AIV-P1-083, ADR-014), matching the jobs module's rule: an editor (admin or

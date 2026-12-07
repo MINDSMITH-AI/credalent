@@ -18,7 +18,7 @@ const valid = {
   slug: 'senior-ai-engineer-3f9a1c0b2d4e',
   applyKey: '0190d4a2-0000-7000-8000-00000000a901',
   fullName: 'Sara Al Qahtani',
-  email: 'sara.alqahtani@example.com',
+  shownEmail: 'sara.alqahtani@example.com',
   location: 'Riyadh, Saudi Arabia',
   cvFileId: null,
   workLinks: ['https://github.com/example/llm-eval-harness', ''],
@@ -37,11 +37,8 @@ describe('applyInput', () => {
     expect(applyInput.safeParse({ ...valid, consent: undefined }).success).toBe(false);
   });
 
-  it('asks for a name and a well-formed email, one message per field', () => {
-    expect(applyErrors({ ...valid, fullName: '   ', email: 'sara' })).toEqual({
-      fullName: 'fullNameRequired',
-      email: 'emailInvalid',
-    });
+  it('asks for a name', () => {
+    expect(applyErrors({ ...valid, fullName: '   ' })).toEqual({ fullName: 'fullNameRequired' });
   });
 
   it('takes web links only, and a blank link is no link', () => {
@@ -51,9 +48,10 @@ describe('applyInput', () => {
     expect(filledLinks(['https://a.credalent.example', ''])).toEqual(['https://a.credalent.example']);
   });
 
-  it('names the job by its public slug and refuses anything else posted, such as a workspace or job id', () => {
+  it('names the job by its public slug and refuses anything else posted, such as a workspace id, a job id or an email', () => {
     expect(applyInput.safeParse({ ...valid, slug: 'Not A Slug' }).success).toBe(false);
     expect(applyInput.safeParse({ ...valid, workspaceId: '0190d4a2-0000-7000-8000-000000000001' }).success).toBe(false);
+    expect(applyInput.safeParse({ ...valid, email: 'someone.else@example.com' }).success).toBe(false);
     expect(applyInput.safeParse({ ...valid, jobId: '0190d4a2-0000-7000-8000-000000001031' }).success).toBe(false);
   });
 

@@ -4,7 +4,7 @@ import { CandidateAccountError } from '@credalent/candidate-accounts';
 import { log } from '@credalent/observability';
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
-import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { getCandidateAccounts } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
@@ -23,7 +23,7 @@ export const completeSignUp = sessionEntry(
     // Before the input is read: no email or name is touched while the pilot runs (AIV-P2-094).
     candidateSite();
     const userId = await getCandidateSessionUserId();
-    if (!userId) redirect(CANDIDATE_SIGN_IN);
+    if (!userId) redirect(signInHref(signUpNext(form.get('next'))));
     let catalogue;
     try {
       catalogue = await getCatalogue().getPublishedCatalogue();

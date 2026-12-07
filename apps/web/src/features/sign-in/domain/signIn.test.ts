@@ -31,10 +31,10 @@ describe('safeNext (Scenario Outline: Return-to refuses anything outside the rec
 
   // SAFETY: mutation check: returned `value` unchanged after the startsWith('/') check -> the //, /\ and tab cases failed
   // SAFETY: mutation check: replaced the final /app check with `!path.startsWith('//')` (any same-origin path) -> the
-  // /candidates/jobs, /apples and /app/.. cases failed
+  // /jobs, /apples and /app/.. cases failed
   it.each([
     'https://evil.example',
-    '/candidates/jobs',
+    '/jobs',
     '/',
     '/apples',
     '/opsx',

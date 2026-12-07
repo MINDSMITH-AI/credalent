@@ -69,7 +69,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
       {applications.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-text-2">{t('myApplications.empty')}</p>
-          <Link href="/candidates/jobs" className={buttonClassName('primary')}>
+          <Link href="/jobs" className={buttonClassName('primary')}>
             {t('myApplications.browse')}
           </Link>
         </div>
@@ -99,7 +99,7 @@ export function MyApplications({ firstName, applications }: MyApplicationsProps)
                 {a.slug && (
                   // The visible words lead the name, so voice users can say what they see (WCAG 2.5.3).
                   <Link
-                    href={`/candidates/jobs/${a.slug}`}
+                    href={`/jobs/${a.slug}`}
                     aria-label={t('jobs.viewJobFor', { title: a.title })}
                     className={buttonClassName('secondary')}
                   >

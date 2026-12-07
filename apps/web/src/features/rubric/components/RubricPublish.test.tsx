@@ -80,7 +80,7 @@ describe('Feature: Publish a job on the candidate site (AIV-P1-015)', () => {
     show(publication({ published: true, slug: 'senior-ai-engineer-a1b2' }), c);
     expect(screen.getByText('Live on the candidate site. New applications arrive in your Inbox.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'View public listing' }).getAttribute('href')).toBe(
-      '/candidates/jobs/senior-ai-engineer-a1b2',
+      '/jobs/senior-ai-engineer-a1b2',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
     expect(c.onUnpublish).toHaveBeenCalledOnce();

@@ -67,6 +67,34 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 // event, the consent and the workspace link, through the shipped `submitApplication` (candidate-accounts) with the real
 // modules wired as the app wires them. Synthetic cast only.
 
+// What apps/web's server actions read of the request and the environment; the database and modules behind them are real.
+const web = vi.hoisted(() => ({
+  session: null as string | null,
+  pilot: 'off' as 'on' | 'off',
+  db: (): unknown => null,
+  uploads: (): unknown => null,
+  identity: (): unknown => null,
+}));
+vi.mock('../../../apps/web/src/server/env.ts', () => ({
+  env: () => ({
+    PILOT_MODE: web.pilot,
+    APP_ENV: 'local',
+    OUTBOUND: 'on',
+    AUTH_URL: 'https://credalent.example',
+    NOTIFICATIONS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  }),
+}));
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db() }));
+vi.mock('../../../apps/web/src/server/auth.ts', () => ({ getIdentity: () => web.identity() }));
+vi.mock('../../../apps/web/src/server/candidateAuth.ts', () => ({
+  getCandidateSessionUserId: async () => web.session,
+}));
+vi.mock('../../../apps/web/src/server/apply.ts', async (actual) => ({
+  ...(await actual<object>()),
+  getApplyUploads: () => web.uploads(),
+}));
+vi.mock('../../../apps/web/src/features/candidate-apply/services/limit.ts', () => ({ applyAllowed: async () => true }));
+
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
 
@@ -149,7 +177,7 @@ async function uploadCv(applyKey: string, body: Buffer, settle = true) {
   return ticket.fileId;
 }
 
-type Form = { email: string; name?: string; cvFileId?: string | null; links?: string[]; applyKey?: string };
+type Form = { name?: string; cvFileId?: string | null; links?: string[]; applyKey?: string };
 let formKeys = 0;
 const freshKey = () => `0190d4a2-0000-7000-8000-0000000b${String(++formKeys).padStart(4, '0')}`;
 /** The shipped function's ports, wired as apps/web's `sendApplication` wires them. */
@@ -172,7 +200,6 @@ const apply = (jobId: string, form: Form, signedIn: SignedIn, wired = ports()) =
     {
       applyKey: form.applyKey ?? freshKey(),
       fullName: form.name ?? 'Sara Al Qahtani',
-      email: form.email,
       location: '',
       cvFileId: form.cvFileId ?? null,
       links: form.links ?? [],
@@ -180,9 +207,38 @@ const apply = (jobId: string, form: Form, signedIn: SignedIn, wired = ports()) =
     signedIn,
   );
 const SARA_SIGNED_IN: SignedIn = { accountId: SARA, verifiedEmail: 'sara.alqahtani@example.com' };
-/** The guest's send, refused because its CV is not this form's clean upload. */
-const refused = (jobId: string, form: Form) => expect(apply(jobId, form, null)).rejects.toThrow(CvNotAccepted);
+/** A candidate with an account of their own for this verified email. */
+const accountFor = (verifiedEmail: string): SignedIn => ({ accountId: crypto.randomUUID(), verifiedEmail });
+/** Refused because the CV is not this form's clean upload. */
+const refused = (form: Form) => expect(apply(sae, form, accountFor('a.cv@example.com'))).rejects.toThrow(CvNotAccepted);
 const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex');
+
+/**
+ * An application a guest sent before applying needed an account (AIV-P3-016), as it was stored: a person no identifier of
+ * theirs finds, and the claim under the key derived from the email they typed (candidate-accounts' guestKey.ts).
+ */
+async function guestApplied(jobId: string, email: string, displayName: string) {
+  const { applicationId, personId } = await as((ctx) =>
+    intake.receiveApplication(ctx, {
+      jobId,
+      source: 'careers_page',
+      person: {
+        displayName,
+        synthetic: true,
+        identifiers: [{ type: 'cv_hash', value: sha256(Buffer.from(crypto.randomUUID())) }],
+      },
+    }),
+  );
+  const key = sha256(Buffer.from(`guest-application:${email}`))
+    .slice(0, 32)
+    .split('');
+  key[12] = '8';
+  key[16] = ((Number.parseInt(key[16] ?? '', 16) & 3) | 8).toString(16);
+  await admin.execute(sql`insert into candidate_accounts.guest_application
+    (guest_key, workspace_id, workspace_candidate_id, job_id, granted_at, text_version)
+    values (${key.join('')}::uuid, ${w1}, ${personId}, ${jobId}, ${NOW.toISOString()}, 'apply-to-job-v1')`);
+  return applicationId;
+}
 
 /** The upload portal as apps/web's `getPortal` builds it, with no storage: files are evidence-portal.test.ts. */
 const portal = () =>
@@ -307,18 +363,17 @@ describe('Feature: Apply for a job', () => {
     expect(await reads.findApplyTarget(qaSlug)).not.toBeNull();
   });
 
-  it('Scenario: Sending an application as a guest: it lands in the recruiter Inbox as "Careers page", read with the applicant\'s consent', async () => {
+  it('Scenario: Sending an application: it lands in the recruiter Inbox as "Careers page", read with the applicant\'s consent', async () => {
     const cv = await uploadCv(KEY, Buffer.from('%PDF-1.7\nsynthetic CV one\n'));
     const done = await apply(
       sae,
       {
-        email: 'lina.haddad@example.com',
         name: 'Lina Haddad',
         cvFileId: cv,
         links: ['https://github.com/example/llm-eval-harness'],
         applyKey: KEY,
       },
-      null,
+      accountFor('lina.haddad@example.com'),
     );
     const [row] = await inbox(sae);
     expect(row).toMatchObject({ applicationId: done.applicationId, displayName: 'Lina Haddad' });
@@ -336,17 +391,16 @@ describe('Feature: Apply for a job', () => {
       fileIds: [cv],
       links: ['https://github.com/example/llm-eval-harness'],
     });
-    // The outbox event and the audit entry were written with it, and a guest has no consent or link row.
+    // The outbox event, the audit entry, the consent and the link were written with it.
     expect(await count(`intake.outbox where payload->>'sourceId' = '${sourceId}'`)).toBe(1);
     expect(await count(`audit.entry where action = 'application.received' and actor_type = 'candidate'`)).toBe(1);
     expect([await count('candidate_accounts.consent'), await count('candidate_accounts.workspace_link')]).toEqual([
-      0, 0,
+      1, 1,
     ]);
   });
 
   it('Scenario: A signed-in application links my account to that workspace only', async () => {
-    // The typed email is ignored for a signed-in candidate: the identity provider's verified one is used.
-    const done = await apply(sae, { email: 'typed.by.anyone@example.com', name: 'Sara Al Qahtani' }, SARA_SIGNED_IN);
+    const done = await apply(sae, {}, SARA_SIGNED_IN);
     expect(
       (
         await admin.execute<{ emails: string[] }>(sql`select emails from candidates.person where id = ${done.personId}`)
@@ -391,107 +445,32 @@ describe('Feature: Apply for a job', () => {
       'candidates.person',
     ];
     const before = await Promise.all(tables.map(count));
-    await expect(apply(sae, { email: 'ignored@example.com' }, SARA_SIGNED_IN)).rejects.toMatchObject({
+    await expect(apply(sae, {}, SARA_SIGNED_IN)).rejects.toMatchObject({
       code: 'already_applied',
     });
     expect(await Promise.all(tables.map(count))).toEqual(before);
-    expect(await apply(qa, { email: 'ignored@example.com' }, SARA_SIGNED_IN)).toMatchObject({
+    expect(await apply(qa, {}, SARA_SIGNED_IN)).toMatchObject({
       applicationId: expect.any(String),
     });
   });
 
   it('Scenario: Sending the same form twice is one application, with nothing written by the second', async () => {
     const key = freshKey();
-    await apply(sae, { email: 'nour.saleh@example.com', name: 'Nour Saleh', applyKey: key }, null);
+    const nour = accountFor('nour.saleh@example.com');
+    await apply(sae, { name: 'Nour Saleh', applyKey: key }, nour);
     const before = [
       await count('intake.application'),
       await count('intake.application_source'),
       await count('candidates.person'),
     ];
-    await expect(
-      apply(sae, { email: 'nour.saleh@example.com', name: 'Nour Saleh', applyKey: key }, null),
-    ).rejects.toMatchObject({ code: 'already_applied' });
+    await expect(apply(sae, { name: 'Nour Saleh', applyKey: key }, nour)).rejects.toMatchObject({
+      code: 'already_applied',
+    });
     expect([
       await count('intake.application'),
       await count('intake.application_source'),
       await count('candidates.person'),
     ]).toEqual(before);
-  });
-
-  // SAFETY: mutation check: routed an unverified applicant through findOrCreatePerson (matching by the typed email) -> this test failed (the guest joined the existing person)
-  it("Scenario: A guest typing an existing person's email and CV never joins, merges with or learns about them", async () => {
-    const cv = Buffer.from('%PDF-1.7\nsynthetic CV of Maria\n');
-    // A recruiter's own record of Maria on this job, with her email and the hash of her CV.
-    const maria = await as((ctx) =>
-      intake.receiveApplication(ctx, {
-        jobId: sae,
-        source: 'linkedin',
-        person: {
-          displayName: 'Maria Santos',
-          synthetic: true,
-          identifiers: [
-            { type: 'email', value: 'maria.santos@example.com' },
-            { type: 'cv_hash', value: sha256(cv) },
-          ],
-        },
-      }),
-    );
-    const guestKey = freshKey();
-    const cvFile = await uploadCv(guestKey, cv);
-    const tables = ['candidates.person_identifier', 'candidates.merge', 'intake.application_source'];
-    const before = await Promise.all(tables.map(count));
-    const [mariaSources] = await admin.execute<{ n: string }>(
-      sql`select count(*) as n from intake.application_source where application_id = ${maria.applicationId}`,
-    );
-    // The same typed email and the same CV file: the answer is the one any guest gets, no error and no hint.
-    const guest = await apply(
-      sae,
-      { email: 'MARIA.Santos@example.com', name: 'Mariam S.', cvFileId: cvFile, applyKey: guestKey },
-      null,
-    );
-    expect(guest.personId).not.toBe(maria.personId);
-    expect(guest.applicationId).not.toBe(maria.applicationId);
-    // Nothing was attached to Maria, nothing merged, and her application gained no source.
-    const after = await Promise.all(tables.map(count));
-    expect(after).toEqual([before[0], before[1], (before[2] ?? 0) + 1]);
-    expect(
-      (
-        await admin.execute<{ n: string }>(
-          sql`select count(*) as n from intake.application_source where application_id = ${maria.applicationId}`,
-        )
-      )[0],
-    ).toEqual(mariaSources);
-    // The guest holds the email as contact only, so a person reviews it as a likely duplicate.
-    expect(
-      await admin.execute(sql`select 1 from candidates.person_identifier where person_id = ${guest.personId}`),
-    ).toHaveLength(0);
-    const [report] = await as((ctx) => candidates.detectDuplicates(ctx, [guest.personId]));
-    expect(report?.possible).toEqual([
-      { personId: maria.personId, displayName: 'Maria Santos', reason: 'same_contact' },
-    ]);
-  });
-
-  it("Scenario: A signed-in candidate typing another person's email is linked to their own record, never the other's", async () => {
-    const victim = await as((ctx) =>
-      intake.receiveApplication(ctx, {
-        jobId: sae,
-        source: 'email',
-        person: {
-          displayName: 'Hamad Al Nuaimi',
-          synthetic: true,
-          identifiers: [{ type: 'email', value: 'hamad.alnuaimi@example.com' }],
-        },
-      }),
-    );
-    const omar = '0190d4a2-0000-7000-8000-00000000c504';
-    const done = await apply(
-      qa,
-      { email: 'hamad.alnuaimi@example.com', name: 'Omar Rahman' },
-      { accountId: omar, verifiedEmail: 'omar.rahman@example.com' },
-    );
-    expect(done.personId).not.toBe(victim.personId);
-    const links = await accounts.withAccount(omar, (ctx) => accounts.listMyWorkspaceLinks(ctx));
-    expect(links.map((l) => l.workspaceCandidateId)).toEqual([done.personId]);
   });
 
   it('Scenario: the application, outbox event, consent and link commit together or not at all', async () => {
@@ -510,7 +489,7 @@ describe('Feature: Apply for a job', () => {
     await expect(
       apply(
         sae,
-        { email: 'ignored@example.com', name: 'Omar Rahman' },
+        { name: 'Omar Rahman' },
         { accountId: '0190d4a2-0000-7000-8000-00000000c503', verifiedEmail: 'omar.rahman@example.com' },
         failing,
       ),
@@ -544,7 +523,6 @@ describe('Feature: Apply for a job', () => {
             displayName: 'Omar Rahman',
             email: 'omar.rahman@example.com',
             synthetic: true,
-            emailVerified: false,
           },
           applicantConsented: false as never,
         }),
@@ -558,10 +536,9 @@ describe('Feature: Apply for a job', () => {
     const pending = await uploadCv(KEY, Buffer.from('%PDF-1.7\nsynthetic CV pending\n'), false);
     const clean = await uploadCv(KEY, Buffer.from('%PDF-1.7\nsynthetic CV two\n'));
     const before = await count('intake.application');
-    await refused(sae, { email: 'a.pending@example.com', cvFileId: pending, applyKey: KEY });
-    await refused(sae, { email: 'a.other@example.com', cvFileId: clean, applyKey: OTHER_KEY });
-    await refused(sae, {
-      email: 'a.missing@example.com',
+    await refused({ cvFileId: pending, applyKey: KEY });
+    await refused({ cvFileId: clean, applyKey: OTHER_KEY });
+    await refused({
       cvFileId: '0190d4a2-0000-7000-8000-00000000f0ff',
       applyKey: KEY,
     });
@@ -578,7 +555,7 @@ describe('Feature: Apply for a job', () => {
 
   it('Scenario: A workspace that takes no new work reads as a job no longer open', async () => {
     await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w1}`);
-    await expect(apply(sae, { email: 'a.suspended@example.com' }, null)).rejects.toThrow(WorkspacePausedError);
+    await expect(apply(sae, {}, accountFor('a.suspended@example.com'))).rejects.toThrow(WorkspacePausedError);
     await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
   });
 
@@ -598,11 +575,11 @@ describe('Feature: My applications', () => {
   let arjunSae: { applicationId: string; personId: string };
 
   beforeAll(async () => {
-    hudaSae = await apply(sae, { email: 'x@example.com', name: 'Huda Al Mansoori' }, huda);
-    hudaQa = await apply(qa, { email: 'x@example.com', name: 'Huda Al Mansoori' }, huda);
+    hudaSae = await apply(sae, { name: 'Huda Al Mansoori' }, huda);
+    hudaQa = await apply(qa, { name: 'Huda Al Mansoori' }, huda);
     arjunSae = await apply(
       sae,
-      { email: 'x@example.com', name: 'Arjun Mehta' },
+      { name: 'Arjun Mehta' },
       { accountId: ARJUN, verifiedEmail: 'arjun.mehta@example.com' },
     );
   });
@@ -702,7 +679,7 @@ describe('Feature: My applications', () => {
       accountId: '0190d4a2-0000-7000-8000-00000000c604',
       verifiedEmail: 'omar.aziz@example.com',
     };
-    const mineOnSae = await apply(sae, { email: 'x@example.com', name: 'Omar Aziz' }, omar);
+    const mineOnSae = await apply(sae, { name: 'Omar Aziz' }, omar);
     const other = await as((ctx) =>
       intake.receiveApplication(ctx, {
         jobId: sae,
@@ -720,7 +697,7 @@ describe('Feature: My applications', () => {
     expect((await mine(omar.accountId)).map((a) => a.title)).toEqual(['Senior AI Engineer']);
     // Applying while merged files the application under the survivor, so the account is linked to both records.
     await as((ctx) => jobs.publishJob(ctx, qa, { publicDescriptor: 'A logistics platform' }));
-    const onQa = await apply(qa, { email: 'x@example.com', name: 'Omar Aziz' }, omar);
+    const onQa = await apply(qa, { name: 'Omar Aziz' }, omar);
     expect(onQa.personId).toBe(other.personId);
 
     await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
@@ -741,6 +718,7 @@ const EMAIL_KEY = Buffer.alloc(32, 7).toString('base64');
 const ISSUER = 'https://tenant.example/v2.0';
 
 const PRIYA = 'priya.nair@example.com';
+const RANA = 'rana.khalil@example.com';
 /** The confirmation queued as apps/web's `sendApplication` queues it. */
 const confirming = (): ApplyPorts<WorkspaceContext> => {
   const notifications = createNotifications({
@@ -825,12 +803,12 @@ const openPage = async (accountId: string, verifiedEmail: string) => {
 
 describe('Feature: Application confirmation and guest linking', () => {
   it('Scenario: Confirmation email, and the message is delivered once', async () => {
-    const { applicationId } = await apply(sae, { email: PRIYA, name: 'Priya Nair' }, null, confirming());
+    const { applicationId } = await apply(sae, { name: 'Rana Khalil' }, accountFor(RANA), confirming());
     const first = await deliver(applicationId, 202);
     expect(first.settled).toEqual(['complete']);
     expect(first.bodies).toHaveLength(1);
     expect(first.bodies[0]).toMatchObject({
-      recipients: { to: [{ address: PRIYA }] },
+      recipients: { to: [{ address: RANA }] },
       content: { subject: 'Application sent for Senior AI Engineer' },
     });
     // No recruiter sends it, so there is nobody to reply to; and no score, workspace or client is named.
@@ -838,14 +816,14 @@ describe('Feature: Application confirmation and guest linking', () => {
     expect(JSON.stringify(first.bodies[0])).toContain(
       'A recruiter will review your work against the six competencies.',
     );
-    expect(JSON.stringify(first.bodies[0])).not.toMatch(/score|Demo Hiring Co|Priya Nair/i);
+    expect(JSON.stringify(first.bodies[0])).not.toMatch(/score|Demo Hiring Co|Rana Khalil/i);
     const again = await deliver(applicationId, 202);
     expect(again).toEqual({ bodies: [], settled: ['complete'] });
     expect(await statusOf(applicationId)).toEqual(['sent']);
   });
 
   it('Scenario: Email failure does not lose the application: it stays recorded and the worker retries', async () => {
-    const { applicationId } = await apply(sae, { email: 'b.retry@example.com' }, null, confirming());
+    const { applicationId } = await apply(sae, {}, accountFor('b.retry@example.com'), confirming());
     expect((await deliver(applicationId, 503)).settled).toEqual(['abandon']);
     expect(await count(`intake.application where id = '${applicationId}'`)).toBe(1);
     expect(await statusOf(applicationId)).toEqual(['queued']);
@@ -854,9 +832,9 @@ describe('Feature: Application confirmation and guest linking', () => {
   });
 
   // SAFETY: mutation check: called ports.confirm in the application's own transaction, with no savepoint -> this test failed
-  it('a confirmation that cannot be queued is dropped, and the application and its claim stand', async () => {
+  it('a confirmation that cannot be queued is dropped, and the application stands', async () => {
     const notConfirmed = vi.fn();
-    const { applicationId } = await apply(sae, { email: 'c.nomail@example.com' }, null, {
+    const { applicationId } = await apply(sae, {}, accountFor('c.nomail@example.com'), {
       ...ports(),
       // A failed statement: without a savepoint it would abort the whole transaction.
       confirm: (ctx) => ctx.tx.execute(sql`select 1 / 0`),
@@ -867,16 +845,17 @@ describe('Feature: Application confirmation and guest linking', () => {
     expect(await statusOf(applicationId)).toEqual([]);
   });
 
-  it('a guest application that fails to commit keeps no claim and queues no email', async () => {
-    const tables = ['candidate_accounts.guest_application', 'notifications.message', 'intake.application'];
+  it('an application that fails to commit keeps no consent and queues no email', async () => {
+    const tables = ['candidate_accounts.consent', 'notifications.message', 'intake.application'];
     const before = await Promise.all(tables.map(count));
     const failing = { ...confirming(), audit: { record: () => Promise.reject(new Error('boom')) } };
-    await expect(apply(sae, { email: PRIYA }, null, failing)).rejects.toThrow('boom');
+    await expect(apply(sae, {}, accountFor(PRIYA), failing)).rejects.toThrow('boom');
     expect(await Promise.all(tables.map(count))).toEqual(before);
   });
 
   // SAFETY: mutation check: removed the isEmailVerified check from upsertUserFromIdToken (identity) -> this test failed
-  it('Scenario: An unverified email links nothing; once verified, the guest applications are linked after sign-up', async () => {
+  it('Scenario: Earlier guest applications are still found, once the same email is verified and never before', async () => {
+    await guestApplied(qa, PRIYA, 'Priya Nair');
     const identity = createIdentity(app, { trustedIssuer: ISSUER });
     await expect(identity.upsertUserFromIdToken(signInToken('priya', PRIYA, false))).rejects.toMatchObject({
       code: 'unverified_email',
@@ -885,22 +864,20 @@ describe('Feature: Application confirmation and guest linking', () => {
 
     const user = await identity.upsertUserFromIdToken(signInToken('priya', 'Priya.Nair@example.com', true));
     const [{ id, title } = { id: '', title: '' }, ...more] = await openPage(user.id, user.email);
-    expect([title, more]).toEqual(['Senior AI Engineer', []]);
+    expect([title, more]).toEqual(['QA Automation Engineer', []]);
     // The consent is the one given on the form; the claim is gone, so opening the page again adds nothing.
     const consents = () =>
       admin.execute(
         sql`select purpose, job_id, text_version from candidate_accounts.consent where account_id = ${user.id}`,
       );
-    expect([...(await consents())]).toEqual([
-      { purpose: 'apply_to_job', job_id: sae, text_version: 'apply-to-job-v1' },
-    ]);
+    expect([...(await consents())]).toEqual([{ purpose: 'apply_to_job', job_id: qa, text_version: 'apply-to-job-v1' }]);
     expect((await openPage(user.id, user.email)).map((a) => a.id)).toEqual([id]);
     expect(await consents()).toHaveLength(1);
   });
 
   // SAFETY: mutation check: takeGuestApplications without its key filter, policy USING (true) -> this test failed
   it("another account's verified email claims nobody else's guest application", async () => {
-    await apply(qa, { email: 'lina.haddad@example.com', name: 'Lina Haddad' }, null);
+    await guestApplied(qa, 'lina.haddad@example.com', 'Lina Haddad');
     const before = await count('candidate_accounts.guest_application');
     expect(await openPage('0190d4a2-0000-7000-8000-00000000c701', 'someone.else@example.com')).toEqual([]);
     expect(await count('candidate_accounts.guest_application')).toBe(before);
@@ -913,10 +890,10 @@ describe('Feature: Application confirmation and guest linking', () => {
 
   it('two sign-ins at once link a guest application once', async () => {
     const email = 'nour.twice@example.com';
-    const account = '0190d4a2-0000-7000-8000-00000000c702';
-    await apply(sae, { email, name: 'Nour Saleh' }, null);
-    await Promise.all([openPage(account, email), openPage(account, email)]);
-    expect(await count(`candidate_accounts.consent where account_id = '${account}'`)).toBe(1);
+    const nour = '0190d4a2-0000-7000-8000-00000000c702';
+    await guestApplied(sae, email, 'Nour Saleh');
+    await Promise.all([openPage(nour, email), openPage(nour, email)]);
+    expect(await count(`candidate_accounts.consent where account_id = '${nour}'`)).toBe(1);
   });
 });
 
@@ -1023,7 +1000,7 @@ describe('Feature: Evidence requests in My applications', () => {
   it("Scenario: A waiting request is shown, answered from the account, and another candidate's cannot be opened", async () => {
     const { personId, applicationId } = await apply(
       sae,
-      { email: 'x@example.com', name: 'Salma Idris' },
+      { name: 'Salma Idris' },
       { accountId: SALMA, verifiedEmail: 'salma.idris@example.com' },
     );
     const { requestId, names } = await sendRequest(personId, sae);
@@ -1038,7 +1015,7 @@ describe('Feature: Evidence requests in My applications', () => {
     // Scenario: Another candidate's request cannot be opened, by someone with a request of their own on the same job.
     const stranger = await apply(
       sae,
-      { email: 'x@example.com', name: 'Rami Khalil' },
+      { name: 'Rami Khalil' },
       { accountId: STRANGER, verifiedEmail: 'rami.khalil@example.com' },
     );
     const theirs = await sendRequest(stranger.personId, sae);
@@ -1216,5 +1193,175 @@ describe('Feature: Evidence requests in My applications', () => {
       location: null,
       slug: null,
     });
+  });
+});
+
+/** What the apply form posts. */
+const applyForm = (patch: object = {}) => ({
+  slug: saeSlug,
+  applyKey: freshKey(),
+  fullName: 'Priya Nair',
+  shownEmail: 'maha.farsi@example.com',
+  location: '',
+  cvFileId: null,
+  workLinks: ['', ''],
+  consent: true,
+  ...patch,
+});
+
+/** An identity user with a verified email, signed up as a candidate unless `complete` is false. */
+async function candidate(email: string, complete = true) {
+  const { id } = await createIdentity(app, { trustedIssuer: ISSUER }).upsertUserFromIdToken(
+    signInToken(email, email, true),
+  );
+  if (complete)
+    await accounts.withAccount(id, (ctx) =>
+      accounts.signUp(ctx, { fullName: 'Synthetic Candidate', workType: 'ai_llm_engineering' }),
+    );
+  return id;
+}
+
+// AIV-P3-016: the apply form's own server actions, called as a browser can call them, over the real modules.
+describe('Feature: A free account to apply', () => {
+  type Uploaded = { ok: true; fileId: string; uploadUrl: string } | { ok: false; error: string };
+  type Actions = {
+    sendApplication: (input: unknown) => Promise<{ ok: boolean; error?: string }>;
+    requestApplyUpload: (slug: unknown, applyKey: unknown, input: unknown) => Promise<Uploaded>;
+    completeApplyUpload: (slug: unknown, applyKey: unknown, fileId: unknown) => Promise<string | null>;
+    applyUploadStatus: (slug: unknown, applyKey: unknown, fileId: unknown) => Promise<string | null>;
+  };
+  const CV = { purpose: 'cv', fileName: 'cv.pdf', contentType: PDF, size: 30 };
+  const TABLES = [
+    'intake.application',
+    'intake.application_source',
+    'intake.outbox',
+    'candidates.person',
+    'files.file',
+    'notifications.message',
+    'candidate_accounts.consent',
+    'candidate_accounts.workspace_link',
+    'audit.entry',
+  ];
+  const written = () => Promise.all(TABLES.map(count));
+  let actions: Actions;
+  let maha: string;
+  let dana: string;
+
+  beforeAll(async () => {
+    web.db = () => app;
+    web.uploads = () => uploads;
+    web.identity = () => createIdentity(app, { trustedIssuer: ISSUER });
+    // A variable path: the app's own tsconfig checks the file, not this suite's.
+    const path = join(import.meta.dirname, '../../../apps/web/src/features/candidate-apply/services/apply.ts');
+    actions = (await import(path)) as Actions;
+    [maha, dana] = [await candidate('maha.farsi@example.com'), await candidate('dana.aziz@example.com')];
+  });
+
+  // SAFETY: mutation check: removed the session check from sendApplication -> this test failed
+  // SAFETY: mutation check: removed the session check from asUploader (the three upload actions) -> this test failed
+  // SAFETY: mutation check: accepted an account with sign-up not finished -> this test failed (the application was sent)
+  it('Scenario: A guest cannot apply by calling the server: each action is refused and nothing is written', async () => {
+    web.session = maha;
+    const applyKey = freshKey();
+    const upload = await actions.requestApplyUpload(saeSlug, applyKey, CV);
+    const fileId = upload.ok ? upload.fileId : '';
+    expect(await actions.applyUploadStatus(saeSlug, applyKey, fileId)).toBe('pending');
+    // Signed out, and signed in with sign-up not finished: the same refusals, even with a real form's key and file.
+    for (const session of [null, await candidate('unfinished@example.com', false)]) {
+      web.session = session;
+      const before = await written();
+      expect(await actions.sendApplication(applyForm({ applyKey }))).toEqual({ ok: false, error: 'accountNeeded' });
+      expect(await actions.requestApplyUpload(saeSlug, applyKey, CV)).toEqual({ ok: false, error: 'accountNeeded' });
+      expect(await actions.completeApplyUpload(saeSlug, applyKey, fileId)).toBe('accountNeeded');
+      expect(await actions.applyUploadStatus(saeSlug, applyKey, fileId)).toBe('accountNeeded');
+      expect(await written()).toEqual(before);
+    }
+    web.session = maha;
+    expect(await actions.applyUploadStatus(saeSlug, applyKey, fileId)).toBe('pending');
+  });
+
+  it("the application's email is the account's verified one; an email posted with the form is refused", async () => {
+    web.session = maha;
+    const before = await written();
+    expect(await actions.sendApplication(applyForm({ email: 'someone.else@example.com' }))).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(await written()).toEqual(before);
+    expect(await actions.sendApplication(applyForm({ fullName: 'Maha Farsi' }))).toEqual({ ok: true });
+    const people = await admin.execute<{ emails: string[] }>(
+      sql`select emails from candidates.person where display_name = 'Maha Farsi'`,
+    );
+    expect([...people]).toEqual([{ emails: ['maha.farsi@example.com'] }]);
+    expect((await mine(maha)).map((a) => a.title)).toEqual(['Senior AI Engineer']);
+  });
+
+  // SAFETY: mutation check: removed the shownEmail comparison -> this test failed (the form went out as the other account)
+  it('a form opened as one account is never sent as another that signed in since', async () => {
+    web.session = dana;
+    const before = await written();
+    expect(await actions.sendApplication(applyForm())).toEqual({ ok: false, error: 'accountChanged' });
+    expect(await written()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: left the account out of ownKey's hash -> this test failed (the other account read the upload's status)
+  it("one account never reaches another's upload, even with its form key and file id", async () => {
+    const applyKey = freshKey();
+    const body = Buffer.from('%PDF-1.7\nsynthetic CV, Maha\n');
+    // The session had ended when the CV was first chosen; signed in again, the same form uploads it and sends it.
+    web.session = null;
+    expect(await actions.requestApplyUpload(qaSlug, applyKey, { ...CV, size: body.length })).toMatchObject({
+      error: 'accountNeeded',
+    });
+    web.session = maha;
+    const upload = await actions.requestApplyUpload(qaSlug, applyKey, { ...CV, size: body.length });
+    if (!upload.ok) throw new Error(upload.error);
+    const put = await fetch(upload.uploadUrl, {
+      method: 'PUT',
+      body: new Uint8Array(body),
+      headers: { 'x-ms-blob-type': 'BlockBlob', 'x-ms-blob-content-type': PDF },
+    });
+    expect(put.status).toBe(201);
+    const { fileId } = upload;
+    const theft = applyForm({ slug: qaSlug, fullName: 'Dana Aziz', applyKey, cvFileId: fileId });
+
+    web.session = dana;
+    expect(await actions.applyUploadStatus(qaSlug, applyKey, fileId).catch(() => null)).toBeNull();
+    expect(await actions.completeApplyUpload(qaSlug, applyKey, fileId).catch(() => null)).toBeNull();
+    web.session = maha;
+    expect(await actions.completeApplyUpload(qaSlug, applyKey, fileId)).toBe('clean');
+    web.session = dana;
+    const before = await written();
+    expect(await actions.sendApplication({ ...theft, shownEmail: 'dana.aziz@example.com' })).toEqual({
+      ok: false,
+      error: 'cvNotAccepted',
+    });
+    expect(await written()).toEqual(before);
+
+    web.session = maha;
+    expect(await actions.sendApplication({ ...theft, fullName: 'Maha Farsi' })).toEqual({ ok: true });
+    expect(await count(`intake.application_source where file_ids = array['${fileId}']::uuid[]`)).toBe(1);
+    // The workspace's rows never hold the account id (ADR-009).
+    expect(await count(`files.file t where row_to_json(t)::text like '%${maha}%'`)).toBe(0);
+    expect(await count(`intake.application_source t where row_to_json(t)::text like '%${maha}%'`)).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed candidateSite() from an upload action -> this test failed
+  it('Scenario: Closed while the pilot runs: each action answers 404 before it reads any input', async () => {
+    web.session = maha;
+    web.pilot = 'on';
+    const read = vi.fn();
+    const input = new Proxy({}, { get: read, has: read, ownKeys: read, getOwnPropertyDescriptor: read });
+    const before = await written();
+    for (const call of [
+      () => actions.sendApplication(input),
+      () => actions.requestApplyUpload(input, input, input),
+      () => actions.completeApplyUpload(input, input, input),
+      () => actions.applyUploadStatus(input, input, input),
+    ])
+      await expect(call()).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
+    expect(read).not.toHaveBeenCalled();
+    expect(await written()).toEqual(before);
+    web.pilot = 'off';
   });
 });

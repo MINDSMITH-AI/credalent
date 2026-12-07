@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { signIn } from './auth.ts';
+import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P0-011: candidate sign-in on a separate session, against the mocked tenant (tests/e2e/mock-oidc.ts) standing in
@@ -86,6 +86,28 @@ test('Scenario: A recruiter session does not open candidate pages', async ({ pag
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   // The public candidate pages stay signed out for a recruiter.
   await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toBeVisible();
+});
+
+// Every form of it, with its mutation check, is candidateSignIn.test.ts.
+test('Scenario Outline: The return address is safe', async ({ page }) => {
+  const rows = [
+    ['/jobs?q=QA', '/jobs?q=QA'],
+    ['https://other.example/jobs', '/candidates/me'],
+    ['//other.example/jobs', '/candidates/me'],
+    ['/jobs/../app/jobs', '/candidates/me'],
+    ['/jobs/%2e%2e/app', '/candidates/me'],
+    ['/jobs\\..\\app', '/candidates/me'],
+    ['/jobsearch', '/candidates/me'],
+  ] as const;
+  const email = newAddress('return.address');
+  await page.goto('/candidates/signup');
+  await completeCandidateSignUp(page, 'Huda Al Mansoori', email);
+  await expect(page).toHaveURL(/\/candidates\/me$/);
+  for (const [next, landing] of rows) {
+    await page.context().clearCookies({ name: CANDIDATE_COOKIE });
+    await signIn(page, { email, from: `/candidates/sign-in?next=${encodeURIComponent(next)}` });
+    await expect(page, next).toHaveURL(landing);
+  }
 });
 
 for (const theme of themes) {

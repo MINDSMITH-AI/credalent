@@ -9,9 +9,9 @@ import { candidateSite } from '@/server/flags';
 
 // My applications needs a candidate session (AIV-P0-011): the proxy redirects first, this checks again on the server.
 // A signed-in person who has not given their full name and kind of work yet finishes sign-up first (AIV-P3-007).
-// shortcut: only My applications checks this; a sign-in with `next` to another candidate page skips it. AIV-P3-008
-// (apply) must check isSignedUp and send a person who is not signed up to signUpHref(<its path>), which returns them
-// there; so must every later page that needs the profile.
+// shortcut: only My applications and the apply form (AIV-P3-016) check this; a sign-in with `next` to another candidate
+// page skips it. Every later page that needs the profile must check isSignedUp and send a person who is not signed up to
+// signUpHref(<its path>), which returns them there.
 export default async function CandidateMeLayout({ children }: { children: ReactNode }) {
   candidateSite();
   const userId = await getCandidateSessionUserId();

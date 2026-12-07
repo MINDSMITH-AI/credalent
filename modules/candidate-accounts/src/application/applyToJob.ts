@@ -36,7 +36,6 @@ export type ApplyPorts<C extends Scoped> = {
           email: string;
           location: string | null;
           synthetic: boolean;
-          emailVerified: boolean;
         };
         fileIds: string[];
         links: string[];
@@ -71,37 +70,31 @@ export type ApplyPorts<C extends Scoped> = {
 export type ApplyForm = {
   applyKey: string;
   fullName: string;
-  /** What was typed: used only for a guest. A signed-in candidate's is `signedIn.verifiedEmail`. */
-  email: string;
   location: string;
   cvFileId: string | null;
   /** The links filled in. */
   links: string[];
 };
 
-/** The candidate session's account and the identity provider's verified email for it; null for a guest. */
-export type SignedIn = { accountId: string; verifiedEmail: string } | null;
+/** The candidate session's account and the identity provider's verified email for it. */
+export type SignedIn = { accountId: string; verifiedEmail: string };
 
 /**
  * Sends one application, in one workspace transaction: the person and application with source "Careers page" and the
- * `ApplicationReceived.v1` outbox event (intake), then for a signed-in candidate the consent and the consented
- * workspace link, or for a guest the same kept for an account with their email,
- * then the confirmation email, then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace gets
- * what the form sent and the candidate's record id as audit actor, never the account id or profile.
+ * `ApplicationReceived.v1` outbox event (intake), then the consent and the consented workspace link, then the
+ * confirmation email, then the audit entry last (AGENTS.md 3.6). Nothing commits unless all of it does. The workspace
+ * gets what the form sent and the candidate's record id as audit actor, never the account id or profile.
  *
- * A guest's typed email proves nothing, so a guest is a new, unmatched person (intake's `emailVerified: false`): never
- * joined or merged with an existing record, and told nothing about one. A signed-in candidate's email is the verified
- * one, never the typed one, because the account is linked to the record that email finds.
+ * The email is the account's verified one, never a typed one, because the account is linked to the record it finds.
  * Throws `CvNotAccepted` and intake's `IntakeError` (`already_applied`, `job_not_found`), writing nothing.
  */
 export async function submitApplication<C extends Scoped>(
   ports: ApplyPorts<C>,
   target: { workspaceId: string; jobId: string },
   form: ApplyForm,
-  signedIn: SignedIn,
+  { accountId, verifiedEmail }: SignedIn,
 ): Promise<{ applicationId: string; personId: string }> {
   const { workspaceId, jobId } = target;
-  const email = signedIn ? signedIn.verifiedEmail : form.email;
   return ports.site.inWorkspace(workspaceId, async (ctx, workspace) => {
     if (form.cvFileId && !(await ports.isOwnCleanCv(ctx, form.applyKey, form.cvFileId))) throw new CvNotAccepted();
     const { applicationId, personId } = await ports.intake.receiveCareersApplication(ctx, {
@@ -110,43 +103,32 @@ export async function submitApplication<C extends Scoped>(
       applicantConsented: true,
       applicant: {
         displayName: form.fullName,
-        email,
+        email: verifiedEmail,
         location: form.location || null,
         // Synthetic exactly when the workspace is (AGENTS.md 1.1).
         synthetic: workspace.synthetic,
-        emailVerified: signedIn !== null,
       },
       fileIds: form.cvFileId ? [form.cvFileId] : [],
       links: form.links,
     });
     const accounts = ports.accountsIn(ctx.tx);
-    if (signedIn) {
-      await accounts.withAccount(signedIn.accountId, async (account) => {
-        const consent = await accounts.recordConsent(account, {
-          purpose: 'apply_to_job',
-          workspaceId,
-          jobId,
-          textVersion: CONSENT_TEXT_VERSION,
-        });
-        // The workspace and the candidate record are the results of this request's own writes, never client input.
-        await accounts.linkToWorkspace(account, {
-          consentId: consent.id,
-          workspaceId,
-          workspaceCandidateId: personId,
-          reason: 'applied',
-        });
-      });
-    } else {
-      await accounts.keepGuestApplication({
-        email,
+    await accounts.withAccount(accountId, async (account) => {
+      const consent = await accounts.recordConsent(account, {
+        purpose: 'apply_to_job',
         workspaceId,
         jobId,
-        workspaceCandidateId: personId,
         textVersion: CONSENT_TEXT_VERSION,
       });
-    }
+      // The workspace and the candidate record are the results of this request's own writes, never client input.
+      await accounts.linkToWorkspace(account, {
+        consentId: consent.id,
+        workspaceId,
+        workspaceCandidateId: personId,
+        reason: 'applied',
+      });
+    });
     await ctx.tx
-      .transaction((tx) => ports.confirm({ ...ctx, tx }, { applicationId, personId, to: email }))
+      .transaction((tx) => ports.confirm({ ...ctx, tx }, { applicationId, personId, to: verifiedEmail }))
       .catch(ports.notConfirmed);
     await ports.audit.record(
       { tx: ctx.tx, workspaceId, actor: { type: 'candidate', id: personId } },

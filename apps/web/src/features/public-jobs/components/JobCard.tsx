@@ -21,7 +21,7 @@ export function JobCard({ job }: { job: JobCardData }) {
       </p>
       {/* The visible words lead the name, so voice users can say what they see (WCAG 2.5.3). */}
       <Link
-        href={`/candidates/jobs/${job.slug}`}
+        href={`/jobs/${job.slug}`}
         aria-label={t('candidate.jobs.viewJobFor', { title: job.title })}
         className={`${link} mt-3 inline-flex min-h-10 items-center`}
       >

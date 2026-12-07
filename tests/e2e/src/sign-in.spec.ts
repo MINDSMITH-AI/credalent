@@ -152,9 +152,9 @@ test('Scenario: The page offers only the two ways in and the artboard copy', asy
   await expect(page.getByText('Continue with Microsoft')).toHaveCount(0);
 });
 
-// SAFETY: mutation check: replaced safeNext's final /app check with `!path.startsWith('//')` -> the /candidates/jobs
+// SAFETY: mutation check: replaced safeNext's final /app check with `!path.startsWith('//')` -> the /jobs
 // row failed
-for (const next of ['https://evil.example', '//evil.example', '/candidates/jobs']) {
+for (const next of ['https://evil.example', '//evil.example', '/jobs']) {
   test(`Scenario Outline: Return-to refuses anything outside the recruiter app (${next})`, async ({ page }) => {
     await signIn(page, { from: `/sign-in?next=${encodeURIComponent(next)}` });
     await desk(page);

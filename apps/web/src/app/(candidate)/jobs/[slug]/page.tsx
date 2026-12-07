@@ -4,12 +4,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { postedDaysAgo } from '@/features/public-jobs/domain/jobs-list.ts';
+import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 import { getCatalogue } from '@/server/jobs';
 import { getPublicJobs } from '@/server/publicJobs';
 import { JobDetailView } from './JobDetailView.tsx';
 
-type Props = PageProps<'/candidates/jobs/[slug]'>;
+type Props = PageProps<'/jobs/[slug]'>;
 
 // One read per request, shared by the title and the page. An open job only: a job taken down, or a slug no job had,
 // renders not-found.tsx ("This job is no longer open") with a 404.
@@ -54,6 +55,7 @@ export default async function JobPage({ params }: Props) {
       // has one.
       postedDays={postedDaysAgo(job.postedAt, new Date())}
       slug={slug}
+      signedIn={(await getCandidateSessionUserId()) !== null}
       competencies={job.competencies}
     />
   );

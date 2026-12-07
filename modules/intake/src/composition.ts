@@ -38,7 +38,7 @@ import { inbox, outbox } from './infrastructure/schema.ts';
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients'>,
-  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'createUnverifiedPerson'>,
+  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson'>,
   jobs: Pick<JobsContract, 'getJob'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
@@ -91,7 +91,6 @@ export function createIntake(
       ),
     ...(interviews && { interviews }),
     findOrCreatePerson: (ctx, input) => candidates.findOrCreatePerson(ctx, input),
-    createUnverifiedPerson: (ctx, input) => candidates.createUnverifiedPerson(ctx, input),
     findPerson: (ctx, identifier) => candidates.findPerson(ctx, identifier),
     jobSummary: async (ctx, jobId) => {
       const job = await jobs.getJob(ctx, jobId);

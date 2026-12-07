@@ -66,7 +66,7 @@ describe('Feature: Pilot mode closes the candidate site (AIV-P2-094)', () => {
     const { candidates: _closed, ...pilot } = labels;
     show(pilot);
     expect(screen.queryByRole('link', { name: 'For candidates' })).toBeNull();
-    expect(document.querySelector('a[href^="/candidates"]')).toBeNull();
+    expect(document.querySelector('a[href^="/candidates"], a[href^="/jobs"]')).toBeNull();
   });
 
   it('shows "For candidates" when the candidate site is open', () => {

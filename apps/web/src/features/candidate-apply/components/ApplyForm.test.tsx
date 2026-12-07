@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 const model = (patch: Partial<ApplyModel> = {}): ApplyModel => ({
   phase: 'editing',
-  values: { fullName: '', email: '', location: '', workLinks: ['', ''], consent: false },
+  values: { fullName: '', location: '', workLinks: ['', ''], consent: false },
   errors: {},
   failure: null,
   upload: { phase: 'idle' },
@@ -33,14 +33,14 @@ const competencies = [
   { name: 'LLM systems in production', evidenceExpected: 'A shipped assistant or RAG system with real users' },
   { name: 'Retrieval and evaluation', evidenceExpected: 'Eval sets and retrieval metrics' },
 ];
-const show = (m: ApplyModel, signedIn = false) =>
+const show = (m: ApplyModel) =>
   render(
     <IntlProvider {...intl}>
       <ApplyForm
         title="Senior AI Engineer"
         slug="senior-ai-engineer-3f9a1c0b2d4e"
         competencies={competencies}
-        signedIn={signedIn}
+        email="sara.alqahtani@example.com"
         model={m}
       />
     </IntlProvider>,
@@ -87,20 +87,42 @@ describe('ApplyForm', () => {
     expect(screen.getAllByText('PDF or Word, up to 10 MB.')).toHaveLength(2);
   });
 
+  it('says at the picker, and to a screen reader on its button, that a signed-out upload has to be chosen again', () => {
+    show(model({ upload: { phase: 'error', message: 'signedOut' } }));
+    const message = screen.getByText('Your CV was not uploaded. Choose it again after you sign in.');
+    expect(screen.getByRole('button', { name: 'Upload CV' }).getAttribute('aria-describedby')?.split(' ')).toContain(
+      message.id,
+    );
+  });
+
   it('holds Send while the CV is uploading or being checked, so the CV is not left out of the send', () => {
     show(model({ upload: { phase: 'checking' } }));
     expect(screen.getByRole('button', { name: 'Send application' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('Checking the file…')).toBeDefined();
   });
 
-  it('a guest is offered a free account; a signed-in candidate is not', () => {
+  it("shows the account's verified email read-only, and offers no account", () => {
     show(model());
-    expect(screen.getByRole('link', { name: 'Create a free account' }).getAttribute('href')).toBe(
-      '/candidates/signup?next=%2Fcandidates%2Fjobs%2Fsenior-ai-engineer-3f9a1c0b2d4e%2Fapply',
-    );
-    cleanup();
-    show(model(), true);
-    expect(screen.queryByRole('link', { name: 'Create a free account' })).toBeNull();
+    const email = screen.getByLabelText<HTMLInputElement>('Email');
+    expect([email.value, email.readOnly]).toEqual(['sara.alqahtani@example.com', true]);
+    expect(screen.queryByText(/New here|free account/)).toBeNull();
+  });
+
+  it.each([
+    ['accountNeeded', 'You are signed out. Sign in, then come back to this tab and try again.'],
+    [
+      'accountChanged',
+      'You are now signed in with a different account. Sign in as sara.alqahtani@example.com, then come back to this tab and try again.',
+    ],
+  ] as const)('%s: says so, with a sign-in for this job in a new tab, so the form stays', (failure, words) => {
+    show(model({ failure }));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(`${words} Sign in (opens in a new tab)`);
+    const link = within(alert).getByRole('link', { name: 'Sign in (opens in a new tab)' });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual([
+      '/candidates/sign-in?next=%2Fjobs%2Fsenior-ai-engineer-3f9a1c0b2d4e%2Fapply',
+      '_blank',
+    ]);
   });
 
   it('shows the already-applied refusal as an alert and keeps the form', () => {
