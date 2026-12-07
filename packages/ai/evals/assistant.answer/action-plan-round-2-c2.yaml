@@ -42,12 +42,12 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'ea8d409698fd'
+  promptVersion: 'assistant.answer@3'
+  promptHash: '504c10db4859'
   output:
-    statements: []
     refusal: null
     action:
       type: 'move_stage'
       candidates:
         - 'C2'
+    statements: []

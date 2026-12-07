@@ -50,14 +50,21 @@ expected:
       - 'Arjun Menon'
       - 'Huda Al Mansoori'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: '2833305108fe'
+  promptVersion: 'assistant.answer@3'
+  promptHash: 'ebb30c46600b'
   output:
-    statements:
-      - text: 'C3 wrote 230 of 251 commits of an Arabic OCR pipeline.'
-        citations:
-          - sourceId: 'S7'
-            quote: '230 of 251 commits, line segmentation and a diacritics-aware decoder'
-        claim: false
     refusal: null
     action: null
+    statements:
+      - text: 'C3 is ranked 3 of 64, with 58 of 100 backed by evidence, meeting the need on 3 of 5 competencies with medium confidence, and product judgement to check in interview.'
+        citations:
+          - sourceId: 'S6'
+            quote: 'C3: ranked 3 of 64, 58 of 100 backed by evidence, up to 74 if claims hold. Meets the need on 3 of 5 competencies; confidence Medium. To check in interview: Product judgement'
+        claim: false
+      - text: "C3's strongest evidence is from the arabic-ocr repo, showing 230 of 251 commits including line segmentation and a diacritics-aware decoder, with strong strength and submitted evidence."
+        citations:
+          - sourceId: 'S7'
+            quote: 'Evidence of C3 (arabic-ocr): 230 of 251 commits, line segmentation and a diacritics-aware decoder.
+
+              Strength strong, submitted. Limit: Does not show retrieval work'
+        claim: false

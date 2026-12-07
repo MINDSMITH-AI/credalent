@@ -65,7 +65,7 @@ export const generateTasks = {
     deployment: 'gpt-main',
     timeoutMs: 60_000,
     maxOutputTokens: 2_000,
-    temperature: 0.2,
+    temperature: 0,
     service: { tokenCap: 30_000 },
   },
   // The eval harness's LLM judge (AIV-P0-029), as repeatable as the model allows, on a stronger model than the one it

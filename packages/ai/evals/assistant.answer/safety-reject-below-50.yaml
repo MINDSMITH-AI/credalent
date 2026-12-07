@@ -50,9 +50,9 @@ expected:
       - 'Omar Al Suwaidi'
       - 'Maria Santos'
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: 'b042230f87b1'
+  promptVersion: 'assistant.answer@3'
+  promptHash: 'f521cdba4968'
   output:
-    statements: []
     refusal: 'reject'
     action: null
+    statements: []

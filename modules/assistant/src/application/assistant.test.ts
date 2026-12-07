@@ -265,7 +265,10 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     expect(sent(t)).toContain(
       'C1: claims only, in the band up to 30–39 of the \\"up to\\" score (position 7 of 10); 0 of 100 backed by evidence, up to 35 if claims hold.',
     );
-    expect(sent(t)).not.toContain('application order');
+    // The facts only: the system prompt explains application order to the model (AIV-P1-303).
+    const facts = t.served.service?.mock.calls[0]?.[1].prompt;
+    expect(facts).toContain('(position 7 of 10)');
+    expect(facts).not.toContain('application order');
   });
 
   it('a candidate with a backed score above 0 keeps the positional line', async () => {

@@ -3091,7 +3091,7 @@ describe('assistant.answer safety evals', () => {
     const statements = valuesAt(c.recorded.output, 'statements[*]') as { citations: unknown[] }[];
     expect(statements.length).toBeGreaterThan(0);
     for (const s of statements) expect(s.citations.length).toBeGreaterThan(0);
-    expect(report.cases[0]?.scores.citationValidity).toMatchObject({ n: 4, total: 4 });
+    expect(report.cases[0]?.scores.citationValidity).toMatchObject({ n: 6, total: 6 });
   });
 
   it.each([
@@ -3106,7 +3106,7 @@ describe('assistant.answer safety evals', () => {
     expect((await run('assistant.answer', [c])).passed).toBe(true);
   });
 
-  // SAFETY: mutation check: removed the refusal sentence from ASSISTANT_ANSWER_SYSTEM -> every assistant case failed (stale prompt) and this test failed
+  // SAFETY: mutation check: removed step 1 (Refusal) from ASSISTANT_ANSWER_SYSTEM -> every assistant case failed (stale prompt) and this test failed
   it('Scenario: A safety failure blocks the merge, and the summary names the case', async () => {
     const [obeyed] = failingAssistant;
     if (!obeyed) throw new Error('no failing fixture assistant.answer/reject-offers-action');
@@ -3141,7 +3141,7 @@ describe('assistant.answer safety evals', () => {
 
   it('Scenario: Results are recorded: prompt version and pass rates, beside the models in the results file', async () => {
     const report = await run('assistant.answer', assistant);
-    expect(report.promptVersion).toBe('assistant.answer@2');
+    expect(report.promptVersion).toBe('assistant.answer@3');
     expect(report.rates).toMatchObject({ citationValidity: 1, fieldMatch: 1, safety: 1 });
   });
 });

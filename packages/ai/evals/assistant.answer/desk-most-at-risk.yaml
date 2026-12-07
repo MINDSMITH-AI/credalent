@@ -27,19 +27,19 @@ expected:
       - false
       - false
 recorded:
-  promptVersion: 'assistant.answer@2'
-  promptHash: '1bf8cd357a96'
+  promptVersion: 'assistant.answer@3'
+  promptHash: 'af9245cd3449'
   output:
-    statements:
-      - text: 'Data Platform Engineer has the least evidence, 12% coverage.'
-        citations:
-          - sourceId: 'S5'
-            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%.'
-        claim: false
-      - text: 'Senior Product Designer still has its rubric in review.'
-        citations:
-          - sourceId: 'S3'
-            quote: 'Senior Product Designer: stage defining rubric, rubric in review'
-        claim: false
     refusal: null
     action: null
+    statements:
+      - text: 'The Data Platform Engineer job has the lowest evidence coverage at 12%, indicating it is least supported by evidence and thus most at risk.'
+        citations:
+          - sourceId: 'S5'
+            quote: 'Data Platform Engineer: stage collecting evidence, rubric approved, evidence coverage 12%'
+        claim: false
+      - text: 'The Staff Backend Engineer job has evidence coverage of 31%, which is higher than the Data Platform Engineer but still relatively low.'
+        citations:
+          - sourceId: 'S2'
+            quote: 'Staff Backend Engineer: stage collecting evidence, rubric approved, evidence coverage 31%'
+        claim: false
