@@ -4078,8 +4078,8 @@
         "day": "Next"
       },
       "untilShort": {
-        "min": "{value}m",
-        "hour": "{value}h",
+        "min": "{value} min",
+        "hour": "{value} h",
         "day": "Next"
       },
       "freeSlot": "Free slot",
@@ -4110,7 +4110,9 @@
         "linkSaved": "{tool} meeting link saved",
         "running": "{when} · now",
         "said": "Selected: {name}, {round}",
-        "withdrawn": "{name} is not taking part. The interview goes on without them."
+        "withdrawn": "{name} is not taking part. The interview goes on without them.",
+        "youNotTakingPart": "You are not taking part",
+        "youWithdrawn": "You are not taking part. The interview goes on without you."
       },
       "queue": {
         "title": "To schedule",
@@ -4135,7 +4137,11 @@
         "alsoDrawn": "Also shown on the calendar."
       },
       "at": "{at, time, ::HHmm}",
-      "justBooked": "Just booked"
+      "justBooked": "Just booked",
+      "untilTiny": {
+        "min": "{value}m",
+        "hour": "{value}h"
+      }
     }
   },
   "roundPlan": {

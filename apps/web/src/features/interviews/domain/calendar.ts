@@ -89,9 +89,20 @@ export const atNow = (rows: InterviewRow[], now: Date, timeZone: string): Interv
     };
   });
 
-const lookOf = (entry: Omit<CalendarEntry, 'look'>, next: string | undefined, today: string): CalendarLook => {
+/** Between its start and its end, and not finished: "Join" and the page's attention stay on it. */
+export const isRunning = ({ status, start, end }: Omit<CalendarEntry, 'look'>, now: Date) =>
+  (status === 'in_progress' || status === 'scorecard_due') && new Date(start) <= now && now < new Date(end);
+
+const lookOf = (
+  entry: Omit<CalendarEntry, 'look'>,
+  next: string | undefined,
+  now: Date,
+  timeZone: string,
+): CalendarLook => {
+  // The server calls a scorecard due from the start time; the calendar says so once the interview is over.
+  if (isRunning(entry, now)) return 'in_progress';
   if (entry.status === 'scheduled' || entry.status === 'to_schedule')
-    return entry.id === next ? 'next' : entry.day === today ? 'today' : 'upcoming';
+    return entry.id === next ? 'next' : entry.day === dayIn(now, timeZone) ? 'today' : 'upcoming';
   return entry.rows.every((row) => row.withdrawn) ? 'withdrawn' : entry.status;
 };
 
@@ -124,13 +135,15 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
   }
   const timed = [...found.values()].toSorted((a, b) => a.start.localeCompare(b.start));
   const next = timed.find((entry) => entry.status === 'scheduled')?.id;
-  const today = dayIn(now, timeZone);
-  return { entries: timed.map((entry): CalendarEntry => ({ ...entry, look: lookOf(entry, next, today) })), untimed };
+  return {
+    entries: timed.map((entry): CalendarEntry => ({ ...entry, look: lookOf(entry, next, now, timeZone) })),
+    untimed,
+  };
 }
 
-/** Between its start and its end, and not finished: "Join" and the page's attention stay on it. */
-export const isRunning = ({ status, start, end }: CalendarEntry, now: Date) =>
-  (status === 'in_progress' || status === 'scorecard_due') && new Date(start) <= now && now < new Date(end);
+/** What Up next is about: the interview under way that started last, or else the soonest still to come. */
+export const upNext = (entries: CalendarEntry[], now: Date) =>
+  entries.findLast((entry) => isRunning(entry, now)) ?? entries.find((entry) => entry.look === 'next') ?? null;
 
 /** Interviews with no time, by job, each application once (its earliest round). */
 export function byJob(rows: InterviewRow[]) {
@@ -280,9 +293,9 @@ export type CalendarView = {
   onPrevious: () => void;
   onNext: () => void;
   entries: CalendarEntry[];
-  /** The interview under way, until its end, or else the soonest booked one still to come. */
+  /** The interview under way, until its end (the last to start of several), or else the soonest booked one still to come. */
   next: CalendarEntry | null;
-  /** Interviews whose scorecard is due, oldest first. */
+  /** Interviews that are over and whose scorecard is due, oldest first. */
   due: CalendarEntry[];
   /** Interviews this calendar week, not counting cancelled ones. */
   thisWeek: number;

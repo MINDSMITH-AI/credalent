@@ -172,7 +172,7 @@
   font-weight: 600;
   color: var(--look-state);
 }
-.interview-calendar .calendar-short {
+.interview-calendar :is(.calendar-short, .calendar-tiny) {
   display: none;
 }
 /* Next and due carry the artboard's pill in place of the round and job, which Selected shows. */
@@ -237,6 +237,10 @@
   .interview-calendar :is(.look-next, .look-scorecard_due) .calendar-state {
     padding-inline: 4px;
   }
+  .interview-calendar .calendar-tiny {
+    display: inline;
+  }
+  .interview-calendar .calendar-short:has(+ .calendar-tiny),
   .interview-calendar .calendar-new {
     display: none;
   }

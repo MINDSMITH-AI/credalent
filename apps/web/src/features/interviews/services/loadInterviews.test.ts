@@ -255,7 +255,9 @@ describe('loadInterviews', () => {
       'j-ai': { status: 'ranked', rows: [{ candidateId: 'p-daniel', backedScore: 64, upperBound: 78 }] },
     });
     const data = await loadInterviews();
-    expect(data?.cancelled).toEqual([expect.objectContaining({ status: 'cancelled', match, client })]);
+    expect(data?.cancelled).toEqual([
+      expect.objectContaining({ status: 'cancelled', match, client, withdrawn: role === 'interviewer' }),
+    ]);
     // One read for every list of the page, or none.
     expect(fake.rankings).toHaveBeenCalledTimes(role === 'interviewer' ? 0 : 1);
     expect(fake.jobs).toHaveBeenCalledTimes(role === 'recruiter' ? 1 : 0);

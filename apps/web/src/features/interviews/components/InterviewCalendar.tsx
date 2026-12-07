@@ -62,6 +62,13 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
         <Icon className="size-3" />
         <span className="calendar-long">{word}</span>
         <span className="calendar-short">{short}</span>
+        {until && until.unit !== 'day' && (
+          // Beside "+1" there is room for "20m" only; it is read as "20 min".
+          <span className="calendar-tiny">
+            <span aria-hidden="true">{c(`untilTiny.${until.unit}`, { value: until.value })}</span>
+            <span className="sr-only">{short}</span>
+          </span>
+        )}
         {isNew && <span className="calendar-new">{c('looks.booked')}</span>}
       </span>
       <span className="calendar-meta">

@@ -12,6 +12,7 @@ import {
   suggestTimes,
   toCalendarEntries,
   untilStart,
+  upNext,
 } from './calendar.ts';
 import type { InterviewRow } from './interviews.ts';
 
@@ -254,6 +255,18 @@ describe('a page left open, and a crowded time', () => {
       false,
     ]);
     expect(running('09:30', { status: 'completed' })).toBe(false);
+  });
+
+  it('reads "In progress" until its end, then due; of two under way, Up next is the one that started last', () => {
+    const rows = [person('a', at(16, '09:10')), person('b', at(16, '09:30')), person('c', at(16, '11:00'))];
+    const looks = (time: string) => {
+      const now = new Date(at(16, time));
+      const { entries } = toCalendarEntries(atNow(rows, now, ZONE), ZONE, now);
+      return [...entries.map((entry) => entry.look), upNext(entries, now)?.id];
+    };
+    expect(looks('09:40')).toEqual(['in_progress', 'in_progress', 'next', 'b']);
+    expect(looks('10:00')).toEqual(['scorecard_due', 'in_progress', 'next', 'b']);
+    expect(looks('10:15')).toEqual(['scorecard_due', 'scorecard_due', 'next', 'c']);
   });
 
   // SAFETY: mutation check: drawnTimes returns every time -> this test failed (a full time drawn)

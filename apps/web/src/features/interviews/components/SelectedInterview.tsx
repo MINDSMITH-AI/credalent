@@ -101,14 +101,14 @@ function Chosen({
             .filter((row) => !taking.includes(row))
             .map((row) => (
               <span key={row.id} className="block">
-                {c('notTakingPart', { name: row.interviewer ?? t('you') })}
+                {row.interviewer ? c('notTakingPart', { name: row.interviewer }) : c('youNotTakingPart')}
               </span>
             ))}
         </p>
       </div>
       {entry.look === 'withdrawn' && (
         <p className="text-meta text-text-2">
-          {c('withdrawn', { name: format.list(entry.rows.map((row) => row.interviewer ?? t('you'))) })}
+          {first.interviewer ? c('withdrawn', { name: first.interviewer }) : c('youWithdrawn')}
         </p>
       )}
       {tests.length > 0 && (

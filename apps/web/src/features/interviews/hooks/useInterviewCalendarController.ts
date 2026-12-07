@@ -5,12 +5,12 @@ import {
   dayIn,
   drawnTimes,
   gridOf,
-  isRunning,
   parseCalendarParams,
   shiftDate,
   shownDays,
   suggestTimes,
   toCalendarEntries,
+  upNext,
   type CalendarParams,
   type CalendarView,
 } from '../domain/calendar.ts';
@@ -67,11 +67,11 @@ export function useInterviewCalendarController(
       return from.show === 'list' || (day >= days.first && day <= days.last) ? {} : { date: day };
     });
 
-  const next = entries.find((entry) => isRunning(entry, now)) ?? entries.find((entry) => entry.look === 'next') ?? null;
+  const next = upNext(entries, now);
   const chosen = entries.find((entry) => entry.rows.some((row) => row.id === selectedId)) ?? null;
   const grid = gridOf(date, show, entries, timeZone);
   const times = (row: InterviewRow) => suggestTimes(row, rows, now, timeZone);
-  const due = entries.filter((entry) => entry.status === 'scorecard_due');
+  const due = entries.filter((entry) => entry.look === 'scorecard_due');
   const week = shownDays(today, 'week');
   const finding = untimed.find((row) => row.id === findingId && row.status === 'to_schedule');
   return {

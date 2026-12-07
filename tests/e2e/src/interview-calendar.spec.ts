@@ -55,10 +55,16 @@ const expectStateInside = (shown: Locator) =>
         const status = el.querySelector('[data-status]');
         const icon = status?.querySelector('svg');
         if (!status || !icon) return 'no state or icon';
-        const words = document.createRange();
-        words.selectNodeContents(status);
+        // Text for screen readers only is not drawn.
+        const words = [...status.querySelectorAll('span:not(.sr-only)')].flatMap((span) =>
+          [...span.childNodes].flatMap((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return node.nodeType === Node.TEXT_NODE ? [...range.getClientRects()] : [];
+          }),
+        );
         const box = el.getBoundingClientRect();
-        const parts = [icon.getBoundingClientRect(), ...words.getClientRects()].filter((part) => part.width > 0);
+        const parts = [icon.getBoundingClientRect(), ...words].filter((part) => part.width > 0);
         if (parts.length < 2) return 'no word';
         for (const part of parts) {
           if (part.left < box.left || part.right > box.right || part.top < box.top || part.bottom > box.bottom)
@@ -444,7 +450,7 @@ for (const width of [1280, 1440, 1920])
       await signIn(page, { email: ayesha });
       await open(page, `?show=${show}&date=${day(0)}`);
       for (const name of ['Priya Nair', 'Daniel Novak', 'Arjun Menon']) await expectStateInside(entry(page, name));
-      // Due is the widest state. From here on two scorecards are due, which no later test counts.
+      // Due is the widest state. From here on one more scorecard is due than at the start.
       await inWorkspace(sql`update interviews.interview set status = 'scorecard_due' where status = 'in_progress'`);
       await open(page, `?show=${show}&date=${day(7)}`);
       for (const name of ['Maria Santos', 'Rana Malik', 'Rana Khoury']) await expectStateInside(entry(page, name));
@@ -703,6 +709,8 @@ test('A page left open over a start keeps "Join" and the interview in view until
   const joinSelected = selected(page).getByRole('link', { name: /^Join on Teams/ });
   await expect(next).toContainText('Priya Nair');
   await expect(joinSelected).toBeVisible();
+  const due = async () => parseInt(await page.getByRole('button', { name: /scorecards? due/ }).innerText(), 10);
+  const before = await due();
   await page.clock.fastForward('00:25:00');
   const now = page.getByRole('button', { name: /^Now · 10:00/ });
   await expect(now).toContainText('Priya Nair');
@@ -710,7 +718,13 @@ test('A page left open over a start keeps "Join" and the interview in view until
   await expect(selected(page).getByRole('heading', { name: 'Priya Nair' })).toBeVisible();
   await expect(selected(page)).toContainText('10:00 to 10:45 · now');
   await expect(joinSelected).toBeVisible();
+  await expect(selected(page).getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
+  // Under way is not due yet.
+  await expect(state(page, 'Priya Nair').getByText('In progress', { exact: true })).toBeVisible();
+  expect(await due()).toBe(before);
   await page.clock.fastForward('00:45:00');
+  await expect(state(page, 'Priya Nair').getByText('Scorecard due', { exact: true })).toBeVisible();
+  expect(await due()).toBe(before + 1);
   await expect(next).toBeVisible();
   await expect(next).not.toContainText('Priya Nair');
 });
@@ -769,7 +783,7 @@ test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested tim
   const more = tuesday.getByRole('button', { name: 'Show 1 more interview at this time', exact: true });
   await expect(tuesday.locator('.calendar-slot')).toHaveCount(0);
   await expect(queue(page)).not.toContainText('Also shown on the calendar.');
-  // Friday has room: the dashed slot itself opens the dialog.
+  // Thursday has room: the dashed slot itself opens the dialog.
   const slot = grid(page).locator('.calendar-slot').last();
   const drawn = await slot.evaluate((el) => el.closest('[data-date]')?.getAttribute('data-date'));
   await slot.click();
@@ -809,6 +823,21 @@ test('An interviewer marked not taking part is a record of their part, not of a 
   await open(page, '?show=list');
   await page.locator('label').filter({ hasText: 'Cancelled' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Karim Nasser' })).toContainText('Not taking part');
+});
+
+test('Beside "+1" the countdown is "20m", read as "20 min"', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, { email: ayesha });
+  await open(page, '', gulf(22, '09:40'));
+  const next = grid(page).locator('.look-next [data-status]');
+  await expect(next.getByText('20m', { exact: true })).toBeVisible();
+  await expect(next.locator('.calendar-short')).toBeHidden();
+  await expect(grid(page).getByRole('button', { name: /20 min/ })).toHaveCount(1);
+  await expectStateInside(grid(page).locator('.look-next'));
+  // With the room of a Month cell, the whole unit.
+  await open(page, `?show=month&date=${day(22)}`, gulf(22, '09:40'));
+  await expect(next.locator('.calendar-short')).toHaveText('20 min');
+  await expect(next.locator('.calendar-short')).toBeVisible();
 });
 
 test('"Nothing booked ahead" points to To schedule only for someone who can schedule', async ({ page }) => {

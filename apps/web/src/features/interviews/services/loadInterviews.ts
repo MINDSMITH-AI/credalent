@@ -237,7 +237,11 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       cancelled: cancelled.map((r) =>
         facts({
           ...r,
-          withdrawn: all.some((other) => other.applicationId === r.applicationId && other.round === r.round),
+          // An interviewer sees no one else's part of the round; theirs is cancelled only by `withdrawInterviewer`, which
+          // never takes a round's last interviewer.
+          withdrawn:
+            ctx.role === 'interviewer' ||
+            all.some((other) => other.applicationId === r.applicationId && other.round === r.round),
         }),
       ),
       people: new Set(completed.map((i) => i.candidateId)).size,
