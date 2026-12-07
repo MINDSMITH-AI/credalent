@@ -34,8 +34,8 @@ export type CalendarEntry = {
   rows: InterviewRow[];
 };
 
-// The most pressing status wins when a round's interviewers differ.
-const PRIORITY: InterviewStatus[] = [
+/** The most pressing first: it wins when a round's interviewers differ, and shows first of several at one time. */
+export const PRIORITY: InterviewStatus[] = [
   'in_progress',
   'scorecard_due',
   'scheduled',
@@ -58,11 +58,15 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string) {
     }
     const key = `${row.applicationId}|${row.round}|${row.scheduledAt}`;
     const start = new Date(row.scheduledAt);
+    const day = dayIn(start, timeZone);
+    let end = start.getTime() + INTERVIEW_MINUTES * 60_000;
+    // Drawn to midnight at most, so one late interview is not two entries.
+    while (dayIn(new Date(end - 1), timeZone) !== day) end -= 60_000;
     const entry = entries.get(key) ?? {
       id: row.id,
       start: start.toISOString(),
-      end: new Date(start.getTime() + INTERVIEW_MINUTES * 60_000).toISOString(),
-      day: dayIn(start, timeZone),
+      end: new Date(end).toISOString(),
+      day,
       status: row.status,
       rows: [],
     };

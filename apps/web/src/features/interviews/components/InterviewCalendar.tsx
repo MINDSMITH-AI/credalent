@@ -11,7 +11,7 @@ import '@fullcalendar/react/themes/classic/theme.css';
 import '../calendar.css';
 import { useLocale, useTranslations } from '@credalent/i18n/react';
 import { useEffect } from 'react';
-import type { CalendarShow, CalendarView } from '../domain/calendar.ts';
+import { PRIORITY, type CalendarShow, type CalendarView } from '../domain/calendar.ts';
 import { StatusLine } from './InterviewsList.tsx';
 
 const VIEWS: Record<CalendarShow, string> = {
@@ -45,7 +45,20 @@ const renderEntry = ({ event, timeText, view }: { event: EventApi; timeText: str
   </span>
 );
 
-export default function InterviewCalendar({ view }: { view: CalendarView }) {
+function More({ count, text }: { count: number; text: string }) {
+  const c = useTranslations('interviews.calendar');
+  return (
+    <>
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{c('more', { count })}</span>
+    </>
+  );
+}
+const renderMore = ({ num, numericText }: { num: number; numericText: string }) => (
+  <More count={num} text={numericText} />
+);
+
+export default function InterviewCalendar({ view, onMore }: { view: CalendarView; onMore: CalendarView['onMore'] }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
   const locale = useLocale();
@@ -82,12 +95,19 @@ export default function InterviewCalendar({ view }: { view: CalendarView }) {
       eventDisplay="block"
       slotEventOverlap={false}
       views={crowded}
+      eventOrder="start,priority,title"
       moreLinkClick={({ date: at }) => {
-        view.onMore(at);
+        onMore(at);
         return 'url'; // no view of the library's, so it opens no popover of its own
       }}
       moreLinkClass="calendar-more"
+      moreLinkContent={renderMore}
       moreLinkHint={(count) => c('more', { count })}
+      // The library announces its own popover, which never opens here.
+      moreLinkDidMount={({ el }) => {
+        el.removeAttribute('aria-haspopup');
+        el.removeAttribute('aria-expanded');
+      }}
       eventsHint={c('title')}
       timedText={c('times')}
       noEventsContent={c(`empty.${show}`)}
@@ -101,6 +121,7 @@ export default function InterviewCalendar({ view }: { view: CalendarView }) {
         title: rows[0]?.candidate ?? t('unnamed'),
         extendedProps: {
           status,
+          priority: PRIORITY.indexOf(status),
           round: rows[0]?.roundName ?? t('roundNumber', { n: rows[0]?.round ?? 1 }),
           interviewers: rows.map((row) => row.interviewer ?? t('you')).join(', '),
         },

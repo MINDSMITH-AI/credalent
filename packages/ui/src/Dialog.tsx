@@ -53,6 +53,7 @@ export function Dialog({
   ...root
 }: DialogProps) {
   // Radix returns focus to its Trigger only; a dialog opened from state goes back to what had focus before it.
+  // An `autoFocus` child takes focus before this reads it: use onOpenAutoFocus instead, or focus is not returned.
   const opener = useRef<Element | null>(null);
   return (
     <DialogPrimitive.Root {...root}>

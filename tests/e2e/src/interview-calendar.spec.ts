@@ -110,6 +110,8 @@ test.beforeAll(async () => {
   const rana = await make('Rana Malik');
   const karim = await make('Karim Nasser', 'Senior Product Manager, Payments');
   const tarek = await make('Tarek Mansour', 'Staff Backend Engineer');
+  const hessa = await make('Hessa Al Mazrouei', 'QA Automation Engineer');
+  const khoury = await make('Rana Khoury', 'Senior Product Manager, Payments');
   Object.assign(ids, { priya: priya.interviewId, huda: huda.interviewId, omar: omar.interviewId });
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -141,6 +143,9 @@ test.beforeAll(async () => {
       await set(rana, 'scheduled', gulf(dayOf(busyMonday, 1), '10:15'));
       await set(karim, 'scorecard_due', gulf(dayOf(busyMonday, 2), '10:00'));
       await set(tarek, 'scheduled', gulf(dayOf(busyMonday, 2), '10:45'));
+      // The same minute on Thursday, the less pressing one first by name.
+      await set(hessa, 'scheduled', gulf(dayOf(busyMonday, 3), '10:00'));
+      await set(khoury, 'in_progress', gulf(dayOf(busyMonday, 3), '10:00'));
     });
     await workspaces.withWorkspace({ userId: created.creatorUserId }, workspaceId, async (ctx) => {
       // Rami is granted Tarek's job too, where he interviews nobody until he is added to the round.
@@ -217,6 +222,7 @@ test('Two quick presses are two steps, with no request to the server, and the he
 });
 
 // SAFETY: mutation check: the status word kept on one line -> this test failed at 1280 px (outside)
+// SAFETY: mutation check: focus not moved to the heading after "+1" -> this test failed (focus on the body)
 // SAFETY: mutation check: no room made for "+1" in calendar.css -> this test failed (covered)
 // 1536 px is where "Not scheduled yet" moves beside the calendar.
 for (const width of [1280, 1536]) {
@@ -236,12 +242,46 @@ for (const width of [1280, 1536]) {
     // Week has room for one at a time: "+1" opens the day, where both stand side by side.
     await page.goto(week(busyMonday));
     await expect(entry(page, 'Rana Malik')).toHaveCount(0);
-    await grid(page).getByRole('button', { name: '+1' }).focus();
+    const more = column(page, dayOf(busyMonday, 1)).getByRole('button', {
+      name: 'Show 1 more interview at this time',
+      exact: true,
+    });
+    await expect(more).toHaveText(/^\+1/);
+    await expect(more).not.toHaveAttribute('aria-haspopup');
+    await more.focus();
     await page.keyboard.press('Enter');
+    await expect(heading(page)).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`show=day&date=${dayOf(busyMonday, 1)}$`));
     for (const name of ['Maria Santos', 'Rana Malik']) await expectStatusInside(entry(page, name));
   });
 }
+
+// SAFETY: mutation check: eventOrder removed -> this test failed (Hessa shown, the interview in progress hidden)
+test('At the same minute Week shows the most pressing interview', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await page.goto(week(busyMonday));
+  await expect(column(page, dayOf(busyMonday, 3))).toContainText(/10:00.*Rana Khoury.*In progress/);
+  await expect(entry(page, 'Hessa Al Mazrouei')).toHaveCount(0);
+  await expectAccessibleInBothThemes(page);
+});
+
+test('The count of interviews with no time leads to their card while it is below', async ({ page }) => {
+  await signIn(page, { email: ayesha });
+  await page.goto(week(nextMonday));
+  const card = page.getByRole('region', { name: 'Not scheduled yet' });
+  const count = page.getByRole('button', { name: /^\d+ not scheduled yet$/ });
+  await expect(count).toHaveText(`${await card.getByRole('listitem').count()} not scheduled yet`);
+  const address = page.url();
+  await expect(grid(page)).toBeVisible();
+  await expect(count).toBeInViewport();
+  await count.focus();
+  await page.keyboard.press('Enter');
+  await expect(card).toBeFocused();
+  await expect(card.getByRole('heading')).toBeInViewport();
+  expect(page.url()).toBe(address);
+  await page.setViewportSize({ width: 1536, height: 900 });
+  await expect(count).toBeHidden();
+});
 
 test('Week and Day open on the working day', async ({ page }) => {
   await signIn(page, { email: ayesha });

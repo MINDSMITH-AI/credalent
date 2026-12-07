@@ -3983,6 +3983,7 @@
       "times": "Times",
       "more": "Show {count, plural, one {# more interview} other {# more interviews}} at this time",
       "unscheduledTitle": "Not scheduled yet",
+      "unscheduledCount": "{count} not scheduled yet",
       "unscheduledEmpty": "Every interview has a time.",
       "unscheduledItem": "{job}, {round}",
       "panelTitle": "{round} with {name}",

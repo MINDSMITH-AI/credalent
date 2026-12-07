@@ -7,6 +7,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, SegmentedControl } from '@credalent/ui';
 import dynamic from 'next/dynamic';
+import { useRef } from 'react';
 import { SHOWS, type CalendarView } from '../domain/calendar.ts';
 import { InterviewPanel } from './InterviewPanel.tsx';
 import { RowAction } from './InterviewsList.tsx';
@@ -42,6 +43,8 @@ export function CalendarSwitch({ view }: { view: CalendarView }) {
 export function CalendarSection({ view }: { view: CalendarView }) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const waiting = useRef<HTMLElement>(null);
   const sevenDays = view.show === 'month' || view.show === 'week';
   return (
     <section aria-label={c('title')} className="flex flex-col gap-4">
@@ -50,16 +53,24 @@ export function CalendarSection({ view }: { view: CalendarView }) {
           <Button onClick={view.onPrevious}>{c('previous')}</Button>
           <Button onClick={view.onToday}>{c('today')}</Button>
           <Button onClick={view.onNext}>{c('next')}</Button>
-          <h2 aria-live="polite" className="font-display sm:ms-2 text-section text-text">
+          <h2 ref={heading} tabIndex={-1} aria-live="polite" className="font-display sm:ms-2 text-section text-text">
             {view.title}
           </h2>
         </nav>
-        <SegmentedControl
-          legend={c('showLabel')}
-          options={SHOWS.map((value) => ({ value, label: c(`shows.${value}`) }))}
-          value={view.show}
-          onValueChange={(value) => view.onShowChange(SHOWS.find((show) => show === value) ?? 'week')}
-        />
+        <div className="flex flex-wrap items-end gap-3">
+          {/* While the card is below the calendar, out of sight. A button, not an anchor: the URL holds the calendar only. */}
+          {view.unscheduled.length > 0 && (
+            <Button className="2xl:hidden" onClick={() => waiting.current?.focus()}>
+              {c('unscheduledCount', { count: view.unscheduled.length })}
+            </Button>
+          )}
+          <SegmentedControl
+            legend={c('showLabel')}
+            options={SHOWS.map((value) => ({ value, label: c(`shows.${value}`) }))}
+            value={view.show}
+            onValueChange={(value) => view.onShowChange(SHOWS.find((show) => show === value) ?? 'week')}
+          />
+        </div>
       </div>
       <p className="text-meta text-text-2">{c('timeZone', { timeZone: view.timeZone })}</p>
       {view.empty && view.show !== 'agenda' && <p className="text-body text-text-2">{c(`empty.${view.show}`)}</p>}
@@ -68,13 +79,20 @@ export function CalendarSection({ view }: { view: CalendarView }) {
         {view.ready ? (
           <div className="overflow-x-auto" {...(sevenDays && { tabIndex: 0, role: 'group', 'aria-label': view.title })}>
             <div className={sevenDays ? 'min-w-232' : undefined}>
-              <InterviewCalendar view={view} />
+              <InterviewCalendar
+                view={view}
+                onMore={(at) => {
+                  view.onMore(at);
+                  // "+1" goes with the week it was in; the heading says where it led.
+                  heading.current?.focus();
+                }}
+              />
             </div>
           </div>
         ) : (
           <Loading />
         )}
-        <section aria-label={c('unscheduledTitle')}>
+        <section ref={waiting} tabIndex={-1} aria-label={c('unscheduledTitle')}>
           <Card title={c('unscheduledTitle')} level={2}>
             {view.unscheduled.length === 0 ? (
               <p className="text-meta text-text-2">{c('unscheduledEmpty')}</p>

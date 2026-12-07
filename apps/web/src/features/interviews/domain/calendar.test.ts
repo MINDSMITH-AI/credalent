@@ -53,6 +53,12 @@ describe('toCalendarEntries', () => {
     expect(unscheduled.map((r) => r.id)).toEqual(['h']);
   });
 
+  it('ends a late interview at midnight in the workspace zone, so it is drawn once', () => {
+    // 23:30 in Dubai.
+    const { entries } = toCalendarEntries([row({ scheduledAt: '2026-11-19T19:30:00.000Z' })], 'Asia/Dubai');
+    expect(entries[0]?.end).toBe('2026-11-19T20:00:00.000Z');
+  });
+
   it('shows a round with several interviewers once, with the most pressing status', () => {
     const { entries } = toCalendarEntries(
       [
