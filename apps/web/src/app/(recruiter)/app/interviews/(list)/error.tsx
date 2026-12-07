@@ -9,7 +9,7 @@ export default function InterviewsError({ retry }: { error: unknown; retry: () =
   const t = useTranslations();
   return (
     <>
-      <PageHeader title={t('shell.nav.interviews')} description={t('interviews.intro')} />
+      <PageHeader title={t('shell.nav.interviews')} />
       <InterviewsList view={{ status: 'error', onRetry: retry }} />
     </>
   );

@@ -191,7 +191,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   for (const name of ['Omar Al Suwaidi', 'Maria Santos'])
     await expect(table.getByRole('row').filter({ hasText: name })).not.toContainText('Chosen for interview');
 
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: 'Interviews' });
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const row = interviews.getByRole('row').filter({ hasText: name });

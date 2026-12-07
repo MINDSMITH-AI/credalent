@@ -1,17 +1,19 @@
-import { useFormatter, useTimeZone } from '@credalent/i18n/react';
+import { useTimeZone } from '@credalent/i18n/react';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import {
   dayIn,
+  gridOf,
   parseCalendarParams,
   shiftDate,
   shownDays,
+  suggestTimes,
   toCalendarEntries,
   type CalendarParams,
   type CalendarView,
 } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
-import { focusEntry, replaceCalendarInUrl } from '../services/calendarPage.ts';
+import { focusSelected, replaceCalendarInUrl } from '../services/calendarPage.ts';
 
 const phone = '(max-width: 639px)';
 const isNarrow = () => window.matchMedia(phone).matches;
@@ -22,75 +24,98 @@ const onNarrowChange = (listener: () => void) => {
 };
 
 /**
- * The Interviews page's "List | Calendar" switch and the calendar's state (AIV-P1-305). The URL holds the switch, the
- * show and the date and nothing else; the chosen interview is state here, never a URL value (AGENTS.md 1.2). The rows
- * are the list's own, so the calendar shows no more than the list.
+ * The Interviews page's calendar (AIV-P1-311). The URL holds the view and the date and nothing else; the chosen
+ * interview is state here, never a URL value (AGENTS.md 1.2). The rows are the list's own, so the calendar shows no more
+ * than the list. `clock` is `useNow`'s.
  */
-export function useInterviewCalendarController(rows: InterviewRow[]): CalendarView {
+export function useInterviewCalendarController(
+  rows: InterviewRow[],
+  clock: { now: Date; live: boolean },
+): CalendarView & {
+  /** After a saved time, focus goes to "Selected", which shows it: what opened the dialog may be gone (WCAG 2.4.3). */
+  onDialogClosed: (event: Event) => void;
+} {
   const timeZone = useTimeZone();
-  const format = useFormatter();
+  const { now } = clock;
   const params = parseCalendarParams(useSearchParams());
   // Null on the server and the first paint, then the phone width, so a phone never flashes the week.
   const narrow = useSyncExternalStore(onNarrowChange, isNarrow, () => null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const opener = useRef<string | null>(null);
-  const next = useRef<(() => void) | null>(null);
-  const { entries, unscheduled } = toCalendarEntries(rows, timeZone);
+  const [findingId, setFindingId] = useState<string | null>(null);
+  const [bookedId, setBookedId] = useState<string | null>(null);
+  const saved = useRef(false);
 
-  const today = () => dayIn(new Date(), timeZone);
+  const { entries, untimed } = toCalendarEntries(rows, timeZone, now);
+  const today = dayIn(now, timeZone);
   const shown = ({ show, date }: CalendarParams) => ({
-    show: show ?? (narrow ? ('agenda' as const) : ('week' as const)),
-    date: date ?? today(),
+    show: show ?? (narrow ? ('list' as const) : ('week' as const)),
+    date: date ?? today,
   });
-  const step = (by: -1 | 1) =>
-    replaceCalendarInUrl((now) => {
-      const { show, date } = shown(now);
-      return { show, date: shiftDate(date, show, by) };
-    });
   const { show, date } = shown(params);
-  const { first, last } = shownDays(date, show);
+  const step = (by: -1 | 1) =>
+    replaceCalendarInUrl((before) => {
+      const from = shown(before);
+      return { show: from.show, date: shiftDate(from.date, from.show, by) };
+    });
+  /** Shows `day` when it is not on show: in the list every interview already is. */
+  const reveal = (day: string) =>
+    replaceCalendarInUrl((before) => {
+      const from = shown(before);
+      const days = shownDays(from.date, from.show);
+      return from.show === 'list' || (day >= days.first && day <= days.last) ? {} : { date: day };
+    });
+
+  const next = entries.find((entry) => entry.look === 'next') ?? null;
+  const due = entries.filter((entry) => entry.status === 'scorecard_due');
+  const week = shownDays(today, 'week');
+  const finding = untimed.find((row) => row.id === findingId && row.status === 'to_schedule');
   return {
-    calendar: params.calendar,
-    onCalendarChange: (calendar) => replaceCalendarInUrl(() => ({ calendar })),
     timeZone,
-    ready: narrow !== null,
+    now,
+    ready: narrow !== null && clock.live,
+    narrow: narrow === true,
     show,
     date,
-    // With `ready`: before it the show is a guess, and Node and the browser space a range differently (hydration).
-    title:
-      narrow === null
-        ? ''
-        : format.dateTimeRange(new Date(first), new Date(last), {
-            ...(show === 'day' && { weekday: 'long' }),
-            ...(show !== 'month' && { day: 'numeric' }),
-            month: show === 'month' ? 'long' : 'short',
-            year: 'numeric',
-            timeZone: 'UTC',
-          }),
+    grid: gridOf(date, show, entries, timeZone),
     onShowChange: (value) => replaceCalendarInUrl(() => ({ show: value })),
-    onToday: () => replaceCalendarInUrl(() => ({ date: today() })),
+    onToday: () => replaceCalendarInUrl(() => ({ date: today })),
     onPrevious: () => step(-1),
     onNext: () => step(1),
     entries,
-    unscheduled,
-    empty: !entries.some(({ day }) => day >= first && day <= last),
-    selected: entries.find((entry) => entry.id === selectedId) ?? null,
-    onSelect: (id) => {
-      opener.current = id;
-      setSelectedId(id);
+    next,
+    due,
+    thisWeek: entries.filter(({ day, status }) => day >= week.first && day <= week.last && status !== 'cancelled')
+      .length,
+    untimed,
+    selected: entries.find((entry) => entry.rows.some((row) => row.id === selectedId)) ?? next ?? due[0] ?? null,
+    onSelect: setSelectedId,
+    onGoTo: (entry) => {
+      setSelectedId(entry.id);
+      reveal(entry.day);
     },
     onMore: (at) =>
-      replaceCalendarInUrl((now) => ({ show: now.show === 'day' ? 'agenda' : 'day', date: dayIn(at, timeZone) })),
-    onClose: () => setSelectedId(null),
-    onLeave: (open) => {
-      next.current = open;
-      setSelectedId(null);
+      replaceCalendarInUrl((before) => ({
+        show: shown(before).show === 'day' ? 'list' : 'day',
+        date: dayIn(at, timeZone),
+      })),
+    finding: finding ? { row: finding, times: suggestTimes(finding, rows, now, timeZone) } : null,
+    onFind: (row) => {
+      if (row.id === findingId) return setFindingId(null);
+      setFindingId(row.id);
+      const first = suggestTimes(row, rows, now, timeZone)[0];
+      if (first) reveal(dayIn(new Date(first.start), timeZone));
     },
-    onCloseFocus: (event) => {
-      event.preventDefault();
-      if (opener.current) focusEntry(opener.current);
-      next.current?.();
-      next.current = null;
+    bookedId,
+    onSaved: ({ interviewId, scheduledAt, moved }) => {
+      saved.current = true;
+      setSelectedId(interviewId);
+      setFindingId(null);
+      if (!moved) setBookedId(interviewId);
+      reveal(dayIn(new Date(scheduledAt), timeZone));
+    },
+    onDialogClosed: (event) => {
+      if (saved.current && focusSelected()) event.preventDefault();
+      saved.current = false;
     },
   };
 }

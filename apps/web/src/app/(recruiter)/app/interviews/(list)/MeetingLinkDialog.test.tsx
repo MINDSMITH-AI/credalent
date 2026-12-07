@@ -40,6 +40,11 @@ const row = (over: Partial<InterviewRow> = {}): InterviewRow => ({
   jobId: 'j-ai',
   panel: null,
   ownerJoin: null,
+  candidateId: 'c1',
+  moved: false,
+  plannedAt: '2026-11-10T08:00:00.000Z',
+  match: null,
+  client: null,
   ...over,
 });
 
@@ -52,7 +57,7 @@ function Harness({ rows, save }: { rows: InterviewRow[]; save: (input: unknown) 
         view: 'ongoing',
         onViewChange: () => {},
         rows,
-        counts: { ongoing: rows.length, completed: 0 },
+        counts: { ongoing: rows.length, completed: 0, cancelled: 0 },
         people: 0,
         jobs: 0,
         schedule: null,

@@ -41,6 +41,11 @@ const daniel: InterviewRow = {
   jobId: 'j-ai',
   panel: null,
   ownerJoin: null,
+  candidateId: 'c1',
+  moved: false,
+  plannedAt: '2026-11-10T08:00:00.000Z',
+  match: null,
+  client: null,
 };
 
 type Send = (input: unknown) => Promise<SendInvitationResult>;
@@ -66,7 +71,7 @@ function Harness({
         view: 'ongoing',
         onViewChange: () => {},
         rows: [row],
-        counts: { ongoing: 1, completed: 0 },
+        counts: { ongoing: 1, completed: 0, cancelled: 0 },
         people: 0,
         jobs: 0,
         schedule: view,

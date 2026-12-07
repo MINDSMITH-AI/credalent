@@ -6,7 +6,7 @@ export default async function InterviewsLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader title={t('shell.nav.interviews')} description={t('interviews.intro')} />
+      <PageHeader title={t('shell.nav.interviews')} />
       <InterviewsList view={{ status: 'loading' }} />
     </>
   );

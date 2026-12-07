@@ -1,6 +1,7 @@
 import { useTimeZone } from '@credalent/i18n/react';
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
+import type { CalendarView, PickedTime } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { InvitationDraft, InvitationError } from '../domain/invitation.ts';
 import {
@@ -21,6 +22,19 @@ type Services = {
   sendInterviewInvitation?: typeof sendInterviewInvitation;
 };
 
+/** The candidate's invitation, as the preview shows it. */
+const draft = (of: InterviewRow, scheduledAt: string, interviewer: string): InvitationDraft => ({
+  interviewId: of.id,
+  candidate: of.candidate,
+  job: of.job,
+  round: of.round,
+  roundName: of.roundName,
+  interviewer,
+  scheduledAt,
+  competencies: of.competencies,
+  moved: of.moved || (of.scheduledAt !== null && of.scheduledAt !== scheduledAt),
+});
+
 /**
  * The Schedule dialog on the Interviews page (AIV-P2-007): date and time in the viewer's time zone, the interviewer,
  * and Save, the only thing that writes. A refusal or clash keeps the dialog open with what was entered. Where email can
@@ -32,6 +46,7 @@ export function useScheduleController(
   interviewers: InterviewerOption[],
   services: Services = { scheduleInterview },
   canInvite = false,
+  onSaved?: CalendarView['onSaved'],
 ): ScheduleView {
   const timeZone = useTimeZone();
   const [row, setRow] = useState<InterviewRow | null>(null);
@@ -51,13 +66,39 @@ export function useScheduleController(
   // The first interviewer is never also on the panel.
   const others = panel.filter((id) => id !== interviewerUserId);
   const interviewerCount = !row ? savedFor : row.scheduledAt ? (row.panel?.of ?? 1) : 1 + others.length;
+  const [people, setPeople] = useState<InterviewRow[] | null>(null);
+  const [picked, setPicked] = useState<PickedTime>();
+  const [inviting, setInviting] = useState(false);
+  const shut = () => {
+    setRow(null);
+    setInviting(false);
+    setPeople(null);
+  };
   const close = (outcome: ScheduleView['done']) => {
     setSavedFor(interviewerCount);
-    setRow(null);
+    shut();
     setInvitation(null);
     setDone(outcome);
   };
-  const saved = row?.scheduledAt ? 'moved' : 'scheduled';
+  const saved = inviting ? null : row?.scheduledAt ? 'moved' : 'scheduled';
+  const fill = (opened: InterviewRow, at?: PickedTime) => {
+    setRow(opened);
+    // The hiring owner who said they will join (AIV-P1-282): on the panel, at the first time that suits them; the
+    // recruiter confirms by scheduling. A time picked on the calendar wins.
+    const join = opened.ownerJoin;
+    const start = opened.scheduledAt ?? join?.times[0]?.start;
+    const first = at ?? (start ? zonedParts(start, timeZone) : null);
+    setDate(first?.date ?? '');
+    setTime(first?.time ?? '');
+    setInterviewer(opened.interviewerUserId);
+    setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
+    setMeetingUrl('');
+    setError(null);
+    setClashes([]);
+    setDone(null);
+    setInvitation(null);
+    setInvitationError(null);
+  };
   const edited =
     <T>(set: (value: T) => void) =>
     (value: T) => {
@@ -69,26 +110,33 @@ export function useScheduleController(
   return {
     interviewers,
     row,
-    onOpen(opened) {
-      setRow(opened);
-      // The hiring owner who said they will join (AIV-P1-282): on the panel, at the first time that suits them; the
-      // recruiter confirms by scheduling.
-      const join = opened.ownerJoin;
-      const start = opened.scheduledAt ?? join?.times[0]?.start;
-      const first = start ? zonedParts(start, timeZone) : null;
-      setDate(first?.date ?? '');
-      setTime(first?.time ?? '');
-      setInterviewer(opened.interviewerUserId);
-      setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
-      setMeetingUrl('');
-      setError(null);
-      setClashes([]);
+    onOpen(opened, at) {
+      setPeople(null);
+      fill(opened, at);
+    },
+    onPick(choices, at) {
+      setPeople(choices);
+      setPicked(at);
       setDone(null);
-      setInvitation(null);
-      setInvitationError(null);
+      setRow(null);
+    },
+    onInvite(booked) {
+      if (!booked.scheduledAt) return;
+      setPeople(null);
+      fill(booked);
+      setInviting(true);
+      const name = interviewers.find((o) => o.value === booked.interviewerUserId)?.label ?? booked.interviewer ?? '';
+      setInvitation(draft(booked, booked.scheduledAt, name));
+    },
+    inviting,
+    people,
+    onPersonChange(id) {
+      const chosen = people?.find((each) => each.id === id);
+      if (chosen) fill(chosen, picked);
+      else setRow(null);
     },
     // Closing the preview is "Not now": the interview stays scheduled and nothing is sent.
-    onClose: () => (invitation ? close(saved) : setRow(null)),
+    onClose: () => (invitation ? close(saved) : shut()),
     date,
     onDateChange: edited(setDate),
     time,
@@ -133,20 +181,13 @@ export function useScheduleController(
               ...(link && { meetingUrl: link }),
             });
         if (result.ok) {
+          onSaved?.({ interviewId: row.id, scheduledAt: at.toISOString(), moved: row.scheduledAt !== null });
           // The action's revalidatePath brings the new time; no second refresh here.
           if (!canInvite) close(saved);
           else
-            setInvitation({
-              interviewId: row.id,
-              candidate: row.candidate,
-              job: row.job,
-              round: row.round,
-              roundName: row.roundName,
-              interviewer: interviewers.find((option) => option.value === interviewerUserId)?.label ?? '',
-              scheduledAt: at.toISOString(),
-              competencies: row.competencies,
-              moved: row.scheduledAt !== null,
-            });
+            setInvitation(
+              draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
+            );
         } else if (result.error === 'clash') setClashes(result.clashes);
         else {
           setError(result.error);

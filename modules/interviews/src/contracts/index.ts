@@ -22,7 +22,7 @@ import type { InterviewView } from '../domain/interview.ts';
 import type { RoundPlan } from '../domain/roundPlan.ts';
 import type { ScorecardDraft, ScorecardRatings } from '../domain/scorecard.ts';
 
-export { InterviewError, PANEL_MAX, PANEL_REASON_MAX, scorecardDueDays } from '../domain/interview.ts';
+export { effectiveStatus, InterviewError, PANEL_MAX, PANEL_REASON_MAX, scorecardDueDays } from '../domain/interview.ts';
 export type { Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
 export type { StoredGuide } from '../application/guide.ts';
 export { AI_POLICIES, GUIDE_STATUSES, type GuideGap, type GuideStatus } from '../domain/guide.ts';
@@ -232,7 +232,7 @@ export interface InterviewsContract {
    */
   startInterview(ctx: WorkspaceContext, interviewId: string): Promise<void>;
   /**
-   * Ongoing (`to_schedule`, `scheduled`, `in_progress`, `scorecard_due`) or completed interviews, soonest first and those
+   * Ongoing (`to_schedule`, `scheduled`, `in_progress`, `scorecard_due`), completed or cancelled interviews, soonest first and those
    * with no time last, each with the status to show now. Only jobs the context can see; an interviewer sees their own.
    */
   listInterviews(ctx: WorkspaceContext, filter: InterviewFilter): Promise<InterviewView[]>;

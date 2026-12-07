@@ -3816,12 +3816,12 @@
         "panelLast": "This is the only interviewer left in the round. Nothing was changed."
       }
     },
-    "intro": "Each interview exists to test specific evidence. Scorecards feed the evidence score, with the reason recorded. Figures marked Observed are counted from completed interviews.",
     "caption": "Interviews",
     "viewsLabel": "Interview views",
     "views": {
       "ongoing": "Ongoing",
-      "completed": "Completed"
+      "completed": "Completed",
+      "cancelled": "Cancelled"
     },
     "columns": {
       "candidate": "Candidate",
@@ -3925,7 +3925,12 @@
       "moveTogether": "All {count} interviewers in this round move together.",
       "moving": "Saving…",
       "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part. Nothing was changed.",
-      "moveNoContactYet": "{count, plural, one {The interviewer gets} other {Each interviewer gets}} an updated calendar file. The candidate is not told: you can send an invitation with the new time next."
+      "moveNoContactYet": "{count, plural, one {The interviewer gets} other {Each interviewer gets}} an updated calendar file. The candidate is not told: you can send an invitation with the new time next.",
+      "inviteTitle": "Invitation for {round}",
+      "titleNobody": "Schedule an interview",
+      "choosePerson": "Choose who to schedule",
+      "person": "{name} · {job} · {round}",
+      "nobody": "Everyone chosen for interview has a time. To add people, open a job’s ranking, tick them and choose “Choose for interview”."
     },
     "meetingLink": {
       "add": "Add meeting link",
@@ -3975,36 +3980,154 @@
       "moved": "An invitation you already sent shows the old time."
     },
     "calendar": {
-      "switchLabel": "Show interviews as",
-      "list": "List",
-      "calendar": "Calendar",
       "title": "Interview calendar",
+      "summary": "This week: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in.",
+      "summaryPeople": "This week: {interviews, plural, =0 {no interviews} one {# interview} other {# interviews}}, {due, plural, =0 {no scorecards} one {# scorecard} other {# scorecards}} to fill in, {people, plural, =0 {nobody} one {# person} other {# people}} to schedule.",
+      "schedule": "Schedule interview",
+      "next": {
+        "label": "Up next",
+        "at": "Up next · {at, time, ::HHmm}",
+        "onDay": "Up next · {at, date, ::EEEdMMM}, {at, time, ::HHmm}",
+        "who": "{name}, {round}",
+        "joins": "{job} · {people} {count, plural, one {joins} other {join}}",
+        "join": "Join",
+        "joinFor": "Join the call with {name} in {tool}",
+        "none": "Nothing booked ahead",
+        "noneHelp": "Find a time for someone under To schedule.",
+        "units": {
+          "min": "min",
+          "hour": "{value, plural, one {hour} other {hours}}",
+          "day": "{value, plural, one {day} other {days}}"
+        },
+        "from": "{name} from {client}"
+      },
+      "due": {
+        "label": "{count, plural, one {scorecard due} other {scorecards due}}",
+        "who": "{name}, {at, date, ::EEEdMMM}, {at, time, ::HHmm}",
+        "whoToday": "{name}, today, {at, time, ::HHmm}",
+        "more": "{first} and {count} more",
+        "none": "Every scorecard is in."
+      },
+      "waiting": {
+        "label": "to schedule",
+        "job": "{count} for {job}",
+        "more": "{jobs} and {count, plural, one {# more job} other {# more jobs}}",
+        "none": "Everyone has a time."
+      },
       "showLabel": "Calendar view",
       "shows": {
-        "month": "Month",
-        "week": "Week",
         "day": "Day",
-        "agenda": "Agenda"
+        "week": "Week",
+        "month": "Month",
+        "list": "List"
       },
       "navLabel": "Move the calendar",
       "today": "Today",
-      "previous": "Previous",
-      "next": "Next",
-      "timeZone": "Times in {timeZone}",
+      "previous": {
+        "day": "Previous day",
+        "week": "Previous week",
+        "month": "Previous month"
+      },
+      "nextStep": {
+        "day": "Next day",
+        "week": "Next week",
+        "month": "Next month"
+      },
+      "range": "{from} to {to}",
+      "allInterviews": "All interviews",
+      "timeZone": "{city} time",
+      "dayCount": "{count, plural, =0 {Free day} one {# interview} other {# interviews}}",
       "empty": {
-        "month": "No interviews this month.",
-        "week": "No interviews this week.",
         "day": "No interviews on this day.",
-        "agenda": "No interviews this week."
+        "week": "No interviews this week.",
+        "month": "No interviews this month."
       },
       "times": "Times",
+      "lunch": "Lunch",
       "more": "Show {count, plural, one {# more interview} other {# more interviews}} at this time",
-      "unscheduledTitle": "Not scheduled yet",
-      "unscheduledCount": "{count} not scheduled yet",
-      "unscheduledEmpty": "Every interview has a time.",
-      "unscheduledItem": "{job}, {round}",
-      "panelTitle": "{round} with {name}",
-      "panelClose": "Close"
+      "meta": "{round} · {job}",
+      "clientJoins": "The client joins",
+      "legend": "What the colours mean",
+      "looks": {
+        "next": "Next",
+        "today": "Today",
+        "upcoming": "Upcoming",
+        "in_progress": "In progress",
+        "scorecard_due": "Scorecard due",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "suggested": "Suggested time",
+        "booked": "New"
+      },
+      "short": {
+        "next": "Next",
+        "today": "Today",
+        "upcoming": "Later",
+        "in_progress": "Now",
+        "scorecard_due": "Due",
+        "completed": "Done",
+        "cancelled": "Off"
+      },
+      "until": {
+        "min": "In {value} min",
+        "hour": "In {value} h",
+        "day": "Next"
+      },
+      "untilShort": {
+        "min": "{value} min",
+        "hour": "{value} h",
+        "day": "Next"
+      },
+      "freeSlot": "Free slot",
+      "clickToBook": "Click to book",
+      "selected": {
+        "title": "Selected",
+        "none": "Choose an interview on the calendar to see it here.",
+        "job": "{job} · {round}",
+        "when": "{from, date, ::EEEdMMM}, {from, time, ::HHmm} to {to, time, ::HHmm}",
+        "whenToday": "Today, {from, time, ::HHmm} to {to, time, ::HHmm}",
+        "starts": {
+          "min": "{when} · starts in {value, plural, one {# minute} other {# minutes}}",
+          "hour": "{when} · starts in {value, plural, one {# hour} other {# hours}}",
+          "day": "{when} · starts in {value, plural, one {# day} other {# days}}"
+        },
+        "done": "{when} · scorecard not filled in",
+        "state": "{when} · {state}",
+        "from": "{name}, {client}",
+        "notTakingPart": "{name} is not taking part",
+        "test": "Test in this interview",
+        "joinOn": "Join on {tool}",
+        "fill": "Fill in scorecard",
+        "guide": "Interview guide",
+        "more": "More actions",
+        "invite": "Send invitation",
+        "inviteFor": "Send invitation to {name}",
+        "newWindow": "(opens in a new window)",
+        "linkSaved": "{tool} meeting link saved"
+      },
+      "queue": {
+        "title": "To schedule",
+        "people": "{count, plural, one {# person} other {# people}}",
+        "job": "{job} · {count}",
+        "planned": "{round} · Planned {at, date, ::dMMM}",
+        "joins": "{round} · {client} will join",
+        "find": "Find a time",
+        "findFor": "Find a time for {name}",
+        "times": "Suggested times for {name}",
+        "free": "No other interview in Credalent then. Also shown on the calendar.",
+        "noneFree": "No free time in the next four weeks. Choose another time.",
+        "slot": "{at, date, ::EEEd}, {at, time, ::HHmm}",
+        "offered": "{slot} · {client} offered this",
+        "another": "Choose another time",
+        "limit": "Credalent cannot see Outlook or Google calendars.",
+        "tip": "Tip: drag a name onto the calendar to book it there.",
+        "none": "Everyone has a time.",
+        "in_progress": "Started without a booked time",
+        "completed": "Done without a booked time",
+        "cancelled": "Cancelled without a booked time"
+      },
+      "at": "{at, time, ::HHmm}",
+      "justBooked": "Just booked"
     }
   },
   "roundPlan": {

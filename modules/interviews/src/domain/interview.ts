@@ -27,8 +27,7 @@ export const canMove = (from: InterviewStatus, to: InterviewStatus) => MOVES[fro
 export const PANEL_MAX = 5;
 export const PANEL_REASON_MAX = 500;
 
-/** Listed under "Ongoing"; `completed` is listed under "Completed"; `cancelled` under neither. */
-
+/** Listed under "Ongoing"; `completed` and `cancelled` each have a list of their own. */
 export const ONGOING: readonly InterviewStatus[] = ['to_schedule', 'scheduled', 'in_progress', 'scorecard_due'];
 
 export type Interview = {

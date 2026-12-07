@@ -44,6 +44,11 @@ const row = (over: Partial<InterviewRow>): InterviewRow => ({
   jobId: 'j1',
   panel: null,
   ownerJoin: null,
+  candidateId: 'c1',
+  moved: false,
+  plannedAt: '2026-11-10T08:00:00.000Z',
+  match: null,
+  client: null,
   ...over,
 });
 const daniel = row({});
@@ -75,7 +80,7 @@ const ready = (over: Partial<Extract<InterviewsListView, { status: 'ready' }>> =
   view: 'ongoing',
   onViewChange: () => {},
   rows: [daniel, karim, anjali],
-  counts: { ongoing: 3, completed: 0 },
+  counts: { ongoing: 3, completed: 0, cancelled: 0 },
   people: 0,
   jobs: 0,
   schedule: null,
@@ -112,7 +117,7 @@ describe('Scenario: Ongoing interviews', () => {
   });
 
   it('the tabs carry each count', () => {
-    show(ready({ counts: { ongoing: 5, completed: 14 } }));
+    show(ready({ counts: { ongoing: 5, completed: 14, cancelled: 0 } }));
     expect(screen.getByRole('radio', { name: 'Ongoing 5' })).toHaveProperty('checked', true);
     expect(screen.getByRole('radio', { name: 'Completed 14' })).toHaveProperty('checked', false);
   });
@@ -199,7 +204,7 @@ describe('Row action by status', () => {
   });
 
   it('a member who plans interviews may start any, beside "Schedule" while it has no time', () => {
-    const schedule = { onOpen: vi.fn(), done: false, row: null } as unknown as NonNullable<
+    const schedule = { onOpen: vi.fn(), done: false, row: null, people: null } as unknown as NonNullable<
       Extract<InterviewsListView, { status: 'ready' }>['schedule']
     >;
     const unscheduled = row({
@@ -217,7 +222,7 @@ describe('Row action by status', () => {
   // AIV-P1-220, WCAG 2.5.3 Label in Name: voice control reaches a control by the words it shows.
   // SAFETY: mutation check: restored "Open the interview guide for {name}" -> this test failed on "Guide ready"
   it('every action\'s accessible name starts with its visible text, a ready guide beside "Start interview" included', () => {
-    const schedule = { onOpen: vi.fn(), done: false, row: null } as unknown as NonNullable<
+    const schedule = { onOpen: vi.fn(), done: false, row: null, people: null } as unknown as NonNullable<
       Extract<InterviewsListView, { status: 'ready' }>['schedule']
     >;
     const meetingLink = { onOpen: vi.fn(), done: null, row: null } as unknown as NonNullable<
@@ -250,19 +255,19 @@ describe('Row action by status', () => {
 describe('Scenario: Completed tab and summary', () => {
   it('choosing "Completed" reports the view', async () => {
     const onViewChange = vi.fn();
-    show(ready({ onViewChange, counts: { ongoing: 3, completed: 14 } }));
+    show(ready({ onViewChange, counts: { ongoing: 3, completed: 14, cancelled: 0 } }));
     await userEvent.click(screen.getByRole('radio', { name: 'Completed 14' }));
     expect(onViewChange).toHaveBeenCalledWith('completed');
   });
 
   it('the summary counts interviews, people and jobs, and states its basis (AGENTS.md 1.7)', () => {
-    show(ready({ counts: { ongoing: 5, completed: 14 }, people: 9, jobs: 2 }));
+    show(ready({ counts: { ongoing: 5, completed: 14, cancelled: 0 }, people: 9, jobs: 2 }));
     const summary = screen.getByText('14 interviews completed with 9 people across 2 jobs so far.');
     expect(within(summary).getByText('Observed')).toBeTruthy();
   });
 
   it('one of each is singular, and nothing completed shows no summary', () => {
-    show(ready({ counts: { ongoing: 0, completed: 1 }, people: 1, jobs: 1 }));
+    show(ready({ counts: { ongoing: 0, completed: 1, cancelled: 0 }, people: 1, jobs: 1 }));
     expect(screen.getByText('1 interview completed with 1 person across 1 job so far.')).toBeTruthy();
     cleanup();
     show(ready());
@@ -290,7 +295,7 @@ describe('Scenario: Plan the next round (AIV-P2-096)', () => {
 
 describe('Scenario: Empty state', () => {
   it('a workspace with no interviews says how to choose candidates', () => {
-    show(ready({ rows: [], counts: { ongoing: 0, completed: 0 } }));
+    show(ready({ rows: [], counts: { ongoing: 0, completed: 0, cancelled: 0 } }));
     expect(
       screen.getByText(
         'No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Choose for interview”.',
@@ -301,7 +306,7 @@ describe('Scenario: Empty state', () => {
   // AIV-P1-165 §12: a job's Interviews tab teaches the next step in place of an empty table.
   it("with no interview at all, a job's tab shows its own empty state, and the table once there is one", () => {
     const teach = <p>Choose candidates from the ranking</p>;
-    show(ready({ rows: [], counts: { ongoing: 0, completed: 0 } }), teach);
+    show(ready({ rows: [], counts: { ongoing: 0, completed: 0, cancelled: 0 } }), teach);
     expect(screen.getByText('Choose candidates from the ranking')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     cleanup();
@@ -311,7 +316,7 @@ describe('Scenario: Empty state', () => {
   });
 
   it('an empty tab beside a full one says only that', () => {
-    show(ready({ view: 'completed', rows: [], counts: { ongoing: 3, completed: 0 } }));
+    show(ready({ view: 'completed', rows: [], counts: { ongoing: 3, completed: 0, cancelled: 0 } }));
     expect(screen.getByText('No completed interviews yet.')).toBeTruthy();
   });
 });

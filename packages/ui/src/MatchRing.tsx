@@ -3,8 +3,11 @@
 // ScoreWithUncertainty's caption ("68 of 100 backed by evidence · up to 84 if claims hold"). The arc is drawn in the
 // text colour, so it reads in ink on a light card and in the card's own colour on the ink top-pick card.
 
+import { cx } from './cx.ts';
+
 const R = 46.5;
 const C = 2 * Math.PI * R;
+const sizes = { large: 'size-26', card: 'size-12', row: 'size-8.5' };
 
 export type MatchRingProps = {
   /** The backed score, a whole number from 0 to 100. */
@@ -17,9 +20,11 @@ export type MatchRingProps = {
   percentSign: string;
   /** Shown instead when the value is out of range. */
   unavailableLabel: string;
+  /** `card` (48 px) and `row` (34 px) draw the number alone, beside a person's name (InterviewsCal artboard). */
+  size?: 'large' | 'card' | 'row';
 };
 
-export function MatchRing({ value, label, unit, percentSign, unavailableLabel }: MatchRingProps) {
+export function MatchRing({ value, label, unit, percentSign, unavailableLabel, size = 'large' }: MatchRingProps) {
   if (!(Number.isInteger(value) && value >= 0 && value <= 100)) {
     // A wrong number must never reach a recruiter: loud in development (as ScoreBar), plain in production.
     if (process.env['NODE_ENV'] !== 'production') throw new Error('MatchRing: value out of range');
@@ -27,7 +32,7 @@ export function MatchRing({ value, label, unit, percentSign, unavailableLabel }:
   }
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn ring and its number, named as one image
-    <span role="img" aria-label={label} className="relative inline-grid size-26 shrink-0 place-items-center">
+    <span role="img" aria-label={label} className={cx('relative inline-grid shrink-0 place-items-center', sizes[size])}>
       <svg viewBox="0 0 104 104" className="absolute inset-0 -rotate-90" aria-hidden="true">
         <circle cx="52" cy="52" r={R} fill="none" strokeWidth="11" className="stroke-surface-subtle" />
         <circle
@@ -44,11 +49,17 @@ export function MatchRing({ value, label, unit, percentSign, unavailableLabel }:
       </svg>
       <span className="text-center leading-none" aria-hidden="true">
         {/* The board's 31/16/11 px map to the title, card and meta tokens (no arbitrary values in @credalent/ui). */}
-        <b className="font-display text-title font-bold tabular-nums">
-          {value}
-          <span className="text-card">{percentSign}</span>
-        </b>
-        <span className="mt-0.5 block text-meta opacity-70">{unit}</span>
+        {size === 'large' ? (
+          <>
+            <b className="font-display text-title font-bold tabular-nums">
+              {value}
+              <span className="text-card">{percentSign}</span>
+            </b>
+            <span className="mt-0.5 block text-meta opacity-70">{unit}</span>
+          </>
+        ) : (
+          <b className={cx('tabular-nums', size === 'card' ? 'text-body' : 'text-meta')}>{value}</b>
+        )}
       </span>
     </span>
   );

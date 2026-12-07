@@ -104,7 +104,7 @@ test.describe.configure({ mode: 'serial' });
 // Light: the Schedule dialog with its panel and guest invitation, opened and left with nothing saved.
 test('the Schedule dialog with its panel is accessible in light, and Cancel saves nothing', async ({ page }) => {
   await signIn(page, { email: ayesha });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(() => page.getByRole('button', { name: 'Schedule Youssef Aziz' }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await expect(dialog.getByRole('group', { name: /^Also interviewing/ })).toBeVisible();
@@ -122,7 +122,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
 }) => {
   await context.addCookies([{ name: 'theme', value: 'dark', url: baseURL ?? '' }]);
   await signIn(page, { email: ayesha });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(() => page.getByRole('button', { name: 'Schedule Youssef Aziz' }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByRole('checkbox', { name: hudaOption }).check();

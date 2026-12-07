@@ -1,12 +1,13 @@
-/* AIV-P1-305: FullCalendar's classic theme drawn with the Case file tokens, which already follow light and dark. Ink does
-   the work: no library palette, and no highlighter (it marks cited evidence only). */
+/* AIV-P1-311: InterviewsCal.dc.html's calendar, as FullCalendar's classic theme drawn with the Case file tokens, which
+   already follow light and dark. A state's colours are set once here, for its entry and its legend swatch. */
 .interview-calendar {
-  --fc-classic-primary: var(--action);
-  --fc-classic-event: var(--surface-subtle);
+  --fc-classic-primary: var(--focus);
+  --fc-classic-event: var(--surface);
   --fc-classic-event-contrast: var(--text);
-  --fc-classic-today: var(--bg);
-  --fc-classic-now: var(--text);
+  --fc-classic-today: color-mix(in srgb, var(--hl) 18%, var(--surface));
+  --fc-classic-now: var(--err-text);
   --fc-classic-background: var(--surface);
+  --fc-classic-background-event: transparent;
   --fc-classic-faint: var(--surface-subtle);
   --fc-classic-muted: var(--surface-subtle);
   --fc-classic-strong: var(--border);
@@ -17,18 +18,279 @@
   --fc-classic-strong-border: var(--border-strong);
   font-family: inherit;
 }
-/* An edge, so an entry stands out on any day, today's tint included. */
-.interview-calendar .calendar-entry {
-  border-color: var(--border-strong);
+
+:is(.interview-calendar, .interview-legend) {
+  .look-next {
+    --look-bg: var(--action);
+    --look-border: var(--action);
+    --look-text: var(--on-action);
+    --look-state: var(--hl-text);
+  }
+  .look-today,
+  .look-in_progress {
+    --look-bg: var(--warn-bg);
+    --look-border: var(--warn-border);
+    --look-state: var(--warn-text);
+  }
+  .look-upcoming {
+    --look-bg: var(--info-bg);
+    --look-border: var(--info-border);
+    --look-state: var(--info-text);
+  }
+  .look-scorecard_due {
+    --look-bg: var(--err-bg);
+    --look-border: var(--err-border);
+    --look-state: var(--err-text);
+  }
+  .look-completed {
+    --look-bg: var(--ok-bg);
+    --look-border: var(--ok-border);
+    --look-state: var(--ok-text);
+  }
+  .look-cancelled {
+    --look-bg: var(--surface-subtle);
+    --look-border: var(--border-strong);
+    --look-state: var(--text-2);
+  }
+  .calendar-slot {
+    background: repeating-linear-gradient(135deg, var(--surface) 0 6px, var(--surface-subtle) 6px 12px);
+    border: 1.5px dashed var(--text);
+  }
+  .calendar-new {
+    border-radius: 999px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    color: var(--ok-text);
+    padding-inline: 5px;
+    font-size: 13px;
+    line-height: 14px;
+    font-weight: 700;
+  }
 }
-/* "+2" sits over the end of a crowded time: that day's entries make room, so it never covers a status. */
+
+.legend-swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--look-bg);
+  border: 1px solid var(--look-border);
+  color: var(--look-state);
+}
+.legend-swatch.look-next {
+  color: var(--on-action);
+}
+
+/* The hours stand on their lines, in the evidence face, as the artboard draws them; no half-hour lines. */
+.interview-calendar .calendar-hour {
+  border-color: transparent;
+}
+.interview-calendar .calendar-hour * {
+  overflow: visible;
+  font-family: var(--font-jetbrains), ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-3);
+}
+.interview-calendar .calendar-hour:not([data-time='08:00:00']) > * {
+  transform: translateY(-11px);
+}
+.interview-calendar .calendar-half {
+  border-color: transparent;
+}
+/* The artboard's red line with its dot, across today only. */
+.interview-calendar .calendar-now-arrow {
+  display: none;
+}
+.interview-calendar .calendar-now {
+  border-top: 2px solid var(--err-text);
+}
+.interview-calendar .calendar-now::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -5px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--err-text);
+}
+
+/* An hour is 76 px, so a 45-minute entry holds three 16 px lines. */
+.interview-calendar .calendar-entry {
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+.interview-calendar .calendar-entry:not(.calendar-slot) {
+  background: var(--look-bg);
+  border: 1px solid var(--look-border);
+  color: var(--look-text, var(--text));
+}
+/* Selected: the artboard's highlighter ring, with an ink edge so it reads without colour. */
+.interview-calendar .calendar-entry.is-selected {
+  border-color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--surface),
+    0 0 0 4px var(--hl);
+}
+.interview-calendar .calendar-face {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 5px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--look-text, var(--text));
+}
+.interview-calendar :is(.calendar-name, .calendar-meta) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.interview-calendar .calendar-meta {
+  color: var(--text-2);
+}
+.interview-calendar .calendar-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--look-state);
+}
+.interview-calendar .calendar-short {
+  display: none;
+}
+/* Next and due carry the artboard's pill in place of the round and job, which Selected shows. */
+.interview-calendar :is(.look-next, .look-scorecard_due) .calendar-state {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.interview-calendar .look-next .calendar-state {
+  background: var(--hl);
+}
+.interview-calendar .look-scorecard_due .calendar-state {
+  background: var(--err-text);
+  color: var(--surface);
+}
+.interview-calendar :is(.look-next, .look-scorecard_due) .calendar-meta {
+  display: none;
+}
+.interview-calendar .look-cancelled .calendar-name {
+  text-decoration: line-through;
+}
+/* Day has the width: the round and job stand beside the name, for every state. */
+@container (width >= 260px) {
+  .interview-calendar .calendar-face {
+    flex-flow: row wrap;
+    column-gap: 10px;
+  }
+  .interview-calendar .calendar-face .calendar-meta {
+    display: block;
+  }
+  .interview-calendar .calendar-face .calendar-state {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .interview-calendar .calendar-face .calendar-state:is(.look-next *, .look-scorecard_due *) {
+    flex-basis: auto;
+    margin-inline-end: 50%;
+  }
+  .interview-calendar .look-next .calendar-meta {
+    color: inherit;
+    opacity: 0.8;
+  }
+}
+/* Two at one time, or six days: the short word keeps its icon, inside the entry. */
+@container (width < 126px) {
+  .interview-calendar .calendar-long {
+    display: none;
+  }
+  .interview-calendar .calendar-short {
+    display: inline;
+  }
+}
+@container (width < 80px) {
+  .interview-calendar .calendar-face {
+    padding-inline: 3px;
+  }
+  .interview-calendar :is(.look-next, .look-scorecard_due) .calendar-state {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .interview-calendar .calendar-new {
+    display: none;
+  }
+}
+
+.interview-calendar .calendar-lunch {
+  opacity: 1;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--text) 4%, transparent) 5px 10px
+  );
+}
+.interview-calendar .calendar-lunch-word {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.interview-calendar .calendar-weekday {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.interview-calendar .calendar-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.interview-calendar .calendar-head b {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+.interview-calendar .calendar-head[data-today] b {
+  border-radius: 17px;
+  background: var(--action);
+  color: var(--on-action);
+}
+
+/* "+2" sits over the end of a crowded time: that day's entries make room, so it never covers a state. */
 .interview-calendar .calendar-more {
   width: 1.75rem;
 }
-/* The product's smallest size; the theme's own is 11 px. */
 .interview-calendar .calendar-more * {
   font-size: 13px;
 }
 .interview-calendar [role='list']:has(.calendar-more) > [role='listitem']:not(:has(.calendar-more)) {
   margin-inline-end: 1.75rem;
+}
+
+/* Entries keep 4 px from both edges of their day, as the artboard draws them. */
+.interview-calendar [data-date] > [role='list'] {
+  margin-inline: 4px;
 }

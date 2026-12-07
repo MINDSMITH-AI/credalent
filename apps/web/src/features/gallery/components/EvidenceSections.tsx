@@ -156,6 +156,17 @@ export function EvidenceSections() {
                 />
               </span>
             ))}
+            {(['card', 'row'] as const).map((size) => (
+              <MatchRing
+                key={size}
+                size={size}
+                value={68}
+                label={t('score.backedUpToCompact', { backed: 68, upTo: 84 })}
+                unit={t('ranking.simple.matchUnit')}
+                percentSign={t('ranking.simple.percentSign')}
+                unavailableLabel={t('score.unavailable')}
+              />
+            ))}
           </div>
         </State>
       </Section>

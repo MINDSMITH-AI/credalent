@@ -216,7 +216,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   expect(await queued('evidence-request')).toBe(0);
 
   // Invite Hala Saleh: scheduling her Round 1 drafts the invitation as a preview, "Not sent yet", before anything is queued.
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   const schedule = page.getByRole('button', { name: 'Schedule Hala Saleh' });
   await expect(() => schedule.click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });

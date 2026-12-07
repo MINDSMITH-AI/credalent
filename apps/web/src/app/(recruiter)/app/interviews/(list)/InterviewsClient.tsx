@@ -1,16 +1,21 @@
 'use client';
 
-import { CalendarSection, CalendarSwitch } from '@/features/interviews/components/CalendarSection.tsx';
+import { PlusIcon } from '@/features/interviews/components/CalendarIcons.tsx';
+import { CalendarSection } from '@/features/interviews/components/CalendarSection.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
-import type { InterviewsData } from '@/features/interviews/domain/interviews.ts';
+import { atNow } from '@/features/interviews/domain/calendar.ts';
+import { inListOrder, type InterviewsData } from '@/features/interviews/domain/interviews.ts';
 import { useInterviewCalendarController } from '@/features/interviews/hooks/useInterviewCalendarController.ts';
 import { useInterviewsController } from '@/features/interviews/hooks/useInterviewsController.ts';
 import { useMeetingLinkController } from '@/features/interviews/hooks/useMeetingLinkController.ts';
+import { useNow } from '@/features/interviews/hooks/useNow.ts';
 import { usePanelController } from '@/features/interviews/hooks/usePanelController.ts';
 import { usePlanNextController } from '@/features/interviews/hooks/usePlanNextController.ts';
 import { useScheduleController } from '@/features/interviews/hooks/useScheduleController.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
-import { useTranslations } from '@credalent/i18n/react';
+import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
+import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import { Button } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
@@ -19,48 +24,77 @@ import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members'
 export function InterviewsClient({
   empty,
   withCalendar,
-  ...data
+  ...read
 }: InterviewsData & { empty?: ReactNode; withCalendar?: boolean }) {
+  const timeZone = useTimeZone();
+  const clock = useNow(read.now);
+  const data = { ...read, ongoing: inListOrder(atNow(read.ongoing, clock.now, timeZone)) };
   // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
-  const calendar = useInterviewCalendarController([...data.ongoing, ...data.completed]);
-  const schedule = useScheduleController(data.interviewers ?? [], undefined, data.canInvite);
+  const calendar = useInterviewCalendarController([...data.ongoing, ...data.completed, ...data.cancelled], clock);
+  const schedule = useScheduleController(data.interviewers ?? [], undefined, data.canInvite, calendar.onSaved);
   const start = useStartController();
   const planNext = usePlanNextController();
   const meetingLink = useMeetingLinkController();
   const panel = usePanelController();
-  const t = useTranslations('members.owner');
+  const t = useTranslations();
   // A guest interviewer is invited as a job-scoped interviewer who signs in (owner's option (b), AIV-P1-281).
-  const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('guestReason'), 'interviewer');
+  const guest = useInviteOwnerController(schedule.row?.jobId ?? '', t('members.owner.guestReason'), 'interviewer');
+  const canSchedule = data.interviewers && schedule;
+  const waiting = calendar.untimed.filter((row) => row.status === 'to_schedule');
+  const counts = {
+    interviews: calendar.thisWeek,
+    due: calendar.due.flatMap((entry) => entry.rows.filter((row) => row.status === 'scorecard_due')).length,
+    people: new Set(waiting.map((row) => row.candidateId)).size,
+  };
   return (
-    <InterviewsList
-      view={{
-        ...useInterviewsController(data),
-        schedule: data.interviewers && schedule,
-        // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
-        meetingLink: data.interviewers && meetingLink,
-        // Adding an interviewer or marking one not taking part (AIV-P1-281): who may schedule.
-        panel: data.interviewers && panel,
-        start,
-        planNext,
-      }}
-      empty={empty}
-      switcher={withCalendar && <CalendarSwitch view={calendar} />}
-      calendar={withCalendar && calendar.calendar && <CalendarSection view={calendar} />}
-      guest={
-        schedule.row && (
-          <InviteOwnerDialog
-            guest
-            view={guest}
-            jobTitle={schedule.row.job}
-            outbound={data.canInvite}
-            trigger={
-              <Button type="button" variant="secondary" className="self-start">
-                {t('guestTitle')}
+    <>
+      {withCalendar && (
+        <PageHeader
+          title={t('shell.nav.interviews')}
+          description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
+          actions={
+            canSchedule && (
+              <Button variant="primary" onClick={() => schedule.onPick(waiting)}>
+                <PlusIcon />
+                {t('interviews.calendar.schedule')}
               </Button>
-            }
-          />
-        )
-      }
-    />
+            )
+          }
+        />
+      )}
+      <InterviewsList
+        view={{
+          ...useInterviewsController(data),
+          schedule: canSchedule,
+          // Who may schedule may set the link (AIV-P1-197); the interviews module decides again.
+          meetingLink: data.interviewers && meetingLink,
+          // Adding an interviewer or marking one not taking part (AIV-P1-281): who may schedule.
+          panel: data.interviewers && panel,
+          start,
+          planNext,
+        }}
+        empty={empty}
+        {...(withCalendar && {
+          stacked: calendar.narrow,
+          onScheduleClosed: calendar.onDialogClosed,
+          calendar: <CalendarSection view={calendar} schedule={canSchedule} selectedId={SELECTED_ID} />,
+        })}
+        guest={
+          schedule.row && (
+            <InviteOwnerDialog
+              guest
+              view={guest}
+              jobTitle={schedule.row.job}
+              outbound={data.canInvite}
+              trigger={
+                <Button type="button" variant="secondary" className="self-start">
+                  {t('members.owner.guestTitle')}
+                </Button>
+              }
+            />
+          )
+        }
+      />
+    </>
   );
 }

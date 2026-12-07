@@ -17,10 +17,17 @@ const fake = vi.hoisted(() => ({
   members: vi.fn(async (): Promise<unknown[]> => []),
   packs: vi.fn(async (): Promise<unknown[]> => []),
   shares: vi.fn(async (): Promise<unknown[]> => []),
+  jobs: vi.fn(async (): Promise<unknown[]> => []),
+  rankings: vi.fn(async (): Promise<object> => ({})),
 }));
+vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fake.rankings }) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: (fn: (c: typeof ctx) => Promise<unknown>) => fake.workspace(fn),
-  getWorkspaces: () => ({ getMembership: fake.membership, listMembers: fake.members }),
+  getWorkspaces: () => ({
+    getMembership: fake.membership,
+    listMembers: fake.members,
+    listClients: async () => [{ id: 'cl-falcon', name: 'Falcon Pay' }],
+  }),
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
@@ -33,7 +40,7 @@ vi.mock('@/server/interviews', () => ({
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
 vi.mock('@/server/jobs', () => ({
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
-  getJobs: () => ({ getJob: fake.job }),
+  getJobs: () => ({ getJob: fake.job, listJobs: fake.jobs }),
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/notifications', () => ({ outboundOn: () => true }));
@@ -65,8 +72,12 @@ const interview = (over: Partial<InterviewView>): InterviewView => ({
 const done = (id: string, candidateId: string, jobId: string) =>
   interview({ id, candidateId, jobId, status: 'completed' });
 
-const inWorkspace = () =>
+const inWorkspace = () => {
+  // resetAllMocks clears what they answer by default.
+  fake.jobs.mockResolvedValue([]);
+  fake.rankings.mockResolvedValue({});
   fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -153,6 +164,11 @@ describe('loadInterviews', () => {
         nextRound: null,
         panel: null,
         ownerJoin: null,
+        candidateId: 'p-daniel',
+        moved: false,
+        plannedAt: '2026-11-14T08:00:00.000Z',
+        match: null,
+        client: null,
         guide: null,
         meetingUrl: null,
         meetingTool: null,
@@ -175,6 +191,11 @@ describe('loadInterviews', () => {
         nextRound: null,
         panel: null,
         ownerJoin: null,
+        candidateId: 'p-anjali',
+        moved: false,
+        plannedAt: '2026-11-14T08:00:00.000Z',
+        match: null,
+        client: null,
         guide: null,
         meetingUrl: null,
         meetingTool: null,
@@ -207,6 +228,33 @@ describe('loadInterviews', () => {
     fake.list.mockResolvedValue([]);
     expect(await loadInterviews()).toMatchObject({ interviewers: null });
     expect(fake.members).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-311: the calendar's match ring and "from Falcon Pay", from one read each.
+  // SAFETY: mutation check: the interviewer's exception dropped from withCalendarFacts -> this test failed (a score)
+  it.each([
+    ['recruiter', { backed: 64, upTo: 78 }, 'Falcon Pay'],
+    ['hiring_owner', { backed: 64, upTo: 78 }, null],
+    ['interviewer', null, null],
+  ])('a %s gets the score %o and the client %s', async (role, match, client) => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({
+      value: await fn({ ...ctx, role }),
+    }));
+    fake.list.mockImplementation(async (_ctx, filter) =>
+      filter === 'cancelled' ? [interview({ interviewerUserId: CPO, status: 'cancelled' })] : [],
+    );
+    fake.job.mockResolvedValue({ title: 'Senior AI Engineer' });
+    fake.jobs.mockResolvedValue([{ id: 'j-ai', clientId: 'cl-falcon', hiringOwnerUserId: CPO }]);
+    fake.applicants.mockResolvedValue([]);
+    fake.rubric.mockResolvedValue(null);
+    fake.members.mockResolvedValue([]);
+    fake.membership.mockResolvedValue({ title: 'CPO, Payments' });
+    fake.rankings.mockResolvedValue({
+      'j-ai': { status: 'ranked', rows: [{ candidateId: 'p-daniel', backedScore: 64, upperBound: 78 }] },
+    });
+    const data = await loadInterviews();
+    expect(data?.cancelled).toEqual([expect.objectContaining({ status: 'cancelled', match, client })]);
+    if (role === 'interviewer') expect(fake.rankings).not.toHaveBeenCalled();
   });
 
   it('is null with no workspace', async () => {

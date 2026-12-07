@@ -86,11 +86,18 @@ const competency = (name: string, weightPercent: number): Competency => ({
 
 /**
  * A job with an approved rubric in a workspace `approvedWorkspace` made, and `candidate`'s Round 1 interview on it with
- * the creator as interviewer: not scheduled yet, or `held`. `rounds` is the job's own round plan.
+ * the creator as interviewer: not scheduled yet, or `held`. `rounds` is the job's own round plan. With `jobId`, on that
+ * job, which an earlier call made.
  */
 export async function jobWithInterview(
   { workspaceId, creatorUserId }: { workspaceId: string; creatorUserId: string },
-  { title, candidate, held = false, rounds }: { title: string; candidate: string; held?: boolean; rounds?: RoundPlan },
+  {
+    title,
+    candidate,
+    held = false,
+    rounds,
+    jobId,
+  }: { title: string; candidate: string; held?: boolean; rounds?: RoundPlan; jobId?: string | undefined },
 ): Promise<{ jobId: string; interviewId: string }> {
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -101,18 +108,22 @@ export async function jobWithInterview(
     const { approvedRubric } = createApprovedRubricReads();
     const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
     return await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, async (ctx) => {
-      const job = await jobs.createJob(ctx, {
-        title,
-        jobType: 'ai_llm_engineering',
-        description: `${title}, synthetic e2e job for interviews.`,
-        synthetic: true,
-      });
-      const saved = await jobs.saveRubric(ctx, job.id, {
-        successStatement: 'Runs reliable services.',
-        competencies: [competency('System design', 50), competency('Debugging', 50)],
-      });
-      const sent = await jobs.submitRubric(ctx, saved.id);
-      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      const job = jobId
+        ? { id: jobId }
+        : await jobs.createJob(ctx, {
+            title,
+            jobType: 'ai_llm_engineering',
+            description: `${title}, synthetic e2e job for interviews.`,
+            synthetic: true,
+          });
+      if (!jobId) {
+        const saved = await jobs.saveRubric(ctx, job.id, {
+          successStatement: 'Runs reliable services.',
+          competencies: [competency('System design', 50), competency('Debugging', 50)],
+        });
+        const sent = await jobs.submitRubric(ctx, saved.id);
+        await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      }
       if (rounds) await interviews.saveRoundPlan(ctx, job.id, rounds);
       const { applicationId } = await receiveConfirmed(intake, ctx, {
         jobId: job.id,

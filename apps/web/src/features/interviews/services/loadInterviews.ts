@@ -1,9 +1,10 @@
 import { defaultTimeZone } from '@credalent/i18n';
-import { scorecardDueDays, type InterviewView } from '@credalent/interviews';
+import { scorecardDueDays, type InterviewFilter, type InterviewView } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { getIdentity } from '@/server/auth';
+import { getAssessment } from '@/server/assessment';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getDecisions } from '@/server/decisions';
@@ -84,6 +85,11 @@ export async function toInterviewRows(
       meetingTool: i.meetingTool,
       applicationId: i.applicationId,
       jobId: i.jobId,
+      candidateId: i.candidateId,
+      moved: i.timesMoved > 0,
+      plannedAt: i.createdAt.toISOString(),
+      match: null,
+      client: null,
       nextRound: null,
       guide: null,
       panel: null,
@@ -148,6 +154,35 @@ async function nextRoundPlans(ctx: WorkspaceContext, completed: InterviewView[])
 }
 
 /**
+ * Adds what the calendar shows beside the list (AIV-P1-311): each candidate's evidence score on the job, from one read
+ * of the jobs' rankings, and the client a hiring owner who interviews comes from. Both through their contracts, which
+ * check the member's job scope again.
+ */
+async function withCalendarFacts(ctx: WorkspaceContext, rows: InterviewRow[]): Promise<InterviewRow[]> {
+  const jobIds = [...new Set(rows.map((r) => r.jobId))];
+  // SAFETY: an interviewer gets no score: they judge what they see in the interview, not the ranking (`evidence.matrix`
+  // refuses them too).
+  const rankings = ctx.role === 'interviewer' ? {} : await getAssessment().listRankings(ctx, jobIds);
+  const clientOf = new Map<string, { ownerId: string | null; client: string | null }>();
+  if (ctx.role === 'admin' || ctx.role === 'recruiter') {
+    const clients = new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name]));
+    for (const { id, clientId, hiringOwnerUserId: ownerId } of await getJobs().listJobs(ctx))
+      if (clientId) clientOf.set(id, { ownerId, client: clients.get(clientId) ?? null });
+  }
+  return rows.map((row) => {
+    const ranking = rankings[row.jobId];
+    const score =
+      ranking?.status === 'ranked' ? ranking.rows.find((r) => r.candidateId === row.candidateId) : undefined;
+    const from = clientOf.get(row.jobId);
+    return {
+      ...row,
+      match: score ? { backed: score.backedScore, upTo: score.upperBound } : null,
+      client: from && from.ownerId === row.interviewerUserId ? from.client : null,
+    };
+  });
+}
+
+/**
  * The active members a recruiter may pick as interviewer, by name (AIV-P2-007). The module refuses one the job does
  * not grant, so the dialog says "The interviewer must be an active member who can see this job" for them.
  */
@@ -170,10 +205,9 @@ async function interviewerOptions(ctx: WorkspaceContext): Promise<InterviewerOpt
  * job's Interviews tab (AIV-P1-165 §12), whose layout has already checked the member may see the job.
  */
 // shortcut: reads every interview the member may see, then keeps one job's; filter by job in the contract past ~500.
-export async function loadInterviews(jobId?: string): Promise<InterviewsData | null> {
-  const now = new Date();
+export async function loadInterviews(jobId?: string, now = new Date()): Promise<InterviewsData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
-    const list = async (filter: 'ongoing' | 'completed') => {
+    const list = async (filter: InterviewFilter) => {
       const interviews = await getInterviews().listInterviews(ctx, filter);
       return jobId ? interviews.filter((i) => i.jobId === jobId) : interviews;
     };
@@ -188,11 +222,17 @@ export async function loadInterviews(jobId?: string): Promise<InterviewsData | n
     const held = await toInterviewRows(ctx, completed, now);
     const joins = ctx.role === 'admin' || ctx.role === 'recruiter' ? await ownerJoins(ctx, waiting) : new Map();
     const plans = ctx.role === 'admin' || ctx.role === 'recruiter' ? await nextRoundPlans(ctx, completed) : new Map();
+    const cancelled = await toInterviewRows(ctx, await list('cancelled'), now);
     const all = [...ongoing, ...held];
+    const facts = (rows: InterviewRow[]) => (jobId ? rows : withCalendarFacts(ctx, rows));
     return {
+      now: now.toISOString(),
       // "2 of 3 scorecards in" on a round with several interviewers (AIV-P1-281).
-      ongoing: inListOrder(withPanels(ongoing, all)).map((r) => ({ ...r, ownerJoin: joins.get(r.id) ?? null })),
-      completed: withNextRounds(withPanels(held, all), all, plans),
+      ongoing: await facts(
+        inListOrder(withPanels(ongoing, all)).map((r) => ({ ...r, ownerJoin: joins.get(r.id) ?? null })),
+      ),
+      completed: await facts(withNextRounds(withPanels(held, all), all, plans)),
+      cancelled: await facts(cancelled),
       people: new Set(completed.map((i) => i.candidateId)).size,
       jobs: new Set(completed.map((i) => i.jobId)).size,
       interviewers: ctx.role === 'admin' || ctx.role === 'recruiter' ? await interviewerOptions(ctx) : null,
