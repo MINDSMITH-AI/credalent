@@ -192,7 +192,12 @@ jobs:
         run: |
           run=$(az containerapp show -g "$RG" -n ca-credalent-web-test --query "properties.template.containers[0].env[?name=='COMMIT_SHA'].value | [0]" -o tsv)
           if [ "$run" != "$GITHUB_SHA" ]; then echo "test runs ${run:-unknown}, not $GITHUB_SHA: not promotable" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
-      # The report only: the deployed config records no trace, screenshot, video or page snapshot; test-results and .auth hold the saved session.
+      # Every failed test attaches a snapshot of the page ("error-context", the only Markdown in the report), which can show
+      # the recruiter's address: delete it before the upload (deployed-config.test.mjs).
+      - name: drop page snapshots from the report
+        if: always()
+        run: rm -f tests/e2e/playwright-report/data/*.md
+      # The report only: the deployed config records no trace, screenshot or video; test-results and .auth hold the saved session.
       - if: always() && steps.stage.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -243,10 +248,11 @@ jobs:
       - if: always()
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The one place "Test stage failed" closes: only when the whole release passed. A failure the stage did not report
-      # itself (the live eval, deploy-test, a cancel) opens or updates it here.
+      # itself (the live eval, a failed test deploy, a cancel) opens or updates it here; a run that never reached test (gate,
+      # images or dev failed) files nothing.
       - if: always()
         env:
-          OUTCOME: ${{ steps.check.outcome == 'success' && 'success' || (needs.test-stage.result == 'failure' && 'report' || 'failure') }}
+          OUTCOME: ${{ steps.check.outcome == 'success' && 'success' || ((needs.test-stage.result == 'failure' || needs.deploy-test.result == 'skipped') && 'report' || 'failure') }}
           GH_TOKEN: ${{ github.token }}
         run: >
           node infra/scripts/notify-failure.mjs --title "Test stage failed" --outcome "$OUTCOME"

@@ -1,6 +1,7 @@
 // node --test (pr.yml): the deployed config's rules (AIV-P1-123). The sign-in project types the recruiter's password, so
 // it records nothing; every project records nothing (the uploaded HTML report would carry a trace's session cookie), the sign-in never retries, and the deployed runs retry once (the flake policy in docs/runbooks/pilot-gate-run.md).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 process.env.E2E_BASE_URL = 'https://example.invalid';
@@ -31,9 +32,13 @@ test('no project records a trace, screenshot or video, so none reaches the uploa
     );
 });
 
-// SAFETY: mutation check: removed the PLAYWRIGHT_NO_COPY_PROMPT line from the config -> this test failed
-test('a failed test writes no page snapshot into the report', () => {
-  assert.equal(process.env.PLAYWRIGHT_NO_COPY_PROMPT, '1');
+// SAFETY: mutation check: removed the snapshot delete from release.yml -> this test failed
+test('every workflow that uploads a deployed report first deletes its page snapshots', () => {
+  for (const file of ['release.yml', 'nightly-journey.yml', 'dev-journeys.yml']) {
+    const yml = readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8');
+    const drop = yml.indexOf('rm -f tests/e2e/playwright-report/data/*.md');
+    assert.ok(drop > 0 && drop < yml.indexOf('path: tests/e2e/playwright-report'), file);
+  }
 });
 
 test('a wrong password costs one sign-in attempt', () => {

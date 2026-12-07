@@ -55,6 +55,11 @@ jobs:
         run: pnpm --filter @credalent/tests-e2e e2e:nightly
         timeout-minutes: 70
         continue-on-error: true
+      # Every failed test attaches a snapshot of the page ("error-context", the only Markdown in the report), which can show
+      # the recruiter's address: delete it before the upload (deployed-config.test.mjs).
+      - name: drop page snapshots from the report
+        if: always()
+        run: rm -f tests/e2e/playwright-report/data/*.md
       # The report only: test-results and .auth hold the saved session.
       - if: always() && steps.journey.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
