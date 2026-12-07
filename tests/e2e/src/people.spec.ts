@@ -47,7 +47,7 @@ test('Scenario: One job tab, by keyboard, kept in the URL', async ({ page }) => 
   await signIn(page, { email: AP });
   await page.goto('/app/candidates');
   const all = page.getByRole('radio', { name: /^All jobs \d+$/ });
-  // AIV-P1-313 (#1126): before React hydrates, the arrow key moves the native radio with no handler, so the tab looks
+  // AIV-P1-315 (#1126): before React hydrates, the arrow key moves the native radio with no handler, so the tab looks
   // chosen but the URL keeps no job. Press only once the tabs are hydrated.
   await hydrated(all);
   await all.focus();
