@@ -38,7 +38,7 @@ export function PlanOutcome({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   const { planNext } = use(RowActions);
   return (
-    <output className="text-meta text-text-2">
+    <output className="text-meta text-text-2 empty:absolute">
       {planNext?.outcome && planNext.interviewId === row.id && t(`planNextOutcome.${planNext.outcome}`)}
     </output>
   );
@@ -155,7 +155,10 @@ function Actions({ entry, schedule }: { entry: CalendarEntry; schedule: Schedule
   if (!row || entry.status === 'cancelled') return null;
   const booked = entry.status === 'scheduled';
   const live = entry.look === 'next' || entry.status === 'in_progress';
-  const call = entry.status === 'completed' ? undefined : entry.rows.find((r) => r.meetingTool);
+  const call =
+    entry.status === 'completed'
+      ? undefined
+      : (entry.rows.find((r) => r.meetingUrl) ?? entry.rows.find((r) => r.meetingTool));
   const nextRound = entry.rows.find((r) => r.nextRound);
   const round = nextRound?.nextRound?.name ?? t('roundNumber', { n: nextRound?.nextRound?.round ?? 1 });
   const join =

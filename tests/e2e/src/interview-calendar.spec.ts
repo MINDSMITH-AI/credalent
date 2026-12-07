@@ -452,7 +452,7 @@ test('Two quick presses are two steps, with no request to the server, and the UR
   expect(asked).toEqual([]);
 });
 
-// SAFETY: mutation check: timeZone="local" in InterviewCalendar -> this test failed (the dialog's time was London's)
+// SAFETY: mutation check: timeZone="local" in InterviewCalendar -> this test failed (Arjun drawn four hours off)
 test.describe('in another browser time zone', () => {
   test.use({ timezoneId: 'Europe/London' });
   test('times stay in the workspace time zone, drawn and dropped', async ({ page }) => {

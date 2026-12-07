@@ -1189,6 +1189,16 @@ describe('AIV-P1-281: a round with several interviewers, including a guest', () 
       new InterviewError('panel_last'),
     );
     expect((await roundOf()).map((i) => i.interviewerUserId)).toEqual([AYESHA]);
+    // AIV-P1-311: a cancelled interview is a record with a list of its own; an interviewer sees only theirs.
+    const cancelled = (userId: string) =>
+      as(userId, w1, async (ctx) =>
+        (await panel.listInterviews(ctx, 'cancelled'))
+          .filter((i) => i.applicationId === youssef)
+          .map((i) => i.interviewerUserId)
+          .toSorted(),
+      );
+    expect(await cancelled(AYESHA)).toEqual([DANIEL, LINA].toSorted());
+    expect(await cancelled(LINA)).toEqual([LINA]);
   });
 });
 

@@ -153,6 +153,7 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/app\/interviews$/);
   // Nothing moved: his interview is still in progress and still listed.
+  await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('cell').nth(4)).toHaveText(
     'In progress',
   );

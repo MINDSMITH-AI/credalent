@@ -22,7 +22,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
   await expectSharedHeader(page, 'Interviews', null);
   // In #content: while the page streams in, loading.tsx's copy of the header is still in the document, hidden.
-  await expect(page.locator('#content').getByText('Each interview exists to test specific evidence.')).toBeVisible();
+  await expect(page.locator('#content').getByText(/^This week: /)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeVisible();
   // The sidebar count is the ongoing interviews.

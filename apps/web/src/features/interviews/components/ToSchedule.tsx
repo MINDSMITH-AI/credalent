@@ -121,7 +121,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="-ms-3 flex flex-wrap gap-1">
             <Button size="compact" variant="ghost" onClick={() => schedule.onOpen(row)}>
               {c('another')}
             </Button>
