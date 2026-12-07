@@ -7,24 +7,32 @@ import { BlobServiceClient, StorageSharedKeyCredential } from '@azure/storage-bl
 import { AzuriteContainer, type StartedAzuriteContainer } from '@testcontainers/azurite';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import type { CandidateAccountsContract } from '@credalent/candidate-accounts';
+import { myApplicationSchema, type CandidateAccountsContract } from '@credalent/candidate-accounts';
 import {
   candidateAccountsIn,
   createCandidateAccounts,
   CvNotAccepted,
+  listMyApplications,
   submitApplication,
   type ApplyPorts,
+  type MyApplicationsPorts,
   type SignedIn,
 } from '@credalent/candidate-accounts/composition';
 import type { CandidatesContract } from '@credalent/candidates';
-import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { createEvidenceRecords } from '@credalent/evidence/composition';
+import { createCandidates, displayNamesInWorkspace, survivingPersonAsSystem } from '@credalent/candidates/composition';
+import { createEvidenceRecords, requestWaitingAsSystem } from '@credalent/evidence/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createApplyUploads, createBlobStore } from '@credalent/files/composition';
-import { IntakeError, type IntakeContract } from '@credalent/intake';
-import { applicationRecords, createIntake, readApplicationSourceAsSystem } from '@credalent/intake/composition';
+import { IntakeError, STAGES, type IntakeContract } from '@credalent/intake';
+import {
+  applicationRecords,
+  createIntake,
+  readApplicationSourceAsSystem,
+  readApplicationStageAsSystem,
+} from '@credalent/intake/composition';
+import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import type { ApplyReads, Competency, JobsContract } from '@credalent/jobs';
-import { createApplyReads, createJobs, createPublicJobs } from '@credalent/jobs/composition';
+import { createApplyReads, createJobs, createPublicJobs, readListingAsSystem } from '@credalent/jobs/composition';
 import {
   WorkspacePausedError,
   type CandidateSite,
@@ -152,6 +160,21 @@ const SARA_SIGNED_IN: SignedIn = { accountId: SARA, verifiedEmail: 'sara.alqahta
 /** The guest's send, refused because its CV is not this form's clean upload. */
 const refused = (jobId: string, form: Form) => expect(apply(jobId, form, null)).rejects.toThrow(CvNotAccepted);
 const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex');
+
+/** Wired as apps/web's `getMyApplications` wires it. */
+const listPorts = (): MyApplicationsPorts => ({
+  accounts,
+  inWorkspace: (workspaceId, work) => withWorkspace(app, workspaceId, work),
+  survivingPerson: survivingPersonAsSystem,
+  application: readApplicationStageAsSystem,
+  interviews: (tx, workspaceId, application) => readInterviewStatesAsSystem(tx, workspaceId, application, NOW),
+  requestWaiting: (tx, workspaceId, candidateId, jobId) =>
+    requestWaitingAsSystem(tx, workspaceId, candidateId, jobId, NOW),
+  listing: readListingAsSystem,
+});
+const mine = (accountId: string) => listMyApplications(listPorts(), accountId);
+const setStage = (applicationId: string, stage: string) =>
+  admin.execute(sql`update intake.application set stage = ${stage} where id = ${applicationId}`);
 
 const inbox = (jobId: string) => as((ctx) => intake.listNewApplications(ctx, jobId));
 
@@ -526,5 +549,155 @@ describe('Feature: Apply for a job', () => {
   it('Scenario: Nobody is rejected on submission: every application starts at "new"', async () => {
     const stages = await admin.execute<{ stage: string }>(sql`select distinct stage from intake.application`);
     expect([...stages]).toEqual([{ stage: 'new' }]);
+  });
+});
+
+// AIV-P3-012, after the scenarios above: it moves stages, which "every application starts at new" reads.
+describe('Feature: My applications', () => {
+  const HUDA = '0190d4a2-0000-7000-8000-00000000c601';
+  const ARJUN = '0190d4a2-0000-7000-8000-00000000c602';
+  const huda: SignedIn = { accountId: HUDA, verifiedEmail: 'huda.almansoori@example.com' };
+  let hudaSae: { applicationId: string; personId: string };
+  let hudaQa: { applicationId: string; personId: string };
+  let arjunSae: { applicationId: string; personId: string };
+
+  beforeAll(async () => {
+    hudaSae = await apply(sae, { email: 'x@example.com', name: 'Huda Al Mansoori' }, huda);
+    hudaQa = await apply(qa, { email: 'x@example.com', name: 'Huda Al Mansoori' }, huda);
+    arjunSae = await apply(
+      sae,
+      { email: 'x@example.com', name: 'Arjun Mehta' },
+      { accountId: ARJUN, verifiedEmail: 'arjun.mehta@example.com' },
+    );
+  });
+
+  it('Scenario: a candidate sees their two applications, each with its stage', async () => {
+    await setStage(hudaSae.applicationId, 'interview');
+    await setStage(hudaQa.applicationId, 'assessing');
+    await admin.execute(sql`insert into interviews.interview
+      (id, workspace_id, application_id, job_id, candidate_id, round, interviewer_user_id, status, rubric_version_id,
+       competency_ids, created_by, created_at)
+      values (gen_random_uuid(), ${w1}, ${hudaSae.applicationId}, ${sae}, ${hudaSae.personId}, 1, ${ALEX}, 'completed',
+        gen_random_uuid(), '{}', ${ALEX}, ${NOW.toISOString()})`);
+    const list = await mine(HUDA);
+    expect(list).toHaveLength(2);
+    expect(list).toContainEqual({
+      id: hudaSae.applicationId,
+      title: 'Senior AI Engineer',
+      descriptor: 'A BNPL fintech',
+      location: null,
+      slug: saeSlug,
+      stage: 'round_complete',
+      round: 1,
+      requestWaiting: false,
+    });
+    expect(list).toContainEqual(
+      expect.objectContaining({ title: 'QA Automation Engineer', stage: 'evidence_reviewed', round: null }),
+    );
+  });
+
+  // SAFETY: mutation check: added backedScore to myApplicationSchema -> this test failed
+  it('Scenario: Internal data never reaches the candidate', async () => {
+    expect(Object.keys(myApplicationSchema.shape)).toEqual([
+      'id',
+      'title',
+      'descriptor',
+      'location',
+      'slug',
+      'stage',
+      'round',
+      'requestWaiting',
+    ]);
+    const scored = {
+      ...listPorts(),
+      listing: async (...args: Parameters<typeof readListingAsSystem>) => {
+        const listing = await readListingAsSystem(...args);
+        return listing && { ...listing, backedScore: 62 };
+      },
+    };
+    await expect(listMyApplications(scored, HUDA)).rejects.toThrow(/backedScore/);
+  });
+
+  it('the mapping is total over the recruiter stages', async () => {
+    for (const stage of STAGES) {
+      await setStage(arjunSae.applicationId, stage);
+      expect((await mine(ARJUN)).map((a) => a.stage)).toEqual([expect.any(String)]);
+    }
+    await setStage(arjunSae.applicationId, 'new');
+  });
+
+  // SAFETY: mutation check: removed the person filter from findForPersonAndJob (intake) -> this test failed
+  it("Scenario: One candidate never sees another's applications", async () => {
+    expect((await mine(ARJUN)).map((a) => a.id)).toEqual([arjunSae.applicationId]);
+    expect((await mine(HUDA)).map((a) => a.id)).not.toContain(arjunSae.applicationId);
+    expect(await mine('0190d4a2-0000-7000-8000-00000000c603')).toEqual([]);
+  });
+
+  it('a sent evidence request waits until its link expires or it is answered', async () => {
+    const requestId = crypto.randomUUID();
+    const stateWith = async (status: string, expiresAt: string) => {
+      await admin.execute(sql`update evidence.request set status = ${status} where id = ${requestId}`);
+      await admin.execute(
+        sql`update evidence.portal_token set expires_at = ${expiresAt} where request_id = ${requestId}`,
+      );
+      const [a] = await mine(ARJUN);
+      return [a?.stage, a?.requestWaiting];
+    };
+    await admin.execute(sql`insert into evidence.request
+      (id, workspace_id, candidate_id, job_id, requested_by, message, status, sent_at, created_at)
+      values (${requestId}, ${w1}, ${arjunSae.personId}, ${sae}, ${ALEX}, 'Synthetic.', 'sent', ${NOW.toISOString()},
+        ${NOW.toISOString()})`);
+    await admin.execute(sql`insert into evidence.portal_token (workspace_id, request_id, token_hash, expires_at, created_at)
+      values (${w1}, ${requestId}, ${sha256(Buffer.from(requestId))}, '2026-12-09T09:00:00Z', ${NOW.toISOString()})`);
+    expect(await stateWith('sent', '2026-12-09T09:00:00Z')).toEqual(['evidence_requested', true]);
+    expect(await stateWith('quiet', '2026-12-09T09:00:00Z')).toEqual(['evidence_requested', true]);
+    expect(await stateWith('sent', '2026-11-24T09:00:00Z')).toEqual(['received', false]);
+    expect(await stateWith('answered', '2026-12-09T09:00:00Z')).toEqual(['received', false]);
+  });
+
+  it('a job taken down stays listed with no page to open', async () => {
+    await as((ctx) => jobs.unpublishJob(ctx, qa));
+    expect(await mine(HUDA)).toContainEqual(expect.objectContaining({ title: 'QA Automation Engineer', slug: null }));
+  });
+
+  // SAFETY: mutation check: joined consent to workspace_link by workspace instead of consent id -> this test failed
+  it("a merge shows the one application left, and undoing a wrong merge never shows the other person's", async () => {
+    const omar: SignedIn = {
+      accountId: '0190d4a2-0000-7000-8000-00000000c604',
+      verifiedEmail: 'omar.aziz@example.com',
+    };
+    const mineOnSae = await apply(sae, { email: 'x@example.com', name: 'Omar Aziz' }, omar);
+    const other = await as((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: sae,
+        source: 'referral',
+        person: {
+          displayName: 'Omar Azizi',
+          synthetic: true,
+          identifiers: [{ type: 'email', value: 'omar.azizi@example.com' }],
+        },
+      }),
+    );
+    const { mergeId } = await as((ctx) =>
+      candidates.mergePeople(ctx, other.personId, mineOnSae.personId, 'Synthetic: same person.'),
+    );
+    expect((await mine(omar.accountId)).map((a) => a.title)).toEqual(['Senior AI Engineer']);
+    // Applying while merged files the application under the survivor, so the account is linked to both records.
+    await as((ctx) => jobs.publishJob(ctx, qa, { publicDescriptor: 'A logistics platform' }));
+    const onQa = await apply(qa, { email: 'x@example.com', name: 'Omar Aziz' }, omar);
+    expect(onQa.personId).toBe(other.personId);
+
+    await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
+    const listed = (await mine(omar.accountId)).map((a) => a.id);
+    expect(listed.toSorted()).toEqual([mineOnSae.applicationId, onQa.applicationId].toSorted());
+    expect(listed).not.toContain(other.applicationId);
+  });
+
+  it('a withdrawn consent is no longer read', async () => {
+    const [{ id } = { id: '' }] = await admin.execute<{ id: string }>(
+      sql`select id from candidate_accounts.consent where account_id = ${ARJUN}`,
+    );
+    await accounts.withAccount(ARJUN, (ctx) => accounts.withdrawConsent(ctx, id));
+    expect(await mine(ARJUN)).toEqual([]);
   });
 });

@@ -79,3 +79,24 @@ export async function findApplyJob(
     );
   return row ?? null;
 }
+
+/**
+ * A job's public listing for a candidate who applied to it (AIV-P3-012), in the workspace's scoped transaction: kept after
+ * the job is taken down, then with no slug to open. Null for a job never published.
+ */
+export async function listingForApplicant(tx: Tx, workspaceId: string, jobId: string) {
+  const [row] = await tx
+    .select({
+      title: publicJob.title,
+      descriptor: publicJob.descriptor,
+      location: publicJob.location,
+      slug: publicJob.slug,
+      open: publicJob.open,
+      paused: publicJob.paused,
+    })
+    .from(publicJob)
+    .where(and(eq(publicJob.workspaceId, workspaceId), eq(publicJob.jobId, jobId)));
+  if (!row) return null;
+  const { open, paused, slug, ...listing } = row;
+  return { ...listing, slug: open && !paused ? slug : null };
+}

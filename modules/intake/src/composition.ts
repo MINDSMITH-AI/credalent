@@ -151,6 +151,15 @@ export const readApplicationIdAsSystem = async (tx: Tx, workspaceId: string, per
   (await intakeStore(tx).findForPersonAndJob(workspaceId, personId, jobId))?.id ?? null;
 
 /**
+ * A person's application to a job, its stage and when it arrived, or null, as the system reads it for the candidate's own
+ * list (AIV-P3-012), whose account link the caller has checked. Not authorised itself.
+ */
+export const readApplicationStageAsSystem = async (tx: Tx, workspaceId: string, personId: string, jobId: string) => {
+  const found = await intakeStore(tx).findForPersonAndJob(workspaceId, personId, jobId);
+  return found && { id: found.id, stage: found.stage, receivedAt: found.receivedAt };
+};
+
+/**
  * A person's applications for a duplicate merge (AIV-P1-018): apps wire it into `createCandidates`, whose merge
  * authorises the change and calls it in the merge's transaction. Not authorised itself.
  */
