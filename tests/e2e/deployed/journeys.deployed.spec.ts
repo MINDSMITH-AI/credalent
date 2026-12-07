@@ -36,7 +36,7 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
 
   const job = await firstHref(page, '/app/jobs', '/app/jobs/');
   const candidate = await firstHref(page, '/app/candidates', '/app/candidates/');
-  const interview = await firstHref(page, '/app/interviews', '/app/interviews/');
+  const interview = await firstHref(page, '/app/interviews?show=list', '/app/interviews/');
   const screens = [
     '/app', // J0 and J4: My desk
     '/app/jobs', // J1

@@ -1,5 +1,6 @@
 import { MEETING_URL_MAX, PANEL_MAX } from '@credalent/interviews';
 import { z } from 'zod';
+import type { PickedTime } from './calendar.ts';
 import type { InterviewRow } from './interviews.ts';
 import type { InvitationDraft, InvitationError } from './invitation.ts';
 
@@ -106,7 +107,15 @@ export type ScheduleView = {
   interviewers: InterviewerOption[];
   /** The interview the dialog is open for; null while closed. One with a time is being moved (AIV-P1-310). */
   row: InterviewRow | null;
-  onOpen: (row: InterviewRow) => void;
+  onOpen: (row: InterviewRow, at?: PickedTime) => void;
+  /** Opens with the person still to choose among `people` (AIV-P1-311): "Schedule interview", or an empty time. */
+  onPick: (people: InterviewRow[], at?: PickedTime) => void;
+  /** The people to choose from, while the dialog was opened that way; null otherwise. */
+  people: InterviewRow[] | null;
+  onPersonChange: (interviewId: string) => void;
+  /** "Send invitation" on a booked interview (AIV-P1-311): straight to the candidate's preview, with no time to save. */
+  onInvite: (row: InterviewRow) => void;
+  inviting: boolean;
   onClose: () => void;
   date: string;
   onDateChange: (date: string) => void;

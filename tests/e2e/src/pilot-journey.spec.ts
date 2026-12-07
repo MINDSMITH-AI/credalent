@@ -254,7 +254,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expect(page.getByText(t('ranking.choose.done', { count: 1 }))).toBeVisible();
 
   // Interviews lists him; his Round 1 scorecard, rated and submitted.
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: t('interviews.caption') });
   await expect(interviews.getByRole('row').filter({ hasText: ASSESSED[0] })).toBeVisible();
   await expectAccessibleInBothThemes(page);

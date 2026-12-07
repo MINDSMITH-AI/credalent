@@ -249,7 +249,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await signIn(page, { email: recruiter });
 
   // Interviews: Daniel Novak's Round 1 is under way, opened from the list.
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();

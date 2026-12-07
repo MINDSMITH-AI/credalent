@@ -172,7 +172,7 @@ for (const theme of themes) {
     const TEAMS = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
-    await page.goto('/app/interviews');
+    await page.goto('/app/interviews?show=list');
     await page.getByRole('button', { name: /^(Add|Change) meeting link for Daniel Novak$/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Meeting link' });
     const field = dialog.getByLabel('Meeting link');
@@ -204,7 +204,7 @@ for (const theme of themes) {
 test('Scenario: A Zoom link given in the schedule dialog opens the call in Zoom', async ({ page }) => {
   const ZOOM = 'https://us02web.zoom.us/j/81000000000';
   await signIn(page, { email: creator });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await page.getByRole('button', { name: 'Schedule Priya Nair' }).click();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));

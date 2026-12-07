@@ -122,6 +122,8 @@ const toSchedule = (over: Record<string, unknown> = {}) => ({
   rubricVersionId: 'r1',
   competencyIds: [],
   meetingUrl: null,
+  timesMoved: 0,
+  createdAt: new Date('2026-12-01T06:00:00Z'),
   meetingTool: null,
   ...over,
 });

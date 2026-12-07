@@ -16,7 +16,7 @@ const WAITS = 'Submitting needs the preview of your ratings, which is unavailabl
 
 /** Opens Daniel's scorecard from the Interviews list. */
 async function openScorecard(page: Page) {
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('link', { name: 'Open scorecard' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeVisible();
   await expectSharedHeader(page, 'Round 1 scorecard: Daniel Novak', 'Interviews');
@@ -153,6 +153,7 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/app\/interviews$/);
   // Nothing moved: his interview is still in progress and still listed.
+  await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('row').filter({ hasText: 'Daniel Novak' }).getByRole('cell').nth(4)).toHaveText(
     'In progress',
   );

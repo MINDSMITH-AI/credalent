@@ -18,7 +18,15 @@ import { useId, type ReactNode } from 'react';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { InvitationPreview } from './InvitationPreview.tsx';
 
-export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: ReactNode }) {
+export function ScheduleDialog({
+  view,
+  guest,
+  onCloseAutoFocus,
+}: {
+  view: ScheduleView;
+  guest?: ReactNode;
+  onCloseAutoFocus?: ((event: Event) => void) | undefined;
+}) {
   const t = useTranslations('interviews');
   const id = useId();
   const { row } = view;
@@ -28,21 +36,50 @@ export function ScheduleDialog({ view, guest }: { view: ScheduleView; guest?: Re
   const moving = row?.scheduledAt ? new Date(row.scheduledAt) : null;
   return (
     <Dialog
-      open={row !== null}
+      open={row !== null || view.people !== null}
+      {...(onCloseAutoFocus && { onCloseAutoFocus })}
       onOpenChange={(open) => {
         if (!open) view.onClose();
       }}
       title={
         row
-          ? t(moving ? 'schedule.moveTitle' : 'schedule.title', {
+          ? t(`schedule.${view.inviting ? 'inviteTitle' : moving ? 'moveTitle' : 'title'}`, {
               round: row.roundName ?? t('roundNumber', { n: row.round }),
             })
-          : ''
+          : t('schedule.titleNobody')
       }
       description={row ? t('schedule.description', { name: row.candidate ?? t('unnamed'), job: row.job }) : undefined}
       closeLabel={t('schedule.close')}
       closeDisabled={view.pending}
     >
+      {view.people && !view.invitation && (
+        // AIV-P1-311: opened from "Schedule interview" or an empty time, so who it is for comes first.
+        <div className="mb-4 flex flex-col gap-1">
+          {view.people.length === 0 ? (
+            <p>{t('schedule.nobody')}</p>
+          ) : (
+            <>
+              <Label htmlFor={`${id}-person`}>{t('columns.candidate')}</Label>
+              <Select
+                id={`${id}-person`}
+                value={row?.id ?? ''}
+                onChange={(event) => view.onPersonChange(event.target.value)}
+              >
+                <option value="">{t('schedule.choosePerson')}</option>
+                {view.people.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {t('schedule.person', {
+                      name: person.candidate ?? t('unnamed'),
+                      job: person.job,
+                      round: person.roundName ?? t('roundNumber', { n: person.round }),
+                    })}
+                  </option>
+                ))}
+              </Select>
+            </>
+          )}
+        </div>
+      )}
       {row && view.invitation && <InvitationPreview view={view} draft={view.invitation} />}
       {row && !view.invitation && (
         <form

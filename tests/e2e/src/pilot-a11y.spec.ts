@@ -264,7 +264,7 @@ test('Candidate evidence profile', async ({ page }) => {
 });
 
 test('Interviews', async ({ page }) => {
-  await open(page, '/app/interviews');
+  await open(page, '/app/interviews?show=list');
   await expect(page.getByRole('table', { name: t('interviews.caption') })).toBeVisible();
   await expectScreenAccessible(page);
 });

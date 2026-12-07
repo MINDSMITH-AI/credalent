@@ -187,7 +187,7 @@ export type ScheduleResult = { status: 'scheduled' } | { status: 'clash'; clashA
 export type RescheduleResult =
   { status: 'scheduled' } | { status: 'clash'; clashes: { interviewerUserId: string; clashAt: Date }[] };
 
-export type InterviewFilter = 'ongoing' | 'completed';
+export type InterviewFilter = 'ongoing' | 'completed' | 'cancelled';
 
 /** A job's plan or the workspace default, and where it comes from: its own row, the workspace default or built in. */
 type PlanSource = { rounds: RoundPlan; source: 'job' | 'workspace' | 'built_in' };
@@ -748,7 +748,7 @@ export function interviewUseCases(ports: Ports) {
       if (!JOB_SCOPED_ROLES.includes(ctx.role)) await authorize(ctx, 'interview.view');
       const rows = await storeFor(ctx.tx).list(
         ctx.workspaceId,
-        filter === 'ongoing' ? ONGOING : ['completed'],
+        filter === 'ongoing' ? ONGOING : [filter],
         ownOnly(ctx) ? ctx.userId : undefined,
       );
       // Each job checked once against the context: one it cannot see (not granted) drops its interviews.

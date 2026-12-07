@@ -41,6 +41,21 @@ export type InterviewRow = {
   /** The application and job the interview is of: whether its next round is planned, and on which plan. */
   applicationId: string;
   jobId: string;
+  /** The person's opaque id: one person with interviews on two jobs is counted once. */
+  candidateId: string;
+  /** Its booked time was moved (AIV-P1-310): an invitation sent before shows the old one. */
+  moved: boolean;
+  /** Cancelled because its interviewer is not taking part, while others interview in the round (AIV-P1-281). */
+  withdrawn: boolean;
+  /** ISO time the interview was planned: "Planned 5 Dec". */
+  plannedAt: string;
+  /**
+   * The evidence score on the job (backed, and "up to" if claims hold), for who may see scores: admins, recruiters and
+   * hiring owners. Null for an interviewer, before an assessment, and where it is not read (a job's own tab).
+   */
+  match: { backed: number; upTo: number } | null;
+  /** The client's name when this interviewer is the job's hiring owner there ("from Falcon Pay"); null otherwise. */
+  client: string | null;
   /**
    * A round with several interviewers (AIV-P1-281): how many of its interviews have their scorecard in, of those not
    * cancelled ("not taking part"); null for a round of one, and for an interviewer, who sees only their own.
@@ -91,9 +106,9 @@ export type PanelView = {
   error: PanelError | null;
 };
 
-export const VIEWS = ['ongoing', 'completed'] as const;
+export const VIEWS = ['ongoing', 'completed', 'cancelled'] as const;
 export type InterviewView = (typeof VIEWS)[number];
-export const parseView = (value: unknown): InterviewView => (value === 'completed' ? 'completed' : 'ongoing');
+export const parseView = (value: unknown): InterviewView => VIEWS.find((view) => view === value) ?? 'ongoing';
 
 /** "Start interview": the controller hook builds it and the list only renders it. */
 export type StartView = { pending: boolean; onStart: (interviewId: string) => void };
@@ -129,6 +144,8 @@ export function withNextRounds(completed: InterviewRow[], rows: InterviewRow[], 
 }
 
 export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
+  /** ISO time the page was read at, which the calendar draws by until the browser's own clock takes over. */
+  now: string;
   /** How many people and jobs the completed interviews cover, for the summary line. */
   people: number;
   jobs: number;

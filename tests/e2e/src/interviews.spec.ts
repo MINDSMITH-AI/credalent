@@ -18,11 +18,11 @@ const row = (page: Page, candidate: string) => page.getByRole('row').filter({ ha
 
 test('Scenario: Ongoing interviews', async ({ page }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(page.getByRole('heading', { level: 1, name: 'Interviews' })).toBeVisible();
   await expectSharedHeader(page, 'Interviews', null);
   // In #content: while the page streams in, loading.tsx's copy of the header is still in the document, hidden.
-  await expect(page.locator('#content').getByText('Each interview exists to test specific evidence.')).toBeVisible();
+  await expect(page.locator('#content').getByText(/^This week: /)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeVisible();
   // The sidebar count is the ongoing interviews.
@@ -75,7 +75,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
 
 test('Scenario: Overdue scorecard', async ({ page }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   const cells = row(page, 'Huda Al Mansoori').getByRole('cell');
   await expect(cells.nth(4)).toHaveText('Scorecard due');
   const { huda } = seededInterviewLabels();
@@ -89,7 +89,7 @@ test('Scenario: Overdue scorecard', async ({ page }) => {
 // Where "Open scorecard" leads; scorecard.spec.ts (AIV-P2-004) follows the link.
 test('Scenario: Open a scorecard (the link), by keyboard', async ({ page }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   const open = row(page, 'Daniel Novak').getByRole('link', { name: 'Open scorecard' });
   await expect(open).toHaveAttribute('href', /^\/app\/interviews\/[0-9a-f-]{36}$/);
   // Daniel's "Open scorecard", Arjun's "Guide ready" and Huda's overdue "Scorecard due, 2 days"; Daniel's row is first.
@@ -103,7 +103,7 @@ test('Scenario: Open a scorecard (the link), by keyboard', async ({ page }) => {
 
 test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await page.getByRole('radio', { name: 'Ongoing 4' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeChecked();
@@ -119,7 +119,7 @@ test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {
 
 test('Scenario: Empty state', async ({ page }) => {
   await signIn(page, { email: 'nadia@example.com' });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(page.getByText(EMPTY)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Ongoing 0' })).toBeChecked();
   await expect(page.getByText(/so far\.$/)).toHaveCount(0);
@@ -133,7 +133,7 @@ test('Scenario: Empty state', async ({ page }) => {
 // (the contract's `getScorecard` returns null for it, tested on PostgreSQL in tests/integration/src/interviews.test.ts).
 test("Scenario: Another workspace's interviews are not reachable", async ({ page, context }) => {
   await signIn(page, { email: AP });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   const theirs = await row(page, 'Daniel Novak').getByRole('link', { name: 'Open scorecard' }).getAttribute('href');
   expect(theirs).toMatch(/^\/app\/interviews\/[0-9a-f-]{36}$/);
   expect((await page.goto(theirs ?? ''))?.status()).toBe(200);
@@ -159,7 +159,7 @@ test('Scenario: A refused "Start interview" shows the No access page; allowed, i
   });
   const start = page.getByRole('button', { name: 'Start interview with Arjun Menon' });
   await signIn(page, { email });
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(start).toBeVisible();
   await expectRefused(
     page,
@@ -168,10 +168,10 @@ test('Scenario: A refused "Start interview" shows the No access page; allowed, i
       from interviews.interview where id = ${interviewId}`,
     () => start.click(),
   );
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await start.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Arjun Menon' })).toBeVisible();
-  await page.goto('/app/interviews');
+  await page.goto('/app/interviews?show=list');
   await expect(row(page, 'Arjun Menon').getByRole('cell').nth(4)).toHaveText('In progress');
 });
 
@@ -182,7 +182,7 @@ for (const theme of themes) {
   test(`axe passes on Interviews: ongoing, completed and empty (${theme})`, async ({ page, context }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     await signIn(page, { email: AP });
-    await page.goto('/app/interviews');
+    await page.goto('/app/interviews?show=list');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeVisible();
     await expectAccessible(page);
@@ -192,7 +192,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'nadia@example.com' });
-    await page.goto('/app/interviews');
+    await page.goto('/app/interviews?show=list');
     await expect(page.getByText(EMPTY)).toBeVisible();
     await expectAccessible(page);
   });

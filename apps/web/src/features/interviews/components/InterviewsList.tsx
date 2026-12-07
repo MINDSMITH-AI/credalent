@@ -23,6 +23,8 @@
 // - No search field, "Ask Credalent" or assistant panel: the shell leaves them out until they work (AIV-P1-095).
 // - A round with several interviewers (AIV-P1-281) reads "N of M scorecards in" under its round, and offers "Add
 //   interviewer" (a scheduled round) and "Not taking part" (one of several): the artboard draws one interviewer a round.
+// - The status colours are the calendar's (AIV-P1-311, owner, 7 Dec 2026), not the artboard's neutral and orange, and a
+//   "Cancelled" tab shows once an interview is.
 // - "Reschedule" on a booked row (AIV-P1-310): not on this artboard.
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
@@ -114,9 +116,10 @@ const tick = glyph(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 // Colour never alone: every status has its icon and its word (DESIGN.md).
 const statuses: Record<InterviewStatus, { tone: ChipTone; icon: ReactNode }> = {
   to_schedule: { tone: 'neutral', icon: clock },
-  scheduled: { tone: 'neutral', icon: clock },
-  in_progress: { tone: 'info', icon: microphone },
-  scorecard_due: { tone: 'warn', icon: clock },
+  // Upcoming blue, today orange, due red, done green (owner, 7 Dec 2026, AIV-P1-311), as on the calendar.
+  scheduled: { tone: 'info', icon: clock },
+  in_progress: { tone: 'warn', icon: microphone },
+  scorecard_due: { tone: 'err', icon: clock },
   completed: { tone: 'ok', icon: tick },
   cancelled: { tone: 'neutral', icon: clock },
 };
@@ -131,6 +134,9 @@ const cells: (Omit<DataTableColumn<InterviewRow>, 'header'> & { id: keyof Messag
   { id: 'competencies', cell: (row) => <span className="text-meta text-text-2">{row.competencies.join(', ')}</span> },
   { id: 'action', cell: (row) => <ActionCell row={row} /> },
 ];
+
+/** The tabs and table, for the calendar's List view. */
+export const ListBody = createContext<ReactNode>(null);
 
 /** What a row's actions call: `onSchedule` is null when this member cannot schedule (AIV-P2-007). */
 export const RowActions = createContext<{
@@ -149,46 +155,107 @@ export function InterviewsList({
   view,
   empty,
   guest,
-  switcher,
   calendar,
+  stacked = false,
+  onScheduleClosed,
 }: {
   view: InterviewsListView;
   empty?: ReactNode;
-  /** "List | Calendar" (AIV-P1-305); absent on a job's Interviews tab, which keeps its list. */
-  switcher?: ReactNode;
-  /** The calendar in place of the tabs and the table, inside the row actions' context; the dialogs stay shared. */
+  /** The Interviews page's calendar (AIV-P1-311), which draws the tabs and table itself (`ListBody`) in List. */
   calendar?: ReactNode;
+  /** A phone's width: each interview as a card, so nothing scrolls sideways (AIV-P1-311). */
+  stacked?: boolean;
+  onScheduleClosed?: ((event: Event) => void) | undefined;
   /** "Invite a guest interviewer" in the Schedule dialog (AIV-P1-281). */
   guest?: ReactNode;
 }) {
   const t = useTranslations('interviews');
   const ready = view.status === 'ready';
-  const total = ready ? view.counts.ongoing + view.counts.completed : 0;
+  const total = ready ? view.counts.ongoing + view.counts.completed + view.counts.cancelled : 0;
   const schedule = ready ? view.schedule : null;
   const meetingLink = ready ? view.meetingLink : null;
   const panel = ready ? view.panel : null;
   if (ready && total === 0 && empty) return empty;
-  return (
+  const list = (
     <div className="flex flex-col gap-6">
-      {schedule && (
-        <SuccessBanner>
-          {schedule.done &&
-            t(
-              `schedule.done.${schedule.done !== 'sent' && schedule.canInvite ? (`${schedule.done}Emailed` as const) : schedule.done}`,
-              { count: schedule.interviewerCount },
-            )}
-        </SuccessBanner>
-      )}
-      {meetingLink && <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>}
-      {switcher}
-      {ready && !calendar && (
+      {ready && (
         <FilterTabs
           label={t('viewsLabel')}
-          tabs={VIEWS.map((value) => ({ value, label: t(`views.${value}`), count: view.counts[value] }))}
+          // "Cancelled" only once there is one: an interviewer marked not taking part (AIV-P1-281).
+          tabs={VIEWS.filter((value) => value !== 'cancelled' || view.counts.cancelled > 0).map((value) => ({
+            value,
+            label: t(`views.${value}`),
+            count: view.counts[value],
+          }))}
           value={view.view}
           onValueChange={(value) => view.onViewChange(parseView(value))}
         />
       )}
+      {stacked && ready && view.rows.length > 0 ? (
+        <ul aria-label={t('caption')} className="flex flex-col">
+          {view.rows.map((row) => (
+            <li key={row.id} className="flex flex-col gap-2 border-t border-border py-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CandidateCell row={row} />
+                </div>
+                <StatusCell row={row} />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-meta">
+                <WhenCell row={row} />
+                <span>
+                  <RoundCell row={row} />
+                </span>
+                <InterviewerCell row={row} />
+              </div>
+              {row.competencies.length > 0 && (
+                <p className="text-meta text-text-2">
+                  {t('schedule.competencies', { list: row.competencies.join(', ') })}
+                </p>
+              )}
+              <ActionCell row={row} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <DataTable
+          caption={t('caption')}
+          columns={cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
+          rows={ready ? view.rows : []}
+          getRowId={(row) => row.id}
+          emptyMessage={
+            total === 0 ? t('empty') : t(ready && view.view === 'completed' ? 'emptyCompleted' : 'emptyOngoing')
+          }
+          loading={view.status === 'loading'}
+          loadingLabel={t('loading')}
+          {...(view.status === 'error' && {
+            error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
+          })}
+        />
+      )}
+      {ready && view.counts.completed > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
+          {t('summary', { count: view.counts.completed, people: view.people, jobs: view.jobs })}
+          <ValueBasis basis="observed" label={t('observed')} />
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Mounted while empty, so what they say is announced; they take no room until then. */}
+      <div className="-mb-6 flex flex-col has-[svg]:mb-0">
+        {schedule && (
+          <SuccessBanner>
+            {schedule.done &&
+              t(
+                `schedule.done.${schedule.done !== 'sent' && schedule.canInvite ? (`${schedule.done}Emailed` as const) : schedule.done}`,
+                { count: schedule.interviewerCount },
+              )}
+          </SuccessBanner>
+        )}
+        {meetingLink && <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>}
+      </div>
       <RowActions
         value={{
           onSchedule: schedule?.onOpen ?? null,
@@ -198,39 +265,16 @@ export function InterviewsList({
           onPanel: panel?.onOpen ?? null,
         }}
       >
-        {ready && calendar ? (
-          calendar
-        ) : (
-          <DataTable
-            caption={t('caption')}
-            columns={cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
-            rows={ready ? view.rows : []}
-            getRowId={(row) => row.id}
-            emptyMessage={
-              total === 0 ? t('empty') : t(ready && view.view === 'completed' ? 'emptyCompleted' : 'emptyOngoing')
-            }
-            loading={view.status === 'loading'}
-            loadingLabel={t('loading')}
-            {...(view.status === 'error' && {
-              error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
-            })}
-          />
-        )}
+        {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
       </RowActions>
-      {schedule && <ScheduleDialog view={schedule} guest={guest} />}
+      {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
       {meetingLink && <MeetingLinkDialog view={meetingLink} />}
       {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} />}
       {/* "Plan the next round" (AIV-P2-096): stays mounted so its outcome is announced. */}
-      {ready && (
+      {ready && !calendar && (
         <output className="text-meta text-text-2">
           {view.planNext.outcome ? t(`planNextOutcome.${view.planNext.outcome}`) : ''}
         </output>
-      )}
-      {ready && !calendar && view.counts.completed > 0 && (
-        <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-          {t('summary', { count: view.counts.completed, people: view.people, jobs: view.jobs })}
-          <ValueBasis basis="observed" label={t('observed')} />
-        </p>
       )}
     </div>
   );
@@ -291,55 +335,54 @@ function WhenCell({ row }: { row: InterviewRow }) {
   );
 }
 
-function StatusCell({ row }: { row: InterviewRow }) {
-  return <StatusChip status={row.status} />;
-}
-
-/** The status's icon and word; the calendar uses it too, so both say the same thing. */
-export function StatusChip({ status }: { status: InterviewStatus }) {
+function StatusCell({ row: { status, today, withdrawn } }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   return (
-    <Chip {...statuses[status]} className="whitespace-nowrap">
-      {t(`status.${status}`)}
+    <Chip
+      {...statuses[status]}
+      {...(status === 'scheduled' && today && { tone: 'warn' })}
+      className="whitespace-nowrap"
+    >
+      {/* Their part, not the candidate's interview, was called off (AIV-P1-281). */}
+      {withdrawn ? t('panel.withdraw') : t(`status.${status}`)}
     </Chip>
   );
 }
 
-const lineTones: Record<ChipTone, string> = {
-  neutral: 'text-text-2',
-  ok: 'text-ok-text',
-  warn: 'text-warn-text',
-  err: 'text-err-text',
-  info: 'text-info-text',
-};
-
-/** The same icon and word without the pill, which wraps inside a calendar entry as narrow as one day of the week. */
-export function StatusLine({ status }: { status: InterviewStatus }) {
-  const t = useTranslations('interviews');
-  const { tone, icon } = statuses[status];
+/** The row's action, and for admins and recruiters on an interview still open, its meeting link (AIV-P1-197). */
+function ActionCell({ row }: { row: InterviewRow }) {
+  const open = row.status !== 'completed' && row.status !== 'cancelled';
   return (
-    <span data-status={status} className={`flex shrink-0 gap-1 font-semibold ${lineTones[tone]}`}>
-      <span className="flex h-lh items-center">{icon}</span>
-      <span>{t(`status.${status}`)}</span>
+    <span className="flex flex-wrap items-center gap-2">
+      <RowAction row={row} />
+      {open && <PanelActions row={row} />}
     </span>
   );
 }
 
-/** The row's action, and for admins and recruiters on an interview still open, its meeting link (AIV-P1-197). */
-export function ActionCell({ row }: { row: InterviewRow }) {
+/**
+ * An open interview's meeting link and interviewers, for admins and recruiters; with `starts`, "Start interview" too.
+ * `many`: one of several interviewers' rows shown together, so each button names its interviewer.
+ */
+export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?: boolean; many?: boolean }) {
   const t = useTranslations('interviews');
-  const { onMeetingLink, onPanel } = use(RowActions);
-  const open = row.status !== 'completed' && row.status !== 'cancelled';
-  if (!onMeetingLink || !open) return <RowAction row={row} />;
+  const { start, onMeetingLink, onPanel } = use(RowActions);
   const name = row.candidate ?? t('unnamed');
   const verb = row.meetingUrl ? 'change' : 'add';
   const interviewer = row.interviewer ?? t('you');
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <RowAction row={row} />
-      <Button onClick={() => onMeetingLink(row)} aria-label={t(`meetingLink.${verb}For`, { name })}>
-        {t(`meetingLink.${verb}`)}
-      </Button>
+    <>
+      {many && <span className="w-full text-meta font-semibold text-text-2">{interviewer}</span>}
+      {starts && start && (
+        <Button disabled={start.pending} onClick={() => start.onStart(row.id)} aria-label={t('startFor', { name })}>
+          {t('start')}
+        </Button>
+      )}
+      {onMeetingLink && (
+        <Button onClick={() => onMeetingLink(row)} aria-label={t(`meetingLink.${verb}For`, { name })}>
+          {t(`meetingLink.${verb}`)}
+        </Button>
+      )}
       {/* AIV-P1-281: a scheduled round takes more interviewers; one of several may be marked not taking part. */}
       {onPanel && row.status === 'scheduled' && (
         <Button onClick={() => onPanel(row, 'add')} aria-label={t('panel.addFor', { name })}>
@@ -351,10 +394,11 @@ export function ActionCell({ row }: { row: InterviewRow }) {
           {t('panel.withdraw')}
         </Button>
       )}
-    </span>
+    </>
   );
 }
 
+/** Its buttons and links, for the caller's wrapping row. */
 export function RowAction({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
   const { onSchedule, start, planNext } = use(RowActions);
@@ -378,7 +422,7 @@ export function RowAction({ row }: { row: InterviewRow }) {
   );
   if (starts || action?.kind === 'schedule')
     return (
-      <span className="flex flex-wrap gap-2">
+      <>
         {action?.kind === 'schedule' && (
           <Button onClick={() => onSchedule?.(row)} aria-label={t('schedule.openFor', { name })}>
             {t('schedule.open')}
@@ -392,7 +436,7 @@ export function RowAction({ row }: { row: InterviewRow }) {
             {t('schedule.move')}
           </Button>
         )}
-      </span>
+      </>
     );
   const { nextRound } = row;
   if (nextRound && planNext) {
