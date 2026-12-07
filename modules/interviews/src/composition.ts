@@ -308,13 +308,14 @@ export function createInterviewJoin(config: {
           after: { ...wordingParts(version), via: 'signed link' },
         },
       ),
-    auditConsentRecorded: ({ tx, workspaceId }, { interviewId, candidateId, version, answers }) =>
+    // The answers stay in the row, never in this append-only copy: erasure can delete the row, and an extra-time request can stand in for health information.
+    auditConsentRecorded: ({ tx, workspaceId }, { interviewId, candidateId, version }) =>
       audit.record(
         { tx, workspaceId, actor: { type: 'candidate', id: candidateId } },
         {
           action: 'interview.consent_recorded',
           subject: { type: 'interview', id: interviewId },
-          after: { ...wordingParts(version), ...answers, via: 'signed link' },
+          after: { ...wordingParts(version), via: 'signed link' },
         },
       ),
   });

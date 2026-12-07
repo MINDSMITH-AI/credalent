@@ -169,8 +169,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['modules/assessment/src/application/rank.ts', 'modules/assessment/src/infrastructure/repository.ts']);
   });
 
-  // SAFETY: mutation check: removed the consent-not-assessed check -> this test failed
-  it('a scoring or ranking file, or the AI package, naming the candidate consent answers is reported (AIV-P1-200)', () => {
+  // SAFETY: mutation check: removed `interview-join` from the reader allow-list -> 'the repository has no violations' failed; removed the check itself -> this test failed
+  it('a file outside the consent readers list naming the candidate consent answers is reported, a listed reader is not (AIV-P1-200)', () => {
     expect(
       findViolations(fixture('consent-not-assessed'))
         .filter((v) => v.rule === 'consent-not-assessed')
@@ -179,6 +179,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual([
       'modules/assessment/src/application/rank.ts',
       'modules/assessment/src/infrastructure/repository.ts',
+      'modules/decisions/src/application/decide.ts',
+      'modules/interviews/src/application/submit.ts',
       'packages/ai/src/x.ts',
     ]);
   });

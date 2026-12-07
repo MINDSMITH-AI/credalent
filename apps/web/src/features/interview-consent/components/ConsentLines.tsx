@@ -2,7 +2,7 @@
 
 // AIV-P1-200: what the candidate agreed to, as the live page's header and the calendar's panel show it: "Transcription
 // agreed" or "Notes only", "Tasks agreed" or "No tasks", "Extra time requested", each a status badge (icon and word).
-// A "no" is neutral, never a warning: declining never counts against the candidate (AGENTS.md 1.5).
+// Yes and no share one neutral tone, so neither reads as pass or fail: declining never counts against the candidate (AGENTS.md 1.5).
 import { useTranslations } from '@credalent/i18n/react';
 import { StatusBadge } from '@credalent/ui';
 import { stoppedDuringCall, type ConsentView } from '../domain/consent.ts';
@@ -21,14 +21,14 @@ export function ConsentLines({
     <ul aria-label={t('label')} className="flex flex-wrap items-center gap-2">
       <li>
         {consent?.transcription ? (
-          <StatusBadge status="supported" label={t('transcription')} />
+          <StatusBadge status="informational" label={t('transcription')} />
         ) : (
           <StatusBadge status="informational" label={stopped ? t('notesFrom', { at: stopped }) : t('notes')} />
         )}
       </li>
       <li>
         {consent?.challenges ? (
-          <StatusBadge status="supported" label={t('tasks')} />
+          <StatusBadge status="informational" label={t('tasks')} />
         ) : (
           <StatusBadge status="informational" label={t('noTasks')} />
         )}

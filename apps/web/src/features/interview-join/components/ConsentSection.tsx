@@ -5,7 +5,7 @@
 // join action never depends on it: "No, notes only", or no answer, joins the same. "Save my answers" is a secondary
 // button, so the page keeps one primary action (the join link).
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Checkbox, RadioGroup } from '@credalent/ui';
+import { buttonClassName, Checkbox, RadioGroup } from '@credalent/ui';
 import { useId } from 'react';
 import type { ConsentModel } from '../domain/consent.ts';
 
@@ -17,17 +17,25 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
   // namespace here and picks by `model.wording`, so an answer given on the first keeps showing it.
   const c = useTranslations('interviewJoin.consent.interview-consent@1');
   const noteId = useId();
+  const transcriptionDetailId = useId();
+  const challengesDetailId = useId();
   const { choice, result } = model;
+  // `gone` never reaches here: the page above shows the closed-link page.
   const problem = result && result.status !== 'saved' ? result.status : null;
-  const status = model.started
-    ? model.transcribing
-      ? 'startedAgreed'
-      : result?.status === 'saved'
-        ? 'stopped'
-        : 'startedNotes'
-    : model.answered
-      ? 'saved'
-      : 'notAnswered';
+  const notTaken = result?.status === 'saved' && !result.taken;
+  const status = notTaken
+    ? 'notTaken'
+    : model.started
+      ? model.transcribing
+        ? 'startedAgreed'
+        : result?.status === 'saved'
+          ? 'stopped'
+          : 'startedNotes'
+      : model.unsaved
+        ? 'unsaved'
+        : model.answered
+          ? 'saved'
+          : 'notAnswered';
   return (
     <section aria-labelledby="consent-title" className="flex flex-col gap-4">
       <h2 id="consent-title" className="font-display text-[20px] font-bold">
@@ -43,13 +51,13 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
               value={yesNo(choice.transcription)}
               onValueChange={(value) => model.onChange({ transcription: value === 'yes' })}
               disabled={model.pending}
-              aria-describedby="transcription-detail"
+              aria-describedby={transcriptionDetailId}
               options={[
                 { value: 'yes', label: c('yesTranscribe') },
                 { value: 'no', label: c('noNotes') },
               ]}
             />
-            <p id="transcription-detail" className="max-w-[62ch] text-meta text-text-2">
+            <p id={transcriptionDetailId} className="max-w-[62ch] text-meta text-text-2">
               {c('transcriptionDetail')}
             </p>
           </div>
@@ -60,13 +68,13 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
               value={yesNo(choice.challenges)}
               onValueChange={(value) => model.onChange({ challenges: value === 'yes' })}
               disabled={model.pending}
-              aria-describedby="challenges-detail"
+              aria-describedby={challengesDetailId}
               options={[
                 { value: 'yes', label: c('yes') },
                 { value: 'no', label: c('no') },
               ]}
             />
-            <p id="challenges-detail" className="max-w-[62ch] text-meta text-text-2">
+            <p id={challengesDetailId} className="max-w-[62ch] text-meta text-text-2">
               {c('challengesDetail')}
             </p>
           </div>
@@ -76,18 +84,30 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
             disabled={model.pending}
             onChange={(event) => model.onChange({ extraTime: event.target.checked })}
           />
-          <Button className="self-start" disabled={model.pending} onClick={model.onSave} aria-describedby={noteId}>
+          <button
+            type="button"
+            className={`${buttonClassName()} self-start`}
+            aria-disabled={model.pending}
+            onClick={model.onSave}
+            aria-describedby={noteId}
+          >
             {t('consent.save')}
-          </Button>
+          </button>
         </>
       )}
       {model.started && model.transcribing && (
-        <Button className="self-start" disabled={model.pending} onClick={model.onStop} aria-describedby={noteId}>
+        <button
+          type="button"
+          className={`${buttonClassName()} self-start`}
+          aria-disabled={model.pending}
+          onClick={model.onStop}
+          aria-describedby={noteId}
+        >
           {t('consent.stop')}
-        </Button>
+        </button>
       )}
-      {/* Mounted empty, so a message that appears is announced. */}
-      <output id={noteId} className="block max-w-[62ch] text-meta text-text-2">
+      {/* Mounted empty, so a message that appears is announced. aria-disabled, not disabled, on the buttons (the shared Button follows `disabled` only): a disabled button drops the focus. */}
+      <output id={noteId} ref={model.noteRef} tabIndex={-1} className="block max-w-[62ch] text-meta text-text-2">
         {problem ? '' : t(`consent.${status}`)}
       </output>
       <p role="alert" className="text-meta font-semibold text-err-text empty:hidden">

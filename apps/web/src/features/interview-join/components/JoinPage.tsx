@@ -30,7 +30,6 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
   const g = useTranslations('interviewJoin.guidelines.interview-guidelines@1');
   const errorId = useId();
   const { page, result } = model;
-  if (result?.status === 'gone') return <JoinClosed reason="gone" />;
   const at = new Date(page.scheduledAt);
   const problem = result && result.status !== 'read' ? result.status : null;
   return (

@@ -166,7 +166,8 @@ const answered = (minute: number, over: Partial<ConsentRow> = {}): ConsentRow =>
 describe('recordConsent (AIV-P1-200)', () => {
   it('stores one row with the time and the wording, audits it last, and shows it on the page', async () => {
     const { join, rows, ports, order } = joinSetup();
-    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, YES);
+    const { page, taken } = (await join.recordConsent(TOKEN, CONSENT_VERSION, YES)) ?? {};
+    expect(taken).toBe(true);
     expect(rows).toEqual([
       { id: id(80), workspaceId: 'w1', interviewId: id(60), ...YES, wordingVersion: CONSENT_VERSION, answeredAt: NOW },
     ]);
@@ -175,20 +176,21 @@ describe('recordConsent (AIV-P1-200)', () => {
       interviewId: id(60),
       candidateId: id(30),
       version: CONSENT_VERSION,
-      answers: YES,
     });
+    // SAFETY: mutation check: put the answers back in the audit entry -> this test failed (D1: the append-only copy holds no answers)
+    expect(JSON.stringify(vi.mocked(ports.auditConsentRecorded).mock.calls)).not.toContain('transcription');
     expect(order).toEqual(['store', 'audit']);
   });
 
   it('"No, notes only" is an answer of its own, and joining is the same with it', async () => {
     const { join, rows } = joinSetup(link({ guidelinesReadAt: NOW, guidelinesVersion: GUIDELINES_VERSION }));
-    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, {
+    const saved = await join.recordConsent(TOKEN, CONSENT_VERSION, {
       transcription: false,
       challenges: false,
       extraTime: false,
     });
     expect(rows).toHaveLength(1);
-    expect(page).toMatchObject({ consent: { transcription: false }, meetingUrl: MEETING });
+    expect(saved?.page).toMatchObject({ consent: { transcription: false }, meetingUrl: MEETING });
   });
 
   it('a repeat of the answer in force stores and audits nothing', async () => {
@@ -201,9 +203,9 @@ describe('recordConsent (AIV-P1-200)', () => {
 
   it('a changed answer before the call is a new row: the latest is in force', async () => {
     const { join, rows } = joinSetup(link(), interview(), NOW, [answered(-10, { transcription: true })]);
-    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, { ...YES, transcription: false });
+    const saved = await join.recordConsent(TOKEN, CONSENT_VERSION, { ...YES, transcription: false });
     expect(rows).toHaveLength(2);
-    expect(page?.consent?.transcription).toBe(false);
+    expect(saved?.page.consent?.transcription).toBe(false);
   });
 
   it('once the call has started only "stop transcription" is taken, keeping the other answers', async () => {
@@ -211,22 +213,24 @@ describe('recordConsent (AIV-P1-200)', () => {
     const agreed = answered(-5, { challenges: true, extraTime: true });
     const { join, rows } = joinSetup(link(), interview(), at, [agreed]);
     expect(await join.recordConsent(TOKEN, CONSENT_VERSION, { ...YES, challenges: false })).toMatchObject({
-      started: true,
-      consent: { transcription: true, challenges: true },
+      page: { started: true, consent: { transcription: true, challenges: true } },
+      taken: false,
     });
     expect(rows).toHaveLength(1);
-    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, {
-      transcription: false,
-      challenges: false,
-      extraTime: false,
-    });
+    const { page, taken } =
+      (await join.recordConsent(TOKEN, CONSENT_VERSION, {
+        transcription: false,
+        challenges: false,
+        extraTime: false,
+      })) ?? {};
+    expect(taken).toBe(true);
     expect(rows.at(-1)).toMatchObject({ transcription: false, challenges: true, extraTime: true, answeredAt: at });
     expect(page?.consent).toMatchObject({ transcription: false, challenges: true });
   });
 
   it('after the start, a first "yes" is not taken: nothing was agreed at its start', async () => {
     const { join, rows } = joinSetup(link(), interview(), new Date(AT.getTime() + 60_000));
-    await join.recordConsent(TOKEN, CONSENT_VERSION, YES);
+    expect(await join.recordConsent(TOKEN, CONSENT_VERSION, YES)).toMatchObject({ taken: false });
     expect(rows).toHaveLength(0);
   });
 

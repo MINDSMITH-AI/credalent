@@ -256,7 +256,7 @@ describe('loadInterviews', () => {
             withdrawnAt: null,
           },
         ],
-        ['i2', null],
+        ['i2', undefined],
       ]),
     );
   });

@@ -30,6 +30,8 @@ const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src
 
 const AYESHA = '0190d4a2-0000-7000-8000-0000000a1e5a'; // recruiter and admin, creator of both workspaces
 const LINA = '0190d4a2-0000-7000-8000-0000000011aa'; // interviewer granted Senior AI Engineer
+const HANA = '0190d4a2-0000-7000-8000-0000000b0a4a'; // hiring owner granted Senior AI Engineer
+const OMAR = '0190d4a2-0000-7000-8000-0000000b0a4b'; // interviewer with no grant
 const NOW = new Date('2026-12-08T09:55:00.000Z'); // Tue 8 Dec, 13:55 in Dubai
 const TWO_HOURS = 2 * 3_600_000;
 const AT = new Date('2026-12-08T10:00:00.000Z'); // 14:00 in Dubai
@@ -162,7 +164,8 @@ beforeAll(async () => {
   w2 = await newWorkspace('Gulf Talent Partners');
   await withWorkspace(app, w1, (tx) =>
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-      (${w1}, ${LINA}, 'interviewer', 'active')`),
+      (${w1}, ${LINA}, 'interviewer', 'active'), (${w1}, ${HANA}, 'hiring_owner', 'active'),
+      (${w1}, ${OMAR}, 'interviewer', 'active')`),
   );
   jobId = await as(
     AYESHA,
@@ -194,6 +197,7 @@ beforeAll(async () => {
     const sent = await jobs.submitRubric(ctx, saved.id);
     await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
     await workspaces.grantJobAccess(ctx, { userId: LINA, jobId });
+    await workspaces.grantJobAccess(ctx, { userId: HANA, jobId });
   });
   const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, jobId));
   competencyId = rubric?.competencies[0]?.id ?? '';
@@ -474,8 +478,11 @@ describe('Scenario: Agree to both and ask for extra time (AIV-P1-200)', () => {
     const interviewId = await newInterview('Daniel Novak');
     const token = await issue(interviewId);
     const before = await writes();
-    const page = await pages.recordConsent(token, CONSENT_VERSION, YES);
-    expect(page).toMatchObject({ consent: { ...YES, wordingVersion: 'interview-consent@1' }, started: false });
+    const saved = await pages.recordConsent(token, CONSENT_VERSION, YES);
+    expect(saved).toMatchObject({
+      page: { consent: { ...YES, wordingVersion: 'interview-consent@1' }, started: false },
+      taken: true,
+    });
     expect([...(await answers(interviewId))]).toEqual([
       { transcription: true, challenges: true, extra_time: true, wording_version: 'interview-consent@1' },
     ]);
@@ -484,7 +491,8 @@ describe('Scenario: Agree to both and ask for extra time (AIV-P1-200)', () => {
       action: 'interview.consent_recorded',
       actor_type: 'candidate',
       subject_id: interviewId,
-      after: { wording: 'interview-consent', revision: '1', via: 'signed link', ...YES },
+      // The answers stay in the row: the audit copy is append-only, and an extra-time request can stand in for health information.
+      after: { wording: 'interview-consent', revision: '1', via: 'signed link' },
     });
     expect(JSON.stringify(entry)).not.toContain(token);
     // Nothing else changed: no interview, event or email, so no stage, score or rank either.
@@ -542,13 +550,14 @@ describe('Scenario: Withdrawing during the call is honoured from that moment (AI
     at = new Date(AT.getTime() + 2 * 60_000);
     // A change of mind to "no tasks" after the start is not taken.
     expect(await pages.recordConsent(token, CONSENT_VERSION, { ...YES, challenges: false })).toMatchObject({
-      started: true,
-      consent: YES,
+      page: { started: true, consent: YES },
+      taken: false,
     });
     expect(await answers(interviewId)).toHaveLength(1);
     at = new Date(AT.getTime() + 20 * 60_000);
     expect(await pages.recordConsent(token, CONSENT_VERSION, { ...YES, transcription: false })).toMatchObject({
-      consent: { transcription: false, challenges: true, extraTime: true },
+      page: { consent: { transcription: false, challenges: true, extraTime: true } },
+      taken: true,
     });
     expect(await answers(interviewId)).toHaveLength(2);
     expect(await as(AYESHA, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toMatchObject({
@@ -589,10 +598,20 @@ describe('Scenario: The wording shown is the wording recorded, and answers stay 
     expect((await writes())?.['emails']).toBe(before?.['emails']);
   });
 
-  it('another workspace reads no answer, and a hiring owner or interviewer with no grant sees none', async () => {
+  it('another workspace reads no answer, and a hiring owner and an interviewer with no grant see none', async () => {
     const interviewId = await newInterview('Daniel Novak');
     await pages.recordConsent(await issue(interviewId), CONSENT_VERSION, YES);
     expect(await as(AYESHA, w2, (ctx) => interviews.getConsent(ctx, interviewId))).toBeNull();
     expect(await as(AYESHA, w2, (ctx) => interviews.listConsents(ctx, [interviewId]))).toEqual({});
+    // SAFETY: mutation check: skipped the `interview.schedule` check for a viewer who is not the interviewer -> the hiring owner case failed (D2)
+    for (const who of [HANA, OMAR]) {
+      expect(await as(who, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toBeNull();
+      expect(await as(who, w1, (ctx) => interviews.listConsents(ctx, [interviewId]))).toEqual({});
+    }
+    // The recruiter and the interview's own interviewer do read it.
+    for (const who of [AYESHA, LINA])
+      expect(await as(who, w1, (ctx) => interviews.listConsents(ctx, [interviewId]))).toMatchObject({
+        [interviewId]: YES,
+      });
   });
 });

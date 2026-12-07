@@ -1,5 +1,5 @@
 import type { Strength } from '@credalent/evidence';
-import type { ConsentView } from '@/features/interview-consent';
+import type { ConsentView } from '@/features/interview-consent/domain/consent.ts';
 import {
   notAssessed,
   rebuildDraft,

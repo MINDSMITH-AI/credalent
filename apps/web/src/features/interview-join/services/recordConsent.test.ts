@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordConsent } from './recordConsent.ts';
 
 // AIV-P1-200: the candidate's answers as the public action takes them. The storage, the started-call rule, the audit and
-// the RLS are proven in modules/interviews (candidateLinks.test.ts) and tests/integration/src/interview-consent.test.ts.
+// the RLS are proven in modules/interviews (candidateLinks.test.ts) and tests/integration/src/interview-join.test.ts.
 const TOKEN = 'synthetic-join-token-for-tests-only-000000';
 const AT = new Date('2099-12-08T10:00:00.000Z');
 const ANSWERS = { transcription: true, challenges: false, extraTime: true };
@@ -32,11 +32,12 @@ beforeEach(() => {
 
 describe('recordConsent', () => {
   it('hands the token, the shown wording and only the three answers to the module, and answers the page', async () => {
-    fake.record.mockResolvedValueOnce(page);
+    fake.record.mockResolvedValueOnce({ page, taken: true });
     const outcome = await recordConsent({ token: TOKEN, version: 'interview-consent@1', ...ANSWERS });
     expect(fake.record).toHaveBeenCalledExactlyOnceWith(TOKEN, 'interview-consent@1', ANSWERS);
     expect(outcome).toMatchObject({
       status: 'saved',
+      taken: true,
       page: { consent: ANSWERS, consentWording: 'interview-consent@1' },
     });
   });
@@ -78,8 +79,16 @@ describe('recordConsent', () => {
   });
 
   it('logs nothing when it works', async () => {
-    fake.record.mockResolvedValueOnce(page);
+    fake.record.mockResolvedValueOnce({ page, taken: true });
     await recordConsent({ token: TOKEN, version: 'interview-consent@1', ...ANSWERS });
     expect(fake.log).not.toHaveBeenCalled();
+  });
+
+  it('passes on whether the module took the answer', async () => {
+    fake.record.mockResolvedValueOnce({ page, taken: false });
+    expect(await recordConsent({ token: TOKEN, version: 'interview-consent@1', ...ANSWERS })).toMatchObject({
+      status: 'saved',
+      taken: false,
+    });
   });
 });

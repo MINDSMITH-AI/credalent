@@ -15,7 +15,8 @@ export const consentSchema = z.strictObject({
 export type ConsentChoice = { transcription: boolean; challenges: boolean; extraTime: boolean };
 
 /** `gone`: the link is not open, whatever the reason. */
-export type ConsentResult = { status: 'saved'; page: JoinView } | { status: 'gone' | 'limited' | 'failed' };
+export type ConsentResult =
+  { status: 'saved'; page: JoinView; taken: boolean } | { status: 'gone' | 'limited' | 'failed' };
 
 export type ConsentModel = {
   /** The wording version to show: the one answered, or the current one. */
@@ -24,6 +25,10 @@ export type ConsentModel = {
   choice: ConsentChoice;
   /** False before the first answer. */
   answered: boolean;
+  /** The choice on screen differs from the answer in force: nothing is saved until "Save my answers". */
+  unsaved: boolean;
+  /** Where "Stop transcription" puts the focus once it is done. */
+  noteRef: { current: HTMLOutputElement | null };
   started: boolean;
   /** The answer in force says yes to a transcript. */
   transcribing: boolean;

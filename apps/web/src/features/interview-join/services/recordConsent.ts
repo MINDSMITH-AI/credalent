@@ -21,8 +21,8 @@ export const recordConsent = publicEntry(
     if (!parsed.success) return { status: 'gone' };
     const { token, version, ...answers } = parsed.data;
     try {
-      const page = await getInterviewJoin().recordConsent(token, version, answers);
-      return page ? { status: 'saved', page: toJoinView(page) } : { status: 'gone' };
+      const saved = await getInterviewJoin().recordConsent(token, version, answers);
+      return saved ? { status: 'saved', page: toJoinView(saved.page), taken: saved.taken } : { status: 'gone' };
     } catch (error) {
       unstable_rethrow(error);
       log.error(

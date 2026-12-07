@@ -17,7 +17,8 @@ export function useConsentController(
   const [pending, setPending] = useState(false);
   // A ref, not state: two presses in one tick both see the state from before.
   const busy = useRef(false);
-  async function send(answers: ConsentChoice) {
+  const noteRef = useRef<HTMLOutputElement>(null);
+  async function send(answers: ConsentChoice, stopping = false) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
@@ -30,18 +31,22 @@ export function useConsentController(
     }
     setResult(outcome);
     setPending(false);
+    // The button is about to go: the always-mounted result line takes the focus (not a state change, so no effect).
+    if (stopping) noteRef.current?.focus();
     busy.current = false;
   }
   return {
     wording: page.consentWording,
     choice,
     answered: page.consent !== null,
+    unsaved: (['transcription', 'challenges', 'extraTime'] as const).some((k) => choice[k] !== (page.consent ?? NO)[k]),
+    noteRef,
     started: page.started,
     transcribing: page.consent?.transcription === true,
     pending,
     result,
     onChange: (patch) => setChoice((now) => ({ ...now, ...patch })),
     onSave: () => void send(choice),
-    onStop: () => void send({ ...(page.consent ?? NO), transcription: false }),
+    onStop: () => void send({ ...(page.consent ?? NO), transcription: false }, true),
   };
 }

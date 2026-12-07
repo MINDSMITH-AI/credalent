@@ -28,7 +28,8 @@ export type Consent = ConsentAnswers & { wordingVersion: string; answeredAt: Dat
 /** The newest answer is the one in force; no answer is null, which every reader counts as no (AGENTS.md 1.2). */
 // SAFETY: a missing answer is null, never a default of yes.
 export function consentInForce(rows: readonly ConsentRow[]): Consent | null {
-  const sorted = rows.toSorted((a, b) => a.answeredAt.getTime() - b.answeredAt.getTime());
+  // Ties (two answers in one instant) break by id, which is a uuidv7 and so in creation order.
+  const sorted = rows.toSorted((a, b) => a.answeredAt.getTime() - b.answeredAt.getTime() || a.id.localeCompare(b.id));
   const last = sorted.at(-1);
   if (!last) return null;
   const { transcription, challenges, extraTime, wordingVersion, answeredAt } = last;

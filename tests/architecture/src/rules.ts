@@ -135,10 +135,23 @@ const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|qua
 // (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
 const GUIDELINES_TICK =
   /\bcandidateLinks?\b|candidate_links|\bguidelinesRead|guidelines_read|\bGUIDELINES_VERSION\b|\bguidelinesVersion\b|guidelines_version/;
-// AIV-P1-200: the candidate's consent answers (a transcript, live tasks, extra time) are a request, never a signal. Nothing
-// that scores or ranks (modules/assessment, the AI package) names their table, the reads or the wording version.
+// AIV-P1-200: the candidate's consent answers (a transcript, live tasks, extra time) are a request, never a signal, so
+// they are read only by the files listed here (an allow-list, not a deny-list: a new reader must be added by name, in a
+// reviewed change). Anything else naming the table, its reads or their types is a violation. "Consent" alone is the
+// candidate-account consent (AIV-P3-849), a different thing, so that module is outside the rule.
 const CONSENT_ANSWERS =
-  /\bcandidateConsents?\b|candidate_consents|\b(?:getConsent|listConsents|consentInForce)\b|\bCONSENT_VERSION\b|\bextraTime\b|extra_time/;
+  /\bcandidateConsents?\b|candidate_consents|\b(?:getConsent|listConsents|consentInForce)\b|\bCONSENT_VERSION\b|\bextraTime\b|extra_time|\bconsentAnswers\b|\btranscriptionWindow\b|\bConsent(?:View|Answers)?\b/;
+const CONSENT_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;
+const CONSENT_READERS = [
+  /^modules\/interviews\/src\/(?:domain\/(?:consent|transcript)|application\/(?:consent|candidateLinks|transcripts)|contracts\/index|composition)\.ts$/,
+  /^modules\/interviews\/src\/infrastructure\/(?:(?:consentRepository|transcriptRepository|schema)\.ts|migrations\/)/,
+  /^apps\/web\/src\/features\/(?:interview-consent|interview-join)\//,
+  /^apps\/web\/src\/features\/interviews\/(?:services\/loadInterviews|domain\/interviews)\.ts$/,
+  /^apps\/web\/src\/features\/scorecard\/(?:services\/loadScorecard|domain\/scorecard)\.ts$/,
+  /^modules\/candidate-accounts\//,
+];
+// SAFETY: a comment that names the concept is not a reader.
+const noComments = (text: string) => text.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '');
 const WORKSPACES_FILE = (file: string, name: string) =>
   new RegExp(`modules[/\\\\]workspaces[/\\\\]src[/\\\\]${name.replace('/', '[/\\\\]')}\\.ts$`).test(file);
 const SKIP = new Set(['node_modules', '.next', 'dist', 'coverage', '.turbo', 'fixtures', '.venv']);
@@ -320,11 +333,16 @@ export function findViolations(root: string): Violation[] {
             file: rel,
             detail: 'assessment, ranking and the AI package never read the candidate guidelines tick (AIV-P1-199)',
           });
-        if ((unit === 'modules/assessment' || unit === 'packages/ai') && CONSENT_ANSWERS.test(text))
+        if (
+          CONSENT_SOURCE.test(file) &&
+          !CONSENT_READERS.some((reader) => reader.test(rel.split(sep).join('/'))) &&
+          CONSENT_ANSWERS.test(noComments(text))
+        )
           violations.push({
             rule: 'consent-not-assessed',
             file: rel,
-            detail: 'assessment, ranking and the AI package never read the candidate consent answers (AIV-P1-200)',
+            detail:
+              'only the interviews module, the interview-consent, interview-join, interviews and scorecard features read the candidate consent answers; nothing that scores, ranks or decides does (AIV-P1-200)',
           });
         if (
           ((unit === 'modules/assessment' || unit === 'packages/ai') &&

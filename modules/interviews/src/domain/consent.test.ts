@@ -25,6 +25,13 @@ describe('the candidate consent in force (AIV-P1-200)', () => {
     expect(consentInForce(rows.slice(1))).toMatchObject({ transcription: true, extraTime: true });
   });
 
+  it('two answers in one instant: the later id (uuidv7) is in force, whatever order the rows come in', () => {
+    const a = row(5, true, { id: '0190-a' });
+    const b = row(5, false, { id: '0190-b' });
+    expect(consentInForce([a, b])?.transcription).toBe(false);
+    expect(consentInForce([b, a])?.transcription).toBe(false);
+  });
+
   it('a withdrawal keeps the time it was made, and a first "no" is not a withdrawal', () => {
     expect(consentInForce([row(0, true), row(20, false)])?.withdrawnAt).toEqual(new Date('2026-12-08T10:20:00.000Z'));
     expect(consentInForce([row(0, false)])?.withdrawnAt).toBeNull();

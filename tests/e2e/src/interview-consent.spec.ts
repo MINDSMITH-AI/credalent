@@ -138,17 +138,27 @@ test('Scenario: Agree to both and ask for extra time, by keyboard, and the inter
     await expect(theirs.getByText('You have not answered yet. No answer counts as no.')).toBeVisible();
     const yes = theirs.getByRole('radio', { name: 'Yes, transcribe' });
     await hydrated(yes);
-    // Keyboard: the radio is reached with Tab, ArrowUp picks "Yes, transcribe" and Space ticks extra time.
-    await theirs.getByRole('radio', { name: 'No, notes only' }).focus();
+    // Keyboard only: Tab reaches each radio group, ArrowUp picks "Yes", Space ticks extra time, Tab reaches Save.
+    await theirs.getByRole('checkbox', { name: 'I have read the guidelines' }).focus();
+    await theirs.keyboard.press('Tab');
+    await expect(theirs.getByRole('radio', { name: 'No, notes only' })).toBeFocused();
     await theirs.keyboard.press('ArrowUp');
     await expect(yes).toBeChecked();
-    await theirs.getByRole('radio', { name: 'Yes', exact: true }).check();
-    await theirs.getByRole('checkbox', { name: 'I would like extra time on timed tasks.' }).focus();
+    await theirs.keyboard.press('Tab');
+    await expect(theirs.getByRole('radio', { name: 'No', exact: true })).toBeFocused();
+    await theirs.keyboard.press('ArrowUp');
+    await expect(theirs.getByRole('radio', { name: 'Yes', exact: true })).toBeChecked();
+    await theirs.keyboard.press('Tab');
+    await expect(theirs.getByRole('checkbox', { name: 'I would like extra time on timed tasks.' })).toBeFocused();
     await theirs.keyboard.press('Space');
+    await expect(theirs.getByText('Not saved yet. Save to apply.')).toBeVisible();
+    await theirs.keyboard.press('Tab');
     const save = theirs.getByRole('button', { name: 'Save my answers' });
-    await save.focus();
+    await expect(save).toBeFocused();
     await theirs.keyboard.press('Enter');
     await expect(theirs.getByText('Your answers are saved. You can change them until the call starts.')).toBeVisible();
+    // The button is aria-disabled while it waits, not disabled, so the focus stays where the candidate left it.
+    await expect(save).toBeFocused();
     expect(await answers('Daniel Novak')).toEqual([
       { transcription: true, challenges: true, extra_time: true, wording_version: 'interview-consent@1' },
     ]);
@@ -238,9 +248,12 @@ test('Scenario: Withdrawing during the call is honoured from that moment', async
     await expectAccessible(theirs);
     const stop = theirs.getByRole('button', { name: 'Stop transcription' });
     await hydrated(stop);
-    await stop.click();
+    await stop.focus();
+    await theirs.keyboard.press('Enter');
     await expect(theirs.getByText(/Transcription stopped\./)).toBeVisible();
     await expect(stop).toHaveCount(0);
+    // The button is gone: the focus moves to the result line, not to the top of the page.
+    await expect(theirs.locator('output')).toBeFocused();
   } finally {
     await candidate.close();
   }
@@ -272,6 +285,17 @@ test('Scenario: On a phone the answers hold together, with touch-sized actions',
     ])
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     expect(await theirs.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // After the start the one action left is "Stop transcription": also 44 px.
+    await rows(sql`insert into interviews.candidate_consents
+      (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+      values (gen_random_uuid(), ${workspaceId}, ${id('Priya Nair')}, true, false, false, 'interview-consent@1', now() - interval '1 hour')`);
+    await rows(
+      sql`update interviews.interview set scheduled_at = now() - interval '20 minutes' where id = ${id('Priya Nair')}`,
+    );
+    await theirs.reload();
+    const stop = theirs.getByRole('button', { name: 'Stop transcription' });
+    await hydrated(stop);
+    expect((await stop.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   } finally {
     await phone.close();
   }

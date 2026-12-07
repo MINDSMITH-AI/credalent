@@ -196,10 +196,10 @@ export interface InterviewJoin {
    * The candidate's answers (AIV-P1-200): a transcript, live tasks and extra time (`ConsentAnswers`). Stores a new row with
    * the time and the wording version (`CONSENT_VERSION`) and audits `interview.consent_recorded` last, by the candidate;
    * the newest row is in force. Until the scheduled time any answer is taken, then only "stop transcription". A repeat of
-   * the answer in force writes nothing. Null for a closed link, another wording version or input that is not three
+   * the answer in force writes nothing; `taken` is false for an answer not allowed after the start. Null for a closed link, another wording version or input that is not three
    * booleans. Joining never depends on it, and nothing that scores, ranks or moves a candidate reads it.
    */
-  recordConsent(token: string, version: string, answers: unknown): Promise<JoinPage | null>;
+  recordConsent(token: string, version: string, answers: unknown): Promise<{ page: JoinPage; taken: boolean } | null>;
 }
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
@@ -292,8 +292,8 @@ export interface InterviewsContract {
    */
   issueCandidateLink(ctx: WorkspaceContext, interviewId: string): Promise<IssuedLink>;
   /**
-   * The candidate's answer in force for an interview (AIV-P1-200), or null when there is none or the member may not see the
-   * interview (`interview.view` on its job; an interviewer, their own). No answer counts as no. Read only by the transcript
+   * The candidate's answer in force for an interview (AIV-P1-200), or null when there is none or the member is neither a holder
+   * of `interview.schedule` on its job (admins, recruiters) nor its own interviewer: a hiring owner never sees it. No answer counts as no. Read only by the transcript
    * and challenge gates, the live page and the interview calendar's panel.
    */
   getConsent(ctx: WorkspaceContext, interviewId: string): Promise<Consent | null>;

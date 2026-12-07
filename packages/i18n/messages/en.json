@@ -5212,6 +5212,8 @@
       "save": "Save my answers",
       "notAnswered": "You have not answered yet. No answer counts as no.",
       "saved": "Your answers are saved. You can change them until the call starts.",
+      "unsaved": "Not saved yet. Save to apply.",
+      "notTaken": "The call has started. You can only stop the transcript.",
       "startedAgreed": "The call has started. You agreed to a transcript. You can stop it at any time.",
       "startedNotes": "The call has started. This interview is notes only, with no transcript.",
       "stop": "Stop transcription",

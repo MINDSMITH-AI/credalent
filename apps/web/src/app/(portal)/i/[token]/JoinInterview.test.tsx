@@ -125,6 +125,7 @@ describe('JoinInterview', () => {
   it('saves the three answers together with the shown wording, then says they are saved', async () => {
     record.mockResolvedValueOnce({
       status: 'saved',
+      taken: true,
       page: { ...view, consent: { transcription: true, challenges: true, extraTime: true }, started: false },
     });
     show();
@@ -147,6 +148,7 @@ describe('JoinInterview', () => {
   it('"No, notes only" saves a no, and the join link is there all the same', async () => {
     record.mockResolvedValueOnce({
       status: 'saved',
+      taken: true,
       page: {
         ...view,
         read: true,
@@ -165,6 +167,7 @@ describe('JoinInterview', () => {
     const agreed = { transcription: true, challenges: true, extraTime: false };
     record.mockResolvedValueOnce({
       status: 'saved',
+      taken: true,
       page: { ...view, started: true, consent: { ...agreed, transcription: false } },
     });
     show({ started: true, consent: agreed });
@@ -181,5 +184,73 @@ describe('JoinInterview', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Save my answers' }));
     await waitFor(() => expect(screen.getByText('We could not save your answers. Try again.')).toBeTruthy());
+  });
+
+  // SAFETY: mutation check: showed "stopped" for any saved result -> this test failed (S1)
+  it('an answer the server did not take (saved after the start, no withdrawal) says so, never "stopped"', async () => {
+    const agreed = { transcription: true, challenges: true, extraTime: false };
+    record.mockResolvedValueOnce({
+      status: 'saved',
+      taken: false,
+      page: { ...view, started: true, consent: agreed },
+    });
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes, transcribe' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save my answers' }));
+    await waitFor(() =>
+      expect(screen.getByText('The call has started. You can only stop the transcript.')).toBeTruthy(),
+    );
+    expect(screen.queryByText(/Transcription stopped\./)).toBeNull();
+  });
+
+  // SAFETY: mutation check: showed "saved" whenever an answer exists, whatever is on screen -> this test failed (S2)
+  it('a change not yet saved says "Not saved yet. Save to apply." instead of "saved", and "saved" returns after saving', async () => {
+    const saved = { transcription: true, challenges: false, extraTime: false };
+    record.mockResolvedValueOnce({
+      status: 'saved',
+      taken: true,
+      page: { ...view, consent: { ...saved, challenges: true } },
+    });
+    show({ consent: saved });
+    expect(screen.getByText(/Your answers are saved\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+    expect(screen.getByText('Not saved yet. Save to apply.')).toBeTruthy();
+    expect(screen.queryByText(/Your answers are saved\./)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save my answers' }));
+    await waitFor(() => expect(screen.getByText(/Your answers are saved\./)).toBeTruthy());
+  });
+
+  it('a link found closed by an answer shows the same closed page as the tick, naming no job', async () => {
+    record.mockResolvedValueOnce({ status: 'gone' });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Save my answers' }));
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'This interview link is no longer open. Reply to your invitation email if you need a new one.',
+        ),
+      ).toBeTruthy(),
+    );
+    expect(screen.queryByText(/Senior AI Engineer/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save my answers' })).toBeNull();
+  });
+
+  it('after "Stop transcription" the focus moves to the result line, and the pressed button stays focusable while it waits', async () => {
+    const agreed = { transcription: true, challenges: true, extraTime: false };
+    const held = Promise.withResolvers<unknown>();
+    record.mockReturnValueOnce(held.promise);
+    show({ started: true, consent: agreed });
+    const stop = screen.getByRole('button', { name: 'Stop transcription' });
+    stop.focus();
+    fireEvent.click(stop);
+    await waitFor(() => expect(stop.getAttribute('aria-disabled')).toBe('true'));
+    expect((stop as HTMLButtonElement).disabled).toBe(false);
+    held.resolve({
+      status: 'saved',
+      taken: true,
+      page: { ...view, started: true, consent: { ...agreed, transcription: false } },
+    });
+    await waitFor(() => expect(screen.getByText(/Transcription stopped\./)).toBeTruthy());
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('OUTPUT'));
   });
 });

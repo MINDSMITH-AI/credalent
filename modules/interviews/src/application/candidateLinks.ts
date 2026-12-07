@@ -93,7 +93,7 @@ export type JoinPorts = Pick<Ports, 'storeFor' | 'now' | 'newId'> & {
   /** Appends `interview.consent_recorded` in the answer's transaction, by the candidate. */
   auditConsentRecorded(
     scope: Scope,
-    entry: { interviewId: string; candidateId: string; version: string; answers: ConsentAnswers },
+    entry: { interviewId: string; candidateId: string; version: string },
   ): Promise<void>;
 };
 
@@ -206,9 +206,9 @@ export function joinUseCases(p: JoinPorts) {
      * the wording version, and `interview.consent_recorded` audited last, by the candidate. The newest row is in force.
      * Until the scheduled time any answer is taken; from then on only "stop transcription", which keeps the other two as
      * they were. An answer already in force, or one that is not allowed, stores and audits nothing and answers the page as
-     * it stands. Null for a link that is not open, or for a wording that is not the current one. Joining never depends on it.
+     * it stands, with `taken` false when the answer is not allowed (after the start, anything but stopping the transcript). Null for a link that is not open, or for a wording that is not the current one. Joining never depends on it.
      */
-    recordConsent: (token: string, version: string, raw: unknown): Promise<JoinPage | null> =>
+    recordConsent: (token: string, version: string, raw: unknown): Promise<{ page: JoinPage; taken: boolean } | null> =>
       scoped(token, async (ctx, tokenHash) => {
         const answers = consentAnswersSchema.safeParse(raw);
         if (version !== CONSENT_VERSION || !answers.success) return null;
@@ -226,7 +226,7 @@ export function joinUseCases(p: JoinPorts) {
           !next ||
           (consent && (['transcription', 'challenges', 'extraTime'] as const).every((k) => consent[k] === next[k]))
         )
-          return pageOf(open);
+          return { page: pageOf(open), taken: next !== null };
         const { transcription, challenges, extraTime } = next;
         await p.consentsFor(ctx.tx).append({
           id: p.newId(),
@@ -243,12 +243,11 @@ export function joinUseCases(p: JoinPorts) {
           interviewId: interview.id,
           candidateId: interview.candidateId,
           version,
-          answers: { transcription, challenges, extraTime },
         });
-        return pageOf({
-          ...open,
-          consent: { ...next, wordingVersion: version, answeredAt: at, withdrawnAt: null },
-        });
+        return {
+          page: pageOf({ ...open, consent: { ...next, wordingVersion: version, answeredAt: at, withdrawnAt: null } }),
+          taken: true,
+        };
       }),
   };
 }
