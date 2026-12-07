@@ -30,11 +30,11 @@ export function useResultsController(
   const [copied, setCopied] = useState<ResultsView['copied']>(null);
   const ids = { jobId: pack.jobId, packId: pack.packId };
 
-  const load = () => {
+  /** `known`: the unconfirmed sends of this opening. Passed in, as an opening clears the state only after this runs. */
+  const load = (known: typeof unconfirmed) => {
     setPreview({ status: 'loading' });
     return services.previewResults(ids).then(
-      (next) =>
-        setPreview(next.status === 'ready' ? { ...next, sendId: unconfirmed[next.digest] ?? next.sendId } : next),
+      (next) => setPreview(next.status === 'ready' ? { ...next, sendId: known[next.digest] ?? next.sendId } : next),
       () => setPreview({ status: 'error', error: 'failed' }),
     );
   };
@@ -43,7 +43,7 @@ export function useResultsController(
   async function refuse(reason: ResultsError): Promise<false> {
     setError(reason);
     if (reason !== 'changed') throw new Error(reason);
-    await load();
+    await load(unconfirmed);
     return false;
   }
 
@@ -56,7 +56,7 @@ export function useResultsController(
       setError(null);
       setCopied(null);
       setUnconfirmed({});
-      if (next) void load();
+      if (next) void load({});
     },
     preview,
     error,
@@ -95,6 +95,7 @@ export function useResultsController(
         return refuse(result.error);
       }
       setOpen(false);
+      setUnconfirmed({});
       reset();
       router.refresh();
       return true;

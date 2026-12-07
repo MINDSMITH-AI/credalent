@@ -138,7 +138,7 @@ const date = (by: string) => `(?:(?:(?:${DAY}${by})?${MONTH}${by})(?:${YEAR}|\\d
 // Dates that can only be dates: in full with the year, or a range. A range's hyphen stands apart from the dates' own
 // separators, so 05-01-23-04-05 stays a number.
 const DATES = new RegExp(
-  String.raw`(?<!\d|\d[ .${DASH}/])(?:${YEAR}-\d\d-\d\d|${DAY}([./-])${MONTH}\1${YEAR}|${date('[./-]')}(?: [${DASH}] |[\u2013\u2014])${date('[./-]')}|${date('[./]')}-${date('[./]')})(?!\d|[./-]\d)`,
+  String.raw`(?<!\d|\d[ .${DASH}/])(?:${YEAR}-\d\d-\d\d|${DAY}([./-])${MONTH}\1${YEAR}|${date('[./-]')}(?: [${DASH}] |[\u2013\u2014])${date('[./-]')}|${date('[./]')}-${date('[./]')}|${MONTH} ${YEAR} [${DASH}] ${YEAR})(?!\d|[./-]\d)`,
   'g',
 );
 // A figure grouped in threes ("AED 1 050 123 456"), never the tail of a longer number ("0501 234 567") nor one that takes

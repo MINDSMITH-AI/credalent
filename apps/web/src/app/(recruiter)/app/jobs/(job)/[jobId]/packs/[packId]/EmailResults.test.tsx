@@ -223,6 +223,23 @@ describe('A send with no answer', () => {
     ]);
   });
 
+  // SAFETY: mutation check: opened with the map of the last opening and kept it on success -> this test failed (the third
+  // send reused the first id, so the server would skip everyone and the dialog say it was sent)
+  it('once a retry is confirmed, opening again is a new send of the same report, with no warning', async () => {
+    fake.sendResults.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ status: 'sent' });
+    const first = await open();
+    await press(first, 'Send email');
+    await press(first, 'Send email');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Their email bounced: the same report goes to them again.
+    fake.previewResults.mockResolvedValue(ready({ sendId: id(9) }));
+    await userEvent.click(screen.getByRole('button', { name: 'Email the results' }));
+    const again = screen.getByRole('dialog');
+    expect(within(again).queryByRole('alert')).toBeNull();
+    await press(again, 'Send email');
+    expect(fake.sendResults.mock.calls.map(([input]) => input.sendId)).toEqual([id(5), id(5), id(9)]);
+  });
+
   it('a refusal (403) is an answer: nothing was sent', async () => {
     const dialog = await open();
     fake.sendResults.mockRejectedValue(Object.assign(new Error(), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }));

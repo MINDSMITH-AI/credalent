@@ -42,7 +42,7 @@ describe('carriesRawFileOrContact', () => {
   // One table for every form (AIV-P1-306): the patterns interact, so a change to one is checked against all of them.
   // SAFETY: mutation check: put back the first international pattern alone -> 45 of these cases failed
   // SAFETY: mutation check: let GROUPED start inside a number -> 7 of these cases failed
-  // SAFETY: mutation check: masked no DATES -> 9 of these cases failed
+  // SAFETY: mutation check: masked no DATES -> 10 of these cases failed
   it.each([
     // Files and emails.
     'https://stcredalentdev.blob.core.windows.net/cv/sara.pdf',
@@ -120,6 +120,7 @@ describe('carriesRawFileOrContact', () => {
     '09.2019 - 2023',
     '09.2019-2021',
     '09-2019 - 2021',
+    '05 2019 - 2021',
     '04/2018 \u2013 2020',
     '04.2018\u20132020',
     '01/2020 - 03/21',
