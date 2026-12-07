@@ -50,9 +50,10 @@ describe('the "Start interview" action', () => {
     await expect(startInterview(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
   });
 
-  it("another workspace's interview, or a malformed id, is not found", async () => {
+  it("another workspace's interview, or one hidden from the member, goes to the 403 page (AIV-P1-302)", async () => {
     interviews.startInterview.mockRejectedValueOnce(new InterviewError('interview_not_found'));
-    await expect(startInterview(INTERVIEW)).rejects.toThrow('404');
+    await expect(startInterview(INTERVIEW)).rejects.toThrow('NEXT_REDIRECT;/no-access');
+    // A malformed id is not found.
     await expect(startInterview('not-a-uuid')).rejects.toThrow('404');
     expect(interviews.startInterview).toHaveBeenCalledTimes(1);
   });

@@ -1,10 +1,17 @@
 import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb, type Db } from '@credalent/db/client';
 import { createIdentity } from '@credalent/identity/composition';
+import { createIntake, findApplication } from '@credalent/intake/composition';
+import type { RoundPlan } from '@credalent/interviews';
+import { createInterviews } from '@credalent/interviews/composition';
+import type { Competency } from '@credalent/jobs';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
+import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 
@@ -62,6 +69,71 @@ export async function approvedWorkspace(
       reason: '',
     });
     return { workspaceId: id, creatorUserId };
+  } finally {
+    await db.$client.end();
+  }
+}
+
+const competency = (name: string, weightPercent: number): Competency => ({
+  name,
+  evidenceExpected: `Evidence of ${name.toLowerCase()}`,
+  weightPercent,
+  levelNeeded: 3,
+  type: 'mandatory',
+  origin: 'from_description',
+});
+
+/**
+ * A job with an approved rubric in a workspace `approvedWorkspace` made, and `candidate`'s Round 1 interview on it with
+ * the creator as interviewer: not scheduled yet, or `held`. `rounds` is the job's own round plan.
+ */
+export async function jobWithInterview(
+  { workspaceId, creatorUserId }: { workspaceId: string; creatorUserId: string },
+  { title, candidate, held = false, rounds }: { title: string; candidate: string; held?: boolean; rounds?: RoundPlan },
+): Promise<{ jobId: string; interviewId: string }> {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    const { approvedRubric } = createApprovedRubricReads();
+    const interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication);
+    return await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, async (ctx) => {
+      const job = await jobs.createJob(ctx, {
+        title,
+        jobType: 'ai_llm_engineering',
+        description: `${title}, synthetic e2e job for interviews.`,
+        synthetic: true,
+      });
+      const saved = await jobs.saveRubric(ctx, job.id, {
+        successStatement: 'Runs reliable services.',
+        competencies: [competency('System design', 50), competency('Debugging', 50)],
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      if (rounds) await interviews.saveRoundPlan(ctx, job.id, rounds);
+      const { applicationId } = await receiveConfirmed(intake, ctx, {
+        jobId: job.id,
+        person: {
+          displayName: candidate,
+          identifiers: [{ type: 'cv_hash', value: crypto.randomUUID().replaceAll('-', '').padStart(64, '0') }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+        fileIds: [crypto.randomUUID()],
+      });
+      const { interviewId } = await interviews.createInterview(ctx, {
+        applicationId,
+        round: 1,
+        interviewerUserId: creatorUserId,
+        competencyIds: [],
+      });
+      // Held and submitted: the scorecard submit itself is submit-scorecard.spec.ts's.
+      if (held)
+        await ctx.tx.execute(sql`update interviews.interview set status = 'completed' where id = ${interviewId}`);
+      return { jobId: job.id, interviewId };
+    });
   } finally {
     await db.$client.end();
   }

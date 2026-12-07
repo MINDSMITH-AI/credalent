@@ -3,11 +3,12 @@
 import { InterviewError, roundPlanSchema } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
-import { notFound, unstable_rethrow } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
+import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import type { SaveOutcome } from '../domain/roundPlan.ts';
 
 /**
@@ -23,7 +24,7 @@ export async function saveRoundPlan(jobId: unknown, rounds: unknown): Promise<Sa
   try {
     const result = await inActiveWorkspace((ctx) => getInterviews().saveRoundPlan(ctx, id.data, plan.data));
     // No workspace: nothing to save into.
-    if (!result) notFound();
+    if (!result) redirect(NO_ACCESS);
     log.info({ area: 'interviews', jobId: id.data }, 'round plan saved');
     revalidatePath('/app', 'layout');
     return 'saved';
@@ -32,8 +33,8 @@ export async function saveRoundPlan(jobId: unknown, rounds: unknown): Promise<Sa
     unstable_rethrow(error);
     if (error instanceof InterviewError) {
       if (error.code === 'round_in_use' || error.code === 'competency_not_in_rubric') return error.code;
-      // Another workspace's job, or one the member is not granted: nothing says it exists.
-      if (error.code === 'job_not_found') notFound();
+      // Another workspace's job, or one the member is not granted: the 403 page, so nothing says it exists.
+      if (error.code === 'job_not_found') redirect(NO_ACCESS);
     }
     throw error;
   }
