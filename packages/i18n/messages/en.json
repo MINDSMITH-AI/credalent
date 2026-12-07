@@ -1587,8 +1587,9 @@
         },
         "version": "Version {version, number}",
         "discarded": "Discarded draft",
+        "system": "System",
         "unknown": "Unknown operator",
-        "empty": "No eval has run yet."
+        "empty": "No eval run yet."
       }
     },
     "approvals": {

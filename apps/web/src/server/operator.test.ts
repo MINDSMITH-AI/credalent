@@ -545,13 +545,20 @@ describe('the catalogue version history (AIV-P2-050)', () => {
     expect(getUser).not.toHaveBeenCalledWith('system:seed');
   });
 
+  it('AIV-P2-135: names who asked for each eval run; a system actor is never looked up as a user', async () => {
+    session.mockResolvedValue(THEO);
+    catalogue.listEvalRuns.mockResolvedValue([{ requestedBy: PIA }, { requestedBy: 'system:seed' }]);
+    expect((await catalogueEvalRuns()).map((r) => r.requesterName)).toEqual(['Pia Platform', null]);
+    expect(getUser).not.toHaveBeenCalledWith('system:seed');
+  });
+
   it('a missing version is null', async () => {
     session.mockResolvedValue(THEO);
     catalogue.getVersion.mockResolvedValue(null);
     expect(await getCatalogueVersion(99)).toBeNull();
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from listCatalogueVersions and getCatalogueVersion -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator()` from listCatalogueVersions, getCatalogueVersion and catalogueEvalRuns -> this test failed (resolved)
   it('Scenario: Only operators can read the history: Riya gets 403 before anything is read', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listCatalogueVersions(1)).rejects.toThrow('403');

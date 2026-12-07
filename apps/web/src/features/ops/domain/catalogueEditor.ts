@@ -1,4 +1,4 @@
-// The catalogue editor at /ops/catalogue (AIV-P2-045, ADR-013): what the page shows of the draft, the form values and
+// The catalogue editor at /ops/master-data (AIV-P2-045, ADR-013): what the page shows of the draft, the form values and
 // what a save answers. Pure (ADR-003). The input schemas and rules are the jobs module's; the server checks them again.
 import {
   catalogueDiff,

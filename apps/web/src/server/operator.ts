@@ -332,7 +332,7 @@ let editor: CatalogueEditor | undefined;
 // The catalogue editor (AIV-P2-045, ADR-013 point 15): only this file calls its writes (operator-only-writes).
 const catalogueEditor = () => (editor ??= createCatalogueEditor(getDb(), getAudit()));
 
-/** The latest published catalogue and the open draft, for /ops/catalogue. Checks the policy itself too. */
+/** The latest published catalogue and the open draft, for /ops/master-data. Checks the policy itself too. */
 export async function catalogueEditorView(): Promise<CatalogueEditorView> {
   await platformOperator();
   return catalogueEditor().getEditor();
@@ -388,7 +388,7 @@ export async function catalogueDraftEval(): Promise<DraftEval | null> {
 export async function catalogueEvalRuns(): Promise<(EvalRunRecord & { requesterName: string | null })[]> {
   await platformOperator();
   const runs = await catalogueEditor().listEvalRuns();
-  const ids = [...new Set(runs.map((r) => r.requestedBy))];
+  const ids = [...new Set(runs.map((r) => r.requestedBy))].filter((id) => id !== SEED_ACTOR);
   const names = new Map(await Promise.all(ids.map(async (id) => [id, await nameOf(id)] as const)));
   return runs.map((r) => ({ ...r, requesterName: names.get(r.requestedBy) ?? null }));
 }

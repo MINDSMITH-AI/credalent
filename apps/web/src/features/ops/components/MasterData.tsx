@@ -1,6 +1,7 @@
 'use client';
 
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { SEED_ACTOR } from '@credalent/jobs';
 import { DataTable, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -104,7 +105,10 @@ const runColumns = (
   {
     id: 'requestedBy',
     header: t('columns.requestedBy'),
-    cell: (row) => row.requesterName ?? <span className="text-text-2">{t('unknown')}</span>,
+    cell: (row) =>
+      row.requesterName ?? (
+        <span className="text-text-2">{t(row.requestedBy === SEED_ACTOR ? 'system' : 'unknown')}</span>
+      ),
   },
   {
     id: 'draft',

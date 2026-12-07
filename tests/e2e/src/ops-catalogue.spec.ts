@@ -149,10 +149,17 @@ test.describe('no draft: the published version', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Payments and fintech' })).toBeVisible();
   });
 
-  test('the old catalogue address redirects', async ({ page }) => {
+  test('every old catalogue address redirects permanently, query string kept', async ({ page }) => {
     await signIn(page, { email: PIA });
-    await page.goto('/ops/catalogue/versions');
-    await expect(page).toHaveURL('/ops/master-data/versions');
+    for (const [old, next] of [
+      ['/ops/catalogue', '/ops/master-data'],
+      ['/ops/catalogue/versions', '/ops/master-data/versions'],
+      ['/ops/catalogue/versions/1', '/ops/master-data/versions/1'],
+      ['/ops/catalogue/versions?page=2', '/ops/master-data/versions?page=2'],
+    ] as const) {
+      const response = await page.request.get(old, { maxRedirects: 0 });
+      expect([response.status(), response.headers()['location']]).toEqual([308, next]);
+    }
   });
 
   for (const theme of themes) {
