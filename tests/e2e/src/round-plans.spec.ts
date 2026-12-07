@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
@@ -41,9 +41,18 @@ test.beforeAll(async () => {
   jobOf.set('refused', jobId);
 });
 
+/**
+ * Waits until React has hydrated the control. Before that, a click is lost and an arrow key ticks the radio natively
+ * while the list under it stays, so after a load or reload nothing is pressed until this passes.
+ */
+const hydrated = (control: Locator) =>
+  expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
+
 /** The Interviews list's tabs, by keyboard: arrow keys move between them, as interviews.spec.ts does. */
 async function showTab(page: Page, to: 'Ongoing' | 'Completed') {
-  await page.getByRole('radio', { name: /^(Ongoing|Completed)/, checked: true }).focus();
+  const checked = page.getByRole('radio', { name: /^(Ongoing|Completed)/, checked: true });
+  await hydrated(checked);
+  await checked.focus();
   await page.keyboard.press(to === 'Completed' ? 'ArrowRight' : 'ArrowLeft');
   await expect(page.getByRole('radio', { name: new RegExp(`^${to}`) })).toBeChecked();
 }
@@ -132,6 +141,7 @@ for (const theme of themes) {
     await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
     await page.reload();
     await expect(page.getByText('4 rounds: Phone screen, Technical, Panel, Round 4', { exact: true })).toBeVisible();
+    await hydrated(editRounds);
     await editRounds.click();
     await expect(editor.getByText("This job's own rounds.")).toBeVisible();
     await expect(round(page, 2).getByLabel('Name')).toHaveValue('Technical');
@@ -154,6 +164,7 @@ for (const theme of themes) {
 
     // Scenario: A round that already has interviews cannot be removed or moved: Round 2 has one now.
     await page.reload();
+    await hydrated(editRounds);
     await editRounds.click();
     await expect(round(page, 2).getByRole('button', { name: 'Remove Round 2' })).toBeDisabled();
     await expect(round(page, 3).getByRole('button', { name: 'Move up, Round 3' })).toBeDisabled();
