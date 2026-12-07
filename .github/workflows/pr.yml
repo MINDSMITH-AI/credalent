@@ -107,7 +107,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test --filter='!@credalent/tests-integration'
-      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs
+      - run: node --test 'infra/scripts/*.test.mjs' tests/e2e/shard.test.mjs tests/e2e/deployed-config.test.mjs
       - run: pnpm check:guard
       - run: pnpm build
       - run: pnpm check:links

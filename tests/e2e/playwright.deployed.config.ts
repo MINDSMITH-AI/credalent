@@ -5,34 +5,43 @@ import { defineConfig, devices } from '@playwright/test';
 const baseURL = process.env['E2E_BASE_URL'];
 if (!baseURL) throw new Error('Set E2E_BASE_URL to the deployed web app, e.g. https://<web fqdn>.');
 
-/** The signed-in session, written by the setup project and never uploaded (the workflow uploads only the report). */
+/** The signed-in session, written by the setup project and never uploaded. */
 export const authFile = '.auth/recruiter.json';
+
+// No project records a trace, screenshot or video: the HTML report would copy them into the uploaded artifact, and a trace holds
+// the 30-day session cookie and the recruiter's address (deployed-config.test.mjs). Debug a failure locally with a trace there.
+const signedIn = {
+  baseURL,
+  storageState: authFile,
+  trace: 'off',
+  screenshot: 'off',
+  video: 'off',
+  ...devices['Desktop Chrome'],
+} as const;
 
 export default defineConfig({
   testDir: 'deployed',
   forbidOnly: true,
   workers: 1,
   timeout: 180_000,
-  // The HTML report is the recorded run; the workflow uploads it, not test-results.
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // AIV-P1-123 flake policy (docs/runbooks/pilot-gate-run.md): one retry; a spec that passes only on it is listed and ticketed, never skipped.
+  retries: 1,
+  // The workflow uploads the HTML report only, never test-results or .auth. The JSON is read by
+  // infra/scripts/notify-failure.mjs and never uploaded.
+  reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'results.json' }]],
   projects: [
-    // The password is typed here, so nothing is recorded: no trace, no screenshot.
+    // The password is typed here, so nothing is recorded, and it never retries: a wrong password costs one Entra attempt.
     {
       name: 'sign-in',
       testMatch: /sign-in\.setup\.ts$/,
+      retries: 0,
       use: { baseURL, trace: 'off', screenshot: 'off', video: 'off', ...devices['Desktop Chrome'] },
     },
-    {
-      name: 'journeys',
-      testMatch: /\.deployed\.spec\.ts$/,
-      dependencies: ['sign-in'],
-      use: {
-        baseURL,
-        storageState: authFile,
-        trace: 'retain-on-failure',
-        screenshot: 'only-on-failure',
-        ...devices['Desktop Chrome'],
-      },
-    },
+    // Read-only (dev-journeys.yml runs only this project). The next two write data and spend AI calls: test only.
+    { name: 'journeys', testMatch: /\.deployed\.spec\.ts$/, dependencies: ['sign-in'], use: signedIn },
+    // The test stage (AIV-P1-123): a job, its rubric, CVs and the seeded ranking, tagged @deployed.
+    { name: 'stage', testMatch: /\.stage\.spec\.ts$/, dependencies: ['sign-in'], use: signedIn },
+    // The nightly pilot journey, tagged @journey.
+    { name: 'nightly', testMatch: /\.journey\.spec\.ts$/, dependencies: ['sign-in'], use: signedIn },
   ],
 });

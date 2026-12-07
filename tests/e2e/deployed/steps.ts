@@ -1,0 +1,115 @@
+import { expect, type Page } from '@playwright/test';
+
+// AIV-P1-123: the steps the test stage and the nightly journey share, driven by role and label as the local specs do
+// (rubric-recruiter-approves.spec.ts, import.spec.ts). Every CV is synthetic: the persona names (docs/00-product/personas.md)
+// with invented work lines, as PDFs built here, so no file and no real person is committed.
+// shortcut: these locators have not met a deployed environment yet; fix them here on the first run if a label differs.
+
+const DESCRIPTION =
+  'You will ship and run LLM assistants and retrieval systems that real merchants use every day. You will build ' +
+  'the eval sets and retrieval metrics that decide what we ship. You will write production Python services, with ' +
+  'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
+  'The assistant answers merchants in Arabic and English.';
+
+const PEOPLE = [
+  ['Maria Santos', 'built the evaluation harness for the support assistant'],
+  ['Priya Nair', 'shipped a retrieval service in Python that answers merchants in Arabic and English'],
+  ['Daniel Novak', 'cut the cost per request of an LLM assistant and kept latency in check'],
+  ['Paolo Garcia', 'wrote the eval set and the regression tests for a document reader'],
+  ['Kristine Dela Cruz', 'deployed and ran a queue-based indexing service with tests and alerts'],
+] as const;
+
+/** A one-page PDF whose text lines are readable: no library, a few bytes of PDF 1.4. */
+function pdf(lines: string[]) {
+  const text = lines.map((l) => `(${l.replace(/[\\()]/g, '\\$&')}) Tj T*`).join(' ');
+  const stream = `BT /F1 12 Tf 14 TL 56 780 Td ${text} ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((o, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const at of offsets) out += `${String(at).padStart(10, '0')} 00000 n \n`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out, 'latin1');
+}
+
+/** `count` synthetic CVs (at most 5), each a PDF for one persona. */
+export function syntheticCvs(count: number) {
+  return PEOPLE.slice(0, count).map(([name, work], i) => ({
+    name: `${name.toLowerCase().replaceAll(' ', '-')}-cv.pdf`,
+    mimeType: 'application/pdf',
+    buffer: pdf([
+      name,
+      'Senior AI Engineer, synthetic CV for an automated test',
+      // Not the cast's firstname.lastname@example.com (tools/seed/src/cast.ts), which intake would merge into a seeded person.
+      `e2e.cv${i + 1}@example.com`,
+      `Experience: I ${work}.`,
+      'Skills: Python, LLM evaluation, retrieval, deployment.',
+    ]),
+  }));
+}
+
+/** Adds a job from its description, saves its drafted scoring guide and approves it as the recruiter; returns the job's path. */
+export async function addJobWithApprovedRubric(page: Page, title: string) {
+  await page.goto('/app/jobs/new');
+  await expect(page.getByRole('heading', { level: 1, name: 'Add a job' })).toBeVisible();
+  await expect(async () => {
+    await page.getByLabel('Job type').selectOption({ label: 'AI and LLM engineering' });
+    await page.getByLabel('Job title').fill(title);
+    await expect(page.getByLabel('Job type')).not.toHaveValue('', { timeout: 500 });
+  }).toPass();
+  await page.getByLabel('Job description').fill(DESCRIPTION);
+  await page.getByRole('button', { name: 'Draft competencies' }).click();
+  // The model answers here, so the wait is the AI call's.
+  await expect(page.getByText('Weights total 100%')).toBeVisible({ timeout: 120_000 });
+  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await expect(page.getByText(/^Job saved\./)).toBeVisible();
+  await page.goto('/app/jobs');
+  const href = (await page.getByRole('link', { name: title, exact: true }).getAttribute('href')) ?? '';
+  expect(href, `no job link named ${title}`).toMatch(/^\/app\/jobs\/[0-9a-f-]{36}/);
+  await page.goto(href);
+  await expect(page.getByRole('heading', { name: 'Version 1 is ready for you to approve' })).toBeVisible();
+  await page.getByRole('button', { name: 'Approve scoring guide' }).click();
+  await page.getByRole('button', { name: 'Confirm approval' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Version 1 is approved. Assessment can now start for this job.' }),
+  ).toBeVisible();
+  return href.replace(/\/(rubric|candidates)?$/, '');
+}
+
+/** Adds `count` synthetic CVs to the job through the Add CVs page and waits until every one is assessed. */
+export async function importCvsAndWait(page: Page, jobPath: string, count: number, waitMs: number) {
+  await page.goto(`${jobPath}/import`);
+  await page.locator('input[type="file"]').first().setInputFiles(syntheticCvs(count));
+  const dialog = page.getByRole('dialog', { name: 'Add CVs' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Recruiter' }).check();
+  await dialog.getByRole('checkbox').check();
+  await expect(dialog.getByText(`${count} of ${count} ready`)).toBeVisible({ timeout: 120_000 });
+  await dialog.getByRole('button', { name: `Add ${count} CVs` }).click();
+  await page.goto(`${jobPath}/import`);
+  await expect(page.getByText(new RegExp(`^Done\\. ${count} CVs`))).toBeVisible({ timeout: waitMs });
+}
+
+/** The ranking lists `count` candidates, each with its backed score and its claim range in words. */
+export async function expectRanked(page: Page, jobPath: string, count: number) {
+  await page.goto(`${jobPath}/candidates`);
+  const table = page.getByRole('table', { name: 'Ranked candidates' });
+  await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(count);
+  // A match's accessible name states the claim range too (ScoreCell), and a visible "up to N if claims hold" follows it.
+  const rows = table.getByRole('row').filter({ has: page.getByRole('checkbox') });
+  for (const row of await rows.all()) {
+    await expect(row.locator('[aria-label*="backed by evidence"]').first()).toBeVisible();
+    await expect(row.getByText(/if claims hold/)).toBeVisible();
+  }
+}

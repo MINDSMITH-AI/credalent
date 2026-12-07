@@ -31,7 +31,9 @@ async function expectNoSeriousViolations(page: Page, path: string) {
   expect(bad.map((v) => ({ path, id: v.id, impact: v.impact, targets: v.nodes.map((n) => n.target) }))).toEqual([]);
 }
 
-test('J0 to J4 screens on a deployed environment load and are axe clean in light and dark', async ({ page }) => {
+test('J0 to J4 screens on a deployed environment load and are axe clean in light and dark @deployed', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   const job = await firstHref(page, '/app/jobs', '/app/jobs/');
@@ -66,8 +68,9 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
     for (const path of screens) await expectNoSeriousViolations(page, path);
   }
 
-  // J0: signing out lands on the sign-in page.
+  // J0: the desk greets the recruiter, and signing out lands on the sign-in page.
   await open(page, '/app');
+  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 });

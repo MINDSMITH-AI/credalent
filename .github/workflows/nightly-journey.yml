@@ -1,0 +1,80 @@
+name: nightly-journey
+# AIV-P1-123: the pilot journey on the test environment every night: sign in as the test recruiter, add "Senior AI Engineer",
+# approve its drafted competencies, import 5 synthetic CVs, wait for the real assessment, and see a ranked list of 5
+# (tests/e2e/deployed/nightly.journey.spec.ts). It writes synthetic data and spends AI calls: the test environment only.
+# Everything it needs is in the GitHub environment "test": the variable TEST_WEB_URL (https://<web fqdn>) and the
+# secrets E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD (docs/runbooks/pilot-gate-run.md). A red run opens or updates
+# one issue "Nightly pilot journey failed"; the next green run closes it.
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# One run at a time: parallel sign-ins could trip Entra's smart lockout.
+# shortcut: not in the release's `deploy-test` group, so a release reseed at 02:00 UTC can wipe the demo workspace under this
+# run and fail it (a red nightly then opens an issue; the next night is green). Sharing the group would let a pending
+# nightly cancel a pending test stage, which makes a release unpromotable; fix with a separate lock if it recurs.
+concurrency:
+  group: nightly-journey
+
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    # Above the journey step's 70 minutes (twice the 25-minute spec for the retry, plus sign-in) and the setup.
+    timeout-minutes: 90
+    environment: test
+    env:
+      E2E_BASE_URL: ${{ vars.TEST_WEB_URL }}
+      E2E_RECRUITER_EMAIL: ${{ secrets.E2E_RECRUITER_EMAIL }}
+      E2E_RECRUITER_PASSWORD: ${{ secrets.E2E_RECRUITER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Not a promotion gate: until the owner sets the inputs, the nightly says so and skips instead of failing.
+      - id: configured
+        run: |
+          if [ -z "$E2E_BASE_URL" ] || [ -z "$E2E_RECRUITER_EMAIL" ] || [ -z "$E2E_RECRUITER_PASSWORD" ]; then
+            echo "nightly journey not configured (TEST_WEB_URL, E2E_RECRUITER_EMAIL, E2E_RECRUITER_PASSWORD on the test environment): skipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          else echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.configured.outputs.yes
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.configured.outputs.yes
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.configured.outputs.yes
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: steps.configured.outputs.yes
+        run: pnpm --filter @credalent/tests-e2e exec playwright install --with-deps chromium
+      - id: journey
+        if: steps.configured.outputs.yes
+        run: pnpm --filter @credalent/tests-e2e e2e:nightly
+        timeout-minutes: 70
+        continue-on-error: true
+      # Every failed test attaches a snapshot of the page ("error-context", the only Markdown in the report), which can show
+      # the recruiter's address: delete it before the upload (deployed-config.test.mjs).
+      - name: drop page snapshots from the report
+        if: always()
+        run: rm -f tests/e2e/playwright-report/data/*.md
+      # The report only: test-results and .auth hold the saved session.
+      - if: always() && steps.journey.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-journey-report
+          path: tests/e2e/playwright-report
+          retention-days: 14
+      # "Passed on retry" in the run summary, the issue for a failure (closed again on green), a bug per flaky spec. A timeout or
+      # a cancel is a failure too (the step's outcome), so a hung run opens the issue.
+      - if: always() && steps.configured.outputs.yes
+        run: >
+          node infra/scripts/notify-failure.mjs --title "Nightly pilot journey failed" --outcome "$OUTCOME"
+          --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --results tests/e2e/results.json
+        env:
+          OUTCOME: ${{ steps.journey.outcome == 'success' && 'success' || 'failure' }}
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.journey.outcome == 'failure'
+        run: exit 1
