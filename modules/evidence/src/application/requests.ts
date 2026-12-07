@@ -163,6 +163,8 @@ export type RequestStore = {
    * false otherwise (sent already, answered, closed), so a slot delivered twice sends one reminder.
    */
   markFollowUp(workspaceId: string, requestId: string, slot: number): Promise<boolean>;
+  /** When the request's link expires; null for a request never sent. */
+  linkExpiry(workspaceId: string, requestId: string): Promise<Date | null>;
   insertToken(
     workspaceId: string,
     requestId: string,

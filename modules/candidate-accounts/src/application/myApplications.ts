@@ -20,13 +20,13 @@ export type MyApplicationsPorts = {
     workspaceId: string,
     application: { id: string; jobId: string },
   ) => Promise<{ interviews: InterviewState[]; rounds: number }>;
-  /** Whether a sent evidence request waits for the candidate's answer. */
-  requestWaiting: Read<boolean>;
+  /** The evidence portal's `requestFor`: the request waiting for the candidate, or the one they sent. */
+  request: Read<MyApplication['request']>;
   listing: (
     tx: Tx,
     workspaceId: string,
     jobId: string,
-  ) => Promise<{ title: string; descriptor: string; location: string | null; slug: string | null } | null>;
+  ) => Promise<{ title: string; descriptor: string | null; location: string | null; slug: string | null } | null>;
 };
 
 /**
@@ -47,13 +47,60 @@ export async function listMyApplications(ports: MyApplicationsPorts, accountId: 
       const application = await ports.application(tx, workspaceId, candidateId, jobId);
       const listing = await ports.listing(tx, workspaceId, jobId);
       if (!application || !listing) return;
-      const requestWaiting = await ports.requestWaiting(tx, workspaceId, candidateId, jobId);
+      const request = await ports.request(tx, workspaceId, candidateId, jobId);
       const { interviews, rounds } = await ports.interviews(tx, workspaceId, { id: application.id, jobId });
-      const stage = candidateStage(application.stage, interviews, rounds, requestWaiting);
+      const stage = candidateStage(application.stage, interviews, rounds, request?.state === 'waiting');
       // Strict: a field the contract does not name is refused, never sent on.
-      const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, requestWaiting });
+      const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, request });
       found.set(application.id, { receivedAt: application.receivedAt, view });
     });
   }
   return [...found.values()].toSorted((a, b) => +b.receivedAt - +a.receivedAt).map(({ view }) => view);
 }
+
+/**
+ * The request `requestId` when it is one the account's own links lead to, for answering it signed in (AIV-P3-013); null
+ * for any other, another candidate's among them. `requestId` comes from the browser, so it is only ever compared.
+ */
+export async function findMyRequest(
+  ports: Pick<MyApplicationsPorts, 'accounts' | 'inWorkspace' | 'survivingPerson' | 'request'>,
+  accountId: string,
+  requestId: string,
+): Promise<{ workspaceId: string; requestId: string } | null> {
+  const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
+  for (const { workspaceId, jobId, workspaceCandidateId } of targets) {
+    const request = await ports.inWorkspace(workspaceId, async (tx) =>
+      ports.request(tx, workspaceId, await ports.survivingPerson(tx, workspaceId, workspaceCandidateId), jobId),
+    );
+    if (request?.id === requestId) return { workspaceId, requestId };
+  }
+  return null;
+}
+
+/** The consent text's version, stored with the consent; bump it when `portal.linkConsent` changes. */
+export const ANSWER_CONSENT_TEXT_VERSION = 'answer-evidence-request-v1';
+
+/**
+ * Links the account to the candidate record whose emailed request it just answered, with the consent they ticked, over the
+ * transaction that recorded the answer (`candidateAccountsIn`). Writes no audit entry: the workspace's log would tell
+ * the hiring team that the candidate has an account (ADR-009). The ids are the opened request's own, never client input.
+ */
+export const linkAnsweredRequest = (
+  accounts: CandidateAccountsContract,
+  accountId: string,
+  { workspaceId, jobId, candidateId }: { workspaceId: string; jobId: string; candidateId: string },
+): Promise<void> =>
+  accounts.withAccount(accountId, async (account) => {
+    const consent = await accounts.recordConsent(account, {
+      purpose: 'answer_evidence_request',
+      workspaceId,
+      jobId,
+      textVersion: ANSWER_CONSENT_TEXT_VERSION,
+    });
+    await accounts.linkToWorkspace(account, {
+      consentId: consent.id,
+      workspaceId,
+      workspaceCandidateId: candidateId,
+      reason: 'answered_evidence_request',
+    });
+  });

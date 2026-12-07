@@ -9,7 +9,13 @@ import { accountsUseCases, type Ports } from './application/accounts.ts';
 
 export { CONSENT_TEXT_VERSION, CvNotAccepted, submitApplication } from './application/applyToJob.ts';
 export type { ApplyForm, ApplyPorts, SignedIn } from './application/applyToJob.ts';
-export { listMyApplications, type MyApplicationsPorts } from './application/myApplications.ts';
+export {
+  ANSWER_CONSENT_TEXT_VERSION,
+  findMyRequest,
+  linkAnsweredRequest,
+  listMyApplications,
+  type MyApplicationsPorts,
+} from './application/myApplications.ts';
 import { ConsentWithdrawnV1, type CandidateAccountsContract } from './contracts/index.ts';
 import { guestKey } from './infrastructure/guestKey.ts';
 import { accountStore } from './infrastructure/repository.ts';

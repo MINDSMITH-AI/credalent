@@ -31,7 +31,10 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 //   confirms is her own claim: it lifts no cap;
 // - "A short note on how you did it (optional)" (AIV-P1-286), which the artboard does not draw (its guidance promises
 //   one), sits between the link field and the upload, with its limit and that it is read as her own account; the
-//   listed-profile item has none: it asks for a repository.
+//   listed-profile item has none: it asks for a repository;
+// - a signed-in candidate on an emailed link is asked, above the buttons, whether to link the answer to their account
+//   (AIV-P3-013), which the artboard does not draw; opened from My applications, the page sits inside the candidate site,
+//   whose header replaces this one.
 
 /** The artboard's 760 px column with fluid gutters. */
 const column = 'mx-auto w-full max-w-190 px-[clamp(20px,4vw,40px)]';
@@ -45,14 +48,23 @@ const logo = 'flex items-center gap-2.5 font-display text-[20px] font-bold track
 export function PortalFrame({
   header,
   preview,
+  account,
   children,
 }: {
   header?: string;
   preview?: boolean;
+  account?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations();
   const Main = preview ? 'div' : 'main';
+  if (account)
+    return (
+      <div className="mx-auto flex w-full max-w-170 flex-col gap-6">
+        {header && <p className="text-meta text-text-2">{header}</p>}
+        {children}
+      </div>
+    );
   const mark = (
     <>
       <Image
@@ -106,7 +118,7 @@ export function PortalPage({ page, model }: { page: Page; model: PortalModel }) 
   const named = firstName ? 'yes' : 'no';
   const sent = model.phase === 'sent';
   return (
-    <PortalFrame header={t('header', { jobTitle: page.jobTitle })} preview={model.preview}>
+    <PortalFrame header={t('header', { jobTitle: page.jobTitle })} preview={model.preview} account={model.account}>
       {model.preview && (
         <p className="rounded-card border border-info-border bg-info-bg p-3 text-meta text-info-text">
           {t('previewNote', { named, firstName })}
@@ -135,6 +147,14 @@ export function PortalPage({ page, model }: { page: Page; model: PortalModel }) 
             <InfoIcon />
             <span>{t('confidential')}</span>
           </p>
+          {model.linkConsent !== null && (
+            <Checkbox
+              className="min-h-11"
+              label={t('linkConsent')}
+              checked={model.linkConsent}
+              onChange={(event) => model.onLinkConsent(event.target.checked)}
+            />
+          )}
           {!model.preview && <Actions model={model} />}
         </form>
       )}
@@ -365,7 +385,7 @@ function Actions({ model }: { model: PortalModel }) {
         </Button>
       </div>
       <output className="block text-meta text-text-2 empty:hidden">
-        {phase === 'saved' && t('saved')}
+        {phase === 'saved' && t(model.account ? 'savedAccount' : 'saved')}
         {phase === 'answered' && t('answered')}
         {problem && (
           <span className="flex items-start gap-1.5 text-err-text">

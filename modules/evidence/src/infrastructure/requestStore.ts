@@ -217,6 +217,13 @@ export function requestStore(tx: Tx): RequestStore {
     async insertToken(workspaceId, requestId, tokenHash, expiresAt, createdAt) {
       await tx.insert(portalToken).values({ workspaceId, requestId, tokenHash, expiresAt, createdAt });
     },
+    async linkExpiry(workspaceId, requestId) {
+      const [row] = await tx
+        .select({ expiresAt: portalToken.expiresAt })
+        .from(portalToken)
+        .where(and(eq(portalToken.workspaceId, workspaceId), eq(portalToken.requestId, requestId)));
+      return row?.expiresAt ?? null;
+    },
     async tokenHash(workspaceId, requestId) {
       const [row] = await tx
         .select({ tokenHash: portalToken.tokenHash })

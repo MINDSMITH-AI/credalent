@@ -43,6 +43,15 @@ export type PortalView = {
   answered: boolean;
 };
 
+/**
+ * What opens the portal: the emailed link's token, or a request the candidate's own account led to (AIV-P3-013). The ids
+ * are the server's, found through the account's workspace links (candidate-accounts' `findMyRequest`), never client input.
+ */
+export type PortalKey = string | { workspaceId: string; requestId: string };
+
+/** A candidate's own request as My applications shows it (AIV-P3-013): how many things it asks, and their competencies. */
+export type MyRequest = { id: string; state: 'waiting' | 'sent'; count: number; names: string[] };
+
 /** The request a live link opened, in its workspace's scoped transaction. */
 export type PortalScope = { tx: Tx; workspaceId: string; request: EvidenceRequestView };
 
@@ -98,7 +107,7 @@ export function portalUseCases(p: PortalPorts) {
    * locks the request row, so a save waits for a send in flight and then sees it answered, never overwriting it.
    */
   async function scoped<T>(
-    token: string,
+    key: PortalKey,
     write: boolean,
     work: (scope: PortalScope) => Promise<T>,
     /**
@@ -107,31 +116,36 @@ export function portalUseCases(p: PortalPorts) {
      */
     when: 'waiting' | 'answered' = 'waiting',
   ): Promise<{ value: T } | 'answered' | null> {
-    const found = await p.findToken(p.hash(token));
+    const found: { workspaceId: string; requestId: string; expiresAt?: Date } | null =
+      typeof key === 'string' ? await p.findToken(p.hash(key)) : key;
     if (!found) return null;
     return p.inWorkspace(found.workspaceId, async (tx) => {
       // A suspended workspace takes no new work (AIV-P2-037): its links open nothing until it is reactivated.
       if (!(await p.workspaceActive(tx, found.workspaceId))) return null;
-      const request = await p.requestStoreFor(tx).get(found.workspaceId, found.requestId, write);
+      const store = p.requestStoreFor(tx);
+      // The account's way in keeps the link's own days: a request whose link has expired opens for neither.
+      const expiresAt = found.expiresAt ?? (await store.linkExpiry(found.workspaceId, found.requestId));
+      if (!expiresAt) return null;
+      const request = await store.get(found.workspaceId, found.requestId, write);
       // portalOpen('sent', …) here asks only "is the link not expired".
-      const answered = request?.status === 'answered' && portalOpen('sent', found.expiresAt, p.now());
+      const answered = request?.status === 'answered' && portalOpen('sent', expiresAt, p.now());
       if (when === 'answered') {
         const sent = answered || (request?.status === 'closed' && !!request.ingestedAt);
         // SAFETY: only a request the candidate sent opens as sent; a waiting or never-answered one does not.
-        return sent && portalOpen('sent', found.expiresAt, p.now())
+        return sent && portalOpen('sent', expiresAt, p.now())
           ? { value: await work({ tx, workspaceId: found.workspaceId, request }) }
           : null;
       }
       if (answered) return 'answered';
       // SAFETY: an expired link, or a request answered, closed or never sent, opens nothing.
-      if (!request || !portalOpen(request.status, found.expiresAt, p.now())) return null;
+      if (!request || !portalOpen(request.status, expiresAt, p.now())) return null;
       return { value: await work({ tx, workspaceId: found.workspaceId, request }) };
     });
   }
 
   /** Runs `work` as a live link, with the request row locked (the web app's uploads, as the request). */
-  async function withToken<T>(token: string, work: (scope: PortalScope) => Promise<T>): Promise<{ value: T } | null> {
-    const done = await scoped(token, true, work);
+  async function withToken<T>(key: PortalKey, work: (scope: PortalScope) => Promise<T>): Promise<{ value: T } | null> {
+    const done = await scoped(key, true, work);
     return done === 'answered' ? null : done;
   }
 
@@ -196,10 +210,10 @@ export function portalUseCases(p: PortalPorts) {
      * The page for a live link; the first view of a sent request records it as opened. A request already answered opens
      * with `answered` (and only "Delete what I sent") while its link has not expired.
      */
-    async openPortal(token: string): Promise<PortalView | null> {
+    async openPortal(key: PortalKey): Promise<PortalView | null> {
       // shortcut: a mail client that fetches links to scan them also records "opened"; tell a person's view apart (a
       // script-run beacon) if the follow-up worker (AIV-P1-040) acts on it wrongly.
-      const opened = await scoped(token, false, async ({ tx, workspaceId, request }) => {
+      const opened = await scoped(key, false, async ({ tx, workspaceId, request }) => {
         if (request.status === 'sent')
           await recordRequestOutcome(p, tx, workspaceId, request.id, 'opened').catch((error: unknown) => {
             // Another view recorded it first: the compare-and-set changed nothing, so there is nothing to undo.
@@ -210,7 +224,7 @@ export function portalUseCases(p: PortalPorts) {
       if (opened && opened !== 'answered') return opened.value;
       // Sent already (answered, or since closed): the page as sent, or nothing for any other link.
       const sent = await scoped(
-        token,
+        key,
         false,
         async ({ tx, workspaceId, request }) => viewOf(tx, request, await answersOf(tx, workspaceId, request.id), true),
         'answered',
@@ -264,15 +278,17 @@ export function portalUseCases(p: PortalPorts) {
      * a link, a file, a note (AIV-P1-286) or the interview choice (`incomplete` otherwise, and nothing is saved), and the request is
      * recorded as answered, so the link opens nothing after. `invalid` for an item or file that is not this request's,
      * or a GitHub login GitHub would refuse (AIV-P1-187: `login`, kept lower-cased; it also needs one to send);
-     * `answered` when it was sent already, a second tab's send among them: nothing is overwritten.
+     * `answered` when it was sent already, a second tab's send among them: nothing is overwritten. `onSent` runs in the
+     * same transaction once it is recorded as answered (AIV-P3-013: the account's consent and link), never on a save.
      */
     async saveAnswers(
-      token: string,
+      key: PortalKey,
       answers: PortalAnswer[],
       send: boolean,
       login: string | null = null,
+      onSent?: (scope: PortalScope) => Promise<void>,
     ): Promise<SaveOutcome | null> {
-      const saved = await scoped(token, true, async (scope): Promise<SaveOutcome> => {
+      const saved = await scoped(key, true, async (scope): Promise<SaveOutcome> => {
         const done = await checked(scope, answers);
         if (!done) return 'invalid';
         const confirmed = login === null ? null : confirmedLoginOf(login);
@@ -289,9 +305,31 @@ export function portalUseCases(p: PortalPorts) {
         await p.requestStoreFor(scope.tx).setConfirmedLogin(scope.workspaceId, scope.request.id, confirmed);
         if (!send) return 'saved';
         await recordRequestOutcome(p, scope.tx, scope.workspaceId, scope.request.id, 'answered');
+        await onSent?.(scope);
         return 'sent';
       });
       return saved === 'answered' ? 'answered' : (saved?.value ?? null);
+    },
+
+    /**
+     * The candidate's request on this job for their own list (AIV-P3-013), in the workspace's scoped transaction `tx`:
+     * waiting for them, or sent. Null for none, a draft, a closed one, one whose link has expired, or a workspace that
+     * takes no new work. Not authorised itself: the caller reached the candidate through the account's own link.
+     */
+    async requestFor(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<MyRequest | null> {
+      const store = p.requestStoreFor(tx);
+      const request = await store.getOpen(workspaceId, candidateId, jobId);
+      if (!request || !(await p.workspaceActive(tx, workspaceId))) return null;
+      if (request.status === 'answered') return { id: request.id, state: 'sent', count: 0, names: [] };
+      const expiresAt = await store.linkExpiry(workspaceId, request.id);
+      if (!expiresAt || !portalOpen(request.status, expiresAt, p.now())) return null;
+      const { items, confirmLogin } = await viewOf(tx, request, []);
+      return {
+        id: request.id,
+        state: 'waiting',
+        count: items.length + (confirmLogin ? 1 : 0),
+        names: [...new Set(items.flatMap((i) => i.names))],
+      };
     },
 
     /**

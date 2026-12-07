@@ -43,6 +43,9 @@ const item = (over: Partial<ItemState> = {}): ItemState => ({
 });
 const model = (over: Partial<PortalModel> = {}): PortalModel => ({
   preview: false,
+  account: false,
+  linkConsent: null,
+  onLinkConsent: vi.fn(),
   items: { [C1]: item() },
   phase: 'editing',
   accept: '.pdf',

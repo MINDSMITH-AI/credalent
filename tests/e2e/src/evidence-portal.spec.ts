@@ -426,3 +426,108 @@ test("the preview of a request under another job, or from another workspace's me
   await expect(page.getByRole('heading', { level: 1, name: NOT_FOUND })).toBeVisible();
   await expect(page.getByText('show us the work')).toHaveCount(0);
 });
+
+// AIV-P3-013, journey J5 step 11: the same request with a candidate account. Youssef never applied on the candidate site.
+const LINK_CONSENT =
+  'I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.';
+const INTERVIEW = 'I cannot share this. I would rather walk through it in the interview.';
+
+/** A new candidate account, signed in; each test uses its own address, so none starts out linked. */
+async function candidateAccount(page: Page, fullName: string) {
+  await page.goto('/candidates/signup');
+  await page.getByRole('button', { name: 'Create free account', exact: true }).click();
+  await page
+    .getByLabel('Email', { exact: true })
+    .fill(`portal.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Full name').fill(fullName);
+  await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
+  await page.getByRole('button', { name: 'Create free account' }).click();
+  await expect(page.getByText('You have not applied to any job yet.')).toBeVisible();
+}
+async function chooseInterview(page: Page) {
+  for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await box.check();
+}
+
+test('Scenario: Answering without consent links nothing; a guest is not asked', async ({ page, browser }) => {
+  const { requestId, token } = await sendToYoussef();
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(portalPath(token));
+  await expect(guest.getByRole('button', { name: 'Send to the hiring team' })).toBeVisible();
+  await expect(guest.getByRole('checkbox', { name: LINK_CONSENT })).toHaveCount(0);
+  await guest.context().close();
+
+  await candidateAccount(page, 'Youssef Aziz');
+  await page.goto(portalPath(token));
+  await expect(page.getByRole('checkbox', { name: LINK_CONSENT })).not.toBeChecked();
+  await expectAccessible(page);
+  await chooseInterview(page);
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+  await expect(page.getByText(DONE)).toBeVisible();
+  expect(await statusOf(requestId)).toBe('answered');
+  await page.goto('/candidates/me');
+  await expect(page.getByText('You have not applied to any job yet.')).toBeVisible();
+});
+
+test('Scenario: With consent the job joins My applications, and the next request is answered from there', async ({
+  page,
+  browser,
+  context,
+  baseURL,
+}) => {
+  const first = await sendToYoussef();
+  await candidateAccount(page, 'Youssef Aziz');
+  await page.goto(portalPath(first.token));
+  await chooseInterview(page);
+  await page.getByRole('checkbox', { name: LINK_CONSENT }).check();
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+  await expect(page.getByText(DONE)).toBeVisible();
+  await page.goto('/candidates/me');
+  const row = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Senior AI Engineer' });
+  await expect(row).toContainText('Evidence sent');
+  await expect(page.getByRole('link', { name: /Add evidence/ })).toHaveCount(0);
+
+  // Scenario: A waiting request is shown first.
+  const { requestId, token } = await sendToYoussef();
+  await page.reload();
+  const card = page.getByRole('region', { name: 'The recruiter asked for two pieces of evidence' });
+  await expect(card).toContainText('Arabic and bilingual NLP');
+  await expect(card).toContainText('Cost and reliability');
+  for (const theme of themes) {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectAccessible(page);
+  }
+
+  // Already linked: the emailed link does not ask again.
+  await page.goto(portalPath(token));
+  await expect(page.getByRole('button', { name: 'Send to the hiring team' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: LINK_CONSENT })).toHaveCount(0);
+
+  // Scenario: Another candidate's request cannot be opened.
+  const stranger = await (await browser.newContext()).newPage();
+  await candidateAccount(stranger, 'Arjun Mehta');
+  expect((await stranger.goto(`/candidates/me/requests/${requestId}`))?.status()).toBe(404);
+  await stranger.context().close();
+
+  // Scenario: Answering from the account, by keyboard from the card.
+  await page.goto('/candidates/me');
+  await page.getByRole('link', { name: 'Add evidence: Senior AI Engineer' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/candidates/me/requests/${requestId}$`));
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Youssef, show us the work behind two things you told us' }),
+  ).toBeVisible();
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expectAccessible(page);
+  await chooseInterview(page);
+  await page.getByRole('button', { name: 'Save and finish later' }).click();
+  await expect(page.getByText('Saved. Open it again from My applications to finish.')).toBeVisible();
+  await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+  await expect(page.getByText(DONE)).toBeVisible();
+  expect(await statusOf(requestId)).toBe('answered');
+  await page.getByRole('banner').getByRole('link', { name: 'My applications' }).click();
+  await expect(row).toContainText('Evidence sent');
+  await expect(page.getByRole('link', { name: /Add evidence/ })).toHaveCount(0);
+});

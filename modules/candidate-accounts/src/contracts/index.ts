@@ -43,12 +43,16 @@ export type { CandidateStage } from '../domain/stage.ts';
 export const myApplicationSchema = z.strictObject({
   id: z.uuid(),
   title: z.string(),
-  descriptor: z.string(),
+  /** Null for a job that was never published. */
+  descriptor: z.string().nullable(),
   location: z.string().nullable(),
   slug: z.string().nullable(),
   stage: z.enum(CANDIDATE_STAGES),
   round: z.int().nullable(),
-  requestWaiting: z.boolean(),
+  /** The recruiter's evidence request (AIV-P3-013): how many things it asks for and the competencies they show. */
+  request: z
+    .strictObject({ id: z.uuid(), state: z.enum(['waiting', 'sent']), count: z.int(), names: z.array(z.string()) })
+    .nullable(),
 });
 export type MyApplication = z.infer<typeof myApplicationSchema>;
 

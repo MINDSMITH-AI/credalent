@@ -309,13 +309,19 @@
       "next": {
         "received": "A recruiter will review your work. No action needed from you yet.",
         "evidence_reviewed": "No action needed from you yet.",
-        "evidence_requested": "The recruiter asked for more evidence. Use the link in their email to add it.",
+        "evidence_requested": "The recruiter asked for more evidence. Add it at the top of this page.",
         "interview_scheduled": "Round {round}. The recruiter sends you the details.",
         "round_complete": "The recruiter is deciding who goes to Round {next}.",
         "round_over": "The recruiter will contact you about the next step.",
         "not_taken_forward": "The hiring team decided not to continue with this application.",
         "withdrawn": "This application is closed."
-      }
+      },
+      "asked": "The recruiter asked for {count, plural, =1 {one piece} =2 {two pieces} =3 {three pieces} =4 {four pieces} =5 {five pieces} other {# pieces}} of evidence",
+      "askedAbout": "{title}. {names}.",
+      "askedFor": "{title}.",
+      "addEvidence": "Add evidence",
+      "addEvidenceFor": "Add evidence: {title}",
+      "evidenceSent": "Evidence sent"
     }
   },
   "evidence": {
@@ -4397,7 +4403,9 @@
       "note": "Your CV lists a GitHub profile. Confirm the login it belongs to, so the hiring team can match your commits to you.",
       "label": "GitHub login",
       "invalid": "Enter a GitHub login: letters, numbers and single hyphens, up to 39 characters."
-    }
+    },
+    "linkConsent": "I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.",
+    "savedAccount": "Saved. Open it again from My applications to finish."
   },
   "assistant": {
     "open": "Ask Credalent",
