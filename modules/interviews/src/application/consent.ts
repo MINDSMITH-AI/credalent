@@ -44,20 +44,17 @@ export function consentUseCases(ports: ConsentPorts) {
     return seen;
   }
 
-  async function listConsents(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, Consent>> {
+  async function listConsents(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, Consent | null>> {
     const ids = await viewable(ctx, interviewIds);
     const rows = await ports.consentsFor(ctx.tx).forInterviews(ctx.workspaceId, ids);
-    const answers: Record<string, Consent> = {};
-    for (const id of ids) {
-      const inForce = consentInForce(rows.filter((row) => row.interviewId === id));
-      if (inForce) answers[id] = inForce;
-    }
+    const answers: Record<string, Consent | null> = {};
+    for (const id of ids) answers[id] = consentInForce(rows.filter((row) => row.interviewId === id));
     return answers;
   }
 
   return {
     listConsents,
-    getConsent: async (ctx: WorkspaceContext, interviewId: string): Promise<Consent | null> =>
-      (await listConsents(ctx, [interviewId]))[interviewId] ?? null,
+    getConsent: async (ctx: WorkspaceContext, interviewId: string): Promise<Consent | null | undefined> =>
+      (await listConsents(ctx, [interviewId]))[interviewId],
   };
 }

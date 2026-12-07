@@ -174,8 +174,8 @@ export type ScorecardData = {
   meetingTool: MeetingTool | null;
   /** The scorecard was submitted: the interview is completed (AIV-P2-006). */
   submitted: boolean;
-  /** What the candidate agreed to (AIV-P1-200); null or missing counts as no answer. */
-  consent?: ConsentView | null;
+  /** What the candidate agreed to (AIV-P1-200); null: no answer, counts as no; undefined: not visible to this member. Display only: never read for a hiring decision (consent-not-assessed). */
+  consent?: ConsentView | null | undefined;
   /** The latest assessment on the interview's rubric version: basis "observed". Null: not yet available. */
   assessed: { at: string; backedScore: number } | null;
   competencies: ScorecardCompetency[];

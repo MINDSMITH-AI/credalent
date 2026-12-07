@@ -179,6 +179,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual([
       'modules/assessment/src/application/rank.ts',
       'modules/assessment/src/infrastructure/repository.ts',
+      // SAFETY: mutation check: re-added `^modules/candidate-accounts/` to the allow-list -> this entry went missing and the test failed
+      'modules/candidate-accounts/src/reads.ts',
       'modules/decisions/src/application/decide.ts',
       'modules/interviews/src/application/submit.ts',
       'packages/ai/src/x.ts',

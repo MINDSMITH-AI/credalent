@@ -180,7 +180,6 @@ describe('loadInterviews', () => {
         match: null,
         client: null,
         guide: null,
-        consent: null,
         meetingUrl: null,
         meetingTool: null,
       },
@@ -209,7 +208,6 @@ describe('loadInterviews', () => {
         match: null,
         client: null,
         guide: null,
-        consent: null,
         meetingUrl: null,
         meetingTool: null,
       },
@@ -221,6 +219,22 @@ describe('loadInterviews', () => {
     // AIV-P2-007: a recruiter is offered the active members as interviewers, by name.
     expect(data?.interviewers).toEqual([{ value: CPO, label: 'Head of Product' }]);
     expect(fake.user).toHaveBeenCalledExactlyOnceWith(CPO, ctx);
+  });
+
+  // SAFETY: mutation check: set `consent` for every booked row, visible or not -> this test failed (a hiring owner saw "Notes only")
+  it('a booked interview the member may not see answers for (absent from the contract) gets no consent, visible with none gets null', async () => {
+    inWorkspace();
+    const booked = interview({ status: 'scheduled', scheduledAt: new Date('2026-11-18T10:00:00Z') });
+    const other = interview({ id: 'i3', status: 'scheduled', scheduledAt: new Date('2026-11-19T10:00:00Z') });
+    fake.list.mockImplementation(async (_ctx, filter) => (filter === 'ongoing' ? [booked, other] : []));
+    fake.job.mockResolvedValue({ title: 'Senior AI Engineer' });
+    fake.applicants.mockResolvedValue([]);
+    fake.rubric.mockResolvedValue(null);
+    fake.consents.mockResolvedValue({ i3: null });
+    const data = await loadInterviews();
+    const consents = new Map(data?.ongoing.map((r) => [r.id, r.consent]));
+    expect(consents.get('i1')).toBeUndefined();
+    expect(consents.get('i3')).toBeNull();
   });
 
   it("gives each booked ongoing interview the candidate's consent through the contract (AIV-P1-200)", async () => {

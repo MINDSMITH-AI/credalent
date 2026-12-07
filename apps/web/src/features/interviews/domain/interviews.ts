@@ -70,7 +70,7 @@ export type InterviewRow = {
    * that suit them. Null otherwise.
    */
   ownerJoin: { client: string; userId: string | null; times: TimeRange[] } | null;
-  /** What the candidate agreed to (AIV-P1-200), for ongoing booked interviews; null or missing counts as no answer. */
+  /** What the candidate agreed to (AIV-P1-200), for ongoing booked interviews; null: no answer, counts as no; undefined: not visible. Display only: never read for a hiring decision (consent-not-assessed). */
   consent?: ConsentView | null;
 };
 

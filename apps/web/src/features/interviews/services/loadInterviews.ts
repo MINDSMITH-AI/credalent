@@ -251,8 +251,8 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
     const ongoing = (await toInterviewRows(ctx, open, now)).map((r) => ({
       ...r,
       guide: guides.get(r.id) ?? null,
-      // Unscheduled rows have no call to answer for: consent stays undefined.
-      ...(r.scheduledAt && { consent: toConsentView(consents[r.id]) }),
+      // Unscheduled rows and rows this member may not see answers for: consent stays undefined.
+      ...(r.scheduledAt && r.id in consents && { consent: toConsentView(consents[r.id]) }),
     }));
     const held = await toInterviewRows(ctx, completed, now);
     const joins = ctx.role === 'admin' || ctx.role === 'recruiter' ? await ownerJoins(ctx, waiting) : new Map();

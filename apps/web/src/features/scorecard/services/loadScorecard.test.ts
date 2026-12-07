@@ -181,6 +181,14 @@ describe('loadScorecard', () => {
     expect(fake.consent).toHaveBeenLastCalledWith(ctx, ID);
   });
 
+  // SAFETY: mutation check: mapped an undefined answer to null (`toConsentView(answer)` alone) -> this test failed (a hiring owner saw "Notes only")
+  it('a member who may not see the answers (the contract says undefined) gets no consent at all, not a "no"', async () => {
+    daniel();
+    fake.consent.mockResolvedValueOnce(undefined);
+    const data = await loadScorecard(ID);
+    expect(data !== 'notFound' && data?.consent).toBeUndefined();
+  });
+
   it('gives the interview, each competency it tests with its evidence and stored questions, and a starting draft', async () => {
     daniel();
     const data = await loadScorecard(ID);

@@ -292,13 +292,14 @@ export interface InterviewsContract {
    */
   issueCandidateLink(ctx: WorkspaceContext, interviewId: string): Promise<IssuedLink>;
   /**
-   * The candidate's answer in force for an interview (AIV-P1-200), or null when there is none or the member is neither a holder
-   * of `interview.schedule` on its job (admins, recruiters) nor its own interviewer: a hiring owner never sees it. No answer counts as no. Read only by the transcript
-   * and challenge gates, the live page and the interview calendar's panel.
+   * The candidate's answer in force for an interview (AIV-P1-200): null when there is none (counts as no), undefined when
+   * the member is neither a holder of `interview.schedule` on its job (admins, recruiters) nor its own interviewer, so a
+   * hiring owner never sees it and the page shows no consent lines. Read only by the transcript and challenge gates, the
+   * live page and the interview calendar's panel.
    */
-  getConsent(ctx: WorkspaceContext, interviewId: string): Promise<Consent | null>;
-  /** `getConsent` for several interviews at once, by interview id; ones without an answer or not visible are absent. */
-  listConsents(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, Consent>>;
+  getConsent(ctx: WorkspaceContext, interviewId: string): Promise<Consent | null | undefined>;
+  /** `getConsent` for several interviews at once, by interview id; a not visible interview is absent, one with no answer is null. */
+  listConsents(ctx: WorkspaceContext, interviewIds: string[]): Promise<Record<string, Consent | null>>;
   /** What `offerTimes` would answer, with the same refusals, writing nothing: for its preview. */
   checkTimes(ctx: WorkspaceContext, input: CheckTimesInput): Promise<CheckTimesResult>;
   /**

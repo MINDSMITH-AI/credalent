@@ -90,7 +90,7 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
       />
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <ConsentLines consent={view.consent} scheduledAt={view.scheduledAt} />
+          {view.consent !== undefined && <ConsentLines consent={view.consent} scheduledAt={view.scheduledAt} />}
           {view.consent && <ConsentWording version={view.consent.wordingVersion} />}
         </div>
         {!view.canEdit && (

@@ -601,11 +601,11 @@ describe('Scenario: The wording shown is the wording recorded, and answers stay 
   it('another workspace reads no answer, and a hiring owner and an interviewer with no grant see none', async () => {
     const interviewId = await newInterview('Daniel Novak');
     await pages.recordConsent(await issue(interviewId), CONSENT_VERSION, YES);
-    expect(await as(AYESHA, w2, (ctx) => interviews.getConsent(ctx, interviewId))).toBeNull();
+    expect(await as(AYESHA, w2, (ctx) => interviews.getConsent(ctx, interviewId))).toBeUndefined();
     expect(await as(AYESHA, w2, (ctx) => interviews.listConsents(ctx, [interviewId]))).toEqual({});
     // SAFETY: mutation check: skipped the `interview.schedule` check for a viewer who is not the interviewer -> the hiring owner case failed (D2)
     for (const who of [HANA, OMAR]) {
-      expect(await as(who, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toBeNull();
+      expect(await as(who, w1, (ctx) => interviews.getConsent(ctx, interviewId))).toBeUndefined();
       expect(await as(who, w1, (ctx) => interviews.listConsents(ctx, [interviewId]))).toEqual({});
     }
     // The recruiter and the interview's own interviewer do read it.
