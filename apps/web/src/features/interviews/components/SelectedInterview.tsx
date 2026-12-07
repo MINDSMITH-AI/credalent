@@ -199,7 +199,8 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
                 : t('openScorecard')}
           </Link>
         )}
-        <RemindMe row={row} />
+        {/* Not while it runs: "Fill in scorecard" is there early, the scorecard is due at the interview's end. */}
+        {!live && <RemindMe row={row} />}
         {!live && move}
         {nextRound && planNext && (
           <Button

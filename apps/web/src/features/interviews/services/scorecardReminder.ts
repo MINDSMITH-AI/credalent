@@ -11,6 +11,7 @@ import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, statusesByCause } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { INTERVIEW_MINUTES } from '../domain/calendar.ts';
 import { scorecardHref } from '../domain/interviews.ts';
 import { reminderSchema, reminderTime, type ReminderResult } from '../domain/reminder.ts';
 
@@ -34,9 +35,13 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
       if (!interview) notFound();
       if (interview.interviewerUserId !== ctx.userId) throw new ForbiddenError();
       if (interview.status !== 'scorecard_due' || !interview.scheduledAt) return { ok: false, error: 'changed' };
+      // The stored status reads "due" from the start; the page, until the end, "In progress".
+      const now = new Date();
+      if (now.getTime() < interview.scheduledAt.getTime() + INTERVIEW_MINUTES * 60_000)
+        return { ok: false, error: 'running' };
       const before = (await statusesByCause(ctx, 'scorecard-reminder', [interviewId])).get(interviewId);
       if (before) return before === 'queued' ? { ok: true } : { ok: false, error: 'used' };
-      const at = reminderTime(new Date(), defaultTimeZone);
+      const at = reminderTime(now, defaultTimeZone);
       if (!at) return { ok: false, error: 'late' };
       const job = await getJobs().getJob(ctx, interview.jobId);
       const user = await getIdentity().getUser(ctx.userId, ctx);

@@ -275,16 +275,15 @@ test('Scenario: Offer and pick, from the recruiter to the candidate and back: no
   await expectAccessible(page);
 });
 
+const gulfDay = (daysAgo: number) =>
+  new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+
 test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', async ({ page }) => {
   const omar = interviewIds.get('Omar Al Suwaidi') ?? '';
-  // Held yesterday, so it is due by the browser's clock and by the server's.
-  await rows(sql`update interviews.interview set status = 'scheduled', scheduled_at = now() - interval '1 day'
+  // Held yesterday at 10:00, so it is due by the browser's clock and by the server's.
+  await rows(sql`update interviews.interview set status = 'scheduled', scheduled_at = ${`${gulfDay(1)}T10:00:00+04:00`}
     where id = ${omar}`);
   await signIn(page, { email: creator });
-  // The button follows the browser's clock, which stands before 17:00. The server keeps its own: what it answers decides
-  // which of the two outcomes is checked. Its answer at a fixed hour: scorecardReminder.test.ts.
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
-  await page.clock.setFixedTime(new Date(`${today}T16:30:00+04:00`));
   const selected = page.getByRole('region', { name: 'Selected', exact: true });
   const remind = selected.getByRole('button', { name: 'Remind me at 17:00' });
   const set = selected.getByText('Reminder set for 17:00');
@@ -294,6 +293,16 @@ test('Scenario: Remind me about a scorecard: by keyboard, whatever the hour', as
     await hydrated(page.getByRole('radio', { name: 'List' }));
     await page.getByRole('button', { name: /scorecards? due/ }).click();
   };
+  // While it ran: its scorecard can be opened, and no reminder is offered yet.
+  await page.clock.setFixedTime(new Date(`${gulfDay(1)}T10:20:00+04:00`));
+  await page.goto('/app/interviews');
+  await hydrated(page.getByRole('radio', { name: 'List' }));
+  await page.getByRole('button', { name: /Omar Al Suwaidi, Round 1/ }).click();
+  await expect(selected.getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
+  await expect(remind).toHaveCount(0);
+  // The button follows the browser's clock, which stands before 17:00. The server keeps its own: what it answers decides
+  // which of the two outcomes is checked. Its answer at a fixed hour: scorecardReminder.test.ts.
+  await page.clock.setFixedTime(new Date(`${gulfDay(0)}T16:30:00+04:00`));
   await open();
   await expect(remind).toBeVisible();
   await expectAccessibleInBothThemes(page);

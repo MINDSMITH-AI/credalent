@@ -4232,7 +4232,8 @@
         "late": "It is past 17:00, so no reminder is sent today.",
         "changed": "This scorecard is no longer due. Reload the page to see it.",
         "failed": "The reminder was not set. Try again.",
-        "used": "You already had the one reminder for this scorecard."
+        "used": "You already had the one reminder for this scorecard.",
+        "running": "This interview is still running. Ask again once it has ended."
       },
       "set": "Reminder set for 17:00"
     }

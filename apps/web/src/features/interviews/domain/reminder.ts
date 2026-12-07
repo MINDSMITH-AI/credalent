@@ -16,8 +16,11 @@ export const reminderSchema = z.strictObject({ interviewId: z.uuid() });
 /** A scorecard's one reminder: `set`, still to be sent, or `used`. */
 export type ReminderState = 'set' | 'used';
 
-/** `late`: it is 17:00 or past. `changed`: the scorecard is not due, or no longer. `used`: its one reminder was sent. */
-export type ReminderResult = { ok: true } | { ok: false; error: 'late' | 'changed' | 'used' | 'failed' };
+/**
+ * `late`: it is 17:00 or past. `changed`: the scorecard is not due, or no longer. `running`: the interview has not ended
+ * yet. `used`: its one reminder was sent.
+ */
+export type ReminderResult = { ok: true } | { ok: false; error: 'late' | 'changed' | 'running' | 'used' | 'failed' };
 
 /** "Remind me at 17:00" on the member's own scorecard that is due. */
 export type ReminderView = {

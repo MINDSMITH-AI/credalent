@@ -55,7 +55,7 @@ const ask = () => remindAboutScorecard({ interviewId: INTERVIEW });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers({ now: new Date('2026-12-07T05:00:00.000Z'), toFake: ['Date'] }); // 09:00 in Dubai
+  vi.useFakeTimers({ now: new Date('2026-12-07T06:00:00.000Z'), toFake: ['Date'] }); // 10:00 in Dubai
   fake.outbound = true;
   fake.status = null;
   fake.interview.mockResolvedValue(due());
@@ -119,6 +119,11 @@ describe('Scenario Outline: No reminder is offered, and the server refuses it', 
     await expect(ask()).rejects.toThrow('403');
     fake.interview.mockResolvedValueOnce(null);
     await expect(ask()).rejects.toThrow('404');
+  });
+  // SAFETY: mutation check: dropped the check of the interview's end -> this test failed (asked for while it ran)
+  it('the interview is still running, until its end', async () => {
+    vi.setSystemTime(new Date('2026-12-07T05:14:59.000Z'));
+    expect(await ask()).toEqual({ ok: false, error: 'running' });
   });
   it.each(['scheduled', 'in_progress', 'completed', 'cancelled'])('the interview is %s', async (status) => {
     fake.interview.mockResolvedValueOnce(due({ status }));

@@ -1,8 +1,8 @@
 'use client';
 // AIV-P1-311: "To schedule" beside the calendar (InterviewsCal.dc.html), by job, each person once. Deviations:
 // - "Free for you and the client" reads "No other interview in Credalent then.": Credalent sees no one's calendar;
-// - under "Let Fatima pick a time instead" (TimeOffer.tsx) stand "Choose another time" and "Start interview", which the list
-//   offers on an interview with no time;
+// - under "Let Fatima pick a time instead" (TimeOffer.tsx) stand "Choose another time" and "Start interview", which
+//   the list offers on an interview with no time;
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
 // - an interview started, done or cancelled without ever having a time is a record: it has a group of its own.
 import { useTranslations } from '@credalent/i18n/react';
