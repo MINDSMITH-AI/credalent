@@ -58,7 +58,7 @@ function Harness({ rows, save }: { rows: InterviewRow[]; save: (input: unknown) 
         schedule: null,
         meetingLink,
         start: { pending: false, onStart: () => {} },
-        planNext: { pending: false, outcome: null, onPlan: () => {} },
+        planNext: { pending: false, outcome: null, interviewId: null, onPlan: () => {} },
         panel: null,
       }}
     />

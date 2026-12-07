@@ -107,6 +107,8 @@ export type PlanNextView = {
   pending: boolean;
   /** The last one's outcome; null before any. */
   outcome: PlanNextOutcome | null;
+  /** The interview `outcome` is about. */
+  interviewId: string | null;
   onPlan: (interviewId: string) => void;
 };
 

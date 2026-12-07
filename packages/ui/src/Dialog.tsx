@@ -1,7 +1,7 @@
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import type { ComponentProps, ReactNode } from 'react';
+import { useRef, type ComponentProps, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { CloseIcon } from './CloseIcon.tsx';
 import { cx } from './cx.ts';
@@ -22,9 +22,11 @@ export type DialogProps = {
   onOpenChange?: (open: boolean) => void;
   /** Move initial focus (preventDefault, then focus an element); never onto a destructive button. */
   onOpenAutoFocus?: ContentProps['onOpenAutoFocus'];
-  /** Return focus where it belongs when there is no trigger (preventDefault, then focus an element). */
+  /** Return focus elsewhere than to what opened the dialog (preventDefault, then focus an element). */
   onCloseAutoFocus?: ContentProps['onCloseAutoFocus'];
   onEscapeKeyDown?: ContentProps['onEscapeKeyDown'];
+  /** A full-height panel at the inline end, for a record opened from the page, instead of a centred dialog. */
+  side?: boolean;
   /** For layout (e.g. a wider max-w), not for padding or colour. */
   className?: string;
   children?: ReactNode;
@@ -45,25 +47,44 @@ export function Dialog({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  side = false,
   className,
   children,
   ...root
 }: DialogProps) {
+  // Radix returns focus to its Trigger only; a dialog opened from state goes back to what had focus before it.
+  // An `autoFocus` child takes focus before this reads it: use onOpenAutoFocus instead, or focus is not returned.
+  const opener = useRef<Element | null>(null);
   return (
     <DialogPrimitive.Root {...root}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-bg/80 transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none" />
-        <div className="pointer-events-none fixed inset-4 z-50 flex items-center justify-center">
+        <div
+          className={cx(
+            'pointer-events-none fixed z-50 flex',
+            side ? 'inset-0 justify-end' : 'inset-4 items-center justify-center',
+          )}
+        >
           <DialogPrimitive.Content
             className={cx(
-              'pointer-events-auto relative max-h-full w-full max-w-lg overflow-y-auto rounded-card border border-border bg-surface-raised p-6 shadow-pop',
+              'pointer-events-auto relative max-h-full w-full overflow-y-auto border-border bg-surface-raised p-6 shadow-pop',
+              side ? 'max-w-md border-s' : 'max-w-lg rounded-card border',
               'transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none',
               className,
             )}
             {...(description ? {} : { 'aria-describedby': undefined })}
-            {...(onOpenAutoFocus ? { onOpenAutoFocus } : {})}
-            {...(onCloseAutoFocus ? { onCloseAutoFocus } : {})}
+            onOpenAutoFocus={(event) => {
+              opener.current = document.activeElement;
+              onOpenAutoFocus?.(event);
+            }}
+            onCloseAutoFocus={(event) => {
+              onCloseAutoFocus?.(event);
+              // Unless the screen has already moved focus itself.
+              if (trigger || event.defaultPrevented || document.activeElement !== document.body) return;
+              event.preventDefault();
+              if (opener.current instanceof HTMLElement) opener.current.focus();
+            }}
             {...(onEscapeKeyDown ? { onEscapeKeyDown } : {})}
           >
             <DialogPrimitive.Title className="pe-10 font-display text-section text-text">{title}</DialogPrimitive.Title>

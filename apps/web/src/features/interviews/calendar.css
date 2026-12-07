@@ -1,0 +1,34 @@
+/* AIV-P1-305: FullCalendar's classic theme drawn with the Case file tokens, which already follow light and dark. Ink does
+   the work: no library palette, and no highlighter (it marks cited evidence only). */
+.interview-calendar {
+  --fc-classic-primary: var(--action);
+  --fc-classic-event: var(--surface-subtle);
+  --fc-classic-event-contrast: var(--text);
+  --fc-classic-today: var(--bg);
+  --fc-classic-now: var(--text);
+  --fc-classic-background: var(--surface);
+  --fc-classic-faint: var(--surface-subtle);
+  --fc-classic-muted: var(--surface-subtle);
+  --fc-classic-strong: var(--border);
+  --fc-classic-foreground: var(--text);
+  --fc-classic-faint-foreground: var(--text-2);
+  --fc-classic-muted-foreground: var(--text-2);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--border-strong);
+  font-family: inherit;
+}
+/* An edge, so an entry stands out on any day, today's tint included. */
+.interview-calendar .calendar-entry {
+  border-color: var(--border-strong);
+}
+/* "+2" sits over the end of a crowded time: that day's entries make room, so it never covers a status. */
+.interview-calendar .calendar-more {
+  width: 1.75rem;
+}
+/* The product's smallest size; the theme's own is 11 px. */
+.interview-calendar .calendar-more * {
+  font-size: 13px;
+}
+.interview-calendar [role='list']:has(.calendar-more) > [role='listitem']:not(:has(.calendar-more)) {
+  margin-inline-end: 1.75rem;
+}

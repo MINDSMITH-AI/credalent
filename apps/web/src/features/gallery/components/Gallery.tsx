@@ -178,6 +178,13 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
               closeLabel={sample.overlays.close}
               trigger={<Button>{sample.overlays.openDialog}</Button>}
             />
+            <Dialog
+              side
+              title={sample.overlays.sideTitle}
+              description={sample.overlays.sideBody}
+              closeLabel={sample.overlays.close}
+              trigger={<Button>{sample.overlays.openSide}</Button>}
+            />
             <Tooltip content={sample.overlays.tooltipText}>
               <Button>{sample.overlays.tooltip}</Button>
             </Tooltip>

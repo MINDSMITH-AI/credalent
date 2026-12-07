@@ -83,12 +83,19 @@ for (const theme of themes) {
       });
     }
 
-    test('open overlays: dialog, toast, drawer, previews', async ({ page }) => {
+    test('open overlays: dialog, side panel, toast, drawer, previews', async ({ page }) => {
       await page.getByRole('button', { name: 'Open dialog' }).click();
       const dialog = page.getByRole('dialog', { name: 'Rename job' });
       await expect(dialog).toBeVisible();
       await expectAccessible(page);
       await expect(dialog).toHaveScreenshot(`dialog-${theme}.png`);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Open side panel' }).click();
+      const side = page.getByRole('dialog', { name: 'Round 1 with Priya Nair' });
+      await side.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await expectAccessible(page);
+      await expect(side).toHaveScreenshot(`dialog-side-${theme}.png`);
       await page.keyboard.press('Escape');
 
       await page.getByRole('button', { name: 'Show toast' }).click();

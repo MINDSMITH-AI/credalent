@@ -1,8 +1,8 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { expectRefused } from './refused.ts';
 import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
@@ -40,13 +40,6 @@ test.beforeAll(async () => {
   });
   jobOf.set('refused', jobId);
 });
-
-/**
- * Waits until React has hydrated the control. Before that, a click is lost and an arrow key ticks the radio natively
- * while the list under it stays, so after a load or reload nothing is pressed until this passes.
- */
-const hydrated = (control: Locator) =>
-  expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
 
 /** The Interviews list's tabs, by keyboard: arrow keys move between them, as interviews.spec.ts does. */
 async function showTab(page: Page, to: 'Ongoing' | 'Completed') {

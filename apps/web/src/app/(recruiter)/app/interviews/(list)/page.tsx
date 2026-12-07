@@ -18,7 +18,7 @@ export default async function InterviewsPage() {
   return (
     <>
       <PageHeader title={t('shell.nav.interviews')} description={t('interviews.intro')} />
-      <InterviewsClient {...data} />
+      <InterviewsClient {...data} withCalendar />
     </>
   );
 }

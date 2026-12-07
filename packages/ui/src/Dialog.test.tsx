@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
 import { Dialog, DialogClose } from './Dialog.tsx';
@@ -17,6 +18,16 @@ function EditRubric() {
         <Button>Cancel</Button>
       </DialogClose>
     </Dialog>
+  );
+}
+
+function FromState() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Meeting link</Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Meeting link" closeLabel="Close" />
+    </>
   );
 }
 
@@ -64,6 +75,24 @@ describe('Dialog', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.className.split(' ')).toEqual(expect.arrayContaining(['max-h-full', 'overflow-y-auto']));
     expect(dialog.parentElement?.className.split(' ')).toEqual(expect.arrayContaining(['fixed', 'inset-4']));
+  });
+
+  it('as a side panel fills the height at the inline end, and returns focus on Escape', async () => {
+    render(<Dialog side title="Round 1" closeLabel="Close" trigger={<Button>Open</Button>} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const frame = screen.getByRole('dialog').parentElement?.className.split(' ');
+    expect(frame).toEqual(expect.arrayContaining(['inset-0', 'justify-end']));
+    expect(frame).not.toContain('items-center'); // stretched to the full height
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open' }));
+  });
+
+  it('opened from state, with no trigger, returns focus to what opened it', async () => {
+    render(<FromState />);
+    const opener = screen.getByRole('button', { name: 'Meeting link' });
+    await userEvent.click(opener);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
   // SAFETY: mutation check: dropped the onOpenAutoFocus pass-through -> failed (focus went to the Note input)
