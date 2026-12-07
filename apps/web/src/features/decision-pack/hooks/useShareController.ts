@@ -1,9 +1,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { RECIPIENTS_MAX, recipientSchema, type ClientLinks, type ShareView } from '../domain/pack.ts';
+import { recipientSchema, type ClientLinks, type ShareView } from '../domain/pack.ts';
 import * as actions from '../services/clientShare.ts';
-
-type Row = ShareView['recipients'][number];
+import { useRecipients } from './useRecipients.ts';
 
 /**
  * "Share pack" and "Revoke link" on the pack (AIV-P2-013, AIV-P1-218): 1 to 10 people, each a name and an email, the
@@ -17,14 +16,8 @@ export function useShareController(
   services = actions,
 ): ShareView {
   const router = useRouter();
-  // A row's key stays with it when another row is removed, so focus and errors stay on the right person.
-  const [nextKey, setNextKey] = useState(1);
-  const initial = (): Row[] => [
-    hiringOwner ? { key: 0, ...hiringOwner, owner: true } : { key: 0, name: '', email: '', owner: false },
-  ];
+  const { valid, reset, clearErrors, ...rows } = useRecipients(hiringOwner, recipientSchema);
   const [open, setOpen] = useState(false);
-  const [recipients, setRecipients] = useState<Row[]>(initial);
-  const [errors, setErrors] = useState<ShareView['errors']>([]);
   const [rawData, setRawData] = useState(false);
   const [linked, setLinked] = useState<ShareView['linked']>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -34,53 +27,15 @@ export function useShareController(
     open,
     onOpenChange(next) {
       setOpen(next);
-      setErrors([]);
+      clearErrors();
       setRawData(false);
     },
-    recipients,
-    onRecipientChange(index, field, value) {
-      // An edited email is no longer the hiring owner's row.
-      setRecipients((rows) =>
-        rows.map((r, i) => (i === index ? { ...r, [field]: value, owner: field === 'email' ? false : r.owner } : r)),
-      );
-    },
-    onAdd:
-      recipients.length < RECIPIENTS_MAX
-        ? () => {
-            setRecipients((rows) => [...rows, { key: nextKey, name: '', email: '', owner: false }]);
-            setNextKey(nextKey + 1);
-          }
-        : null,
-    onRemove(index) {
-      setRecipients((rows) => rows.filter((_, i) => i !== index));
-      setErrors((rows) => rows.filter((_, i) => i !== index));
-    },
-    errors,
+    ...rows,
     rawData,
     async onConfirm() {
-      const seen = new Set<string>();
-      const rowErrors = recipients.map(({ name, email }) => {
-        const parsed = recipientSchema.safeParse({ name, email });
-        const fields = new Set(parsed.success ? [] : parsed.error.issues.map((i) => i.path[0]));
-        const key = email.trim().toLowerCase();
-        const duplicate = !fields.has('email') && seen.has(key);
-        seen.add(key);
-        return {
-          ...(fields.has('name') && { name: true as const }),
-          ...(fields.has('email') ? { email: 'invalid' as const } : duplicate && { email: 'duplicate' as const }),
-        };
-      });
-      if (recipients.length === 0 || rowErrors.some((e) => Object.keys(e).length > 0)) {
-        setErrors(rowErrors);
-        return false;
-      }
-      setErrors([]);
-      const input = {
-        jobId: pack.jobId,
-        packId: pack.packId,
-        recipients: recipients.map(({ name, email }) => ({ name, email })),
-      };
-      const result = await services.shareWithClient(input);
+      const recipients = valid();
+      if (!recipients) return false;
+      const result = await services.shareWithClient({ jobId: pack.jobId, packId: pack.packId, recipients });
       if (result.status === 'error') {
         setRawData(result.error === 'rawData');
         // Rejecting shows the card's "nothing was sent" message and keeps the dialog open.
@@ -88,7 +43,7 @@ export function useShareController(
       }
       if (result.status === 'linked') setLinked(result.links);
       setOpen(false);
-      setRecipients(initial());
+      reset();
       router.refresh();
       return true;
     },

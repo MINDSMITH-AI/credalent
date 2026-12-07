@@ -5,8 +5,15 @@ import { z } from 'zod';
 import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type TemplateName } from '../domain/email.ts';
 
-export { credalentSender, EmailError, INTERVIEW_MINUTES } from '../domain/email.ts';
-export type { EmailErrorCode, MessageStatus, Sender, TemplateData, TemplateName } from '../domain/email.ts';
+export { credalentSender, EmailError, INTERVIEW_MINUTES, resultsText } from '../domain/email.ts';
+export type {
+  EmailErrorCode,
+  MessageStatus,
+  PackResultsData,
+  Sender,
+  TemplateData,
+  TemplateName,
+} from '../domain/email.ts';
 export type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 
 /** Written with the queued row and sent to the `notifications` queue; the worker sends the email. Ids only. */
@@ -53,6 +60,11 @@ export interface NotificationsContract {
    * the token an HMAC over the opaque workspace and candidate ids. Pass it as the template's `deleteUrl`.
    */
   deleteUrl(workspaceId: string, candidateId: string): string;
+  /**
+   * Whether `causedBy` already queued an email to this address, in the caller's transaction (AIV-P1-306): a repeated
+   * confirm of one send skips who already has it. `message_pack_results_key` holds the rule for results emails.
+   */
+  hasQueued(ctx: { tx: Tx; workspaceId: string }, causedBy: string, to: string): Promise<boolean>;
   /**
    * Takes back every email `causedBy` queued that has not left yet (AIV-P1-268, a shortlist's "Undo send"), in the
    * caller's transaction: each is marked `cancelled` and the worker never sends it. False, cancelling nothing, when one

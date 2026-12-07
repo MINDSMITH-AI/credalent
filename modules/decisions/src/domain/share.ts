@@ -104,20 +104,75 @@ export const reminderDue = (
 /** `days` is the workspace's `clientShareLinkDays` setting, read when the link is made (AIV-P1-051). */
 export const shareExpiry = (sharedAt: Date, days: number) => new Date(sharedAt.getTime() + days * 86_400_000);
 
-// A Blob or SAS URL, an email address or a phone number: none may reach the client (AGENTS.md 1.9).
-const RAW_OR_CONTACT = [
+// A Blob or SAS URL, a file on a file-sharing site, or an email address: none may reach the client (AGENTS.md 1.9). A
+// sharing site needs a path after it, so "moved 40 teams to dropbox.com" and a code or portfolio host pass.
+// shortcut: the sites people most often send a CV through; box.com, iCloud, Mega and link shorteners pass. Add one when a
+// pilot pack quotes it.
+const RAW_OR_EMAIL = [
   /\.blob\.core\.windows\.net/i,
   /[?&](sig|se|sv)=/i,
-  /[^\s@"]+@[^\s@"]+\.[a-z]{2,}/i,
-  // International form only: dates and ids in the JSON are digit runs too.
-  /\+\d[\d ()-]{7,}\d/,
+  /(?<![\w-])(?:(?:drive|docs)\.google\.com|dropbox\.com|1drv\.ms|onedrive\.live\.com|[\w-]+\.sharepoint\.com|we\.tl|wetransfer\.com)(?::\d+)?\/\S/i,
+  // Starts only at the start of a run, so a long run with no @ is scanned once, not from every position.
+  /(?<![^\s@"])[^\s@"]+@[^\s@"]+\.[a-z]{2,}/i,
 ];
 
+// The hyphen is escaped: inside the longer classes below it would otherwise make a range.
+const DASH = String.raw`\-\u2010-\u2015\u2212`;
+// What may join two digits of one phone number: spaces, dots, dashes and brackets, or a slash before a longer group
+// (050/1234567). A slash before a day, a month or a year never does, so a date with slashes is no number.
+const JOIN = String.raw`(?:[ ().${DASH}]{0,3}|\/(?=\d{3})(?!(?:19|20)\d\d(?!\d)))`;
+// +971 50 123 4567, + 971 …: 9 to 15 digits; "C++ 2011" is no prefix. Or a bare Gulf code: 971 50 123 4567.
+const INTERNATIONAL = new RegExp(
+  String.raw`(?<![+\d])\+[ (]{0,2}[1-9](?:${JOIN}\d){8,14}(?!\d)|(?<!\d|\d[.,])(?:971|966|965|968|973|974)(?:${JOIN}\d){8,10}(?!\d)`,
+);
+// 050 123 4567, 04 123 4567: 9 to 11 digits from a leading 0. Or 00971 50 123 4567.
+const FROM_ZERO = new RegExp(
+  String.raw`(?<!\d|\d[.,])(?:0[1-9](?:${JOIN}\d){7,9}|00[ ${DASH}]?[1-9](?:${JOIN}\d){8,14})(?!\d)`,
+);
+
+const YEAR = String.raw`(?:19|20)\d\d`;
+const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
+const MONTH = '(?:0?[1-9]|1[0-2])';
+/** 2019, 09.2019, 09.19 or 01.09.2019, with the given separators. */
+const date = (by: string) => `(?:(?:(?:${DAY}${by})?${MONTH}${by})(?:${YEAR}|\\d\\d)|${YEAR})`;
+// Dates that can only be dates: in full with the year, or a range. A range's hyphen stands apart from the dates' own
+// separators, so 05-01-23-04-05 stays a number.
+const DATES = new RegExp(
+  String.raw`(?<!\d|\d[ .${DASH}/])(?:${YEAR}-\d\d-\d\d|${DAY}([./-])${MONTH}\1${YEAR}|${date('[./-]')}(?: [${DASH}] |[\u2013\u2014])${date('[./-]')}|${date('[./]')}-${date('[./]')}|${MONTH} ${YEAR} [${DASH}] ${YEAR})(?!\d|[./-]\d)`,
+  'g',
+);
+// A figure grouped in threes ("AED 1 050 123 456"), never the tail of a longer number ("0501 234 567") nor one that takes
+// a number's first group ("ext 2 050-123-4567").
+const GROUPED = new RegExp(String.raw`(?<!\d${JOIN})[1-9]\d{0,2}(?: \d{3})+(?![ .(${DASH}]?\d)`, 'g');
+const IDS = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[0-9a-f]{16,}\b/gi;
+
 /**
- * Whether the view carries a raw file link or a contact detail. The view has no such field by construction; this is
- * the second check, on the stored JSON as a whole, before anything is shared.
+ * Whether a text holds a phone number. Compatibility forms, Arabic digits and every kind of space are read as plain ones.
+ * shortcut: not found: a number from outside the Gulf with no +, 00 or leading 0, one spelled in words, a number shorter
+ * than 9 digits, one written exactly like a date range, or one that reads on from a figure ("2 040 123 456", "2 050 - 123
+ * 4567"). Refused though they may be none: dates run together with one separator (01.02.24.05.06, 09-2019-2021), and an
+ * amount of twelve digits that starts with a Gulf code (971 501 234 567). A refused pack has no override; add one, or a parser such as libphonenumber, when a pilot pack is refused for a figure.
  */
-export const carriesRawFileOrContact = (view: ClientView): boolean => {
-  const json = JSON.stringify(view);
-  return RAW_OR_CONTACT.some((pattern) => pattern.test(json));
+const holdsPhone = (value: string): boolean => {
+  const text = value
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf))
+    .replace(IDS, '|');
+  return INTERNATIONAL.test(text) || FROM_ZERO.test(text.replace(DATES, '|').replace(GROUPED, '|'));
+};
+
+/**
+ * Whether anything in the view carries a raw file link or a contact detail. The view has no such field by construction;
+ * this is the second check before anything is shared or sent (AIV-P1-306). Each text is tested on its own, as written:
+ * two fields side by side never make a number, and a number split over two lines still is one.
+ */
+export const carriesRawFileOrContact = (view: object): boolean => {
+  let found = false;
+  JSON.stringify(view, (_key, value: unknown) => {
+    if (typeof value === 'string') found ||= holdsPhone(value) || RAW_OR_EMAIL.some((pattern) => pattern.test(value));
+    return value;
+  });
+  return found;
 };

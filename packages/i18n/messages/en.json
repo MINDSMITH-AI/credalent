@@ -2257,6 +2257,7 @@
       "reasonInvited": "You are receiving this because a member of this workspace invited you.",
       "reasonMember": "You are receiving this because you are a member of this workspace.",
       "reasonClient": "You are receiving this because a recruiter shared a shortlist with you.",
+      "reasonResults": "You are receiving this because a recruiter sent you the interview results.",
       "reasonCreator": "You are receiving this because you created this workspace on Credalent.",
       "sentByOperator": "Sent by {sender}, Credalent",
       "repliesNotRead": "Replies to this email are not read.",
@@ -2378,6 +2379,16 @@
       "expires": "<hl>The link works until {expiresAt, date, ::d MMM yyyy}.</hl> Ask the recruiter for a new one after that.",
       "callout": "Credalent recommends. You decide. No candidate is contacted from the shortlist page.",
       "button": "Open the shortlist"
+    },
+    "packResults": {
+      "subject": "Interview results: {jobTitle}",
+      "preheader": "The decisions, and the evidence each one rests on.",
+      "recorded": "Decisions recorded by {name} on {date, date, ::d MMM yyyy}",
+      "recordedUnknown": "Decisions recorded on {date, date, ::d MMM yyyy}",
+      "claimSource": "{claim}. {source}",
+      "level": "{name}: {level}",
+      "basis": "Observed: evidence scores are counted from inspected work. A claim counts zero in them.",
+      "closing": "Ranking orders attention. A person made every decision here."
     },
     "packReminder": {
       "subject": "A reminder: your answer on the shortlist for {jobTitle}",
@@ -3097,6 +3108,36 @@
       "none": "Nobody is proven at the level needed on any competency yet.",
       "closest": "Nobody is proven at the level needed on any competency yet. {name} comes closest on {list}.",
       "metLine": "{name} is proven at the level needed on {count} of {total}: {list}."
+    },
+    "results": {
+      "open": "Email the results",
+      "openOff": "Copy the results",
+      "title": "Preview: email the results",
+      "titleOff": "Preview: copy the results",
+      "nameHint": "Shown in your list of sent results, not in the email.",
+      "email": "The email",
+      "report": "The report",
+      "loading": "Preparing the report…",
+      "unsend": "You cannot unsend this email.",
+      "consequence": "{count, plural, one {# person gets this email} other {# people get this email}}, with replies to you.",
+      "consequenceOff": "Sending email is off here: copy the report and paste it into your own email.",
+      "send": "Send email",
+      "copy": "Copy report",
+      "copying": "Copying…",
+      "copied": "Report copied.",
+      "copyFailed": "The report was not copied. Select the text above and copy it yourself.",
+      "changed": "The pack changed. Check the email again.",
+      "unconfirmed": "We could not confirm this send. It may have gone. Close this and check \"Results emailed\" before you send again.",
+      "unconfirmedEarlier": "An earlier send could not be confirmed and may have gone. Close this and check \"Results emailed\" before you send again.",
+      "notDecided": "Record the decisions first.",
+      "sent": "Results emailed",
+      "sentTo": "{name} · {date, date, ::d MMM yyyy}",
+      "status": {
+        "sending": "Sending",
+        "sent": "Sent",
+        "notDelivered": "Not delivered",
+        "unknown": "Status not available"
+      }
     },
     "share": {
       "open": "Share pack",

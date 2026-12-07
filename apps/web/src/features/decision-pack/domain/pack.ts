@@ -25,6 +25,7 @@ import type { NeedRow } from '@/features/evidence-profile/domain/needs.ts';
 import type { QuestionsView } from '@/features/evidence-profile/domain/questions.ts';
 import type { OverviewCompetency } from './overview.ts';
 import type { JoinDraft } from './client.ts';
+import type { SentResult } from './resultsReport.ts';
 import type { SimpleView } from './send.ts';
 
 export { DECISIONS, NOTE_MAX, type DecisionValue };
@@ -240,6 +241,30 @@ export function numberedSources(citations: readonly Citation[]): Citation[] {
   const sources = new Map<string | null, Citation>();
   for (const c of citations) if (!sources.has(c.itemId)) sources.set(c.itemId, c);
   return [...sources.values()];
+}
+
+const cited = (s: MemberSummary) => [...s.strengths, ...s.risks, ...(s.round1 ? [s.round1] : []), s.recommendation];
+
+/** The evidence items a summary cites, by id. */
+export const citedItemIds = (summary: MemberSummary): string[] =>
+  cited(summary).flatMap((s) => s.citations.flatMap((c) => c.itemId ?? []));
+
+/**
+ * The stored summary with every citation of an item that is not `inspected` labelled a claim (AGENTS.md 1.6). Stored text
+ * is never rewritten, and summaries written before AIV-P1-306 marked only a CV, not a note typed in the portal. A citation
+ * stored as a claim stays one.
+ */
+export function withClaims(summary: MemberSummary, inspected: ReadonlySet<string>): MemberSummary {
+  const label = <T extends { citations: Citation[] }>(s: T): T => ({
+    ...s,
+    citations: s.citations.map((c) => ({ ...c, claim: c.claim || (c.itemId !== null && !inspected.has(c.itemId)) })),
+  });
+  return {
+    strengths: summary.strengths.map(label),
+    risks: summary.risks.map(label),
+    round1: summary.round1 && label(summary.round1),
+    recommendation: label(summary.recommendation),
+  };
 }
 
 /** The pack page's states: loading.tsx and error.tsx render the first two. */
@@ -540,6 +565,8 @@ export type ShareResult =
 /** The pack's client links and what "Share with client" needs; null for a reader who may not share. */
 export type ClientLinks = {
   links: ShareSummary[];
+  /** The results emails sent from the pack, newest first (AIV-P1-306). */
+  results: SentResult[];
   /** The workspace's `clientShareLinkDays` setting now, and when a link made now would expire. */
   days: number;
   expiresAt: Date;

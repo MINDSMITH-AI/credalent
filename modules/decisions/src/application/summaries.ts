@@ -1,7 +1,7 @@
 import type { Identifiers } from '@credalent/ai';
 import type { StoredAssessment } from '@credalent/assessment';
 import type { Tx } from '@credalent/db';
-import type { EvidenceItemView } from '@credalent/evidence';
+import { isCandidatesWord, type EvidenceItemView } from '@credalent/evidence';
 import {
   FACTS_ID,
   recommendedAction,
@@ -67,20 +67,23 @@ export const budgetResetAt = (now: Date): Date =>
 const CANDIDATE = /\[CANDIDATE\]/g;
 
 /**
- * The answer with each citation resolved to its evidence item (or the facts) and label, a CV citation marked a claim,
+ * The answer with each citation resolved to its evidence item (or the facts) and label, one that is only the
+ * candidate's word (a CV, a note typed in the portal) marked a claim,
  * and the recommendation's action the one the snapshot gives (`recommendedAction`), whatever the model chose.
  */
 function toSummary(
   answer: SummaryAnswer,
   sources: readonly SummarySource[],
+  evidence: readonly EvidenceItemView[],
   action: 'advance' | 'hold',
 ): MemberSummary {
   const byId = new Map(sources.map((s) => [s.id, s]));
+  const claims = new Set(evidence.filter(isCandidatesWord).map((item) => item.id));
   const cite = (citations: Answered['citations']) =>
     citations.flatMap(({ sourceId, quote }) => {
       const source = byId.get(sourceId);
       return source
-        ? [{ itemId: sourceId === FACTS_ID ? null : sourceId, label: source.label, quote, claim: source.kind === 'cv' }]
+        ? [{ itemId: sourceId === FACTS_ID ? null : sourceId, label: source.label, quote, claim: claims.has(sourceId) }]
         : [];
     });
   const statement = (s: Answered): CitedStatement => ({
@@ -132,11 +135,8 @@ export async function summarisePack(ports: SummaryPorts, tx: Tx, workspaceId: st
       await unavailable();
       continue;
     }
-    const sources = sourcesOf(
-      snapshot.competencies,
-      names,
-      await ports.evidence(tx, workspaceId, member.candidateId, pack.jobId),
-    );
+    const evidence = await ports.evidence(tx, workspaceId, member.candidateId, pack.jobId);
+    const sources = sourcesOf(snapshot.competencies, names, evidence);
     const result = await ports.summarise({ workspaceId, sources, identifiers });
     if (result === 'budget_exceeded')
       return ports.retryAt(workspaceId, { packId, jobId: pack.jobId }, budgetResetAt(ports.now()));
@@ -148,7 +148,7 @@ export async function summarisePack(ports: SummaryPorts, tx: Tx, workspaceId: st
       await row({
         status: 'ready',
         promptVersion: result.promptVersion,
-        summary: toSummary(result.answer, sources, recommendedAction(snapshot.competencies)),
+        summary: toSummary(result.answer, sources, evidence, recommendedAction(snapshot.competencies)),
       });
   }
   // Once, after every other member had its turn.

@@ -9,6 +9,7 @@ import { interviewInvitation } from './InterviewInvitation.tsx';
 import { interviewScheduled } from './InterviewScheduled.tsx';
 import { memberInvitation } from './MemberInvitation.tsx';
 import { clientResponded } from './ClientResponded.tsx';
+import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
@@ -52,6 +53,7 @@ const TEMPLATES: {
   'rubric-returned': rubricReturned,
   'pack-shared': packShared,
   'pack-reminder': packReminder,
+  'pack-results': packResults,
   'client-responded': clientResponded,
   'workspace-approved': workspaceApproved,
   'workspace-rejected': workspaceRejected,
@@ -71,6 +73,7 @@ const REASONS = {
   'rubric-returned': 'emails.layout.reasonMember',
   'pack-shared': 'emails.layout.reasonClient',
   'pack-reminder': 'emails.layout.reasonClient',
+  'pack-results': 'emails.layout.reasonResults',
   'client-responded': 'emails.layout.reasonMember',
   'workspace-approved': 'emails.layout.reasonCreator',
   'workspace-rejected': 'emails.layout.reasonCreator',

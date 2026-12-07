@@ -33,6 +33,19 @@ export type ReferenceRole = (typeof REFERENCE_ROLES)[number];
 const UNPROVEN: readonly Provenance[] = ['claim', 'awaiting-defence'];
 const UNPROVEN_STRENGTHS: readonly Strength[] = ['supporting', 'claim'];
 
+/**
+ * Whether an item is only the candidate's word, so whatever cites it is labelled a claim (AGENTS.md 1.6): a CV, an
+ * unproven provenance, or "Claim only", such as a note typed in the evidence portal. An interviewer's note never is: its
+ * "Claim only" is how a weakening is stored, and the word is the interviewer's.
+ */
+export const isCandidatesWord = (item: {
+  provenance: Provenance;
+  strength: Strength;
+  source: { kind: SourceKind };
+}): boolean =>
+  item.source.kind !== 'interview_note' &&
+  (item.source.kind === 'cv' || UNPROVEN.includes(item.provenance) || item.strength === 'claim');
+
 /** Where evidence came from: a link, a stored file, or neither (a reference call, interview notes). */
 export type EvidenceSource = {
   id: string;

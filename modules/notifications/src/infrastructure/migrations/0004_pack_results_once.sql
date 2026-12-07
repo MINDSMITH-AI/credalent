@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "message_pack_results_key" ON "notifications"."message" USING btree ("workspace_id","caused_by","recipient_hash") WHERE "notifications"."message"."template" = 'pack-results';

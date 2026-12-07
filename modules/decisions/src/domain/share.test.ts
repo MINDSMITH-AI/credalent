@@ -39,13 +39,132 @@ describe('carriesRawFileOrContact', () => {
     expect(carriesRawFileOrContact(decided)).toBe(false);
   });
 
+  // One table for every form (AIV-P1-306): the patterns interact, so a change to one is checked against all of them.
+  // SAFETY: mutation check: put back the first international pattern alone -> 45 of these cases failed
+  // SAFETY: mutation check: let GROUPED start inside a number -> 7 of these cases failed
+  // SAFETY: mutation check: masked no DATES -> 10 of these cases failed
   it.each([
-    ['a Blob URL', 'https://stcredalentdev.blob.core.windows.net/cv/sara.pdf'],
-    ['a SAS query', 'https://files.credalent.example/cv.pdf?sv=2024-11-04&sig=abc'],
-    ['an email', 'sara.alqahtani@example.com'],
-    ['a phone number', '+971 50 123 4567'],
-  ])('refuses %s anywhere in the view', (_what, value) => {
-    expect(carriesRawFileOrContact({ ...view, cv: value })).toBe(true);
+    // Files and emails.
+    'https://stcredalentdev.blob.core.windows.net/cv/sara.pdf',
+    'https://files.credalent.example/cv.pdf?sv=2024-11-04&sig=abc',
+    'See https://drive.google.com/file/d/1AbC/view',
+    'link:drive.google.com/x',
+    '"docs.google.com/document/d/1"',
+    'https://drive.google.com:443/x',
+    'www.dropbox.com/s/abc/cv.pdf',
+    'https://falconpay.sharepoint.com/:b:/s/hr/cv',
+    'sara.alqahtani@example.com',
+    'mail:sara.alqahtani@example.com.',
+    // International.
+    '+971 50 123 4567',
+    '+971.50.123.4567',
+    '+ 971 50 123 4567',
+    '+(971) 50-123-4567',
+    '+971 (0)50 123 4567',
+    '+971 501 234 567',
+    'reach me on +44 7700 900123',
+    '00971 50 123 4567',
+    '00971501234567',
+    '00 971 50 123 4567',
+    '971 50 123 4567',
+    '971 501 234 567',
+    '971-050-123-4567',
+    '966501234567',
+    // Local.
+    'call 050 123 4567 after four',
+    'Tel:0501234567',
+    '04-123-4567',
+    '(050) 123 4567',
+    '(050) 1 234 567',
+    '050-1 234 567',
+    '050 - 1234567',
+    '050/1234567',
+    '04 - 2012 345',
+    '0501 234 567',
+    '0500 123 456',
+    '055 12 34 567',
+    '055 5 123 456',
+    '07700 900 123',
+    '05.01.23.45.67',
+    '05-01-23-04-05',
+    'ext 2 050 123 4567',
+    'ext 2 050-123-4567',
+    'ext 2 050.123.4567',
+    // Odd characters.
+    '050\u00a0123\u00a04567',
+    '+971\u202f50\u202f123\u202f4567',
+    '050 123\n4567',
+    '+971 50 \r\n 1234567',
+    '050\u200b123\u200e4567',
+    '050\u2011123\u20114567',
+    '\u0660\u0665\u0660 \u0661\u0662\u0663 \u0664\u0665\u0666\u0667',
+    '\uff10\uff15\uff10\uff11\uff12\uff13\uff14\uff15\uff16\uff17',
+    // Beside a date or a figure, which must not hide it.
+    '03/2019 - 2021 050 123 4567',
+    '050 123 4567 03/2019 - 2021',
+    '09.2019 - 2023, 0501234567',
+    '0501234567 09.2019 - 2023',
+    '09-2019 - 2021 04 123 4567',
+    '01.02.2020 050 123 4567',
+    'AED 1 200 000 050 123 4567',
+    '16/08/2017 - 08/13 052-57-54881',
+  ])('refuses %j anywhere in the view', (value) => {
+    for (const field of ['name', 'label', 'roundName', 'job'])
+      expect(carriesRawFileOrContact({ ...view, members: [{ deep: [{ [field]: value }] }] })).toBe(true);
+  });
+
+  it.each([
+    // Dates and ranges.
+    '03/2019 - 2021',
+    '06/2020-2021',
+    '09.2019 - 2023',
+    '09.2019-2021',
+    '09-2019 - 2021',
+    '05 2019 - 2021',
+    '04/2018 \u2013 2020',
+    '04.2018\u20132020',
+    '01/2020 - 03/21',
+    '07/19 - 09/2021',
+    '09.19 - 09.2021',
+    '03/2019 - present',
+    '09.2019 - present',
+    '2019 - 03/2021',
+    '2019 - 03.2021',
+    '03/2019 - 2021 2 roles',
+    '06.2020 - 08.2023',
+    '03/2020 - 05/2021',
+    '01.02.2020 - 03.04.2024',
+    '01.02.2020 03.04.2024',
+    '01/02/24 - 05/06/24',
+    '01.02.24 - 05.06.24',
+    '2020-01-02 2021-03-04',
+    '2026-12-07T08:00:00.000Z',
+    'C++ 2011 - 2014 - 2017',
+    // Figures.
+    '412 of 460 commits',
+    'AED 1 200 000',
+    'AED 1,200,000,000 in 2024',
+    'AED 1 050 123 456 a year',
+    'AED 1 001 234 567 890',
+    'AED 1 050 000 - 1 200 000',
+    'Served 10 000 000 requests a day',
+    '75 of 100 backed by evidence · up to 100 if claims hold',
+    'raised accuracy from 0.7123 - 0.8834 on 2 000 questions',
+    'Levels 0 1 2 3 4 5',
+    'Round 1 · 2 scorecards · Rami Panel',
+    // Ids and links.
+    '0190d4a2-0512-7345-9000-000000000020',
+    '0512734590ab0512734590ab0512734590ab0512',
+    'https://github.com/candidate/rag-service',
+    'https://code.credalent.example/candidate/rag-service?tab=readme',
+    'https://mydrive.example/portfolio',
+    'Moved 40 teams to SharePoint and dropbox.com',
+  ])('passes %j', (value) => {
+    expect(carriesRawFileOrContact({ ...view, text: value })).toBe(false);
+  });
+
+  it('tests each text on its own: two fields side by side never make a number', () => {
+    expect(carriesRawFileOrContact({ levels: ['050', '123', '4567'], scores: [50, 1234567] })).toBe(false);
   });
 });
 

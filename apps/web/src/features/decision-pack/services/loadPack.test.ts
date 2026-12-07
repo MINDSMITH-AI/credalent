@@ -1,6 +1,6 @@
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadPack, loadPackPreview } from './loadPack.ts';
+import { loadPack, loadPackPreview, resultsIn } from './loadPack.ts';
 
 // AIV-P2-010, AIV-P2-011: the pack page's reads, with the workspace context, decisions, jobs and intake faked. Their own checks are
 // proven against PostgreSQL in tests/integration/src/decisions.test.ts. Synthetic cast and ids only.
@@ -25,6 +25,7 @@ const fake = vi.hoisted(() => ({
   cvStatuses: vi.fn(),
   questions: vi.fn(),
   evidence: vi.fn(),
+  inspected: vi.fn(),
   history: vi.fn(),
   interviews: vi.fn(),
   roundPlan: vi.fn(),
@@ -58,6 +59,7 @@ vi.mock('@/server/interviews', () => ({
   }),
 }));
 vi.mock('@/server/evidence', () => ({
+  readInspectedItemIds: fake.inspected,
   getEvidence: () => ({ listCvStatuses: fake.cvStatuses, listEvidenceForCandidate: fake.evidence }),
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.getUser }) }));
@@ -120,6 +122,7 @@ beforeEach(() => {
   fake.cvStatuses.mockResolvedValue([]);
   fake.questions.mockResolvedValue(null);
   fake.evidence.mockResolvedValue([]);
+  fake.inspected.mockImplementation(async (_ctx: object, ids: string[]) => new Set(ids));
   fake.history.mockResolvedValue([]);
   fake.interviews.mockResolvedValue([]);
   // As the interviews module answers a reader who neither ran the interview nor is an admin: no scorecard.
@@ -658,5 +661,76 @@ describe('card text (AIV-P2-011) and loadPackPreview (AIV-P1-116)', () => {
     fake.getPack.mockRejectedValue(new ForbiddenError());
     await expect(loadPackPreview(JOB, PACK)).rejects.toThrow('403');
     expect(await loadPackPreview(JOB, 'not-a-uuid')).toBe('notFound');
+  });
+});
+
+// AIV-P1-306: the results report never says "Preparing summary".
+describe('resultsIn', () => {
+  it('a member still being summarised reads as one with no summary, with the levels they joined with', async () => {
+    fake.getPack.mockResolvedValue({ ...stored(), members: [{ ...joined('p1', 60, 80), assessmentId: 'a1' }] });
+    fake.snapshot.mockResolvedValue({
+      competencies: [
+        { competencyId: LLM, weightPercent: 60, levelNeeded: 3, claimedLevel: 4, proven: { level: 4, itemIds: [] } },
+        { competencyId: COST, weightPercent: 40, levelNeeded: 2, claimedLevel: 2, proven: { level: 0, itemIds: [] } },
+      ],
+    });
+    const pack = await resultsIn(fake.ctx as WorkspaceContext, JOB, PACK);
+    expect(pack).toMatchObject({
+      members: [
+        {
+          summary: {
+            status: 'unavailable',
+            strengths: [{ name: 'LLM systems in production', proven: 4 }],
+            risks: [{ name: 'Cost and reliability', proven: 0, claimed: 2 }],
+          },
+        },
+      ],
+    });
+    expect(fake.snapshot).toHaveBeenCalledExactlyOnceWith(fake.ctx, 'a1');
+    fake.getPack.mockResolvedValue(stored(OTHER_JOB));
+    expect(await resultsIn(fake.ctx as WorkspaceContext, JOB, PACK)).toBe('notFound');
+  });
+});
+
+const citing = (itemId: string | null, claim: boolean) => ({ itemId, label: 'Source', quote: 'ran it', claim });
+
+// AIV-P1-306: summaries stored before it marked only a CV a claim, and stored text is never rewritten.
+describe('a stored summary', () => {
+  const [NOTE, REPO, CV] = [id(50), id(51), id(52)];
+  const citations = [citing(NOTE, false), citing(REPO, false), citing(CV, true), citing(null, false)];
+  const statement = { text: 'Ran it.', citations };
+
+  // SAFETY: mutation check: gave the cards the summary as stored -> this test failed (the portal note unlabelled)
+  it("labels what is only the candidate's word on the pack, in the client view and in the results", async () => {
+    fake.getPack.mockResolvedValue({
+      ...stored(),
+      summaries: [
+        {
+          candidateId: 'p1',
+          status: 'ready',
+          summary: {
+            strengths: [statement],
+            risks: [statement],
+            round1: statement,
+            recommendation: { action: 'advance', focus: null, citations },
+          },
+        },
+      ],
+    });
+    // The note is only their word; the CV stays a claim though its item reads as inspected.
+    fake.inspected.mockResolvedValue(new Set([REPO, CV]));
+    for (const read of [
+      () => loadPack(JOB, PACK),
+      () => loadPackPreview(JOB, PACK),
+      () => resultsIn(fake.ctx as WorkspaceContext, JOB, PACK),
+    ]) {
+      const pack = await read();
+      const card = pack && pack !== 'notFound' ? pack.members[0]?.summary : null;
+      if (card?.status !== 'ready') throw new Error('A ready summary expected');
+      const { strengths, risks, round1, recommendation } = card.summary;
+      for (const s of [...strengths, ...risks, round1, recommendation])
+        expect(s?.citations.map((c) => c.claim)).toEqual([true, false, true, false]);
+    }
+    expect(fake.inspected).toHaveBeenCalledWith(fake.ctx, [NOTE, REPO, CV]);
   });
 });

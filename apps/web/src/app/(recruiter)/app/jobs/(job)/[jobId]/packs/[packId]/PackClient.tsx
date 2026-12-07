@@ -6,6 +6,7 @@ import type { ClientLinks, PackPage } from '@/features/decision-pack/domain/pack
 import { useMemberFactsController } from '@/features/decision-pack/hooks/useMemberFactsController.ts';
 import { usePackNoteController } from '@/features/decision-pack/hooks/usePackNoteController.ts';
 import { useRecordDecisionsController } from '@/features/decision-pack/hooks/useRecordDecisionsController.ts';
+import { useResultsController } from '@/features/decision-pack/hooks/useResultsController.ts';
 import { useShareController } from '@/features/decision-pack/hooks/useShareController.ts';
 import { useRecordHireController } from '@/features/decision-pack/hooks/useRecordHireController.ts';
 
@@ -19,6 +20,7 @@ export function PackClient({ pack, links = null }: { pack: PackPage; links?: Cli
   const note = usePackNoteController(pack);
   const facts = useMemberFactsController(pack);
   const share = useShareController(pack, links?.hiringOwner ?? null);
+  const results = useResultsController(pack, links);
   const t = useTranslations('decisionPack.hire.preview');
   const hire = useRecordHireController(pack, t('defaultReason', { job: pack.job }));
   return (
@@ -28,7 +30,7 @@ export function PackClient({ pack, links = null }: { pack: PackPage; links?: Cli
       hire={hire}
       note={note}
       facts={facts}
-      share={links ? { view: share, links } : undefined}
+      share={links ? { view: share, links, results } : undefined}
     />
   );
 }

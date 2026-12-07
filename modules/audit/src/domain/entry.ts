@@ -122,6 +122,10 @@ export const ACTIONS = [
   'interview.interviewer_withdrawn',
   // AIV-P2-133: a member downloaded a job's audit trail as CSV; the number of entries in the file, never their text.
   'audit_trail.exported',
+  // AIV-P1-306: a recruiter emailed a decided pack's results (one entry per recipient, their name as the note), or copied
+  // the report out as text where email is off; the job, send and message ids and the format, never an address or the text.
+  'pack.results_emailed',
+  'pack.exported',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
