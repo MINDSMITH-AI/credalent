@@ -12,6 +12,7 @@ const AT = '2099-12-03T07:00:00.000Z';
 const writes: string[] = [];
 const fake = vi.hoisted(() => ({
   interview: vi.fn(),
+  issueLink: vi.fn(),
   person: vi.fn(),
   authorize: vi.fn(),
   queueEmail: vi.fn(),
@@ -29,7 +30,10 @@ vi.mock('@/server/workspace', () => ({
       handler({ tx: {}, workspaceId: 'w1', userId: 'u-ayesha', role: 'recruiter' }, input.parse(raw)),
   getWorkspaces: () => ({ authorize: fake.authorize, getMembership: async () => ({ title: null }) }),
 }));
-vi.mock('@/server/interviews', () => ({ getInterviews: () => ({ getInterview: fake.interview }) }));
+const TOKEN = 'synthetic-link-token-for-tests-only-0000000';
+vi.mock('@/server/interviews', () => ({
+  getInterviews: () => ({ getInterview: fake.interview, issueCandidateLink: fake.issueLink }),
+}));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ getJob: async () => ({ id: 'j-ai', clientId: null, title: 'Senior AI Engineer' }) }),
   getApprovedRubricReads: () => ({
@@ -52,7 +56,10 @@ vi.mock('@/server/auth', () => ({
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     fake.outbound
-      ? { notifications: { queueEmail: fake.queueEmail, deleteUrl: () => 'https://credalent.example/l/delete/tok' } }
+      ? {
+          notifications: { queueEmail: fake.queueEmail, deleteUrl: () => 'https://credalent.example/l/delete/tok' },
+          origin: 'https://credalent.example',
+        }
       : null,
   senderFor: async () => ({
     name: 'Ayesha Perera',
@@ -100,6 +107,7 @@ beforeEach(() => {
   writes.length = 0;
   fake.outbound = true;
   fake.interview.mockResolvedValue(scheduled());
+  fake.issueLink.mockImplementation(async () => ({ token: TOKEN, expiresAt: new Date(AT) }));
   fake.person.mockResolvedValue({ id: SARA, displayName: 'Sara Al Qahtani', emails: ['sara.al.qahtani@example.com'] });
   fake.queueEmail.mockImplementation(async () => void writes.push('email'));
   fake.record.mockImplementation(async () => void writes.push('audit'));
@@ -126,6 +134,8 @@ describe('sendInterviewInvitation', () => {
         interviewer: 'Hassan Barakat',
         scheduledAt: new Date(AT),
         competencies: ['Retrieval and evaluation'],
+        interviewUrl: `https://credalent.example/i/${TOKEN}`,
+        meetingTool: null,
         deleteUrl: 'https://credalent.example/l/delete/tok',
       },
     });
@@ -135,6 +145,23 @@ describe('sendInterviewInvitation', () => {
       { action: 'interview.invitation_sent', subject: { type: 'interview', id: INTERVIEW } },
     );
     expect(writes).toEqual(['email', 'audit']);
+  });
+
+  it('Scenario: the invitation carries the interview page link and the call tool, never the meeting link (AIV-P1-199)', async () => {
+    const meetingUrl = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
+    fake.interview.mockResolvedValueOnce(scheduled({ meetingUrl, meetingTool: 'teams' }));
+    await sendInterviewInvitation({ interviewId: INTERVIEW, scheduledAt: AT });
+    const [, email] = fake.queueEmail.mock.calls[0] ?? [];
+    expect(email.data).toMatchObject({ interviewUrl: `https://credalent.example/i/${TOKEN}`, meetingTool: 'teams' });
+    expect(JSON.stringify(email)).not.toContain('teams.microsoft.com');
+    // The link is made in the send's own transaction, before the email, for the interview being invited.
+    expect(fake.issueLink).toHaveBeenCalledWith(expect.anything(), INTERVIEW);
+  });
+
+  it('issues no link when the invitation is refused', async () => {
+    fake.person.mockResolvedValue({ id: SARA, displayName: 'Sara Al Qahtani', emails: [] });
+    await sendInterviewInvitation({ interviewId: INTERVIEW, scheduledAt: AT });
+    expect(fake.issueLink).not.toHaveBeenCalled();
   });
 
   it('gives the same slot the same cause, and another slot another, so the database queues one per slot', async () => {

@@ -18,6 +18,8 @@ const data: InterviewInvitationData = {
   interviewer: 'Hassan Barakat',
   scheduledAt: new Date('2026-12-03T07:00:00Z'),
   competencies: ['Retrieval and evaluation', 'Cost and reliability'],
+  interviewUrl: 'https://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4',
+  meetingTool: 'teams',
   deleteUrl: 'https://credalent.example/l/delete/c2lnbmVkLXRva2Vu',
 };
 const ctx = {
@@ -42,16 +44,36 @@ describe('interview-invitation template', () => {
     expect(text).toContain('*Reply to this email* if this time does not suit you.');
     expect(text).toContain('Ask us to delete your data: https://credalent.example/l/delete/c2lnbmVkLXRva2Vu');
     expect(text).not.toMatch(/choose a time/i);
+    expect(text).toContain('Open your interview page:\nhttps://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4');
   });
 
-  it('renders the HTML with the delete-data link, the reply highlighted and no button', async () => {
+  // AIV-P1-199: the invitation names the call and links the interview page, and holds no meeting link.
+  it.each([
+    ['teams', 'Your interview is a Microsoft Teams call. You can join from your browser. No Teams account is needed.'],
+    ['meet', 'Your interview is a Google Meet call. You can join from your browser.'],
+    ['zoom', 'Your interview is a Zoom call. You can join from your browser.'],
+  ] as const)('says the call is %s, and has no meeting link', async (meetingTool, line) => {
+    const { text, html } = await renderEmail('interview-invitation', { ...data, meetingTool }, ctx);
+    expect(text).toContain(line);
+    expect(html).toContain(line);
+    expect(`${text}${html}`).not.toMatch(/teams\.microsoft|meet\.google|zoom\.us/);
+  });
+
+  it('says nothing of a call before the interview has a meeting link', async () => {
+    const { text } = await renderEmail('interview-invitation', { ...data, meetingTool: null }, ctx);
+    expect(text).not.toContain('Your interview is a');
+    expect(text).toContain('Open your interview page:');
+  });
+
+  it('renders the HTML with the delete-data link, the reply highlighted and the interview page button', async () => {
     const { html } = await renderEmail('interview-invitation', data, ctx);
     expect(html).toContain('Through to Round 2');
     expect(html).toContain('Dear Sara,');
     expect(html).toContain('Hassan Barakat');
     expect(html).toContain('Expect questions on Retrieval and evaluation, Cost and reliability.');
     expect(html).toMatch(/<span class="e-hl"[^>]*>Reply to this email<\/span>/);
-    expect(html).not.toContain('class="e-button"');
+    expect(html).toContain('href="https://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4"');
+    expect(html).toContain('Open your interview page');
     expect(html).toContain('href="https://credalent.example/l/delete/c2lnbmVkLXRva2Vu"');
   });
 

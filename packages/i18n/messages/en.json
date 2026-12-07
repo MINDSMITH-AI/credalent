@@ -2296,6 +2296,13 @@
       "length": "Length",
       "lengthValue": "About {minutes} minutes",
       "expect": "Expect questions on {list}.",
+      "call": {
+        "teams": "Your interview is a Microsoft Teams call. You can join from your browser. No Teams account is needed.",
+        "meet": "Your interview is a Google Meet call. You can join from your browser.",
+        "zoom": "Your interview is a Zoom call. You can join from your browser."
+      },
+      "pageLead": "Your interview page shows the time, a few guidelines and the link to join the call. Keep it open beside the call.",
+      "button": "Open your interview page",
       "reply": "<hl>Reply to this email</hl> if this time does not suit you."
     },
     "interviewScheduled": {
@@ -5144,5 +5151,39 @@
     "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "We could not confirm this. Press the button again: a time that was booked is not booked twice."
+  },
+  "interviewJoin": {
+    "pageTitle": "Your interview",
+    "header": "Interview · {jobTitle}",
+    "heading": "Your interview",
+    "lead": "{round} for {jobTitle}. Times are in Gulf time (Dubai).",
+    "round": "Round {n}",
+    "roundNamed": "Round {n}, {name}",
+    "whenLabel": "When",
+    "when": "{at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm} Gulf time",
+    "guidelines": {
+      "interview-guidelines@1": {
+        "heading": "Before you join",
+        "quiet": "Find a quiet, private place.",
+        "camera": "If you can, keep your camera on with your face visible.",
+        "tech": "Check your microphone and your internet connection.",
+        "professional": "Treat this as a professional meeting.",
+        "ownWords": "Answer in your own words. Use AI tools or other help only when your interviewer says you may.",
+        "noRecording": "Please do not record the interview.",
+        "adjustment": "If you need an adjustment, tell your recruiter by replying to your invitation email.",
+        "tick": "I have read the guidelines"
+      }
+    },
+    "noLink": "Your interviewer will send the call details.",
+    "tool": {
+      "teams": "Teams",
+      "meet": "Google Meet",
+      "zoom": "Zoom"
+    },
+    "join": "Join the call in {tool}",
+    "joinNote": "The call opens in its own window. Keep this page open beside it: your interviewer may send you a short task here.",
+    "gone": "This interview link is no longer open. Reply to your invitation email if you need a new one.",
+    "limited": "Too many tries from here. Wait a minute, then try again.",
+    "failed": "We could not save this. Tick the box again."
   }
 }

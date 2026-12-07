@@ -59,6 +59,7 @@ const workspaces = vi.hoisted(() => ({
 }));
 const interviews = vi.hoisted(() => ({
   getInterview: vi.fn(),
+  issueCandidateLink: vi.fn(async () => ({ token: 'synthetic-link-token-for-tests-only-0000000' })),
   checkSchedule: vi.fn(),
   scheduleInterview: vi.fn(),
   listInterviews: vi.fn(),
@@ -92,7 +93,10 @@ vi.mock('@/server/people', () => ({
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
     fake.outbound
-      ? { notifications: { queueEmail: fake.queueEmail, deleteUrl: () => 'https://credalent.example/l/delete/tok' } }
+      ? {
+          notifications: { queueEmail: fake.queueEmail, deleteUrl: () => 'https://credalent.example/l/delete/tok' },
+          origin: 'https://credalent.example',
+        }
       : null,
   senderFor: async () => ({ name: 'Ayesha Perera', shortName: 'Ayesha', email: 'ayesha@example.com', workspace: 'M' }),
 }));
@@ -529,7 +533,10 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
       template: 'interview-invitation',
       to: 'sara.al.qahtani@example.com',
       sender: { name: 'Ayesha Perera' },
-      data: { deleteUrl: 'https://credalent.example/l/delete/tok' },
+      data: {
+        deleteUrl: 'https://credalent.example/l/delete/tok',
+        interviewUrl: 'https://credalent.example/i/synthetic-link-token-for-tests-only-0000000',
+      },
     });
     expect(writes).toEqual(['email', 'interview.invitation_sent']);
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {

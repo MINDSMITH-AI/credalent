@@ -134,6 +134,20 @@
       "when": 1796665956609,
       "tag": "0018_force_rls_time_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796673198575,
+      "tag": "0019_curly_shiva",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796673208079,
+      "tag": "0020_force_rls_candidate_links",
+      "breakpoints": true
     }
   ]
 }

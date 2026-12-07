@@ -132,6 +132,10 @@ export const interviewInvitationData = z.strictObject({
   interviewer: z.string().min(1),
   scheduledAt: z.date(),
   competencies: z.array(z.string().min(1)).max(50),
+  /** The candidate's interview page, `<origin>/i/<token>` (AIV-P1-199): the token only. The meeting link is never in the email. */
+  interviewUrl: z.url({ protocol: /^https?$/ }),
+  /** Which call tool the interview has, for one line on joining from the browser; null with no meeting link yet. */
+  meetingTool: z.enum(['teams', 'meet', 'zoom']).nullable(),
   deleteUrl,
 });
 export type InterviewInvitationData = z.infer<typeof interviewInvitationData>;

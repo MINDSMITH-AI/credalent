@@ -131,6 +131,10 @@ const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
 // another's tables (tables-boundary).
 const AI_FEEDBACK = /\baiFeedback\b|assessment"?\."?ai_feedback\b/;
 const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|quality)|application[/\\]feedback)\.ts$/;
+// AIV-P1-199: the candidate's "I have read the guidelines" tick is a request, never a signal. Nothing that scores or ranks
+// (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
+const GUIDELINES_TICK =
+  /\bcandidateLinks?\b|candidate_links|\bguidelinesRead|guidelines_read|\bGUIDELINES_VERSION\b|\bguidelinesVersion\b|guidelines_version/;
 const WORKSPACES_FILE = (file: string, name: string) =>
   new RegExp(`modules[/\\\\]workspaces[/\\\\]src[/\\\\]${name.replace('/', '[/\\\\]')}\\.ts$`).test(file);
 const SKIP = new Set(['node_modules', '.next', 'dist', 'coverage', '.turbo', 'fixtures', '.venv']);
@@ -305,6 +309,12 @@ export function findViolations(root: string): Violation[] {
             file: rel,
             detail:
               'only the feedback files and the quality read of the assessment module read AI feedback; nothing that scores or ranks does (AIV-P1-126)',
+          });
+        if ((unit === 'modules/assessment' || unit === 'packages/ai') && GUIDELINES_TICK.test(text))
+          violations.push({
+            rule: 'guidelines-not-assessed',
+            file: rel,
+            detail: 'assessment, ranking and the AI package never read the candidate guidelines tick (AIV-P1-199)',
           });
         if (
           ((unit === 'modules/assessment' || unit === 'packages/ai') &&

@@ -291,6 +291,49 @@ export const candidateConsents = interviews
   )
   .enableRLS();
 
+// The candidate's interview page link (AIV-P1-199). Only the SHA-256 of the token is stored, so a database read cannot
+// open it. `guidelines_*` is the candidate's tick of "I have read the guidelines": the time and the wording version
+// only. Nothing here is read by assessment or ranking (architecture-test-enforced).
+export const candidateLinks = interviews
+  .table(
+    'candidate_links',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      interviewId: uuid('interview_id').notNull(),
+      tokenHash: text('token_hash').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      revokedAt: timestamp('revoked_at', { withTimezone: true }),
+      guidelinesReadAt: timestamp('guidelines_read_at', { withTimezone: true }),
+      guidelinesVersion: text('guidelines_version'),
+    },
+    (t) => [
+      unique('candidate_links_token_hash_key').on(t.tokenHash),
+      index('candidate_links_interview_idx').on(t.workspaceId, t.interviewId),
+      foreignKey({
+        name: 'candidate_links_interview_fk',
+        columns: [t.workspaceId, t.interviewId],
+        foreignColumns: [interview.workspaceId, interview.id],
+      }).onDelete('cascade'),
+      check('candidate_links_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+      check(
+        'candidate_links_guidelines_check',
+        sql`(${t.guidelinesReadAt} is null) = (${t.guidelinesVersion} is null)`,
+      ),
+      tenantPolicy('candidate_links_tenant_isolation', t.workspaceId),
+      // The page's one cross-workspace read, as the time offers': aivera_public finds a link's workspace by its hash
+      // (grants.sql), only the row whose hash the transaction set.
+      pgPolicy('candidate_links_public_read', {
+        as: 'permissive',
+        for: 'select',
+        using: sql`current_user = 'aivera_public' and ${t.tokenHash} = nullif(current_setting('app.candidate_link_token_hash', true), '')`,
+      }),
+    ],
+  )
+  .enableRLS();
+
 // A call transcript kept by speaker (AIV-P2-099). The row outlives its lines: the daily purge deletes the lines past
 // `purge_after` and sets `purged_at`, so the interview still reads "Transcript deleted after 30 days".
 export const transcripts = interviews

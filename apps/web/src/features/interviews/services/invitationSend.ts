@@ -1,4 +1,4 @@
-import { InterviewError } from '@credalent/interviews';
+import { InterviewError, joinPath } from '@credalent/interviews';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getInterviews } from '@/server/interviews';
@@ -68,6 +68,9 @@ export async function sendInvitation(
   connector?: { client: string; tool: string },
 ): Promise<void> {
   const { email, interview, at, job, to, interviewer, row } = await invitationFor(ctx, interviewId, scheduledAt);
+  // The candidate's interview page link (AIV-P1-199): made here, so it opens when the invitation goes out and replaces
+  // an earlier one. Its token is in the email once; the meeting link is on the page, never in the email.
+  const { token } = await getInterviews().issueCandidateLink(ctx, interviewId);
   // SAFETY: queued only here, from the person's "Send invitation" in the preview (AGENTS.md 1.5); never on schedule.
   await email.notifications.queueEmail(
     { tx: ctx.tx, workspaceId: ctx.workspaceId },
@@ -84,6 +87,8 @@ export async function sendInvitation(
         interviewer: interviewer.displayName ?? interviewer.email,
         scheduledAt: at,
         competencies: row.competencies,
+        interviewUrl: `${email.origin}${joinPath(token)}`,
+        meetingTool: interview.meetingTool,
         deleteUrl: email.notifications.deleteUrl(ctx.workspaceId, interview.candidateId),
       },
     },

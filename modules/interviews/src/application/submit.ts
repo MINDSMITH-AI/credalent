@@ -90,6 +90,7 @@ export function submitUseCases(ports: SubmitPorts) {
         updatedAt: now(),
       });
       await ports.publishInterviewCompleted(ctx.tx, interview);
+      await store.closeLinks(ctx.workspaceId, [interviewId], now());
       await ports.cancelReminder?.(ctx, interviewId);
       if (!latest || !previewId) return { updated: false };
 

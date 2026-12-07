@@ -63,6 +63,7 @@ function setup(over: Partial<SubmitPorts> = {}, row = interview(), draft: Scorec
     findDraft: vi.fn<InterviewStore['findDraft']>(async () => draft),
     moveStatus: vi.fn<InterviewStore['moveStatus']>(async () => (calls.push('complete'), true)),
     saveDraft: vi.fn<InterviewStore['saveDraft']>(async () => void calls.push('store scorecard')),
+    closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
   } as unknown as InterviewStore;
   const ports = {
     storeFor: () => store,
@@ -112,6 +113,16 @@ describe('Scenario: Submitting applies the change', () => {
       idempotencyKey: id(60),
       writeUpItemIds: [id(80)],
     });
+  });
+
+  // SAFETY: mutation check: removed closeLinks from submitScorecard -> this test failed (the candidate's link stayed open)
+  it("closes the candidate's interview page link once the scorecard is submitted (AIV-P1-199), and not on a refusal", async () => {
+    const { submit, store } = setup();
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    expect(store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60)], NOW);
+    const refused = setup({}, interview(), null);
+    await expect(refused.submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toThrow();
+    expect(refused.store.closeLinks).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: removed cancelReminder from submitScorecard -> this test failed (the reminder stood)

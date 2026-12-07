@@ -5,6 +5,8 @@
 // time"), drafted from the same copy as the email itself (`emails.interviewInvitation`), in the shared preview card.
 // Deviation: the greeting and the footer (privacy and delete-data links) are left out of the card; they are the same on
 // every candidate email.
+// Deviation (AIV-P1-199): the page-link button shows its bold name only, with no address under it, because the link
+// is made when the invitation is sent.
 import { useTranslations } from '@credalent/i18n/react';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import { PreviewBanner } from '@credalent/ui';
@@ -50,6 +52,10 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       {draft.competencies.length > 0 && (
         <p className="mt-3">{email('expect', { list: draft.competencies.join(', ') })}</p>
       )}
+      {draft.meetingTool && <p className="mt-3">{email(`call.${draft.meetingTool}`)}</p>}
+      <p className="mt-3">{email('pageLead')}</p>
+      {/* The page link is made when the invitation is sent: only the button's name is drafted here. */}
+      <p className="mt-3 font-semibold">{email('button')}</p>
       <p className="mt-3">{email.rich('reply', { hl: (chunks) => chunks })}</p>
       {view.invitationError && (
         <p role="alert" className="mt-3 text-meta font-semibold text-err-text">

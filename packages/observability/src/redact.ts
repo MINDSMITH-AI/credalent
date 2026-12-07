@@ -260,13 +260,14 @@ export const isPersonalDataKey = (key: string): boolean => words(key).some((word
 // shortcut: a relative path without a leading slash ("portal/r?x") keeps its query; none is emitted today, widen the pattern if one is
 // The upload portal's link carries its token in the path (AIV-P1-041, `/r/<token>`): it is a credential, so it goes too,
 // as do the recruiter's CV upload link's (AIV-P1-231, `/app/upload/<token>`) and the candidate's "choose a time" link's
-// (AIV-P1-312, `/pick/<token>`).
+// (AIV-P1-312, `/pick/<token>`) and the candidate's interview page link's (AIV-P1-199, `/i/<token>`).
 export const stripQuery = (value: string): string =>
   value
     .replace(/((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s?#]*)[?#]\S*/gi, '$1')
     .replace(/\/r\/[A-Za-z0-9_-]{16,}/g, '/r/[token]')
     .replace(/\/upload\/[A-Za-z0-9_-]{16,}/g, '/upload/[token]')
-    .replace(/\/pick\/[A-Za-z0-9_-]{16,}/g, '/pick/[token]');
+    .replace(/\/pick\/[A-Za-z0-9_-]{16,}/g, '/pick/[token]')
+    .replace(/\/i\/[A-Za-z0-9_-]{16,}/g, '/i/[token]');
 
 // A stack trace starts with the error message; only the "    at ..." frames are kept.
 const frames = (stack: string) =>

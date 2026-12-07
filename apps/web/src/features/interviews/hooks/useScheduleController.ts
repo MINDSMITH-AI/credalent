@@ -32,6 +32,7 @@ const draft = (of: InterviewRow, scheduledAt: string, interviewer: string): Invi
   interviewer,
   scheduledAt,
   competencies: of.competencies,
+  meetingTool: of.meetingTool,
   moved: of.moved || (of.scheduledAt !== null && of.scheduledAt !== scheduledAt),
 });
 

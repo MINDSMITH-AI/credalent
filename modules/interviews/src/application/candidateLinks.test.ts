@@ -1,0 +1,224 @@
+import type { Tx } from '@credalent/db';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { describe, expect, it, vi } from 'vitest';
+import { GUIDELINES_VERSION, type CandidateLink } from '../domain/candidateLink.ts';
+import type { Interview } from '../domain/interview.ts';
+import { joinUseCases, linkUseCases, type JoinPorts, type LinkPorts, type LinkStore } from './candidateLinks.ts';
+import type { InterviewStore } from './interviews.ts';
+
+// AIV-P1-199 over faked ports: the open window, what the page holds before and after the tick, and the issue. The
+// database scenarios (RLS, the lookup's role, audit order) are in tests/integration/src/interview-join.test.ts.
+// Synthetic cast and opaque ids only.
+const id = (n: number) => `0190d4a2-0000-7000-9000-${String(n).padStart(12, '0')}`;
+const NOW = new Date('2026-12-08T09:55:00.000Z'); // 13:55 in Dubai
+const AT = new Date('2026-12-08T10:00:00.000Z'); // 14:00 in Dubai
+const TOKEN = 'a'.repeat(43);
+const MEETING = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
+const ctx = { workspaceId: 'w1', userId: id(1), role: 'recruiter', tx: {} } as unknown as WorkspaceContext;
+
+const interview = (over: Partial<Interview> = {}): Interview => ({
+  id: id(60),
+  workspaceId: 'w1',
+  applicationId: id(20),
+  jobId: id(10),
+  candidateId: id(30),
+  round: 1,
+  roundName: null,
+  roundFormat: null,
+  interviewerUserId: id(2),
+  scheduledAt: AT,
+  status: 'scheduled',
+  rubricVersionId: id(50),
+  competencyIds: [],
+  meetingUrl: MEETING,
+  timesMoved: 0,
+  createdBy: id(1),
+  createdAt: NOW,
+  ...over,
+});
+const link = (over: Partial<CandidateLink> = {}): CandidateLink => ({
+  id: id(70),
+  workspaceId: 'w1',
+  interviewId: id(60),
+  tokenHash: 'hash',
+  createdAt: NOW,
+  expiresAt: new Date(AT.getTime() + 2 * 3_600_000),
+  revokedAt: null,
+  guidelinesReadAt: null,
+  guidelinesVersion: null,
+  ...over,
+});
+
+function joinSetup(row: CandidateLink | null = link(), booked = interview(), at = NOW) {
+  const order: string[] = [];
+  let stored = row;
+  const links: LinkStore = {
+    issue: vi.fn(),
+    findByHash: vi.fn(async () => stored),
+    markRead: vi.fn(async (_w, _id, readAt, version) => {
+      if (!stored || stored.guidelinesReadAt) return false;
+      stored = { ...stored, guidelinesReadAt: readAt, guidelinesVersion: version };
+      order.push('store');
+      return true;
+    }),
+  };
+  const ports: JoinPorts = {
+    storeFor: () => ({ find: async () => booked }) as unknown as InterviewStore,
+    linksFor: () => links,
+    now: () => at,
+    hash: () => 'hash',
+    findWorkspace: vi.fn(async () => 'w1'),
+    inWorkspace: (_w, work) => work({} as Tx),
+    workspaceActive: async () => true,
+    readJob: vi.fn(async () => ({ title: 'Senior AI Engineer', resource: { jobId: id(10), clientId: null } })),
+    auditGuidelinesRead: vi.fn(async () => void order.push('audit')),
+  };
+  return { join: joinUseCases(ports), ports, links, order };
+}
+
+describe('openJoin', () => {
+  // SAFETY: mutation check: pageOf sent the meeting link before the tick -> this test failed
+  it('shows the job, round, time and tool, and holds no meeting link before the tick', async () => {
+    const { join, ports } = joinSetup();
+    const page = await join.openJoin(TOKEN);
+    expect(page).toEqual({
+      jobTitle: 'Senior AI Engineer',
+      round: 1,
+      roundName: null,
+      scheduledAt: AT,
+      guidelinesVersion: null,
+      meetingTool: 'teams',
+      meetingUrl: null,
+    });
+    // The response holds no trace of the link, whatever its shape.
+    expect(JSON.stringify(page)).not.toContain('microsoft');
+    expect(ports.auditGuidelinesRead).not.toHaveBeenCalled();
+  });
+
+  it('holds the meeting link only once the guidelines are ticked', async () => {
+    const { join } = joinSetup(link({ guidelinesReadAt: NOW, guidelinesVersion: GUIDELINES_VERSION }));
+    expect(await join.openJoin(TOKEN)).toMatchObject({ guidelinesVersion: GUIDELINES_VERSION, meetingUrl: MEETING });
+  });
+
+  it('has no tool and no link when the interview has no meeting link', async () => {
+    const { join } = joinSetup(link(), interview({ meetingUrl: null }));
+    expect(await join.openJoin(TOKEN)).toMatchObject({ meetingTool: null, meetingUrl: null });
+  });
+
+  // SAFETY: mutation check: openLink accepted an expired link -> the 'more than 2 hours after' and 'expired' cases failed
+  it.each([
+    ['unknown', null, interview(), NOW],
+    ['more than 2 hours after the scheduled time', link(), interview(), new Date(AT.getTime() + 2 * 3_600_000)],
+    ['revoked', link({ revokedAt: NOW }), interview(), NOW],
+    ['of a cancelled interview', link(), interview({ status: 'cancelled' }), NOW],
+    ['of an interview whose scorecard was submitted', link(), interview({ status: 'completed' }), NOW],
+    ['of an interview with no time', link(), interview({ scheduledAt: null, status: 'to_schedule' }), NOW],
+  ])('answers null for a link that is %s', async (_state, row, booked, at) => {
+    const { join, ports } = joinSetup(row, booked, at);
+    expect(await join.openJoin(TOKEN)).toBeNull();
+    expect(ports.readJob).not.toHaveBeenCalled();
+  });
+
+  it('answers null for a token that is not 43 URL-safe characters, before any lookup', async () => {
+    const { join, ports } = joinSetup();
+    expect(await join.openJoin('short')).toBeNull();
+    expect(ports.findWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('answers null for a link of a workspace that is suspended', async () => {
+    const { ports } = joinSetup();
+    const paused = joinUseCases({ ...ports, workspaceActive: async () => false });
+    expect(await paused.openJoin(TOKEN)).toBeNull();
+  });
+
+  it('answers null for a link no workspace owns', async () => {
+    const { ports } = joinSetup();
+    const none = joinUseCases({ ...ports, findWorkspace: async () => null });
+    expect(await none.openJoin(TOKEN)).toBeNull();
+  });
+});
+
+describe('confirmGuidelines', () => {
+  it('stores the tick once, audits it last, and then holds the meeting link', async () => {
+    const { join, links, ports, order } = joinSetup();
+    const page = await join.confirmGuidelines(TOKEN, GUIDELINES_VERSION);
+    expect(page).toMatchObject({ guidelinesVersion: GUIDELINES_VERSION, meetingUrl: MEETING });
+    expect(links.markRead).toHaveBeenCalledExactlyOnceWith('w1', id(70), NOW, GUIDELINES_VERSION);
+    expect(ports.auditGuidelinesRead).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      interviewId: id(60),
+      candidateId: id(30),
+      version: GUIDELINES_VERSION,
+    });
+    expect(order).toEqual(['store', 'audit']);
+  });
+
+  it('a repeated tick stores and audits nothing more, and answers the page as it stands', async () => {
+    const { join, ports } = joinSetup();
+    await join.confirmGuidelines(TOKEN, GUIDELINES_VERSION);
+    const again = await join.confirmGuidelines(TOKEN, GUIDELINES_VERSION);
+    expect(again).toMatchObject({ guidelinesVersion: GUIDELINES_VERSION, meetingUrl: MEETING });
+    expect(ports.auditGuidelinesRead).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['unknown', null, interview(), NOW],
+    ['expired', link(), interview(), new Date(AT.getTime() + 2 * 3_600_000)],
+    ['revoked', link({ revokedAt: NOW }), interview(), NOW],
+    ['of a submitted interview', link(), interview({ status: 'completed' }), NOW],
+  ])('a link that is %s stores and audits nothing', async (_state, row, booked, at) => {
+    const { join, links, ports } = joinSetup(row, booked, at);
+    expect(await join.confirmGuidelines(TOKEN, GUIDELINES_VERSION)).toBeNull();
+    expect(links.markRead).not.toHaveBeenCalled();
+    expect(ports.auditGuidelinesRead).not.toHaveBeenCalled();
+  });
+
+  it('refuses a wording version that is not the current one, storing nothing', async () => {
+    const { join, links } = joinSetup();
+    expect(await join.confirmGuidelines(TOKEN, 'interview-guidelines@0')).toBeNull();
+    expect(links.markRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('issueCandidateLink', () => {
+  function issueSetup(booked = interview(), authorize: LinkPorts['authorize'] = async () => undefined) {
+    const issue = vi.fn<LinkStore['issue']>(async () => undefined);
+    const ports: LinkPorts = {
+      storeFor: () => ({ find: async () => booked }) as unknown as InterviewStore,
+      linksFor: () => ({ issue, findByHash: vi.fn(), markRead: vi.fn() }),
+      authorize: vi.fn(authorize),
+      jobResource: async () => ({ jobId: id(10), clientId: null }),
+      newId: () => id(71),
+      newToken: () => ({ token: TOKEN, hash: 'f'.repeat(64) }),
+      now: () => NOW,
+    };
+    return { issueLink: linkUseCases(ports).issueCandidateLink, ports, issue };
+  }
+
+  it('stores only the hash, opens now and closes 2 hours after the scheduled time', async () => {
+    const { issueLink, ports, issue } = issueSetup();
+    const issued = await issueLink(ctx, id(60));
+    expect(issued).toEqual({ token: TOKEN, expiresAt: new Date('2026-12-08T12:00:00.000Z') });
+    expect(ports.authorize).toHaveBeenCalledWith(ctx, 'interview.schedule', { jobId: id(10), clientId: null });
+    const [stored] = issue.mock.calls[0] ?? [];
+    expect(stored).toMatchObject({ tokenHash: 'f'.repeat(64), createdAt: NOW, interviewId: id(60) });
+    expect(JSON.stringify(stored)).not.toContain(TOKEN);
+  });
+
+  it('is refused for who may not schedule it, writing nothing', async () => {
+    const { issueLink, issue } = issueSetup(interview(), async () => {
+      throw new ForbiddenError();
+    });
+    await expect(issueLink(ctx, id(60))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(issue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no time yet', interview({ scheduledAt: null, status: 'to_schedule' })],
+    ['a time that has passed', interview({ scheduledAt: new Date(NOW.getTime() - 1) })],
+    ['a cancelled interview', interview({ status: 'cancelled' })],
+  ])('is refused for %s, writing nothing', async (_what, booked) => {
+    const { issueLink, issue } = issueSetup(booked);
+    await expect(issueLink(ctx, id(60))).rejects.toMatchObject({ code: 'not_schedulable' });
+    expect(issue).not.toHaveBeenCalled();
+  });
+});

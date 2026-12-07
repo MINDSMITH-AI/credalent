@@ -65,6 +65,8 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     move: vi.fn<InterviewStore['move']>(async () => true),
     lockInterviewers: vi.fn<InterviewStore['lockInterviewers']>(async () => undefined),
     lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
+    closeLinks: vi.fn<InterviewStore['closeLinks']>(async () => undefined),
+    moveLinks: vi.fn<InterviewStore['moveLinks']>(async () => undefined),
   };
   const ports: Ports = {
     storeFor: () => store,
@@ -692,6 +694,42 @@ describe('scorecard draft (AIV-P2-004)', () => {
     expect(await useCases.getScorecard(ctxAs('interviewer', LINA), closed.id)).toMatchObject({ canEdit: false });
     // Another interviewer's interview is not theirs to see.
     expect(await useCases.getScorecard(ctxAs('interviewer', HUDA), started.id)).toBeNull();
+  });
+});
+
+describe('the candidate page link closes when the interview ends or moves (AIV-P1-199)', () => {
+  // SAFETY: mutation check: removed closeLinks from rescheduleInterview -> this test failed (the old link stayed open)
+  it('a moved round closes the links of every interview that moved, and a refused move closes none', async () => {
+    const from = new Date('2026-11-18T10:00:00.000Z');
+    const to = new Date('2026-11-23T07:00:00.000Z');
+    const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA })];
+    const { useCases, store } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
+    store.list.mockResolvedValue([]);
+    await useCases.rescheduleInterview(ctxAs('recruiter'), { interviewId: id(60), from, scheduledAt: to });
+    expect(store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60), id(62)], NOW);
+    store.closeLinks.mockClear();
+    await expect(
+      useCases.rescheduleInterview(ctxAs('recruiter'), { interviewId: id(60), from, scheduledAt: from }),
+    ).rejects.toMatchObject({ code: 'same_time' });
+    expect(store.closeLinks).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: withdrawInterviewer closed the link again (closeLinks in place of moveLinks) -> this test failed
+  it('a withdrawn panellist hands the candidate page to a panellist still on the round; it closes only when none is left to come', async () => {
+    const { useCases, store } = setup({ auditPanel: async () => undefined }, [
+      stored(),
+      stored({ id: id(62), interviewerUserId: AYESHA }),
+    ]);
+    await useCases.withdrawInterviewer(ctxAs('recruiter'), id(60), 'Travelling');
+    expect(store.moveLinks).toHaveBeenCalledExactlyOnceWith('w1', id(60), id(62));
+    expect(store.closeLinks).not.toHaveBeenCalled();
+    const done = setup({ auditPanel: async () => undefined }, [
+      stored(),
+      stored({ id: id(62), interviewerUserId: AYESHA, status: 'completed' }),
+    ]);
+    await done.useCases.withdrawInterviewer(ctxAs('recruiter'), id(60), 'Travelling');
+    expect(done.store.moveLinks).not.toHaveBeenCalled();
+    expect(done.store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60)], NOW);
   });
 });
 
