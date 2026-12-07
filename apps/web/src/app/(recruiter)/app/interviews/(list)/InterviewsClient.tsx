@@ -1,7 +1,9 @@
 'use client';
 
+import { CalendarSection, CalendarSwitch } from '@/features/interviews/components/CalendarSection.tsx';
 import { InterviewsList } from '@/features/interviews/components/InterviewsList.tsx';
 import type { InterviewsData } from '@/features/interviews/domain/interviews.ts';
+import { useInterviewCalendarController } from '@/features/interviews/hooks/useInterviewCalendarController.ts';
 import { useInterviewsController } from '@/features/interviews/hooks/useInterviewsController.ts';
 import { useMeetingLinkController } from '@/features/interviews/hooks/useMeetingLinkController.ts';
 import { usePanelController } from '@/features/interviews/hooks/usePanelController.ts';
@@ -14,7 +16,13 @@ import type { ReactNode } from 'react';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
 /** `empty` stands in for the table while there is no interview at all (a job's Interviews tab, AIV-P1-165 §12). */
-export function InterviewsClient({ empty, ...data }: InterviewsData & { empty?: ReactNode }) {
+export function InterviewsClient({
+  empty,
+  withCalendar,
+  ...data
+}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean }) {
+  // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
+  const calendar = useInterviewCalendarController([...data.ongoing, ...data.completed]);
   const schedule = useScheduleController(data.interviewers ?? [], undefined, data.canInvite);
   const start = useStartController();
   const planNext = usePlanNextController();
@@ -36,6 +44,8 @@ export function InterviewsClient({ empty, ...data }: InterviewsData & { empty?: 
         planNext,
       }}
       empty={empty}
+      switcher={withCalendar && <CalendarSwitch view={calendar} />}
+      calendar={withCalendar && calendar.calendar && <CalendarSection view={calendar} />}
       guest={
         schedule.row && (
           <InviteOwnerDialog

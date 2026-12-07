@@ -1,0 +1,33 @@
+/* AIV-P1-305: FullCalendar's classic theme drawn with the Case file tokens, which already follow light and dark. Ink does
+   the work: no library palette, and no highlighter (it marks cited evidence only). */
+.interview-calendar {
+  --fc-classic-button: var(--action);
+  --fc-classic-button-border: var(--action);
+  --fc-classic-button-strong: var(--action-hover);
+  --fc-classic-button-strong-border: var(--action-hover);
+  --fc-classic-button-outline: var(--focus);
+  --fc-classic-button-foreground: var(--surface);
+  --fc-classic-ring-color: var(--focus);
+  --fc-classic-primary: var(--action);
+  --fc-classic-primary-foreground: var(--surface);
+  --fc-classic-event: var(--surface-subtle);
+  --fc-classic-event-contrast: var(--text);
+  --fc-classic-background-event: var(--surface-subtle);
+  --fc-classic-background-event-opacity: 100%;
+  --fc-classic-background-event-foreground-opacity: 100%;
+  --fc-classic-highlight: var(--surface-subtle);
+  --fc-classic-today: var(--surface-subtle);
+  --fc-classic-now: var(--text);
+  --fc-classic-small-dot-width: 8px;
+  --fc-classic-large-dot-width: 10px;
+  --fc-classic-background: var(--surface);
+  --fc-classic-faint: var(--surface-subtle);
+  --fc-classic-muted: var(--surface-subtle);
+  --fc-classic-strong: var(--border);
+  --fc-classic-foreground: var(--text);
+  --fc-classic-faint-foreground: var(--text-2);
+  --fc-classic-muted-foreground: var(--text-2);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--border-strong);
+  font-family: inherit;
+}

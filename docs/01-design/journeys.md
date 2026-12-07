@@ -25,7 +25,7 @@ Not user-visible. Repository rules, toolchain, migrations, CI, Azure dev environ
 
 ## J3 Interviews and decisions (recruiter, interviewer, hiring owner, client)
 
-1. Interviews list (ongoing, completed) with competencies to investigate.
+1. Interviews list (ongoing, completed) with competencies to investigate, or the same interviews as a calendar (Month, Week, Day, Agenda; `?view=calendar&show=week&date=2026-11-16`, AIV-P1-305): an interview with no time waits in "Not scheduled yet", and choosing an entry opens its panel with "Join the call", "Start interview" and the list's other actions.
 2. Scorecard: evidence-linked questions per gap, rating (Not shown → Strongly shown) with a live preview of the backed-score change, notes, recommendation; submit is logged.
 3. Decision pack: what the role needs, per candidate strengths, risks and Round 1 finding, Credalent's recommendation; the recruiter records Advance, Hold or Do not advance, and the hiring owner reviews the decided pack the recruiter shares (AIV-P1-217, AIV-P1-218), or reads the results in the email the recruiter previews and sends (AIV-P1-306; where email is off, the recruiter copies the same report). No candidate is contacted.
 4. Client view of the shortlist (signed link): Interview, Hold or Pass with optional feedback, sent to the recruiter.

@@ -3956,6 +3956,35 @@
         "changed": "This interview has changed. Reload the page to see it.",
         "failed": "The invitation was not sent. Try again."
       }
+    },
+    "calendar": {
+      "switchLabel": "Show interviews as",
+      "list": "List",
+      "calendar": "Calendar",
+      "title": "Interview calendar",
+      "showLabel": "Calendar view",
+      "shows": {
+        "month": "Month",
+        "week": "Week",
+        "day": "Day",
+        "agenda": "Agenda"
+      },
+      "navLabel": "Move the calendar",
+      "today": "Today",
+      "previous": "Previous",
+      "next": "Next",
+      "timeZone": "Times in {timeZone}",
+      "empty": {
+        "month": "No interviews this month.",
+        "week": "No interviews this week.",
+        "day": "No interviews on this day.",
+        "agenda": "No interviews this week."
+      },
+      "unscheduledTitle": "Not scheduled yet",
+      "unscheduledEmpty": "Every interview has a time.",
+      "unscheduledItem": "{job}, {round}",
+      "panelTitle": "{round} with {name}",
+      "panelClose": "Close"
     }
   },
   "roundPlan": {
