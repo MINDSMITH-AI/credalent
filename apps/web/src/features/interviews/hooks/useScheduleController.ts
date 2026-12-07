@@ -1,6 +1,7 @@
 import { useTimeZone } from '@credalent/i18n/react';
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
+import { copyText } from '@/features/members';
 import type { CalendarView, PickedTime } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { InvitationDraft, InvitationError } from '../domain/invitation.ts';
@@ -14,12 +15,15 @@ import {
   type ScheduleView,
 } from '../domain/schedule.ts';
 import { sendInterviewInvitation } from '../services/interviewInvitation.ts';
+import { createInterviewLink } from '../services/interviewLink.ts';
 import { rescheduleInterview, scheduleInterview } from '../services/scheduleInterview.ts';
 
 type Services = {
   scheduleInterview: typeof scheduleInterview;
   rescheduleInterview?: typeof rescheduleInterview;
   sendInterviewInvitation?: typeof sendInterviewInvitation;
+  createInterviewLink?: typeof createInterviewLink;
+  copyText?: typeof copyText;
 };
 
 /** The candidate's invitation, as the preview shows it. */
@@ -40,7 +44,9 @@ const draft = (of: InterviewRow, scheduledAt: string, interviewer: string): Invi
  * The Schedule dialog on the Interviews page (AIV-P2-007): date and time in the viewer's time zone, the interviewer,
  * and Save, the only thing that writes. A refusal or clash keeps the dialog open with what was entered. Where email can
  * be sent (`canInvite`), a saved time turns the dialog into the candidate's invitation preview (AIV-P2-090): "Send
- * invitation" sends it, "Not now" closes with nothing sent. Opened on an interview that has a time, it moves that time
+ * invitation" sends it, "Not now" closes with nothing sent. Where it cannot, the same preview offers "Create link"
+ * (AIV-P1-307): the link and the invitation text are shown once, to copy and send by hand, and are kept in no storage and
+ * dropped when the panel closes. Opened on an interview that has a time, it moves that time
  * (AIV-P1-310): the interviewers and the link stay, and have their own actions.
  */
 export function useScheduleController(
@@ -48,6 +54,7 @@ export function useScheduleController(
   services: Services = { scheduleInterview },
   canInvite = false,
   onSaved?: CalendarView['onSaved'],
+  canCopy = false,
 ): ScheduleView {
   const timeZone = useTimeZone();
   const [row, setRow] = useState<InterviewRow | null>(null);
@@ -63,6 +70,8 @@ export function useScheduleController(
   const [done, setDone] = useState<ScheduleView['done']>(null);
   const [invitation, setInvitation] = useState<InvitationDraft | null>(null);
   const [invitationError, setInvitationError] = useState<InvitationError | null>(null);
+  const [created, setCreated] = useState<ScheduleView['created']>(null);
+  const [copied, setCopied] = useState<ScheduleView['copied']>(null);
   const [savedFor, setSavedFor] = useState(1);
   // The first interviewer is never also on the panel.
   const others = panel.filter((id) => id !== interviewerUserId);
@@ -79,6 +88,8 @@ export function useScheduleController(
     setSavedFor(interviewerCount);
     shut();
     setInvitation(null);
+    setCreated(null);
+    setCopied(null);
     setDone(outcome);
   };
   const saved = inviting ? null : row?.scheduledAt ? 'moved' : 'scheduled';
@@ -99,6 +110,8 @@ export function useScheduleController(
     setDone(null);
     setInvitation(null);
     setInvitationError(null);
+    setCreated(null);
+    setCopied(null);
   };
   const edited =
     <T>(set: (value: T) => void) =>
@@ -136,8 +149,8 @@ export function useScheduleController(
       if (chosen) fill(chosen, picked);
       else setRow(null);
     },
-    // Closing the preview is "Not now": the interview stays scheduled and nothing is sent.
-    onClose: () => (invitation ? close(saved) : shut()),
+    // Closing the preview is "Not now": the interview stays scheduled and nothing is sent or created.
+    onClose: () => (invitation ? close(created ? 'linked' : saved) : shut()),
     date,
     onDateChange: edited(setDate),
     time,
@@ -184,7 +197,8 @@ export function useScheduleController(
         if (result.ok) {
           onSaved?.({ interviewId: row.id, scheduledAt: at.toISOString(), moved: row.scheduledAt !== null });
           // The action's revalidatePath brings the new time; no second refresh here.
-          if (!canInvite) close(saved);
+          // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
+          if (!canInvite && !canCopy) close(saved);
           else
             setInvitation(
               draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
@@ -202,11 +216,37 @@ export function useScheduleController(
     },
     done,
     canInvite,
+    canCopy,
     invitation,
     invitationError,
+    created,
+    copied,
+    async onCopy(what) {
+      if (!created) return;
+      const value = what === 'link' ? created.url : created.text;
+      setCopied(
+        await (services.copyText ?? copyText)(value).then(
+          () => what,
+          () => 'failed' as const,
+        ),
+      );
+    },
     async onSendInvitation() {
       if (!invitation) return false;
       setInvitationError(null);
+      if (!canInvite) {
+        // "Create link" (AIV-P1-307): shown once, in this state only, and cleared when the panel closes.
+        const made = await (services.createInterviewLink ?? createInterviewLink)({
+          interviewId: invitation.interviewId,
+          scheduledAt: invitation.scheduledAt,
+        });
+        if (!made.ok) {
+          setInvitationError(made.error);
+          return false;
+        }
+        setCreated({ url: made.url, text: made.text, name: invitation.candidate });
+        return true;
+      }
       const send = services.sendInterviewInvitation ?? sendInterviewInvitation;
       const result = await send({ interviewId: invitation.interviewId, scheduledAt: invitation.scheduledAt });
       if (result.ok) {

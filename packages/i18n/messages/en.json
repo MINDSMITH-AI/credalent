@@ -3960,7 +3960,8 @@
         "sent": "Sent. The candidate has the invitation, and replies come to you.",
         "scheduledEmailed": "Scheduled. {count, plural, one {The interviewer has} other {Each interviewer has}} the scorecard link and a calendar file. The candidate has not been contacted.",
         "moved": "Rescheduled. Nobody has been contacted.",
-        "movedEmailed": "Rescheduled. {count, plural, one {The interviewer has} other {Each interviewer has}} an updated calendar file. The candidate has not been contacted."
+        "movedEmailed": "Rescheduled. {count, plural, one {The interviewer has} other {Each interviewer has}} an updated calendar file. The candidate has not been contacted.",
+        "linked": "Link created. Send it to the candidate yourself. Credalent has not emailed it."
       },
       "meetingLink": "Meeting link (optional)",
       "move": "Reschedule",
@@ -4022,7 +4023,32 @@
         "changed": "This interview has changed. Reload the page to see it.",
         "failed": "The invitation was not sent. Try again."
       },
-      "moved": "An invitation you already sent shows the old time."
+      "moved": "An invitation you already sent shows the old time.",
+      "link": {
+        "notSent": "Not created yet. Credalent sends no email here, so you send it yourself.",
+        "moved": "The old link no longer opens. This one is for the new time.",
+        "consequence": "Credalent creates {name}'s interview page link and the invitation text. You copy them and send them from your own email. A link made before stops working.",
+        "create": "Create link",
+        "creating": "Creating link…",
+        "panelTitle": "Interview link for {name}",
+        "once": "Shown once. Send it to {name} yourself. Credalent has not emailed it.",
+        "linkLabel": "Link to the interview page",
+        "messageLabel": "Invitation text to send with it",
+        "copy": "Copy",
+        "copyLink": "Copy the link",
+        "copyMessage": "Copy the invitation text",
+        "copied": {
+          "link": "Link copied.",
+          "message": "Invitation text copied.",
+          "failed": "That could not be copied. Select the text and copy it yourself."
+        },
+        "close": "Done",
+        "errors": {
+          "pastTime": "This time has passed. Choose a new time first.",
+          "changed": "This interview has changed. Reload the page to see it.",
+          "failed": "The link was not created. Try again."
+        }
+      }
     },
     "calendar": {
       "title": "Interview calendar",
@@ -4253,6 +4279,13 @@
       "extraTime": "Extra time requested",
       "label": "Candidate's answers",
       "asked": "What the candidate was asked"
+    },
+    "linkRow": {
+      "create": "Create interview link",
+      "createFor": "Create interview link for {name}",
+      "renew": "Make a new link",
+      "renewFor": "Make a new interview link for {name}",
+      "status": "Link created, not emailed"
     }
   },
   "roundPlan": {

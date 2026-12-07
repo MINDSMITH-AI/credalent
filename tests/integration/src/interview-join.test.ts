@@ -615,3 +615,184 @@ describe('Scenario: The wording shown is the wording recorded, and answers stay 
       });
   });
 });
+
+// AIV-P1-307: the page link made and copied where Credalent's email is off: one working link at a time, and which
+// interviews have one open. The action, its audit entry and the copied text are in the web app's own tests and in
+// tests/e2e/src/interview-link.unconfigured.spec.ts.
+const open = async (interviewId: string) =>
+  (
+    await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from interviews.candidate_links where interview_id = ${interviewId} and revoked_at is null`,
+    )
+  )[0]?.n;
+
+const list = (userId: string, workspaceId: string, ids: string[]) =>
+  as(userId, workspaceId, (ctx) => interviews.listOpenLinks(ctx, ids));
+
+const linksSeenBy = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, (tx) => tx.execute(sql`select 1 from interviews.candidate_links`));
+
+describe('Scenario: A new link replaces the old one, and two at once leave one (AIV-P1-307)', () => {
+  // SAFETY: mutation check: kept the old link open when a new one is made (removed the revoke in linkStore.issue) -> this test failed
+  it('says whether it replaced a link that was still open, and the first one then answers the closed link', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const first = await as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId));
+    expect(first.replaced).toBe(false);
+    const second = await as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId));
+    expect(second.replaced).toBe(true);
+    expect(await open(interviewId)).toBe(1);
+    expect(await pages.openJoin(first.token)).toBeNull();
+    expect(await pages.openJoin(second.token)).not.toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the `for update` lock on the interview's row in linkStore.issue -> this test failed
+  // (two links were open)
+  it('two links made at the same moment leave exactly one working', async () => {
+    const pool = createDb(urlFor('aivera_app'), { max: 6 });
+    try {
+      const audit = createAudit(pool);
+      const parallel = createWorkspaces(pool, audit);
+      const together = createInterviews(
+        parallel,
+        createJobs(parallel, audit, clock),
+        createApprovedRubricReads().approvedRubric,
+        findApplication,
+        clock,
+        {
+          latestAssessment: unwired,
+          previewScoreChange: unwired,
+          applyScoreChange: unwired,
+          recordSummaryEvidence: unwired,
+        },
+      );
+      for (let round = 0; round < 5; round++) {
+        const interviewId = await newInterview(`Huda Al Mansoori ${round}`);
+        const made = await Promise.all(
+          Array.from({ length: 4 }, () =>
+            parallel.withWorkspace({ userId: AYESHA }, w1, (ctx) => together.issueCandidateLink(ctx, interviewId)),
+          ),
+        );
+        expect(await open(interviewId)).toBe(1);
+        // Exactly one of the four tokens opens the page.
+        const working = (await Promise.all(made.map((m) => pages.openJoin(m.token)))).filter((page) => page !== null);
+        expect(working).toHaveLength(1);
+      }
+    } finally {
+      await pool.$client.end();
+    }
+  });
+});
+
+type TransactionSql = Parameters<Parameters<Db['$client']['begin']>[1]>[0];
+
+/** Holds `interviewId`'s row locked in its own transaction until `release()`, as a reschedule or a withdrawal does. */
+async function holdRow(interviewId: string, then?: (tx: TransactionSql) => PromiseLike<unknown>) {
+  const holder = createDb(container.getConnectionUri(), { max: 1 });
+  const gate = Promise.withResolvers<void>();
+  const isLocked = Promise.withResolvers<void>();
+  const done = holder.$client.begin(async (tx) => {
+    await tx`select 1 from interviews.interview where id = ${interviewId} for update`;
+    isLocked.resolve();
+    await gate.promise;
+    await then?.(tx);
+  });
+  await isLocked.promise;
+  return {
+    async commit() {
+      gate.resolve();
+      await done;
+      await holder.$client.end();
+    },
+  };
+}
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe('Scenario: The row lock re-checks the interview (AIV-P1-307)', () => {
+  // SAFETY: mutation check: locked the row without the status and time condition (and ignored the result) -> this test failed (a link was made for a cancelled interview)
+  it('a cancel that holds the row while the link is issued leaves no link, and the issue says not_schedulable', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const held = await holdRow(
+      interviewId,
+      (tx) => tx`update interviews.interview set status = 'cancelled' where id = ${interviewId}`,
+    );
+    // It reads the booked interview, then waits on the lock the cancel holds.
+    const issuing = as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId)).then(
+      () => 'issued',
+      (error: { code?: string }) => error.code,
+    );
+    await pause(400);
+    await held.commit();
+    expect(await issuing).toBe('not_schedulable');
+    expect(await admin.execute(sql`select 1 from interviews.candidate_links`)).toHaveLength(0);
+  });
+
+  it('a reschedule that holds the row leaves no link with the old time', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const held = await holdRow(
+      interviewId,
+      (tx) => tx`update interviews.interview set scheduled_at = ${LATER.toISOString()} where id = ${interviewId}`,
+    );
+    const issuing = as(AYESHA, w1, (ctx) => interviews.issueCandidateLink(ctx, interviewId)).then(
+      () => 'issued',
+      (error: { code?: string }) => error.code,
+    );
+    await pause(400);
+    await held.commit();
+    expect(await issuing).toBe('not_schedulable');
+    expect(await admin.execute(sql`select 1 from interviews.candidate_links`)).toHaveLength(0);
+  });
+});
+
+describe('Scenario: A withdrawal moves the link and may leave two open (AIV-P1-307)', () => {
+  // Note: `lockRound` in withdrawInterviewer already holds the target row, so the extra row lock in moveLinks is not separately
+  // observable here: removing it left this test green (checked). The test proves the wait and that both links stay open.
+  it('moving a link waits on the target row and, when the target has its own open link, keeps both working', async () => {
+    const first = await newInterview('Daniel Novak');
+    const token = await issue(first);
+    const { interviewId: second } = await as(AYESHA, w1, (ctx) =>
+      interviews.addInterviewer(ctx, first, { interviewerUserId: AYESHA, reason: 'Second panellist' }),
+    );
+    const own = await issue(second);
+    const held = await holdRow(second);
+    let settled = false;
+    const withdrawing = as(AYESHA, w1, (ctx) => interviews.withdrawInterviewer(ctx, first, 'Travelling that day')).then(
+      () => (settled = true),
+    );
+    await pause(400);
+    expect(settled).toBe(false);
+    await held.commit();
+    await withdrawing;
+    // Owner decision (AIV-P1-314 follows): the candidate never loses access, so both stay open for the one round.
+    expect((await link(token))?.interview_id).toBe(second);
+    expect(await pages.openJoin(token)).not.toBeNull();
+    expect(await pages.openJoin(own)).not.toBeNull();
+  });
+});
+
+describe('Scenario: Which interviews have a link open (AIV-P1-307)', () => {
+  it('lists an interview once its link is made, and not once it is replaced by nothing, expired or another workspace’s', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    const other = await newInterview('Sara Al Qahtani');
+    expect(await list(AYESHA, w1, [interviewId, other])).toEqual([]);
+    await issue(interviewId);
+    expect(await list(AYESHA, w1, [interviewId, other])).toEqual([interviewId]);
+    // The link closes 2 hours after the scheduled time.
+    at = new Date(AT.getTime() + TWO_HOURS + 1000);
+    expect(await list(AYESHA, w1, [interviewId])).toEqual([]);
+    at = NOW;
+    expect(await list(AYESHA, w1, [interviewId])).toEqual([interviewId]);
+    await admin.execute(
+      sql`update interviews.candidate_links set revoked_at = now() where interview_id = ${interviewId}`,
+    );
+    expect(await list(AYESHA, w1, [interviewId])).toEqual([]);
+  });
+
+  // SAFETY: mutation check: skipped the `interview.schedule` check in listOpenLinks -> the interviewer case failed
+  it('lists nothing for an interviewer, and nothing in another workspace, even with the repository filter removed', async () => {
+    const interviewId = await newInterview('Daniel Novak');
+    await issue(interviewId);
+    expect(await list(LINA, w1, [interviewId])).toEqual([]);
+    expect(await list(AYESHA, w2, [interviewId])).toEqual([]);
+    expect(await linksSeenBy(w2)).toHaveLength(0);
+  });
+});

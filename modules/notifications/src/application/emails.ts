@@ -60,6 +60,26 @@ const email = z.email();
 const causedBy = z.uuid();
 
 /**
+ * The plain text the email would carry, validated and rendered as `queueEmail` does, with nothing written (AIV-P1-307):
+ * for a person to copy where Credalent sends no email. Throws EmailError before rendering.
+ */
+export async function renderText<T extends TemplateName>(
+  render: QueuePorts['render'],
+  template: T,
+  rawData: TemplateData[T],
+  rawSender: Sender,
+): Promise<string> {
+  const schema = TEMPLATES[template];
+  if (!schema) throw new EmailError('unknown_template');
+  const data = schema.safeParse(rawData);
+  if (!data.success)
+    throw new EmailError('invalid_data', [...new Set(data.error.issues.map((issue) => issue.path.join('.')))]);
+  const sender = senderSchema.safeParse(rawSender);
+  if (!sender.success) throw new EmailError('invalid_address');
+  return (await render(template, data.data as TemplateData[T], sender.data)).text;
+}
+
+/**
  * Validates, renders and seals the email, then writes the queued row and its outbox event in the caller's
  * transaction, so nothing is sent unless the confirmed action commits. Throws EmailError before writing.
  */

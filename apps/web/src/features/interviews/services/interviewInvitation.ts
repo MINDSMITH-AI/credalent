@@ -37,6 +37,8 @@ export async function sendInterviewInvitation(input: unknown): Promise<SendInvit
     }
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();
+    // Rescheduled, withdrawn or cancelled while the link was made (the row lock re-checks it): the preview is stale.
+    if (error instanceof InterviewError && error.code === 'not_schedulable') return { ok: false, error: 'changed' };
     // This slot's invitation is already queued: the second send rolled back whole, its audit entry included.
     if (error instanceof DbQueryError && error.constraint === 'message_interview_invitation_key') return { ok: true };
     log.error(

@@ -1,4 +1,6 @@
 import { DbQueryError } from '@credalent/db/client';
+import { InterviewError } from '@credalent/interviews';
+import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendInterviewInvitation } from './interviewInvitation.ts';
@@ -210,6 +212,18 @@ describe('sendInterviewInvitation', () => {
     arrange();
     expect(await sendInterviewInvitation({ interviewId: INTERVIEW, scheduledAt })).toEqual({ ok: false, error });
     expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(fake.record).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the `not_schedulable` mapping -> this test failed (it said "failed" and logged an error)
+  it('says "changed", and logs nothing, when the interview moved while the link was made (the row lock refused it)', async () => {
+    const logged = vi.spyOn(log, 'error').mockReturnValue(undefined);
+    fake.issueLink.mockRejectedValueOnce(new InterviewError('not_schedulable'));
+    expect(await sendInterviewInvitation({ interviewId: INTERVIEW, scheduledAt: AT })).toEqual({
+      ok: false,
+      error: 'changed',
+    });
+    expect(logged).not.toHaveBeenCalled();
     expect(fake.record).not.toHaveBeenCalled();
   });
 

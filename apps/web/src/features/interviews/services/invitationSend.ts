@@ -26,13 +26,11 @@ export class InvitationRefused extends Error {
 }
 
 /**
- * The interview's invitation as it would be sent now, checked as the send checks it: sending on (OUTBOUND, AIV-P1-165),
- * the interview and its job (`interview.schedule` on it, hiring owners and interviewers refused), a time still to come
- * (`scheduledAt`, when given, must be the stored one), and the candidate's first email on record. Writes nothing.
+ * The interview an invitation, or its page link, is for, checked as the send checks it: the interview and its job
+ * (`interview.schedule` on it, hiring owners and interviewers refused) and a time still to come (`scheduledAt`, when given,
+ * must be the stored one). Writes nothing.
  */
-export async function invitationFor(ctx: WorkspaceContext, interviewId: string, scheduledAt?: string) {
-  const email = getNotifications();
-  if (!email) throw new InvitationRefused('emailOff');
+export async function bookedInterview(ctx: WorkspaceContext, interviewId: string, scheduledAt?: string) {
   const interview = await getInterviews().getInterview(ctx, interviewId);
   const job = interview && (await getJobs().getJob(ctx, interview.jobId));
   if (!interview || !job) throw new InterviewError('interview_not_found');
@@ -47,6 +45,17 @@ export async function invitationFor(ctx: WorkspaceContext, interviewId: string, 
   )
     throw new InvitationRefused('changed');
   if (at <= new Date()) throw new InvitationRefused('pastTime');
+  return { interview, at, job };
+}
+
+/**
+ * The interview's invitation as it would be sent now, checked as the send checks it: sending on (OUTBOUND, AIV-P1-165),
+ * `bookedInterview`'s checks, and the candidate's first email on record. Writes nothing.
+ */
+export async function invitationFor(ctx: WorkspaceContext, interviewId: string, scheduledAt?: string) {
+  const email = getNotifications();
+  if (!email) throw new InvitationRefused('emailOff');
+  const { interview, at, job } = await bookedInterview(ctx, interviewId, scheduledAt);
   // shortcut: the first email on record (hers, then a merged record's, AIV-P1-296), as an evidence request does; let
   // the recruiter choose when a pilot candidate has several.
   const [to] = await getCandidates().contactEmails(ctx, interview.candidateId);
@@ -55,6 +64,26 @@ export async function invitationFor(ctx: WorkspaceContext, interviewId: string, 
   const [row] = await toInterviewRows(ctx, [interview], new Date());
   if (!interviewer || !row) throw new InvitationRefused('failed');
   return { email, interview, at, job, to, interviewer, row };
+}
+
+/** The invitation's data, the same for the email that is sent and the text that is copied where none is (AIV-P1-307). */
+export function invitationData(
+  { interview, at, job, interviewer, row }: Omit<Awaited<ReturnType<typeof invitationFor>>, 'email' | 'to'>,
+  interviewUrl: string,
+  deleteUrl: string,
+) {
+  return {
+    jobTitle: job.title,
+    firstName: firstNameOf(row.candidate),
+    round: interview.round,
+    roundName: interview.roundName,
+    interviewer: interviewer.displayName ?? interviewer.email,
+    scheduledAt: at,
+    competencies: row.competencies,
+    interviewUrl,
+    meetingTool: interview.meetingTool,
+    deleteUrl,
+  };
 }
 
 /**
@@ -79,18 +108,11 @@ export async function sendInvitation(
       to,
       causedBy: slotId(interview, at),
       sender: await senderFor(ctx),
-      data: {
-        jobTitle: job.title,
-        firstName: firstNameOf(row.candidate),
-        round: interview.round,
-        roundName: interview.roundName,
-        interviewer: interviewer.displayName ?? interviewer.email,
-        scheduledAt: at,
-        competencies: row.competencies,
-        interviewUrl: `${email.origin}${joinPath(token)}`,
-        meetingTool: interview.meetingTool,
-        deleteUrl: email.notifications.deleteUrl(ctx.workspaceId, interview.candidateId),
-      },
+      data: invitationData(
+        { interview, at, job, interviewer, row },
+        `${email.origin}${joinPath(token)}`,
+        email.notifications.deleteUrl(ctx.workspaceId, interview.candidateId),
+      ),
     },
   );
   // The audit entry is the last statement before commit (AGENTS.md 3.6).

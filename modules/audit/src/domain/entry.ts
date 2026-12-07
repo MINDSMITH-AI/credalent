@@ -136,6 +136,9 @@ export const ACTIONS = [
   // wording version only, never a name or the link.
   'interview.guidelines_read',
   'interview.consent_recorded',
+  // AIV-P1-307: a recruiter created the candidate's interview page link where Credalent sends no email, and copied it
+  // to send it themselves; whether it replaced an open one. Never the token, the link or the text.
+  'interview.invitation_link_created',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -49,6 +49,7 @@ vi.mock('@/server/jobs', () => ({
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/notifications', () => ({
   outboundOn: () => true,
+  getCopyableTexts: () => null,
   statusesByCause: async (_ctx: object, _template: string, ids: string[]) =>
     new Map(ids.flatMap((id) => (id === 'i-asked' ? [[id, 'queued']] : id === 'i-sent' ? [[id, 'sent']] : []))),
 }));
@@ -180,6 +181,7 @@ describe('loadInterviews', () => {
         match: null,
         client: null,
         guide: null,
+        linkOpen: false,
         meetingUrl: null,
         meetingTool: null,
       },
@@ -208,6 +210,7 @@ describe('loadInterviews', () => {
         match: null,
         client: null,
         guide: null,
+        linkOpen: false,
         meetingUrl: null,
         meetingTool: null,
       },

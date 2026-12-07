@@ -9,6 +9,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   queueEmail,
   queueReminder,
+  renderText,
   sendQueued,
   type MessageRow,
   type QueuePorts,
@@ -130,7 +131,19 @@ export function createNotifications(config: {
   const sealer = createSealer(config.encryptionKey);
   const deleteLinks = createDeleteLinks(config.encryptionKey);
   const now = config.now ?? (() => new Date());
+  // Loaded on first use: React Email templates are JSX, which the worker (plain node) never needs.
+  const render: QueuePorts['render'] = async (template, data, sender) => {
+    const { renderEmail } = await import('./infrastructure/templates/render.ts');
+    return renderEmail(template, data, {
+      locale: defaultLocale,
+      timeZone: defaultTimeZone,
+      origin: config.origin,
+      synthetic: config.synthetic,
+      sender,
+    });
+  };
   return {
+    renderText: (template, data, sender) => renderText(render, template, data, sender),
     deleteUrl: (workspaceId, candidateId) => `${config.origin}/l/delete/${deleteLinks.token(workspaceId, candidateId)}`,
     cancelQueued,
     hasQueued: async (ctx, causedBy, to) =>
@@ -150,17 +163,7 @@ export function createNotifications(config: {
     queueEmail: (ctx, input) =>
       queueEmail(
         {
-          // Loaded on first use: React Email templates are JSX, which the worker (plain node) never needs.
-          render: async (template, data, sender) => {
-            const { renderEmail } = await import('./infrastructure/templates/render.ts');
-            return renderEmail(template, data, {
-              locale: defaultLocale,
-              timeZone: defaultTimeZone,
-              origin: config.origin,
-              synthetic: config.synthetic,
-              sender,
-            });
-          },
+          render,
           seal: (value) => sealer.seal(value),
           hash: (email) => sealer.hash(email),
           insert,

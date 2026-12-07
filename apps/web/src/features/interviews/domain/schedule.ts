@@ -139,16 +139,23 @@ export type ScheduleView = {
   /** Posts the dialog; `keepClash` after the person chose "Keep this time". */
   onSave: (keepClash?: boolean) => Promise<void>;
   /** A schedule or a move saved since the page loaded, or its invitation `sent`: the success line shows. */
-  done: 'scheduled' | 'moved' | 'sent' | null;
+  done: 'scheduled' | 'moved' | 'sent' | 'linked' | null;
   /** How many interviewers the open dialog books or moves, or the last one did: each is emailed. */
   interviewerCount: number;
   /** Whether email can be sent here (OUTBOUND): the dialog then offers the candidate's invitation after saving. */
   canInvite: boolean;
+  /** Where email is off, whether a link and its text can be made to copy (needs the email key and public origin). */
+  canCopy: boolean;
   /** The candidate's invitation preview, once the time is saved where email can be sent (AIV-P2-090). */
   invitation: InvitationDraft | null;
   /** Why the last "Send invitation" sent nothing. */
   invitationError: InvitationError | null;
-  /** "Send invitation": resolves false when it was refused (shown as `invitationError`). */
+  /** The link and invitation text just created, where email is off (AIV-P1-307); held in this state only, shown once. */
+  created: { url: string; text: string; name: string | null } | null;
+  /** Which "Copy" was pressed last, or that it could not copy. */
+  copied: 'link' | 'message' | 'failed' | null;
+  onCopy: (what: 'link' | 'message') => Promise<void>;
+  /** "Send invitation", or "Create link" where email is off: resolves false when it was refused (`invitationError`). */
   onSendInvitation: () => Promise<boolean>;
   /** "Not now": the interview stays scheduled; nothing is sent. */
   onNotNow: () => void;

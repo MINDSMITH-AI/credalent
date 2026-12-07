@@ -72,6 +72,11 @@ export type InterviewRow = {
   ownerJoin: { client: string; userId: string | null; times: TimeRange[] } | null;
   /** What the candidate agreed to (AIV-P1-200), for ongoing booked interviews; null: no answer, counts as no; undefined: not visible. Display only: never read for a hiring decision (consent-not-assessed). */
   consent?: ConsentView | null;
+  /**
+   * An interview page link is open for it (AIV-P1-307): "Link created, not emailed", read only where Credalent sends no
+   * email, for admins and recruiters; missing or false otherwise.
+   */
+  linkOpen?: boolean;
 };
 
 /** Each row's round progress among `among` (ongoing and completed; cancelled ones are not listed): `panel`. */
@@ -162,6 +167,8 @@ export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   reminded: Record<string, ReminderState>;
   /** Email can be sent here (OUTBOUND, AIV-P1-165), so a saved time offers the candidate's invitation (AIV-P2-090). */
   canInvite: boolean;
+  /** Where email is off, a link and the invitation text can be made to copy (AIV-P1-307). */
+  canCopy: boolean;
 };
 
 /** The scorecard page of one interview (AIV-P2-004). */

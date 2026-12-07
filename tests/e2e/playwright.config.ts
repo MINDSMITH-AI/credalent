@@ -158,6 +158,10 @@ export default defineConfig({
         ...recruiterAuth,
         // candidate-sign-in.unconfigured.spec.ts checks the candidate site without candidate sign-in settings.
         PILOT_MODE: 'off',
+        // AIV-P1-307: the key and public origin the pilot has, with OUTBOUND unset (off): the interview invitation's text
+        // is made for the recruiter to copy, and queues nothing.
+        NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
+        AUTH_URL: `http://localhost:${unconfiguredPort}`,
       },
     },
     {

@@ -1,14 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getNotifications } from './notifications';
+import { getCopyableTexts, getNotifications } from './notifications';
 
 // AIV-P1-165 Scenario Outline: Send actions are off the pilot path. Every email the web app queues (the scoring guide's
 // approval request and decision, on Job saved, the scoring guide page and a hiring-owner change, and the Members invitation)
 // comes from getNotifications, so where OUTBOUND is off none reaches the notifications outbox.
 
 let outbound: 'on' | 'off' = 'off';
-const createNotifications = vi.hoisted(() => vi.fn(() => ({ queueEmail: () => undefined })));
+const createNotifications = vi.hoisted(() =>
+  vi.fn(() => ({ queueEmail: () => undefined, renderText: () => undefined, deleteUrl: () => undefined })),
+);
 vi.mock('./env', () => ({
   env: () => ({
     APP_ENV: 'dev',
@@ -39,6 +41,16 @@ describe('Where sending is off, the web app queues no email', () => {
   it('OUTBOUND on gives it, with the public origin', () => {
     outbound = 'on';
     expect(getNotifications()).toMatchObject({ origin: 'https://app.credalent.example' });
+  });
+
+  // AIV-P1-307: where sending is off the invitation's text is copied, never queued.
+  // SAFETY: mutation check: returned the whole module from getCopyableTexts -> this test failed (queueEmail was there)
+  it('OUTBOUND off gives only the text renderer and the delete-link signer, and on gives none', () => {
+    const copy = getCopyableTexts();
+    expect(copy && Object.keys(copy).toSorted()).toEqual(['deleteUrl', 'origin', 'renderText']);
+    expect(copy).toMatchObject({ origin: 'https://app.credalent.example' });
+    outbound = 'on';
+    expect(getCopyableTexts()).toBeNull();
   });
 
   // SAFETY: mutation check: called createNotifications in rubricEmails.ts -> this test failed
