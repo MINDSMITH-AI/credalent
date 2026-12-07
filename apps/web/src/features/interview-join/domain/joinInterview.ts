@@ -31,6 +31,12 @@ export type JoinView = {
   read: boolean;
   meetingTool: 'teams' | 'meet' | 'zoom' | null;
   meetingUrl: string | null;
+  /** The answers in force (AIV-P1-200), or null before the first. */
+  consent: { transcription: boolean; challenges: boolean; extraTime: boolean } | null;
+  /** The consent wording to show: the one answered, or the current one. */
+  consentWording: string;
+  /** The scheduled time has come: only "Stop transcription" is left. */
+  started: boolean;
 };
 
 export type JoinLoad = { status: 'open'; page: JoinView } | { status: 'gone' | 'limited' };

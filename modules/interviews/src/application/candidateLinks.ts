@@ -2,8 +2,16 @@ import type { Tx } from '@credalent/db';
 import type { JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { GUIDELINES_VERSION, linkExpiry, type CandidateLink } from '../domain/candidateLink.ts';
+import {
+  CONSENT_VERSION,
+  consentAnswersSchema,
+  consentInForce,
+  type Consent,
+  type ConsentAnswers,
+} from '../domain/consent.ts';
 import { effectiveStatus, InterviewError, type Interview } from '../domain/interview.ts';
 import { meetingToolOf, type MeetingTool } from '../domain/meetingLink.ts';
+import type { ConsentStore } from './consent.ts';
 import type { Ports } from './interviews.ts';
 import type { Scope } from './slot.ts';
 
@@ -67,8 +75,9 @@ export function linkUseCases(ports: LinkPorts) {
 }
 
 /** The system's reads and writes behind a link: no member, so each is named here and nothing else is reachable. */
-export type JoinPorts = Pick<Ports, 'storeFor' | 'now'> & {
+export type JoinPorts = Pick<Ports, 'storeFor' | 'now' | 'newId'> & {
   linksFor(tx: Tx): LinkStore;
+  consentsFor(tx: Tx): ConsentStore;
   hash(token: string): string;
   /** The workspace of the link with this token hash, or null: the one read outside a workspace's scope. */
   findWorkspace(tokenHash: string): Promise<string | null>;
@@ -80,6 +89,11 @@ export type JoinPorts = Pick<Ports, 'storeFor' | 'now'> & {
   auditGuidelinesRead(
     scope: Scope,
     entry: { interviewId: string; candidateId: string; version: string },
+  ): Promise<void>;
+  /** Appends `interview.consent_recorded` in the answer's transaction, by the candidate. */
+  auditConsentRecorded(
+    scope: Scope,
+    entry: { interviewId: string; candidateId: string; version: string; answers: ConsentAnswers },
   ): Promise<void>;
 };
 
@@ -96,6 +110,10 @@ export type JoinPage = {
   guidelinesVersion: string | null;
   meetingTool: MeetingTool | null;
   meetingUrl: string | null;
+  /** The candidate's answers in force (AIV-P1-200), or null before the first. */
+  consent: Pick<Consent, 'transcription' | 'challenges' | 'extraTime' | 'wordingVersion'> | null;
+  /** The scheduled time has come: from then on the candidate can only stop the transcript. */
+  started: boolean;
 };
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -128,11 +146,12 @@ export function joinUseCases(p: JoinPorts) {
     const interview = await storeFor(ctx.tx).find(ctx.workspaceId, link.interviewId);
     if (!interview || !live(interview, now())) return null;
     const job = await p.readJob(ctx, interview.jobId);
-    return job && { link, interview, jobTitle: job.title };
+    const consent = consentInForce(await p.consentsFor(ctx.tx).forInterviews(ctx.workspaceId, [interview.id]));
+    return job && { link, interview, jobTitle: job.title, consent };
   }
   type Open = NonNullable<Awaited<ReturnType<typeof openLink>>>;
 
-  function pageOf({ link, interview, jobTitle }: Open): JoinPage {
+  function pageOf({ link, interview, jobTitle, consent }: Open): JoinPage {
     return {
       jobTitle,
       round: interview.round,
@@ -143,6 +162,13 @@ export function joinUseCases(p: JoinPorts) {
       meetingTool: interview.meetingUrl === null ? null : meetingToolOf(interview.meetingUrl),
       // SAFETY: the meeting link leaves the server only after the candidate has ticked the guidelines.
       meetingUrl: link.guidelinesReadAt ? interview.meetingUrl : null,
+      consent: consent && {
+        transcription: consent.transcription,
+        challenges: consent.challenges,
+        extraTime: consent.extraTime,
+        wordingVersion: consent.wordingVersion,
+      },
+      started: (interview.scheduledAt as Date) <= now(),
     };
   }
 
@@ -173,6 +199,56 @@ export function joinUseCases(p: JoinPorts) {
           version,
         });
         return pageOf({ ...open, link: { ...open.link, guidelinesReadAt: at, guidelinesVersion: version } });
+      }),
+
+    /**
+     * The candidate's answers (AIV-P1-200): a transcript, live tasks and extra time, stored as a new row with the time and
+     * the wording version, and `interview.consent_recorded` audited last, by the candidate. The newest row is in force.
+     * Until the scheduled time any answer is taken; from then on only "stop transcription", which keeps the other two as
+     * they were. An answer already in force, or one that is not allowed, stores and audits nothing and answers the page as
+     * it stands. Null for a link that is not open, or for a wording that is not the current one. Joining never depends on it.
+     */
+    recordConsent: (token: string, version: string, raw: unknown): Promise<JoinPage | null> =>
+      scoped(token, async (ctx, tokenHash) => {
+        const answers = consentAnswersSchema.safeParse(raw);
+        if (version !== CONSENT_VERSION || !answers.success) return null;
+        const open = await openLink(ctx, tokenHash);
+        if (!open) return null;
+        const { interview, consent } = open;
+        const at = now();
+        const started = (interview.scheduledAt as Date) <= at;
+        const next: ConsentAnswers | null = !started
+          ? answers.data
+          : consent?.transcription && !answers.data.transcription
+            ? { ...consent, transcription: false }
+            : null;
+        if (
+          !next ||
+          (consent && (['transcription', 'challenges', 'extraTime'] as const).every((k) => consent[k] === next[k]))
+        )
+          return pageOf(open);
+        const { transcription, challenges, extraTime } = next;
+        await p.consentsFor(ctx.tx).append({
+          id: p.newId(),
+          workspaceId: ctx.workspaceId,
+          interviewId: interview.id,
+          transcription,
+          challenges,
+          extraTime,
+          wordingVersion: version,
+          answeredAt: at,
+        });
+        // The last write (AGENTS.md 3.6).
+        await p.auditConsentRecorded(ctx, {
+          interviewId: interview.id,
+          candidateId: interview.candidateId,
+          version,
+          answers: { transcription, challenges, extraTime },
+        });
+        return pageOf({
+          ...open,
+          consent: { ...next, wordingVersion: version, answeredAt: at, withdrawnAt: null },
+        });
       }),
   };
 }

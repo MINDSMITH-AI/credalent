@@ -169,6 +169,20 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['modules/assessment/src/application/rank.ts', 'modules/assessment/src/infrastructure/repository.ts']);
   });
 
+  // SAFETY: mutation check: removed the consent-not-assessed check -> this test failed
+  it('a scoring or ranking file, or the AI package, naming the candidate consent answers is reported (AIV-P1-200)', () => {
+    expect(
+      findViolations(fixture('consent-not-assessed'))
+        .filter((v) => v.rule === 'consent-not-assessed')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'modules/assessment/src/application/rank.ts',
+      'modules/assessment/src/infrastructure/repository.ts',
+      'packages/ai/src/x.ts',
+    ]);
+  });
+
   // SAFETY: mutation check: removed the notes-not-evidence check -> this test failed
   it('the assessment module, the AI package or a file calling @credalent/ai importing the notes contract is reported (AIV-P1-208)', () => {
     expect(

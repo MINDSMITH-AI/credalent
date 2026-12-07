@@ -18,13 +18,15 @@
 // - it lives in features/scorecard, not a features/live-interview folder: it is the scorecard's draft and cards;
 // - the scorecard links here as "Start video interview" (the owner's words), shown for a video round only (AIV-P2-095),
 //   where the ticket says "Start live view"; a viewer who may not edit reads the scorecard's own read-only line;
-// - "Transcribing", the live challenges and the timeline are later tickets of the live-interview epic;
+// - the candidate's consent shows as three badges under the header (AIV-P1-200), icon and word, with the wording they
+//   answered in a disclosure; "Transcribing" itself, the live challenges and the timeline are later tickets;
 // - no Credalent assistant panel: AIV-P2-028 (#142).
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Card, StatusBadge } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { ConsentLines, ConsentWording } from '@/features/interview-consent';
 import { PageHeader } from '@/features/shell';
 import { liveCoverage } from '../domain/scorecard.ts';
 import { Competency, type ScorecardView } from './Scorecard.tsx';
@@ -87,6 +89,10 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
         }
       />
       <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <ConsentLines consent={view.consent} scheduledAt={view.scheduledAt} />
+          {view.consent && <ConsentWording version={view.consent.wordingVersion} />}
+        </div>
         {!view.canEdit && (
           <p className="text-body text-text">
             {t(view.submitted ? 'scorecard.submittedReadOnly' : 'scorecard.readOnly')}

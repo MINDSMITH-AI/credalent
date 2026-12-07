@@ -135,6 +135,10 @@ const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|qua
 // (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
 const GUIDELINES_TICK =
   /\bcandidateLinks?\b|candidate_links|\bguidelinesRead|guidelines_read|\bGUIDELINES_VERSION\b|\bguidelinesVersion\b|guidelines_version/;
+// AIV-P1-200: the candidate's consent answers (a transcript, live tasks, extra time) are a request, never a signal. Nothing
+// that scores or ranks (modules/assessment, the AI package) names their table, the reads or the wording version.
+const CONSENT_ANSWERS =
+  /\bcandidateConsents?\b|candidate_consents|\b(?:getConsent|listConsents|consentInForce)\b|\bCONSENT_VERSION\b|\bextraTime\b|extra_time/;
 const WORKSPACES_FILE = (file: string, name: string) =>
   new RegExp(`modules[/\\\\]workspaces[/\\\\]src[/\\\\]${name.replace('/', '[/\\\\]')}\\.ts$`).test(file);
 const SKIP = new Set(['node_modules', '.next', 'dist', 'coverage', '.turbo', 'fixtures', '.venv']);
@@ -315,6 +319,12 @@ export function findViolations(root: string): Violation[] {
             rule: 'guidelines-not-assessed',
             file: rel,
             detail: 'assessment, ranking and the AI package never read the candidate guidelines tick (AIV-P1-199)',
+          });
+        if ((unit === 'modules/assessment' || unit === 'packages/ai') && CONSENT_ANSWERS.test(text))
+          violations.push({
+            rule: 'consent-not-assessed',
+            file: rel,
+            detail: 'assessment, ranking and the AI package never read the candidate consent answers (AIV-P1-200)',
           });
         if (
           ((unit === 'modules/assessment' || unit === 'packages/ai') &&

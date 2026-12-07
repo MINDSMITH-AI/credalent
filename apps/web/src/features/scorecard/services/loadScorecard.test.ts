@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   latest: vi.fn(),
   questions: vi.fn(),
   guide: vi.fn(),
+  consent: vi.fn(async (): Promise<unknown> => null),
   rubric: vi.fn(),
   evidence: vi.fn(),
   notFound: vi.fn(() => {
@@ -45,6 +46,7 @@ vi.mock('@/server/interviews', () => ({
     saveScorecardDraft: fake.save,
     getInterview: fake.interview,
     getGuide: fake.guide,
+    getConsent: fake.consent,
     getRoundPlan: async () => ({ rounds: [{ name: 'Screen' }, { name: 'Technical' }], source: 'job' }),
   }),
 }));
@@ -156,6 +158,29 @@ function daniel() {
 }
 
 describe('loadScorecard', () => {
+  it("gives the candidate's consent in force through the contract, with a withdrawal's time; none counts as no answer (AIV-P1-200)", async () => {
+    daniel();
+    const none = await loadScorecard(ID);
+    expect(none !== 'notFound' && none?.consent).toBeNull();
+    fake.consent.mockResolvedValueOnce({
+      transcription: false,
+      challenges: true,
+      extraTime: true,
+      wordingVersion: 'interview-consent@1',
+      answeredAt: new Date('2026-11-18T10:20:00.000Z'),
+      withdrawnAt: new Date('2026-11-18T10:20:00.000Z'),
+    });
+    const data = await loadScorecard(ID);
+    expect(data !== 'notFound' && data?.consent).toEqual({
+      transcription: false,
+      challenges: true,
+      extraTime: true,
+      wordingVersion: 'interview-consent@1',
+      withdrawnAt: '2026-11-18T10:20:00.000Z',
+    });
+    expect(fake.consent).toHaveBeenLastCalledWith(ctx, ID);
+  });
+
   it('gives the interview, each competency it tests with its evidence and stored questions, and a starting draft', async () => {
     daniel();
     const data = await loadScorecard(ID);

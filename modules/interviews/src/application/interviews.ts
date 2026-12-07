@@ -259,6 +259,19 @@ export function draftOpen(interview: Interview) {
   if (!open(interview)) throw new InterviewError('scorecard_closed');
 }
 
+/** The stored interview when the context may see it: its job visible and, for an interviewer, their own. */
+export async function visibleInterview(
+  ports: Pick<Ports, 'storeFor' | 'jobResource'>,
+  ctx: WorkspaceContext,
+  interviewId: string,
+) {
+  const interview = await ports.storeFor(ctx.tx).find(ctx.workspaceId, interviewId);
+  if (!interview || (ownOnly(ctx) && interview.interviewerUserId !== ctx.userId)) return null;
+  // The job comes from the stored interview, never the request; one the context cannot see hides the interview.
+  const job = await ports.jobResource(ctx, interview.jobId);
+  return job && { interview, job };
+}
+
 export function interviewUseCases(ports: Ports) {
   const { storeFor, authorize, jobResource, now } = ports;
   const { openSlotClash, interviewerClash } = slotRules(ports);
@@ -293,14 +306,7 @@ export function interviewUseCases(ports: Ports) {
     });
   }
 
-  /** The stored interview when the context may see it: its job visible and, for an interviewer, their own. */
-  async function visible(ctx: WorkspaceContext, interviewId: string) {
-    const interview = await storeFor(ctx.tx).find(ctx.workspaceId, interviewId);
-    if (!interview || (ownOnly(ctx) && interview.interviewerUserId !== ctx.userId)) return null;
-    // The job comes from the stored interview, never the request; one the context cannot see hides the interview.
-    const job = await jobResource(ctx, interview.jobId);
-    return job && { interview, job };
-  }
+  const visible = (ctx: WorkspaceContext, interviewId: string) => visibleInterview(ports, ctx, interviewId);
 
   /**
    * The plan a job uses: its own, else the workspace default, else the built-in one; with `jobId` null, the default.

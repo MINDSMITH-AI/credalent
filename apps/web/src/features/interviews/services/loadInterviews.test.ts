@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => ({
   shares: vi.fn(async (): Promise<unknown[]> => []),
   jobs: vi.fn(async (): Promise<unknown[]> => []),
   rankings: vi.fn(async (): Promise<object> => ({})),
+  consents: vi.fn(async (): Promise<object> => ({})),
 }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRankings: fake.rankings }) }));
 vi.mock('@/server/workspace', () => ({
@@ -34,6 +35,7 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     listInterviews: fake.list,
     guideStatuses: async () => new Map(),
+    listConsents: fake.consents,
     listTimeOffers: fake.offers,
     // AIV-P2-096: every job plans two rounds, the second named.
     getRoundPlan: async () => ({ rounds: [{ name: null }, { name: 'Technical' }], source: 'job' }),
@@ -178,6 +180,7 @@ describe('loadInterviews', () => {
         match: null,
         client: null,
         guide: null,
+        consent: null,
         meetingUrl: null,
         meetingTool: null,
       },
@@ -206,6 +209,7 @@ describe('loadInterviews', () => {
         match: null,
         client: null,
         guide: null,
+        consent: null,
         meetingUrl: null,
         meetingTool: null,
       },
@@ -217,6 +221,44 @@ describe('loadInterviews', () => {
     // AIV-P2-007: a recruiter is offered the active members as interviewers, by name.
     expect(data?.interviewers).toEqual([{ value: CPO, label: 'Head of Product' }]);
     expect(fake.user).toHaveBeenCalledExactlyOnceWith(CPO, ctx);
+  });
+
+  it("gives each booked ongoing interview the candidate's consent through the contract (AIV-P1-200)", async () => {
+    inWorkspace();
+    const booked = interview({ status: 'scheduled', scheduledAt: new Date('2026-11-18T10:00:00Z') });
+    const waiting = interview({ id: 'i2', status: 'to_schedule' });
+    fake.list.mockImplementation(async (_ctx, filter) => (filter === 'ongoing' ? [booked, waiting] : []));
+    fake.job.mockResolvedValue({ title: 'Senior AI Engineer' });
+    fake.applicants.mockResolvedValue([]);
+    fake.rubric.mockResolvedValue(null);
+    fake.consents.mockResolvedValue({
+      i1: {
+        transcription: true,
+        challenges: false,
+        extraTime: true,
+        wordingVersion: 'interview-consent@1',
+        answeredAt: new Date('2026-11-17T08:00:00Z'),
+        withdrawnAt: null,
+      },
+    });
+    const data = await loadInterviews();
+    // Only the booked interview is asked about: an unscheduled one has no call to answer for.
+    expect(fake.consents).toHaveBeenCalledExactlyOnceWith(ctx, ['i1']);
+    expect(data?.ongoing.map((r) => [r.id, r.consent])).toEqual(
+      expect.arrayContaining([
+        [
+          'i1',
+          {
+            transcription: true,
+            challenges: false,
+            extraTime: true,
+            wordingVersion: 'interview-consent@1',
+            withdrawnAt: null,
+          },
+        ],
+        ['i2', null],
+      ]),
+    );
   });
 
   it('the summary counts the people and jobs of the completed interviews', async () => {

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { GUIDELINES_VERSION, type CandidateLink } from '../domain/candidateLink.ts';
 import type { Interview } from '../domain/interview.ts';
 import { joinUseCases, linkUseCases, type JoinPorts, type LinkPorts, type LinkStore } from './candidateLinks.ts';
+import { CONSENT_VERSION, type ConsentRow } from '../domain/consent.ts';
+import type { ConsentStore } from './consent.ts';
 import type { InterviewStore } from './interviews.ts';
 
 // AIV-P1-199 over faked ports: the open window, what the page holds before and after the tick, and the issue. The
@@ -49,7 +51,7 @@ const link = (over: Partial<CandidateLink> = {}): CandidateLink => ({
   ...over,
 });
 
-function joinSetup(row: CandidateLink | null = link(), booked = interview(), at = NOW) {
+function joinSetup(row: CandidateLink | null = link(), booked = interview(), at = NOW, answered: ConsentRow[] = []) {
   const order: string[] = [];
   let stored = row;
   const links: LinkStore = {
@@ -62,9 +64,16 @@ function joinSetup(row: CandidateLink | null = link(), booked = interview(), at 
       return true;
     }),
   };
+  const rows = [...answered];
+  const consents: ConsentStore = {
+    append: vi.fn(async (entry) => void (rows.push(entry), order.push('store'))),
+    forInterviews: async () => rows,
+  };
   const ports: JoinPorts = {
     storeFor: () => ({ find: async () => booked }) as unknown as InterviewStore,
     linksFor: () => links,
+    consentsFor: () => consents,
+    newId: () => id(80 + rows.length),
     now: () => at,
     hash: () => 'hash',
     findWorkspace: vi.fn(async () => 'w1'),
@@ -72,8 +81,9 @@ function joinSetup(row: CandidateLink | null = link(), booked = interview(), at 
     workspaceActive: async () => true,
     readJob: vi.fn(async () => ({ title: 'Senior AI Engineer', resource: { jobId: id(10), clientId: null } })),
     auditGuidelinesRead: vi.fn(async () => void order.push('audit')),
+    auditConsentRecorded: vi.fn(async () => void order.push('audit')),
   };
-  return { join: joinUseCases(ports), ports, links, order };
+  return { join: joinUseCases(ports), ports, links, consents, rows, order };
 }
 
 describe('openJoin', () => {
@@ -89,6 +99,8 @@ describe('openJoin', () => {
       guidelinesVersion: null,
       meetingTool: 'teams',
       meetingUrl: null,
+      consent: null,
+      started: false,
     });
     // The response holds no trace of the link, whatever its shape.
     expect(JSON.stringify(page)).not.toContain('microsoft');
@@ -135,6 +147,107 @@ describe('openJoin', () => {
     const { ports } = joinSetup();
     const none = joinUseCases({ ...ports, findWorkspace: async () => null });
     expect(await none.openJoin(TOKEN)).toBeNull();
+  });
+});
+
+const YES = { transcription: true, challenges: true, extraTime: true };
+const answered = (minute: number, over: Partial<ConsentRow> = {}): ConsentRow => ({
+  id: id(90 + minute),
+  workspaceId: 'w1',
+  interviewId: id(60),
+  transcription: true,
+  challenges: false,
+  extraTime: false,
+  wordingVersion: CONSENT_VERSION,
+  answeredAt: new Date(AT.getTime() + minute * 60_000),
+  ...over,
+});
+
+describe('recordConsent (AIV-P1-200)', () => {
+  it('stores one row with the time and the wording, audits it last, and shows it on the page', async () => {
+    const { join, rows, ports, order } = joinSetup();
+    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, YES);
+    expect(rows).toEqual([
+      { id: id(80), workspaceId: 'w1', interviewId: id(60), ...YES, wordingVersion: CONSENT_VERSION, answeredAt: NOW },
+    ]);
+    expect(page).toMatchObject({ consent: { ...YES, wordingVersion: CONSENT_VERSION }, started: false });
+    expect(ports.auditConsentRecorded).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      interviewId: id(60),
+      candidateId: id(30),
+      version: CONSENT_VERSION,
+      answers: YES,
+    });
+    expect(order).toEqual(['store', 'audit']);
+  });
+
+  it('"No, notes only" is an answer of its own, and joining is the same with it', async () => {
+    const { join, rows } = joinSetup(link({ guidelinesReadAt: NOW, guidelinesVersion: GUIDELINES_VERSION }));
+    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, {
+      transcription: false,
+      challenges: false,
+      extraTime: false,
+    });
+    expect(rows).toHaveLength(1);
+    expect(page).toMatchObject({ consent: { transcription: false }, meetingUrl: MEETING });
+  });
+
+  it('a repeat of the answer in force stores and audits nothing', async () => {
+    const { join, rows, ports } = joinSetup();
+    await join.recordConsent(TOKEN, CONSENT_VERSION, YES);
+    await join.recordConsent(TOKEN, CONSENT_VERSION, YES);
+    expect(rows).toHaveLength(1);
+    expect(ports.auditConsentRecorded).toHaveBeenCalledOnce();
+  });
+
+  it('a changed answer before the call is a new row: the latest is in force', async () => {
+    const { join, rows } = joinSetup(link(), interview(), NOW, [answered(-10, { transcription: true })]);
+    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, { ...YES, transcription: false });
+    expect(rows).toHaveLength(2);
+    expect(page?.consent?.transcription).toBe(false);
+  });
+
+  it('once the call has started only "stop transcription" is taken, keeping the other answers', async () => {
+    const at = new Date(AT.getTime() + 20 * 60_000);
+    const agreed = answered(-5, { challenges: true, extraTime: true });
+    const { join, rows } = joinSetup(link(), interview(), at, [agreed]);
+    expect(await join.recordConsent(TOKEN, CONSENT_VERSION, { ...YES, challenges: false })).toMatchObject({
+      started: true,
+      consent: { transcription: true, challenges: true },
+    });
+    expect(rows).toHaveLength(1);
+    const page = await join.recordConsent(TOKEN, CONSENT_VERSION, {
+      transcription: false,
+      challenges: false,
+      extraTime: false,
+    });
+    expect(rows.at(-1)).toMatchObject({ transcription: false, challenges: true, extraTime: true, answeredAt: at });
+    expect(page?.consent).toMatchObject({ transcription: false, challenges: true });
+  });
+
+  it('after the start, a first "yes" is not taken: nothing was agreed at its start', async () => {
+    const { join, rows } = joinSetup(link(), interview(), new Date(AT.getTime() + 60_000));
+    await join.recordConsent(TOKEN, CONSENT_VERSION, YES);
+    expect(rows).toHaveLength(0);
+  });
+
+  it.each([
+    ['unknown', null, interview(), NOW],
+    ['expired', link(), interview(), new Date(AT.getTime() + 2 * 3_600_000)],
+    ['revoked', link({ revokedAt: NOW }), interview(), NOW],
+    ['of a cancelled interview', link(), interview({ status: 'cancelled' }), NOW],
+  ])('a link that is %s records nothing', async (_state, row, booked, at) => {
+    const { join, rows, ports } = joinSetup(row, booked, at);
+    expect(await join.recordConsent(TOKEN, CONSENT_VERSION, YES)).toBeNull();
+    expect(rows).toHaveLength(0);
+    expect(ports.auditConsentRecorded).not.toHaveBeenCalled();
+  });
+
+  it('refuses another wording version or anything but three booleans, storing nothing', async () => {
+    const { join, rows } = joinSetup();
+    expect(await join.recordConsent(TOKEN, 'interview-consent@0', YES)).toBeNull();
+    expect(await join.recordConsent(TOKEN, CONSENT_VERSION, { transcription: true })).toBeNull();
+    expect(await join.recordConsent(TOKEN, CONSENT_VERSION, { ...YES, reason: 'x' })).toBeNull();
+    expect(rows).toHaveLength(0);
   });
 });
 

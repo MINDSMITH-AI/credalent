@@ -4243,6 +4243,16 @@
         "running": "This interview is still running. Ask again once it has ended."
       },
       "set": "Reminder set for 17:00"
+    },
+    "consent": {
+      "transcription": "Transcription agreed",
+      "notes": "Notes only · no transcription",
+      "notesFrom": "Notes only · no transcription from {at, time, ::HHmm}",
+      "tasks": "Tasks agreed",
+      "noTasks": "No tasks",
+      "extraTime": "Extra time requested",
+      "label": "Candidate's answers",
+      "asked": "What the candidate was asked"
     }
   },
   "roundPlan": {
@@ -5184,6 +5194,29 @@
     "joinNote": "The call opens in its own window. Keep this page open beside it: your interviewer may send you a short task here.",
     "gone": "This interview link is no longer open. Reply to your invitation email if you need a new one.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
-    "failed": "We could not save this. Tick the box again."
+    "failed": "We could not save this. Tick the box again.",
+    "consent": {
+      "interview-consent@1": {
+        "heading": "Your answers about the call",
+        "intro": "Before the interview, tell us whether we may use a transcript of the call and send you short tasks. You can change your answers until the call starts. Joining the call never depends on them.",
+        "transcriptionQuestion": "May we use a transcript of this interview?",
+        "transcriptionDetail": "If you agree, your interviewer may turn on the transcript in the meeting tool (Teams, Google Meet or Zoom), and Credalent's AI may use it to help draft your interviewer's scorecard. Your interviewer reviews and submits it. Credalent stores no video or audio. The transcript is stored in the UAE and deleted after 30 days, except the lines your interviewer cites. The meeting tool may also show its own notice.",
+        "yesTranscribe": "Yes, transcribe",
+        "noNotes": "No, notes only",
+        "challengesQuestion": "May your interviewer send you short tasks during the call, such as explaining your own code?",
+        "challengesDetail": "Nothing is watched or recorded while you work.",
+        "yes": "Yes",
+        "no": "No",
+        "extraTime": "I would like extra time on timed tasks."
+      },
+      "save": "Save my answers",
+      "notAnswered": "You have not answered yet. No answer counts as no.",
+      "saved": "Your answers are saved. You can change them until the call starts.",
+      "startedAgreed": "The call has started. You agreed to a transcript. You can stop it at any time.",
+      "startedNotes": "The call has started. This interview is notes only, with no transcript.",
+      "stop": "Stop transcription",
+      "stopped": "Transcription stopped. Your interviewer is told to turn it off in the meeting tool.",
+      "failed": "We could not save your answers. Try again."
+    }
   }
 }
