@@ -6,6 +6,7 @@ import {
   Button,
   buttonClassName,
   Chip,
+  ArchiveIcon,
   ClockIcon,
   DataTable,
   EvidenceHighlight,
@@ -183,6 +184,7 @@ function FlagsCell({ row }: { row: InboxRow }) {
           {t('submitted', { at: row.submittedAt })}
         </Chip>
       )}
+      {row.wasArchivedAt && <Chip icon={<ArchiveIcon />}>{t('wasArchived', { at: row.wasArchivedAt })}</Chip>}
     </span>
   );
 }

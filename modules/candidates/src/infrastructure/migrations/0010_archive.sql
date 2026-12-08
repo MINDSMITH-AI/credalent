@@ -1,0 +1,5 @@
+ALTER TABLE "candidates"."person" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "candidates"."person" ADD COLUMN "archived_by" uuid;--> statement-breakpoint
+ALTER TABLE "candidates"."person" ADD COLUMN "archive_reason" text;--> statement-breakpoint
+ALTER TABLE "candidates"."person" ADD COLUMN "was_archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "candidates"."person" ADD CONSTRAINT "person_archived_check" CHECK (("candidates"."person"."archived_at" is null and "candidates"."person"."archived_by" is null and "candidates"."person"."archive_reason" is null) or ("candidates"."person"."archived_at" is not null and "candidates"."person"."archived_by" is not null and char_length(btrim("candidates"."person"."archive_reason")) between 1 and 500));

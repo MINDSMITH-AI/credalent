@@ -19,9 +19,11 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ArchiveIcon,
   Button,
   buttonClassName,
   Card,
+  Chip,
   EvidenceHighlight,
   ScoreWithUncertainty,
   StatusBadge,
@@ -145,6 +147,7 @@ export function CandidateProfile({
   roles,
   feedback,
   glance = { row: null, rows: [] },
+  onArchive,
 }: {
   view: CandidateProfileView;
   /** Simple mode's summary, "Why", "Where {name} stands" and "Skills" read the job's ranking (AIV-P1-264). */
@@ -157,6 +160,8 @@ export function CandidateProfile({
   actions?: ProfileActions | undefined;
   /** "Correct name", for the members the server allows it (admins and recruiters, AIV-P1-165 §8). */
   rename?: NameView | undefined;
+  /** "Archive" or "Restore" (AIV-P2-140), opening its preview; for admins and recruiters, decided on the server. */
+  onArchive?: (() => void) | undefined;
   /** "Resolve" on an "Also submitted by another applicant" note (AIV-P1-133); the server shows notes only to those who may. */
   resolve?: DuplicateView | undefined;
   /** The element id the address's #fragment names: the competency that holds it is opened (AIV-P1-257). */
@@ -237,6 +242,13 @@ export function CandidateProfile({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span>{[view.jobTitle, view.client, t(`ranking.stages.${view.stage}`)].filter(Boolean).join(' · ')}</span>
             {rename && <CorrectName view={rename} />}
+            {/* AIV-P2-140: the profile still opens for an archived person; the icon and the word say so. */}
+            {view.archived && <Chip icon={<ArchiveIcon />}>{t('candidateProfile.archived')}</Chip>}
+            {onArchive && (
+              <Button size="compact" onClick={onArchive}>
+                {t(view.archived ? 'people.archive.restore' : 'people.archive.archive')}
+              </Button>
+            )}
           </div>
         }
         actions={

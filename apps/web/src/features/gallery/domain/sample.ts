@@ -167,6 +167,7 @@ export const sample = {
       err: 'Bounced email',
       info: 'Round 1 today',
     },
+    archived: 'Archived',
   },
   basis: { observed: 'Observed', baseline: 'Baseline', projection: 'Projection', notAvailable: 'Not yet available' },
   stat: {

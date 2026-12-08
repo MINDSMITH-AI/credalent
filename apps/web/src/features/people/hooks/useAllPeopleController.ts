@@ -10,9 +10,13 @@ const EMPTY: AllPeoplePage = { total: 0, rows: [] };
  * "All people" (AIV-P2-139): one page of everyone, loaded as the view opens and searched as typing pauses. The text goes
  * to the server action's body and nowhere else: not the URL, storage or a log. A reply to an older request is dropped.
  */
-export function useAllPeopleController(services: Pick<typeof actions, 'searchPeople'> = actions): AllPeopleView {
+export function useAllPeopleController(
+  services: Pick<typeof actions, 'searchPeople'> = actions,
+): AllPeopleView & { reload: () => void } {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
+  const [archived, setArchived] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const [state, setState] = useState<Pick<AllPeopleView, 'status' | 'data' | 'searched'>>({
     status: 'loading',
     data: EMPTY,
@@ -23,17 +27,21 @@ export function useAllPeopleController(services: Pick<typeof actions, 'searchPeo
 
   // Reads one page and shows it; the caller has already shown "loading" (the first read starts that way).
   const settle = useCallback(
-    async (text: string, at: number) => {
+    async (text: string, at: number, inArchive = false) => {
       const request = ++latest.current;
-      const found = await services.searchPeople({ query: text.trim(), page: at }).catch(() => null);
+      const found = await services
+        .searchPeople({ query: text.trim(), page: at, archived: inArchive })
+        .catch(() => null);
       if (request !== latest.current) return;
       setState((s) => (found ? { status: 'ready', data: found, searched: text.trim() } : { ...s, status: 'error' }));
     },
     [services],
   );
-  const load = (text: string, at: number) => {
+  // A new list: the selection goes, so Archive or Restore never acts on someone no longer shown (AGENTS.md 1.5).
+  const load = (text: string, at: number, inArchive = archived) => {
     setState((s) => ({ ...s, status: 'loading' }));
-    return settle(text, at);
+    setSelectedIds([]);
+    return settle(text, at, inArchive);
   };
 
   useEffect(() => {
@@ -46,6 +54,15 @@ export function useAllPeopleController(services: Pick<typeof actions, 'searchPeo
 
   return {
     ...state,
+    archived,
+    onArchivedChange(next) {
+      setArchived(next);
+      setPage(0);
+      void load(query, 0, next);
+    },
+    selectedIds,
+    onSelectedIdsChange: setSelectedIds,
+    reload: () => void load(query, page),
     query,
     page,
     pages: pageCount(state.data.total),

@@ -35,10 +35,23 @@ export const person = candidates
       mergedIntoId: uuid('merged_into_id'),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+      // Put aside by a member (AIV-P2-140): hidden from the working lists, nothing else changes. `archive_reason` is a
+      // person's free text about the candidate: never log it.
+      archivedAt: timestamp('archived_at', { withTimezone: true }),
+      archivedBy: uuid('archived_by'),
+      archiveReason: text('archive_reason'),
+      // When the archive a new application ended had begun, for "Was archived on 3 Dec 2026"; cleared by a member's
+      // archive or restore.
+      wasArchivedAt: timestamp('was_archived_at', { withTimezone: true }),
     },
     (t) => [
       unique('person_workspace_id_key').on(t.workspaceId, t.id),
       index('person_workspace_created_idx').on(t.workspaceId, t.createdAt, t.id),
+      // Archived means a time, a member and a reason of 1 to 500 characters, together (ARCHIVE_REASON_MAX).
+      check(
+        'person_archived_check',
+        sql`(${t.archivedAt} is null and ${t.archivedBy} is null and ${t.archiveReason} is null) or (${t.archivedAt} is not null and ${t.archivedBy} is not null and char_length(btrim(${t.archiveReason})) between 1 and 500)`,
+      ),
       tenantPolicy('person_tenant_isolation', t.workspaceId),
     ],
   )

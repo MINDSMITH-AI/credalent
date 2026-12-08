@@ -33,7 +33,8 @@ export async function loadPeople(): Promise<PeopleData | null> {
       const ranking = await getAssessment().listRanking(ctx, job.id);
       // Never ranked from a draft rubric: nobody on this job is assessed yet.
       if (ranking.status !== 'ranked') continue;
-      const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
+      // An archived person is out of this view (AIV-P2-140); the job's own ranking keeps them, badged.
+      const applicants = (await getIntake().listApplicationsForJob(ctx, job.id)).filter((a) => !a.archivedAt);
       const inPack = new Set(
         (await getDecisions().listPacks(ctx, job.id))
           .filter((pack) => pack.status === 'ready')

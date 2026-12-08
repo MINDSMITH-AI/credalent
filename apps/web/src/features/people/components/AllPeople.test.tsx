@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AllPeopleRow, AllPeopleView } from '../domain/allPeople.ts';
+import type { ArchiveView } from '../domain/archive.ts';
 import { AllPeople } from './AllPeople.tsx';
 
 // AIV-P2-139: the words of every kind of place, the states and the pager. Synthetic cast only.
@@ -32,10 +33,16 @@ const row = (personId: string, name: string | null, places: AllPeopleRow['places
   firstArrived: at,
   latestArrival: places.length ? at : null,
   places,
+  archived: null,
+  wasArchivedAt: null,
 });
 const view = (over: Partial<AllPeopleView> = {}): AllPeopleView => ({
   status: 'ready',
   data: { total: 4, rows: [] },
+  archived: false,
+  onArchivedChange: vi.fn(),
+  selectedIds: [],
+  onSelectedIdsChange: vi.fn(),
   query: '',
   searched: '',
   page: 0,
@@ -45,10 +52,23 @@ const view = (over: Partial<AllPeopleView> = {}): AllPeopleView => ({
   onRetry: vi.fn(),
   ...over,
 });
-const show = (v: AllPeopleView) =>
+const archive = (over: Partial<ArchiveView> = {}): ArchiveView => ({
+  preview: null,
+  opened: 0,
+  reason: '',
+  onReasonChange: vi.fn(),
+  reasonMissing: false,
+  checkFailed: false,
+  done: null,
+  onPreview: vi.fn(async () => {}),
+  onConfirm: vi.fn(async () => undefined),
+  onCancel: vi.fn(),
+  ...over,
+});
+const show = (v: AllPeopleView, a: ArchiveView = archive()) =>
   render(
     <IntlProvider {...intl}>
-      <AllPeople view={v} />
+      <AllPeople view={v} archive={a} />
     </IntlProvider>,
   );
 
@@ -122,5 +142,43 @@ describe('AllPeople', () => {
     show(view({ onQueryChange }));
     await userEvent.type(screen.getByLabelText('Search by name or email'), 'h');
     expect(onQueryChange).toHaveBeenCalledWith('h');
+  });
+
+  // AIV-P2-140
+  it('opens the archive preview for one row, and for the ticked rows from the bulk bar', async () => {
+    const a = archive();
+    const hala = row('p-3', 'Hala Saleh', [place('Senior AI Engineer', 'pool', 'in_pool')]);
+    const sara = row('p-1', 'Sara Al Qahtani', []);
+    show(view({ data: { total: 2, rows: [hala, sara] }, selectedIds: ['p-3', 'p-1'] }), a);
+    await userEvent.click(screen.getByRole('button', { name: 'Archive Hala Saleh' }));
+    expect(a.onPreview).toHaveBeenCalledWith('archive', [{ id: 'p-3', name: 'Hala Saleh' }]);
+    await userEvent.click(within(screen.getByRole('region', { name: 'Bulk actions' })).getByRole('button'));
+    expect(a.onPreview).toHaveBeenLastCalledWith('archive', [
+      { id: 'p-3', name: 'Hala Saleh' },
+      { id: 'p-1', name: 'Sara Al Qahtani' },
+    ]);
+  });
+
+  it('under "Archived", shows who archived each person, when and why, with Restore', async () => {
+    const a = archive();
+    const hala = {
+      ...row('p-3', 'Hala Saleh', []),
+      archived: { at, by: 'Ayesha Perera', reason: 'Moved abroad' },
+    };
+    show(view({ archived: true, data: { total: 1, rows: [hala] } }), a);
+    expect(cell('Hala').textContent).toContain('Archived by Ayesha Perera on 14 Nov 2026: Moved abroad');
+    expect(within(cell('Hala')).getByText('Archived')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Hala Saleh' }));
+    expect(a.onPreview).toHaveBeenCalledWith('restore', [{ id: 'p-3', name: 'Hala Saleh' }]);
+  });
+
+  it('says when a new application brought a person back, and switches the filter', async () => {
+    const onArchivedChange = vi.fn();
+    show(
+      view({ onArchivedChange, data: { total: 1, rows: [{ ...row('p-3', 'Hala Saleh', []), wasArchivedAt: at }] } }),
+    );
+    expect(cell('Hala').textContent).toContain('Was archived on 14 Nov 2026');
+    await userEvent.click(screen.getByRole('radio', { name: 'Archived' }));
+    expect(onArchivedChange).toHaveBeenCalledWith(true);
   });
 });

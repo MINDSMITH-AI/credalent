@@ -58,6 +58,8 @@ const ready = (
   client: null,
   name: 'Sara Al Qahtani',
   stage: 'new',
+  archived: false,
+  canArchive: false,
   canRename: false,
   canRequestEvidence: false,
   canRateAi: false,

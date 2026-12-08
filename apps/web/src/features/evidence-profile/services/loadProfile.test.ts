@@ -254,6 +254,8 @@ describe('loadProfile', () => {
       client: null,
       name: 'Sara Al Qahtani',
       stage: 'new',
+      archived: false,
+      canArchive: true,
       canRename: true,
       canRequestEvidence: true,
       canRateAi: true,

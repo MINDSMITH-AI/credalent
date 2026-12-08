@@ -139,6 +139,10 @@ export const ACTIONS = [
   // AIV-P1-307: a recruiter created the candidate's interview page link where Credalent sends no email, and copied it
   // to send it themselves; whether it replaced an open one. Never the token, the link or the text.
   'interview.invitation_link_created',
+  // AIV-P2-140: a member put a candidate aside from the working lists, or brought them back, with their reason as the
+  // note; a restore on a new application is the system's, noted "New application received". Never a name.
+  'candidate.archived',
+  'candidate.restored',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

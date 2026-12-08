@@ -50,6 +50,8 @@ export type CandidateRow = {
   /** Null until the candidate is assessed: "Not yet scored", basis "Not yet available" (AGENTS.md 1.7). */
   score: CandidateScore | null;
   duplicates?: RowDuplicates;
+  /** Archived (AIV-P2-140): the row keeps its rank and score with the "Archived" badge; never left out of a ranking. */
+  archived?: true;
   /** In an undecided decision pack of this job (AIV-P2-010): the next action reads "In shortlist pack". */
   inPack?: true;
   /** The application's current interview round (AIV-P2-007): the stage reads "Round 1 on 20 Nov", "Round 1 complete". */
@@ -195,6 +197,7 @@ export function toCandidateRows(
       name: a.displayName,
       stage: a.stage,
       ...(dup && { duplicates: dup }),
+      ...(a.archivedAt && { archived: true as const }),
     };
     const r = scores.get(a.personId);
     if (!r) return { ...base, score: null };

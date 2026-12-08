@@ -37,3 +37,14 @@ export function ClockIcon({ className = 'size-3.5 shrink-0' }: { className?: str
     </>,
   );
 }
+
+/** A box with a lid: a person put aside, "Archived" (AIV-P2-140). `className` sets its size. */
+export function ArchiveIcon({ className = 'size-3.5 shrink-0' }: { className?: string }) {
+  return icon(
+    className,
+    <>
+      <rect x="3" y="4" width="18" height="4.5" rx="1" />
+      <path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4" />
+    </>,
+  );
+}

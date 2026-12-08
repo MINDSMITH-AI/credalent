@@ -140,7 +140,9 @@ export type Ports = {
     tx: Tx,
     workspaceId: string,
     personIds: string[],
-  ): Promise<{ id: string; displayName: string; emails: string[] }[]>;
+  ): Promise<
+    { id: string; displayName: string; emails: string[]; archivedAt?: Date | null; wasArchivedAt?: Date | null }[]
+  >;
   /** The candidates contract's `findPerson`: who an identifier already belongs to, writing nothing. */
   findPerson(ctx: WorkspaceContext, identifier: Identifier): Promise<{ id: string; displayName: string } | null>;
   /** The job's title and client, or null when the context cannot see it (the jobs contract's `getJob`). */
@@ -252,6 +254,8 @@ export type ApplicationListItem = {
   stage: Stage;
   receivedAt: Date;
   source: Source;
+  /** Present only while the person is archived (AIV-P2-140): the ranking keeps them with an "Archived" badge. */
+  archivedAt?: Date;
 };
 
 /** One application of a person, in any job (AIV-P2-139). No source, no name: where they stand and when it arrived. */
@@ -266,6 +270,8 @@ export type NewApplication = {
   personId: string;
   displayName: string | null;
   submittedToClientAt: Date | null;
+  /** Present only when a new application ended an archive (AIV-P2-140): when it began, "Was archived on 3 Dec 2026". */
+  wasArchivedAt?: Date;
   /** `cvHash`: the CV the arrival came with, compared only, never shown (AIV-P1-022). */
   arrivals: { source: Source; receivedAt: Date; cvHash: string | null }[];
 };
@@ -493,9 +499,18 @@ export function applicationUseCases({
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
       const rows = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
-      const people = await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))]);
-      const names = new Map(people.map((p) => [p.id, p.displayName]));
-      return rows.map((r) => ({ ...r, displayName: names.get(r.personId) ?? null }));
+      const people = new Map(
+        (await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))])).map((p) => [p.id, p]),
+      );
+      return rows.map((r) => {
+        const person = people.get(r.personId);
+        // Only an archived person's row carries the field, so the rows of everyone else keep their shape.
+        return {
+          ...r,
+          displayName: person?.displayName ?? null,
+          ...(person?.archivedAt && { archivedAt: person.archivedAt }),
+        };
+      });
     },
 
     async listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]> {
@@ -510,9 +525,22 @@ export function applicationUseCases({
       if (!job) throw new IntakeError('job_not_found');
       await authorize(ctx, 'candidate.view', job);
       const rows = await storeFor(ctx.tx).listNewForJob(ctx.workspaceId, jobId);
-      const people = await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))]);
-      const names = new Map(people.map((p) => [p.id, p.displayName]));
-      return rows.map((r) => ({ ...r, displayName: names.get(r.personId) ?? null }));
+      const people = new Map(
+        (await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))])).map((p) => [p.id, p]),
+      );
+      // An archived person is out of the Inbox and its count until restored (AIV-P2-140).
+      // SAFETY: mutation check: kept archived people in listNewApplications -> archive-restore.test.ts "Inbox" failed
+      return rows.flatMap((r) => {
+        const person = people.get(r.personId);
+        if (person?.archivedAt) return [];
+        return [
+          {
+            ...r,
+            displayName: person?.displayName ?? null,
+            ...(person?.wasArchivedAt && { wasArchivedAt: person.wasArchivedAt }),
+          },
+        ];
+      });
     },
 
     async countApplications(ctx: WorkspaceContext, jobId: string): Promise<number> {

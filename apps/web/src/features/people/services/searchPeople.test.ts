@@ -11,13 +11,17 @@ const fake = vi.hoisted(() => ({
   search: vi.fn(),
   applications: vi.fn(),
   listJobs: vi.fn(),
+  getUser: vi.fn(),
 }));
 const ctx = () => ({ userId: 'u1', workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
 vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),
 }));
-vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'u1', getIdentity: () => ({}) }));
+vi.mock('@/server/auth', () => ({
+  getSessionUserId: async () => 'u1',
+  getIdentity: () => ({ getUser: fake.getUser }),
+}));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({
@@ -67,9 +71,9 @@ beforeEach(() => {
 
 describe('searchPeople', () => {
   it('reads a page, its applications and the jobs once, and folds them into rows', async () => {
-    const page = await searchPeople({ query: 'sara', page: 1 });
+    const page = await searchPeople({ query: 'sara', page: 1, archived: false });
     expect(fake.authorize).toHaveBeenCalledWith(ctx(), 'candidate.view', undefined);
-    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: 'sara', offset: 50, limit: 50 });
+    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: 'sara', offset: 50, limit: 50, archived: false });
     expect(fake.applications).toHaveBeenCalledWith(ctx(), ['p-1', 'p-2']);
     expect(page.total).toBe(52);
     expect(page.rows[0]).toMatchObject({
@@ -82,17 +86,38 @@ describe('searchPeople', () => {
     expect(page.rows[1]).toMatchObject({ personId: 'p-2', name: null, places: [{ kind: 'closed' }] });
   });
 
+  it('under "Archived", says who archived each person, by display name, when and why (AIV-P2-140)', async () => {
+    fake.search.mockResolvedValue({
+      total: 1,
+      people: [
+        {
+          id: 'p-3',
+          displayName: 'Hala Saleh',
+          createdAt: at,
+          archivedAt: at,
+          archivedBy: 'u-ayesha',
+          archiveReason: 'Moved abroad',
+          wasArchivedAt: null,
+        },
+      ],
+    });
+    fake.getUser.mockResolvedValue({ displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' });
+    const page = await searchPeople({ query: '', page: 0, archived: true });
+    expect(fake.search).toHaveBeenCalledWith(ctx(), { query: '', offset: 0, limit: 50, archived: true });
+    expect(page.rows[0]?.archived).toEqual({ at, by: 'Ayesha Perera', reason: 'Moved abroad' });
+  });
+
   // SAFETY: mutation check: replaced the authorize call in workspaceAction with a no-op -> both 403 cases failed
   it.each(['hiring_owner', 'interviewer'] as const)('403 for %s, and nothing is read', async (role) => {
     fake.role = role;
-    await expect(searchPeople({ query: '', page: 0 })).rejects.toThrow('403');
+    await expect(searchPeople({ query: '', page: 0, archived: false })).rejects.toThrow('403');
     expect(fake.search).not.toHaveBeenCalled();
     expect(fake.applications).not.toHaveBeenCalled();
   });
 
   it('refuses a malformed input before anything is read', async () => {
-    await expect(searchPeople({ query: 'x'.repeat(201), page: 0 })).rejects.toThrow();
-    await expect(searchPeople({ query: '', page: -1 })).rejects.toThrow();
+    await expect(searchPeople({ query: 'x'.repeat(201), page: 0, archived: false })).rejects.toThrow();
+    await expect(searchPeople({ query: '', page: -1, archived: false })).rejects.toThrow();
     expect(fake.search).not.toHaveBeenCalled();
   });
 });

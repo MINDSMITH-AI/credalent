@@ -1017,6 +1017,66 @@
       "next": "Next page",
       "empty": "Nobody here yet. Add CVs to a job to start.",
       "noMatch": "No one matches that search."
+    },
+    "archive": {
+      "column": "Archive",
+      "archive": "Archive",
+      "restore": "Restore",
+      "archiveName": "Archive {name}",
+      "restoreName": "Restore {name}",
+      "show": {
+        "legend": "People",
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "badge": "Archived",
+      "archivedLine": "Archived by {by} on {at, date, ::dMMMy}: {reason}",
+      "someone": "a former member",
+      "wasArchived": "Was archived on {at, date, ::dMMMy}",
+      "none": "Nobody is archived.",
+      "selectAll": "Select all {count} shown",
+      "selectRow": "Select {name}",
+      "bulkLabel": "Bulk actions",
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "previewNote": "Bulk actions always show a preview first.",
+      "tooMany": "Archive or restore up to {max} at a time",
+      "title": {
+        "archive": "{count, plural, =0 {Nobody here can be archived now} one {Archive # person} other {Archive # people}}",
+        "restore": "{count, plural, one {Restore # person} other {Restore # people}}"
+      },
+      "will": {
+        "archive": "{count, plural, one {# person will be archived:} other {# people will be archived:}}",
+        "restore": "{count, plural, one {# person will be restored:} other {# people will be restored:}}"
+      },
+      "notArchived": "Not archived:",
+      "blocked": {
+        "process": "{name} is in a live process on {job}. Record the decision first.",
+        "request": "{name}: Close the evidence request first."
+      },
+      "consequence": {
+        "archive": "They leave your lists. Nothing is sent or deleted, and no score or stage changes. You can restore them at any time.",
+        "restore": "They are back in your lists as before. Nothing is sent."
+      },
+      "reason": "Reason",
+      "reasonRequired": "Give a reason",
+      "confirm": {
+        "archive": "Archive",
+        "restore": "Restore"
+      },
+      "pending": {
+        "archive": "Archiving…",
+        "restore": "Restoring…"
+      },
+      "cancel": "Cancel",
+      "close": "Close",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "That did not go through. Nothing was changed.",
+      "checkFailed": "We could not check who can be archived. Try again.",
+      "done": {
+        "archive": "{count, plural, =0 {Nobody was archived.} one {# person archived.} other {# people archived.}}",
+        "restore": "{count, plural, =0 {Nobody was restored.} one {# person restored.} other {# people restored.}}"
+      },
+      "unnamed": "Name not read yet"
     }
   },
   "inbox": {
@@ -1074,7 +1134,8 @@
     },
     "flags": {
       "severalJobs": "Applied to {count} jobs",
-      "submitted": "Already submitted, {at, date, ::dMMM}"
+      "submitted": "Already submitted, {at, date, ::dMMM}",
+      "wasArchived": "Was archived on {at, date, ::dMMMy}"
     },
     "firstPass": {
       "backed": "{backed} of {of}",
@@ -3686,7 +3747,8 @@
         "tooFew": "Choose {min} or more to compare",
         "tooMany": "Compare up to {max} at a time"
       }
-    }
+    },
+    "archived": "Archived"
   },
   "evidenceProfile": {
     "simple": {
@@ -3871,7 +3933,8 @@
       "cancel": "Cancel",
       "confirmDelete": "Delete note",
       "byUnknown": "A former member"
-    }
+    },
+    "archived": "Archived"
   },
   "aiFeedback": {
     "group": {
