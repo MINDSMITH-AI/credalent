@@ -197,6 +197,9 @@ describe('Scenario: Archive one person after a preview', () => {
     ).people;
     expect(listed).toMatchObject({ id: ids.hala, archivedBy: AYESHA, archiveReason: 'Moved abroad' });
     expect(listed?.archivedAt).toBeInstanceOf(Date);
+    // The reason is read only by the list that shows it, never with the person the contract gives everywhere else.
+    const record = await as(AYESHA, w1, (ctx) => candidates.getPerson(ctx, ids.hala));
+    expect(record).not.toHaveProperty('archiveReason');
     const [entry] = (await trail(ids.hala)).filter((e) => e.action === 'candidate.archived');
     expect(entry).toMatchObject({ actor: { type: 'user', id: AYESHA }, note: 'Moved abroad' });
     // SAFETY: mutation check: set stage = 'withdrawn' in the store's archive update -> this test failed (stage changed)
