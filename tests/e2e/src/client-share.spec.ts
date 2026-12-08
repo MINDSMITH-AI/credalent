@@ -301,7 +301,7 @@ for (const theme of themes)
     await context.close();
   });
 
-// SAFETY: mutation check: the share page rendered "This link has expired." for an expired link -> this test failed (200, not the neutral 404)
+// SAFETY: mutation check: the share page rendered "This link has expired." for an expired link -> this test failed (two different pages)
 test('Scenario Outline: Invalid links: expired and unknown links read alike and carry no token', async ({
   browser,
 }) => {
@@ -310,22 +310,21 @@ test('Scenario Outline: Invalid links: expired and unknown links read alike and 
   const context = await browser.newContext();
   const page = await context.newPage();
   // AIV-P1-346: expired and unknown read alike, with HTTP 404, so the page never tells which it was.
-  const shown = new Set<string>();
-  for (const [link, token] of [
-    [shareUrl(expired), expired],
-    [shareUrl(unknown), unknown],
-  ] as const) {
-    const response = await page.goto(link);
-    expect(response?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
-    await expect(page.getByText('Ask the recruiter who sent it for a new link.')).toBeVisible();
+  const shown: { status: number | undefined; text: string }[] = [];
+  for (const token of [expired, unknown]) {
+    const response = await page.goto(shareUrl(token));
     const text = await page.locator('body').innerText();
     expect(text).not.toContain(token);
     expect(await page.title()).not.toContain(token);
-    shown.add(text);
-    await expectAccessible(page);
+    shown.push({ status: response?.status(), text });
   }
-  expect(shown.size).toBe(1);
+  // The same words first, so a page that names the reason fails here whatever its status.
+  expect(new Set(shown.map(({ text }) => text)).size).toBe(1);
+  expect(shown.map(({ status }) => status)).toEqual([404, 404]);
+  expect(shown[0]?.text).toContain('This link does not work');
+  expect(shown[0]?.text).toContain('Ask the recruiter who sent it for a new link.');
+  // One audit covers both: the two pages are the same page.
+  await expectAccessible(page);
   await context.close();
 });
 

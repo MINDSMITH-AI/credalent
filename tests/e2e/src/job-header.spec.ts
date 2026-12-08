@@ -90,8 +90,9 @@ for (const theme of themes) {
     const response = await page.goto(`/app/jobs/${id}/calibrate`);
     expect(response?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+    // AIV-P1-346: a signed-in recruiter's 404 leads back to the desk.
+    await expect(page.getByRole('main').getByRole('link', { name: 'Go to your desk' })).toHaveAttribute('href', '/app');
     await expectAccessible(page);
   });
 }

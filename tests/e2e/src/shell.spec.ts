@@ -127,8 +127,9 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     expect((await page.goto('/app/pool'))?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+    // AIV-P1-346: a signed-in recruiter's 404 leads back to the desk.
+    await expect(page.getByRole('main').getByRole('link', { name: 'Go to your desk' })).toHaveAttribute('href', '/app');
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Talent pool' }),
     ).toHaveCount(0);

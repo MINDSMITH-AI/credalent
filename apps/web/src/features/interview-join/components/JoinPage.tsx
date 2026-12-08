@@ -13,8 +13,8 @@ const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bo
 const lead = 'max-w-[62ch] text-[16px] leading-6 text-text-2';
 
 /**
- * A link that is not open, or too many tries: no name of anyone or of the job. A link that closes mid-visit reads as
- * the neutral page of (portal)/not-found.tsx, never why it closed (AIV-P1-346).
+ * A link that is not open, or too many tries: no name of anyone or of the job. A link that closes mid-visit says what
+ * (portal)/not-found.tsx says, never why it closed (AIV-P1-346).
  */
 export function JoinClosed({ reason }: { reason: 'gone' | 'limited' }) {
   const t = useTranslations();
