@@ -17,9 +17,10 @@ test('a signed-out visitor sees the candidate navigation and footer, and no recr
   await expect(page.getByRole('link', { name: 'My applications' })).toHaveCount(0);
 
   const footer = page.getByRole('contentinfo');
-  await expect(footer).toContainText('© Credalent');
+  await expect(footer).toContainText(`© ${new Date().getUTCFullYear()} Credalent`);
+  await expect(footer).toContainText('Data stays in the UAE');
   await expect(footer).not.toContainText('Paying never changes');
-  await expect(footer.getByRole('link')).toHaveText(['Jobs', 'For recruiters']);
+  await expect(footer.getByRole('link')).toHaveText(['Jobs', 'For recruiters', 'Privacy', 'Terms', 'Contact']);
 
   await expect(page.getByRole('button', { name: 'Ask Credalent' })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);

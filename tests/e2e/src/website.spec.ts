@@ -283,9 +283,18 @@ test('Scenario: The pilot promise', async ({ page }) => {
 test('Scenario: Footer', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
-  await expect(footer.getByText('Credalent', { exact: true })).toBeVisible();
-  await expect(footer.getByRole('link')).toHaveText(['How it works', 'Jobs we cover', 'Why trust it', 'Sign in']);
+  await expect(footer.getByRole('link')).toHaveText([
+    'How it works',
+    'Jobs we cover',
+    'Why trust it',
+    'Sign in',
+    'For candidates',
+    'Privacy',
+    'Terms',
+    'Contact',
+  ]);
   await expect(footer.getByText(`© ${new Date().getUTCFullYear()} Credalent`)).toBeVisible();
+  await expect(footer.getByText('Data stays in the UAE')).toBeVisible();
 });
 
 test('Scenario: Anchors from the header', async ({ page }) => {

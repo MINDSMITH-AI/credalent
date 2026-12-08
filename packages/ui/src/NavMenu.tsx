@@ -12,7 +12,7 @@ export type NavMenuProps = {
   /** The links; a click on one closes the menu. */
   children: ReactNode;
   /** Extra classes for the nav from 768 px up, where it sits inline. */
-  className?: string;
+  className?: string | undefined;
 };
 
 const menuIcon = 'M4 7h16M4 12h16M4 17h16';

@@ -3,7 +3,8 @@ import { mayOpen, requireScreen, switcherWorkspaces } from './request.ts';
 import { setTheme } from './theme.ts';
 
 const cookieSet = vi.fn();
-vi.mock('next/headers', () => ({ cookies: async () => ({ set: cookieSet }) }));
+const cookieDelete = vi.fn();
+vi.mock('next/headers', () => ({ cookies: async () => ({ set: cookieSet, delete: cookieDelete }) }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -77,14 +78,17 @@ describe('mayOpen', () => {
 
 describe('Scenario: Dark theme persists without a flash (cookie)', () => {
   // SAFETY: mutation check: set the raw theme instead of parseTheme(theme) -> this test failed
-  it('stores light or dark only, for a year, httpOnly', async () => {
+  it('stores light or dark only, for a year, httpOnly; anything else (system) removes the cookie', async () => {
     await setTheme('dark');
+    await setTheme('light');
+    await setTheme('system');
     await setTheme('<script>');
     expect(cookieSet.mock.calls.map(([name, value]) => [name, value])).toEqual([
       ['theme', 'dark'],
       ['theme', 'light'],
     ]);
     expect(cookieSet.mock.calls[0]?.[2]).toMatchObject({ path: '/', httpOnly: true, sameSite: 'lax' });
+    expect(cookieDelete.mock.calls).toEqual([['theme'], ['theme']]);
   });
 });
 
