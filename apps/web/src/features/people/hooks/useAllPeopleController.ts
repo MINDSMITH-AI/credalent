@@ -56,6 +56,7 @@ export function useAllPeopleController(
     ...state,
     archived,
     onArchivedChange(next) {
+      clearTimeout(timer.current);
       setArchived(next);
       setPage(0);
       void load(query, 0, next);
