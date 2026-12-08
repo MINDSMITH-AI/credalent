@@ -19,7 +19,8 @@ type SignInOptions = {
 
 /** Signs in through /sign-in and the mocked tenant, or the mocked Google (tests/e2e/mock-oidc.ts). Synthetic people only. */
 export async function signIn(page: Page, options: SignInOptions = {}) {
-  const { email = 'alex@example.com', button = 'Sign in', verified = true, from = '/sign-in' } = options;
+  const { email = 'alex@example.com', verified = true, from = '/sign-in' } = options;
+  const button = options.button ?? 'Continue with email';
   // Stays on a sign-in page a redirect already opened, so its `next` is kept.
   if (options.from || !page.url().includes('/sign-in')) await page.goto(from);
   await page.getByRole('button', { name: button, exact: true }).click();

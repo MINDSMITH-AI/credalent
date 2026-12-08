@@ -11,12 +11,18 @@ const CANDIDATE_COOKIE = '__Host-credalent-candidate';
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name);
 
 /** Signs in through /candidates/sign-in and the mocked tenant. Synthetic people only. */
-async function candidateSignIn(page: Page, email: string, button: 'Sign in' | 'Continue with Google' = 'Sign in') {
+async function candidateSignIn(
+  page: Page,
+  email: string,
+  button: 'Continue with email' | 'Continue with Google' = 'Continue with email',
+) {
   if (!page.url().includes('/candidates/sign-in')) await page.goto('/candidates/sign-in');
   await page.getByRole('button', { name: button, exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
   await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByRole('button', { name: button === 'Sign in' ? 'Continue' : 'Sign in with Google' }).click();
+  await page
+    .getByRole('button', { name: button === 'Continue with email' ? 'Continue' : 'Sign in with Google' })
+    .click();
 }
 
 // AIV-P1-397: the candidate site sends Google through the tenant, whose token names `idp` and sends no email_verified.
@@ -28,7 +34,7 @@ test('Scenario: Google through the tenant sends no email_verified and is not tru
   await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
 });
 
-for (const button of ['Sign in'] as const) {
+for (const button of ['Continue with email'] as const) {
   test(`Scenario Outline: A candidate signs in with "${button}"`, async ({ page, context }) => {
     await page.goto('/candidates/me');
     await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fcandidates%2Fme$/);
@@ -57,7 +63,7 @@ test('Scenario: Only the two chosen ways in are offered, without the email in th
   await expect(page.getByText('Continue with Microsoft')).toHaveCount(0);
   await expect(page.getByLabel('Email')).toHaveCount(0);
   const toTenant = page.waitForRequest((request) => request.url().startsWith('http://localhost:3299/authorize'));
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   const authorize = new URL((await toTenant).url());
   expect(authorize.searchParams.get('client_id')).toBe('credalent-e2e-candidate');
   expect(authorize.searchParams.has('login_hint')).toBe(false);
@@ -94,6 +100,7 @@ test('Scenario: A recruiter session does not open candidate pages', async ({ pag
   await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fcandidates%2Fme$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   // The public candidate pages stay signed out for a recruiter.
+  await page.goto('/jobs');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toBeVisible();
 });
 

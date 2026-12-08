@@ -318,6 +318,14 @@
       }
     },
     "signIn": {
+      "headline": "Let your <mark>work</mark> speak.",
+      "lead": "Use the email you applied with.",
+      "panelLead": "Sign in to follow your applications and add the evidence a recruiter asks for.",
+      "points": {
+        "status": "See where each application stands, at every stage.",
+        "evidence": "Add evidence in one place, when a recruiter asks.",
+        "people": "Nobody is rejected automatically."
+      },
       "noAccount": "New to Credalent?",
       "createAccount": "Create free account"
     },
@@ -550,12 +558,20 @@
       "claims": "Claims are labelled as claims: what a CV says that no work shows yet.",
       "people": "Nobody is rejected automatically."
     },
-    "lead": "Sign in to see your jobs and candidates.",
-    "email": "Work email",
-    "passwordNote": "You enter your password on the next page, hosted by Credalent's sign-in service.",
+    "heading": "Sign in to Credalent",
+    "lead": "Use your work email. Your password goes only to our secure sign-in page.",
+    "panelLead": "Sign in to see who can actually do the job, and what still rests on their word.",
+    "proof": {
+      "name": "Sample candidate",
+      "role": "Senior AI Engineer · sample ranking",
+      "score": "68",
+      "source": "Evidence",
+      "evidence": "Wrote most of her evaluation harness: <mark>412 of 460 commits</mark>."
+    },
+    "continue": "Continue with email",
+    "passwordNote": "Next, you'll enter your password on our secure sign-in page.",
     "remember": "Keep me signed in",
     "signIn": "Sign in",
-    "forgotPassword": "Forgot password?",
     "or": "or",
     "google": "Continue with Google",
     "newHere": "New to Credalent?",
@@ -834,6 +850,14 @@
     "maintenanceTitle": "We are back shortly",
     "maintenanceBody": "Credalent is down for a short while. Nothing you saved is lost. Try again in a few minutes.",
     "maintenanceStatus": "See the status page"
+  },
+  "signUp": {
+    "title": "Create your workspace",
+    "lead": "Start with your work email. You can invite your team afterwards.",
+    "panelLead": "Set up Credalent for your hiring team. Your first job takes about ten minutes to define.",
+    "start": "Continue with email",
+    "haveAccount": "Already have a workspace?",
+    "signIn": "Sign in"
   },
   "signup": {
     "points": {

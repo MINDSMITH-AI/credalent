@@ -79,7 +79,7 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   // Scenario: Signing in returns me where I was (the apply form is apply.spec.ts).
   const apply = '/jobs';
   await page.goto(`/candidates/sign-in?next=${encodeURIComponent(apply)}`);
-  await throughTenant(page, email, 'Sign in');
+  await throughTenant(page, email, 'Continue with email');
   await expect(page).toHaveURL(new RegExp(`${apply}$`));
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
@@ -132,7 +132,7 @@ test("Scenario: A recruiter's email becomes the same login on the candidate site
   await expect(page).toHaveURL(/\/app$/);
   const recruiter = await cookie(context, RECRUITER_COOKIE);
   await page.goto('/candidates/sign-in');
-  await throughTenant(page, 'nadia@example.com', 'Sign in');
+  await throughTenant(page, 'nadia@example.com', 'Continue with email');
   // My applications sends her to finish sign-up: only her full name and kind of work.
   await expect(page).toHaveURL(/\/candidates\/signup$/);
   await expect(fullName(page)).toBeVisible();

@@ -5,8 +5,10 @@ import {
   parseSignInForm,
   safeNext,
   signInError,
+  signInHref,
   signInPath,
   signUpPath,
+  signUpStartPath,
   signUpRedirect,
 } from './signIn';
 
@@ -127,6 +129,15 @@ describe('signUpRedirect (AIV-P1-059)', () => {
 
   it('sends a signed-in user to the next they came with, such as a consent in progress', () => {
     expect(signUpRedirect(true, true, '/oauth/consent?state=s')).toBe('/oauth/consent?state=s');
+  });
+});
+
+describe('signUpStartPath and signInHref', () => {
+  it('carry any return but the desk', () => {
+    expect(signUpStartPath(DESK)).toBe('/signup/start');
+    expect(signUpStartPath('/oauth/consent?state=s')).toBe('/signup/start?next=%2Foauth%2Fconsent%3Fstate%3Ds');
+    expect(signInHref(DESK)).toBe('/sign-in');
+    expect(signInHref('/app/jobs')).toBe('/sign-in?next=%2Fapp%2Fjobs');
   });
 });
 
