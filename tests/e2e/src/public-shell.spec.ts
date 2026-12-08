@@ -4,9 +4,10 @@ import { expectAccessible, themes } from './gallery.ts';
 // AIV-P1-334 (one logo, header, footer) and AIV-P1-355 (the theme follows the system; a footer switch). Signed out only.
 test.use({ reducedMotion: 'reduce' });
 
-const bg = { light: '#F6F4F1', dark: '#141118' } as const;
+const bg = { light: '#f6f4f1', dark: '#141118' } as const;
 const pages = ['/', '/candidates'] as const;
-const htmlBg = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'));
+const htmlBg = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').toLowerCase());
 const themeCookie = (page: Page) =>
   page
     .context()
@@ -61,7 +62,7 @@ for (const path of pages) {
     await expect(header.getByRole('link', { name: /Credalent/ }).first()).toBeVisible();
     await expect(header.locator('svg[aria-hidden="true"]').first()).toBeVisible();
     // The suffix lockup belongs to the candidate site alone.
-    await expect(header.getByText('for candidates')).toHaveCount(path === '/candidates' ? 1 : 0);
+    await expect(header.getByText('for candidates', { exact: true })).toHaveCount(path === '/candidates' ? 1 : 0);
     const footer = page.getByRole('contentinfo');
     await expect(footer).toContainText(`© ${new Date().getUTCFullYear()} Credalent`);
     await expect(footer).toContainText('Data stays in the UAE');

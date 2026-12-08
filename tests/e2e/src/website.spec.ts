@@ -21,7 +21,7 @@ test('Scenario: The hero states the promise', async ({ page }) => {
 // SAFETY: mutation check: removed aria-label={l.scoreName} from the score -> this test failed (no img with that name)
 test('Scenario: The score animates to its final values, under one unchanging name', async ({ page }) => {
   // A short phone screen puts the card well below the fold, so the intro always waits for the scroll: no race.
-  await page.setViewportSize({ width: 390, height: 600 });
+  await page.setViewportSize({ width: 390, height: 480 });
   await page.goto('/');
   // Hydrated and waiting below the fold; scrolling earlier would show the final card before the intro could start.
   await expect(card(page)).toHaveAttribute('data-stage', 'ready');
@@ -114,13 +114,14 @@ test('Scenario: The header collapses behind Menu at 390 px and desktop is unchan
   await expect(nav).toBeHidden();
   const header = page.getByRole('banner');
   expect((await header.boundingBox())?.height).toBeLessThan(80);
-  await expect(header.getByRole('link', { name: 'Create workspace' })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Create workspace' })).toBeHidden();
   await expect(async () => {
     await menu.focus();
     await page.keyboard.press('Enter');
     await expect(menu).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
   }).toPass();
   await expect(nav.getByRole('link', { name: 'How it works' })).toBeFocused();
+  await expect(nav.getByRole('link', { name: 'Create workspace' })).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   await expect(nav).toBeHidden();

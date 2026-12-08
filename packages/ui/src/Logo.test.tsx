@@ -24,10 +24,11 @@ describe('PublicHeader and PublicFooter', () => {
   it('the header has a labelled Menu button and the footer a landmark with the links and the theme control', () => {
     render(
       <>
-        <PublicHeader logo={<a href="#home">Home</a>} menuLabel="Menu" navLabel="Site">
+        <PublicHeader columnClassName="col" logo={<a href="#home">Home</a>} menuLabel="Menu" navLabel="Site">
           <a href="#jobs">Jobs</a>
         </PublicHeader>
         <PublicFooter
+          columnClassName="col"
           copyright="© 2026 Credalent"
           residency="Data stays in the UAE"
           navLabel="Footer"

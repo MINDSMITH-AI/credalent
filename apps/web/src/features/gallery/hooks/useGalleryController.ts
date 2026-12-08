@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { rows, type SampleRow } from '../domain/sample.ts';
 import { applyTheme } from '../services/dom.ts';
 
@@ -15,6 +15,8 @@ const byColumn = (sort: DataTableSort) => (a: SampleRow, b: SampleRow) => {
 /** Demo state only: confirms never change anything; one always fails and one never settles, to show those states. */
 export function useGalleryController() {
   const [theme, setTheme] = useState<GalleryTheme>('light');
+  // With no theme cookie the page follows the system (AIV-P1-355); the gallery's toggle starts on Light, so show it.
+  useEffect(() => applyTheme('light'), []);
   const [sort, setSort] = useState<DataTableSort>({ columnId: 'score', direction: 'descending' });
   const [selectedIds, setSelectedIds] = useState<string[]>(['c1', 'c2']);
   const [tab, setTab] = useState('all');

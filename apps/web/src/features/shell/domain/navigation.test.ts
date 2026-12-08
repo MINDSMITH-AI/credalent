@@ -152,7 +152,7 @@ describe('unbuilt sections (AIV-P1-095)', () => {
 });
 
 describe('parseTheme', () => {
-  it('accepts dark and light and turns anything else into the system choice', () => {
+  it('accepts light and dark and turns anything else into system, so a tampered cookie cannot reach data-theme', () => {
     expect(parseTheme('dark')).toBe('dark');
     expect(parseTheme('light')).toBe('light');
     expect(parseTheme('"><script>')).toBe('system');

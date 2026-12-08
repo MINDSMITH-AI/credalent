@@ -58,6 +58,6 @@ describe('The highlighter exception list is frozen (AIV-P1-384)', () => {
   });
 
   it('DESIGN.md says the list is frozen', () => {
-    expect(readFileSync(join(repoRoot, 'DESIGN.md'), 'utf8')).toContain('No exception is added without an ADR');
+    expect(readFileSync(join(repoRoot, 'DESIGN.md'), 'utf8')).toContain('no exception is added without an ADR');
   });
 });

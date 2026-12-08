@@ -14,11 +14,9 @@ export type PublicHeaderProps = {
   navClassName?: string | undefined;
   /** Buttons that stay in the row beside the Menu button on a phone. */
   actions?: ReactNode | undefined;
-  /** The page column; the default is the website's 1200 px. */
-  columnClassName?: string;
+  /** The page column (width and gutters), the same one the page's <main> uses. */
+  columnClassName: string;
 };
-
-export const publicColumn = 'mx-auto w-full max-w-300 px-[clamp(20px,4vw,40px)]';
 
 /** AIV-P1-334: the header of every public page (website, candidate site): one row with a Menu button on a phone. */
 export function PublicHeader({
@@ -28,7 +26,7 @@ export function PublicHeader({
   children,
   navClassName,
   actions,
-  columnClassName = publicColumn,
+  columnClassName,
 }: PublicHeaderProps) {
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-bg">
