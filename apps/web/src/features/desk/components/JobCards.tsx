@@ -11,6 +11,8 @@
 //   and "Ask N for proof" its ranking, "Add CVs" its Add CVs page; a hiring owner, who neither sends nor invites,
 //   gets "Decide Round 2" or "Open candidates" (its ranking); each action is a secondary button (one primary per
 //   view) and its accessible name adds the job;
+// - the CVs line adds " · N assessed" (omitted with none): the ranking's count, so the Desk, Jobs and Candidates agree
+//   (AIV-P1-321); the board does not draw it;
 // - the cards wrap to one column on narrow screens instead of a fixed two-column grid;
 // - with no open job, a line under "No open jobs yet." switches to the demo workspace ("See a filled job in the demo
 //   workspace Meridian Talent"): the board does not draw it; it is the owner's decision on AIV-P1-294 (AIV-P1-295). It

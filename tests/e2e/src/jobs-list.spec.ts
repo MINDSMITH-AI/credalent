@@ -37,14 +37,14 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
     /^(Not yet available|\d+ of \d+Observed)$/,
     'Approved',
-    // AIV-P1-165 "The next action is the button": for an admin or recruiter, an approved job's is "Add CVs".
-    'Add CVs',
+    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for proof"), or
+    // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
+    /^(Add CVs|Review top \d|Ask \d+ for proof|Send shortlist|Decide Round 2|Open candidates)$/,
   ]);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
     /^\/app\/jobs\/[0-9a-f-]+\/candidates$/,
   );
-  await expect(sae.getByRole('link', { name: 'Add CVs' })).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]+\/import$/);
 });
 
 test('Scenario: A job without an approved scoring guide is not assessed', async ({ page }) => {

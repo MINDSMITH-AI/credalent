@@ -8,16 +8,13 @@ const fake = vi.hoisted(() => ({
   jobs: vi.fn(),
   list: vi.fn(),
   firstPasses: vi.fn(),
-  ranking: vi.fn(async (..._args: unknown[]) => ({ status: 'ranked', rows: [] as { candidateId: string }[] })),
   cvs: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
   requests: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
 }));
 vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listNewApplications: fake.list }) }));
-vi.mock('@/server/assessment', () => ({
-  getAssessment: () => ({ listFirstPasses: fake.firstPasses, listRanking: fake.ranking }),
-}));
+vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listFirstPasses: fake.firstPasses }) }));
 vi.mock('@/server/evidence', () => ({
   getEvidence: () => ({ listCvStatuses: fake.cvs, listOpenRequests: fake.requests }),
 }));
@@ -63,21 +60,6 @@ describe('loadInbox', () => {
     expect(data?.rows[0]?.needsLook).toBe(false);
     // The sidebar's count does not read CV statuses.
     expect(fake.cvs).not.toHaveBeenCalled();
-  });
-
-  // AIV-P1-321: the Inbox lists only people not assessed, as Candidates and Jobs count them.
-  // SAFETY: mutation check: listed every new application without removing the assessed -> this test failed
-  it('leaves out a person who already has a current assessment, whatever their intake stage', async () => {
-    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
-    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
-    fake.list.mockResolvedValue([
-      fatima,
-      { ...fatima, applicationId: 'a-sara', personId: 'p-sara', displayName: 'Sara' },
-    ]);
-    fake.firstPasses.mockResolvedValue(passed);
-    fake.ranking.mockResolvedValueOnce({ status: 'ranked', rows: [{ candidateId: 'p-sara' }] });
-    const data = await loadInbox();
-    expect(data?.rows.map((r) => r.personId)).toEqual(['p-fatima']);
   });
 
   // AIV-P1-267: "N need a look" on Add CVs opens this view.
