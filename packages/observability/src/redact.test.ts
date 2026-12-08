@@ -7,6 +7,9 @@ import {
   SimpleSpanProcessor,
   type ReadableSpan,
 } from '@opentelemetry/sdk-trace-base';
+import { readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { REDACTED, redactingLogRecordProcessor, redactingSpanProcessor, registerPersonalDataKeys } from './redact.ts';
 
@@ -230,20 +233,20 @@ describe('Scenario: URLs lose their query strings', () => {
   });
 
   // SAFETY: mutation check: removed the /r/<token> replace from stripQuery -> this test failed
-  it("the upload portal's token in the path (/r/<token>) is exported as /r/[token]", () => {
+  it("the upload portal's token in the path (/r/<token>) is exported as /r/:token", () => {
     const token = 'synthetic_portal_token_for_tests_only_00000';
     const span = exportSpan(
       { 'http.target': `/r/${token}`, 'url.full': `https://app.credalent.example/r/${token}` },
       undefined,
       `GET /r/${token}`,
     );
-    expect(span?.name).toBe('GET /r/[token]');
-    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/r/[token]');
+    expect(span?.name).toBe('GET /r/:token');
+    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/r/:token');
     expect(JSON.stringify(span?.attributes)).not.toContain(token);
   });
 
   // SAFETY: mutation check: removed the /upload/<token> replace from stripQuery -> this test failed
-  it("the recruiter's CV upload link (/app/upload/<token>) is exported as /app/upload/[token] (AIV-P1-231)", () => {
+  it("the recruiter's CV upload link (/app/upload/<token>) is exported as /app/upload/:token (AIV-P1-231)", () => {
     // 32 random bytes in base64url, as intake issues it.
     const token = 'synthetic_upload_token_for_tests_only_000000';
     const span = exportSpan(
@@ -251,35 +254,86 @@ describe('Scenario: URLs lose their query strings', () => {
       undefined,
       `GET /app/upload/${token}`,
     );
-    expect(span?.name).toBe('GET /app/upload/[token]');
-    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/app/upload/[token]');
+    expect(span?.name).toBe('GET /app/upload/:token');
+    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/app/upload/:token');
     expect(JSON.stringify(span?.attributes)).not.toContain('synthetic_upload_token');
   });
 
   // SAFETY: mutation check: removed the /pick/<token> replace from stripQuery -> this test failed
-  it("the candidate's choose-a-time link (/pick/<token>) is exported as /pick/[token] (AIV-P1-312)", () => {
+  it("the candidate's choose-a-time link (/pick/<token>) is exported as /pick/:token (AIV-P1-312)", () => {
     const token = 'synthetic_pick_token_for_tests_only_0000000';
     const span = exportSpan(
       { 'http.target': `/pick/${token}`, 'url.full': `https://app.credalent.example/pick/${token}` },
       undefined,
       `GET /pick/${token}`,
     );
-    expect(span?.name).toBe('GET /pick/[token]');
-    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/pick/[token]');
+    expect(span?.name).toBe('GET /pick/:token');
+    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/pick/:token');
     expect(JSON.stringify(span?.attributes)).not.toContain('synthetic_pick_token');
   });
 
   // SAFETY: mutation check: removed the /i/<token> replace from stripQuery -> this test failed
-  it("the candidate's interview page link (/i/<token>) is exported as /i/[token] (AIV-P1-199)", () => {
+  it("the candidate's interview page link (/i/<token>) is exported as /i/:token (AIV-P1-199)", () => {
     const token = 'synthetic_join_token_for_tests_only_0000000';
     const span = exportSpan(
       { 'http.target': `/i/${token}`, 'url.full': `https://app.credalent.example/i/${token}` },
       undefined,
       `GET /i/${token}`,
     );
-    expect(span?.name).toBe('GET /i/[token]');
-    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/i/[token]');
+    expect(span?.name).toBe('GET /i/:token');
+    expect(span?.attributes['url.full']).toBe('https://app.credalent.example/i/:token');
     expect(JSON.stringify(span?.attributes)).not.toContain('synthetic_join_token');
+  });
+});
+
+const TOKEN = 'synthetic_share_token_for_tests_only_000000'; // 43 base64url characters, synthetic
+
+describe('Scenario: Tokens never reach telemetry (AIV-P1-403)', () => {
+  // Token-bearing routes as they appear in the address, one row each; the route-table test below keeps it complete.
+  const ROUTES = ['/r/', '/upload/', '/pick/', '/i/', '/share/', '/l/delete/', '/l/logo/'];
+
+  // SAFETY: mutation check: 32-char segment rule and /share/ pattern removed -> share-token-redacted test failed
+  it.each(ROUTES)('%s<token> is exported without the token in every URL attribute and the span name', (route) => {
+    const path = `${route}${TOKEN}`;
+    const span = exportSpan(
+      {
+        'url.path': path,
+        'http.target': `${path}?x=1`,
+        'http.route': path,
+        'url.full': `https://app.credalent.example${path}`,
+      },
+      undefined,
+      `GET ${path}`,
+    );
+    expect(span?.attributes['url.path']).toBe(`${route}:token`);
+    expect(JSON.stringify([span?.name, span?.attributes])).not.toContain(TOKEN);
+  });
+
+  it('an unknown future route with a long token is still redacted', () => {
+    expect(exportSpan({ 'url.path': `/new-feature/${TOKEN}` })?.attributes['url.path']).toBe('/new-feature/:token');
+  });
+
+  it('opaque ids and short segments are kept', () => {
+    const path = '/app/jobs/9f2c1b7a-0d4e-4a53-9a1e-1c2d3e4f5a6b/settings';
+    expect(exportSpan({ 'url.path': path })?.attributes['url.path']).toBe(path);
+  });
+
+  it('every dynamic [token] route in the app has a row above', () => {
+    const app = join(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/src/app');
+    const routes = readdirSync(app, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name === '[token]')
+      .map(
+        (entry) =>
+          `/${relative(app, entry.parentPath)
+            .split('/')
+            .filter((s) => !s.startsWith('('))
+            .concat('')
+            .join('/')}`,
+      )
+      // /app/upload/[token] is the recruiter group's `app` prefix; the redactor matches the segment before the token.
+      .map((route) => ROUTES.find((row) => route.endsWith(row)) ?? route);
+    expect(routes.filter((route) => !ROUTES.includes(route))).toEqual([]);
+    expect(routes.length).toBeGreaterThan(0);
   });
 });
 
