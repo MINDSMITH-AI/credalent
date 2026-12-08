@@ -301,18 +301,31 @@ for (const theme of themes)
     await context.close();
   });
 
-test('Scenario Outline: Invalid links: expired and unknown links show only why', async ({ browser }) => {
+// SAFETY: mutation check: the share page rendered "This link has expired." for an expired link -> this test failed (200, not the neutral 404)
+test('Scenario Outline: Invalid links: expired and unknown links read alike and carry no token', async ({
+  browser,
+}) => {
   const expired = await linkMadeAt(new Date(Date.now() - 15 * DAY));
+  const unknown = 'A'.repeat(43);
   const context = await browser.newContext();
   const page = await context.newPage();
-  // AIV-P1-346: expired and unknown read alike, with HTTP 404.
-  for (const link of [shareUrl(expired), shareUrl('A'.repeat(43))]) {
+  // AIV-P1-346: expired and unknown read alike, with HTTP 404, so the page never tells which it was.
+  const shown = new Set<string>();
+  for (const [link, token] of [
+    [shareUrl(expired), expired],
+    [shareUrl(unknown), unknown],
+  ] as const) {
     const response = await page.goto(link);
     expect(response?.status()).toBe(404);
     await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
     await expect(page.getByText('Ask the recruiter who sent it for a new link.')).toBeVisible();
+    const text = await page.locator('body').innerText();
+    expect(text).not.toContain(token);
+    expect(await page.title()).not.toContain(token);
+    shown.add(text);
     await expectAccessible(page);
   }
+  expect(shown.size).toBe(1);
   await context.close();
 });
 

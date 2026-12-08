@@ -7,7 +7,6 @@ import { expectAccessible, themes } from './gallery.ts';
 // Synthetic people only (docs/00-product/personas.md).
 
 const PIA = 'pia.platform@example.com';
-const noAccess = 'You do not have access to this. Ask your workspace admin.';
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name);
 
 async function expectConsole(page: Page) {
@@ -19,7 +18,7 @@ async function expectConsole(page: Page) {
 async function expectRefused(page: Page) {
   const response = await page.goto('/ops');
   expect(response?.status()).toBe(403);
-  await expect(page.getByText(noAccess)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
   // No console data in the response: not the heading, the sections, the title or the operator line.
   const html = (await response?.text()) ?? '';
   expect(html).not.toMatch(/Credalent operations|Signed in as a Credalent operator|Coming soon/);
@@ -82,9 +81,15 @@ test('Scenario: Email matching ignores case', async ({ page }) => {
 // SAFETY: mutation check: removed `await platformOperator()` from the /ops layout and page -> this test failed (200)
 for (const email of ['alex@example.com', 'huda@example.com', 'sara@example.com']) {
   test(`Scenario Outline: Everyone else is refused on the server (${email})`, async ({ page }) => {
-    // Alex is admin of "Demo Hiring Co", Huda a hiring owner, Sara a candidate who also signs in on the recruiter side.
+    // Alex is admin of "Demo Hiring Co"; Huda and Sara (a candidate who also signs in on the recruiter side) are only
+    // ever invited, so they have no workspace and are not told to ask a workspace admin (AIV-P1-346).
     await signIn(page, { email });
     await expectRefused(page);
+    const member = email === 'alex@example.com';
+    await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toHaveCount(
+      member ? 1 : 0,
+    );
+    await expect(page.getByText('Sign in with an account that has access.')).toHaveCount(member ? 0 : 1);
   });
 }
 

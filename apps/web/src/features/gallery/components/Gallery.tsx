@@ -79,7 +79,7 @@ function ColourTable({ theme }: { theme: 'light' | 'dark' }) {
 export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ...workflow }: GalleryProps) {
   return (
     <ToastProvider toastLabel={sample.overlays.toastLabel} regionLabel={sample.overlays.toastRegion}>
-      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
+      <main id="content" tabIndex={-1} className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-title text-text">{sample.title}</h1>

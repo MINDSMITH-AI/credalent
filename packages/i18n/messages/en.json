@@ -5393,7 +5393,6 @@
     },
     "join": "Join the call in {tool}",
     "joinNote": "The call opens in its own window. Keep this page open beside it: your interviewer may send you a short task here.",
-    "gone": "This interview link is no longer open. Reply to your invitation email if you need a new one.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "We could not save this. Tick the box again.",
     "consent": {

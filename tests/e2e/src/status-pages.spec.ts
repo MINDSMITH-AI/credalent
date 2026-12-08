@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible, focusInView, themes } from './gallery.ts';
+import { expectAccessible, focusInView, tab, themes } from './gallery.ts';
 
 // AIV-P1-346: branded 4xx pages on every surface, real statuses for dead links, a skip link on every page.
 // Signed out only: the 403 and 401 pages with a session are proven by the specs that reach them (refused actions,
@@ -55,9 +55,10 @@ test('a dead link page fits a 390 px viewport and its actions stay reachable', a
 });
 
 test('Scenario: Every page has a skip link that moves focus to main', async ({ page }) => {
-  for (const path of ['/sign-in', '/no-such-page', `/r/${DEAD}`, `/i/${DEAD}`, '/invite?token=nope']) {
+  // /signup goes to the provider; its page after sign-in is create-workspace.spec.ts's keyboard path.
+  for (const path of ['/sign-in', '/no-such-page', '/no-access', `/r/${DEAD}`, `/i/${DEAD}`, '/invite?token=nope']) {
     await page.goto(path);
-    await page.keyboard.press('Tab');
+    await tab(page);
     const skip = page.getByRole('link', { name: 'Skip to content' });
     await expect(skip, path).toBeFocused();
     expect(await focusInView(page)).toBe('visible');

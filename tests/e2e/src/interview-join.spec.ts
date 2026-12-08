@@ -338,7 +338,7 @@ for (const theme of themes)
     baseURL,
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const closed = 'This interview link is no longer open. Reply to your invitation email if you need a new one.';
+    const closed = 'Ask the person who sent it for a new link.';
     const old = await rescheduledLink();
     const shown: string[] = [];
     for (const path of [old, `/i/${'a'.repeat(43)}`, '/i/not-a-token']) {
@@ -360,6 +360,6 @@ test('Scenario: A link closes with its interview once its scorecard is submitted
   await expect(page.getByRole('heading', { name: 'Before you join' })).toBeVisible();
   await rows(sql`update interviews.interview set status = 'completed' where id = ${id('Meera Pillai')}`);
   await page.reload();
-  await expect(page.getByText('This interview link is no longer open.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Senior AI Engineer');
 });

@@ -21,7 +21,7 @@ export function ConsentSection({ model }: { model: ConsentModel }) {
   const challengesDetailId = useId();
   const { choice, result } = model;
   // `gone` never reaches here: the page above shows the closed-link page.
-  const problem = result && result.status !== 'saved' ? result.status : null;
+  const problem = result && result.status !== 'saved' && result.status !== 'gone' ? result.status : null;
   const notTaken = result?.status === 'saved' && !result.taken;
   const status = notTaken
     ? 'notTaken'
