@@ -97,6 +97,7 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
         icon={<Pencil aria-hidden="true" className="size-4" />}
         onClick={onEdit}
       />
+      {/* Not an IconButton: it turns into words while confirming; `title` names the icon until then. */}
       <Button
         aria-label={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
         title={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}

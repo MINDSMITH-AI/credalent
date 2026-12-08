@@ -12,14 +12,17 @@ export type IconButtonProps = Omit<ButtonProps, 'size' | 'children'> & {
 };
 
 /**
- * A square button that shows only an icon, its label in a tooltip on hover and focus. For secondary row actions where
- * several text buttons would crowd the row. A disabled one has no tooltip: a disabled control takes no hover or focus.
+ * A square button that shows only an icon, its label in a tooltip on hover and focus. Only for secondary actions where
+ * several text buttons would crowd a row; never the primary action or a lone one (DESIGN.md).
+ * Always inside the Tooltip, even disabled, so a pending toggle keeps the same button and its keyboard focus.
  */
-export function IconButton({ label, icon, disabled, ...props }: IconButtonProps) {
-  const button = (
-    <Button size="iconOnly" aria-label={label} disabled={disabled} {...props}>
-      {icon}
-    </Button>
+// shortcut: icon-only actions show no words on touch (no hover, AIV-P1-319), revisit if pilot recruiters use tablets
+export function IconButton({ label, icon, ...props }: IconButtonProps) {
+  return (
+    <Tooltip content={label}>
+      <Button size="iconOnly" aria-label={label} {...props}>
+        {icon}
+      </Button>
+    </Tooltip>
   );
-  return disabled ? button : <Tooltip content={label}>{button}</Tooltip>;
 }

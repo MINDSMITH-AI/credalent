@@ -130,9 +130,22 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('a disabled one keeps its name and has no tooltip', () => {
+  // SAFETY: mutation check: a disabled IconButton rendered without the Tooltip -> this test failed (focus lost)
+  it('keeps its button, and keyboard focus, while it turns disabled and back (a pending action)', async () => {
+    const { rerender } = render(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} />);
+    await userEvent.tab();
+    const button = screen.getByRole('button', { name: 'Start interview' });
+    rerender(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} disabled />);
+    expect(screen.getByRole('button', { name: 'Start interview' })).toBe(button);
+    rerender(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} />);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('a disabled one keeps its name and shows no tooltip on hover', async () => {
     render(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} disabled />);
-    expect(screen.getByRole('button', { name: 'Start interview' }).hasAttribute('disabled')).toBe(true);
+    const button = screen.getByRole('button', { name: 'Start interview' });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    await userEvent.hover(button);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

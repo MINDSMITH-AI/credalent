@@ -45,9 +45,12 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     seededInterviewLabels().daniel,
     'In progress',
     'Retrieval and evaluation, Cost and reliability',
-    // AP may set the call's meeting link (AIV-P1-197).
-    'Open scorecardAdd meeting link',
+    // AP may set the call's meeting link (AIV-P1-197): an icon button, its words in the name and tooltip (AIV-P1-319).
+    'Open scorecard',
   ]);
+  await expect(
+    row(page, 'Daniel Novak').getByRole('button', { name: 'Add meeting link for Daniel Novak' }),
+  ).toBeVisible();
   // Round 2 with another interviewer, on a later day at 11:00 in the workspace time zone. AP plans interviews, so the
   // row offers "Start interview" (AIV-P1-165 §12), and the seed stored its guide, so "Guide ready" sits beside it.
   await expect(row(page, 'Arjun Menon').getByRole('cell')).toHaveText([
@@ -57,12 +60,16 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     /^\d{1,2} [A-Z][a-z]{2}, 11:00$/,
     'Scheduled',
     'Retrieval and evaluation',
-    // A scheduled round takes more interviewers (AIV-P1-281).
-    'Start interviewGuide readyRescheduleAdd meeting linkAdd interviewer',
+    // The rest are icon buttons (AIV-P1-319); a scheduled round takes more interviewers (AIV-P1-281).
+    'Guide ready',
   ]);
-  await expect(
-    row(page, 'Arjun Menon').getByRole('button', { name: 'Start interview with Arjun Menon' }),
-  ).toBeVisible();
+  for (const name of [
+    'Start interview with Arjun Menon',
+    'Reschedule Arjun Menon',
+    'Add meeting link for Arjun Menon',
+    'Add interviewer to the round with Arjun Menon',
+  ])
+    await expect(row(page, 'Arjun Menon').getByRole('button', { name })).toBeVisible();
   await expect(page.getByText('Guide ready')).toHaveCount(1);
   // AIV-P1-220: the link's name starts with the words it shows (WCAG 2.5.3), and it opens his scorecard with the guide.
   await row(page, 'Arjun Menon')

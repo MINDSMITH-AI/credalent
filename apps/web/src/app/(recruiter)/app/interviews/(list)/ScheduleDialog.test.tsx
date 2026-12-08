@@ -468,7 +468,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     cleanup();
     show(async () => ({ ok: true }), undefined, { ...booked, linkOpen: true });
     expect(screen.getByText('Link created, not emailed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Make a new interview link for Daniel Novak' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Make a new link for Daniel Novak' })).toBeTruthy();
   });
 
   // SAFETY: mutation check: ignored canCopy (offered "Create link" with no email key or origin) -> this test failed

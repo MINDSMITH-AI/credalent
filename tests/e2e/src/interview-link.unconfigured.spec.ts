@@ -146,7 +146,7 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   ).toBeVisible();
   // The row says so, and never "Sent".
   await expect(page.getByText('Link created, not emailed')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Make a new interview link for Daniel Novak' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Make a new link for Daniel Novak' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText(token);
 
   // The candidate, with no session, from the copied link.
@@ -173,7 +173,7 @@ test('Scenario: A new link replaces the old one, and two quick presses leave one
   expect(await links('Daniel Novak')).toEqual([{ revoked: false }]);
   await signIn(page, { email: creator });
   await page.goto('/app/interviews?show=list');
-  await page.getByRole('button', { name: 'Make a new interview link for Daniel Novak' }).click();
+  await page.getByRole('button', { name: 'Make a new link for Daniel Novak' }).click();
   const create = page
     .getByRole('dialog')
     .getByRole('region', { name: 'Preview: invitation to Daniel Novak' })

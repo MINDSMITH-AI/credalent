@@ -4331,7 +4331,7 @@
       "create": "Create interview link",
       "createFor": "Create interview link for {name}",
       "renew": "Make a new link",
-      "renewFor": "Make a new interview link for {name}",
+      "renewFor": "Make a new link for {name}",
       "status": "Link created, not emailed"
     }
   },

@@ -11,12 +11,12 @@
 // - The summary line carries an "Observed" basis marker, which the artboard lacks (AGENTS.md 1.7), and is left out
 //   until an interview is completed rather than saying "0 interviews".
 // - An interview with no time ("Not scheduled yet", owner decision of 24 Nov 2026) is not on the artboard: it shows
-//   "No time yet", and a Schedule button for admins and recruiters (AIV-P2-007). A completed row has no action.
+//   "No time yet", and a Schedule action for admins and recruiters (AIV-P2-007). A completed row has no action.
 // - "Scorecard due, 2 days" is a link to the scorecard, not plain text: it is the way to a scorecard whose interview
 //   nobody started before its time passed.
 // - "Start interview" on an interview that has not started (AIV-P1-165 §12), for its interviewer and for admins and
 //   recruiters, where the artboard draws "Guide ready": it marks the interview started and opens its scorecard. It is
-//   a secondary button, beside "Schedule" on a row with no time yet.
+//   a secondary action, beside "Schedule" on a row with no time yet.
 // - The rounds read "Round 1", "Round 2" and "Round 3", not "Round 1, structured screen" (AIV-P1-165 §12).
 // - `empty`, when given, replaces the table while there is no interview at all: a job's Interviews tab says how to
 //   choose candidates and offers "Go to ranking" (AIV-P1-165 §12). The artboard draws no empty state.
@@ -28,14 +28,15 @@
 // - "Reschedule" on a booked row (AIV-P1-310): not on this artboard.
 // - "Create interview link" or "Make a new link", and "Link created, not emailed", on a booked row where Credalent sends no
 //   email (AIV-P1-307): not on this artboard.
-// - Row actions (Schedule, Start interview, Reschedule, meeting link, interview link, interviewers, Plan next round)
-//   are icon buttons with the words in a tooltip and the accessible name (owner, 8 Dec 2026): the artboard draws text
-//   buttons, and seven of them crowded the action column.
+// - Schedule, Start interview, Reschedule, the meeting link, the interview link and the interviewers are icon buttons,
+//   their words in a tooltip and the accessible name (AIV-P1-319, owner, 8 Dec 2026): the artboard draws text buttons,
+//   and up to seven crowded the action column. "Plan Round 2", a completed row's one action, keeps its words.
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
+  Button,
   Chip,
   DataTable,
   FilterTabs,
@@ -47,7 +48,6 @@ import {
   type DataTableColumn,
 } from '@credalent/ui';
 import {
-  CalendarArrowUp,
   CalendarClock,
   CalendarPlus,
   Link as LinkIcon,
@@ -504,13 +504,14 @@ export function RowAction({ row }: { row: InterviewRow }) {
   if (nextRound && planNext) {
     const round = nextRound.name ?? t('roundNumber', { n: nextRound.round });
     return (
-      <IconButton
-        label={t('planNext', { round })}
-        icon={<CalendarArrowUp aria-hidden="true" className="size-4" />}
+      // The row's one action, so it keeps its words (AIV-P1-319).
+      <Button
         disabled={planNext.pending}
         onClick={() => planNext.onPlan(row.id)}
         aria-label={t('planNextFor', { round, name })}
-      />
+      >
+        {t('planNext', { round })}
+      </Button>
     );
   }
   if (!action) return null;

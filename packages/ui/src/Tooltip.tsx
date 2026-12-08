@@ -18,7 +18,8 @@ export type TooltipProps = {
 
 /**
  * Supplementary only: the same information must also be on screen or in the trigger's accessible name, because
- * touch users never see a tooltip. Never wrap a disabled control (it cannot take focus or hover).
+ * touch users never see a tooltip. A disabled control never shows it (it takes no focus or hover): never put the only
+ * reason it is disabled there. IconButton wraps one only to keep its button, and focus, across a pending toggle.
  * Radix shows it on focus and hover, hides it on Escape and links it with aria-describedby (WCAG 1.4.13).
  */
 // shortcut: Radix sides are physical (left/right), so side="left"/"right" does not flip in RTL; map start/end when Arabic ships

@@ -51,6 +51,17 @@ for (const theme of themes) {
   test.describe(`${theme} theme`, () => {
     test.beforeEach(({ page }) => openGallery(page, theme));
 
+    test('An icon button shows its words in a tooltip on keyboard focus; Escape hides it (AIV-P1-319)', async ({
+      page,
+    }) => {
+      const button = page.locator('section#buttons').getByRole('button', { name: 'Schedule', exact: true });
+      await button.focus();
+      await expect(page.getByRole('tooltip')).toHaveText('Schedule');
+      await expectAccessible(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    });
+
     test('Scenario: Every component appears', async ({ page }) => {
       for (const id of sections) await expect(page.locator(`section#${id}`)).toBeVisible();
       if (theme === 'dark') {
