@@ -366,7 +366,7 @@ function listItems(line: string, base: number): Located[] {
     const opener = /^(?:and|or|&)\s+/i.exec(last.value)?.[0].length ?? 0;
     const rest = { value: last.value.slice(opener), start: last.start + opener, end: last.end };
     // "Rust and Go" closes a list with two skills; "Drag & Drop" stays one.
-    items.push(...split(rest.value, rest.start, /\s+(?:and|or)\s+/gi));
+    items.push(...split(rest.value, rest.start, /(?<!\s)\s+(?:and|or)\s+/gi));
   }
   if (items.slice(0, -1).some((i) => /^(?:and|or|&)\s/i.test(i.value))) return [];
   if (items.length < MIN_LIST_ITEMS) return [];

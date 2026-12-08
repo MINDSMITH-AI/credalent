@@ -108,6 +108,7 @@ describe('sign-in form and request', () => {
   it('maps error codes to messages, and anything unknown to a generic failure', () => {
     expect(signInError(undefined)).toBeNull();
     expect(signInError('unverified_email')).toBe('unverifiedEmail');
+    expect(signInError('email_not_confirmed')).toBe('emailNotConfirmed');
     expect(signInError('unavailable')).toBe('unavailable');
     expect(signInError('AccessDenied')).toBe('failed');
   });

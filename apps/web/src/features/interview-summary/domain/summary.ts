@@ -5,6 +5,7 @@ import {
   type SummaryStatus,
 } from '@credalent/interviews';
 import { z } from 'zod';
+import { stripTags, VOICE_TAG } from './transcript.ts';
 
 // The meeting-summary panel on the interview page (AIV-P1-115, AIV-P2-097) as the server hands it to the browser.
 // Pure. The rules (the 60,000-character bound, which finding fills which rating, who may act) are the interviews
@@ -85,9 +86,7 @@ export function vttToText(vtt: string): string {
       // Not a cue: the header, a NOTE, STYLE or REGION block.
       if (timing === -1) return [];
       return lines.slice(timing + 1).map((line) =>
-        line
-          .replace(/<v(?:\.[^\s>]*)?\s+([^>]*)>/g, '$1: ')
-          .replace(/<[^>]*>/g, '')
+        stripTags(line.replace(new RegExp(VOICE_TAG, 'g'), (_, name: string) => `${name.trim()}: `))
           .replace(/&lt;/g, '<')
           .replace(/&gt;/g, '>')
           .replace(/&nbsp;/g, ' ')

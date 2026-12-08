@@ -262,16 +262,16 @@ export const isPersonalDataKey = (key: string): boolean => words(key).some((word
 
 // A URL or path anywhere in a string loses its query string and fragment: "GET /portal/r?token=abc" -> "GET /portal/r".
 // shortcut: a relative path without a leading slash ("portal/r?x") keeps its query; none is emitted today, widen the pattern if one is
-// The upload portal's link carries its token in the path (AIV-P1-041, `/r/<token>`): it is a credential, so it goes too,
-// as do the recruiter's CV upload link's (AIV-P1-231, `/app/upload/<token>`) and the candidate's "choose a time" link's
-// (AIV-P1-312, `/pick/<token>`) and the candidate's interview page link's (AIV-P1-199, `/i/<token>`).
+// Link tokens are credentials (AIV-P1-041, 231, 312, 199; client share, delete and logo links): a token in a path goes.
+// The explicit routes are the documented list; the 32+ character segment rule below catches a future route.
+const TOKEN_ROUTES = /\/(r|upload|pick|i|share|l\/delete|l\/logo)\/[A-Za-z0-9_-]{16,}/g;
+// A UUID is an opaque id operators follow in a trace, not a credential.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const stripQuery = (value: string): string =>
   value
     .replace(/((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s?#]*)[?#]\S*/gi, '$1')
-    .replace(/\/r\/[A-Za-z0-9_-]{16,}/g, '/r/[token]')
-    .replace(/\/upload\/[A-Za-z0-9_-]{16,}/g, '/upload/[token]')
-    .replace(/\/pick\/[A-Za-z0-9_-]{16,}/g, '/pick/[token]')
-    .replace(/\/i\/[A-Za-z0-9_-]{16,}/g, '/i/[token]');
+    .replace(TOKEN_ROUTES, '/$1/:token')
+    .replace(/(?<=\/)[A-Za-z0-9_-]{32,}(?=\/|\s|$)/g, (segment) => (UUID.test(segment) ? segment : ':token'));
 
 // A stack trace starts with the error message; only the "    at ..." frames are kept.
 const frames = (stack: string) =>

@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
@@ -80,6 +81,8 @@ const pulls = new Map<string, FixturePull[]>();
 const forks = new Set<string>();
 const scheduled: { queue: string; envelope: Envelope; at: Date }[] = [];
 let rateLimitNext = false;
+/** How long each GitHub answer takes; 0 answers at once (AIV-P1-422). */
+let githubDelayMs = 0;
 /** The HTTP status the next installation-token call answers instead of a token, once (AIV-P1-259). */
 let tokenStatusNext: number | null = null;
 let rateLimitFileNext = false;
@@ -137,7 +140,10 @@ const github = setupServer(
       { status: 201 },
     );
   }),
-  http.get(`${API}/*`, () => (rateLimitNext ? ((rateLimitNext = false), rateLimited()) : undefined)),
+  http.get(`${API}/*`, async () => {
+    if (githubDelayMs) await sleep(githubDelayMs);
+    return rateLimitNext ? ((rateLimitNext = false), rateLimited()) : undefined;
+  }),
   http.get(`${API}/repos/:owner/:repo`, ({ params }) => {
     const key = `${String(params['owner'])}/${String(params['repo'])}`;
     const repo = repos.get(key);
@@ -441,6 +447,32 @@ describe('Scenario: Authorship is measured from commit history (with generated-o
 });
 
 // AIV-P1-076: a read queued with no GitHub login supplied matches by the candidate's emails only.
+describe('Scenario: GitHub is called with no transaction open (AIV-P1-422)', () => {
+  // SAFETY: mutation check: made readRepository's steps one transaction (readRepository took the consumer's tx again) -> this test failed (idle in transaction while GitHub answered)
+  it('leaves no session idle in transaction while a slow GitHub answers, and stores the read once', async () => {
+    const noor = await person('Noor Haddad');
+    repos.set('noor-credalent-example/queue-bench', { commits: commits(12, { email: noor.email }) });
+    githubDelayMs = 600;
+    let oldest = 0;
+    const sampler = setInterval(() => {
+      void admin
+        .execute<{ age: number }>(
+          sql`select coalesce(max(extract(epoch from clock_timestamp() - state_change)), 0)::float as age
+              from pg_stat_activity where state = 'idle in transaction' and usename = 'aivera_app'`,
+        )
+        .then(([row]) => void (oldest = Math.max(oldest, row?.age ?? 0)));
+    }, 100);
+    try {
+      const { view } = await read(noor, null, 'noor-credalent-example', 'queue-bench');
+      expect(view).toMatchObject({ totalCommits: 12 });
+    } finally {
+      clearInterval(sampler);
+      githubDelayMs = 0;
+    }
+    expect(oldest).toBeLessThan(0.5);
+  });
+});
+
 describe('Scenario: No GitHub login supplied', () => {
   it('once read, the source shows "Authorship unclear: no GitHub login supplied" and cannot back more than Medium', async () => {
     const maria = await person('Maria Santos');

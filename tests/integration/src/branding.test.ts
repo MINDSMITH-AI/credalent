@@ -8,6 +8,7 @@ import { AzuriteContainer, type StartedAzuriteContainer } from '@testcontainers/
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { handleIn } from '@credalent/db/consumer';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createBlobStore, createCleanFileReader, createFiles } from '@credalent/files/composition';
 import { createEmailHandler, createLogoLinks, createNotifications } from '@credalent/notifications/composition';
@@ -303,7 +304,7 @@ describe('AIV-P2-078: branded email', () => {
       },
     });
     // The envelope is not read by this handler.
-    await withWorkspace(app, w1, (tx) => handler.handle(tx, { messageId }, {} as Envelope));
+    await withWorkspace(app, w1, (tx) => handleIn(handler, tx, { messageId }, {} as Envelope));
 
     const { html, plainText } = sent[0]?.content ?? { html: '', plainText: '' };
     const logo = `https://credalent.example/l/logo/${createLogoLinks(key).token(w1, w1Branding.logoFileId ?? '')}`;

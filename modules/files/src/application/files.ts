@@ -319,11 +319,30 @@ export async function readCleanFile(
   workspaceId: string,
   fileId: string,
 ): Promise<{ purpose: Purpose; contentType: string; data: Buffer } | 'pending' | 'rejected'> {
+  return readCleanBlob(p.blobs, await findCleanFile(p, tx, workspaceId, fileId));
+}
+
+/** The database half of `readCleanFile`: the clean file's row, or why it cannot be read. */
+export async function findCleanFile(
+  p: Pick<Ports, 'storeFor'>,
+  tx: Tx,
+  workspaceId: string,
+  fileId: string,
+): Promise<FileRecord | 'pending' | 'rejected'> {
   const file = await p.storeFor(tx).find({ workspaceId }, fileId);
   if (file?.status === 'pending') return 'pending';
   // SAFETY: only a clean file is read; a file in quarantine is never parsed.
   if (file?.status !== 'clean') return 'rejected';
-  const blob = await p.blobs.read(file.blobPath, file.sizeBytes);
+  return file;
+}
+
+/** The Blob half of `readCleanFile`, which needs no transaction (AIV-P1-422). */
+export async function readCleanBlob(
+  blobs: Pick<BlobStore, 'read'>,
+  file: FileRecord | 'pending' | 'rejected',
+): Promise<{ purpose: Purpose; contentType: string; data: Buffer } | 'pending' | 'rejected'> {
+  if (typeof file === 'string') return file;
+  const blob = await blobs.read(file.blobPath, file.sizeBytes);
   if (!blob?.data) return 'rejected';
   return { purpose: file.purpose, contentType: file.contentType, data: blob.data };
 }

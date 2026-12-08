@@ -14,7 +14,7 @@ const PEDIGREE =
   /\b(ph\.?d|doctorate|bachelor'?s?|masters? (degree|in)|master's|degree (in|from)|mba|graduates?|graduated|alumni|universit(y|ies)|college|institutes?|iit|ivy league|top[- ]tier|tier[- ]?(1|one)|product[- ](company|companies|firm|based)|mncs?|multinationals?|big tech|faang|fortune 500|ex-[a-z]+)\b/i;
 // A number of years: "5+ years", "3-5 yrs", "eight years". Any other number ("deals above AED 1 million") is work.
 const YEARS =
-  /\b(\d+(\.\d+)?\s*\+?\s*((-|to)\s*\d+\s*\+?\s*)?|(one|two|three|four|five|six|seven|eight|nine|ten|several|many)\+?\s+)(years?|yrs?)\b/i;
+  /\b(\d+(\.\d+)?\s*(\+\s*)?((-|to)\s*\d+\s*(\+\s*)?)?|(one|two|three|four|five|six|seven|eight|nine|ten|several|many)\+?\s+)(years?|yrs?)\b/i;
 // A name that is an area's "experience" ("Frontend experience"), not work; "user experience" is a skill.
 const EXPERIENCE_NAME =
   /(?<!\b(user|customer|developer|guest|patient|employee|candidate|checkout|onboarding)\s+)\bexperience\W*$/i;

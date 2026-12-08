@@ -27,7 +27,7 @@ const HEADINGS = new Set(
 export function normalizeText(text: string): string {
   return text
     .toLowerCase()
-    .replace(/<[^>]*>/g, ' ')
+    .replace(/<[^<>]*>/g, ' ')
     .replace(/&[a-z#0-9]+;/gi, ' ')
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')

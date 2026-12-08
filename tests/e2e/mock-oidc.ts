@@ -18,6 +18,7 @@ type Grant = {
   challenge: string;
   email: string;
   verified: boolean;
+  hosted: boolean;
   idp: string;
   name: string;
 };
@@ -41,7 +42,10 @@ function idToken(grant: Grant): string {
     ...(sendsEmailVerified || !grant.verified ? { email_verified: grant.verified } : {}),
     // A sign-in replaces the stored name, so a seeded person signs in with their seeded name (auth.ts `name`).
     name: grant.name || grant.email.split('@')[0],
-    idp: grant.idp,
+    // Like the tenant: a local account has no `idp`; a federated one names its IdP.
+    ...(grant.idp !== 'email' && { idp: grant.idp }),
+    // Like Google: a Workspace account names its domain; a gmail.com account has none.
+    ...(sendsEmailVerified && grant.hosted && !grant.email.endsWith('@gmail.com') && { hd: grant.email.split('@')[1] }),
   };
   const body = `${header}.${b64(JSON.stringify(claims))}`;
   return `${body}.${b64(sign('sha256', Buffer.from(body), privateKey))}`;
@@ -59,6 +63,7 @@ const signInPage = (query: URLSearchParams) => `<!doctype html>
   <label>Email <input name="email" type="email" value="${escape(query.get('login_hint') ?? '')}" required></label>
   <label>Name <input name="name"></label>
   <label><input name="verified" type="checkbox" checked> Email verified</label>
+  <label><input name="hosted" type="checkbox" checked> Google sends hd</label>
   <button type="submit">Continue</button>
   <button type="submit" name="idp" value="google">Sign in with Google</button>
 </form></body></html>`;
@@ -109,6 +114,7 @@ createServer(async (request, response) => {
       challenge: form.get('code_challenge') ?? '',
       email: form.get('email') ?? '',
       verified: form.has('verified'),
+      hosted: form.has('hosted'),
       idp: form.get('idp') || 'email',
       name: form.get('name') ?? '',
     });

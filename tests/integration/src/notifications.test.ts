@@ -86,7 +86,7 @@ const notDelivered = async (messageId: string) => [
 ];
 
 /** One relay pass, and every envelope it sent handed to the worker's consumer for the notifications queue. */
-async function relayAndConsume() {
+async function relayAndConsume(copies = 1) {
   const sent: Envelope[] = [];
   await createRelay({
     db: relayDb,
@@ -130,7 +130,8 @@ async function relayAndConsume() {
       abandon: async () => void settled.push('abandon'),
       deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
     };
-    await consumer.handle(delivery);
+    // `copies` > 1: the same message delivered again while the first is in flight (a relay resend).
+    await Promise.all(Array.from({ length: copies }, () => consumer.handle(delivery)));
   }
   return settled;
 }
@@ -203,6 +204,14 @@ describe('Scenario: An email is queued in the transaction and sent by the worker
         payload: { messageId, causedBy: input.causedBy, template: 'evidence-request', status: 'failed' },
       },
     ]);
+  });
+
+  // SAFETY: mutation check: sendQueued took a `sending` row as sendable -> this test failed (ACS was called twice)
+  it('two copies of one message in flight send the email once', async () => {
+    const { messageId } = await confirm(evidenceRequest());
+    expect(await relayAndConsume(2)).toEqual(['complete', 'complete']);
+    expect((await row(messageId))?.status).toBe('sent');
+    expect(acsCalls).toHaveLength(1);
   });
 
   it('stores the address and bodies sealed, never in the clear', async () => {

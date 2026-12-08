@@ -1,4 +1,5 @@
 import type { Tx } from '@credalent/db';
+import type { Steps } from '@credalent/db/consumer';
 import { z } from 'zod';
 import {
   attachmentSchema,
@@ -206,18 +207,41 @@ export type SendPorts = {
   now(): Date;
 };
 
-/** The worker's handler for EmailQueued.v1: sends a queued row once and records the outcome. */
-export async function sendQueued(ports: SendPorts, tx: Tx, messageId: string): Promise<void> {
-  const row = await ports.find(tx, messageId);
-  if (!row || row.status !== 'queued') return;
-  const result = await ports.send(row.id, ports.open(row.sealed));
+/**
+ * The worker's handler for EmailQueued.v1: sends a queued row once and records the outcome. Read first, call outside,
+ * write last (AIV-P1-422): the row is locked and moved to `sending` in a short transaction, which an "Undo send"
+ * (cancelQueued) waits for and then finds sent; ACS is called with none open; the outcome is stored in a second one.
+ * A send that throws puts the row back to `queued`, so the retries leave it open to "Undo send".
+ */
+// shortcut: a row left `sending` by a worker that died mid-send is never sent again (the row's status is the dedup, since
+// a relay resend of the message must not send twice); it needs a person until ACS repeatability (AIV-P1-423) makes a resend safe.
+export async function sendQueued(ports: SendPorts, steps: Steps, messageId: string): Promise<void> {
+  const claimed = await steps.read(async (tx) => {
+    const row = await ports.find(tx, messageId);
+    if (row?.status !== 'queued') return undefined;
+    const opened = ports.open(row.sealed);
+    await ports.mark(tx, row.id, { status: 'sending' });
+    return { row, opened };
+  });
+  if (!claimed) return;
+  const { row, opened } = claimed;
+  let result: SendResult;
+  try {
+    result = await ports.send(row.id, opened);
+  } catch (error) {
+    await steps.read((tx) => ports.mark(tx, row.id, { status: 'queued' })).catch(() => undefined);
+    throw error;
+  }
   const status: MessageStatus = result.accepted ? 'sent' : 'failed';
-  await ports.mark(
-    tx,
-    row.id,
-    result.accepted ? { status, providerMessageId: result.providerMessageId, sentAt: ports.now() } : { status },
-  );
-  // With the row's move, so the module that caused it learns it was never delivered (AIV-P1-170).
-  if (!result.accepted) await ports.publishNotDelivered(tx, row, 'failed');
+  // A plain step, not the claiming write: the row's status already dedups, and the consumer claims the message after.
+  await steps.read(async (tx) => {
+    await ports.mark(
+      tx,
+      row.id,
+      result.accepted ? { status, providerMessageId: result.providerMessageId, sentAt: ports.now() } : { status },
+    );
+    // With the row's move, so the module that caused it learns it was never delivered (AIV-P1-170).
+    if (!result.accepted) await ports.publishNotDelivered(tx, row, 'failed');
+  });
   ports.logSent(row, status);
 }
