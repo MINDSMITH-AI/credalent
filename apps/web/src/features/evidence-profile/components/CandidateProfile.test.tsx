@@ -118,7 +118,7 @@ const rename = (over: Partial<NameView> = {}): NameView => ({
 const fitOf = () =>
   screen.getByRole('heading', { level: 2, name: 'Fit for Senior AI Engineer' }).parentElement as HTMLElement;
 
-// AIV-P1-256 (widened 4 Dec 2026): what the CV itself says, in the summary since AIV-P1-264 (board S.4).
+// AIV-P1-256 (widened 4 December 2026): what the CV itself says, in the summary since AIV-P1-264 (board S.4).
 describe('CandidateProfile: CV facts in the summary', () => {
   const facts = {
     current: [{ role: 'Test Automation Lead', dates: 'Mar 2019 – Present' }],
@@ -313,7 +313,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     expect(requestEvidence).toHaveBeenCalledOnce();
   });
 
-  // AIV-P1-256 (widened 4 Dec 2026): a read that has not run is not silent.
+  // AIV-P1-256 (widened 4 December 2026): a read that has not run is not silent.
   it('a profile not read yet reads "GitHub profile listed, not read yet", a claim, with no "Request evidence"', () => {
     show(
       ready(scored, null, {
@@ -694,7 +694,7 @@ describe('CandidateProfile: competency by competency', () => {
         .map((li) => li.textContent),
     ).toEqual([
       'code.credalent.example/…/llm-eval-harness (opens in a new tab)',
-      'Commit history, checked 12 Nov 2026',
+      'Commit history, checked 12 November 2026',
       'Incident review, March (PDF) (opens in a new tab)',
       'Reference call, 11 Nov',
     ]);

@@ -39,7 +39,7 @@ const suspended: AuditRow = {
   operatorName: 'Pia Platform',
   action: 'workspace.suspended',
   subject: { type: 'workspace', id: GULF },
-  note: 'Pilot ended on 30 Nov 2026',
+  note: 'Pilot ended on 30 November 2026',
   before: { status: 'active' },
   after: { status: 'suspended' },
 };
@@ -86,10 +86,17 @@ describe('Scenario: The log lists entries newest first', () => {
       'Pia Platform',
       'Suspended',
       `Workspace ${GULF}`,
-      'Pilot ended on 30 Nov 2026',
+      'Pilot ended on 30 November 2026',
       'Status: Active → Suspended',
     ]);
-    expect(cellsOf(3)).toEqual(['2026-11-19 08:05 (UTC)', 'Name not set', 'Console opened', 'None', 'None', 'None']);
+    expect(cellsOf(3)).toEqual([
+      '2026-11-19 08:05 (UTC)',
+      'Name not set',
+      'Console opened',
+      '— Not recorded',
+      '— Not recorded',
+      '— Not recorded',
+    ]);
     expect(screen.getAllByRole('link', { name: `Workspace ${GULF}` })[0]?.getAttribute('href')).toBe(
       `/ops/workspaces/${GULF}`,
     );

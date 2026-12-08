@@ -140,3 +140,16 @@ describe('Value dashboard jargon (AIV-P1-327)', () => {
     expect(matching((text) => /North Star|Pilot pass line|\bn\/a\b/i.test(text))).toEqual([]);
   });
 });
+
+// AIV-P1-353: one date and time format. A message names a token (day, fullDate, clock, weekday, weekdayLong) from
+// packages/i18n/src/index.ts, never an ICU skeleton ("::dMMM") or the built-in short and medium styles.
+// SAFETY: mutation check: put "{at, date, ::dMMM}" in desk.scorecardContext -> this test failed
+describe('dates and times in messages', () => {
+  it('use only the named tokens, never a skeleton', () => {
+    expect(matching((text) => /\{\w+, (date|time), (::|short|medium|long)/.test(text))).toEqual([]);
+  });
+
+  it('never name the zone as UTC-less IANA text', () => {
+    expect(matching((text) => /Asia\/Dubai|Europe\//.test(text))).toEqual([]);
+  });
+});

@@ -72,7 +72,7 @@ describe('Scenario: The things that need her, one card each', () => {
       '2waiting on proofRequested 2 days agoSend a reminder',
       '1shortlist to sendFalcon Pay is waitingSend shortlist',
       'Approve the scoring guideSenior Product Designer. Assessment cannot start.Open',
-      'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00.Open',
+      'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00 Gulf time.Open',
       '212Triage new applications212 new applications across your jobs.Open inbox',
       'Client decisions received: Senior AI EngineerFrom Dune LogisticsOpen',
       'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanOpen',
@@ -130,7 +130,7 @@ it('a candidate who chose an interview time, and one whose offered times are gon
     { ...offer, key: 'c', interviewId: 'i3', candidate: 'Daniel Novak', at: null, undelivered: true },
   ]);
   expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
-    'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed, 9 Dec, 10:00.Open interviews',
+    'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed 9 Dec, 10:00 Gulf time.Open interviews',
     'Offer an applicant new interview timesSenior AI Engineer. The times you offered are no longer available.Open interviews',
     'Offer Daniel Novak new interview timesSenior AI Engineer. The email with the times was not delivered.Open interviews',
   ]);

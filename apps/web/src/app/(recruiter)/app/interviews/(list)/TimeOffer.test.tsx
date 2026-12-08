@@ -274,7 +274,7 @@ it('a time that went since the preview: back to the times, with who is busy and 
   await press('Preview');
   await press('Send times');
   expect((await screen.findByRole('alert')).textContent).toBe(
-    'Lina Interviewer already has an interview at Wed, 9 Dec, 10:00, so Wed, 9 Dec, 10:00 cannot be offered. Choose another time.',
+    'Lina Interviewer already has an interview at Wed 9 Dec, 10:00, so Wed 9 Dec, 10:00 cannot be offered. Choose another time.',
   );
   expect(screen.getAllByLabelText('Date')).toHaveLength(3);
 });
@@ -308,7 +308,7 @@ it('Scenario: Email is off: the preview says so, and the link is shown once to c
 it('a waiting offer and one with no times left are said in words', () => {
   show({ offers: { [row.id]: { state: 'waiting', until: WED } } });
   expect(screen.getByText('Waiting for a choice')).toBeTruthy();
-  expect(screen.getByText('Open until Wed, 9 Dec, 10:00')).toBeTruthy();
+  expect(screen.getByText('Open until Wed 9 Dec, 10:00')).toBeTruthy();
   cleanup();
   show({ offers: { [row.id]: { state: 'closed' } } });
   expect(screen.getByText('No times left')).toBeTruthy();

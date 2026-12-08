@@ -36,7 +36,7 @@
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
   Chip,
@@ -261,7 +261,11 @@ export function InterviewsList({
       )}
       {ready && view.counts.completed > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-          {t('summary', { count: view.counts.completed, people: view.people, jobs: view.jobs })}
+          {t(showJob ? 'summary' : 'summaryJob', {
+            count: view.counts.completed,
+            people: view.people,
+            jobs: view.jobs,
+          })}
           <ValueBasis basis="observed" label={t('observed')} />
         </p>
       )}
@@ -326,7 +330,11 @@ function CandidateCell({ row }: { row: InterviewRow }) {
           {[
             t('ownerJoin.willJoin', { client: join.client }),
             ...join.times.map((time) =>
-              t('ownerJoin.suits', { start: new Date(time.start), end: new Date(time.end), timeZone }),
+              t('ownerJoin.suits', {
+                start: new Date(time.start),
+                end: new Date(time.end),
+                timeZone: zoneLabel(timeZone),
+              }),
             ),
           ].join(' · ')}
         </span>
@@ -358,11 +366,14 @@ function InterviewerCell({ row }: { row: InterviewRow }) {
 /** In the workspace time zone, which the IntlProvider carries. An overdue interview shows its day only, as the artboard does. */
 function WhenCell({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews');
+  const zone = zoneLabel(useTimeZone());
   if (!row.scheduledAt) return <span className="text-text-2">{t('when.none')}</span>;
   const at = new Date(row.scheduledAt);
   return (
     <span className="whitespace-nowrap tabular-nums">
-      {row.today ? t('when.today', { at }) : t(row.status === 'scorecard_due' ? 'when.day' : 'when.at', { at })}
+      {row.today
+        ? t('when.today', { at, zone })
+        : t(row.status === 'scorecard_due' ? 'when.day' : 'when.at', { at, zone })}
     </span>
   );
 }

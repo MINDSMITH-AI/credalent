@@ -67,11 +67,16 @@ describe('PacksList', () => {
       'Senior AI Engineer',
       'Round 2 shortlist: Senior AI Engineer',
       '3 candidates',
-      '17 Nov 2026',
+      '17 November 2026',
       'Not shared yet',
       'Waiting for decisions',
     ]);
-    expect(cells(second as HTMLElement).slice(2)).toEqual(['1 candidate', '17 Nov 2026', 'Shared with 2', 'Decided']);
+    expect(cells(second as HTMLElement).slice(2)).toEqual([
+      '1 candidate',
+      '17 November 2026',
+      'Shared with 2',
+      'Decided',
+    ]);
     expect(cells(third as HTMLElement)[4]).toBe('No active link');
     expect(
       within(table).getByRole('link', { name: 'Round 2 shortlist: Senior AI Engineer' }).getAttribute('href'),

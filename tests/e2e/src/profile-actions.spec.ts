@@ -324,7 +324,7 @@ test('Scenario: Invite to interview from the profile, then schedule and start th
   await expect(() => daniel.getByRole('button', { name: 'Schedule Daniel Novak' }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
   await dialog.getByRole('button', { name: 'Not now' }).click();

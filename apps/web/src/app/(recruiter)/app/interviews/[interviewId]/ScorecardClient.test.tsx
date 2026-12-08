@@ -137,7 +137,7 @@ describe('Scenario: Scorecard shows what to test', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeTruthy();
     // AIV-P1-165 §12: plain words; no "structured screen", "evidence defence" or "panel" anywhere on the page.
-    expect(screen.getByText('Senior AI Engineer · Today, 14:00 · Interviewer: You')).toBeTruthy();
+    expect(screen.getByText('Senior AI Engineer · Today, 14:00 Gulf time · Interviewer: You')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/structured screen|evidence defence|panel/i);
     expect(
       within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard').getAttribute('placeholder'),
@@ -147,7 +147,7 @@ describe('Scenario: Scorecard shows what to test', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      'Evidence assessed12 Nov · evidence score 55 of 100Observed',
+      'Evidence assessedThu 12 Nov · evidence score 55 of 100Observed',
       'Round 1Current round',
       'Round 2If shortlisted',
       'Round 3If shortlisted',
@@ -263,7 +263,7 @@ describe('Scenario: Rate and note', () => {
     expect(sent.draft.competencies[1]).toMatchObject({ rating: null, note: '' });
     expect(fake.push).toHaveBeenCalledWith('/app/interviews');
     // The assessment line is as it was: saving a draft changes no score.
-    expect(screen.getByText('12 Nov · evidence score 55 of 100')).toBeTruthy();
+    expect(screen.getByText('Thu 12 Nov · evidence score 55 of 100')).toBeTruthy();
   });
 
   it('a draft that could not be saved says so and stays on the page', async () => {

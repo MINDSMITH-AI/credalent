@@ -81,8 +81,8 @@ describe('EvidenceMatrix', () => {
     expect(screen.getByRole('columnheader', { name: 'LLM systems in production needs 4' })).toBeTruthy();
     const sara = within(screen.getByRole('row', { name: /Sara Al Qahtani/ }));
     expect(sara.getByRole('link', { name: 'Sara Al Qahtani, LLM systems in production: Strong' })).toBeTruthy();
-    expect(sara.getByText('Sent 18 Nov')).toBeTruthy();
-    expect(screen.getByText('Sent 10 Nov · no reply')).toBeTruthy();
+    expect(sara.getByText('Sent Wed 18 Nov')).toBeTruthy();
+    expect(screen.getByText('Sent Tue 10 Nov · no reply')).toBeTruthy();
     // AIV-P1-278: Arjun meets every mandatory need, so his reads "Not needed".
     expect(screen.getByText('Not needed')).toBeTruthy();
     expect(screen.getByText('Draft ready')).toBeTruthy();

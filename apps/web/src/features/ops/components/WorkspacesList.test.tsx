@@ -57,7 +57,7 @@ describe('Scenario: Listing workspaces', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Workspace', 'Type', 'Created (Asia/Dubai)', 'Members', 'Jobs', 'AI tokens today', 'Status', 'Plan']);
+    ).toEqual(['Workspace', 'Type', 'Created (Gulf time)', 'Members', 'Jobs', 'AI tokens today', 'Status', 'Plan']);
     const [, demo, gulf] = within(table).getAllByRole('row');
     expect(
       within(demo as HTMLElement)
@@ -66,7 +66,7 @@ describe('Scenario: Listing workspaces', () => {
     ).toEqual([
       'Demo Hiring CoSynthetic',
       'In-house team',
-      '19 Nov 2026',
+      '19 November 2026',
       '3',
       '5',
       '1,500Observed',
@@ -161,7 +161,7 @@ describe('Scenario: Opening a workspace', () => {
     );
     expect(facts).toEqual({
       Type: 'Agency',
-      'Created (Asia/Dubai)': '19 Nov 2026',
+      'Created (Gulf time)': '19 November 2026',
       Members: '4',
       Jobs: '2',
       Status: 'Active',

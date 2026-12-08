@@ -31,7 +31,7 @@ const HASSAN = { name: 'Hassan Barakat', email: 'hassan.barakat@example.com' };
 const ids = { jobId: id(1), packId: id(2) };
 const report = (score = 75): PackResultsData => ({
   title: 'Interview results: Senior AI Engineer',
-  recorded: 'Decisions recorded by Ayesha Perera on 7 Dec 2026',
+  recorded: 'Decisions recorded by Ayesha Perera on 7 December 2026',
   people: [
     {
       name: 'Sara Al Qahtani',
@@ -298,10 +298,10 @@ describe('Scenario: An email that does not arrive', () => {
     );
     const items = within(screen.getByRole('region', { name: 'Results emailed' })).getAllByRole('listitem');
     expect(items.map((item) => [item.textContent, item.querySelector('svg') !== null])).toEqual([
-      ['Hassan Barakat · 7 Dec 2026Not delivered', true],
-      ['Panel lead · 7 Dec 2026Sent', false],
-      ['CPO, Payments · 7 Dec 2026Sending', false],
-      ['Head of People · 7 Dec 2026Status not available', false],
+      ['Hassan Barakat · 7 December 2026Not delivered', true],
+      ['Panel lead · 7 December 2026Sent', false],
+      ['CPO, Payments · 7 December 2026Sending', false],
+      ['Head of People · 7 December 2026Status not available', false],
     ]);
   });
 });

@@ -11,7 +11,7 @@ import { expectSharedHeader } from './pageHeader.ts';
 // no model: ai-fixtures.json has no answer for it.
 const AP = 'ap@example.com';
 const NOTE = 'Walked through the 200-question set he built';
-const SCORE = '14 Nov · evidence score 55 of 100';
+const SCORE = 'Sat 14 Nov · evidence score 55 of 100';
 const WAITS = 'Submitting needs the preview of your ratings, which is unavailable now.';
 
 /** Opens Daniel's scorecard from the Interviews list. */

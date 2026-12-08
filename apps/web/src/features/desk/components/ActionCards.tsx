@@ -14,7 +14,7 @@
 //   evidence answered), so nothing is lost; "Send again" still opens its inline preview, which sends nothing until the
 //   person confirms (AIV-P1-170).
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, PreviewBanner, StatusBadge, SuccessBanner, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -82,6 +82,7 @@ export function ActionCards({
   resend?: ResendView;
 }) {
   const t = useTranslations('desk');
+  const timeZone = useTimeZone();
   const shown = items.filter((item) => !(item.kind === 'undelivered' && resend?.sent.includes(item.requestId)));
   const opened = resend?.opened;
   return (
@@ -189,6 +190,7 @@ export function ActionCards({
                       job: item.job,
                       when: item.today ? 'today' : at ? 'past' : 'none',
                       at: at ?? new Date(0),
+                      zone: zoneLabel(timeZone),
                     })}
                     action={{
                       href: scorecardHref(item.interviewId),
@@ -220,7 +222,7 @@ export function ActionCards({
                     title={t(item.at ? 'timePicked' : 'timesGone', named(item.candidate))}
                     context={
                       item.at
-                        ? t('timePickedContext', { job: item.job, at: new Date(item.at) })
+                        ? t('timePickedContext', { job: item.job, at: new Date(item.at), zone: zoneLabel(timeZone) })
                         : t(item.undelivered ? 'timesUndeliveredContext' : 'timesGoneContext', { job: item.job })
                     }
                     action={{

@@ -22,7 +22,7 @@ const show = (view: InterviewsListView, empty?: ReactNode) =>
     </IntlProvider>,
   );
 
-// The Interviews artboard's rows on 18 Nov 2026 (synthetic cast, personas.md). Times are Gulf time.
+// The Interviews artboard's rows on 18 November 2026 (synthetic cast, personas.md). Times are Gulf time.
 const row = (over: Partial<InterviewRow>): InterviewRow => ({
   id: 'i1',
   candidate: 'Daniel Novak',
@@ -110,7 +110,7 @@ describe('Scenario: Ongoing interviews', () => {
       // AIV-P1-165 §12: "Round 1", never "structured screen".
       'Round 1',
       'You',
-      'Today, 14:00',
+      'Today, 14:00 Gulf time',
       'In progress',
       'Retrieval and evaluation, Cost and reliability',
       'Open scorecard',
@@ -119,7 +119,12 @@ describe('Scenario: Ongoing interviews', () => {
 
   it("Karim Nasser's Round 2 names its interviewer and its time in the workspace time zone", () => {
     show(ready());
-    expect(cellsOf('Karim Nasser').slice(1, 5)).toEqual(['Round 2', 'CPO, Payments', '21 Nov, 11:00', 'Scheduled']);
+    expect(cellsOf('Karim Nasser').slice(1, 5)).toEqual([
+      'Round 2',
+      'CPO, Payments',
+      'Sat 21 Nov, 11:00 Gulf time',
+      'Scheduled',
+    ]);
   });
 
   it('the tabs carry each count', () => {
@@ -140,13 +145,13 @@ describe('Row action by status', () => {
   it('Scenario: Overdue scorecard: status "Scorecard due", the day alone and "Scorecard due, 2 days"', () => {
     show(ready());
     expect(cellsOf('Anjali Iyer').slice(3)).toEqual([
-      '16 Nov',
+      'Mon 16 Nov',
       'Scorecard due',
       'Working with engineering and design',
-      'Scorecard due, 2 days',
+      'Overdue by 2 days',
     ]);
     // Nothing moves an interview to in progress yet, so the overdue row is how its scorecard is reached.
-    const due = screen.getByRole('link', { name: 'Scorecard due, 2 days' });
+    const due = screen.getByRole('link', { name: 'Overdue by 2 days' });
     expect(due.getAttribute('href')).toMatch(/^\/app\/interviews\/./);
   });
 

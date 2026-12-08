@@ -3,7 +3,11 @@ import en from '../messages/en.json' with { type: 'json' };
 import {
   defaultTimeZone,
   dir,
+  emptyValue,
   formatDate,
+  formatDateTime,
+  formatDay,
+  zoneLabel,
   formatAmount,
   formatMoney,
   formatPercent,
@@ -32,9 +36,19 @@ describe('plurals and formats in en-AE', () => {
   it('date.short with 2026-11-18 is "18 Nov 2026", in the time zone given rather than the machine one', async () => {
     const lateEvening = new Date('2026-11-17T21:30:00Z'); // already 18 Nov in Dubai, still 17 Nov in UTC
     const t = await getTranslations('en', 'Asia/Dubai');
-    expect(t('date.short', { value: lateEvening })).toBe('18 Nov 2026');
-    expect(formatDate(lateEvening, 'en', 'Asia/Dubai')).toBe('18 Nov 2026');
-    expect(formatDate(lateEvening, 'en', 'UTC')).toBe('17 Nov 2026');
+    expect(t('date.short', { value: lateEvening })).toBe('18 November 2026');
+    expect(formatDate(lateEvening, 'en', 'Asia/Dubai')).toBe('18 November 2026');
+    expect(formatDate(lateEvening, 'en', 'UTC')).toBe('17 November 2026');
+  });
+
+  it('three date tokens and one zone label, in the workspace zone', () => {
+    const at = new Date('2026-12-10T06:30:00Z');
+    expect(formatDay(at, 'en', 'Asia/Dubai')).toBe('Thu 10 Dec');
+    expect(formatDate(at, 'en', 'Asia/Dubai')).toBe('10 December 2026');
+    expect(formatDateTime(at, 'en', 'Asia/Dubai')).toBe('Thu 10 Dec, 10:30 Gulf time');
+    expect(formatDateTime(at, 'en', 'Europe/London')).toBe('Thu 10 Dec, 06:30 London time');
+    expect(zoneLabel('America/New_York')).toBe('New York time');
+    expect(emptyValue).toBe('—');
   });
 
   it('money.monthlyRange reads "AED 35,000 to 48,000 a month" (a pay band, AIV-P3-005)', async () => {

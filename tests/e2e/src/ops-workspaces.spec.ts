@@ -38,7 +38,7 @@ test('Scenario: Listing workspaces', async ({ page }) => {
   await expect(table(page).getByRole('columnheader')).toHaveText([
     'Workspace',
     'Type',
-    'Created (Asia/Dubai)',
+    'Created (Gulf time)',
     'Members',
     'Jobs',
     'AI tokens today',
@@ -110,7 +110,7 @@ test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {
     'AI tokens today',
     'Daily AI budget',
     'Type',
-    'Created (Asia/Dubai)',
+    'Created (Gulf time)',
     'Members',
     'Jobs',
     'Status',

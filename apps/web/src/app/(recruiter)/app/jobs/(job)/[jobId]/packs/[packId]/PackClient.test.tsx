@@ -175,7 +175,7 @@ describe('Scenario: Record decisions', () => {
     expect(fake.refresh).toHaveBeenCalled();
     // Before the page is read again: the confirmation, the choices read-only as recorded, and no way to record twice.
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 Nov 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
     );
     for (const name of NAMES) {
       const advance = within(group(name)).getByRole('radio', { name: 'Advance to Round 2' });
@@ -194,7 +194,7 @@ describe('Scenario: Record decisions', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 Nov 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
     );
     expect(screen.getByRole('link', { name: 'Schedule Round 2 interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
@@ -256,7 +256,7 @@ describe('Scenario: Already decided', () => {
       (within(group('Sara Al Qahtani')).getByRole('radio', { name: 'Advance to Round 2' }) as HTMLInputElement).checked,
     ).toBe(true);
     expect(
-      screen.getByText(/^Decisions recorded by Hassan Haddad on 18 Nov 2026 and added to the audit trail\./),
+      screen.getByText(/^Decisions recorded by Hassan Haddad on 18 November 2026 and added to the audit trail\./),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
   });
@@ -299,7 +299,7 @@ describe('Scenario: Recording a hire makes the metric observed', () => {
 
   it('a recorded hire reads who recorded it and when', () => {
     show(decided({ hires: [{ candidateId: SARA, by: 'Hassan Al Amiri', at: decidedAt }] }));
-    expect(screen.getByText('Sara Al Qahtani: hired. Recorded by Hassan Al Amiri on 18 Nov 2026.')).toBeTruthy();
+    expect(screen.getByText('Sara Al Qahtani: hired. Recorded by Hassan Al Amiri on 18 November 2026.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Record hire/ })).toBeNull();
   });
 
