@@ -194,7 +194,10 @@ test('Scenario: An expired or unknown token: the expiry message with Credalent b
   for (const link of [portalPath(token), portalPath('A'.repeat(43))]) {
     await page.goto(`${link}?workspace=${workspaceId}&accent=teal`);
     await expect(page.getByText(GONE)).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Credalent' })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Credalent', exact: true })).toHaveAttribute(
+      'href',
+      '/',
+    );
     expect(await page.locator('body').innerText()).not.toMatch(/Gulf Talent Partners|powered by|Sara|Senior AI/);
     await expect(page.getByRole('img', { name: /logo$/ })).toHaveCount(0);
     await expect(page.locator(ACCENTS.map((a) => `[class*="accent-${a}"]`).join())).toHaveCount(0);
