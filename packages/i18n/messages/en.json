@@ -1203,7 +1203,7 @@
     "observedLabel": "What is Observed?",
     "observedHint": "Counted from what is in Credalent now.",
     "stages": {
-      "rubric": "Job and scoring guide",
+      "rubric": "Scoring guide",
       "import": "Applications",
       "evidence": "Evidence",
       "candidates": "Ranking",
