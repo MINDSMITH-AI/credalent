@@ -759,7 +759,6 @@
   "access": {
     "forbiddenTitle": "You do not have access to this",
     "forbidden": "You do not have access to this. Ask your workspace admin.",
-    "forbiddenMember": "Ask your workspace admin to grant it, or go back to your desk.",
     "forbiddenGuest": "Sign in with an account that has access.",
     "unauthorizedTitle": "Sign in to continue",
     "unauthorizedBody": "You need to be signed in to open this page.",

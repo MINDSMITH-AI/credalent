@@ -1,7 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { buttonClassName } from '@credalent/ui';
 import Link from 'next/link';
+import { SignInLink } from '@/features/status-page/components/SignInLink.tsx';
 import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
+import { switcherOptions } from '@/features/shell/domain/shell.ts';
 import { workspaceGate } from '@/features/shell/services/request.ts';
 import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
@@ -18,15 +20,20 @@ export default async function Forbidden() {
     getSessionUserId().catch(() => null),
   ]);
   const member = userId ? await currentMembership().catch(() => null) : null;
-  const mine = userId ? await getWorkspaces().listMyWorkspaces(userId) : [];
+  const mine = userId
+    ? await getWorkspaces()
+        .listMyWorkspaces(userId)
+        .catch(() => [])
+    : [];
   // Offered only with more than one membership, as the top bar's switcher is.
-  const others = mine.length > 1 ? mine.filter(({ id }) => id !== member?.workspaceId) : [];
+  const others = (switcherOptions(member?.workspaceId ?? '', mine) ?? []).filter(({ current }) => !current);
   return (
     <StatusPage
       code="403"
       title={gate?.title ?? t('access.forbiddenTitle')}
-      body={gate?.body ?? t(member ? 'access.forbiddenMember' : 'access.forbiddenGuest')}
+      body={gate?.body ?? t(member ? 'access.forbidden' : 'access.forbiddenGuest')}
     >
+      {!userId && <SignInLink label={t('access.signIn')} />}
       {userId && (
         <Link href="/app" className={buttonClassName('primary')}>
           {t('access.backToDesk')}

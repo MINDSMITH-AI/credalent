@@ -429,7 +429,7 @@ test('Scenario: Accessible and usable on a phone: no horizontal scroll at 375 px
   }
 });
 
-test('Scenario: Revoke: the next open reads "This link is no longer active."', async ({ page, browser }) => {
+test('Scenario: Revoke: the next open reads a dead link shows the neutral 404 page', async ({ page, browser }) => {
   const token = await linkMadeAt(new Date());
   await openPack(page);
   const revoke = page.getByRole('button', { name: 'Revoke link for CPO, Payments' });

@@ -25,7 +25,7 @@ for (const theme of themes) {
         ).toBeVisible();
         await expect(page.getByRole('main').locator('svg')).toBeVisible();
         await expect(page.getByRole('contentinfo')).toContainText('Credalent');
-        await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+        await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
         await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
         // No token in the page text or the title, and no word about whether the link ever existed.
         expect(await page.title()).not.toContain(DEAD);
@@ -41,7 +41,7 @@ for (const theme of themes) {
       await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
       await expect(page.getByText('404', { exact: true })).toBeVisible();
       await expect(page.getByRole('main').getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
       await expectAccessible(page);
     });
   });

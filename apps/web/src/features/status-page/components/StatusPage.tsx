@@ -63,7 +63,7 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
         {message}
       </main>
       <footer className="px-[clamp(20px,4vw,40px)] py-5 text-meta text-text-2">
-        {t('home.footer.copyright', { year: new Date().getFullYear() })}
+        {t('home.footer.copyright', { year: new Date().getUTCFullYear() })}
       </footer>
     </div>
   );
