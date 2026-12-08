@@ -49,6 +49,10 @@ const idTokenClaims = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === true)),
   name: z.string().min(1).optional(),
+  // Google's Workspace domain, the tenant's federated-IdP marker and its person id (AIV-P1-397): identity decides trust.
+  hd: z.string().optional(),
+  idp: z.string().optional(),
+  oid: z.string().optional(),
 });
 
 const isDiscovery = (input: string | URL | Request) =>
@@ -57,10 +61,15 @@ const isDiscovery = (input: string | URL | Request) =>
 let identity: IdentityContract | undefined;
 /**
  * The app's one identity module instance (also used by the workspace context, AIV-P0-010). Our own tenant's issuer is
- * trusted without `email_verified`; with no tenant, none is.
+ * trusted without `email_verified`; with no tenant, none is. Google's issuer is the one the mocked Google plays in tests.
  */
-export const getIdentity = (): IdentityContract =>
-  (identity ??= createIdentity(getDb(), { trustedIssuer: env().auth?.issuer ?? '' }));
+export const getIdentity = (): IdentityContract => {
+  const googleIssuer = env().auth?.google?.issuer;
+  return (identity ??= createIdentity(getDb(), {
+    trustedIssuer: env().auth?.issuer ?? '',
+    ...(googleIssuer && { googleIssuer }),
+  }));
+};
 
 export const authConfigured = (): boolean => env().auth !== null;
 
@@ -218,6 +227,9 @@ export function authConfig(
             email: claims.data.email,
             emailVerified: claims.data.email_verified,
             displayName: claims.data.name ?? null,
+            hostedDomain: claims.data.hd,
+            idp: claims.data.idp,
+            objectId: claims.data.oid,
           });
           // Auth.js passes this same `user` object to the jwt callback below (no adapter), so the id travels on, and
           // the stored email (verified, lower-case) is what the operator list is compared with (operator.ts).

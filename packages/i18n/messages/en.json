@@ -531,6 +531,7 @@
     "createWorkspace": "Create a workspace",
     "errors": {
       "unverifiedEmail": "Verify your email to continue.",
+      "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
       "unavailable": "Sign-in is not available here.",
       "failed": "Sign-in did not finish. Try again."
     }

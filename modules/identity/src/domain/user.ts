@@ -13,13 +13,35 @@ export type IdTokenIdentity = {
   issuer: string;
   subject: string;
   email: string;
-  /** The `email_verified` claim as sent; `undefined` when absent (see `isEmailVerified`). */
+  /** The `email_verified` claim as sent; `undefined` when absent (see `trustedEmail`). */
   emailVerified: boolean | undefined;
   displayName: string | null;
+  /** Google's `hd` claim: the Workspace domain the account belongs to (absent for gmail.com and for non-Workspace accounts). */
+  hostedDomain?: string | undefined;
+  /** The tenant's `idp` claim: who authenticated the person when it was not the tenant itself (a federated sign-in). */
+  idp?: string | undefined;
+  /** The tenant's `oid`: the person in the tenant, the same under every app registration (`sub` is per app). */
+  objectId?: string | undefined;
 };
+
+/** The issuers this app tells apart (ADR-009): its own External ID tenant, and Google when signed into directly. */
+export type Issuers = { tenant: string; google: string };
+
+/** Where a sign-in came from; decides how its email is trusted and whether it may join an existing user. */
+export type SignInKind = 'local' | 'google' | 'sso' | 'other';
+
+export const signInKind = (token: IdTokenIdentity, { tenant, google }: Issuers): SignInKind =>
+  token.issuer === google
+    ? 'google'
+    : token.issuer !== tenant
+      ? 'other'
+      : token.idp && token.idp !== token.issuer
+        ? 'sso'
+        : 'local';
 
 const MESSAGES = {
   unverified_email: 'Verify your email to continue.',
+  email_not_confirmed: 'We could not confirm this email. Use the sign-in you used before.',
 } as const;
 
 export type IdentityErrorCode = keyof typeof MESSAGES;
@@ -35,12 +57,33 @@ export class IdentityError extends Error {
 }
 
 /**
- * Verified when the token says `email_verified: true`, or when it comes from Credalent's own External ID tenant and says
- * nothing: that tenant verifies every email before it creates an account and sends no `email_verified` claim
- * (ADR-009 point 4). An explicit `false` is never trusted, and no other issuer is trusted without the claim.
+ * Whether the token's email may create or identify a user (ADR-009 point 4, AIV-P1-397):
+ * - local account of our tenant: `email_verified` true, or absent (the tenant verifies every email with a code and sends
+ *   no claim); an explicit `false` never.
+ * - Google: `email_verified` true, and only for gmail.com or when `hd` is the email's own domain. Any other domain may
+ *   lapse and be registered again, so Google's word about it proves nothing.
+ * - SSO (federated through the tenant) and any other issuer: `email_verified` true; a missing claim is never enough,
+ *   because the IdP's admin can assert any address.
  */
-export const isEmailVerified = (token: IdTokenIdentity, trustedIssuer: string): boolean =>
-  token.emailVerified === true || (token.emailVerified === undefined && token.issuer === trustedIssuer);
+export const trustedEmail = (token: IdTokenIdentity, issuers: Issuers): boolean => {
+  switch (signInKind(token, issuers)) {
+    case 'local':
+      return token.emailVerified !== false;
+    case 'google': {
+      const domain = normalizeEmail(token.email).split('@')[1];
+      return token.emailVerified === true && (domain === 'gmail.com' || token.hostedDomain?.toLowerCase() === domain);
+    }
+    default:
+      return token.emailVerified === true;
+  }
+};
+
+/**
+ * The method key of a tenant sign-in is the tenant's `oid`, not `sub`: `sub` is per app registration, so the recruiter and
+ * candidate apps would otherwise be two methods (the issuer already names the tenant, so oid + issuer is oid + tid).
+ */
+export const methodSubject = (token: IdTokenIdentity, issuers: Issuers): string =>
+  token.objectId && token.issuer === issuers.tenant ? token.objectId : token.subject;
 
 /** Emails compare case-insensitively; the database enforces the lower-case form (check constraint). */
 // shortcut: JS toLowerCase and PostgreSQL lower() can differ for some non-ASCII letters (e.g. U+0130), so such an email
