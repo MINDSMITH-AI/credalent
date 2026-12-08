@@ -57,7 +57,7 @@ export function createBlobStore({
       blobName: target.name,
       ...grant,
       expiresOn,
-      protocol: url.startsWith('https:') ? SASProtocol.Https : SASProtocol.HttpsAndHttp,
+      protocol: URL.parse(url)?.protocol === 'https:' ? SASProtocol.Https : SASProtocol.HttpsAndHttp,
     };
     const sas = sharedKey
       ? generateBlobSASQueryParameters(values, sharedKey)
