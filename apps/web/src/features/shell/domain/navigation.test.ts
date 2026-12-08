@@ -117,19 +117,29 @@ const ids = (flags: string[]) =>
   navigation.filter((entry) => canOpen(entry, ['member', 'recruiter'], new Set(flags))).map(({ id }) => id);
 
 describe('unbuilt sections (AIV-P1-095)', () => {
-  it('no section is flagged off any more: the Inbox shipped (AIV-P1-021)', () => {
+  it('Talent pool is flagged off until built (AIV-P1-330); its flag turns it back on', () => {
+    expect(ids(['pool'])).toContain('pool');
     expect(ids([])).toEqual([
       'desk',
       'inbox',
       'jobs',
       'candidates',
-      'pool',
       'interviews',
       'packs',
       'value',
       'settings',
       'account',
     ]);
+  });
+
+  // SAFETY: mutation check: set the pool entry's flag to null -> this test failed (its page renders the placeholder)
+  it('no unflagged entry opens a page that says it is not available yet (AIV-P1-330)', () => {
+    for (const { path, flag } of navigation) {
+      const file = pages.find((page) => page.path === path)?.file ?? '';
+      const source = readFileSync(join(appDir, file), 'utf8');
+      if (flag === null) expect(source, path).not.toContain('<Placeholder');
+    }
+    expect(pages.filter(({ file }) => file.includes('calibrate'))).toEqual([]);
   });
 
   // The route half (404 for a role without the capability) is tested against requireScreen in services/request.test.ts.

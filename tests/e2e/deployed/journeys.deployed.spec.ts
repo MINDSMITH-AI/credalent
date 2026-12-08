@@ -55,7 +55,6 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
     `${job}/pack`,
     '/app/packs',
     '/app/candidates', // J4
-    '/app/pool',
     '/app/value',
   ];
 

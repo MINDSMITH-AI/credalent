@@ -50,7 +50,7 @@ const drawn = (link: HTMLElement) =>
     .map((n) => n.textContent);
 
 describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
-  it('QA Automation Engineer: seven steps in order, one line each, Ranking current with its number 4', () => {
+  it('QA Automation Engineer: six steps in order, one line each, Ranking current with its number 4', () => {
     show(null);
     const links = steps();
     // textContent is the accessible name here: the number and the tick are aria-hidden.
@@ -59,7 +59,6 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
       'Candidates · 11 Done',
       'Evidence · 10 assessed Done',
       '4Ranking Done',
-      'Calibrate Blocked: not available in the pilot',
       'Interviews Current',
       'Decision Not started',
     ]);
@@ -68,15 +67,14 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
       ['', 'Candidates · 11'],
       ['', 'Evidence · 10 assessed'],
       ['4', 'Ranking'],
-      ['', 'Calibrate'],
       ['', 'Interviews'],
       ['', 'Decision'],
     ]);
     // A done step that is not the current one draws a tick; the others a number or an empty ring.
-    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 0, 0, 0, 0]);
+    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 0, 0, 0]);
     expect(links.every((l) => l.querySelector('[aria-hidden="true"]'))).toBe(true);
     expect(links.map((l) => l.getAttribute('href'))).toEqual(
-      ['rubric', 'import', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
+      ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
     );
     expect(links.filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([links[3]]);
     // The scoring guide's state is the header's chip, not a line in the step bar.
@@ -84,17 +82,16 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
   });
 
-  it("AIV-P1-279: the job's current step draws an ink dot and Calibrate a bar, each with its word", () => {
+  it("AIV-P1-279: the job's current step draws an ink dot, with its word", () => {
     show(null);
-    const [calibrate, interviews] = [steps()[4], steps()[5]];
-    expect(calibrate?.querySelector('[data-state="blocked"] > span')).toBeTruthy();
+    const interviews = steps()[4];
     expect(interviews?.querySelector('[data-state="current"] > span')).toBeTruthy();
   });
 
   it('AIV-P1-279: Interviews is named after the latest round; its only scorecard in, Round 1 is done and Decision current', () => {
     show(null, { round: { n: 1, name: null, submitted: 1, done: true } });
-    expect(steps()[5]?.textContent).toBe('Round 1 · 1 submitted Done');
-    expect(steps()[6]?.textContent).toBe('Decision Current');
+    expect(steps()[4]?.textContent).toBe('Round 1 · 1 submitted Done');
+    expect(steps()[5]?.textContent).toBe('Decision Current');
   });
 
   it('a draft scoring guide: no "Draft, version 1" line, and later steps say why they wait, in words', () => {
@@ -105,7 +102,6 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
       'Candidates Not started',
       'Evidence Starts after scoring guide approval',
       'Ranking Starts after scoring guide approval',
-      'Calibrate Blocked: not available in the pilot',
       'Interviews Not started',
       'Decision Not started',
     ]);
@@ -166,13 +162,10 @@ const withAddCvs = (current: JobPage) =>
 
 describe('JobHeader: Add CVs on every step', () => {
   // SAFETY: mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
-  it.each(['rubric', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const)(
-    'shows it on %s',
-    (page) => {
-      withAddCvs(page);
-      expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
-    },
-  );
+  it.each(['rubric', 'evidence', 'candidates', 'interviews', 'pack'] as const)('shows it on %s', (page) => {
+    withAddCvs(page);
+    expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
+  });
 
   it('leaves it out on the Add CVs page itself', () => {
     withAddCvs('import');
