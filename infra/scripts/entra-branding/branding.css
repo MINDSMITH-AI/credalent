@@ -37,20 +37,30 @@ a:focus:hover {
   text-underline-offset: 3px;
 }
 
+/* The app's AuthPage splits the panel and the form 5:6; Entra's default gives the form a fixed 500 px column. The main
+   section is the whole table, so the width goes on the image cell and the form cell takes the rest (checked live). */
+.ext-vertical-split-background-image-container {
+  width: 45.5%;
+}
+
 .ext-vertical-split-main-section {
   background-color: #f6f4f1;
+  background-image: radial-gradient(rgba(27, 23, 32, 0.09) 1px, transparent 1px); /* the artboard's dotted page */
+  background-size: 22px 22px;
 }
 
 .ext-sign-in-box {
   background-color: #ffffff;
   border: 1px solid #e4dfd9;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(27, 23, 32, 0.05);
+  border-radius: 22px; /* the SignIn artboard's card */
+  box-shadow:
+    0 30px 80px rgba(27, 23, 32, 0.1),
+    0 2px 6px rgba(27, 23, 32, 0.04);
 }
 
 .ext-title {
   font-family: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
-  font-size: 32px;
+  font-size: 34px;
   line-height: 40px;
   font-weight: 700;
   letter-spacing: -0.02em;
