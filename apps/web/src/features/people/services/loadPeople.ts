@@ -3,10 +3,8 @@ import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { defaultTimeZone } from '@credalent/i18n';
-import { sameDay } from '@/features/interviews/domain/interviews.ts';
-import { currentInterviews, toCandidateRows, withInterview } from '@/features/ranking/domain/ranking.ts';
-import { getInterviews } from '@/server/interviews';
+import { currentInterviewsOf } from '@/features/application-state';
+import { toCandidateRows, withInterview } from '@/features/ranking/domain/ranking.ts';
 import { inLiveView, toPeople, type PeopleData } from '../domain/people.ts';
 
 /**
@@ -17,15 +15,7 @@ import { inLiveView, toPeople, type PeopleData } from '../domain/people.ts';
 export async function loadPeople(): Promise<PeopleData | null> {
   const result = await inActiveWorkspace(async (ctx) => {
     const jobs = (await getJobs().listJobs(ctx)).filter((job) => job.stage !== 'closed');
-    // Each application's current round (AIV-P2-007), from the interviews the member may see.
-    const now = new Date();
-    const interviews = currentInterviews(
-      [
-        ...(await getInterviews().listInterviews(ctx, 'ongoing')),
-        ...(await getInterviews().listInterviews(ctx, 'completed')),
-      ],
-      (at) => sameDay(at, now, defaultTimeZone),
-    );
+    const interviews = await currentInterviewsOf(ctx);
     const lists = [];
     // shortcut: three reads per job in one transaction; add one cross-job read to intake and assessment when a
     // workspace runs dozens of open jobs.

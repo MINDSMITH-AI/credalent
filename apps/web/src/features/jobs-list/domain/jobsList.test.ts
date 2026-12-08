@@ -140,6 +140,9 @@ describe('AIV-P1-165: the row button', () => {
       null,
     ],
     [{ rubric: { approved: true, latest: 'approved' }, nextAction: { kind: 'chase_evidence', count: 2 } }, null],
+    // AIV-P1-321: My desk's rule decides an approved job: "Ask 3 for proof" is read, "Add CVs" opens Add CVs.
+    [{ rubric: { approved: true, latest: 'approved' }, nextAction: null, next: { kind: 'askProof', count: 3 } }, null],
+    [{ rubric: { approved: true, latest: 'approved' }, nextAction: null, next: { kind: 'addCvs' } }, 'import'],
   ] as const)('%j -> %s', (job, page) => {
     expect(rowButton(job)).toBe(page);
   });
