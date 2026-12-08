@@ -58,17 +58,17 @@ test('Scenario: Three compared, one row per skill, with computed stars and recom
       .getByRole('img', { name: /^Arabic and bilingual NLP: 0 proven/ }),
   ).toBeVisible();
   await expect(arabic.getByRole('img', { name: 'Strongest' })).toHaveCount(1);
-  await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(6);
+  await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one skill's best level is below the need: no ★ (AIV-P1-386)
   // The overall row: skills won and the verified share.
   await expect(row(page, 'Overall').getByRole('cell')).toHaveText([
-    '4 skills won0% verified',
-    '1 skill won23% verified',
-    '1 skill won16% verified',
+    'Strongest on 3 skills0% verified',
+    'Strongest on 1 skill23% verified',
+    'Strongest on 1 skill16% verified',
   ]);
   // Nobody is suggested Interview: no safest pick; the first two ★ holders, in rank order, get a line each.
   await expect(lines(page)).not.toContainText('safest pick');
   await expect(lines(page)).toContainText('Pick Sara Al Qahtani if LLM systems in production matters most');
-  await expect(lines(page)).toContainText('Pick Arjun Menon if python service engineering matters most');
+  await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
   await expect(lines(page)).toContainText('The strongest of those compared there. Suggestion: verify first.');
   await expect(lines(page)).not.toContainText('Huda Al Mansoori');
   // "Change selection" goes back to the ranking with the same three still ticked.
@@ -113,7 +113,7 @@ test('Scenario: Keyboard: every column header, ★ and the send action, with a v
     if (name === 'Show how they differ') break;
     stops.push(name);
   }
-  expect(stops).toEqual([...TRIO, ...Array.from({ length: 6 }, () => 'Strongest')]);
+  expect(stops).toEqual([...TRIO, ...Array.from({ length: 5 }, () => 'Strongest')]);
   const star = grid(page).getByRole('img', { name: 'Strongest' }).last();
   await star.focus();
   expect(await css(star, 'outline-style')).not.toBe('none');
@@ -176,8 +176,8 @@ test('Scenario: Trade-offs unavailable', async ({ page }) => {
   );
   // Two columns, and every rule applies: Arjun leads Python service engineering, Huda Arabic.
   await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
-  await expect(lines(page)).toContainText('Pick Arjun Menon if python service engineering matters most');
-  await expect(lines(page)).toContainText('Pick Huda Al Mansoori if arabic and bilingual NLP matters most');
+  await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
+  await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');
   await expect(tradeoffs(page).getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 

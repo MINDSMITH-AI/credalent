@@ -346,7 +346,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
     grid(page)
       .getByRole('row', { name: /^Overall/ })
       .getByRole('cell'),
-  ).toHaveText([/^1 skill won/, /^0 skills won/, /^0 skills won/]);
+  ).toHaveText([/^Strongest on 1 skill/, /^Strongest on 0 skills/, /^Strongest on 0 skills/]);
 });
 
 test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {

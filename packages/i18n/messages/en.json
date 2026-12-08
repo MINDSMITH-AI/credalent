@@ -4759,7 +4759,7 @@
       "shortlist": "Add these to a shortlist",
       "recommendations": "What the figures say",
       "safest": "{name} is the safest pick",
-      "safestDetail": "{ahead, plural, one {# point} other {# points}} ahead on match, and {verified}% of it is verified. Wins {wins} of {count} skills.",
+      "safestDetail": "{ahead, plural, one {# point} other {# points}} ahead on match, and {verified}% of it is verified. Strongest on {wins} of {count} skills.",
       "pickIf": "Pick {name} if {skill} matters most",
       "pickIfSame": "Stronger than {safest} there. Same suggestion: {suggestion}.",
       "pickIfOther": "Stronger than {safest} there. Suggestion: {suggestion}.",
@@ -4769,7 +4769,8 @@
       "rowMeta": "weight {weight}% · needs {needed}",
       "strongest": "Strongest",
       "overall": "Overall",
-      "won": "{count, plural, one {skill won} other {skills won}}",
+      "won": "Strongest on {count, plural, one {# skill} other {# skills}}",
+      "belowNeed": "{name}: {proven} of 5, below the need of {needed}",
       "verified": "{percent}% verified"
     }
   },

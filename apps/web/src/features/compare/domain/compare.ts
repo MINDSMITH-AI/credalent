@@ -104,13 +104,13 @@ type Scored = ReturnType<typeof scored>[number];
 export type Recommendations = {
   /** Each skill's ★: the person id strictly highest on its proven level, or null (a tie, or nothing proven). */
   strongest: Map<string, string | null>;
-  /** "Priya Nair is the safest pick": "7 points ahead on match, and 72% of it is verified. Wins 4 of 11 skills." */
+  /** "Priya Nair is the safest pick": "7 points ahead on match, and 72% of it is verified. Strongest on 4 of 11 skills." */
   safest: { row: Scored; ahead: number; verified: number; wins: number } | null;
-  /** "Pick Daniel Novak if risk-based testing matters most": their heaviest ★ skill, at most two, in rank order. */
+  /** "Pick Daniel Novak if Risk-based testing matters most": their heaviest ★ skill, at most two, in rank order. */
   picks: { row: Scored; skill: string; suggestion: Suggestion }[];
 };
 
-/** How many of the skills' ★ a candidate holds: "4 skills won". */
+/** How many of the skills' ★ a candidate holds: "Strongest on 4 skills". */
 export const skillsWon = (strongest: Recommendations['strongest'], personId: string) =>
   [...strongest.values()].filter((id) => id === personId).length;
 

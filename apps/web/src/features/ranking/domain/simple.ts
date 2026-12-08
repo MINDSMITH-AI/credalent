@@ -73,15 +73,20 @@ export const firstUnbacked = (rows: readonly CandidateRow[]) =>
     .filter((r) => r.score.backedScore === 0)
     .slice(0, MAX_REQUEST);
 
-/** The one candidate with the strictly highest proven level on the skill; a tie, or nothing proven, names nobody. */
+/**
+ * The one candidate with the strictly highest proven level on the skill; a tie, nothing proven, or a best level below
+ * the job's need (AIV-P1-386: no ★ for a weakness) names nobody.
+ */
 export function strongestPerSkill(rows: readonly CandidateRow[], skill: string): string | null {
   const levels = scored(rows).map((r) => ({
     id: r.personId,
     proven: r.score.skills.find((s) => s.name === skill)?.proven ?? 0,
+    needed: r.score.skills.find((s) => s.name === skill)?.levelNeeded ?? 0,
   }));
   const best = Math.max(0, ...levels.map((l) => l.proven));
   const at = levels.filter((l) => l.proven === best);
-  return best > 0 && at.length === 1 ? (at[0]?.id ?? null) : null;
+  // SAFETY: a best level below the need earns no ★.
+  return best > 0 && at.length === 1 && best >= (at[0]?.needed ?? 0) ? (at[0]?.id ?? null) : null;
 }
 
 export type Strength = { name: string; source: 'proven' | 'cv' };
