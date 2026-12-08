@@ -442,18 +442,6 @@ describe('second factor (AIV-P1-396)', () => {
       expect(candidate?.[name]?.name).toContain('credalent-flow-candidate');
     }
   });
-
-  // Auth.js reads every cookie whose name starts with the session cookie's as a chunk of the session, so a flow cookie
-  // named `__Host-credalent-candidate.csrf-token` broke every candidate session (ERR_JWE_INVALID).
-  // SAFETY: mutation check: named the candidate flow cookies 'credalent-candidate' -> this test failed
-  it('no flow cookie name starts with either session cookie name', async () => {
-    const { CANDIDATE_SIDE } = await import('./candidateAuth');
-    const sessions = ['__Host-credalent-session', CANDIDATE_SIDE.cookie];
-    for (const flow of ['credalent-flow-recruiter', CANDIDATE_SIDE.flowCookies])
-      for (const cookie of Object.values(side(flow) ?? {}))
-        for (const session of sessions)
-          if (cookie && cookie !== side(flow)?.sessionToken) expect(cookie.name?.startsWith(session)).toBe(false);
-  });
 });
 
 // AIV-P1-398: sessions end when they should.

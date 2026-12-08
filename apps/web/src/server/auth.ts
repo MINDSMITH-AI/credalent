@@ -236,7 +236,8 @@ export type SignInSide = {
   workspaceLimits?: true;
 };
 
-const RECRUITER: SignInSide = {
+/** The recruiter side; exported for its test (candidateAuth.test.ts). */
+export const RECRUITER: SignInSide = {
   cookie: '__Host-credalent-session',
   flowCookies: 'credalent-flow-recruiter',
   basePath: '/api/auth',
