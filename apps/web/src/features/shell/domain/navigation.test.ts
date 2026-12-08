@@ -152,10 +152,10 @@ describe('unbuilt sections (AIV-P1-095)', () => {
 });
 
 describe('parseTheme', () => {
-  it('accepts dark and turns anything else into light', () => {
+  it('accepts dark and light and turns anything else into the system choice', () => {
     expect(parseTheme('dark')).toBe('dark');
     expect(parseTheme('light')).toBe('light');
-    expect(parseTheme('"><script>')).toBe('light');
-    expect(parseTheme(undefined)).toBe('light');
+    expect(parseTheme('"><script>')).toBe('system');
+    expect(parseTheme(undefined)).toBe('system');
   });
 });

@@ -50,7 +50,11 @@ export function CandidateShell({
       <PublicHeader
         columnClassName={container}
         logo={
-          <Link href="/candidates" className="inline-flex min-h-11 items-center rounded-control">
+          <Link
+            href="/candidates"
+            aria-label={t('siteTitle')}
+            className="inline-flex min-h-11 items-center rounded-control"
+          >
             <Logo wordmark={t('wordmark')} suffix={t('audience')} />
           </Link>
         }
