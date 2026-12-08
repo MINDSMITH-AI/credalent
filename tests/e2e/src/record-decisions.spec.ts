@@ -511,7 +511,11 @@ test('Scenario: Already decided: the hiring owner reviews them read-only, with t
   await openPack(page, owner);
   const name = zaid.slice(0, zaid.indexOf('@'));
   await expect(
-    page.getByText(new RegExp(`^Decisions recorded by ${name.replace('+', '\\+')} on \\d{1,2} [A-Z][a-z]{2} \\d{4}`)),
+    page.getByText(
+      new RegExp(
+        `^Decisions recorded by ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} on \\d{1,2} [A-Z][a-z]{2} \\d{4}`,
+      ),
+    ),
   ).toBeVisible();
   for (const person of NAMES) {
     const advance = group(page, person).getByRole('radio', { name: 'Advance to Round 2' });

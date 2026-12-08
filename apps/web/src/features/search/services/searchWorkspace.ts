@@ -61,6 +61,9 @@ export async function searchWorkspace(input: unknown): Promise<Omit<SearchResult
  * per job. Its own action, so Jobs and Candidates never wait on the model; `unavailable` when it cannot run (no model,
  * an outage, a spent AI budget). Each result links to the item its job's profile shows, or to the profile alone.
  */
+// shortcut: the embedding call and the index's own `withWorkspace` (a second main-pool connection) run inside this
+// request's transaction, so a burst of searches waits for connections and fails after the pool's 10 s acquire time
+// (AIV-P1-421) instead of deadlocking; split it into steps as `explainRanking` does if pilot recruiters see it.
 export async function searchEvidence(input: unknown): Promise<EvidenceFound | null> {
   const parsed = searchSchema.safeParse(input);
   if (!parsed.success) return { evidence: [], unavailable: false };

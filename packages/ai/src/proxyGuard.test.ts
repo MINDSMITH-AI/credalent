@@ -189,3 +189,15 @@ describe('AIV-P1-289: the left-out line is quoted only as the description holds 
     expect(draftWithoutProxies(notRefused, description).draft.leftOut).toBeNull();
   });
 });
+
+describe('CodeQL js/polynomial-redos: a hostile description does not stall the guard (AIV-P1-419)', () => {
+  // SAFETY: mutation check: YEARS restored to `\s*\+?\s*` (ambiguous whitespace) -> this test failed (19 s)
+  it.each(['1' + ' '.repeat(100_000), '1 +'.repeat(25_000)])(
+    'reads a 100,000-character description in under 50 ms',
+    (text) => {
+      const started = performance.now();
+      draftWithoutProxies(draft([java]), text);
+      expect(performance.now() - started).toBeLessThan(50);
+    },
+  );
+});

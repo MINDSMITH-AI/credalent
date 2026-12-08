@@ -3814,6 +3814,7 @@
     "whyTitle": "Why they are ranked here",
     "withoutAi": "Summary generated without AI",
     "noExplanation": "No explanation is available yet.",
+    "explanationUnavailable": "Explanation unavailable, try again",
     "markLabel": "cited evidence",
     "source": "Source: {label}",
     "evidenceIntro": "Highlighted text is the exact evidence the assessment rests on.",

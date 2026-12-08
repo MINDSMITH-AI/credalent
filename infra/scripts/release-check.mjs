@@ -15,9 +15,11 @@ export function releaseDigests(release, sha) {
   }
   return Object.fromEntries(
     APPS.map((app) => {
-      const digest = new RegExp(`^${IMAGES.replaceAll('.', '\\.')}/${app}@(sha256:[0-9a-f]{64})$`).exec(
-        String(release.images?.[app]),
-      )?.[1];
+      // Prefix compared as a string, never built into a pattern: an unescaped metacharacter would widen the match.
+      const [prefix, pinned] = [`${IMAGES}/${app}@`, String(release.images?.[app])];
+      const digest = pinned.startsWith(prefix)
+        ? /^sha256:[0-9a-f]{64}$/.exec(pinned.slice(prefix.length))?.[0]
+        : undefined;
       if (!digest) throw new Error(`release.json pins no ${app} digest: not deployed`);
       return [app, digest];
     }),

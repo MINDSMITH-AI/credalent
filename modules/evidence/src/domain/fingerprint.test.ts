@@ -152,3 +152,12 @@ describe('origins and cross-applicant matches', () => {
     ).toEqual(['a']);
   });
 });
+
+describe('CodeQL js/polynomial-redos: stray tag openers stay linear (AIV-P1-419)', () => {
+  // SAFETY: mutation check: `<[^<>]*>` restored to `<[^>]*>` in normalizeText -> this test failed (5.8 s)
+  it('normalises 100,000 "<" in under 50 ms', () => {
+    const started = performance.now();
+    normalizeText('<'.repeat(100_000));
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+});

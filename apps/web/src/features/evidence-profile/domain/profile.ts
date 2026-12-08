@@ -59,8 +59,11 @@ export type ProfileData = {
   resultId: string | null;
   /** Whether this member may mark AI output helpful or correct it (not interviewers, AIV-P1-126); the server decides. */
   canRateAi: boolean;
-  /** "Why they are ranked here" (AIV-P1-033); null when there is no result on the approved rubric version. */
-  explanation: { source: 'ai' | 'template'; statements: ExplanationStatement[] } | null;
+  /**
+   * "Why they are ranked here" (AIV-P1-033); null when there is no result on the approved rubric version; `unavailable`
+   * when it could not be read or stored this time (AIV-P1-421).
+   */
+  explanation: { source: 'ai' | 'template'; statements: ExplanationStatement[] } | 'unavailable' | null;
   /** "Competency by competency" (AIV-P1-045), heaviest first; empty with no result on the approved rubric version. */
   competencies: EvidenceCard[];
   /** "Against what the job needs" (AIV-P1-044), in the cards' order; empty with no result on the approved version. */

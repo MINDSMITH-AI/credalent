@@ -247,7 +247,9 @@ test('Scenarios: The hiring owner is offered first, Send the link: one email and
   await dialog.getByRole('button', { name: 'Send link' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/CPO, Payments · shared/)).toBeVisible();
-  await expect(page.getByText(new RegExp(`${ownerName.replace('+', '\\+')} · shared`))).toBeVisible();
+  await expect(
+    page.getByText(new RegExp(`${ownerName.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} · shared`)),
+  ).toBeVisible();
   expect(await stored()).toEqual({
     links: before.links + 2,
     audited: before.audited + 2,
