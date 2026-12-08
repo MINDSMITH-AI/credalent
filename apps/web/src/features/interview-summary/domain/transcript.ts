@@ -15,9 +15,27 @@ export function toMs(time: string): number {
   return ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000 + Number(ms.padEnd(3, '0'));
 }
 
+/**
+ * Removes every `<...>` run in one linear pass, nested ones too: a stack of open positions, so `<scr<b>ipt>` goes whole
+ * and no tag survives for a later step to read. A lone `<` or `>` stays. (`/<[^>]*>/g` is quadratic on 100,000 `<`.)
+ */
+export function stripTags(text: string, replacement = ''): string {
+  const out: string[] = [];
+  const open: number[] = [];
+  for (const char of text) {
+    if (char === '<') open.push(out.length);
+    const start = char === '>' ? open.pop() : undefined;
+    if (start === undefined) out.push(char);
+    else out.splice(start, out.length - start, replacement);
+  }
+  return out.join('');
+}
+
+/** A voice tag's speaker name (`<v.loud Ann>`); [^<>] keeps the match linear on stray openers. */
+export const VOICE_TAG = /<v(?:\.[^\s<>]*)?\s([^<>]*)>/;
+
 const unescape = (text: string) =>
-  text
-    .replace(/<[^>]*>/g, '')
+  stripTags(text)
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
@@ -41,7 +59,7 @@ export function vttToCues(vtt: string): Cue[] {
       const [startMs, endMs] = [toMs(start), toMs(end)];
       const raw = lines.slice(timing + 1).join(' ');
       if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) return [];
-      const voice = /<v(?:\.[^\s>]*)?\s+([^>]*)>/.exec(raw)?.[1]?.trim();
+      const voice = VOICE_TAG.exec(raw)?.[1]?.trim();
       let text = unescape(raw);
       let speaker = voice || null;
       if (!speaker) {
