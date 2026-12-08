@@ -9,9 +9,9 @@ import { CandidateSite } from './CandidateSite.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  // Closed while the pilot runs (AIV-P2-094): the 404 page's own title. Not candidateSite(): a notFound() thrown here
-  // leaves that page untitled.
-  if (pilotMode()) return { title: { template: t('shell.titleTemplate'), default: t('app.title') } };
+  // Closed while the pilot runs (AIV-P2-094): the 404 page's title, branded by the root template. This layout's metadata
+  // wins over the root not-found's, so it must carry the title itself.
+  if (pilotMode()) return { title: t('pageTitles.notFound') };
   return { title: t('candidate.shell.siteTitle') };
 }
 
