@@ -193,10 +193,9 @@ describe('the copy lint (AIV-P1-352)', () => {
 
   it('keeps one sign-up label per side', () => {
     // Recruiter side: the buttons say "Create workspace"; the sign-in link and the branded page (AIV-P1-349) say "Create a workspace" and "Create your workspace".
-    for (const key of ['home.nav.createWorkspace', 'access.noWorkspaceTitle'])
+    for (const key of ['home.nav.createWorkspace', 'access.noWorkspaceTitle', 'signup.submit'])
       expect(message(key), key).toBe('Create workspace');
-    for (const key of ['home.createWorkspace', 'signup.submit'])
-      expect(message(key), key).toBe('Create your workspace');
+    for (const key of ['home.createWorkspace']) expect(message(key), key).toBe('Create your workspace');
     expect(message('signIn.createWorkspace')).toBe('Create a workspace');
     for (const key of ['candidate.signup.create', 'candidate.signIn.createAccount'])
       expect(message(key), key).toBe('Create free account');
