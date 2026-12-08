@@ -874,7 +874,7 @@ describe('Scenario: No evidence is not evidence of absence', () => {
     const { sourceId } = await read(huda, 'huda-credalent-example', 'huda-credalent-example', 'form-parser');
     const docker = gradeFor(await refresh(huda.id), sourceId, 'Docker');
     expect(docker).toMatchObject({ grade: 'NO_EVIDENCE', reason: 'not_found', filesInspected: 212, citations: [] });
-    expect(copy(docker)).toBe('Not found in the 212 files inspected. This is not evidence the skill is missing.');
+    expect(copy(docker)).toBe('Not found in the 212 files inspected. This is not evidence the competency is missing.');
     // Nothing else changes: no item is lowered, and the read still stands as read.
     const view = await as(ALEX, w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId));
     expect(view).toMatchObject({ status: 'read', filesInspected: 212, coverageGap: null });

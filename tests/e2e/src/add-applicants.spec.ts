@@ -170,7 +170,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   // for word); the table opens on four columns, so no "High", missing evidence or date here. An admin gets
   // "Re-assess" under each score (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
   await expect(rows.nth(0)).toHaveText(
-    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, proven at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify firstNot yet available$/,
+    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, proven at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify first—Not yet available$/,
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
@@ -235,7 +235,7 @@ test('Scenario: Job without an approved scoring guide, and no applicants', async
   await page.goto('/app/jobs');
   // Senior Product Designer has no applicants (seed.ts); its scoring guide is a draft, so it opens on the scoring guide.
   await page.getByRole('link', { name: 'Senior Product Designer' }).click();
-  await page.getByRole('link', { name: /^Ranking/ }).click();
+  await page.getByRole('link', { name: /^4\. Ranking/ }).click();
   await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toContainText(
     'No candidates yet. Add CVs to see the ranking.',
@@ -324,7 +324,7 @@ for (const theme of themes) {
     await signIn(page, { email: AP });
     await page.goto('/app/jobs');
     await page.getByRole('link', { name: 'Senior Product Designer' }).click();
-    await page.getByRole('link', { name: /^Ranking/ }).click();
+    await page.getByRole('link', { name: /^4\. Ranking/ }).click();
     await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
     await expect(page.getByRole('link', { name: 'Send scoring guide for approval' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
