@@ -144,9 +144,11 @@ function Card({ view }: { view: RequestPreviewView }) {
         )
       }
       cancelLabel={t('cancel')}
-      footer={t(view.canSend ? 'footer' : one ? 'footerLink' : 'footerOff')}
+      // The footer names the button shown: "Send 3 requests" with three (AIV-P1-213).
+      footer={t(view.canSend ? 'footer' : one ? 'footerLink' : 'footerOff', { count: people.length })}
       errorMessage={t(
         view.sendError === null || view.sendError === 'failed' ? 'failed' : `sendRefused.${view.sendError}`,
+        { named: view.refusedName ? 'yes' : 'no', name: view.refusedName ?? '' },
       )}
       onConfirm={view.onSend}
       onCancel={view.onCancel}
