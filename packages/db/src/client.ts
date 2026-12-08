@@ -74,7 +74,8 @@ export class PoolTimeoutError extends Error {
 
 /**
  * `db.transaction` that rejects with `PoolTimeoutError` when no connection is free within `ms`: postgres-js queues for
- * ever. A transaction that gets its connection after the caller gave up rolls back at once, so it runs nothing.
+ * ever. A transaction that gets its connection after the caller gave up rolls back at once, so it runs nothing (it
+ * still costs a BEGIN and ROLLBACK). The wait includes opening a cold connection, Entra token included.
  */
 function acquiring(begin: Db['transaction'], ms: number): Db['transaction'] {
   return (work, config) =>

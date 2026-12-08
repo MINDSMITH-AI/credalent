@@ -31,6 +31,7 @@ const fake = vi.hoisted(() => ({
   storage: true,
   // Whether the profile's own transaction is open: the explanation's model call must not run inside it (AIV-P1-421).
   open: false,
+  pinned: undefined as string | undefined,
 }));
 const step = async (fn: (c: typeof ctx) => Promise<unknown>) => fn(ctx);
 vi.mock('@/server/workspace', () => ({
@@ -42,7 +43,7 @@ vi.mock('@/server/workspace', () => ({
       fake.open = false;
     }
   },
-  workspaceSteps: () => step,
+  workspaceSteps: (workspaceId: string) => ((fake.pinned = workspaceId), step),
   // The header's client (AIV-P1-264); `clientName` decides who may read it, tested in server/workspace.
   clientName: async (_ctx: unknown, clientId: string | null | undefined) => (clientId ? 'Falcon Pay' : null),
 }));
@@ -321,10 +322,12 @@ describe('loadProfile', () => {
     });
     expect(await loadProfile(SARA, JOB)).toMatchObject({ explanation: { source: 'ai', statements } });
     expect(openDuringExplain).toBe(false);
+    // Pinned to the workspace the profile was read in, not the one active when the steps start.
+    expect(fake.pinned).toBe(ctx.workspaceId);
   });
 
   // SAFETY: mutation check: rethrew every error in explanationOf -> this test failed (the profile did not load)
-  it('Scenario: Model failure shows the safe fallback: the profile without the explanation, nothing about the candidate logged', async () => {
+  it('Scenario: the explanation steps fail (a pool timeout): the profile without the explanation, nothing about the candidate logged', async () => {
     assessed();
     fake.explain.mockRejectedValue(new Error('Sara Al Qahtani: no connection was free'));
     const profile = await loadProfile(SARA, JOB);

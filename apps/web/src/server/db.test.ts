@@ -18,4 +18,14 @@ describe('the web pools (AIV-P1-421)', () => {
     expect(new Set([getDb(), getBudgetDb(), getProbeDb()]).size).toBe(3);
     expect([getBudgetDb().$client.options.max, getProbeDb().$client.options.max]).toEqual([2, 1]);
   });
+
+  // SAFETY: mutation check: dropped acquireTimeoutMs from getDb -> this test failed
+  it('a transaction on the main and budget pools waits for a connection only up to the acquire time', () => {
+    // `acquiring` replaces the instance's own `transaction`; a pool without one keeps drizzle's prototype method.
+    expect([getDb(), getBudgetDb(), getProbeDb()].map((db) => Object.hasOwn(db, 'transaction'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
 });

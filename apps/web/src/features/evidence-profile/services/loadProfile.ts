@@ -80,7 +80,9 @@ export async function loadProfile(
   const parsed = ids.safeParse({ candidateId, jobId });
   if (!parsed.success) return 'notFound';
   const job = parsed.data.jobId;
+  let workspaceId = '';
   const result = await inActiveWorkspace(async (ctx): Promise<ProfileData | 'notFound' | 'forbidden'> => {
+    workspaceId = ctx.workspaceId;
     const found = await getJobs().getJob(ctx, job);
     // Row-level security hides an ungranted job, so a job-scoped member learns nothing about a job they cannot see.
     if (!found) return JOB_SCOPED_ROLES.includes(ctx.role) ? 'forbidden' : 'notFound';
@@ -173,17 +175,23 @@ export async function loadProfile(
   if (!result) return null;
   const profile = result.value;
   if (typeof profile === 'string' || profile.fit.status !== 'scored') return profile;
-  return { ...profile, explanation: await explanationOf(candidateId, job) };
+  return { ...profile, explanation: await explanationOf(workspaceId, candidateId, job) };
 }
 
 /**
  * The ranking explanation, asked after the profile's transaction has closed: the assessment module reads, asks the model
  * with no transaction open, then stores, each step in a short transaction of its own (AIV-P1-421), so a slow model holds
- * no pooled connection. A failure other than a refusal shows the profile with "Explanation unavailable, try again".
+ * no pooled connection. The steps run in the workspace the profile was read in, even if the member switched since. A
+ * failure of these steps (a pool timeout, a database error) other than a refusal shows the profile with "Explanation
+ * unavailable, try again"; a model failure gives the template, as before (AIV-P1-033).
  */
-async function explanationOf(candidateId: string, jobId: string): Promise<ProfileData['explanation']> {
+async function explanationOf(
+  workspaceId: string,
+  candidateId: string,
+  jobId: string,
+): Promise<ProfileData['explanation']> {
   try {
-    const explanation = await getAssessment().explainRanking(workspaceSteps(), candidateId, jobId);
+    const explanation = await getAssessment().explainRanking(workspaceSteps(workspaceId), candidateId, jobId);
     return explanation && { source: explanation.source, statements: explanation.statements };
   } catch (error) {
     unstable_rethrow(error);

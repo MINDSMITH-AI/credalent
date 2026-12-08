@@ -97,9 +97,11 @@ describe('Scenario: The issue is reproduced', () => {
 
 describe('Scenario: Pool acquire timeout fails fast', () => {
   // SAFETY: mutation check: dropped `acquireTimeoutMs` from createDb (no `acquiring`) -> this test failed (still waiting)
+  // SAFETY: mutation check: removed `if (gaveUp) throw` in `acquiring` -> this test failed (the late transaction ran)
   it('another request fails with PoolTimeoutError after the acquire time, naming no value; the late transaction runs nothing', async () => {
-    const main = pool({ max: 2, acquireTimeoutMs: 500 });
-    const release = await hold(main, 2);
+    // One connection, so the check below queues behind the late transaction until it has finished.
+    const main = pool({ max: 1, acquireTimeoutMs: 500 });
+    const release = await hold(main, 1);
     let ran = false;
     const started = Date.now();
     const late = withWorkspace(main, DEMO, async () => {
