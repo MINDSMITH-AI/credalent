@@ -28,7 +28,7 @@ test('signing in from a protected page returns to it', async ({ page }) => {
 });
 
 test('Scenario: Email and password sign-in lands on My desk', async ({ page }) => {
-  await signIn(page, { email: 'alex@example.com', button: 'Sign in' });
+  await signIn(page, { email: 'alex@example.com' });
   await desk(page);
 });
 
@@ -45,9 +45,9 @@ for (const headers of [
     context,
   }) => {
     await page.goto('/sign-in');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
-    const prefetch = await context.request.get('/signup', { headers, maxRedirects: 0 });
+    const prefetch = await context.request.get('/signup/start', { headers, maxRedirects: 0 });
     expect(prefetch.status()).toBe(204);
     expect(prefetch.headers()['set-cookie']).toBeUndefined();
     await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
@@ -58,7 +58,10 @@ for (const headers of [
 // The one link to /signup that goes through the Next router, whose fetch gets the 204 and falls back to a navigation.
 test('"Create workspace" on the sign-in page opens the tenant sign-up', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByRole('link', { name: 'Create workspace' }).click();
+  await page.getByRole('link', { name: 'Create a workspace' }).click();
+  // AIV-P1-349: the branded page first; its button starts the flow.
+  await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+  await page.getByRole('link', { name: 'Continue with email' }).click();
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
   await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
 });
@@ -68,7 +71,6 @@ test('"Create workspace" on the sign-in page opens the tenant sign-up', async ({
 // SAFETY: mutation check: sent "Continue with Google" to the tenant (signIn('entra')) in startSignIn -> this test failed
 test('Scenario: On a shared computer Google always shows the account chooser', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByLabel('Email').fill('alex@example.com');
   const authorize = page.waitForRequest((request) => new URL(request.url()).pathname === '/authorize');
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   const url = new URL((await authorize).url());
@@ -153,25 +155,27 @@ test('Scenario: The page offers only the two ways in and the artboard copy', asy
   await expect(page).toHaveTitle(/Credalent/);
   await expect(page.locator('body')).not.toContainText(/aivera/i);
   await expect(page.getByText('Hire on evidence, not claims.')).toBeVisible();
-  await expect(page.locator('mark')).toHaveCount(1);
-  await expect(page.locator('mark')).toHaveText('evidence');
+  // The headline's mark and the sample evidence card's (decorative).
+  await expect(page.locator('mark')).toHaveCount(2);
+  await expect(page.locator('mark').first()).toHaveText('evidence');
   for (const point of [
     'Every score cites the work it rests on.',
     'Claims are labelled as claims: what a CV says that no work shows yet.',
     'Nobody is rejected automatically.',
   ])
     await expect(page.getByRole('listitem').filter({ hasText: point })).toBeVisible();
-  await expect(page.getByText('Sign in to see your jobs and candidates.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create workspace' })).toHaveAttribute('href', '/signup');
+  await expect(page.getByText('Use your work email.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveAttribute('href', '/signup');
   await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Email')).toBeVisible();
-  await expect(page.getByText('You enter your password on the next page')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeVisible();
+  await expect(page.getByText('Next, you’ll enter your password on our secure sign-in page.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+  // The password is typed on the tenant's page: no field here, no forgot-password button.
+  await expect(page.getByLabel('Email')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Forgot password?' })).toHaveCount(0);
+  // Only what the tenant really offers (AIV-P1-057 adds single sign-on).
   await expect(page.getByText('Continue with single sign-on')).toHaveCount(0);
-  // Only what the user flow really offers.
-  await expect(page.getByText('Email me a code')).toHaveCount(0);
+  await expect(page.getByText('Email me a sign-in code')).toHaveCount(0);
   await expect(page.getByText('Continue with Microsoft')).toHaveCount(0);
 });
 
@@ -183,20 +187,6 @@ for (const next of ['https://evil.example', '//evil.example', '/jobs']) {
     await desk(page);
   });
 }
-
-// SAFETY: mutation check: removed the `method === 'reset'` transform in parseSignInForm -> this test failed
-test("Scenario: Forgot password opens the tenant's reset without my email in the URL", async ({ page }) => {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill('nadia@example.com');
-  const authorize = page.waitForRequest((request) => new URL(request.url()).pathname === '/authorize');
-  await page.getByRole('button', { name: 'Forgot password?' }).click();
-  const url = new URL((await authorize).url());
-  expect(url.origin).toBe('http://localhost:3299');
-  expect(url.searchParams.has('login_hint')).toBe(false);
-  expect(decodeURIComponent(url.href)).not.toMatch(/nadia|@example\.com/);
-  await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
-  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
-});
 
 // The session token's own expiry, read with the e2e-only secret: the cookie lives 30 days either way.
 async function sessionToken(context: BrowserContext) {
@@ -238,7 +228,7 @@ test('a sign-up right after a kept sign-in and sign-out gets the 8-hour session'
   await desk(page);
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await page.goto('/signup');
+  await page.goto('/signup/start');
   await page.getByLabel('Email', { exact: true }).fill(`nadia+kept-${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/app$/);
@@ -257,7 +247,7 @@ test('Scenario: Sign out', async ({ page, context }) => {
   // The tenant's own session outlives ours: the next sign-in must make the tenant ask again (shared computer).
   // SAFETY: mutation check: dropped `prompt: 'login'` from authorizationParams -> this test failed
   const authorize = page.waitForRequest((request) => new URL(request.url()).pathname === '/authorize');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   expect(new URL((await authorize).url()).searchParams.get('prompt')).toBe('login');
 });
 
@@ -276,10 +266,8 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
     // The skip link on every page first (AIV-P1-346).
     page.getByRole('link', { name: 'Skip to content' }),
     page.getByRole('link', { name: 'Credalent' }),
-    page.getByLabel('Email'),
     page.getByRole('checkbox', { name: 'Keep me signed in' }),
-    page.getByRole('button', { name: 'Forgot password?' }),
-    page.getByRole('button', { name: 'Sign in', exact: true }),
+    page.getByRole('button', { name: 'Continue with email', exact: true }),
     page.getByRole('button', { name: 'Continue with Google' }),
     page.getByRole('link', { name: 'Create workspace' }),
   ]) {
@@ -289,11 +277,9 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Keep me signed in' }).focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).toBeChecked();
-  await page.getByLabel('Email').focus();
-  await page.keyboard.type('alex@example.com');
+  await page.getByRole('button', { name: 'Continue with email', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
-  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('alex@example.com');
 });
 
 for (const theme of themes) {
@@ -318,20 +304,11 @@ for (const theme of themes) {
     await page.goto('/sign-in');
     const title = page.getByRole('heading', { level: 1, name: 'Sign in' });
     expect([await css(title, 'font-size'), await css(title, 'line-height')]).toEqual(['32px', '40px']);
-    const lead = page.getByText('Sign in to see your jobs and candidates.');
+    const lead = page.getByText('Use your work email.');
     expect([await css(lead, 'font-size'), await css(lead, 'line-height')]).toEqual(['16px', '24px']);
-    expect((await page.getByLabel('Email').boundingBox())?.height).toBe(44);
-    for (const name of ['Sign in', 'Continue with Google'])
+    for (const name of ['Continue with email', 'Continue with Google'])
       expect((await page.getByRole('button', { name, exact: true }).boundingBox())?.height).toBe(48);
-    expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('440px');
-    // "Keep me signed in" and "Forgot password?" share one row.
-    const [remember, forgot] = [
-      await page.getByRole('checkbox', { name: 'Keep me signed in' }).boundingBox(),
-      await page.getByRole('button', { name: 'Forgot password?' }).boundingBox(),
-    ];
-    expect(
-      Math.abs((remember?.y ?? 0) + (remember?.height ?? 0) / 2 - (forgot?.y ?? 0) - (forgot?.height ?? 0) / 2),
-    ).toBeLessThan(12);
+    expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
     expect(await css(page.getByRole('complementary'), 'background-color')).toBe('rgb(29, 25, 34)');
   });
 }

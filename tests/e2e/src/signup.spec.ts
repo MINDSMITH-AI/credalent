@@ -22,7 +22,11 @@ for (const theme of themes) {
       if (request.isNavigationRequest()) urls.push(decodeURIComponent(request.url()));
     });
     await page.goto('/');
-    await page.getByRole('link', { name: 'Create workspace' }).first().click();
+    await page.getByRole('link', { name: 'Create your workspace' }).first().click();
+    // AIV-P1-349: the branded page, then its button starts the flow.
+    await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('link', { name: 'Continue with email' }).click();
     await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
     await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
     await page.getByLabel('Email', { exact: true }).fill(`nadia+signup-${theme}-${Date.now()}@example.com`);
@@ -55,7 +59,7 @@ for (const theme of themes) {
       expect(await css(link, 'outline-style')).toBe('solid');
     }
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
   });
 }
 
@@ -101,4 +105,26 @@ test('Scenario Outline: An admin of "Demo Hiring Co" opening /signup sees My des
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
   await expect(page.getByText('Synthetic demo data', { exact: true })).toBeVisible();
+});
+
+// AIV-P1-349: viewing /signup never starts the flow, so it writes no sign-in cookie (only /signup/start does).
+// SAFETY: mutation check: called signIn('entra') in the /signup page render -> this test failed
+test('Scenario: Opening /signup sets no sign-in cookie, says what happens next and has a 48 px button', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/signup');
+  expect(await context.cookies()).toEqual([]);
+  await expect(page.getByText('Next, you’ll enter your password on our secure sign-in page.')).toBeVisible();
+  expect((await page.getByRole('link', { name: 'Continue with email' }).boundingBox())?.height).toBe(48);
+});
+
+test('Scenario: At phone width the sign-up button is on the first screen, with no sideways scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/signup');
+  const button = await page.getByRole('link', { name: 'Continue with email' }).boundingBox();
+  expect((button?.y ?? 9999) + (button?.height ?? 0)).toBeLessThanOrEqual(844);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

@@ -11,7 +11,7 @@ const password = process.env['E2E_RECRUITER_PASSWORD'];
 setup('sign in through Entra', async ({ page }) => {
   expect(email && password, 'E2E_RECRUITER_EMAIL and E2E_RECRUITER_PASSWORD are not set').toBeTruthy();
   await page.goto('/sign-in');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   await page.getByRole('textbox', { name: /email/i }).fill(email ?? '');
   await page.getByRole('button', { name: /^(next|continue)$/i }).click();
   await page.getByLabel(/password/i).fill(password ?? '');

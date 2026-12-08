@@ -256,7 +256,8 @@ test('Scenario: A tampered request after "Use another account" still ends at not
 test('Scenario Outline: "Create workspace" keeps a consent in progress through sign-up', async ({ page, baseURL }) => {
   await page.goto(authorizeUrl(baseURL ?? ''));
   await expect(page).toHaveURL(/\/sign-in\?next=%2Foauth%2Fconsent/);
-  await page.getByRole('link', { name: 'Create workspace' }).click();
+  await page.getByRole('link', { name: 'Create a workspace' }).click();
+  await page.getByRole('link', { name: 'Continue with email' }).click();
   await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
   const email = `nadia+consent-signup-${Date.now()}@example.com`;
   await page.getByLabel('Email', { exact: true }).fill(email);
