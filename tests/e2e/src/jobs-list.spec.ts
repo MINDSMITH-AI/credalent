@@ -107,11 +107,14 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
     await expectAccessible(page);
-    // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283).
+    // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283), and
+    // so does a next action read from My desk ("Ask 3 for proof", AIV-P1-321); a next action that is a button stays.
+    const table = page.getByRole('table', { name: 'Jobs' });
     await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
       fullPage: true,
       mask: [
-        page.getByRole('table', { name: 'Jobs' }).locator('tbody td:nth-child(3), tbody td:nth-child(5)'),
+        table.locator('tbody td:nth-child(3), tbody td:nth-child(5)'),
+        table.locator('tbody td:nth-child(7)').filter({ hasNot: page.getByRole('link') }),
         page.getByRole('radio', { name: /^Needs your action/ }),
       ],
     });

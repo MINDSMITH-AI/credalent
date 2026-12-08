@@ -81,7 +81,7 @@ test('Scenario: Questions for each gap, each cited: asked by keyboard, and her s
   await expectQuestions(page);
   // Guidance only (AGENTS.md 1.5): the fit line, with her score and rank, and her stage read as before.
   await expect(page.getByText(FIT, { exact: true })).toBeVisible();
-  await expect(page.getByText('Senior AI Engineer · New', { exact: true })).toBeVisible();
+  await expect(page.getByText('Senior AI Engineer · Round 1 complete', { exact: true })).toBeVisible();
 });
 
 for (const theme of themes) {
