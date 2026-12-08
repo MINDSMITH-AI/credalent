@@ -6,7 +6,14 @@ import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { WorkspacesContract } from '@credalent/workspaces';
-import { filesUseCases, readCleanFile, type BlobStore, type Uploader } from './application/files.ts';
+import {
+  filesUseCases,
+  findCleanFile,
+  readCleanBlob,
+  readCleanFile,
+  type BlobStore,
+  type Uploader,
+} from './application/files.ts';
 import { FileError, type UploadRequest } from './domain/files.ts';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from './contracts/index.ts';
 import { createCvFetcher, type Resolve } from './infrastructure/cvFetch.ts';
@@ -177,4 +184,13 @@ export const readFilePurposeAsSystem = async (tx: Tx, workspaceId: string, fileI
 export function createCleanFileReader(blobs: Pick<BlobStore, 'read'>) {
   return (tx: Tx, workspaceId: string, fileId: string) =>
     readCleanFile({ storeFor: fileStore, blobs }, tx, workspaceId, fileId);
+}
+
+/**
+ * `readCleanFile` for a handler that runs in steps (AIV-P1-422): the file's row in the `read` transaction it is given,
+ * the Blob read after that one closed.
+ */
+export function createStepsCleanFileReader(blobs: Pick<BlobStore, 'read'>) {
+  return async (read: <T>(work: (tx: Tx) => Promise<T>) => Promise<T>, workspaceId: string, fileId: string) =>
+    readCleanBlob(blobs, await read((tx) => findCleanFile({ storeFor: fileStore }, tx, workspaceId, fileId)));
 }

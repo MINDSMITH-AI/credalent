@@ -14,7 +14,7 @@ import {
   readPersonAsSystem,
 } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createConsumer, handleIn, type Delivery, type Handler } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import type { EvidenceContract, EvidencePortal, RecordEvidenceInput } from '@credalent/evidence';
 import {
@@ -26,7 +26,13 @@ import {
   readEvidenceForJobAsSystem,
 } from '@credalent/evidence/composition';
 import type { FilesContract } from '@credalent/files';
-import { createCleanFileReader, createFiles, createPortalUploads, type BlobStore } from '@credalent/files/composition';
+import {
+  createCleanFileReader,
+  createStepsCleanFileReader,
+  createFiles,
+  createPortalUploads,
+  type BlobStore,
+} from '@credalent/files/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -403,10 +409,10 @@ beforeAll(async () => {
   const handlers: Handler<unknown>[] = [
     createRequestAnsweredHandler({ now: () => NOW }) as Handler<unknown>,
     ...createFileReadHandlers({
-      db: app,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(app) }),
       readCleanFile: createCleanFileReader(blobs),
+      fetchCleanFile: createStepsCleanFileReader(blobs),
       recordContact: createContactRecorder(),
       readPerson: readPersonAsSystem,
       namePerson: nameUnnamedPerson,
@@ -415,7 +421,6 @@ beforeAll(async () => {
       now: () => NOW,
     }),
     ...createEvidenceMappingHandlers({
-      db: app,
       ai: createAiClient({
         provider: fakeProvider({
           completion: cvAnswer,
@@ -568,7 +573,8 @@ describe('Feature: Portal submissions become evidence (AIV-P1-042)', () => {
     );
     await rows(w1, sql`delete from evidence.inbox where consumer = 'evidence.request.answered'`);
     await withWorkspace(app, w1, (tx) =>
-      createRequestAnsweredHandler({ now: () => NOW }).handle(
+      handleIn(
+        createRequestAnsweredHandler({ now: () => NOW }),
         tx,
         envelope?.payload as { requestId: string; candidateId: string; jobId: string },
         { workspaceId: w1 } as Envelope,

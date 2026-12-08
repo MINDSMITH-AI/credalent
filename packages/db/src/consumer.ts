@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { log, meter } from '@credalent/observability';
 import { propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
+import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from './client.ts';
 import { envelopeSchema, type Envelope, type EventDefinition, type InboxTable } from './outbox.ts';
 import { backoffMs } from './relay.ts';
@@ -18,6 +19,59 @@ export type Delivery = {
   deadLetter(reason: string): Promise<void>;
 };
 
+/**
+ * What a handler that calls a model, GitHub, ACS or Document Intelligence uses to run read first, call outside, write
+ * last (AIV-P1-422): it reads in `read`, makes its calls with no transaction open, and stores in `write`.
+ */
+export type Steps = {
+  /** A short transaction in the envelope's workspace that claims nothing: the reads, and a failure to record. */
+  read<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+  /**
+   * The write transaction. The first call claims the message's inbox row before `work`, so exactly one copy's results
+   * are stored; a copy that lost the claim throws `AlreadyHandled`, which the consumer completes. A later call is a
+   * plain transaction. A handler that never writes is claimed by the consumer when it returns.
+   */
+  write<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
+};
+
+/** Thrown by `Steps.write` when another copy of the message was handled first; never retried. */
+export class AlreadyHandled extends Error {
+  override name = 'AlreadyHandled';
+}
+
+/** `Steps` over one transaction, for a test or a caller that already holds one. */
+export const stepsOver = (tx: Tx): Steps => ({ read: (work) => work(tx), write: (work) => work(tx) });
+
+/** `Steps` that open real transactions in `workspaceId` and claim no inbox row: for a test or a one-off caller. */
+export const plainSteps = (db: Db, workspaceId: string): Steps => ({
+  read: (work) => withWorkspace(db, workspaceId, work),
+  write: (work) => withWorkspace(db, workspaceId, work),
+});
+
+/** Runs a handler of either kind over `steps` (a `handle` handler in one write transaction): for a test. */
+export const handleWith = <P>(
+  handler: Handler<P>,
+  steps: Steps,
+  payload: P,
+  envelope: Envelope,
+  delivery?: { last: boolean },
+): Promise<void> =>
+  handler.handle
+    ? steps.write((tx) => handler.handle(tx, payload, envelope, delivery))
+    : handler.run(steps, payload, envelope, delivery);
+
+/** Runs a handler of either kind in the one transaction `tx`: for a test, or a caller that already holds one. */
+export const handleIn = <P>(
+  handler: Handler<P>,
+  tx: Tx,
+  payload: P,
+  envelope: Envelope,
+  delivery?: { last: boolean },
+): Promise<void> =>
+  handler.handle
+    ? handler.handle(tx, payload, envelope, delivery)
+    : handler.run(stepsOver(tx), payload, envelope, delivery);
+
 /** A module's handler for one event type, exported from its infrastructure and registered by the worker. */
 export type Handler<P> = {
   event: EventDefinition<P>;
@@ -25,12 +79,22 @@ export type Handler<P> = {
   inbox: InboxTable;
   /** Unique per handler; with the message id, the inbox key. */
   consumer: string;
-  /**
-   * Runs in the envelope's workspace transaction (ADR-005); throw to retry. `delivery.last` is true on the delivery that
-   * dead-letters on a throw, so a handler can record a visible failure only then (AIV-P1-134).
-   */
-  handle(tx: Tx, payload: P, envelope: Envelope, delivery?: { last: boolean }): Promise<void>;
-};
+} & (
+  | {
+      /**
+       * Runs in the envelope's workspace transaction (ADR-005), held for the whole handler; throw to retry.
+       * `delivery.last` is true on the delivery that dead-letters on a throw, so a handler can record a visible failure
+       * only then (AIV-P1-134). For a handler that calls nothing outside the database.
+       */
+      handle(tx: Tx, payload: P, envelope: Envelope, delivery?: { last: boolean }): Promise<void>;
+      run?: undefined;
+    }
+  | {
+      /** As `handle`, but opens its own short transactions through `steps`, and may call outside between them. */
+      run(steps: Steps, payload: P, envelope: Envelope, delivery?: { last: boolean }): Promise<void>;
+      handle?: undefined;
+    }
+);
 
 /** Service Bus scheduled enqueue (AIV-P0-015); the caller stores the sequence number to cancel it. */
 export type Scheduler = {
@@ -68,7 +132,7 @@ const deadLettered = meter.createCounter('credalent.worker.dead_lettered', {
 
 /**
  * The worker's consumer for one queue: parses the envelope, runs each handler for its type once per message id (the
- * inbox row is written in the handler's workspace transaction, so a duplicate delivery is completed without work),
+ * inbox row is written in the handler's workspace transaction (a `run` handler's first `write`), so a duplicate delivery is completed without work),
  * and settles by `decide`. Each message is handled in a trace of its own, linked to the span named by the envelope's
  * `correlationId`. Once `signal` aborts, a
  * message waiting out its back-off is abandoned at once; `drain` resolves when every message in flight is settled.
@@ -86,6 +150,49 @@ export function createConsumer(opts: {
   const handlers = Map.groupBy(opts.handlers, (h) => h.event.type);
   const tracer = trace.getTracer('credalent');
   const inFlight = new Set<Promise<void>>();
+
+  const claim = async (tx: Tx, each: Handler<unknown>, message: Envelope) =>
+    (
+      await tx
+        .insert(each.inbox)
+        .values({ consumer: each.consumer, messageId: message.id, workspaceId: message.workspaceId, handledAt: now() })
+        .onConflictDoNothing()
+        .returning({ messageId: each.inbox.messageId })
+    ).length === 1;
+
+  /** One handler for one message: `handle` in a single transaction, or `run` through short ones (AIV-P1-422). */
+  async function handleOne(each: Handler<unknown>, payload: unknown, message: Envelope, last: boolean) {
+    const scoped = <T>(work: (tx: Tx) => Promise<T>) => withWorkspace(db, message.workspaceId, work);
+    if (each.handle)
+      return scoped(async (tx) => {
+        if (!(await claim(tx, each, message))) throw new AlreadyHandled();
+        await each.handle?.(tx, payload, message, { last });
+      });
+    // A copy that was handled already makes no outside call at all; two copies in flight at once are told apart by the
+    // claim in the first write.
+    await scoped(async (tx) => {
+      const [done] = await tx
+        .select({ messageId: each.inbox.messageId })
+        .from(each.inbox)
+        .where(and(eq(each.inbox.consumer, each.consumer), eq(each.inbox.messageId, message.id)));
+      if (done) throw new AlreadyHandled();
+    });
+    let claimed = false;
+    const steps: Steps = {
+      read: scoped,
+      write: async (work) => {
+        const result = await scoped(async (tx) => {
+          if (!claimed && !(await claim(tx, each, message))) throw new AlreadyHandled();
+          return work(tx);
+        });
+        claimed = true;
+        return result;
+      },
+    };
+    await each.run?.(steps, payload, message, { last });
+    // A handler with nothing to store (a coalesced or rescheduled request) is still handled once.
+    if (!claimed) await scoped((tx) => claim(tx, each, message));
+  }
 
   async function run(delivery: Delivery): Promise<Outcome> {
     const envelope = envelopeSchema.safeParse(delivery.body);
@@ -124,23 +231,14 @@ export function createConsumer(opts: {
           let failed = false;
           let failure: unknown;
           for (const each of forType) {
-            await withWorkspace(db, message.workspaceId, async (tx) => {
-              const [first] = await tx
-                .insert(each.inbox)
-                .values({
-                  consumer: each.consumer,
-                  messageId: message.id,
-                  workspaceId: message.workspaceId,
-                  handledAt: now(),
-                })
-                .onConflictDoNothing()
-                .returning({ messageId: each.inbox.messageId });
-              if (!first) return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
-              await each.handle(tx, payload.data, message, { last: delivery.deliveryCount >= MAX_DELIVERIES });
-            }).catch((error: unknown) => {
-              if (!failed || failure instanceof PermanentFailure) failure = error;
-              failed = true;
-            });
+            await handleOne(each, payload.data, message, delivery.deliveryCount >= MAX_DELIVERIES).catch(
+              (error: unknown) => {
+                if (error instanceof AlreadyHandled)
+                  return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
+                if (!failed || failure instanceof PermanentFailure) failure = error;
+                failed = true;
+              },
+            );
           }
           if (failed) throw failure;
           return 'handled';

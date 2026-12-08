@@ -1,0 +1,2 @@
+ALTER TABLE "notifications"."message" DROP CONSTRAINT "message_status_check";--> statement-breakpoint
+ALTER TABLE "notifications"."message" ADD CONSTRAINT "message_status_check" CHECK ("notifications"."message"."status" in ('queued', 'sending', 'sent', 'failed', 'bounced', 'cancelled'));

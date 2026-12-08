@@ -19,6 +19,7 @@ test('Scenario: The list shows each version with its reason: the last row is ver
   await expect(page).toHaveTitle('Master data versions');
   const table = page.getByRole('table', { name: 'Published master data versions' });
   await expect(table.getByRole('columnheader', { name: 'Published (Asia/Dubai)' })).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('ops.catalogue'); // AIV-P1-371: no raw message key
   const last = table.getByRole('row').last();
   await expect(last).toContainText('Version 1');
   await expect(last).toContainText('System');

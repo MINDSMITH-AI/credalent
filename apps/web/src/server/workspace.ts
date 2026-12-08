@@ -43,10 +43,11 @@ export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promis
 /**
  * The steps of a use case that asks a model between short transactions (AIV-P1-169): each runs as `inActiveWorkspace`
  * does, in the workspace the first step found, so a workspace switch while the model answers cannot move a later step.
- * No active workspace, or not a member there, renders the 403 page.
+ * No active workspace, or not a member there, renders the 403 page. `workspaceId` pins the workspace an earlier
+ * transaction of the same request already ran in; membership is still checked at every step.
  */
-export function workspaceSteps(): InWorkspace {
-  let pinned: string | undefined;
+export function workspaceSteps(workspaceId?: string): InWorkspace {
+  let pinned = workspaceId;
   return async (work) => {
     const userId = await getSessionUserId();
     if (!userId) redirect('/sign-in');

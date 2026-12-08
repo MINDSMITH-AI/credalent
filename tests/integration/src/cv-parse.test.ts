@@ -12,13 +12,19 @@ import {
   nameUnnamedPerson,
   readPersonAsSystem,
 } from '@credalent/candidates/composition';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, MAX_DELIVERIES, type Delivery } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
-import { createCleanFileReader, createFiles, type BlobStore } from '@credalent/files/composition';
+import {
+  createCleanFileReader,
+  createStepsCleanFileReader,
+  createFiles,
+  type BlobStore,
+} from '@credalent/files/composition';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
@@ -26,6 +32,7 @@ import { context, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { TracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import type { MockLanguageModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -56,6 +63,8 @@ const DI = 'https://docintel.credalent.example';
 /** A layout, `unavailable` (a 504), or an HTTP status every analyze request for that CV is refused with. */
 const layouts = new Map<string, object | 'unavailable' | number>();
 let analyzeCalls = 0;
+/** How long Document Intelligence and the model each take to answer; 0 answers at once (AIV-P1-422). */
+let outsideDelayMs = 0;
 /** The next this many analyze requests, whatever the CV, are answered 401 (AIV-P1-172). */
 let authFailures = 0;
 /** What the refusals' bodies quote, as the service's messages can: it must never reach a log (AGENTS.md 1.2). */
@@ -99,6 +108,7 @@ function layoutOf(pages: string[][], hide: { tiny?: string; white?: string } = {
 const docintel = setupServer(
   http.post(`${DI}/documentintelligence/documentModels/prebuilt-layout:analyze`, async ({ request }) => {
     analyzeCalls++;
+    if (outsideDelayMs) await sleep(outsideDelayMs);
     expect(request.headers.get('authorization')).toBe('Bearer synthetic-entra-token');
     const { base64Source } = (await request.json()) as { base64Source: string };
     const bytes = Buffer.from(base64Source, 'base64');
@@ -242,16 +252,21 @@ const scheduler = {
 /** Delivers the envelopes to the worker's CV handlers, as Service Bus would on delivery `deliveryCount`. */
 async function consume(envelopes: Envelope[], completion: string, deliveryCount = 1, db = app): Promise<string[]> {
   const handlers = createFileReadHandlers({
-    db,
     documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
     ai: createAiClient({
       provider: {
         ...fakeProvider(),
         languageModel: (d) => {
           const fixtures = [{ when: REFUSED_LINE, status: 400, body: REFUSAL }];
-          const model = fakeProvider({ completion, fixtures }).languageModel(d);
+          const model = fakeProvider({ completion, fixtures }).languageModel(d) as MockLanguageModelV4;
           models.push(model as unknown as { doGenerateCalls: { prompt: unknown }[] });
-          return model;
+          const generate = model.doGenerate.bind(model);
+          return Object.assign(model, {
+            doGenerate: async (options: Parameters<typeof generate>[0]) => {
+              if (outsideDelayMs) await sleep(outsideDelayMs);
+              return generate(options);
+            },
+          });
         },
       },
       budget: budgetSpent
@@ -259,6 +274,7 @@ async function consume(envelopes: Envelope[], completion: string, deliveryCount 
         : createAiTokenBudget(db),
     }),
     readCleanFile: createCleanFileReader(blobs),
+    fetchCleanFile: createStepsCleanFileReader(blobs),
     recordContact: createContactRecorder(),
     readPerson: readPersonAsSystem,
     namePerson: nameUnnamedPerson,
@@ -534,6 +550,64 @@ describe('Scenario: Extraction that cites text not in the CV is rejected', () =>
       'ai citation failure',
     );
     warn.mockRestore();
+  });
+});
+
+describe('Scenario: No transaction is open while Document Intelligence and the model answer (AIV-P1-422)', () => {
+  // SAFETY: mutation check: ran the handler's steps in one transaction (consumer handleOne passed one tx to both) -> this test failed (idle in transaction for 5 s)
+  it('4 parses in flight with slow calls leave no session idle in transaction beyond a second, and each stores once', async () => {
+    const names = ['Layla Nasser', 'Omar Khalil', 'Huda Saleh', 'Tariq Aziz'];
+    const sources: string[] = [];
+    for (const name of names) {
+      const candidateId = await person(name);
+      const marker = randomUUID();
+      layouts.set(marker, layoutOf([[name, 'Skills: Python, PostgreSQL']]));
+      const fileId = await upload(Buffer.from(`%PDF-1.7 ${marker} synthetic`));
+      sources.push(
+        (await as(w1, (ctx) => evidence.requestCvParse(ctx, { candidateId, fileId, synthetic: true }))).sourceId,
+      );
+    }
+    const sent: Envelope[] = [];
+    await createRelay({
+      db: relayDb,
+      schemas: ['evidence', 'files'],
+      queueFor: (type) => (type === CvParseRequestedV1.type ? EVIDENCE_QUEUE : 'assessment'),
+      send: async (queue, envelope) => void (queue === EVIDENCE_QUEUE && sent.push(envelope)),
+      now: () => NOW,
+    })();
+    expect(sent).toHaveLength(4);
+
+    outsideDelayMs = 2500;
+    const before = models.length;
+    let oldest = 0;
+    const sampler = setInterval(() => {
+      void admin
+        .execute<{ age: number }>(
+          sql`select coalesce(max(extract(epoch from clock_timestamp() - state_change)), 0)::float as age
+              from pg_stat_activity where state = 'idle in transaction' and usename = 'aivera_app'`,
+        )
+        .then(([row]) => void (oldest = Math.max(oldest, row?.age ?? 0)));
+    }, 200);
+    try {
+      const settled = (await Promise.all(sent.map((envelope) => consume([envelope], answer({}))))).flat();
+      expect(settled).toEqual(['complete', 'complete', 'complete', 'complete']);
+    } finally {
+      clearInterval(sampler);
+      outsideDelayMs = 0;
+    }
+    expect(oldest).toBeLessThan(1);
+    for (const sourceId of sources)
+      expect((await as(w1, (ctx) => evidence.getCvParse(ctx, sourceId)))?.status).toBe('parsed');
+    // The same messages again (a redelivery): the inbox keeps each result written once, with no further model call.
+    const calls = models.length;
+    expect(calls - before).toBe(4);
+    expect((await Promise.all(sent.map((envelope) => consume([envelope], answer({}))))).flat()).toEqual([
+      'complete',
+      'complete',
+      'complete',
+      'complete',
+    ]);
+    expect(models.length).toBe(calls);
   });
 });
 

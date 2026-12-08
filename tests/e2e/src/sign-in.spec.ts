@@ -121,6 +121,29 @@ test('Scenario: A refused sign-in adds nothing (explicit email_verified false)',
   await expect(page).toHaveURL(/\/sign-in/);
 });
 
+// SAFETY: mutation check: hd check removed from trustedEmail -> this test failed
+test('Scenario: Google on a company domain without hd is not trusted, and adds no method', async ({
+  page,
+  context,
+}) => {
+  const email = newAddress('rhea.recruiter');
+  await signIn(page, { email });
+  await noWorkspace(page);
+  const byPassword = await sessionToken(context);
+  await context.clearCookies();
+  await signIn(page, { email, button: 'Continue with Google', hosted: false });
+  await expect(page).toHaveURL(/\/sign-in/);
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'We could not confirm this email. Use the sign-in you used before.' }),
+  ).toBeVisible();
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/sign-in/);
+  // The user is untouched: signing in the first way again is still the same user.
+  await signIn(page, { email });
+  await noWorkspace(page);
+  expect((await sessionToken(context)).sub).toBe(byPassword.sub);
+});
+
 // The password is typed on the tenant's page, never in the app, so "Password" is the note under the email field.
 test('Scenario: The page offers only the two ways in and the artboard copy', async ({ page }) => {
   await page.goto('/sign-in');
@@ -277,6 +300,9 @@ for (const theme of themes) {
     await page.goto('/sign-in?error=unverified_email');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
+    await expectAccessible(page);
+    await page.goto('/sign-in?error=email_not_confirmed');
+    await expect(page.getByRole('alert').filter({ hasText: 'We could not confirm this email.' })).toBeVisible();
     await expectAccessible(page);
   });
 }

@@ -50,7 +50,10 @@ const publishQueued: QueuePorts['publishQueued'] = (tx, row, notBefore) =>
     ...(notBefore && { notBefore }),
   });
 
-/** `cancelQueued`: the rows are locked first, so a send in progress (which locks its row) finishes before this reads. */
+/**
+ * `cancelQueued`: the rows are locked first, so a send that is claiming its row finishes that before this reads; a row
+ * already `sending` is out of ACS's hands and counts as sent (AIV-P1-422).
+ */
 async function cancelQueued(
   ctx: { tx: Tx; workspaceId: string },
   causedBy: string,
@@ -62,7 +65,7 @@ async function cancelQueued(
     template && eq(message.template, template),
   );
   const rows = await ctx.tx.select({ status: message.status }).from(message).where(mine).for('update');
-  if (rows.some((r) => r.status === 'sent' || r.status === 'bounced')) return false;
+  if (rows.some((r) => r.status === 'sent' || r.status === 'sending' || r.status === 'bounced')) return false;
   await ctx.tx
     .update(message)
     .set({ status: 'cancelled' })
@@ -246,7 +249,7 @@ export function createEmailHandler(config: {
     event: EmailQueuedV1,
     inbox,
     consumer: 'notifications.send',
-    handle: (tx, { messageId }) =>
+    run: (steps, { messageId }) =>
       sendQueued(
         {
           // Locked: an "Undo send" (cancelQueued) waits for a send in progress, then finds it sent.
@@ -268,7 +271,7 @@ export function createEmailHandler(config: {
           publishNotDelivered: publishNotDelivered(now),
           now,
         },
-        tx,
+        steps,
         messageId,
       ),
   };

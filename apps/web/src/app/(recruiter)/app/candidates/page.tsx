@@ -1,4 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { buttonClassName } from '@credalent/ui';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { parseView } from '@/features/people/domain/viewParam.ts';
 import { loadPeople } from '@/features/people/services/loadPeople.ts';
@@ -27,7 +29,14 @@ export default async function CandidatesPage({
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader title={t('shell.nav.candidates')} />
+      <PageHeader
+        title={t('shell.nav.candidates')}
+        actions={
+          <Link href="/app/packs" className={buttonClassName('secondary')}>
+            {t('shell.nav.packs')}
+          </Link>
+        }
+      />
       <div className="flex flex-col gap-4">
         <ViewSwitchClient value={view} />
         {data ? <PeopleClient data={data} /> : <AllPeopleClient />}

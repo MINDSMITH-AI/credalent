@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { IdentityStore } from '../application/identity.ts';
 import { signInMethod, user } from './schema.ts';
 
@@ -9,20 +9,26 @@ export function identityStore(tx: Tx): IdentityStore {
   const findBy = async (where: ReturnType<typeof eq>) =>
     (await tx.select(userColumns).from(user).where(where))[0] ?? null;
   return {
-    async findByMethod(issuer, subject) {
+    async findByMethod(issuer, subjects) {
       const [row] = await tx
         .select(userColumns)
         .from(signInMethod)
         .innerJoin(user, eq(user.id, signInMethod.userId))
-        .where(and(eq(signInMethod.issuer, issuer), eq(signInMethod.subject, subject)));
+        .where(and(eq(signInMethod.issuer, issuer), inArray(signInMethod.subject, subjects)))
+        // The current key (first) wins over an older one.
+        .orderBy(desc(sql`${signInMethod.subject} = ${subjects[0]}`));
       return row ?? null;
     },
     findById: (id) => findBy(eq(user.id, id)),
     async findOrInsertByEmail(values) {
-      await tx.insert(user).values(values).onConflictDoNothing({ target: user.email });
+      const inserted = await tx
+        .insert(user)
+        .values(values)
+        .onConflictDoNothing({ target: user.email })
+        .returning({ id: user.id });
       const found = await findBy(eq(user.email, values.email));
       if (!found) throw new Error('identity.user insert returned no row');
-      return found;
+      return { user: found, created: inserted.length > 0 };
     },
     async attachMethod(userId, issuer, subject) {
       await tx.insert(signInMethod).values({ userId, issuer, subject }).onConflictDoNothing();

@@ -40,7 +40,9 @@ export function tradeoffUseCases(ports: TradeoffPorts) {
      */
     // shortcut: not stored, so every ask is a model call and a reload loses the text; store it per set of snapshots
     // (with the candidates' deletion reaching it) if pilot recruiters re-open comparisons.
-    // shortcut: the model is called inside the request's transaction, as `explainRanking` does.
+    // shortcut: the model is called inside the request's transaction (the web pool fails a wait for a connection
+    // after 10 s instead of deadlocking); split it into steps as `explainRanking` does (AIV-P1-421) if pilot traffic
+    // shows waits.
     async compareTradeoffs(
       ctx: WorkspaceContext,
       jobId: string,

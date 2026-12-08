@@ -531,6 +531,7 @@
     "createWorkspace": "Create a workspace",
     "errors": {
       "unverifiedEmail": "Verify your email to continue.",
+      "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
       "unavailable": "Sign-in is not available here.",
       "failed": "Sign-in did not finish. Try again."
     }
@@ -1452,10 +1453,13 @@
         "publishedAt": "{at, date, short} {at, time, ::HHmm}",
         "system": "System",
         "unknown": "Unknown operator",
-        "counts": "{added, number} added · {edited, number} edited · {deleted, number} deleted",
+        "added": "{count, number} added",
+        "edited": "{count, number} edited",
+        "retired": "{count, number} retired",
+        "noChanges": "No changes",
         "first": "First version",
         "noEval": "No eval run",
-        "empty": "No master data version is published yet.",
+        "empty": "No versions yet",
         "pages": "Page {page, number} of {count, number}",
         "previous": "Previous page",
         "next": "Next page",
@@ -3032,6 +3036,7 @@
     }
   },
   "packsList": {
+    "lead": "A decision pack is the shortlist of a job’s candidates with their cited evidence, where you record each decision and its reason.",
     "caption": "Decision packs in this workspace",
     "columns": {
       "job": "Job",
@@ -3407,6 +3412,14 @@
       }
     },
     "send": {
+      "decisionTitle": "Decision",
+      "decisionNone": "No decision recorded yet",
+      "recordDecision": "Record decision",
+      "openDecisionPack": "Open decision pack",
+      "noPack": "A decision is recorded on a decision pack. Add candidates to one from the ranking.",
+      "noGuide": "This job has no approved scoring guide yet, so there is nothing to rank or send. Approve the guide first.",
+      "toGuide": "Open the scoring guide",
+      "noInterview": "No one is at Interview yet, so there is nothing to send.",
       "title": "Send the shortlist to {client}",
       "titleNoClient": "Send the shortlist",
       "lead": "Three steps. {name} gets one page in your brand and answers with one click per person.",
@@ -3796,6 +3809,7 @@
     "whyTitle": "Why they are ranked here",
     "withoutAi": "Summary generated without AI",
     "noExplanation": "No explanation is available yet.",
+    "explanationUnavailable": "Explanation unavailable, try again",
     "markLabel": "cited evidence",
     "source": "Source: {label}",
     "evidenceIntro": "Highlighted text is the exact evidence the assessment rests on.",
