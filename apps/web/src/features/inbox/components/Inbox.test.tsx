@@ -196,6 +196,13 @@ describe('Inbox', () => {
     expect(within(rowOf('Anna Schmidt')).getByRole('link', { name: 'Check before acting' })).toBeTruthy();
     expect(within(rowOf('Anna Schmidt')).queryByText(/Applied to/)).toBeNull();
   });
+
+  it('AIV-P2-140: a person a new application brought back reads "Was archived on", with an icon', () => {
+    const hala = { ...row('p-hala', 'Hala Saleh', done(2, null)), wasArchivedAt: new Date('2026-12-03T09:00:00.000Z') };
+    show(<Inbox view={ready({ rows: [hala] })} />);
+    const flag = within(rowOf('Hala Saleh')).getByText('Was archived on 3 Dec 2026');
+    expect(flag.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
 });
 
 const youssef = (jobs: number, restsOn: Parameters<typeof done>[1] = { source: 'cv_only' }) => ({
