@@ -7,7 +7,12 @@ import { createAiClient, fakeProvider, type AiProvider } from '@credalent/ai';
 import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
-import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
+import {
+  createCandidates,
+  displayNamesInWorkspace,
+  readPersonAsSystem,
+  workspaceNamesAsSystem,
+} from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createConsumer, type Delivery } from '@credalent/db/consumer';
 import type { Envelope } from '@credalent/db/outbox';
@@ -91,18 +96,18 @@ const urlFor = (role: string) =>
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
-/** What the top-bar search sends: the member's applicants' names, and their applications on the jobs they see. */
-async function applicationsOf(ctx: WorkspaceContext): Promise<Omit<EvidenceSearchInput, 'query'>> {
-  const applicants = [];
+/** What the top-bar search sends: the member's applications on the jobs they see. */
+async function applicationsOf(ctx: WorkspaceContext): Promise<EvidenceSearchInput['applications']> {
+  const applications = [];
   for (const job of await jobs.listJobs(ctx))
-    for (const a of await intake.listApplicationsForJob(ctx, job.id)) applicants.push({ ...a, jobId: job.id });
-  return {
-    names: applicants.flatMap((a) => (a.displayName ? [a.displayName] : [])),
-    applications: applicants.map((a) => ({ candidateId: a.personId, jobId: a.jobId })),
-  };
+    for (const a of await intake.listApplicationsForJob(ctx, job.id))
+      applications.push({ candidateId: a.personId, jobId: job.id });
+  return applications;
 }
 const searchAs = (userId: string, workspaceId: string, query: string) =>
-  as(userId, workspaceId, async (ctx) => evidence.searchEvidence(ctx, { query, ...(await applicationsOf(ctx)) }));
+  as(userId, workspaceId, async (ctx) =>
+    evidence.searchEvidence(ctx, { query, applications: await applicationsOf(ctx) }),
+  );
 const hitIds = (result: Awaited<ReturnType<typeof searchAs>>) =>
   result.status === 'found' ? result.hits.map((h) => h.itemId) : [];
 
@@ -210,14 +215,10 @@ beforeAll(async () => {
   jobs = createJobs(workspaces, audit, () => NOW);
   intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit, () => NOW);
   index = createSearchIndex({ db: app, ai, now: () => NOW });
-  evidence = createEvidence(
-    workspaces,
-    audit,
-    () => NOW,
-    createCandidateJobResolver(jobs),
-    undefined,
-    (...args) => index.searchSimilar(...args),
-  );
+  evidence = createEvidence(workspaces, audit, () => NOW, createCandidateJobResolver(jobs), undefined, {
+    searchSimilar: index.searchSimilar,
+    names: workspaceNamesAsSystem,
+  });
 
   const newWorkspace = async (name: string, creatorUserId: string) =>
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId })).id;
@@ -306,10 +307,24 @@ describe('Scenario: Find evidence by meaning', () => {
       itemId: harness,
       candidateId: sara,
       jobId: sae,
+      anchorItemId: null,
       label: 'llm-eval-harness',
       excerpt: 'authored 412 of 460 commits',
       provenance: 'corroborated',
     });
+  });
+
+  it("opens the card the job's profile shows: once the item is linked to the job, the result anchors on it", async () => {
+    const anchorOf = async () => {
+      const found = await searchAs(AYESHA, meridian, 'evaluation harness');
+      return found.status === 'found' ? found.hits.find((h) => h.itemId === harness)?.anchorItemId : undefined;
+    };
+    // Not on any card yet: the result opens the profile alone.
+    expect(await anchorOf()).toBeNull();
+    await as(AYESHA, meridian, (ctx) =>
+      evidence.linkToCompetency(ctx, harness, { jobId: sae, competencyId: crypto.randomUUID(), level: 4 }, 'Checked'),
+    );
+    expect(await anchorOf()).toBe(harness);
   });
 
   it('"zzzz" finds no evidence: the nearest unrelated item is no match', async () => {
@@ -461,11 +476,17 @@ describe('Scenario Outline: Evidence results only from jobs the member can see',
     const tampered = await as(RASHID, meridian, async (ctx) =>
       evidence.searchEvidence(ctx, {
         query: 'evaluation harness',
-        names: [],
-        applications: [...(await applicationsOf(ctx)).applications, { candidateId: sara, jobId: sae }],
+        applications: [...(await applicationsOf(ctx)), { candidateId: sara, jobId: sae }],
       }),
     );
     expect(tampered.status === 'found' && tampered.hits.map((h) => h.candidateId)).not.toContain(sara);
+  });
+
+  // SAFETY: mutation check: passed `names: []` instead of search.names in searchEvidence -> this test failed (sent "Sara Al Qahtani")
+  it("redacts a name the member cannot see: Rashid's query naming Sara goes out as [CANDIDATE]", async () => {
+    embedded.length = 0;
+    await searchAs(RASHID, meridian, 'Sara Al Qahtani evaluation harness');
+    expect(embedded).toEqual(['[CANDIDATE] evaluation harness']);
   });
 
   it('Noor Panel, an interviewer granted no job: nothing is found', async () => {

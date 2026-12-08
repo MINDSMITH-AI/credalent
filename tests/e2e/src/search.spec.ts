@@ -94,8 +94,8 @@ test('Scenario: A claim is labelled a claim: "cut cost" finds a CV claim with it
   await page.goto('/app');
   const palette = await search(page, 'cut cost');
   const claim = palette.getByRole('link', { name: /^Youssef Aziz · CV/ });
-  // "cut" and "cost" are marked, each with the highlighter's hidden label before it.
-  await expect(claim.locator('mark')).toHaveText(['matches your search cut', 'matches your search cost']);
+  // A claim stays plain: the highlighter marks cited evidence, never a claim (DESIGN.md).
+  await expect(claim.locator('mark')).toHaveCount(0);
   await expect(claim).toContainText('per request by 40%.');
   await expect(claim).toContainText('Claim, not yet shown in work');
 });

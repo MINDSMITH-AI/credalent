@@ -332,11 +332,12 @@ export interface EvidenceContract {
   listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceItemView[]>;
   /**
    * The top-bar search's Evidence group (AIV-P1-162): at most five items nearest in meaning to the
-   * query, from this workspace only, each with its own excerpt, source label and provenance. A hit is kept only for a
-   * candidate of `applications`, once `candidate.view` on that application's job is authorised, so a job-scoped
-   * hiring owner or interviewer finds evidence only on jobs granted to them. The query is redacted (`names`, every
-   * email and phone) before it is embedded. `unavailable` when the model or the workspace's AI budget cannot serve it.
-   * Reads only: it changes no score, rank or stage.
+   * query, from this workspace only, each with its own excerpt, source label, provenance and the item its job's profile
+   * shows for it (`anchorItemId`). A hit is kept only for a candidate of `applications`, once `candidate.view` on that
+   * application's job is authorised, so a job-scoped hiring owner or interviewer finds evidence only on jobs granted to
+   * them. The query is redacted (every named person in the workspace, every email and phone) before it is embedded.
+   * `unavailable` when the model or the workspace's AI budget cannot serve it. Reads only: it changes no score, rank or
+   * stage.
    */
   searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchResult>;
   /** The item with its source and every competency link, or null when the workspace has none. Admins and recruiters. */

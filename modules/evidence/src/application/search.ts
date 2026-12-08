@@ -2,7 +2,7 @@ import { AiUnavailable, BudgetExceeded, type Identifiers } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { Provenance } from '../domain/evidence.ts';
-import type { Ports } from './evidence.ts';
+import type { EvidenceItemView, Ports } from './evidence.ts';
 
 // AIV-P1-162: evidence found by meaning from the top-bar search. Each recorded item's source label and excerpt is
 // indexed after its source commits (`indexEvidence`, the `evidence.search.index` job); @credalent/ai redacts the
@@ -10,7 +10,7 @@ import type { Ports } from './evidence.ts';
 // no score, rank or stage reads it.
 
 /** The vectors' owner module in `search.chunk`. */
-export const SEARCH_OWNER = 'evidence';
+const SEARCH_OWNER = 'evidence';
 /** The most results the Evidence group shows. */
 export const MAX_EVIDENCE_RESULTS = 5;
 /** Hits read before the job filter, so up to MAX_EVIDENCE_RESULTS can survive it; search clamps to 20. */
@@ -18,8 +18,6 @@ const OVERFETCH = 20;
 
 export type EvidenceSearchInput = {
   query: string;
-  /** People the query may name (the member's applicants): each becomes `[CANDIDATE]` before the query is embedded. */
-  names: readonly string[];
   /**
    * The applications the member's jobs list. A hit is kept only for a candidate listed here, and only once
    * `candidate.view` is authorised on that application's job (job-scoped roles, ADR-005 point 6).
@@ -33,6 +31,11 @@ export type EvidenceSearchHit = {
   candidateId: string;
   /** The job the hit was authorised on, which its profile link opens. */
   jobId: string;
+  /**
+   * The item the job's evidence profile shows for the hit: the hit itself when it is linked to the job's competencies,
+   * else an item of the job's newest mapping run cited from the same source; null when neither is on the profile yet.
+   */
+  anchorItemId: string | null;
   label: string;
   excerpt: string;
   provenance: Provenance;
@@ -41,16 +44,27 @@ export type EvidenceSearchHit = {
 /** `unavailable`: the model could not embed the query (AiUnavailable) or the workspace's AI budget is spent. */
 export type EvidenceSearchResult = { status: 'found'; hits: EvidenceSearchHit[] } | { status: 'unavailable' };
 
-export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob'> & {
-  /** `@credalent/ai/search`'s `searchSimilar`; absent when the app has no model, so evidence search is unavailable. */
-  searchSimilar?: (
+/** Search over `search.chunk` and the names to redact; absent when the app has no model, so search is unavailable. */
+export type EvidenceSearch = {
+  /** `@credalent/ai/search`'s `searchSimilar`, which redacts `names`, every email and phone before it embeds. */
+  searchSimilar(
     workspaceId: string,
     query: string,
     options: { ownerModule: string; limit: number; names: readonly string[] },
-  ) => Promise<{ ownerId: string }[]>;
+  ): Promise<{ ownerId: string }[]>;
+  /** Every named person in the workspace (the candidates module's `workspaceNamesAsSystem`). */
+  names(tx: Tx, workspaceId: string): Promise<string[]>;
 };
 
-export function searchUseCases({ storeFor, authorize, candidateJob, searchSimilar }: SearchPorts) {
+export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob'> & { search?: EvidenceSearch };
+
+/** The item the profile's cards show for `item`: itself when linked to the job, else one cited from its source. */
+const anchorOf = (item: EvidenceItemView, profile: readonly EvidenceItemView[]) => {
+  const onCard = profile.filter((i) => i.competencies.length > 0);
+  return (onCard.find((i) => i.id === item.id) ?? onCard.find((i) => i.sourceId === item.sourceId))?.id ?? null;
+};
+
+export function searchUseCases({ storeFor, authorize, candidateJob, search }: SearchPorts) {
   const mayView = async (ctx: WorkspaceContext, candidateId: string, jobId: string) => {
     try {
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
@@ -67,13 +81,14 @@ export function searchUseCases({ storeFor, authorize, candidateJob, searchSimila
         if (!jobOf.has(candidateId)) jobOf.set(candidateId, jobId);
       // A member who sees no applicant finds no evidence, and nothing is embedded.
       if (jobOf.size === 0) return { status: 'found', hits: [] };
-      if (!searchSimilar) return { status: 'unavailable' };
+      if (!search) return { status: 'unavailable' };
       let found: { ownerId: string }[];
       try {
-        found = await searchSimilar(ctx.workspaceId, input.query, {
+        // Every name in the workspace, not only the member's applicants: no name a query holds reaches the model.
+        found = await search.searchSimilar(ctx.workspaceId, input.query, {
           ownerModule: SEARCH_OWNER,
           limit: OVERFETCH,
-          names: input.names,
+          names: await search.names(ctx.tx, ctx.workspaceId),
         });
       } catch (error) {
         if (error instanceof AiUnavailable || error instanceof BudgetExceeded) return { status: 'unavailable' };
@@ -82,10 +97,10 @@ export function searchUseCases({ storeFor, authorize, candidateJob, searchSimila
       // A long item has several chunks: each item once, at its nearest chunk.
       const ids = [...new Set(found.map((hit) => hit.ownerId))];
       if (ids.length === 0) return { status: 'found', hits: [] };
-      const items = new Map(
-        (await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: ids }, null)).map((item) => [item.id, item]),
-      );
+      const store = storeFor(ctx.tx);
+      const items = new Map((await store.list(ctx.workspaceId, { itemIds: ids }, null)).map((item) => [item.id, item]));
       const seen = new Map<string, boolean>();
+      const profiles = new Map<string, EvidenceItemView[]>();
       const hits: EvidenceSearchHit[] = [];
       for (const id of ids) {
         const item = items.get(id);
@@ -94,10 +109,18 @@ export function searchUseCases({ storeFor, authorize, candidateJob, searchSimila
         let visible = seen.get(item.candidateId);
         if (visible === undefined) seen.set(item.candidateId, (visible = await mayView(ctx, item.candidateId, jobId)));
         if (!visible) continue;
+        // The job's profile: recorded items with links to it, and its newest mapping run's items.
+        let profile = profiles.get(item.candidateId);
+        if (!profile)
+          profiles.set(
+            item.candidateId,
+            (profile = await store.list(ctx.workspaceId, { candidateId: item.candidateId }, jobId)),
+          );
         hits.push({
           itemId: item.id,
           candidateId: item.candidateId,
           jobId,
+          anchorItemId: anchorOf(item, profile),
           label: item.source.label,
           excerpt: item.excerpt,
           provenance: item.provenance,
@@ -124,8 +147,8 @@ export type IndexPorts = Pick<Ports, 'storeFor'> & {
 
 /**
  * Indexes the recorded items for search: each item's source label and excerpt, under its candidate's identifiers.
- * Idempotent (unchanged text reuses its vectors), so a redelivery or a replay costs nothing. Returns how many were
- * indexed. Throws what `indexDocument` throws (AiUnavailable, BudgetExceeded) for the caller to retry or end.
+ * Idempotent (unchanged text reuses its vectors), so a redelivery costs nothing. Returns how many were indexed.
+ * Throws what `indexDocument` throws (AiUnavailable, BudgetExceeded) for the caller to retry or end.
  */
 export async function indexEvidence(
   ports: IndexPorts,

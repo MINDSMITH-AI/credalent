@@ -1,4 +1,4 @@
-import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
+import { createAiClient, fakeProvider } from '@credalent/ai';
 import { createAudit } from '@credalent/audit/composition';
 import { CandidateAccountError } from '@credalent/candidate-accounts';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
@@ -42,23 +42,20 @@ const line = (text: string, quote = text) => ({
 const seededAt = new Date();
 const gulfTime = (days: number, time: string) => gulfTimeFrom(seededAt, days, time);
 
+/** The same database as the dev server in playwright.config.ts. */
+const DATABASE_URL = process.env['E2E_DATABASE_URL'] ?? 'postgres://aivera_app:local_dev_only@localhost:5432/aivera';
+
 /**
  * AIV-P1-162: "the worker has indexed it". The worker never runs in this harness, so the search index job runs here on
  * every EvidenceRecorded.v1 the workspace's seed wrote, with the fake model the app searches with (AI_PROVIDER=fake).
- * Its own two connections: the job's delivery holds one while the index writes on the other. No workspace's AI budget
- * is charged.
+ * Its own two connections: the job's delivery holds one while the index writes on the other.
  */
 async function indexRecordedEvidence(workspaceId: string) {
-  const own = createDb(
-    process.env['E2E_DATABASE_URL'] ?? 'postgres://aivera_app:local_dev_only@localhost:5432/aivera',
-    {
-      max: 2,
-    },
-  );
+  const own = createDb(DATABASE_URL, { max: 2 });
   try {
     const handler = createEvidenceSearchHandler({
       db: own,
-      ai: createAiClient({ provider: fakeProvider(), budget: memoryTokenBudget() }),
+      ai: createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(own) }),
       readPerson: readPersonAsSystem,
     });
     const events = await withWorkspace(own, workspaceId, (tx) =>
@@ -84,10 +81,7 @@ async function indexRecordedEvidence(workspaceId: string) {
 
 export default async function seed() {
   process.env['E2E_SEEDED_AT'] = seededAt.toISOString();
-  // The same database as the dev server in playwright.config.ts.
-  const db = createDb(process.env['E2E_DATABASE_URL'] ?? 'postgres://aivera_app:local_dev_only@localhost:5432/aivera', {
-    max: 1,
-  });
+  const db = createDb(DATABASE_URL, { max: 1 });
   // Seed sign-ins say email_verified: true, so which issuer is trusted does not matter here.
   const identity = createIdentity(db, { trustedIssuer: 'e2e-seed' });
   const workspaces = createWorkspaces(db, createAudit(db));

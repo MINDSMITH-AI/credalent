@@ -24,13 +24,9 @@ export type EvidenceResult = {
   provenance: Provenance;
   href: string;
 };
-/** `evidenceUnavailable`: the model could not search evidence; Jobs and Candidates are still found. */
-export type SearchResults = {
-  jobs: JobResult[];
-  candidates: CandidateResult[];
-  evidence: EvidenceResult[];
-  evidenceUnavailable: boolean;
-};
+export type SearchResults = { jobs: JobResult[]; candidates: CandidateResult[]; evidence: EvidenceResult[] };
+/** The Evidence group, searched on its own so a slow model never holds back Jobs and Candidates. */
+export type EvidenceFound = { evidence: EvidenceResult[]; unavailable: boolean };
 
 /** Lower case with accents removed, so "hessa" finds "Hessa" and "jose" finds "José". */
 const folded = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
@@ -44,7 +40,7 @@ export function searchResults(
   query: string,
   jobs: JobInput[],
   hrefs: { job: (jobId: string) => string; person: (personId: string, jobId: string) => string },
-): Pick<SearchResults, 'jobs' | 'candidates'> {
+): Omit<SearchResults, 'evidence'> {
   const candidates = new Map<string, CandidateResult>();
   for (const job of jobs)
     for (const { personId, displayName } of job.applicants)
@@ -83,6 +79,24 @@ export function queryMarks(text: string, query: string): { start: number; end: n
   return [...text.matchAll(word)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
 }
 
+/**
+ * Where the highlighter marks an Evidence result (DESIGN.md, AIV-P1-162): the query's words in its source label (at
+ * `labelAt` in the shown title) and its excerpt; nothing on a claim or a point to check in interview, which stay plain,
+ * and never on the candidate's name.
+ */
+export function evidenceMarks(
+  item: Pick<EvidenceResult, 'label' | 'excerpt' | 'provenance'>,
+  query: string,
+  labelAt: number,
+) {
+  if (item.provenance === 'claim' || item.provenance === 'awaiting-defence' || labelAt < 0)
+    return { title: [], excerpt: [] };
+  return {
+    title: queryMarks(item.label, query).map(({ start, end }) => ({ start: start + labelAt, end: end + labelAt })),
+    excerpt: queryMarks(item.excerpt, query),
+  };
+}
+
 export type SearchView = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,6 +104,8 @@ export type SearchView = {
   onQueryChange: (query: string) => void;
   /** `idle` before anything is typed; `done` with the results of the query shown. */
   status: 'idle' | 'searching' | 'done' | 'error';
+  /** The Evidence group's own state: `unavailable` when the model or the AI budget could not serve it. */
+  evidenceStatus: 'idle' | 'searching' | 'done' | 'unavailable';
   results: SearchResults;
   /** Enter in the search box opens the first result. */
   onKeyDown: (event: { key: string; preventDefault: () => void }) => void;

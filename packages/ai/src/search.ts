@@ -39,7 +39,7 @@ export function chunkText(text: string): Chunk[] {
 export type SearchHit = { ownerModule: string; ownerId: string; chunkIndex: number; start: number; end: number };
 
 /** The most chunks one search returns (AIV-P1-162): a caller's `limit` is clamped to 1..MAX_HITS. */
-export const MAX_HITS = 20;
+const MAX_HITS = 20;
 export const searchLimit = (limit: number) => Math.min(MAX_HITS, Math.max(1, Math.trunc(limit) || 1));
 
 /**
@@ -135,7 +135,8 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 
         // The HNSW scan finds neighbours across every workspace before RLS filters them; iterating keeps it going
         // until `limit` rows of this workspace are found, still nearest first (pgvector 0.8).
         // shortcut: no test reaches the HNSW path (a few rows plan a sequential scan); add one with enable_seqscan off
-        // when search ranks real volumes.
+        // when search ranks real volumes. The MAX_DISTANCE filter then makes a query with no match ("zzzz") walk the scan to
+        // hnsw.max_scan_tuples; filter a materialized nearest-first CTE instead if that shows in latency.
         await tx.execute(sql`select set_config('hnsw.iterative_scan', 'strict_order', true)`);
         return tx
           .select({

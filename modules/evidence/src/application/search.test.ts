@@ -3,31 +3,36 @@ import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it } from 'vitest';
 import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
-import { indexEvidence, MAX_EVIDENCE_RESULTS, searchUseCases, type SearchPorts } from './search.ts';
+import { indexEvidence, MAX_EVIDENCE_RESULTS, searchUseCases, type EvidenceSearch } from './search.ts';
 
-// AIV-P1-162: the evidence search's job-visibility filter and the index job's text, with the store, search and
-// authorisation faked. Synthetic cast only (docs/00-product/personas.md).
+// AIV-P1-162: the evidence search's job-visibility filter, the card a hit opens and the index job's text, with the
+// store, search and authorisation faked. Synthetic cast only (docs/00-product/personas.md).
 const ctx = { userId: 'u-hassan', workspaceId: 'w1', role: 'hiring_owner', tx: {} } as unknown as WorkspaceContext;
 const SAE = 'j-sae';
 const QA = 'j-qa';
+const NAMES = ['Sara Al Qahtani', 'Hessa Al Mazrouei', 'Rana Malik'];
 
-const itemOf = (id: string, candidateId: string, label = 'llm-eval-harness') =>
+const itemOf = (id: string, candidateId: string, linked = false) =>
   ({
     id,
     candidateId,
+    sourceId: `s-${id}`,
     excerpt: `${id} excerpt`,
     provenance: 'corroborated',
-    source: { label },
-  }) as EvidenceItemView;
+    source: { label: 'llm-eval-harness' },
+    competencies: linked ? [{ jobId: SAE, competencyId: 'c1', level: 4 }] : [],
+  }) as unknown as EvidenceItemView;
 
 const items = [itemOf('i-sara', 'p-sara'), itemOf('i-hessa', 'p-hessa'), itemOf('i-stranger', 'p-stranger')];
+// What Sara's Senior AI Engineer profile shows: the mapping run's item citing i-sara's source, on a card.
+let saraProfile = [{ ...itemOf('i-mapped', 'p-sara', true), sourceId: 's-i-sara' }, items[0]];
 const store = {
-  list: async (_w: string, { itemIds }: { itemIds?: readonly string[] }) =>
-    items.filter((i) => itemIds?.includes(i.id)),
+  list: async (_w: string, { itemIds, candidateId }: { itemIds?: readonly string[]; candidateId?: string }) =>
+    candidateId === 'p-sara' ? saraProfile : items.filter((i) => itemIds?.includes(i.id)),
 } as unknown as EvidenceStore;
 
 /** Hassan, a hiring owner granted only the Senior AI Engineer: the job resolver names each candidate's own job. */
-function search(searchSimilar: SearchPorts['searchSimilar'], granted = [SAE]) {
+function search(searchSimilar?: EvidenceSearch['searchSimilar'], granted = [SAE]) {
   const applied: Record<string, string> = { 'p-sara': SAE, 'p-hessa': QA };
   return searchUseCases({
     storeFor: () => store,
@@ -35,13 +40,12 @@ function search(searchSimilar: SearchPorts['searchSimilar'], granted = [SAE]) {
     authorize: async (_ctx, _action, resource) => {
       if (!resource || !granted.includes(resource.jobId)) throw new ForbiddenError();
     },
-    ...(searchSimilar && { searchSimilar }),
+    ...(searchSimilar && { search: { searchSimilar, names: async () => NAMES } }),
   });
 }
 
 const input = {
   query: 'Sara evaluation harness',
-  names: ['Sara Al Qahtani', 'Hessa Al Mazrouei'],
   applications: [
     { candidateId: 'p-sara', jobId: SAE },
     { candidateId: 'p-hessa', jobId: QA },
@@ -63,14 +67,15 @@ describe('Scenario Outline: Evidence results only from jobs the member can see',
           itemId: 'i-sara',
           candidateId: 'p-sara',
           jobId: SAE,
+          anchorItemId: 'i-mapped',
           label: 'llm-eval-harness',
           excerpt: 'i-sara excerpt',
           provenance: 'corroborated',
         },
       ],
     });
-    // Over-fetched in this workspace's evidence, with the names to redact.
-    expect(asked).toEqual([['w1', input.query, { ownerModule: 'evidence', limit: 20, names: input.names }]]);
+    // Over-fetched in this workspace's evidence, redacting every name in the workspace, not only the member's.
+    expect(asked).toEqual([['w1', input.query, { ownerModule: 'evidence', limit: 20, names: NAMES }]]);
   });
 
   it('embeds nothing and finds nothing for a member whose jobs list no applicant', async () => {
@@ -86,6 +91,28 @@ describe('Scenario Outline: Evidence results only from jobs the member can see',
     const found = await search(async () => many.map((i) => ({ ownerId: i.id }))).searchEvidence(ctx, input);
     items.splice(-many.length);
     expect(found.status === 'found' && found.hits).toHaveLength(MAX_EVIDENCE_RESULTS);
+  });
+});
+
+/** The card the one hit, Sara's i-sara, opens. */
+const anchor = async () => {
+  const found = await search(async () => [{ ownerId: 'i-sara' }]).searchEvidence(ctx, input);
+  return found.status === 'found' ? found.hits[0]?.anchorItemId : 'unavailable';
+};
+
+describe("Scenario: Find evidence by meaning: the result opens the card the job's profile shows", () => {
+  it('the hit itself when it is on a card, else the mapping run item from its source, else none', async () => {
+    const before = saraProfile;
+    try {
+      saraProfile = [itemOf('i-mapped', 'p-sara', true), itemOf('i-sara', 'p-sara', true)];
+      expect(await anchor()).toBe('i-sara');
+      saraProfile = [{ ...itemOf('i-mapped', 'p-sara', true), sourceId: 's-i-sara' }];
+      expect(await anchor()).toBe('i-mapped');
+      saraProfile = [itemOf('i-other', 'p-sara', true), itemOf('i-sara', 'p-sara')];
+      expect(await anchor()).toBeNull();
+    } finally {
+      saraProfile = before;
+    }
   });
 });
 

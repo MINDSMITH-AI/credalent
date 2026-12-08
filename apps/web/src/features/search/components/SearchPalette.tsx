@@ -6,20 +6,19 @@
 //   search box: one keyboard path, and "/" opens it too;
 // - it reads "Search jobs and candidates", not "Search roles, candidates, evidence": the catalogue never calls a job a
 //   role, and evidence by meaning came later (AIV-P1-162);
-//   AIV-P1-162 added the Evidence group but kept the label: changing it re-draws seven Linux baselines of the top bar,
-//   left to a follow-up so this ticket's diff stays the search itself;
+//   naming evidence too is AIV-P1-320 (#1151), with the Linux baselines of the top bar it re-draws;
 // - the field's text is text-2, not the artboard's placeholder text-3: it is a button's label, which must meet 4.5:1;
 // - results are links in headed lists: Tab reaches each, Enter in the box opens the first (native elements, no
 //   hand-made listbox), so the Evidence result is reached with Tab, not the arrow keys the ticket names.
 // AIV-P1-162's Evidence group (no artboard draws it either): each result is a link holding whose evidence and its
-// source label, the item's own excerpt (two lines at most) with the query's words marked by the highlighter, and the
-// shared ProvenanceTag, so a claim reads as a claim.
+// source label, the item's own excerpt (two lines at most) with the query's words marked by the highlighter where
+// DESIGN.md allows it (never on a claim or the name), and the shared ProvenanceTag, so a claim reads as a claim.
 import { useTranslations } from '@credalent/i18n/react';
 import { Dialog, EvidenceHighlight, Input, Label, ProvenanceTag } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
-import { queryMarks, resultHrefs, type SearchView } from '../domain/search.ts';
+import { evidenceMarks, resultHrefs, type SearchView } from '../domain/search.ts';
 
 const icon = (
   <svg
@@ -41,11 +40,11 @@ const result =
   'flex min-h-10 items-center rounded-control px-3 py-1.5 font-semibold text-text pointer-coarse:min-h-11 ' +
   'hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
-/** Text with the query's words marked by the highlighter. */
-const marked = (text: string, query: string, itemId: string, markLabel: string) => (
+/** Text with the given spans marked by the highlighter. */
+const marked = (text: string, spans: { start: number; end: number }[], itemId: string, markLabel: string) => (
   <EvidenceHighlight
     text={text}
-    citations={queryMarks(text, query).map((span) => ({ ...span, sourceId: itemId }))}
+    citations={spans.map((span) => ({ ...span, sourceId: itemId }))}
     markLabel={markLabel}
   />
 );
@@ -54,7 +53,8 @@ export function SearchPalette({ view }: { view: SearchView }) {
   const t = useTranslations('search');
   const tAll = useTranslations();
   const id = useId();
-  const { jobs, candidates, evidence, evidenceUnavailable } = view.results;
+  const { jobs, candidates, evidence } = view.results;
+  const evidenceUnavailable = view.evidenceStatus === 'unavailable';
   const query = view.query.trim();
   const found = resultHrefs(view.results).length;
   const announcement =
@@ -65,7 +65,9 @@ export function SearchPalette({ view }: { view: SearchView }) {
         : view.status === 'done'
           ? found > 0
             ? t('found', { count: found })
-            : t('nothing', { query })
+            : view.evidenceStatus === 'searching'
+              ? t('searching')
+              : t('nothing', { query })
           : '';
   return (
     <Dialog
@@ -150,6 +152,7 @@ export function SearchPalette({ view }: { view: SearchView }) {
                 {evidence.map((item) => {
                   const title = item.name ? t('evidence', { name: item.name, label: item.label }) : item.label;
                   const provenance = tAll(`evidence.provenance.${item.provenance}`);
+                  const marks = evidenceMarks(item, query, item.name ? title.lastIndexOf(item.label) : 0);
                   return (
                     <li key={item.itemId}>
                       {/* Named by its content, marks' hidden labels included: an aria-label fails axe's label-content-name-mismatch. */}
@@ -158,9 +161,9 @@ export function SearchPalette({ view }: { view: SearchView }) {
                         className={`${result} flex-col items-start gap-1`}
                         onClick={view.onChosen}
                       >
-                        <span>{marked(title, query, item.itemId, t('marked'))}</span>
+                        <span>{marked(title, marks.title, item.itemId, t('marked'))}</span>
                         <span className="line-clamp-2 font-normal text-text-2">
-                          {marked(item.excerpt, query, item.itemId, t('marked'))}
+                          {marked(item.excerpt, marks.excerpt, item.itemId, t('marked'))}
                         </span>
                         <ProvenanceTag provenance={item.provenance} label={provenance} />
                       </Link>

@@ -100,7 +100,7 @@ import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
-import { indexEvidence, searchUseCases, type SearchPorts } from './application/search.ts';
+import { indexEvidence, searchUseCases, type EvidenceSearch } from './application/search.ts';
 import { createSearchIndex } from '@credalent/ai/search';
 
 export { createLinkFetcher, type Resolve } from './infrastructure/linkFetch.ts';
@@ -260,8 +260,8 @@ export function createEvidence(
   candidateJob: Ports['candidateJob'] = async () => null,
   /** Drafting an evidence request's message (AIV-P1-038); without it every draft is the template. */
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
-  /** Evidence by meaning (AIV-P1-162), `@credalent/ai/search`'s `searchSimilar`; without it evidence search is unavailable. */
-  searchSimilar?: SearchPorts['searchSimilar'],
+  /** Evidence by meaning (AIV-P1-162): search over `search.chunk` and the names to redact; without it, unavailable. */
+  search?: EvidenceSearch,
 ): EvidenceContract {
   const ports: Ports = {
     storeFor: evidenceStore,
@@ -280,7 +280,7 @@ export function createEvidence(
   };
   return {
     ...evidenceUseCases(ports),
-    ...searchUseCases({ ...ports, ...(searchSimilar && { searchSimilar }) }),
+    ...searchUseCases({ ...ports, ...(search && { search }) }),
     ...repositoryReadUseCases({
       ...ports,
       readStoreFor: repositoryReadStore,
@@ -1089,7 +1089,7 @@ export function createEvidenceMappingHandlers(config: {
  * top-bar search, in a delivery of its own after the source's transaction committed. `@credalent/ai` redacts the
  * candidate's name, emails, phones and protected traits before anything is embedded. A model failure (AiUnavailable)
  * throws, so the consumer backs off and redelivers while search serves the vectors it has; a spent daily AI budget
- * ends the job unindexed (a replay of the event indexes it, as unchanged text is never embedded twice). Logs ids and a
+ * ends the job unindexed (a new EvidenceRecorded.v1 for the source, or a backfill, indexes it). Logs ids and a
  * count only.
  */
 export function createEvidenceSearchHandler(config: {
@@ -1102,7 +1102,7 @@ export function createEvidenceSearchHandler(config: {
   const ports = {
     storeFor: evidenceStore,
     // shortcut: an applicant with no name yet gets nothing indexed, since a name we do not know cannot be redacted; nothing
-    // indexes their earlier items once a CV names them. Re-index on naming (a replay of their events) if recruiters miss it.
+    // indexes their earlier items once a CV names them. Re-index on naming (a backfill) if recruiters miss it.
     identifiers: async (tx: Tx, workspaceId: string, candidateId: string) => {
       const person = await config.readPerson(tx, workspaceId, candidateId);
       return person && !person.unnamed

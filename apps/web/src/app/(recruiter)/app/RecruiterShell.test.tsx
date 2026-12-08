@@ -10,11 +10,22 @@ import { RecruiterShell } from './RecruiterShell.tsx';
 let pathname = '/app';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push }) }));
-// AIV-P1-049: the search action, faked; its reads and logging are tested in features/search/services.
+// AIV-P1-049, AIV-P1-162: the search actions, faked; their reads and logging are tested in features/search/services.
 const search = vi.fn();
+const searchEvidence = vi.fn();
 vi.mock('@/features/search/services/searchWorkspace.ts', () => ({
   searchWorkspace: (input: unknown) => search(input),
+  searchEvidence: (input: unknown) => searchEvidence(input),
 }));
+/** One of Sara's evidence results, as the evidence action returns it (AIV-P1-162). */
+const saraEvidence = (itemId: string, label: string, excerpt: string, provenance: string) => ({
+  itemId,
+  name: 'Sara Al Qahtani',
+  label,
+  excerpt,
+  provenance,
+  href: `/app/candidates/p1?job=j1#evidence-${itemId}`,
+});
 const setTheme = vi.fn(async (_theme: string) => {});
 vi.mock('@/features/shell/services/theme.ts', () => ({ setTheme: (theme: string) => setTheme(theme) }));
 const signOut = vi.fn(async () => {});
@@ -32,6 +43,7 @@ vi.mock('@/features/shell/services/switchWorkspace.ts', () => ({
 
 beforeEach(() => {
   pathname = '/app';
+  searchEvidence.mockResolvedValue({ evidence: [], unavailable: false });
   // jsdom has no matchMedia; the assistant drawer reads it to sit beside the page (wide) or over it.
   vi.stubGlobal('matchMedia', (media: string) => ({
     matches: false,
@@ -231,10 +243,8 @@ describe('Recruiter app shell', () => {
             candidates: [
               { personId: 'p1', name: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/app/candidates/p1?job=j1' },
             ],
-            evidence: [],
-            evidenceUnavailable: false,
           }
-        : { jobs: [], candidates: [], evidence: [], evidenceUnavailable: false },
+        : { jobs: [], candidates: [] },
     );
     renderShell();
     await userEvent.keyboard('/');
@@ -257,8 +267,6 @@ describe('Recruiter app shell', () => {
     search.mockResolvedValue({
       jobs: [{ id: 'j3', title: 'QA Automation Engineer', href: '/app/jobs/j3' }],
       candidates: [],
-      evidence: [],
-      evidenceUnavailable: false,
     });
     renderShell();
     await userEvent.click(screen.getByRole('button', { name: 'Search jobs and candidates' }));
@@ -271,41 +279,56 @@ describe('Recruiter app shell', () => {
   });
 
   // AIV-P1-162, synthetic cast only.
-  it('Scenario: Find evidence by meaning, a claim labelled a claim, and the Evidence group when it cannot run', async () => {
-    search.mockImplementation(async ({ query }: { query: string }) =>
-      query === 'cost reduction'
+  it('Scenario: Find evidence by meaning, a claim kept plain, and the Evidence group when it cannot run', async () => {
+    search.mockResolvedValue({ jobs: [], candidates: [] });
+    searchEvidence.mockImplementation(async ({ query }: { query: string }) =>
+      query === 'cost harness'
         ? {
-            jobs: [],
-            candidates: [],
             evidence: [
-              {
-                itemId: 'i1',
-                name: 'Sara Al Qahtani',
-                label: 'CV',
-                excerpt: 'Reduced cost per request by 40%.',
-                provenance: 'claim',
-                href: '/app/candidates/p1?job=j1#evidence-i1',
-              },
+              saraEvidence('i1', 'llm-eval-harness', 'Halved the cost of each run.', 'corroborated'),
+              saraEvidence('i2', 'CV', 'Reduced cost per request by 40%.', 'claim'),
             ],
-            evidenceUnavailable: false,
+            unavailable: false,
           }
-        : { jobs: [], candidates: [], evidence: [], evidenceUnavailable: true },
+        : { evidence: [], unavailable: true },
     );
     renderShell();
     await userEvent.keyboard('/');
     const box = await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
-    await userEvent.keyboard('cost reduction');
+    await userEvent.keyboard('cost harness');
     const dialog = screen.getByRole('dialog', { name: 'Search' });
-    const claim = await within(dialog).findByRole('link', { name: /^Sara Al Qahtani · CV/ });
-    expect(claim.getAttribute('href')).toBe('/app/candidates/p1?job=j1#evidence-i1');
+    const backed = await within(dialog).findByRole('link', { name: /^Sara Al Qahtani · llm-eval-/ });
+    expect(backed.getAttribute('href')).toBe('/app/candidates/p1?job=j1#evidence-i1');
+    // The highlighter marks the query's words in the source label and excerpt, never in the name.
+    expect([...backed.querySelectorAll('mark')].map((m) => m.textContent)).toEqual([
+      'matches your search harness',
+      'matches your search cost',
+    ]);
+    const claim = within(dialog).getByRole('link', { name: /^Sara Al Qahtani · CV/ });
     expect(claim.textContent).toContain('Claim, not yet shown in work');
-    // The highlighter marks the query's words in the item's own excerpt.
-    expect([...claim.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['matches your search cost']);
-    expect(within(dialog).getByText('1 result')).toBeTruthy();
+    // SAFETY: mutation check: dropped the claim check in evidenceMarks -> this test failed (a mark on the claim)
+    expect(claim.querySelectorAll('mark')).toHaveLength(0);
+    expect(within(dialog).getByText('2 results')).toBeTruthy();
     await userEvent.clear(box);
     await userEvent.type(box, 'Sara');
     expect(await within(dialog).findByText('Evidence search is unavailable right now.')).toBeTruthy();
     expect(within(dialog).getByRole('heading', { name: 'Evidence' })).toBeTruthy();
+  });
+
+  it('Scenario Outline: Jobs and candidates show before evidence search answers', async () => {
+    search.mockResolvedValue({
+      jobs: [],
+      candidates: [
+        { personId: 'p1', name: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/app/candidates/p1?job=j1' },
+      ],
+    });
+    searchEvidence.mockReturnValue(new Promise(() => {})); // the model never answers
+    renderShell();
+    await userEvent.keyboard('/');
+    await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
+    await userEvent.keyboard('Sara');
+    const dialog = screen.getByRole('dialog', { name: 'Search' });
+    expect(await within(dialog).findByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeTruthy();
   });
 
   it('Scenario: Keyboard users can skip the navigation', async () => {

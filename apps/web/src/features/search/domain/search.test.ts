@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  evidenceMarks,
   matches,
   MAX_PER_GROUP,
   preview,
@@ -78,9 +79,7 @@ describe('results', () => {
       provenance: 'corroborated' as const,
       href: '/app/candidates/p-sara?job=j-ai#evidence-i-harness',
     };
-    expect(
-      resultHrefs({ ...searchResults('a', [ai, qa], hrefs), evidence: [harness], evidenceUnavailable: false }),
-    ).toEqual([
+    expect(resultHrefs({ ...searchResults('a', [ai, qa], hrefs), evidence: [harness] })).toEqual([
       '/app/jobs/j-ai',
       '/app/jobs/j-qa',
       '/app/candidates/p-sara?job=j-ai',
@@ -112,5 +111,16 @@ describe('Scenario: Find evidence by meaning (AIV-P1-162): the query words the h
   it('marks nothing when no word of the query occurs, or the words are under three letters', () => {
     expect(queryMarks('authored 412 of 460 commits', 'evaluation harness')).toEqual([]);
     expect(queryMarks('authored 412 of 460 commits', 'of')).toEqual([]);
+  });
+
+  it('marks the source label and excerpt of backed evidence, never the name, and nothing on a claim', () => {
+    const backed = { label: 'llm-eval-harness', excerpt: 'harness runs', provenance: 'corroborated' as const };
+    // "Sara Al Qahtani · llm-eval-harness": the label starts at 18.
+    expect(evidenceMarks(backed, 'Sara harness', 18)).toEqual({
+      title: [{ start: 27, end: 34 }],
+      excerpt: [{ start: 0, end: 7 }],
+    });
+    for (const provenance of ['claim', 'awaiting-defence'] as const)
+      expect(evidenceMarks({ ...backed, provenance }, 'harness', 18)).toEqual({ title: [], excerpt: [] });
   });
 });
