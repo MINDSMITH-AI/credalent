@@ -20,6 +20,7 @@ describe('clientOf: the assistant behind a grant, from its client id', () => {
     // SAFETY: mutation check: matched with endsWith(name) without the dot -> this case failed (named Claude)
     ['https://notclaude.ai/client.json', 'other'],
     ['https://claude.ai.credalent.example/client.json', 'other'],
+    ['https://claude.ai.attacker.example/path', 'other'],
     ['b7f0c1d2-random-dcr-id', 'other'],
   ])('%s is %s', (clientId, client) => {
     expect(clientOf(clientId)).toBe(client);

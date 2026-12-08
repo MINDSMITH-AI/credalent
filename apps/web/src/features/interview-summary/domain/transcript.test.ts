@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { docxParagraphsToCues, speakersOf, toMs, toTranscriptLines, vttToCues } from './transcript.ts';
+import {
+  docxParagraphsToCues,
+  speakersOf,
+  stripTags,
+  toMs,
+  toTranscriptLines,
+  VOICE_TAG,
+  vttToCues,
+} from './transcript.ts';
 
 // AIV-P2-099: a transcript's timed lines and speaker roles, read in the browser. Synthetic cast only.
 
@@ -59,5 +67,39 @@ describe('docx and labels', () => {
 
   it('reads times with and without hours and milliseconds', () => {
     expect([toMs('0:03'), toMs('1:00:05'), toMs('00:00:01.5'), toMs('soon')]).toEqual([3000, 3_605_000, 1500, NaN]);
+  });
+});
+
+describe('CodeQL js/polynomial-redos and js/incomplete-multi-character-sanitization (AIV-P1-419)', () => {
+  // SAFETY: mutation check: stripTags made `text.replace(/<[^>]*>/g, '')` -> the budget and nested-payload tests failed
+  it('strips 100,000 stray "<" in under 50 ms', () => {
+    const started = performance.now();
+    stripTags('<'.repeat(100_000));
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
+  it('strips 50,000 nested tags in under 50 ms and leaves no tag behind', () => {
+    const started = performance.now();
+    const out = stripTags(`${'<a'.repeat(50_000)}${'>'.repeat(50_000)}`);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(out).toBe('');
+  });
+
+  it.each([
+    ['<scr<b>ipt>alert(1)</scr</i>ipt>', 'alert(1)'],
+    ['a < b and c > d', 'a  d'],
+    ['x<y', 'x<y'],
+    ['x>y', 'x>y'],
+  ])('strips nested tags to a fixed point: %s', (input, expected) => {
+    expect(stripTags(input)).toBe(expected);
+  });
+
+  it('reads a voice tag in linear time and without leading spaces', () => {
+    const started = performance.now();
+    expect(VOICE_TAG.exec(`<v${' '.repeat(100_000)}`)).toBeNull();
+    expect(VOICE_TAG.exec('<v '.repeat(33_000))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(50);
+    // SAFETY: mutation check: VOICE_TAG restored to `\s+([^>]*)` -> the 100,000-space budget failed (5.8 s)
+    expect(vttToCues('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<v.loud   Ann>Hello')[0]?.speaker).toBe('Ann');
   });
 });

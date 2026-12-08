@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import tailwind from '@tailwindcss/postcss';
 import { build } from 'esbuild';
 import postcss from 'postcss';
+import { inlineScript } from './domain/inlineScript.ts';
 
 // Builds each MCP Apps widget (AIV-P1-238) into one self-contained HTML document, the ui:// resource the MCP server
 // serves: React, @credalent/ui and the Case file tokens bundled by esbuild, its CSS compiled by Tailwind, nothing
@@ -69,7 +70,7 @@ async function widget(name: string, title: string): Promise<string> {
     logLevel: 'warning',
     define: { 'process.env.NODE_ENV': '"production"', WIDGET_MESSAGES: JSON.stringify(pick(KEYS)) },
   });
-  const script = (outputFiles[0]?.text ?? '').replaceAll('</script', '<\\/script');
+  const script = inlineScript(outputFiles[0]?.text ?? '');
   return (
     '<!DOCTYPE html><html lang="en" dir="ltr" data-theme="light"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +

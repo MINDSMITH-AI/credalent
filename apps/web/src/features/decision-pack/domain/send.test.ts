@@ -1,7 +1,16 @@
 import { carriesRawFileOrContact } from '@credalent/decisions';
 import { describe, expect, it } from 'vitest';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
-import { answerByChoices, atLevel, defaultTicks, shortlistRows, simpleViewOf } from './send.ts';
+import {
+  answerByChoices,
+  atLevel,
+  decisionPackOf,
+  defaultTicks,
+  sendReason,
+  shortlistRows,
+  simpleViewOf,
+  type ShortlistRow,
+} from './send.ts';
 
 // AIV-P1-268: "Send the shortlist"'s pure rules: the default ticks, the answer-by days and what the client's page
 // carries per person. Synthetic cast only (personas.md, epic #958's mapping).
@@ -96,5 +105,34 @@ describe('Feature: Send the shortlist to the client in Simple mode, its rules', 
       ],
     });
     expect(carriesRawFileOrContact({ members: [], simple: view })).toBe(false);
+  });
+});
+
+const at = (suggestion: ShortlistRow['suggestion']) => ({ candidateId: 'c', suggestion }) as ShortlistRow;
+
+describe('sendReason', () => {
+  it('AIV-P1-329: no approved guide, then no one at Interview, else nothing in the way', () => {
+    expect(sendReason(false, [at('interview')])).toBe('noGuide');
+    expect(sendReason(true, [at('verifyFirst')])).toBe('noInterview');
+    expect(sendReason(true, [])).toBe('noInterview');
+    expect(sendReason(true, [at('interview')])).toBeNull();
+  });
+});
+
+describe('decisionPackOf', () => {
+  it('AIV-P1-329: the newest decided pack wins over a newer open one; else the newest open one; else none', () => {
+    expect(
+      decisionPackOf([
+        { id: 'new', status: 'ready' },
+        { id: 'old', status: 'decided' },
+      ]),
+    ).toEqual({ id: 'old', decided: true });
+    expect(
+      decisionPackOf([
+        { id: 'new', status: 'ready' },
+        { id: 'old', status: 'ready' },
+      ]),
+    ).toEqual({ id: 'new', decided: false });
+    expect(decisionPackOf([])).toBeNull();
   });
 });
