@@ -1,8 +1,12 @@
 import type { JobHeader, NextDeadline, RubricState } from '@credalent/jobs';
 import type { OwnerChange } from './hiringOwner.ts';
 
-/** The seven stages of a job, in order; each is a page under /app/jobs/[jobId] (AIV-P1-011, AIV-P1-100). */
-export const JOB_PAGES = ['rubric', 'import', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const;
+/**
+ * The six stages of a job, in order; each is a page under /app/jobs/[jobId] (AIV-P1-011, AIV-P1-100). Calibrate
+ * (AIV-P2-071) joins between Ranking and Interviews when built; until then it has no step and its URL is a 404
+ * (AIV-P1-330). Its assistant context and i18n keys stay for that ticket.
+ */
+export const JOB_PAGES = ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'] as const;
 export type JobPage = (typeof JOB_PAGES)[number];
 
 /**
@@ -29,11 +33,8 @@ export const jobPageHref = (jobId: string, page: JobPage) => `/app/jobs/${jobId}
 export const addCvsIsNext = (rubric: RubricState, current: JobPage | null) =>
   current === 'rubric' && rubric.approved && rubric.latest === 'approved';
 
-/**
- * Where a step stands (AIV-P1-279). `blocked`: it cannot start in the pilot and says where to go instead (Calibrate,
- * whose page is AIV-P2-071).
- */
-export type StepState = 'done' | 'current' | 'notStarted' | 'blocked';
+/** Where a step stands (AIV-P1-279). */
+export type StepState = 'done' | 'current' | 'notStarted';
 
 /** The job's facts its steps are derived from: counts and states only, never a candidate value (AIV-P1-279). */
 export type JobFacts = {
@@ -58,7 +59,7 @@ export type JobFacts = {
 export type ReadFacts = Omit<JobFacts, 'approved'> & { backed: number };
 
 /**
- * Each step's state from the job's facts (AIV-P1-279). A step is done once its fact holds and Calibrate is blocked. A
+ * Each step's state from the job's facts (AIV-P1-279). A step is done once its fact holds. A
  * step under way (a round with scorecards to come, a pack waiting for decisions) is current; with none under way, the
  * step after the furthest one done is, and before approval the scoring guide. A step skipped on the way (no interview
  * before a decided pack) stays Not started. Decision never goes back once a pack is decided; a newly planned round
@@ -71,7 +72,6 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
     // People can be added before approval; nothing is assessed or ranked until then.
     evidence: f.approved && f.assessed > 0,
     candidates: f.approved && f.assessed > 0,
-    calibrate: false,
     interviews: f.round?.done === true,
     pack: f.decided,
   };
@@ -80,10 +80,9 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
     !done[page] && ((page === 'interviews' && f.round !== null) || (page === 'pack' && f.packReady));
   const anyUnderWay = JOB_PAGES.some(underWay);
   const furthest = Math.max(-1, ...JOB_PAGES.map((page, i) => (done[page] || underWay(page) ? i : -1)));
-  const next = f.approved ? JOB_PAGES.find((page, i) => i > furthest && page !== 'calibrate') : 'rubric';
+  const next = f.approved ? JOB_PAGES.find((page, i) => i > furthest) : 'rubric';
   const state = (page: JobPage): StepState => {
     if (done[page]) return 'done';
-    if (page === 'calibrate') return 'blocked';
     return underWay(page) || (!anyUnderWay && page === next) ? 'current' : 'notStarted';
   };
   return Object.fromEntries(JOB_PAGES.map((page) => [page, state(page)])) as Record<JobPage, StepState>;
@@ -168,7 +167,7 @@ export function jobHeaderView(
 ): JobHeaderView {
   const f: JobFacts = { ...facts, approved: approved !== null };
   const states = jobSteps(f);
-  // The steps that show a count; Calibrate's "4 of 6 agreed" is AIV-P2-070. People assessed before the scoring guide
+  // The steps that show a count. People assessed before the scoring guide
   // lost its approval are not counted.
   const counts: Partial<Record<JobPage, number>> = {
     import: f.imported,

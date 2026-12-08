@@ -80,7 +80,7 @@ test.describe('recruiter app', () => {
     test(`Scenario: equal small gutters on ${name}`, ({ page }) => expectGutters(page, path));
 
   // The job's tabs and a candidate's profile; links come from the pages, whatever the seed's ids.
-  for (const tab of ['', '/rubric', '/evidence', '/calibrate', '/candidates', '/import', '/interviews', '/pack'])
+  for (const tab of ['', '/rubric', '/evidence', '/candidates', '/import', '/interviews', '/pack'])
     test(`Scenario: equal small gutters on a job${tab ? `, ${tab.slice(1)}` : ''}`, async ({ page }) => {
       await page.goto('/app/jobs');
       const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).first().getAttribute('href');

@@ -70,7 +70,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(page.getByText('Youssef Aziz', { exact: true }).first()).toBeVisible();
   await expectAccessibleInBothThemes(page);
 
-  // The job's pages, with the seven-stage header on each.
+  // The job's pages, with the six-stage header on each.
   await page.goto('/app/jobs');
   const jobLink = page.getByRole('link', { name: 'Senior AI Engineer', exact: true });
   await expect(jobLink).toBeVisible();
@@ -134,11 +134,6 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await bar(page).getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Candidates compared skill by skill' })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
-
-  // Calibrate is blocked in the pilot (AIV-P1-279): said in words, with the ranking standing as assessed.
-  await page.goto(`/app/jobs/${jobId}/calibrate`);
-  await expect(stages(page).nth(4)).toHaveText('5Calibrate Blocked: not available in the pilot');
   await expectAccessibleInBothThemes(page);
 
   // All candidates: Sara once, with the same figures.

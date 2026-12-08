@@ -415,3 +415,49 @@ describe('Scenario: A table wider than its box can be scrolled by keyboard', () 
     expect(screen.queryByRole('region')).toBeNull();
   });
 });
+
+describe('DataTable footer', () => {
+  const footerProps = {
+    caption: 'x',
+    columns,
+    rows: inbox,
+    getRowId: (r: (typeof inbox)[number]) => r.id,
+    emptyMessage: '',
+  };
+
+  it('keeps a rich-text footer (array of nodes) in one wrapper element', () => {
+    render(
+      <DataTable
+        {...footerProps}
+        footer={[
+          'Open the job from ',
+          <a key="a" href="https://docs.credalent.example/jobs">
+            Jobs
+          </a>,
+          '.',
+        ]}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Jobs' });
+    // SAFETY: mutation check: removed the span wrapper -> this test failed
+    expect(link.parentElement?.tagName).toBe('SPAN');
+    expect(link.parentElement?.textContent).toBe('Open the job from Jobs.');
+  });
+
+  it('leaves a footer with left and right slots as direct flex children', () => {
+    render(
+      <DataTable
+        {...footerProps}
+        footer={
+          <>
+            <span>3 shown</span>
+            <button type="button">Show all</button>
+          </>
+        }
+      />,
+    );
+    const container = screen.getByRole('button', { name: 'Show all' }).parentElement;
+    expect(container?.className).toContain('justify-between');
+    expect(container?.children).toHaveLength(2);
+  });
+});

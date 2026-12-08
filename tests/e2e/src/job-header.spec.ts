@@ -45,8 +45,6 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
     /^Evidence( Current| · \d+ assessed Done)$/,
     // The current stage carries its number.
     /^4Ranking (Not started|Done)$/,
-    // AIV-P1-279: Calibrate is blocked in the pilot.
-    'Calibrate Blocked: not available in the pilot',
     // Sara's Round 1 scorecard is in and Daniel's and Priya's are to come (seed.ts): the step names the latest round.
     /^Round \d( · \d+ submitted)? (Current|Done)$/,
     /^Decision (Not started|Current|Done)$/,
@@ -65,7 +63,6 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     ['Candidates', 'import'],
     ['Evidence', 'evidence'],
     ['Ranking', 'candidates'],
-    ['Calibrate', 'calibrate'],
     // AIV-P1-279: the Interviews step is named after the job's latest round.
     ['Round \\d', 'interviews'],
     ['Decision', 'pack'],
@@ -78,9 +75,9 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
   }
 });
 
-// AIV-P1-279 "Calibrate says it is not available and where to go instead": Senior AI Engineer has candidates assessed.
+// AIV-P1-330: Calibrate is not built (AIV-P2-071): no step, no word about it, and its URL is the real 404 page.
 for (const theme of themes) {
-  test(`Scenario: Calibrate says it is not available and where to go instead (${theme})`, async ({
+  test(`Scenario: Calibrate is hidden: six steps and a 404 at its URL (${theme})`, async ({
     page,
     context,
     baseURL,
@@ -88,34 +85,21 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: AP });
     const id = await openJob(page, 'Senior AI Engineer');
+    await expect(stages(page)).toHaveCount(6);
+    await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/Calibrate|Blocked/);
     const response = await page.goto(`/app/jobs/${id}/calibrate`);
-    expect(response?.status()).toBe(200);
-    await expect(page).toHaveTitle('Senior AI Engineer: Calibrate · Credalent');
+    expect(response?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(stages(page).nth(4)).toHaveText('5Calibrate Blocked: not available in the pilot');
-    await expect(
-      page.getByText('Not available in the pilot: the ranking stands as assessed', { exact: true }),
-    ).toBeVisible();
-    // The Blocked marker: its icon and its word, never colour alone.
-    const blocked = page.getByRole('main').getByText('Blocked', { exact: true });
-    await expect(blocked).toBeVisible();
-    await expect(blocked.locator('..').locator('svg')).toHaveCount(1);
-    await expect(page.getByText('Calibration comes once the ranking has candidates to compare')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
     await expectAccessible(page);
-    // By keyboard: the way on is a link to the Interviews step.
-    const goOn = page.getByRole('link', { name: 'Go to Interviews' });
-    await expect(goOn).toHaveAttribute('href', `/app/jobs/${id}/interviews`);
-    await goOn.focus();
-    await page.keyboard.press('Enter');
-    // The Interviews page compiles on its first visit under `next dev`.
-    await expect(page).toHaveURL(`/app/jobs/${id}/interviews`, { timeout: 30_000 });
   });
 }
 
 test('Scenario: The job description sits under the first stage', async ({ page }) => {
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior AI Engineer');
-  await page.goto(`/app/jobs/${id}/calibrate`);
+  await page.goto(`/app/jobs/${id}/rubric`);
   // The job description is no longer a stage; the rubric page links to it, under that stage.
   await stages(page).first().click();
   await page.getByRole('link', { name: 'Job description', exact: true }).click();
@@ -135,7 +119,6 @@ test('Scenario: A job waiting for approval', async ({ page }) => {
   await expect(stages(page).nth(1)).toHaveAccessibleName('Candidates Not started');
   await expect(stages(page).nth(2)).toHaveAccessibleName('Evidence Starts after scoring guide approval');
   await expect(stages(page).nth(3)).toHaveAccessibleName('Ranking Starts after scoring guide approval');
-  await expect(stages(page).nth(4)).toHaveAccessibleName('Calibrate Blocked: not available in the pilot');
   await expect(stages(page).nth(2).locator('[aria-hidden="true"]')).toHaveText('');
   await expect(stages(page).nth(2).locator('svg')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
@@ -145,7 +128,7 @@ test('Scenario: A job waiting for approval', async ({ page }) => {
   await expect(page.getByText('No ranking yet.', { exact: false })).toBeVisible();
 });
 
-// mutation check: aria-current set on every stage link -> this test failed (7 current links)
+// mutation check: aria-current set on every stage link -> this test failed (6 current links)
 test('Scenario: The current stage is marked, and the stages are keyboard reachable', async ({ page }) => {
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior Product Designer');
@@ -284,12 +267,12 @@ test('Scenario: A hiring owner sees the same stepper on a granted job', async ({
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
   await page.goto(`/app/jobs/${id}/candidates`);
-  await expect(stages(page)).toHaveCount(7);
+  await expect(stages(page)).toHaveCount(6);
   expect(await names()).toEqual(recruiterSees);
   expect((await page.goto(`/app/jobs/${ungranted}/rubric`))?.status()).toBe(403);
 });
 
-// AIV-P1-255 "The step bar wraps whole steps at 200% zoom, without overlap". That the seven sit on one row at 1280 px
+// AIV-P1-255 "The step bar wraps whole steps at 200% zoom, without overlap". That the six sit on one row at 1280 px
 // is ranking-bands.spec.ts, whose job has fixed counts; this job's counts grow with the other specs.
 test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200% zoom without overlap', async ({
   page,
@@ -310,7 +293,7 @@ test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200%
     );
   const checkSteps = async () => {
     const steps = await rects();
-    expect(steps).toHaveLength(7);
+    expect(steps).toHaveLength(6);
     for (const step of steps) expect(step).toMatchObject({ height: 40, whole: true });
     // No step overlaps another step or a button (the header's "Add CVs", "Edit job details", "Close job"…).
     // Within main: `next dev` floats its own badge over the page's corner.
@@ -342,9 +325,8 @@ test('Scenario: The current step looks the same on every job page', async ({ pag
     ['import', /^2Candidates/],
     ['evidence', /^3Evidence/],
     ['candidates', /^4Ranking/],
-    ['calibrate', /^5Calibrate/],
-    ['interviews', /^6Round \d/],
-    ['pack', /^7Decision/],
+    ['interviews', /^5Round \d/],
+    ['pack', /^6Decision/],
   ];
   const outline = async () =>
     stages(page)
@@ -364,7 +346,7 @@ test('Scenario: The current step looks the same on every job page', async ({ pag
   // A pack's own page is record-decisions.spec.ts, which has a pack of its own.
   // The keyboard reaches the steps in order.
   await stages(page).first().focus();
-  for (let i = 1; i < 7; i++) {
+  for (let i = 1; i < 6; i++) {
     await page.keyboard.press('Tab');
     await expect(stages(page).nth(i)).toBeFocused();
   }

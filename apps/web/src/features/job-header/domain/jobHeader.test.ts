@@ -49,7 +49,6 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       ['import', 212, 'done'],
       ['evidence', 64, 'done'],
       ['candidates', 0, 'done'],
-      ['calibrate', 0, 'blocked'],
       ['interviews', 0, 'current'],
       ['pack', 0, 'notStarted'],
     ]);
@@ -66,13 +65,12 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       ? header({ approved: version(approvedVersion, 'approved') })
       : header({ latest: version(1, 'draft') });
     const waits = !approvedVersion;
-    // People can be brought in before approval; nothing is assessed or ranked until then. Calibrate is blocked.
+    // People can be brought in before approval; nothing is assessed or ranked until then.
     expect(steps(h, assessed, imported)).toEqual({
       rubric: [0, false],
       import: [imported, false],
       evidence: [assessed, waits],
       candidates: [0, waits],
-      calibrate: [0, false],
       interviews: [0, false],
       pack: [0, false],
     });
@@ -93,7 +91,6 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       'notStarted',
       'notStarted',
       'notStarted',
-      'blocked',
       'notStarted',
       'notStarted',
     ]);
@@ -108,7 +105,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     const v = view(header({ approved: version(1, 'approved') }), {
       round: { n: 1, name: 'Round 1', submitted: 1, done: true },
     });
-    expect(v.stages[5]).toEqual({
+    expect(v.stages[4]).toEqual({
       page: 'interviews',
       count: 1,
       state: 'done',
@@ -126,7 +123,8 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     expect(parseJobPage('import')).toBe('import');
     expect(parseJobPage('rubric')).toBe('rubric');
     expect(parseJobPage('evidence')).toBe('evidence');
-    expect(parseJobPage('calibrate')).toBe('calibrate');
+    // Calibrate has no step until AIV-P2-071 (AIV-P1-330).
+    expect(parseJobPage('calibrate')).toBeNull();
     // The job description is linked from the rubric page (AIV-P1-100).
     expect(parseJobPage('description')).toBe('rubric');
     // A pack's own page sits under the Decision stage (AIV-P2-010).
@@ -153,7 +151,6 @@ describe('jobSteps', () => {
     ['its rubric approved and no candidates', {}, 'import', 'current'],
     ['candidates in, none assessed', { imported: 20 }, 'evidence', 'current'],
     ['20 candidates assessed', assessed, 'candidates', 'done'],
-    ['20 candidates assessed', assessed, 'calibrate', 'blocked'],
     ['20 candidates assessed', assessed, 'interviews', 'current'],
     ["Round 1's scorecard to come", { ...assessed, round: round1(false) }, 'interviews', 'current'],
     // AIV-P1-287 moved this from submit-scorecard.spec.ts, whose job now has a pack.
@@ -173,12 +170,6 @@ describe('jobSteps', () => {
       interviews: 'notStarted',
       pack: 'current',
     });
-  });
-
-  it('Calibrate is blocked at every stage and never current', () => {
-    for (const more of [{ approved: false }, {}, assessed, { ...assessed, decided: true }]) {
-      expect(jobSteps(facts(more)).calibrate).toBe('blocked');
-    }
   });
 
   it('a decided pack with no interview: Interviews was skipped, Not started, and no step is current', () => {

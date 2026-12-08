@@ -109,7 +109,6 @@ describe('Recruiter app shell', () => {
       'Inbox 20',
       'Jobs',
       'Candidates',
-      'Talent pool',
       'Interviews 5',
       'Decision packs',
       'Value dashboard',
@@ -135,7 +134,7 @@ describe('Recruiter app shell', () => {
         .filter((link) => link.textContent !== 'Credalent'),
       within(sidebar()).getByRole('button', { name: 'Sign out' }),
     ];
-    expect(items).toHaveLength(10);
+    expect(items).toHaveLength(9);
     for (const item of items) {
       const icons = item.querySelectorAll('svg');
       expect(icons, item.textContent ?? '').toHaveLength(1);
@@ -168,7 +167,6 @@ describe('Recruiter app shell', () => {
       'Inbox 20',
       'Jobs',
       'Candidates',
-      'Talent pool',
       'Interviews 5',
       'Decision packs',
       'Value dashboard',
