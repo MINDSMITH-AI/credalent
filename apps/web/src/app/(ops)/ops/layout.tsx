@@ -10,11 +10,19 @@ import { OpsShellClient } from './OpsShellClient.tsx';
 
 // The console is never indexed; its pages add their title to "· Credalent operations" (AIV-P1-336).
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const robots = { index: false, follow: false };
+  // A refusal here would leave the 403 page untitled; the layout and every page still enforce the policy themselves.
+  if (
+    !(await platformOperator().then(
+      () => true,
+      () => false,
+    ))
+  )
+    return { title: t('pageTitles.noAccess'), robots };
   return {
     title: { template: t('pageTitles.opsTemplate'), default: t('ops.title') },
-    robots: { index: false, follow: false },
+    robots,
   };
 }
 

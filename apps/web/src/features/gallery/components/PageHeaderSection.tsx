@@ -11,10 +11,16 @@ export function PageHeaderSection() {
   return (
     <Section id="pageheader" title={sample.sections.pageHeader}>
       <State title={h.list}>
-        <PageHeader title={h.title} description={h.lead} actions={<Button variant="primary">{h.action}</Button>} />
+        <PageHeader
+          as="h2"
+          title={h.title}
+          description={h.lead}
+          actions={<Button variant="primary">{h.action}</Button>}
+        />
       </State>
       <State title={h.detail}>
         <PageHeader
+          as="h2"
           breadcrumb={
             <a href="#pageheader" className="text-meta text-text-2 underline underline-offset-2 hover:text-text">
               {h.back}

@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   // Closed while the pilot runs (AIV-P2-094): the 404 page's own title. Not candidateSite(): a notFound() thrown here
   // leaves that page untitled.
-  if (pilotMode()) return { title: t('app.title') };
+  if (pilotMode()) return { title: { absolute: t('app.title') } };
   return { title: t('candidate.shell.siteTitle') };
 }
 

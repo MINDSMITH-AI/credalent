@@ -23,7 +23,10 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
   for (const name of ['All 5', /^Needs your action [1-9]\d*$/, 'Scoring guide not approved 1'])
     await expect(page.getByRole('radio', { name })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Every job runs on an approved scoring guide:', { exact: false })).toBeVisible();
+  await expect(page.getByText('Every job is assessed against an approved scoring guide.')).toBeVisible();
+  // The longer explanation is the info button's tooltip (AIV-P1-338).
+  await page.getByRole('button', { name: 'About the scoring guide and Observed figures' }).focus();
+  await expect(page.getByRole('tooltip')).toContainText('Every job runs on an approved scoring guide:');
 
   const sae = row(page, 'Senior AI Engineer');
   await expect(sae).toContainText('Engineering · DIFC, Dubai');
