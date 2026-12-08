@@ -1,5 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
+import { inkMark } from '@/features/sign-in';
 import { CandidateSignInForm } from '@/features/candidate-sign-in/components/CandidateSignInForm.tsx';
 import { candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { startCandidateSignIn } from '@/features/candidate-sign-in/services/startCandidateSignIn.ts';
@@ -25,8 +26,18 @@ export default async function CandidateSignInPage({ searchParams }: PageProps<'/
       next={next === undefined && error ? await failedSignInNext() : candidateSafeNext(next)}
       error={errorKey && t(`signIn.errors.${errorKey}`)}
       labels={{
-        title: t('signIn.title'),
-        signIn: t('signIn.signIn'),
+        wordmark: t('shell.wordmark'),
+        headline: t.rich('candidate.signIn.headline', { mark: inkMark }),
+        panelLead: t('candidate.signIn.panelLead'),
+        points: [
+          t('candidate.signIn.points.status'),
+          t('candidate.signIn.points.evidence'),
+          t('candidate.signIn.points.people'),
+        ],
+        title: t('signIn.heading'),
+        lead: t('candidate.signIn.lead'),
+        signIn: t('signIn.continue'),
+        passwordNote: t('signIn.passwordNote'),
         or: t('signIn.or'),
         google: t('signIn.google'),
         noAccount: t('candidate.signIn.noAccount'),
