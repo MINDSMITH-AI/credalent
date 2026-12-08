@@ -8,6 +8,7 @@ import { MarketingHome } from '@/features/marketing-home/components/MarketingHom
 import { RoleFamilies } from '@/features/marketing-home/components/RoleFamilies.tsx';
 import { TrustAndPilot } from '@/features/marketing-home/components/TrustAndPilot.tsx';
 import { ScrollSweep } from '@/features/marketing-home/components/ScrollSweep.tsx';
+import { column } from '@/features/marketing-home/domain/layout.ts';
 import { links, policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { citeExact, heroCandidate as h } from '@/features/marketing-home/domain/hero.ts';
 import { howSteps, trustPrinciples } from '@/features/marketing-home/domain/sections.ts';
@@ -45,6 +46,7 @@ export default async function WebsitePage() {
     <MarketingHome
       footer={
         <PublicFooter
+          columnClassName={column}
           navLabel={t('publicShell.footer.label')}
           links={[
             { label: t('home.nav.howItWorks'), href: links.howItWorks },

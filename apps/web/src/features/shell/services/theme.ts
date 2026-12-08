@@ -13,7 +13,10 @@ export const setTheme = publicEntry(
     const choice = parseTheme(theme);
     const jar = await cookies();
     // System is the absence of a choice: the cookie goes, so nothing is kept about the person.
-    if (choice === 'system') return jar.delete(themeCookie);
+    if (choice === 'system') {
+      jar.delete(themeCookie);
+      return; // nothing else: the cookie jar is not serialisable as an action result
+    }
     jar.set(themeCookie, choice, {
       path: '/',
       maxAge: oneYear,

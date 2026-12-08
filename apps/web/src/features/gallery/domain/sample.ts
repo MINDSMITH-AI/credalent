@@ -107,6 +107,7 @@ export const sample = {
   publicShell: {
     brand: 'Credalent',
     suffix: 'for candidates',
+    column: 'w-full',
     headerTitle: 'PublicHeader',
     footerTitle: 'PublicFooter',
     menu: 'Menu',
@@ -117,7 +118,7 @@ export const sample = {
     copyright: '© 2026 Credalent',
     residency: 'Data stays in the UAE',
     theme: 'Theme',
-    themeOptions: ['System', 'Light', 'Dark'],
+    themeOptions: ['System default', 'Light mode', 'Dark mode'],
   },
   colourTable: { light: 'Light theme', dark: 'Dark theme', token: 'Token', value: 'Value', swatch: 'Swatch' },
   type: {

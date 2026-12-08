@@ -1,7 +1,6 @@
 // The header and footer are the shared PublicHeader and PublicFooter (AIV-P1-334).
-// Deviation from the Landing artboard: on a phone the links sit behind a Menu button and Sign in moves into it, so the header
-// row fits 360 px (WCAG 2.2 reflow). Create workspace stays a secondary button in the header because the hero owns the one
-// primary button (DESIGN.md: one primary per view).
+// Deviation from the Landing artboard: on a phone the links sit behind a Menu button and Sign in and Create workspace move
+// into it, so the header is one row at 360 px (WCAG 2.2 reflow; AIV-P1-334). The hero owns the one primary button.
 // Deviation from the Landing artboard: no "For candidates" link while pilot mode closes the candidate site (AIV-P2-094).
 import { buttonClassName, Logo, PublicHeader } from '@credalent/ui';
 import Link from 'next/link';
@@ -67,6 +66,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
   return (
     <div className="mk-page flex min-h-screen flex-col bg-bg text-text">
       <PublicHeader
+        columnClassName={column}
         logo={
           <Link href="/" aria-label={l.homeLabel} className="inline-flex min-h-11 items-center rounded-control">
             <Logo wordmark={l.wordmark} />
@@ -81,7 +81,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
               {l.signIn}
             </a>
             <a
-              className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body`}
+              className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body max-md:hidden`}
               href={links.signUp}
             >
               {l.createWorkspaceShort}
@@ -103,9 +103,12 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
             {l.candidates}
           </a>
         )}
-        {/* Sign in sits in the opened menu on a phone, so the header row is the logo, Menu and Create workspace. */}
+        {/* Sign in and Create workspace sit in the opened menu on a phone, so the header row is the logo and Menu. */}
         <a className={`${navLink} md:hidden`} href={links.signIn}>
           {l.signIn}
+        </a>
+        <a className={`${navLink} md:hidden`} href={links.signUp}>
+          {l.createWorkspaceShort}
         </a>
       </PublicHeader>
 

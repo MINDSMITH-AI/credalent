@@ -21,6 +21,7 @@ export function PublicShellSection() {
       </State>
       <State title={p.headerTitle}>
         <PublicHeader
+          columnClassName={p.column}
           logo={
             <a href="#public-shell" className="inline-flex min-h-11 items-center">
               <Logo wordmark={p.brand} suffix={p.suffix} />
@@ -42,6 +43,7 @@ export function PublicShellSection() {
       </State>
       <State title={p.footerTitle}>
         <PublicFooter
+          columnClassName={p.column}
           copyright={p.copyright}
           residency={p.residency}
           navLabel={p.footerNav}

@@ -1,7 +1,7 @@
 // AIV-P1-334: the one Credalent logo (Logo artboard): ink tile, white C, highlighter tick, then the wordmark in Bricolage
 // Bold. The tile is drawn with the light tokens in either theme (an ink tile on a dark page keeps its ring), so it is
 // the same mark everywhere; the tick is the highlighter's one fixed exception (DESIGN.md).
-// shortcut: one size (32 px tile, wordmark 72% of it); add sizes when a page needs the 96 or 48 px mark.
+// shortcut: one size (32 px tile, 18 px wordmark: the artboard sets it at 72% of the tile, 23 px, but the type scale has no 23); add sizes when a page needs the 96 or 48 px mark.
 
 export type LogoProps = {
   /** The product name, from i18n. */
@@ -18,7 +18,7 @@ export function Logo({ wordmark, suffix }: LogoProps) {
         data-theme="light"
         aria-hidden="true"
         viewBox="0 0 512 512"
-        className="size-8 flex-none rounded-[25%] ring-1 ring-border-strong"
+        className="size-8 flex-none rounded-control ring-1 ring-border-strong"
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -27,7 +27,9 @@ export function Logo({ wordmark, suffix }: LogoProps) {
         <path d="M329 162A119 119 0 1 0 329 350" strokeWidth="48" className="stroke-surface" />
         <path d="M198 256l50 48 118-97" strokeWidth="46" className="stroke-hl" />
       </svg>
-      <span className="font-display text-[23px] leading-none font-bold tracking-tight text-text">{wordmark}</span>
+      <span className="font-display text-section font-bold tracking-tight text-text">{wordmark}</span>
+      {/* A space so the link's name reads "Credalent for candidates". */}
+      {suffix && ' '}
       {suffix && <span className="border-s border-border-strong ps-2.5 text-meta text-text-2">{suffix}</span>}
     </span>
   );

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx.ts';
-import { publicColumn } from './PublicHeader.tsx';
 
 export type PublicFooterProps = {
   /** "© 2026 Credalent". */
@@ -12,7 +11,7 @@ export type PublicFooterProps = {
   links: readonly { label: string; href: string }[];
   /** The theme switch (System, Light, Dark). */
   themeControl: ReactNode;
-  columnClassName?: string;
+  columnClassName: string;
 };
 
 const link = 'inline-flex min-h-11 items-center text-text-2 hover:text-text';
@@ -24,7 +23,7 @@ export function PublicFooter({
   navLabel,
   links,
   themeControl,
-  columnClassName = publicColumn,
+  columnClassName,
 }: PublicFooterProps) {
   return (
     <footer className="border-t border-border">
