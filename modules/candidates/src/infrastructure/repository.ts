@@ -203,7 +203,8 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
           ? or(
               sql`${person.displayName} ilike ${like}`,
               sql`exists (select 1 from unnest(${person.emails}) as e where e ilike ${like})`,
-              // An address received on a record since merged into this person still finds them.
+              // An address received on a record merged directly into this person still finds them. shortcut: one level, not a
+              // chain (A into B into C); follow chains with a recursive query, as contactEmails does, if pilots report misses.
               sql`exists (select 1 from candidates.person as m, unnest(m.emails) as e where m.workspace_id = ${workspaceId}
                 and m.merged_into_id = ${person.id} and e ilike ${like})`,
             )

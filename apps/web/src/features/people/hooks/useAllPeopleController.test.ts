@@ -30,7 +30,7 @@ describe('useAllPeopleController', () => {
     expect(result.current.searched).toBe('hala');
   });
 
-  // SAFETY: mutation check: removed clearTimeout from onPage -> this test failed (the pending search reloaded page one)
+  // Mutation check: removed clearTimeout from onPage -> this test failed (the pending search reloaded page one)
   it('a page turned during the search pause is not overwritten by the pending search', async () => {
     const searchPeople = vi.fn(async (_input: { query: string; page: number }) => page(148));
     const services = { searchPeople };
