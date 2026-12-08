@@ -38,7 +38,8 @@ async function openFromJobs(page: Page, title: string, addCvsButton = true) {
     // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Ask 3 for proof" (AIV-P1-321).
     await row(page, title).getByRole('link', { name: title }).click();
     const stages = page.getByRole('navigation', { name: 'Stages of this job' });
-    await stages.getByRole('link', { name: /^Candidates/ }).click();
+    // Followed, not clicked: a clicked stage keeps its hover and focus, which the page's screenshot would catch.
+    await page.goto((await stages.getByRole('link', { name: /^Candidates/ }).getAttribute('href')) ?? '');
   }
   await expect(page).toHaveURL((url) => IMPORT_PATH.test(url.pathname));
   // The title streams in after the page commits: waiting for it means axe never reads a page mid-navigation.
