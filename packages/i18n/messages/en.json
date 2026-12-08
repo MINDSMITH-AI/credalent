@@ -3040,6 +3040,7 @@
     }
   },
   "packsList": {
+    "lead": "A decision pack is the shortlist of a job’s candidates with their cited evidence, where you record each decision and its reason.",
     "caption": "Decision packs in this workspace",
     "columns": {
       "job": "Job",
@@ -3415,6 +3416,13 @@
       }
     },
     "send": {
+      "decisionTitle": "Decision",
+      "decisionNone": "No decision recorded yet",
+      "recordDecision": "Record decision",
+      "noPack": "A decision is recorded on a decision pack. Add candidates to one from the ranking.",
+      "noGuide": "This job has no approved scoring guide yet, so there is nothing to rank or send. Approve the guide first.",
+      "toGuide": "Open the scoring guide",
+      "noInterview": "No one is at Interview yet, so there is nothing to send.",
       "title": "Send the shortlist to {client}",
       "titleNoClient": "Send the shortlist",
       "lead": "Three steps. {name} gets one page in your brand and answers with one click per person.",

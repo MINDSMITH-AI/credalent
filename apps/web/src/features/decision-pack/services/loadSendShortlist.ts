@@ -16,6 +16,7 @@ import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace
 import {
   answerByChoices,
   shortlistRows,
+  type DecisionState,
   type SendPage,
   type SentShortlist,
   type ShortlistRow,
@@ -98,6 +99,13 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
       // Newest first; a decided pack is still an earlier shortlist, opened on its own page.
       const packs = await getDecisions().listPacks(ctx, jobId);
       const { rows, applicants } = await shortlistIn(ctx, jobId);
+      const guide = (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)) !== null;
+      const latest = packs[0] ? await getDecisions().getPack(ctx, packs[0].id) : null;
+      const decidedBy = latest?.decisions[0]?.decidedBy;
+      const by = decidedBy ? await getIdentity().getUser(decidedBy, ctx) : null;
+      const decision: DecisionState = latest?.decisions[0]
+        ? { state: 'recorded', packId: latest.id, by: by?.displayName ?? null, at: latest.decisions[0].decidedAt }
+        : { state: 'none', packId: latest?.id ?? null };
       return {
         jobId,
         job: header.job.title,
@@ -105,6 +113,8 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
         location: header.job.location,
         applicants,
         rows,
+        guide,
+        decision,
         recipient: owner ? { name: owner.displayName ?? owner.email, email: owner.email } : null,
         answerBy: answerByChoices(new Date(), defaultTimeZone),
         outbound: outboundOn(),

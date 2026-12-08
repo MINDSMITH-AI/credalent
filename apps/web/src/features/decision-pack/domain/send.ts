@@ -54,6 +54,14 @@ export const shortlistRows = (rows: readonly CandidateRow[]): ShortlistRow[] =>
 export const defaultTicks = (rows: readonly ShortlistRow[]) =>
   rows.filter((r) => r.suggestion === 'interview').map((r) => r.candidateId);
 
+/** Why there is nothing to send yet: no approved scoring guide, or no one at Interview. Null when there is. */
+export const sendReason = (guide: boolean, rows: readonly ShortlistRow[]): 'noGuide' | 'noInterview' | null =>
+  !guide ? 'noGuide' : defaultTicks(rows).length === 0 ? 'noInterview' : null;
+
+/** Where the job's decision stands: the latest pack's, and the pack to record on. */
+export type DecisionState =
+  { state: 'none'; packId: string | null } | { state: 'recorded'; packId: string; by: string | null; at: Date };
+
 /** UAE working days: Saturday and Sunday off. */
 const weekday = (isoDate: string) => ![0, 6].includes(new Date(`${isoDate}T12:00:00Z`).getUTCDay());
 const nextDay = (isoDate: string) =>
@@ -161,6 +169,9 @@ export type SendPage = {
   location: string | null;
   applicants: number;
   rows: ShortlistRow[];
+  /** Whether the job has an approved scoring guide; without one nothing is ranked or sent. */
+  guide: boolean;
+  decision: DecisionState;
   /** The job's hiring owner, offered as the recipient; null when the job has none. */
   recipient: { name: string; email: string } | null;
   answerBy: string[];

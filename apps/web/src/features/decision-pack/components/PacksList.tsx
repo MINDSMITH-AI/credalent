@@ -66,20 +66,22 @@ export function PacksList({ view }: { view: PacksListView }) {
     header: t(`columns.${id}`),
     cell: cells[id],
   }));
+  if (view.status === 'ready' && view.rows.length === 0)
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-card border border-border p-5 text-body text-text-2">
+        <p>{t('empty')}</p>
+        <Link href="/app/jobs" className={buttonClassName('primary')}>
+          {t('toJobs')}
+        </Link>
+      </div>
+    );
   return (
     <DataTable
       caption={t('caption')}
       columns={columns}
       rows={view.status === 'ready' ? view.rows : []}
       getRowId={(row) => row.id}
-      emptyMessage={
-        <span className="flex flex-col items-start gap-3">
-          <span>{t('empty')}</span>
-          <Link href="/app/jobs" className={buttonClassName('primary')}>
-            {t('toJobs')}
-          </Link>
-        </span>
-      }
+      emptyMessage={null}
       loading={view.status === 'loading'}
       loadingLabel={t('loading')}
       {...(view.status === 'error' && {

@@ -48,6 +48,8 @@ const page = (over: Partial<SendPage> = {}): SendPage => ({
   location: 'Dubai',
   applicants: 21,
   rows: ROWS,
+  guide: true,
+  decision: { state: 'none', packId: null },
   recipient: { name: 'Huda Client', email: 'huda@example.com' },
   answerBy: ['2026-12-08', '2026-12-09', '2026-12-11'],
   outbound: true,
@@ -135,6 +137,40 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(screen.getByText('Tick at least one person to send the shortlist.')).toBeTruthy();
     await userEvent.click(screen.getByRole('checkbox', { name: /Fatima Al Hammadi/ }));
     expect(send).toHaveProperty('disabled', false);
+  });
+
+  it('Scenario: AIV-P1-329 no one at Interview: the top says so, steps 2 and 3 are hidden, the reason sits by Send', async () => {
+    show(page({ rows: ROWS.slice(3) }));
+    expect(screen.getByRole('heading', { name: 'Decision' })).toBeTruthy();
+    expect(screen.getByText('No decision recorded yet')).toBeTruthy();
+    expect(screen.getByText('No one is at Interview yet, so there is nothing to send.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Who gets it' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send to Huda Client' }).getAttribute('aria-describedby')).toBe(
+      'send-off',
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: /Fatima Al Hammadi/ }));
+    expect(screen.getByRole('heading', { name: 'Who gets it' })).toBeTruthy();
+  });
+
+  it('Scenario: AIV-P1-329 no approved scoring guide: says to approve it first, links to it, shows no form', () => {
+    show(page({ guide: false, rows: [] }));
+    expect(screen.getByRole('link', { name: 'Open the scoring guide' }).getAttribute('href')).toBe(
+      `/app/jobs/${id(9)}/rubric`,
+    );
+    expect(screen.queryByRole('button', { name: /Send to/ })).toBeNull();
+  });
+
+  it('Scenario: AIV-P1-329 decision state: "Record decision" opens the pack; a recorded decision says who and when', () => {
+    show(page({ decision: { state: 'none', packId: id(7) } }));
+    expect(screen.getByRole('link', { name: 'Record decision' }).getAttribute('href')).toContain(id(7));
+    cleanup();
+    show(
+      page({
+        decision: { state: 'recorded', packId: id(7), by: 'Layla Haddad', at: new Date('2026-12-05T08:00:00Z') },
+      }),
+    );
+    expect(screen.getByText(/Decisions recorded by Layla Haddad on 5 Dec 2026/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Record decision' })).toBeNull();
   });
 
   it('Scenario Outline: the job has no client contact: step 2 asks for a name and email', async () => {
