@@ -12,7 +12,7 @@ import type { EvidenceContract, EvidencePortal, PortalAnswer, RecordEvidenceInpu
 import { createEvidence, createEvidencePortal } from '@credalent/evidence/composition';
 import { createBlobStore, createPortalUploads } from '@credalent/files/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { brandingAsSystem, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -568,7 +568,7 @@ describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; th
 
 /** The upload page's branding for a link, as the web app reads it (AIV-P2-079). */
 const brandOf = (token: string) =>
-  portal().readAsLink(token, ({ tx, workspaceId }) => brandingAsSystem(tx, workspaceId));
+  portal().readAsLink(token, ({ tx, workspaceId }) => workspaces.getBranding({ tx, workspaceId }));
 
 // AIV-P2-079: the upload page's branding is the link's own workspace's, read only while the link opens the page.
 describe('Feature: Branded candidate pages (AIV-P2-079)', () => {

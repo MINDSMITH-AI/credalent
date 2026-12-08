@@ -4713,8 +4713,6 @@
   "portal": {
     "pageTitle": "Evidence request",
     "header": "Evidence request · {jobTitle}",
-    "logoAlt": "{name} logo",
-    "poweredBy": "powered by Credalent",
     "heading": "{named, select, yes {{firstName}, show us} other {Show us}} the work behind {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} you told us",
     "lead": "Anything you share is weighed as evidence for {jobTitle}. Sharing nothing does not remove you from consideration. Those points are simply discussed in the interview.",
     "item": "{n}. {name}",

@@ -9,14 +9,7 @@ export type BrandingPorts<Tx> = {
   authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
 };
 
-/** The name, the logo's file id (null: none) and the accent (`ink` until one is saved); `not_found` with no workspace. */
-export async function read(
-  store: { findWorkspace(workspaceId: string): Promise<{ name: string } | null> } & Pick<
-    WorkspaceStore,
-    'readBranding'
-  >,
-  workspaceId: string,
-): Promise<Branding> {
+async function read(store: WorkspaceStore, workspaceId: string): Promise<Branding> {
   const found = await store.findWorkspace(workspaceId);
   if (!found) throw new WorkspaceError('not_found');
   const stored = await store.readBranding(workspaceId);

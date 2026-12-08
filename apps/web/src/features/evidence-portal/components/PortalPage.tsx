@@ -104,7 +104,7 @@ export function PortalFrame({
           <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
             <span className="flex items-center gap-3">
               <BrandTile
-                label={t('portal.logoAlt', { name: branding.name })}
+                label={t('branding.logo.alt', { name: branding.name })}
                 initials={initials(branding.name)}
                 logoSrc={branding.logoSrc}
                 accent={branding.accent}
@@ -115,10 +115,10 @@ export function PortalFrame({
               {header && <span>{header}</span>}
               {/* The accent marks the workspace's links only (ADR-016); in the preview the recruiter stays on their page. */}
               {preview ? (
-                <span className={ACCENT_TEXT[branding.accent]}>{t('portal.poweredBy')}</span>
+                <span className={ACCENT_TEXT[branding.accent]}>{t('branding.preview.poweredBy')}</span>
               ) : (
                 <Link href="/" className={`${ACCENT_TEXT[branding.accent]} rounded-control underline`}>
-                  {t('portal.poweredBy')}
+                  {t('branding.preview.poweredBy')}
                 </Link>
               )}
             </span>
@@ -226,15 +226,7 @@ export function PortalPage({
  * A link whose request was answered (AIV-P1-042): what was sent has gone to the hiring team, and the candidate may ask
  * for it to be deleted, confirmed first. Nothing of what was sent is shown again. With no answers left it was deleted.
  */
-export function PortalSent({
-  page,
-  model,
-  branding = null,
-}: {
-  page: Page;
-  model: SentModel;
-  branding?: BrandingView | null;
-}) {
+export function PortalSent({ page, model, branding }: { page: Page; model: SentModel; branding: BrandingView | null }) {
   const t = useTranslations('portal');
   const { phase } = model;
   const deleted = phase === 'deleted' || page.answers.length === 0;

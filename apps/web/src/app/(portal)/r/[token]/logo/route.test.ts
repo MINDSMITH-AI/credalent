@@ -18,8 +18,8 @@ vi.mock('@/server/portal', () => ({
     },
   }),
 }));
-vi.mock('@credalent/workspaces/composition', () => ({
-  brandingAsSystem: async () => ({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId }),
+vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => ({ getBranding: async () => ({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId }) }),
 }));
 vi.mock('@/server/files', () => ({ getCleanFileReader: () => reader }));
 vi.mock('@/features/evidence-portal/services/limit.ts', () => ({ portalAllowed: async () => allowed }));

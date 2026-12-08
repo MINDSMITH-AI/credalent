@@ -1,10 +1,10 @@
-import { brandingAsSystem } from '@credalent/workspaces/composition';
 import { portalToken } from '@/features/evidence-portal/domain/portal.ts';
 import { portalAllowed } from '@/features/evidence-portal/services/limit.ts';
 import { getCleanFileReader } from '@/server/files';
 import { logoResponse } from '@/server/logoResponse';
 import { getPortal } from '@/server/portal';
 import { publicEntry } from '@/server/publicEntry';
+import { getWorkspaces } from '@/server/workspace';
 
 /**
  * The workspace logo on an evidence request's upload page (AIV-P2-079), as `/share/<token>/logo` serves a shared link's
@@ -21,7 +21,7 @@ export const GET = publicEntry(
     const token = portalToken.safeParse((await params).token);
     if (!read || !token.success) return notFound;
     const file = await getPortal().readAsLink(token.data, async ({ tx, workspaceId }) => {
-      const { logoFileId } = await brandingAsSystem(tx, workspaceId);
+      const { logoFileId } = await getWorkspaces().getBranding({ tx, workspaceId });
       return logoFileId ? read(tx, workspaceId, logoFileId) : null;
     });
     if (!file?.value || typeof file.value === 'string' || file.value.purpose !== 'workspace_logo') return notFound;

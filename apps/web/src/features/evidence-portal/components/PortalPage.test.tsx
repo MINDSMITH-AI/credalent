@@ -157,7 +157,7 @@ describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', 
   const showSent = (m: SentModel, p = sent) =>
     render(
       <IntlProvider {...intl}>
-        <PortalSent page={p} model={m} />
+        <PortalSent page={p} model={m} branding={null} />
       </IntlProvider>,
     );
 

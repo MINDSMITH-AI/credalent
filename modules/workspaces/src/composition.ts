@@ -4,7 +4,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
-import { brandingUseCases, read as readBranding } from './application/branding.ts';
+import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
@@ -30,7 +30,6 @@ import {
   listDirectory,
   listOwnMemberships,
   readAccess,
-  readBrandingRow,
   readCreator,
   readStatus,
   readSummary,
@@ -142,16 +141,6 @@ export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
 /** The workspace's name as the system reads it, for an email no member sends (AIV-P1-312); null with no such workspace. */
 export const workspaceNameAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readSummary(tx, workspaceId))?.name ?? null;
-
-/**
- * The workspace's branding as the system reads it, in its own scoped transaction: the pages a candidate opens by a
- * signed link show it (AIV-P2-079). The caller found the workspace from the link, never from anything the browser sent.
- */
-export const brandingAsSystem = (tx: Tx, workspaceId: string) =>
-  readBranding(
-    { findWorkspace: (id) => readSummary(tx, id), readBranding: (id) => readBrandingRow(tx, id) },
-    workspaceId,
-  );
 
 /**
  * Whether `userId` is an active member who can see the job (admin or recruiter, or granted the job or its client), as the

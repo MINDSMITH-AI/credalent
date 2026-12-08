@@ -1,6 +1,6 @@
 # ADR-016: Workspace branding, senders and sending domains
 
-- **Status:** Proposed, 29 Nov 2026, until the owner accepts it on #519. Points 1, 2, 3 and 7 are built in AIV-P2-077; each "Decision for the owner" in points 2, 4, 5 and 6 is open, and nothing in those is built, except point 2's email logo: AIV-P2-078 (8 Dec 2026) built option 3 so branded email works, pending the owner's acceptance (no infrastructure changed; nothing is emailed in the pilot while `OUTBOUND` is off).
+- **Status:** Proposed, 29 Nov 2026, until the owner accepts it on #519. Points 1, 2, 3 and 7 are built in AIV-P2-077, and their candidate-page part (the accent link, the live branding and the logo at `/r/<token>/logo`) in AIV-P2-079; each "Decision for the owner" in points 2, 4, 5 and 6 is open, and nothing in those is built, except point 2's email logo: AIV-P2-078 (8 Dec 2026) built option 3 so branded email works, pending the owner's acceptance (no infrastructure changed; nothing is emailed in the pilot while `OUTBOUND` is off).
 - **Ticket:** AIV-P2-076 (#519). Built by AIV-P2-077 (#520, Settings and the decision pack); emails AIV-P2-078 (#521); candidate pages AIV-P2-079; domains AIV-P5-021; plans AIV-P5-013 (#230).
 - **Amends:** [DESIGN.md](../../DESIGN.md) ("Ink does the work": the workspace accent exception) and [AGENTS.md](../../AGENTS.md) section 4 (no raw hex: the accent is a token, never a hex value).
 

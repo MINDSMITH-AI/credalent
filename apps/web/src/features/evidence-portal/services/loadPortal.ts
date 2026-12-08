@@ -1,9 +1,8 @@
 import { portalPath, type PortalView } from '@credalent/evidence';
-import { brandingAsSystem } from '@credalent/workspaces/composition';
 import { z } from 'zod';
 import { getEvidence } from '@/server/evidence';
 import { getPortal } from '@/server/portal';
-import { inActiveWorkspace } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { portalToken, type PortalLoad } from '../domain/portal.ts';
 import { portalAllowed } from './limit.ts';
 
@@ -20,7 +19,7 @@ export async function loadPortal(token: string): Promise<PortalLoad> {
   if (!page) return { status: 'gone' };
   // AIV-P2-079: the branding of the link's own workspace, found from the token alone; the logo is served through it.
   const branding = await getPortal().readAsLink(parsed.data, ({ tx, workspaceId }) =>
-    brandingAsSystem(tx, workspaceId),
+    getWorkspaces().getBranding({ tx, workspaceId }),
   );
   return {
     status: 'open',
