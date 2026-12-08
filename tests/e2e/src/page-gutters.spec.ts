@@ -74,7 +74,6 @@ test.describe('recruiter app', () => {
     ['Decision packs', '/app/packs'],
     ['Value dashboard', '/app/value'],
     ['Settings', '/app/settings'],
-    ['Members', '/app/settings/members'],
     ['Interview rounds', '/app/settings/rounds'],
     ['Add a job', '/app/jobs/new'],
   ] as const)

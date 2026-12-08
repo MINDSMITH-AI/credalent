@@ -20,15 +20,15 @@ type InviteFormProps = {
   link: InviteLinkPanelProps | null;
 };
 
-/** "Invite someone": email, role, the title shown in the app, and for hiring owners and interviewers their jobs. */
+/**
+ * "Invite member", inside its dialog (AIV-P1-108): email, role, the title shown in the app, and for hiring owners and
+ * interviewers their jobs.
+ */
 export function InviteForm(props: InviteFormProps) {
   const { action, state, pending, role, onRoleChange, showPicker, jobs, clients, outbound, link } = props;
   const t = useTranslations('members');
   return (
-    <section aria-labelledby="invite-title" className="flex flex-col gap-3">
-      <h2 id="invite-title" className="font-display text-section text-text">
-        {t('invite.title')}
-      </h2>
+    <div className="flex flex-col gap-3">
       <output className="block text-body text-text">
         {state.invited &&
           !state.invited.path &&
@@ -95,6 +95,6 @@ export function InviteForm(props: InviteFormProps) {
           </Button>
         </div>
       </form>
-    </section>
+    </div>
   );
 }

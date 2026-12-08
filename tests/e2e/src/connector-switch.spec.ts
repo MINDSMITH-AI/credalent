@@ -58,7 +58,7 @@ async function open(page: Page, context: BrowserContext, baseURL: string | undef
   await signIn(page, { email });
   await page.goto('/app/settings');
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Integrations' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Integrations' })).toBeInViewport();
 }
 
 /** The row's state: the word beside its icon ("On" or "Off"). */

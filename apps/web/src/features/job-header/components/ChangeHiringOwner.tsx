@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { REASON_MAX, type ChangeOwnerView, type OwnerOption } from '../domain/hiringOwner.ts';
 
-const MEMBERS = '/app/settings/members' as Route;
+const MEMBERS = '/app/settings#members' as Route;
 
 /**
  * The admin's control in the job header's meta line (AIV-P1-097): "Assign one", an inline link, while the job has no

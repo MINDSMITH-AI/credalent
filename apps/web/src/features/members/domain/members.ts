@@ -162,5 +162,5 @@ export type ManageError = 'lastAdmin' | 'failed';
 export type ManageState = { error: ManageError | null; done: number; link: InviteLink | null };
 export const initialManageState: ManageState = { error: null, done: 0, link: null };
 
-/** The one dialog the members list has open: edit a member's jobs, or confirm removing them. */
-export type MemberDialog = { kind: 'jobs' | 'remove'; id: string };
+/** The one dialog the members list has open: a row's changes (Edit), its jobs, or confirming removing the member. */
+export type MemberDialog = { kind: 'edit' | 'jobs' | 'remove'; id: string };

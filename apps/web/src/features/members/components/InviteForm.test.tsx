@@ -39,7 +39,6 @@ const renderForm = (outbound: boolean, link: Parameters<typeof InviteForm>[0]['l
 describe('Scenario: The invitation form is shown with outbound off', () => {
   it('offers one primary button, "Create invitation link", and no "invitations are off" line', () => {
     renderForm(false);
-    expect(screen.getByRole('heading', { name: 'Invite someone' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create invitation link' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send invitation' })).toBeNull();
     expect(screen.queryByText(/Invitations are off/)).toBeNull();

@@ -266,7 +266,7 @@ export function AppShell({
         </ul>
         {clients && (
           <div className="flex flex-col gap-0.5">
-            <Link href="/app/settings/clients" onClick={onCloseNav} className={navLink}>
+            <Link href="/app/settings#clients" onClick={onCloseNav} className={navLink}>
               {t('nav.clients')}
             </Link>
             <ul className="flex flex-col gap-0.5 ps-3">

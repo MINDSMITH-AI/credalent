@@ -18,6 +18,10 @@ const MEMBER_ROLE_KEYS = new Set([
   'members.actions.roleFor',
   'members.actions.changeRole',
   'members.invite.role',
+  // Settings > Members and roles and its "What each role can do" (AIV-P1-108).
+  'settings.nav.members',
+  'members.section.title',
+  'members.roleGuide.title',
   // The MCP tool whoami returns the member's own role (AIV-P1-226).
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).

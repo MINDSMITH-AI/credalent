@@ -200,7 +200,7 @@ test('Scenario Outline: Logos that are refused: each message, and nothing is sav
   await open(page, context, baseURL, admin);
   await page.goto('/app/settings');
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Branding' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Branding' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Branding' })).toBeInViewport();
   const input = page.locator('input[type="file"]');
   for (const [file, message] of [
     [png('logo-128.png', 128, 128), 'Use a square logo of at least 256 px.'],

@@ -23,7 +23,7 @@ async function change(work: (ctx: WorkspaceContext) => Promise<unknown>): Promis
     log.error({ area: 'clients', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'change failed');
     return { ok: false, error: 'failed' };
   }
-  revalidatePath('/app/settings/clients');
+  revalidatePath('/app/settings');
   return { ok: true };
 }
 

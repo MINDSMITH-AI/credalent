@@ -1744,10 +1744,18 @@
     "failed": "Branding was not saved. Try again."
   },
   "settings": {
-    "intro": "Timings and limits Credalent uses in this workspace.",
+    "title": "Workspace settings",
+    "intro": "{workspace}. Only workspace admins can change these.",
     "readOnly": "Only an admin can change these settings",
     "loading": "Loading settings…",
-    "save": "Save settings",
+    "sections": "Settings sections",
+    "nav": {
+      "branding": "Branding",
+      "members": "Members and roles",
+      "clients": "Clients",
+      "defaults": "Hiring defaults",
+      "integrations": "Integrations"
+    },
     "saving": "Saving settings…",
     "saved": "Settings saved. New links, invitations and sessions use them. Existing ones keep their expiry.",
     "failed": "Settings were not saved. Try again.",
@@ -1760,17 +1768,49 @@
       "jobs": "{min} to {max} jobs"
     },
     "default": "Default: {value}",
-    "defaultOff": "Default: off",
     "useDefault": "Use default",
     "useDefaultFor": "Use default for {label}",
-    "groups": {
-      "sharing": "Sharing and invitations",
-      "signIn": "Sign-in",
-      "candidates": "Candidates and evidence",
-      "interviews": "Interviews",
-      "value": "Value dashboard",
-      "feedback": "Candidate feedback",
-      "desk": "My desk"
+    "defaults": {
+      "title": "Hiring defaults",
+      "lead": "Starting points for every job in this workspace.",
+      "save": "Save defaults",
+      "reminders": {
+        "label": "Evidence request reminders",
+        "help": "Follow up if a candidate has not replied. Only requests Credalent emails are followed up: a link you copy and send yourself is not.",
+        "twice": "After 2 days, at most twice",
+        "once": "After 3 days, once",
+        "never": "Never",
+        "custom": "Custom: after {after, plural, one {# day} other {# days}}, at most {max, plural, one {# time} other {# times}}"
+      },
+      "feedback": {
+        "label": "Feedback to candidates not taken forward",
+        "help": "Which competencies fell short, for Credalent Plus members. A person still makes every decision.",
+        "perJob": "Decided per job",
+        "never": "Never"
+      },
+      "rounds": {
+        "label": "Interview rounds",
+        "help": "The rounds every new job starts with.",
+        "edit": "Edit rounds"
+      },
+      "noRejection": {
+        "label": "No automatic rejection",
+        "help": "Ranking orders attention. Nobody is rejected without a person deciding."
+      },
+      "humanDecision": {
+        "label": "Human decision",
+        "help": "A person records every hiring decision, with who, when and why."
+      },
+      "alwaysOn": "Always on",
+      "links": {
+        "title": "Links and reminders",
+        "help": "How long links last, how often Credalent reminds people, and the targets it measures against."
+      }
+    },
+    "signIn": {
+      "title": "Invitations and sign-in",
+      "help": "How long an invitation to this workspace and a recruiter’s sign-in last.",
+      "save": "Save timings"
     },
     "fields": {
       "clientShareLinkDays": {
@@ -1816,18 +1856,8 @@
       "monthlyCloseTarget": {
         "label": "Monthly target: jobs closed",
         "help": "How many jobs the team aims to close each month, shown on My desk. 0 means no target."
-      },
-      "candidateFeedbackEnabled": {
-        "label": "Tell candidates which competencies fell short when they are not taken forward",
-        "help": "Applies to Credalent Plus members. A person still makes every decision."
       }
-    },
-    "brandingLink": "Branding",
-    "roundsLink": "Interview rounds",
-    "clientsLink": "Clients",
-    "membersLink": "Members",
-    "integrationsLink": "Integrations",
-    "sections": "Settings sections"
+    }
   },
   "integrations": {
     "title": "Integrations",
@@ -1911,8 +1941,7 @@
       "name": "Enter the client's name.",
       "exists": "A client with this name already exists.",
       "failed": "That did not work. Try again."
-    },
-    "breadcrumb": "Breadcrumb"
+    }
   },
   "jobHeader": {
     "breadcrumb": "Breadcrumb",
@@ -2484,35 +2513,25 @@
     }
   },
   "members": {
-    "title": "Members",
-    "breadcrumb": "Breadcrumb",
-    "error": "We could not load the members. Try again.",
-    "retry": "Try again",
     "roles": {
       "admin": "Workspace admin",
       "recruiter": "Recruiter",
       "hiring_owner": "Hiring owner",
       "interviewer": "Interviewer"
     },
-    "status": {
-      "active": "Active",
-      "invited": "Invited",
-      "expired": "Expired",
-      "linked": "Link copied, not emailed"
-    },
     "table": {
-      "title": "People in this workspace",
       "caption": "Members and open invitations",
-      "person": "Person",
+      "member": "Member",
       "role": "Role",
-      "jobs": "Jobs",
-      "status": "Status",
-      "actions": "Actions",
+      "jobs": "Jobs they can see",
+      "edit": "Edit",
       "allJobs": "All jobs",
       "noJobs": "No jobs yet",
       "empty": "No members yet."
     },
     "actions": {
+      "edit": "Edit",
+      "editFor": "Edit {email}",
       "roleFor": "Role for {email}",
       "changeRole": "Change role",
       "editJobs": "Edit jobs",
@@ -2545,7 +2564,7 @@
       "noJobs": "There are no jobs yet. Add a job first, then invite its hiring owner."
     },
     "invite": {
-      "title": "Invite someone",
+      "title": "Invite member",
       "email": "Email",
       "role": "Role",
       "jobTitle": "Job title",
@@ -2603,6 +2622,27 @@
       "sent": "Invitation emailed to {email}.",
       "copyAgain": "Copy the link again",
       "copyAgainFailed": "That did not go through. Try again."
+    },
+    "section": {
+      "title": "Members and roles",
+      "lead": "Hiring owners and interviewers see only the jobs they are given.",
+      "count": "{count, plural, one {# member} other {# members}}. Hiring owners and interviewers see only the jobs they are given."
+    },
+    "roleStatus": {
+      "active": "{role}",
+      "invited": "{role} · invited",
+      "expired": "{role} · invitation expired",
+      "linked": "{role} · link copied, not emailed"
+    },
+    "editDialog": {
+      "title": "Edit {email}"
+    },
+    "roleGuide": {
+      "title": "What each role can do",
+      "admin": "Everything, including members and branding.",
+      "recruiter": "Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.",
+      "hiring_owner": "Only the jobs they are given: approve the scoring guides sent to them, interview, and review decision packs.",
+      "interviewer": "Only the candidates they interview: submit scorecards. No rankings or other scores."
     }
   },
   "desk": {

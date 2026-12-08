@@ -28,7 +28,7 @@ import {
   type ManageState,
 } from '../domain/members.ts';
 
-const MEMBERS = '/app/settings/members';
+const MEMBERS = '/app/settings';
 
 /** Only the workspace's own jobs may be named: the workspaces module does not know the jobs module's ids. */
 const assertOwnJobs = async (ctx: WorkspaceContext, jobIds: string[]) => {

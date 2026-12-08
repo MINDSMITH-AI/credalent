@@ -168,7 +168,7 @@ for (const theme of themes) {
 test('Scenario: An admin sets the rounds every new job starts with', async ({ page }) => {
   await signIn(page, { email: defaults });
   await page.goto('/app/settings');
-  await page.getByRole('link', { name: 'Interview rounds' }).click();
+  await page.getByRole('link', { name: 'Edit rounds' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Interview rounds' })).toBeVisible();
   const editor = page.getByRole('region', { name: 'Interview rounds' });
   await expect(editor.getByText('The rounds every new job starts with.', { exact: false })).toBeVisible();

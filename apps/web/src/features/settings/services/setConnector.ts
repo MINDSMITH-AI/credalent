@@ -12,7 +12,7 @@ export const setConnector = workspaceAction(
   'workspace.settings',
   async (ctx, input): Promise<boolean> => {
     const { connectorEnabled } = await getWorkspaces().setConnector(ctx, input);
-    revalidatePath('/app/settings/integrations');
+    revalidatePath('/app/settings');
     return connectorEnabled;
   },
   { input: connectorChangeSchema },

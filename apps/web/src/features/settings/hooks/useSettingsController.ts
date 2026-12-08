@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   DEFAULT_SETTINGS,
   parseForm,
+  reminderValues,
   toForm,
   type NumberSetting,
   type SettingKey,
@@ -13,17 +14,23 @@ import {
 import { saveSettings } from '../services/saveSettings.ts';
 
 /**
- * The settings form (AIV-P1-052): the values as typed, the fields out of range, and saving. A value out of range is
- * explained and nothing is sent; a failed save keeps the edits in the form.
+ * One settings section's form (AIV-P1-052, AIV-P1-108): the values as typed, the fields out of range, and saving only
+ * `keys`. A value out of range is explained, its folded timings opened, and nothing is sent; a failed save keeps the
+ * edits in the form.
  */
-export function useSettingsController(saved: WorkspaceSettings, save = saveSettings): SettingsView {
+export function useSettingsController(
+  saved: WorkspaceSettings,
+  keys: readonly SettingKey[],
+  save = saveSettings,
+): SettingsView {
   const [form, setForm] = useState<SettingsFormValues>(() => toForm(saved));
   const [invalid, setInvalid] = useState<NumberSetting[]>([]);
   const [status, setStatus] = useState<SettingsStatus>('idle');
-  // An edit clears the last save's message and the field's own error, which described the old value.
-  const set = (key: SettingKey, value: string | boolean) => {
-    setForm((f) => ({ ...f, [key]: value }));
-    setInvalid((keys) => keys.filter((k) => k !== key));
+  const [open, setOpen] = useState(false);
+  // An edit clears the last save's message and the fields' own errors, which described the old values.
+  const set = (values: Partial<SettingsFormValues>) => {
+    setForm((f) => ({ ...f, ...values }));
+    setInvalid((current) => current.filter((k) => !(k in values)));
     setStatus('idle');
   };
 
@@ -31,12 +38,16 @@ export function useSettingsController(saved: WorkspaceSettings, save = saveSetti
     form,
     invalid,
     status,
-    onChange: set,
-    onUseDefault: (key: SettingKey) => set(key, toForm(DEFAULT_SETTINGS)[key]),
+    open,
+    onToggle: setOpen,
+    onChange: (key, value) => set({ [key]: value }),
+    onReminders: (choice) => set(reminderValues(choice)),
+    onUseDefault: (key) => set({ [key]: toForm(DEFAULT_SETTINGS)[key] }),
     async onSave() {
-      const parsed = parseForm(form);
+      const parsed = parseForm(form, keys);
       if ('invalid' in parsed) {
         setInvalid(parsed.invalid);
+        setOpen(true);
         setStatus('idle');
         return;
       }
