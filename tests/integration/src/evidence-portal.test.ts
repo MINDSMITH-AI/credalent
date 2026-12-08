@@ -565,3 +565,43 @@ describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; th
     ]).toEqual([]);
   });
 });
+
+/** The upload page's branding for a link, as the web app reads it (AIV-P2-079). */
+const brandOf = (token: string) =>
+  portal().readAsLink(token, ({ tx, workspaceId }) => workspaces.getBranding({ tx, workspaceId }));
+
+// AIV-P2-079: the upload page's branding is the link's own workspace's, read only while the link opens the page.
+describe('Feature: Branded candidate pages (AIV-P2-079)', () => {
+  const NADIA = '0190d4a2-0000-7000-8000-00000000c009';
+  const TARIQ = '0190d4a2-0000-7000-8000-00000000c00a';
+  const LOGO = '0190d4a2-0000-7000-8000-000000002079';
+
+  it("Scenario: The upload page: a live link reads its own workspace's branding, and keeps it once sent", async () => {
+    clock = NOW;
+    await as(w2, (ctx) =>
+      workspaces.saveBranding(ctx, { name: 'Gulf Talent Partners', accent: 'teal', logoFileId: LOGO }),
+    );
+    await as(w2, (ctx) => evidence.recordEvidence(ctx, claim(NADIA, 'ran the support desk on a model', COST)));
+    const { requestId, token } = await sent(w2, NADIA);
+    expect((await brandOf(token))?.value).toEqual({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId: LOGO });
+    // Reading the branding records nothing: the request is still only sent.
+    expect(await statusOf(w2, requestId)).toBe('sent');
+    expect(await portal().saveAnswers(token, [answer(COST, { interview: true })], true)).toBe('sent');
+    expect((await brandOf(token))?.value.accent).toBe('teal');
+    // A workspace that saved none reads its own name on the default accent, with no logo.
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claim(TARIQ, 'ran the support desk on a model', COST)));
+    const other = await sent(w1, TARIQ);
+    expect((await brandOf(other.token))?.value).toEqual({ name: 'Demo hiring team', accent: 'ink', logoFileId: null });
+  });
+
+  // SAFETY: mutation check: readAsLink ran `work` in the token's workspace without the link's expiry check -> this test failed
+  it('Scenario: An expired or unknown token reads no workspace at all', async () => {
+    clock = NOW;
+    await as(w2, (ctx) => evidence.recordEvidence(ctx, claim(TARIQ, 'ran the support desk on a model', COST)));
+    const { token } = await sent(w2, TARIQ);
+    clock = new Date(NOW.getTime() + 31 * 86_400_000);
+    expect(await brandOf(token)).toBeNull();
+    clock = NOW;
+    expect(await brandOf('A'.repeat(43))).toBeNull();
+  });
+});

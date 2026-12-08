@@ -3,8 +3,9 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ACCENTS, type BrandingView } from '@/features/branding/domain/branding.ts';
 import type { ItemState, PortalModel, SentModel } from '../domain/portal.ts';
-import { PortalPage, PortalSent } from './PortalPage.tsx';
+import { PortalGone, PortalPage, PortalSent } from './PortalPage.tsx';
 
 // AIV-P1-041: the portal's lines for a link already answered and for a link past its cap of files. Synthetic cast only.
 afterEach(cleanup);
@@ -156,7 +157,7 @@ describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', 
   const showSent = (m: SentModel, p = sent) =>
     render(
       <IntlProvider {...intl}>
-        <PortalSent page={p} model={m} />
+        <PortalSent page={p} model={m} branding={null} />
       </IntlProvider>,
     );
 
@@ -213,5 +214,72 @@ describe('Your GitHub login', () => {
   it('is not shown on a request that does not ask for it', () => {
     show(model());
     expect(screen.queryByRole('textbox', { name: 'GitHub login' })).toBeNull();
+  });
+});
+
+const brand = (accent: BrandingView['accent'], logoSrc: string | null = null): BrandingView => ({
+  name: 'Gulf Talent Partners',
+  accent,
+  logoSrc,
+});
+const branded = (branding: BrandingView | null, m = model()) =>
+  render(
+    <IntlProvider {...intl}>
+      <PortalPage page={page} model={m} branding={branding} />
+    </IntlProvider>,
+  );
+
+// AIV-P2-079: the upload page carries the link's workspace branding on every accent; evidence and scores never take it.
+describe('Feature: Branded candidate pages', () => {
+  for (const accent of ACCENTS)
+    it(`Scenario: The upload page, and Accent never touches evidence or scores: "${accent}"`, () => {
+      branded(brand(accent));
+      const banner = screen.getByRole('banner');
+      const tile = within(banner).getByRole('img', { name: 'Gulf Talent Partners logo' });
+      expect(tile.textContent).toBe('GT');
+      expect(tile.className).toContain(`bg-accent-${accent}`);
+      expect(within(banner).getByText('Gulf Talent Partners')).toBeTruthy();
+      const link = within(banner).getByRole('link', { name: 'powered by Credalent' });
+      expect(link.className).toContain(`text-accent-${accent}`);
+      expect(within(banner).getByText('Evidence request · Senior AI Engineer')).toBeTruthy();
+      // The claim is marked with the highlighter only; nothing in the page body takes the accent.
+      const main = screen.getByRole('main');
+      expect(main.querySelector('mark')?.className).toContain('bg-hl');
+      expect(main.querySelector(ACCENTS.map((a) => `[class*="accent-${a}"]`).join())).toBeNull();
+      expect(screen.queryByText('Credalent', { exact: true })).toBeNull();
+    });
+
+  it('draws the stored logo through the link, and the answered page keeps the branding', () => {
+    branded(brand('teal', `/r/${'A'.repeat(43)}/logo`));
+    expect(screen.getByRole('img', { name: 'Gulf Talent Partners logo' }).getAttribute('src')).toBe(
+      `/r/${'A'.repeat(43)}/logo`,
+    );
+    cleanup();
+    render(
+      <IntlProvider {...intl}>
+        <PortalSent page={{ ...page, answered: true }} model={sentModel()} branding={brand('mulberry')} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('link', { name: 'powered by Credalent' }).className).toContain('text-accent-mulberry');
+  });
+
+  it("with no branding, and on a dead link, the header is Credalent's and names no workspace", () => {
+    branded(null);
+    expect(screen.getByRole('link', { name: 'Credalent' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByText('powered by Credalent')).toBeNull();
+    cleanup();
+    render(
+      <IntlProvider {...intl}>
+        <PortalGone message="This link has expired." />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('link', { name: 'Credalent' })).toBeTruthy();
+    expect(screen.queryByText(/Gulf Talent Partners/)).toBeNull();
+  });
+
+  it('in the recruiter\'s preview, "powered by Credalent" is no link: the recruiter stays on their page', () => {
+    branded(brand('amber'), model({ preview: true }));
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('powered by Credalent').className).toContain('text-accent-amber');
   });
 });

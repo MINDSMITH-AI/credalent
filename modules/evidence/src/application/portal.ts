@@ -207,6 +207,17 @@ export function portalUseCases(p: PortalPorts) {
     withToken,
 
     /**
+     * Runs `work` in the workspace of a link that opens a page, waiting or already sent (as `openPortal`), with nothing
+     * locked or recorded: the page's workspace branding and its logo (AIV-P2-079). Null for any other link.
+     */
+    async readAsLink<T>(token: string, work: (scope: PortalScope) => Promise<T>): Promise<{ value: T } | null> {
+      const open = await scoped(token, false, work);
+      if (open && open !== 'answered') return open;
+      const sent = await scoped(token, false, work, 'answered');
+      return sent === 'answered' ? null : sent;
+    },
+
+    /**
      * The page for a live link; the first view of a sent request records it as opened. A request already answered opens
      * with `answered` (and only "Delete what I sent") while its link has not expired.
      */

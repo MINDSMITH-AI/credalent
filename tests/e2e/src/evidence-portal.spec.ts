@@ -63,7 +63,10 @@ for (const theme of themes)
     await expect(page.getByRole('button', { name: 'Save and finish later' })).toBeVisible();
     // Scenario: Nothing beyond the request is visible: no score, ranking, recruiter or other candidate.
     const text = await page.locator('body').innerText();
-    expect(text).not.toMatch(/score|rank|of 100|Sara|Daniel|ap@example|Demo/i);
+    expect(text).not.toMatch(/score|rank|of 100|Sara|Daniel|ap@example/i);
+    // AIV-P2-079: the header is the asking workspace's, found from the token (portal-branding.spec.ts).
+    await expect(page.getByRole('banner').getByText('Demo', { exact: true })).toBeVisible();
+    expect(await page.getByRole('main').innerText()).not.toMatch(/Demo/);
     // Never indexed, and the link is not sent on as a referrer.
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');

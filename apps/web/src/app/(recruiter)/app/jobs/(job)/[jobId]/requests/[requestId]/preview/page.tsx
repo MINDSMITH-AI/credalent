@@ -1,6 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { loadBranding } from '@/features/branding';
 import { loadPortalPreview } from '@/features/evidence-portal/services/loadPortal.ts';
 import { Portal } from '@/app/(portal)/r/[token]/Portal.tsx';
 
@@ -19,5 +20,6 @@ export default async function PortalPreviewPage({
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!page) return null;
   if (page === 'notFound') notFound();
-  return <Portal token={null} page={page} />;
+  // The workspace's header, as the candidate's link draws it (AIV-P2-079).
+  return <Portal token={null} page={page} branding={await loadBranding()} />;
 }

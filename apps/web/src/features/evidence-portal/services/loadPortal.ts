@@ -1,8 +1,8 @@
+import { portalPath, type PortalView } from '@credalent/evidence';
 import { z } from 'zod';
 import { getEvidence } from '@/server/evidence';
 import { getPortal } from '@/server/portal';
-import { inActiveWorkspace } from '@/server/workspace';
-import type { PortalView } from '@credalent/evidence';
+import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { portalToken, type PortalLoad } from '../domain/portal.ts';
 import { portalAllowed } from './limit.ts';
 
@@ -14,8 +14,22 @@ import { portalAllowed } from './limit.ts';
 export async function loadPortal(token: string): Promise<PortalLoad> {
   if (!(await portalAllowed())) return { status: 'limited' };
   const parsed = portalToken.safeParse(token);
-  const page = parsed.success ? await getPortal().openPortal(parsed.data) : null;
-  return page ? { status: 'open', page } : { status: 'gone' };
+  if (!parsed.success) return { status: 'gone' };
+  const page = await getPortal().openPortal(parsed.data);
+  if (!page) return { status: 'gone' };
+  // AIV-P2-079: the branding of the link's own workspace, found from the token alone; the logo is served through it.
+  const branding = await getPortal().readAsLink(parsed.data, ({ tx, workspaceId }) =>
+    getWorkspaces().getBranding({ tx, workspaceId }),
+  );
+  return {
+    status: 'open',
+    page,
+    branding: branding && {
+      name: branding.value.name,
+      accent: branding.value.accent,
+      logoSrc: branding.value.logoFileId ? `${portalPath(parsed.data)}/logo` : null,
+    },
+  };
 }
 
 const isId = (id: string) => z.uuid().safeParse(id).success;

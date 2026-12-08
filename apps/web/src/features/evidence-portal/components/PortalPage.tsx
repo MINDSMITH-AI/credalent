@@ -1,11 +1,23 @@
 'use client';
 
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, Checkbox, EvidenceHighlight, FilePicker, Input, Label, SuccessBanner, Textarea } from '@credalent/ui';
+import {
+  BrandTile,
+  Button,
+  Checkbox,
+  EvidenceHighlight,
+  FilePicker,
+  Input,
+  Label,
+  SuccessBanner,
+  Textarea,
+} from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
+import { ACCENT_TEXT, type BrandingView } from '@/features/branding/domain/branding.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
+import { initials } from '@/features/shell/domain/shell.ts';
 import type { PortalView as Page } from '@credalent/evidence';
 import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../domain/portal.ts';
 
@@ -19,7 +31,10 @@ import { NOTE_MAX, type ItemState, type PortalModel, type SentModel } from '../d
 //   DESIGN.md (status colour with an icon and a word);
 // - the lead drops "This takes about two minutes" and says "for Senior AI Engineer", not "for the … role", and the
 //   confidentiality note says "this job": the product's voice rules (packages/i18n/test/copy.test.ts) forbid both;
-// - no workspace branding: the artboard draws none; it belongs to the workspace-branding ticket;
+// - the header is the workspace's (AIV-P2-079, ADR-016), which the artboard does not draw: the Settings preview's
+//   "what a candidate sees" header (its 40 px tile, the name, "powered by Credalent" in small type), with the request's
+//   job line kept above "powered by". "powered by Credalent" is the page's one link, so it carries the accent and
+//   replaces the Credalent logo's link home. A dead link, and the pages that pass no branding, keep Credalent's header;
 // - the recruiter's preview (AIV-P1-038) adds a preview note, disables the fields and has no Send or Save;
 // - a link already answered opens `PortalSent` (AIV-P1-042), which the artboard does not draw: the confidentiality
 //   note's "you can ask for it to be deleted" needs a place to ask, so it offers only "Delete what I sent";
@@ -43,17 +58,20 @@ const logo = 'flex items-center gap-2.5 font-display text-[20px] font-bold track
 
 /**
  * The page's frame: the header with the logo and, once a link opened, the request's job. In the recruiter's preview it
- * sits inside the app's own page: no second `main`, no full-screen height.
+ * sits inside the app's own page: no second `main`, no full-screen height. With `branding` (AIV-P2-079) the header is
+ * the workspace's: its tile and name, and "powered by Credalent" as the page's link in the accent.
  */
 export function PortalFrame({
   header,
   preview,
   account,
+  branding,
   children,
 }: {
   header?: string;
   preview?: boolean;
   account?: boolean;
+  branding?: BrandingView | null;
   children: ReactNode;
 }) {
   const t = useTranslations();
@@ -82,17 +100,42 @@ export function PortalFrame({
       className={`flex flex-col bg-bg text-text ${preview ? 'overflow-hidden rounded-card border border-border' : 'min-h-screen'}`}
     >
       <header className="border-b border-border bg-surface">
-        <div className={`${column} flex items-center justify-between gap-4 py-3.5`}>
-          {/* In the preview the logo is not a link: the recruiter stays on their page. */}
-          {preview ? (
-            <span className={logo}>{mark}</span>
-          ) : (
-            <Link href="/" className={`${logo} rounded-control no-underline`}>
-              {mark}
-            </Link>
-          )}
-          {header && <span className="text-meta text-text-2">{header}</span>}
-        </div>
+        {branding ? (
+          <div className={`${column} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3.5`}>
+            <span className="flex items-center gap-3">
+              <BrandTile
+                label={t('branding.logo.alt', { name: branding.name })}
+                initials={initials(branding.name)}
+                logoSrc={branding.logoSrc}
+                accent={branding.accent}
+              />
+              <span className="text-card font-bold">{branding.name}</span>
+            </span>
+            <span className="flex flex-col gap-0.5 text-meta text-text-2 sm:items-end">
+              {header && <span>{header}</span>}
+              {/* The accent marks the workspace's links only (ADR-016); in the preview the recruiter stays on their page. */}
+              {preview ? (
+                <span className={ACCENT_TEXT[branding.accent]}>{t('branding.preview.poweredBy')}</span>
+              ) : (
+                <Link href="/" className={`${ACCENT_TEXT[branding.accent]} rounded-control underline`}>
+                  {t('branding.preview.poweredBy')}
+                </Link>
+              )}
+            </span>
+          </div>
+        ) : (
+          <div className={`${column} flex items-center justify-between gap-4 py-3.5`}>
+            {/* In the preview the logo is not a link: the recruiter stays on their page. */}
+            {preview ? (
+              <span className={logo}>{mark}</span>
+            ) : (
+              <Link href="/" className={`${logo} rounded-control no-underline`}>
+                {mark}
+              </Link>
+            )}
+            {header && <span className="text-meta text-text-2">{header}</span>}
+          </div>
+        )}
       </header>
       <Main className={`${column} flex flex-col gap-6 pt-[clamp(28px,5vw,56px)] pb-16`}>{children}</Main>
     </div>
@@ -112,13 +155,27 @@ export function PortalGone({ message }: { message: string }) {
   );
 }
 
-export function PortalPage({ page, model }: { page: Page; model: PortalModel }) {
+export function PortalPage({
+  page,
+  model,
+  branding = null,
+}: {
+  page: Page;
+  model: PortalModel;
+  /** The workspace's header (AIV-P2-079); null keeps Credalent's. */
+  branding?: BrandingView | null;
+}) {
   const t = useTranslations('portal');
   const firstName = firstNameOf(page.candidateName) ?? '';
   const named = firstName ? 'yes' : 'no';
   const sent = model.phase === 'sent';
   return (
-    <PortalFrame header={t('header', { jobTitle: page.jobTitle })} preview={model.preview} account={model.account}>
+    <PortalFrame
+      header={t('header', { jobTitle: page.jobTitle })}
+      preview={model.preview}
+      account={model.account}
+      branding={branding}
+    >
       {model.preview && (
         <p className="rounded-card border border-info-border bg-info-bg p-3 text-meta text-info-text">
           {t('previewNote', { named, firstName })}
@@ -169,13 +226,13 @@ export function PortalPage({ page, model }: { page: Page; model: PortalModel }) 
  * A link whose request was answered (AIV-P1-042): what was sent has gone to the hiring team, and the candidate may ask
  * for it to be deleted, confirmed first. Nothing of what was sent is shown again. With no answers left it was deleted.
  */
-export function PortalSent({ page, model }: { page: Page; model: SentModel }) {
+export function PortalSent({ page, model, branding }: { page: Page; model: SentModel; branding: BrandingView | null }) {
   const t = useTranslations('portal');
   const { phase } = model;
   const deleted = phase === 'deleted' || page.answers.length === 0;
   const problem = phase === 'failed' || phase === 'limited' || phase === 'gone';
   return (
-    <PortalFrame header={t('header', { jobTitle: page.jobTitle })}>
+    <PortalFrame header={t('header', { jobTitle: page.jobTitle })} branding={branding}>
       <div className="flex flex-col gap-2.5">
         <h1 className="font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
           {t('sentHeading')}

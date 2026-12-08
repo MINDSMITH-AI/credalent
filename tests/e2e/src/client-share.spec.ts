@@ -270,7 +270,10 @@ test('Scenario: Summaries and sources, not raw files: the client page carries no
   // AIV-P1-269: the Simple mode page, from a link shared before answer-by dates: no "Answer by" line.
   await expect(page.getByText(/You see summaries and sources, not CV files\./)).toBeVisible();
   await expect(page.getByText(/^Answer by/)).toHaveCount(0);
-  await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();
+  // AIV-P2-077: "Powered by Credalent", as on the recruiter's preview and the decided pack.
+  await expect(
+    page.getByText('Powered by Credalent. People decide, nobody is rejected automatically.', { exact: true }),
+  ).toBeVisible();
   // AIV-P1-291 Scenario: No logo: with none stored, the header shows the workspace's initials. A stored logo needs Blob
   // storage, which this harness has not: its image is ClientShare.test.tsx, the route logo/route.test.ts, and the
   // live-link check client-share.test.ts against PostgreSQL.
@@ -523,3 +526,73 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   }
   await context.close();
 });
+
+// AIV-P2-077 "A shared decision pack shows the same branding" and AIV-P2-079 "The client view": with a logo and "Deep
+// teal" saved, the recruiter's preview and the link shared with the hiring owner show the same logo, accent and "Powered
+// by Credalent". Last, so the branding saved here changes no test above. This harness has no Blob storage, so each
+// image is drawn from the stored file id (the preview through /api/branding/logo, the link through its own logo route;
+// their bytes are tests/integration/src/branding.test.ts and logo/route.test.ts).
+for (const theme of themes)
+  test(`Scenario: A shared decision pack shows the same branding as the recruiter's preview (${theme})`, async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const logoFileId = crypto.randomUUID();
+    const db = createDb(databaseUrl, { max: 1 });
+    try {
+      const { workspaces } = modules(db);
+      await workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
+        workspaces.saveBranding(ctx, { name: workspaceName, accent: 'teal', logoFileId }),
+      );
+    } finally {
+      await db.$client.end();
+    }
+    await page.context().addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await openPack(page);
+    await page.goto(`${packPath}/preview`);
+    await expect(page.getByRole('img', { name: `${workspaceName} logo` })).toHaveAttribute(
+      'src',
+      `/api/branding/logo?v=${logoFileId}`,
+    );
+    await expect(page.locator('div.bg-accent-teal')).toHaveCount(1);
+    await expect(page.getByText(/^Powered by Credalent$/)).toBeVisible();
+    // Shared with the hiring owner, the first person offered, after the confirm.
+    await page.goto(packPath);
+    const dialog = page.getByRole('dialog', { name: 'Preview: share the pack' });
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Share pack' }).click();
+      await expect(dialog).toBeVisible({ timeout: 500 });
+    }).toPass();
+    await expect(dialog.getByRole('group').first().getByRole('textbox', { name: 'Email' })).toHaveValue(owner);
+    await dialog.getByRole('button', { name: 'Send link' }).click();
+    await expect(dialog).toHaveCount(0);
+    const check = createDb(databaseUrl, { max: 1 });
+    try {
+      const [view] = await withWorkspace(check, workspaceId, (tx) =>
+        tx.execute<{ accent: string; logoFileId: string }>(
+          sql`select view->>'accent' as accent, view->>'logoFileId' as "logoFileId"
+            from decisions.pack_share order by shared_at desc limit 1`,
+        ),
+      );
+      expect(view).toEqual({ accent: 'teal', logoFileId });
+    } finally {
+      await check.$client.end();
+    }
+    // The hiring owner's link, signed out: another link to the view just stored (its token is sealed in the email).
+    const token = await linkMadeAt(new Date());
+    const context = await browser.newContext();
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const owners = await context.newPage();
+    await owners.goto(shareUrl(token));
+    await expect(owners.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(owners.getByRole('img', { name: `${workspaceName} logo` })).toHaveAttribute(
+      'src',
+      `${shareUrl(token)}/logo`,
+    );
+    await expect(owners.locator('div.bg-accent-teal')).toHaveCount(1);
+    await expect(owners.getByText(/^Powered by Credalent$/)).toBeVisible();
+    await expect(owners.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
+    await expectAccessible(owners);
+    await context.close();
+  });
