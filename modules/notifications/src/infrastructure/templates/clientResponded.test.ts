@@ -47,6 +47,8 @@ describe('client-responded template', () => {
         'You are receiving this because you are a member of this workspace.',
         'Replies go to CPO, Payments.',
         'Privacy: https://credalent.example/privacy',
+        '',
+        'Powered by Credalent',
       ].join('\n'),
     );
   });

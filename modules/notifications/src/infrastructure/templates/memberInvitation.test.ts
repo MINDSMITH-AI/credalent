@@ -51,6 +51,8 @@ describe('member-invitation template', () => {
         'You are receiving this because a member of this workspace invited you.',
         'Replies go to Layla Haddad.',
         'Privacy: https://credalent.example/privacy',
+        '',
+        'Powered by Credalent',
       ].join('\n'),
     );
   });

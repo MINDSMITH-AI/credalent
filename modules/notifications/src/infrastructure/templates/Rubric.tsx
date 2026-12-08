@@ -70,7 +70,7 @@ export function rubricApproval(data: RubricApprovalData, { t, layout, sender }: 
         </>
       )}
       <Callout dir={dir}>{callout}</Callout>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />
@@ -116,7 +116,7 @@ export function rubricApproved(data: RubricApprovedData, { t, layout, sender }: 
       <Heading dir={dir}>{heading}</Heading>
       <Text dir={dir}>{body}</Text>
       <Text dir={dir}>{next}</Text>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />
@@ -164,7 +164,7 @@ export function rubricReturned(data: RubricReturnedData, { t, layout, sender }: 
       <Text dir={dir}>{intro}</Text>
       <QuotedNote dir={dir} label={noteFrom} note={<Required>{note}</Required>} />
       <Callout dir={dir}>{callout}</Callout>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

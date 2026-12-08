@@ -19,8 +19,11 @@ async function read(store: WorkspaceStore, workspaceId: string): Promise<Brandin
 /** Workspace branding (AIV-P2-077, ADR-016): the name, logo and accent candidates and hiring owners see. */
 export function brandingUseCases<Tx>({ storeFor, authorize }: BrandingPorts<Tx>) {
   return {
-    /** Every member: the workspace's name, its logo's file id (null: none) and its accent (`ink` until one is saved). */
-    getBranding: (ctx: WorkspaceContext<Tx>) => read(storeFor(ctx.tx), ctx.workspaceId),
+    /**
+     * Every member: the workspace's name, its logo's file id (null: none) and its accent (`ink` until one is saved).
+     * Needs only the workspace's scoped transaction, so an email queued in it reads its sender's branding (AIV-P2-078).
+     */
+    getBranding: (ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>) => read(storeFor(ctx.tx), ctx.workspaceId),
 
     /**
      * Admins only (`workspace.settings`). Validates, saves, and audits `workspace.settings_changed` with each changed

@@ -5,6 +5,7 @@ import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
+import type { Branding } from '@credalent/workspaces';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   queueEmail,
@@ -25,7 +26,7 @@ import {
   type TemplateName,
 } from './contracts/index.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
-import { createDeleteLinks } from './infrastructure/deleteLink.ts';
+import { createDeleteLinks, createLogoLinks } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
 import { inbox, message, outbox } from './infrastructure/schema.ts';
 import { createSealer } from './infrastructure/seal.ts';
@@ -33,6 +34,8 @@ import { createSealer } from './infrastructure/seal.ts';
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
 /** The public delete-data page's check of a link's token (AIV-P2-090): the ids it was signed for, or null. */
 export { createDeleteLinks, type DeleteLinks } from './infrastructure/deleteLink.ts';
+/** The public email-logo route's check of a token (AIV-P2-078): the workspace and logo file ids it was signed for, or null. */
+export { createLogoLinks, type LogoLinks } from './infrastructure/deleteLink.ts';
 
 /** The queue EmailQueued.v1 goes to (infra/modules/messaging.bicep). */
 export const NOTIFICATIONS_QUEUE = 'notifications';
@@ -120,19 +123,34 @@ const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, 
 /**
  * Where emails are queued (the web app, within a confirmed action's transaction). `encryptionKey` is the Key Vault
  * secret notifications-encryption-key (base64, 32 bytes); `origin` the web app's public URL; `synthetic` adds the
- * development band. `now` is the injected clock (AGENTS.md 3.9).
+ * development band. `now` is the injected clock (AGENTS.md 3.9). `branding` reads the sending workspace's name,
+ * accent and the logo an email may show (a PNG: the caller leaves out what mail clients cannot draw) in the queueing
+ * transaction, through the workspaces contract (AIV-P2-078); without it every email draws the sender's workspace name,
+ * the ink accent and the initials.
  */
 export function createNotifications(config: {
   encryptionKey: string;
   origin: string;
   synthetic: boolean;
+  branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
   now?: () => Date;
 }): NotificationsContract {
   const sealer = createSealer(config.encryptionKey);
   const deleteLinks = createDeleteLinks(config.encryptionKey);
+  const logoLinks = createLogoLinks(config.encryptionKey);
   const now = config.now ?? (() => new Date());
+  const branding: QueuePorts['branding'] = async (ctx) => {
+    const read = await config.branding?.(ctx);
+    return (
+      read && {
+        name: read.name,
+        accent: read.accent,
+        logoUrl: read.logoFileId && `${config.origin}/l/logo/${logoLinks.token(ctx.workspaceId, read.logoFileId)}`,
+      }
+    );
+  };
   // Loaded on first use: React Email templates are JSX, which the worker (plain node) never needs.
-  const render: QueuePorts['render'] = async (template, data, sender) => {
+  const render: QueuePorts['render'] = async (template, data, sender, brand) => {
     const { renderEmail } = await import('./infrastructure/templates/render.ts');
     return renderEmail(template, data, {
       locale: defaultLocale,
@@ -140,6 +158,7 @@ export function createNotifications(config: {
       origin: config.origin,
       synthetic: config.synthetic,
       sender,
+      ...(brand && { branding: brand }),
     });
   };
   return {
@@ -164,6 +183,7 @@ export function createNotifications(config: {
       queueEmail(
         {
           render,
+          branding,
           seal: (value) => sealer.seal(value),
           hash: (email) => sealer.hash(email),
           insert,

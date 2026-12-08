@@ -22,3 +22,5 @@ You are receiving this because you applied for a job through this workspace.
 Replies go to Layla Haddad.
 Privacy: https://credalent.example/privacy
 Ask us to delete your data: https://credalent.example/l/delete-9fK2xQ
+
+Powered by Credalent

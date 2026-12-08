@@ -1,7 +1,14 @@
 import { dir as directionOf, getTranslations, type Locale } from '@credalent/i18n';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
-import type { Attachment, Sender, TemplateData, TemplateName } from '../../domain/email.ts';
+import {
+  CREDALENT_OWN,
+  type Attachment,
+  type EmailBranding,
+  type Sender,
+  type TemplateData,
+  type TemplateName,
+} from '../../domain/email.ts';
 import type { Direction, LayoutCopy } from './components.tsx';
 import { applicationReceived } from './ApplicationReceived.tsx';
 import { evidenceRequest, evidenceRequestReminder } from './EvidenceRequest.tsx';
@@ -29,7 +36,22 @@ export type RenderContext = {
   /** Adds the synthetic-data band: every environment but the pilot and production (AGENTS.md 1.1). */
   synthetic: boolean;
   sender: Sender;
+  /**
+   * The sending workspace's name, accent and hosted logo (null: its initials), read in its own transaction
+   * (AIV-P2-078). Absent where nothing was read (the copied text, AIV-P1-307): the sender's workspace name, the ink
+   * accent and the initials.
+   */
+  branding?: EmailBranding;
 };
+
+/** "GT" for Gulf Talent Partners: the first letters of the first two words, as the app shell's `initials`. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join('');
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 export type TemplateContext = {
@@ -101,12 +123,20 @@ export async function renderEmail<T extends TemplateName>(
   // Only a candidate's email carries their signed "Ask us to delete your data" link; a member's has none.
   const deleteData = 'deleteUrl' in data &&
     data.deleteUrl && { label: t('emails.layout.deleteData'), href: data.deleteUrl };
+  const credalentMark = `${ctx.origin}/brand/credalent-mark.png`;
+  const branded = !CREDALENT_OWN.has(template);
+  const branding = ctx.branding ?? { name: ctx.sender.workspace, accent: 'ink', logoUrl: null };
+  // The header's name is the one read with the branding, in the sending workspace's own transaction.
+  const workspace = branding.name;
+  const poweredBy = t('emails.layout.poweredBy');
   const layout: TemplateContext['layout'] = {
     lang: ctx.locale,
     dir: directionOf(ctx.locale) as Direction,
-    logoUrl: `${ctx.origin}/brand/credalent-mark.png`,
-    logoAlt: t('emails.layout.logoAlt'),
-    brand: t('emails.layout.brand'),
+    logoUrl: branded ? branding.logoUrl : credalentMark,
+    logoAlt: branded ? t('emails.layout.workspaceLogoAlt', { workspace }) : t('emails.layout.logoAlt'),
+    brand: branded ? workspace : t('emails.layout.brand'),
+    accent: branded ? branding.accent : 'ink',
+    workspace: branded ? { initials: initials(workspace), poweredBy, poweredByLogoUrl: credalentMark } : null,
     sentBy: t('emails.layout.sentBy', { sender: ctx.sender.name, workspace: ctx.sender.workspace }),
     devBand: ctx.synthetic ? t('emails.layout.devBand') : null,
     footer: {
@@ -127,6 +157,7 @@ export async function renderEmail<T extends TemplateName>(
     replies,
     `${t('emails.layout.privacy')}: ${privacyUrl}`,
     ...(deleteData ? [`${deleteData.label}: ${deleteData.href}`] : []),
+    ...(branded ? ['', poweredBy] : []),
   ];
   return {
     subject,

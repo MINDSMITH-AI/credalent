@@ -1,8 +1,16 @@
 import type { NotificationsContract, Sender } from '@credalent/notifications';
-import { createDeleteLinks, createNotifications, type DeleteLinks } from '@credalent/notifications/composition';
+import {
+  createDeleteLinks,
+  createLogoLinks,
+  createNotifications,
+  type DeleteLinks,
+  type LogoLinks,
+} from '@credalent/notifications/composition';
+import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from './auth';
 import { env } from './env';
+import { getCleanFileReader } from './files';
 import { getWorkspaces } from './workspace';
 
 /** Whether emails arrived, by message id (AIV-P1-306) or by cause (AIV-P1-312); read where sending is off too. */
@@ -10,6 +18,7 @@ export { messageStatuses, statusesByCause } from '@credalent/notifications/compo
 
 let notifications: NotificationsContract | undefined;
 let deleteLinks: DeleteLinks | undefined;
+let logoLinks: LogoLinks | undefined;
 
 /**
  * Whether anything may leave the app here: an email, an invitation or a public job listing (OUTBOUND, AIV-P1-165). Off
@@ -17,12 +26,45 @@ let deleteLinks: DeleteLinks | undefined;
  */
 export const outboundOn = (): boolean => env().OUTBOUND === 'on';
 
+type Scope = Pick<WorkspaceContext, 'tx' | 'workspaceId'>;
+
+/**
+ * The sending workspace's name, accent and the logo its emails show (AIV-P2-078), in the queueing workspace's
+ * transaction. Only a clean PNG logo: mail clients do not draw SVG reliably (ADR-016 point 2), so an SVG logo shows the
+ * initials, and so does a logo storage cannot give back: a hiring action never fails over its email's logo.
+ * shortcut: reads the logo's bytes once per transaction to learn its type, and an SVG logo shows as initials; store the
+ * type with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
+ */
+async function readEmailBranding(ctx: Scope) {
+  const { name, accent, logoFileId } = await getWorkspaces().getBranding(ctx);
+  const read = getCleanFileReader();
+  const file =
+    logoFileId && read
+      ? await read(ctx.tx, ctx.workspaceId, logoFileId).catch(() => {
+          log.warn({ area: 'notifications', 'workspace.id': ctx.workspaceId }, 'email logo unreadable');
+          return null;
+        })
+      : null;
+  const png = file && typeof file !== 'string' && file.purpose === 'workspace_logo' && file.contentType === 'image/png';
+  return { name, accent, logoFileId: png ? logoFileId : null };
+}
+// One read per transaction: a bulk send (evidence requests, shortlists) queues many emails in one.
+// Kept with its workspace: another workspace's id in the same transaction reads again (and RLS refuses it).
+const brandingOf = new WeakMap<Scope['tx'], { workspaceId: string; read: ReturnType<typeof readEmailBranding> }>();
+function emailBranding(ctx: Scope) {
+  const known = brandingOf.get(ctx.tx);
+  if (known?.workspaceId === ctx.workspaceId) return known.read;
+  const read = readEmailBranding(ctx);
+  brandingOf.set(ctx.tx, { workspaceId: ctx.workspaceId, read });
+  return read;
+}
+
 function build(): { notifications: NotificationsContract; origin: string } | null {
   const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV } = env();
   if (!encryptionKey || !origin) return null;
   // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
   const synthetic = APP_ENV !== 'pilot' && APP_ENV !== 'prod';
-  notifications ??= createNotifications({ encryptionKey, origin, synthetic });
+  notifications ??= createNotifications({ encryptionKey, origin, synthetic, branding: emailBranding });
   return { notifications, origin };
 }
 
@@ -68,4 +110,12 @@ export function getDeleteLinks(): DeleteLinks | null {
   if (!key) return null;
   deleteLinks ??= createDeleteLinks(key);
   return deleteLinks;
+}
+
+/** The check of an email logo link's token (AIV-P2-078), wherever the email key is set, as `getDeleteLinks`. */
+export function getLogoLinks(): LogoLinks | null {
+  const key = env().NOTIFICATIONS_ENCRYPTION_KEY;
+  if (!key) return null;
+  logoLinks ??= createLogoLinks(key);
+  return logoLinks;
 }

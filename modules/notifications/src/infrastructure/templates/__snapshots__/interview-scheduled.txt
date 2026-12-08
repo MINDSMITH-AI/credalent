@@ -18,3 +18,5 @@ Meridian Talent
 You are receiving this because you are a member of this workspace.
 Replies go to Ayesha Perera.
 Privacy: https://credalent.example/privacy
+
+Powered by Credalent

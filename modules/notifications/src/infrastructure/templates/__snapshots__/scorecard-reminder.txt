@@ -16,3 +16,5 @@ Meridian Talent
 You are receiving this because you are a member of this workspace.
 Replies to this email are not read.
 Privacy: https://credalent.example/privacy
+
+Powered by Credalent

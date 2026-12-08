@@ -54,7 +54,7 @@ export function packShared(data: PackSharedData, { t, layout, sender }: Template
         })}
       </Text>
       <Callout dir={dir}>{callout}</Callout>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />
@@ -114,7 +114,7 @@ export function packReminder(data: PackReminderData, { t, layout, sender }: Temp
         {t.rich(`${k}.answer`, { answerBy, hl: (chunks: ReactNode) => <Required>{chunks}</Required> })}
       </Text>
       <Callout dir={dir}>{callout}</Callout>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

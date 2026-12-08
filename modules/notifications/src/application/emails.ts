@@ -2,10 +2,12 @@ import type { Tx } from '@credalent/db';
 import { z } from 'zod';
 import {
   attachmentSchema,
+  CREDALENT_OWN,
   EmailError,
   senderSchema,
   TEMPLATES,
   type Attachment,
+  type EmailBranding,
   type MessageStatus,
   type Sender,
   type TemplateData,
@@ -46,7 +48,17 @@ export type MessageRow = {
 };
 
 export type QueuePorts = {
-  render<T extends TemplateName>(template: T, data: TemplateData[T], sender: Sender): Promise<Rendered>;
+  render<T extends TemplateName>(
+    template: T,
+    data: TemplateData[T],
+    sender: Sender,
+    branding?: EmailBranding,
+  ): Promise<Rendered>;
+  /**
+   * The sending workspace's branding, read in `ctx.tx`: the transaction scoped to `ctx.workspaceId` (AIV-P2-078).
+   * Undefined where the app wires no branding: the sender's workspace name, the ink accent and the initials.
+   */
+  branding(ctx: { tx: Tx; workspaceId: string }): Promise<EmailBranding | undefined>;
   seal(value: SealedEmail): string;
   hash(email: string): string;
   insert(tx: Tx, row: MessageRow): Promise<void>;
@@ -98,7 +110,10 @@ export async function queueEmail<T extends TemplateName>(
   const sender = senderSchema.safeParse(input.sender);
   if (!sender.success || !email.safeParse(input.to).success) throw new EmailError('invalid_address');
 
-  const rendered = await ports.render(input.template, data.data as TemplateData[T], sender.data);
+  // In the caller's own workspace transaction: an email carries its sender's branding and no other workspace's.
+  // Credalent's own emails show none, so none is read for them.
+  const branding = CREDALENT_OWN.has(input.template) ? undefined : await ports.branding(ctx);
+  const rendered = await ports.render(input.template, data.data as TemplateData[T], sender.data, branding);
   // Only calendar files, 64 KB at most (AIV-P2-091): refused before anything is written.
   if (rendered.attachments && !attachments.safeParse(rendered.attachments).success)
     throw new EmailError('invalid_data', ['attachments']);
@@ -107,11 +122,11 @@ export async function queueEmail<T extends TemplateName>(
   const sentAt = ports.now();
   const reminders: Rendered[] | undefined = request
     ? [
-        await ports.render('evidence-request-reminder', { ...request, sentAt, last: false }, sender.data),
-        await ports.render('evidence-request-reminder', { ...request, sentAt, last: true }, sender.data),
+        await ports.render('evidence-request-reminder', { ...request, sentAt, last: false }, sender.data, branding),
+        await ports.render('evidence-request-reminder', { ...request, sentAt, last: true }, sender.data, branding),
       ]
     : shortlist?.answerBy
-      ? [await ports.render('pack-reminder', { ...shortlist, answerBy: shortlist.answerBy }, sender.data)]
+      ? [await ports.render('pack-reminder', { ...shortlist, answerBy: shortlist.answerBy }, sender.data, branding)]
       : undefined;
   const row: MessageRow = {
     id: ports.newId(),
