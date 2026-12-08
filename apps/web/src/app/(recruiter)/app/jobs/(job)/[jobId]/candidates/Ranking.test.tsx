@@ -166,7 +166,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
         .map((h) => h.textContent),
     ).toEqual(['#', 'Candidate', 'Match', 'Verified', 'Suggestion', 'Next action']);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68%up to 84 if claims holdNot yet availableNeeds more evidenceNot yet available',
+      '1Sara Al QahtaniNew68%up to 84 if claims hold—Not yet availableNeeds more evidence—Not yet available',
     );
     // AIV-P1-165 §9: the other columns are one click away, in the Columns menu.
     await userEvent.click(screen.getByText('Columns'));
@@ -189,7 +189,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'Next action',
     ]);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68%up to 84 if claims holdNot yet availableNeeds more evidence4 of 660% or more1 competencyProduct judgementSun 15 NovNot yet available',
+      '1Sara Al QahtaniNew68%up to 84 if claims hold—Not yet availableNeeds more evidence4 of 660% or more1 competencyProduct judgementSun 15 Nov—Not yet available',
     );
     // AIV-P1-043: the name opens the candidate's profile for this job.
     expect(within(table()).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
@@ -213,7 +213,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show all 9' }));
     expect(bodyRows()).toHaveLength(9);
     // One cell says it, not one "Not yet available" in every column (AIV-P1-165 §9).
-    expect(bodyRows()[8]?.textContent).toBe('Huda RahmanNewNot yet scoredNot yet available');
+    expect(bodyRows()[8]?.textContent).toBe('Huda RahmanNewNot yet scored—Not yet available');
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
   });
 

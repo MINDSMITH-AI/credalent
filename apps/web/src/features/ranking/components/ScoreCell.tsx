@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, ScoreWithUncertainty, ValueBasis } from '@credalent/ui';
+import { Button, NotAvailable, ScoreWithUncertainty } from '@credalent/ui';
 import { CvStatusLine } from '@/features/evidence-profile';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
@@ -10,7 +10,7 @@ import { labelName, type CandidateRow } from '../domain/ranking.ts';
 
 export function NotYet() {
   const t = useTranslations('ranking');
-  return <ValueBasis basis="not-available" label={t('notYetAvailable')} />;
+  return <NotAvailable label={t('notYetAvailable')} />;
 }
 
 export function ScoreCell({
