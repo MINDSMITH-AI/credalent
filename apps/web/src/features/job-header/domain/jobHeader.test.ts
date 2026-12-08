@@ -34,7 +34,7 @@ const steps = (h: JobHeader, assessed = 0, imported = 0) =>
 const doneSteps = (v: ReturnType<typeof view>) => v.stages.filter((s) => s.state === 'done').map((s) => s.page);
 
 describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
-  it('Senior AI Engineer, version 2 approved, 212 imported and 64 assessed: seven steps in order with their counts', () => {
+  it('Senior AI Engineer, version 2 approved, 212 imported and 64 assessed: six steps in order with their counts', () => {
     const v = jobHeaderView(
       header({ approved: version(2, 'approved'), latest: version(2, 'approved') }),
       'Head of Engineering',
