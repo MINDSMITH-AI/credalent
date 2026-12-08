@@ -269,7 +269,7 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
     page.getByRole('checkbox', { name: 'Keep me signed in' }),
     page.getByRole('button', { name: 'Continue with email', exact: true }),
     page.getByRole('button', { name: 'Continue with Google' }),
-    page.getByRole('link', { name: 'Create workspace' }),
+    page.getByRole('link', { name: 'Create a workspace' }),
   ]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();

@@ -843,7 +843,7 @@
     "choose": "Not chosen",
     "hiringFocusOther": "Tell us what you hire for",
     "hiringFocusOtherTooLong": "At most 200 characters.",
-    "submit": "Create your workspace",
+    "submit": "Create workspace",
     "errors": {
       "failed": "We could not create your workspace. Try again."
     },

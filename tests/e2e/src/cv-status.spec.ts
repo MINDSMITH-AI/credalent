@@ -178,7 +178,11 @@ async function openRanking(page: Page) {
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
   // The list opens on its first seven rows; this spec checks all eight.
-  await page.getByRole('button', { name: 'Show all 8' }).click();
+  // The button shows before the page hydrates under next dev; click until the eighth row is there.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Show all 8' }).click({ timeout: 2000 });
+    await expect(row(page, 'Reading the CV…')).toHaveCount(1, { timeout: 2000 });
+  }).toPass();
 }
 
 test('Scenario: Each row says its own status, the footer counts every row, a banner counts those in progress', async ({

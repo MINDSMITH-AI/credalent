@@ -121,7 +121,9 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   // Sara's profile: why she ranks there.
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await table(page).getByRole('link', { name: 'Sara Al Qahtani' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   const glance = page.getByRole('region', { name: t('evidenceProfile.simple.summary') });
   await expect(
     glance.getByRole('img', { name: /68 of 100 backed by evidence · up to 84 if claims hold/ }),

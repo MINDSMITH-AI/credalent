@@ -571,13 +571,14 @@ test('AIV-P2-011 Scenario: Access: a member of another workspace who opens the p
 
 for (const theme of themes) {
   test(`axe passes on the decision pack page (${theme})`, async ({ page, context, baseURL }) => {
+    test.setTimeout(90_000);
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/jobs/${jobId}/pack`);
     await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
     // The pack page's first render under `next dev` can outlast 5 s on a loaded machine.
     await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible({
-      timeout: 15_000,
+      timeout: 45_000,
     });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
