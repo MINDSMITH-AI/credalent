@@ -50,6 +50,7 @@ describe('vttToText: a Teams, Zoom or Meet transcript as speaker text', () => {
   // AIV-P1-419 (CodeQL js/incomplete-multi-character-sanitization, js/polynomial-redos). SAFETY: mutation check:
   // stripTags removed from vttToText (a single `<[^>]*>` pass) -> the nested payload test failed
   it('leaves no tag from a nested payload, and reads a 100,000-"<" line in under 50 ms', () => {
+    expect(vttToText(cue('<v    Ann>x'))).toBe('Ann: x');
     expect(vttToText(cue('<v Ann>say <scr<b>ipt>x</scr</i>ipt> hi'))).toBe('Ann: say x hi');
     const started = performance.now();
     vttToText(cue('<'.repeat(100_000)));

@@ -99,6 +99,7 @@ describe('CodeQL js/polynomial-redos and js/incomplete-multi-character-sanitizat
     expect(VOICE_TAG.exec(`<v${' '.repeat(100_000)}`)).toBeNull();
     expect(VOICE_TAG.exec('<v '.repeat(33_000))).toBeNull();
     expect(performance.now() - started).toBeLessThan(50);
-    expect(vttToCues('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<v.loud Ann>Hello')[0]?.speaker).toBe('Ann');
+    // SAFETY: mutation check: VOICE_TAG restored to `\s+([^>]*)` -> the 100,000-space budget failed (5.8 s)
+    expect(vttToCues('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<v.loud   Ann>Hello')[0]?.speaker).toBe('Ann');
   });
 });

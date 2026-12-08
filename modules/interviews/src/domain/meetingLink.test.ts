@@ -14,7 +14,8 @@ describe('meetingUrlSchema', () => {
     expect(meetingToolOf(link)).toBe(tool);
   });
 
-  // SAFETY: mutation check: replaced the exact host match with host.endsWith('zoom.us') -> the evilzoom.us case failed
+  // SAFETY: mutation check: replaced the exact host match with host.endsWith('zoom.us') -> the evilzoom.us case failed;
+  // host.includes('zoom.us') -> the zoom.us.attacker.example case failed
   it.each([
     'http://teams.microsoft.com/l/meetup-join/19%3a0/0',
     'https://teams.microsoft.com.credalent.example/l/meetup-join/0',

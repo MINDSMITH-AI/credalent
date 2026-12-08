@@ -6,7 +6,7 @@ describe('inlineScript', () => {
   // SAFETY: mutation check: replaced with replaceAll('</script', ...) (case-sensitive) -> the </SCRIPT case failed
   it.each([
     ['a</script>b</script>c', 'a<\\/script>b<\\/script>c'],
-    ['x</SCRIPT>y</Script >', 'x<\\/script>y<\\/script >'],
+    ['x</SCRIPT>y</Script >', 'x<\\/SCRIPT>y<\\/Script >'],
     ['no end tag here', 'no end tag here'],
   ])('%s', (input, expected) => {
     expect(inlineScript(input)).toBe(expected);

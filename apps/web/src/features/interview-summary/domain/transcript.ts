@@ -19,14 +19,14 @@ export function toMs(time: string): number {
  * Removes every `<...>` run in one linear pass, nested ones too: a stack of open positions, so `<scr<b>ipt>` goes whole
  * and no tag survives for a later step to read. A lone `<` or `>` stays. (`/<[^>]*>/g` is quadratic on 100,000 `<`.)
  */
-export function stripTags(text: string, replacement = ''): string {
+export function stripTags(text: string): string {
   const out: string[] = [];
   const open: number[] = [];
   for (const char of text) {
     if (char === '<') open.push(out.length);
     const start = char === '>' ? open.pop() : undefined;
     if (start === undefined) out.push(char);
-    else out.splice(start, out.length - start, replacement);
+    else out.splice(start, out.length - start, '');
   }
   return out.join('');
 }
