@@ -62,9 +62,10 @@ for (const theme of themes) {
         await button.focus();
         await expect(page.getByRole('tooltip')).toHaveText('Schedule', { timeout: 1000 });
       }).toPass();
-      await expectAccessible(page);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('tooltip')).toHaveCount(0);
+      // As pack-from-ranking: axe runs on the page itself, not on the tooltip's portal at the body's end.
+      await expectAccessible(page);
     });
 
     test('Scenario: Every component appears', async ({ page }) => {
