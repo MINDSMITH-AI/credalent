@@ -66,7 +66,7 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     // AIV-P1-337: the Interviews step keeps its name; the latest round is a count after it.
     ['Interviews', 'interviews'],
     ['Decision', 'pack'],
-  ]) {
+  ] as const) {
     await stages(page)
       .filter({ hasText: new RegExp(`^\\d\\. ${stage}`) })
       .click();
