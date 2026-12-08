@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-227, a J1 step: the admin of "Meridian Talent" turns ChatGPT and Claude on in Settings > Integrations, after a
@@ -76,7 +76,8 @@ for (const theme of themes)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByText(/^Recruiters use Credalent from ChatGPT or Claude\./)).toBeVisible();
     await expect(state(page, 'Off')).toBeVisible();
-    await expect(primaryButtons(page)).toHaveCount(0);
+    // Integrations is one section of Settings (AIV-P1-108): its switch is not a primary button.
+    await expect(page.getByRole('region', { name: 'Integrations' }).locator(':is(a, button).bg-action')).toHaveCount(0);
     await expectAccessible(page);
     // Keyboard: the switch takes focus and Enter opens the preview, which starts on Cancel; Escape closes it and focus
     // returns to the switch. Retried until React has hydrated: before that Enter reaches no handler.
