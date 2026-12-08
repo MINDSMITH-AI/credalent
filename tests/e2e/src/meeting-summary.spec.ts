@@ -462,6 +462,7 @@ for (const theme of themes) {
     const ask = page.getByRole('alert').filter({ hasText: '1 of 2 competencies is not rated. Submit anyway?' });
     await ask.getByRole('button', { name: 'Submit anyway' }).focus();
     await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Confirm and submit' }).click();
     await expect(
       page
         .getByRole('status')

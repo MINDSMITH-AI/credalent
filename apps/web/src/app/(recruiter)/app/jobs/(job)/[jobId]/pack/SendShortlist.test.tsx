@@ -93,8 +93,9 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     expect(screen.getByText('Huda Client')).toBeTruthy();
     const days = within(screen.getByRole('radiogroup', { name: 'Ask for an answer by' })).getAllByRole('radio');
     expect(days.map((d) => d.closest('label')?.textContent)).toEqual(['Tue 8 Dec', 'Wed 9 Dec', 'Fri 11 Dec']);
-    const sendAs = within(screen.getByRole('radiogroup', { name: 'Send as' })).getAllByRole('radio');
-    expect(sendAs.map((d) => d.closest('label')?.textContent)).toEqual(['Secure link']);
+    // One way to send, so it reads as text, not a one-option control (AIV-P1-389, C-40).
+    expect(screen.queryByRole('radiogroup', { name: 'Send as' })).toBeNull();
+    expect(screen.getByText('Secure link')).toBeTruthy();
     // The only address on the page is the recipient's: no candidate contact detail.
     expect(document.body.textContent?.match(/@example\.com/g)).toHaveLength(1);
   });

@@ -1,7 +1,14 @@
 import { useRef, useState } from 'react';
 import { uploadDefaults, uploadFile } from '@/features/files';
 import { acceptFor, type DirectUpload, type RequestUploadResult } from '@/features/files/domain/files.ts';
-import { applyErrors, filledLinks, type ApplyModel, type ApplyPhase, type ApplyPrefill } from '../domain/apply.ts';
+import {
+  applyErrors,
+  cvFileError,
+  filledLinks,
+  type ApplyModel,
+  type ApplyPhase,
+  type ApplyPrefill,
+} from '../domain/apply.ts';
 import * as actions from '../services/apply.ts';
 
 /**
@@ -19,6 +26,7 @@ export function useApplyController(
   const [applyKey] = useState(() => crypto.randomUUID());
   const [values, setValues] = useState<ApplyModel['values']>({ ...prefill, workLinks: ['', ''], consent: false });
   const [upload, setUpload] = useState<ApplyModel['upload']>({ phase: 'idle' });
+  const [chosen, setChosen] = useState<ApplyModel['file']>(null);
   const [errors, setErrors] = useState<ApplyModel['errors']>({});
   const [failure, setFailure] = useState<ApplyModel['failure']>(null);
   const [phase, setPhase] = useState<ApplyPhase>('editing');
@@ -42,8 +50,10 @@ export function useApplyController(
     if (result.ok) return setPhase('sent');
     setPhase('editing');
     // A CV the server will not take is shown at the picker and dropped, so the next send does not carry it.
-    if (result.error === 'cvNotAccepted') setUpload({ phase: 'error', message: 'notAccepted' });
-    else setFailure(result.error);
+    if (result.error === 'cvNotAccepted') {
+      setUpload({ phase: 'error', message: 'notAccepted' });
+      setChosen(null);
+    } else setFailure(result.error);
   }
 
   return {
@@ -57,8 +67,22 @@ export function useApplyController(
     onLink: (index, value) =>
       setValues((v) => ({ ...v, workLinks: v.workLinks.map((l, i) => (i === index ? value : l)) as [string, string] })),
     onConsent: (consent) => setValues((v) => ({ ...v, consent })),
+    file: chosen,
+    onRemoveFile() {
+      // shortcut: Remove drops the reference, the uploaded CV stays in Blob; see the unsent-upload shortcut in modules/files/src/composition.ts.
+      run.current++; // drops the running upload's results
+      setUpload({ phase: 'idle' });
+      setChosen(null);
+    },
     onFile(file) {
       const mine = ++run.current;
+      setFailure(null);
+      const refused = cvFileError(file);
+      if (refused) {
+        setChosen(null);
+        return setUpload({ phase: 'error', message: refused });
+      }
+      setChosen({ name: file.name, size: file.size });
       const alive = () => run.current === mine;
       let signedOut = false;
       const show = (next: DirectUpload) => {

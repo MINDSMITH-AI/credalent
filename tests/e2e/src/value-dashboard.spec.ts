@@ -222,7 +222,7 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   ).toBeVisible();
   await expect(northStar(page)).toContainText('~18');
   await expect(northStar(page)).toContainText('12.6');
-  await expect(northStar(page)).toContainText('n/a');
+  await expect(northStar(page)).toContainText('—');
   const table = page.getByRole('table', { name: 'Supporting metrics' });
   await expect(table.getByRole('row', { name: /^Hiring owner hours per hire/ })).toContainText('Not yet available');
   await expect(table.getByRole('row', { name: /^Hiring owner hours per hire/ })).toContainText('Baseline: about 24 h');
@@ -234,6 +234,25 @@ test('J4 "read the North Star before any hire": not yet available, every value w
   const jobs = page.getByRole('region', { name: 'Active jobs' });
   await expect(jobs.getByRole('link', { name: 'Senior AI Engineer' })).toBeVisible();
 });
+
+// #1195: both rows share one column split at every width, and the removed strings stay removed.
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+] as const) {
+  test(`the value dashboard's two rows share column x positions at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openValue(page);
+    const x = async (name: string) => (await page.getByRole('region', { name }).boundingBox())?.x;
+    const second = await x('Where evidence is thin');
+    expect(await x('Supporting metrics')).toBe(second);
+    if (width >= 1024) expect(await x('Interviews per completed hire')).toBe(await x('Needs a human decision'));
+    await expect(page.getByText('North Star', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Pilot pass line')).toHaveCount(0);
+    await expect(page.getByText('No metrics yet.')).toHaveCount(0);
+  });
+}
 
 // AIV-P2-026 "Next step opens the right place". The demo seed's figures (the Senior AI Engineer's waiting pack among
 // them) are asserted over the seeded workspace in tests/integration/src/seed.test.ts: the seed's recruiter shares

@@ -12,6 +12,7 @@
     "signIn": "Sign in",
     "nav": {
       "label": "Site",
+      "menu": "Menu",
       "home": "Credalent home",
       "howItWorks": "How it works",
       "roles": "Jobs we cover",
@@ -122,7 +123,7 @@
       "myApplications": "My applications",
       "footer": {
         "label": "Site links",
-        "rule": "© Credalent. Paying never changes how recruiters rank you.",
+        "rule": "© Credalent",
         "jobs": "Jobs",
         "forRecruiters": "For recruiters"
       },
@@ -133,7 +134,8 @@
     "jobs": {
       "title": "Jobs",
       "intro": "Posted by recruiters who hire on evidence. Every listing shows what the job needs.",
-      "searchLabel": "Job title or skill",
+      "searchLabel": "Search jobs",
+      "searchHint": "Job title or skill",
       "search": "Search",
       "filtersLabel": "Filter jobs",
       "filters": {
@@ -194,8 +196,18 @@
       "cv": "2. Your CV",
       "cvUploaded": "CV uploaded.",
       "cvChecking": "Checking the file…",
-      "cvNotAccepted": "This file could not be accepted. Upload a different copy.",
-      "cvSignedOut": "Your CV was not uploaded. Choose it again after you sign in.",
+      "cvError": {
+        "notAccepted": "This file could not be accepted. Upload a different copy.",
+        "signedOut": "Your CV was not uploaded. Choose it again after you sign in.",
+        "tooBig": "This file is over 10 MB",
+        "wrongType": "Use a PDF or Word file"
+      },
+      "optional": "Optional",
+      "chooseFile": "Choose a file",
+      "dropCv": "Drag your CV here, or",
+      "cvHint": "PDF or Word, up to 10 MB. Optional.",
+      "removeFile": "Remove",
+      "removeFileNamed": "Remove {name}",
       "work": "3. Your work",
       "workIntro": "Link the work that best shows the two competencies this job weighs most. A link the recruiter can open counts for more than a line on a CV.",
       "linkPlaceholder": "https://",
@@ -226,9 +238,8 @@
     "home": {
       "title": "Get hired for <mark>what you have done</mark>.",
       "lead": "On Credalent, every job shows what it needs before you apply, and recruiters judge your work, not your keywords. No tests to sit.",
-      "findJobs": "Find jobs",
       "free": "Free to browse and apply.",
-      "sampleExample": "Example:",
+      "sampleExample": "Illustrative example:",
       "sampleTitle": "Senior AI Engineer",
       "sampleJob": "What this job needs",
       "sample": {
@@ -256,7 +267,8 @@
       "noNew": "No new jobs this week. Check back soon.",
       "allJobs": "All jobs",
       "plusTitle": "Want help showing your best work?",
-      "plusBody": "Credalent Plus gives you a portfolio page at your own address, a CV tailored to each job, and a gap report that shows what to prove before you apply. Pricing is coming soon."
+      "plusBody": "Credalent Plus gives you a portfolio page at your own address, a CV tailored to each job, and a gap report that shows what to prove before you apply. Pricing is coming soon.",
+      "payRule": "Paying never changes how recruiters rank you."
     },
     "signup": {
       "title": "Create your free account",
@@ -279,6 +291,7 @@
         "requests": "Evidence requests in one place."
       },
       "sharing": "Your CV and work are shared with a recruiter only when you apply to their job or answer their request.",
+      "payRule": "Paying never changes how recruiters rank you.",
       "errors": {
         "fullNameRequired": "Enter your full name.",
         "fullNameTooLong": "Use 200 characters or fewer.",
@@ -293,7 +306,7 @@
     "myApplications": {
       "summary": "{name}, you have {applications, plural, =0 {no applications} one {# application} other {# applications}} in progress{requests, plural, =0 {.} one { and # request waiting on you.} other { and # requests waiting on you.}}",
       "applications": "Applications",
-      "empty": "You have not applied to any job yet.",
+      "empty": "You will see each application here, with its status at every stage and any evidence a recruiter asks you for.",
       "browse": "Browse jobs",
       "stage": {
         "received": "Received",
@@ -1974,7 +1987,7 @@
         "help": "How many reminders an interviewer gets for a scorecard that is late."
       },
       "pilotPassLinePercent": {
-        "label": "Pilot pass line (% of your baseline)",
+        "label": "Target (% of your baseline)",
         "help": "The pilot passes when interviews per completed hire are at or below this share of your baseline."
       },
       "monthlyCloseTarget": {
@@ -2145,7 +2158,7 @@
     "done": "Done",
     "stages": {
       "rubric": "Job and scoring guide",
-      "import": "Bring in candidates",
+      "import": "Add CVs",
       "evidence": "Evidence",
       "candidates": "Ranking",
       "interviews": "Interviews",
@@ -2250,7 +2263,7 @@
   },
   "rubric": {
     "competencies": "Agreed competencies",
-    "intro": "The scoring guide is how this job scores candidates: its competencies (the skills and knowledge the job needs), the level each needs and its weight. It belongs to this job only. Candidates are judged against the level each competency needs, not against each other. Weights must total 100%.",
+    "tableCaption": "Competencies, levels and weights",
     "columns": {
       "competency": "Competency and evidence expected",
       "weight": "Weight",
@@ -2295,6 +2308,8 @@
     },
     "approval": "Approval",
     "version": "Version {version}, {status}",
+    "versionApproved": "Version {version}, approved {date, date, ::d MMM yyyy}",
+    "versionApprovedBy": "Version {version}, approved {date, date, ::d MMM yyyy} by {name}",
     "status": {
       "approved": "approved",
       "superseded": "replaced by a newer version",
@@ -2302,13 +2317,11 @@
       "awaiting_approval": "awaiting approval",
       "returned": "returned"
     },
-    "approvedBy": "{name} · {date, date, short}",
     "editNote": "Editing a weight creates a new version that needs approval again.",
     "loading": "Loading the scoring guide…",
     "error": "We could not load this scoring guide. Try again.",
     "retry": "Try again",
     "separator": " · ",
-    "approvedOn": "{date, date, short}",
     "edit": {
       "start": "Edit scoring guide",
       "cancel": "Cancel",
@@ -2933,8 +2946,7 @@
   "importPage": {
     "simple": {
       "title": "Add CVs",
-      "intro": "{title} · {client}. Drop them in, we do the rest.",
-      "introNoClient": "{title}. Drop them in, we do the rest.",
+      "intro": "Add the CVs for this job. We read them and start the first pass.",
       "drop": "Drop all the CVs here",
       "dropHint": "PDF or Word, as many as you have.",
       "choose": "Choose files",
@@ -3472,7 +3484,7 @@
       "seesNoName": "What the client sees",
       "shortlistFor": "Shortlist for {client}",
       "yourShortlist": "Your shortlist for {job}",
-      "tapEach": "Tap Interview or Not now on each. Answer by {date, date, ::EEE} {date, date, ::d MMM}.",
+      "tapEach": "Tap Interview or Not now on each. Answer by <nw>{date, date, ::EEE} {date, date, ::d MMM}</nw>.",
       "previewNote": "Not sent. This is what the page will show. Contact details and files are never on it.",
       "sent": "Sent. We will tell you the moment {name} answers.",
       "progress": "Progress",
@@ -3827,7 +3839,7 @@
     "rank": "rank {rank} of {ranked}",
     "awaitingRubric": "Jobs without an approved scoring guide are not assessed.",
     "whyTitle": "Why they are ranked here",
-    "withoutAi": "Summary generated without AI",
+    "withoutAi": "Summary written from the evidence",
     "noExplanation": "No explanation is available yet.",
     "explanationUnavailable": "Explanation unavailable, try again",
     "markLabel": "cited evidence",
@@ -3881,7 +3893,7 @@
       "current": "Current position on the CV: {role} · {dates}.",
       "span": "Positions listed run from {from} to {to}.",
       "spanPresent": "Positions listed run from {from} to the present.",
-      "basis": "From the CV, not verified",
+      "basis": "From the CV, not verified. A claim: it counts zero in the evidence score.",
       "unscored": "{count, plural, one {# CV statement is not scored for this job} other {# CV statements are not scored for this job}}",
       "unscoredNote": "These lines of the CV are linked to no competency of this job's scoring guide. They change no score."
     },
@@ -4548,8 +4560,20 @@
     },
     "question": "Question {number}",
     "marks": {
+      "answered": "Asked and answered",
       "not_asked": "Not asked",
       "not_answered": "Not answered"
+    },
+    "markEffects": {
+      "answered": "Counts as tested: rate the competency below.",
+      "not_asked": "Adds nothing and leaves a gap to close.",
+      "not_answered": "Adds nothing and leaves a gap to close."
+    },
+    "scale": {
+      "title": "What each answer does",
+      "intro": "Strength runs Strong, Medium, Supporting, then Claim only. Your interview is one person's word, so it never counts as checked.",
+      "ratings": "Your assessment of a competency",
+      "marks": "A question's mark"
     },
     "assessment": "Your assessment",
     "ratings": {
@@ -4560,9 +4584,9 @@
     },
     "ratingEffects": {
       "not_shown": "evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.",
-      "partly_shown": "recorded on the scorecard. It does not raise the proven level above what the evidence shows.",
-      "clearly_shown": "adds your interview as Medium evidence, at the level the job needs.",
-      "strongly_shown": "adds your interview as Medium evidence, at the level the job needs. Strong needs a second, independent source."
+      "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the proven level.",
+      "clearly_shown": "adds Medium interview evidence, at the level the job needs.",
+      "strongly_shown": "adds Medium interview evidence, the most one interviewer's word can add. Strong needs a second, independent source."
     },
     "ratingLabel": "{rating}:",
     "toFix": "To fix before submitting",
@@ -4615,7 +4639,20 @@
     "readOnly": "You can read this scorecard but not change it. Only the interviewer or a workspace admin rates and submits it, while the interview is open.",
     "loading": "Loading the scorecard…",
     "error": "We could not load this scorecard. Try again.",
+    "confirm": {
+      "title": "Preview: submit this scorecard",
+      "adds": "Evidence this adds, from your scorecard",
+      "footer": "Nothing changes until you confirm.",
+      "nothing": "Nothing is added to the evidence. Your unrated competencies stay gaps.",
+      "consequence": "Submitting applies the ratings above, records your name, the time and your notes in the audit log, and completes the interview.",
+      "confirm": "Confirm and submit",
+      "pending": "Submitting…",
+      "cancel": "Keep editing",
+      "failed": "That did not go through. Nothing was changed."
+    },
     "effect": {
+      "source": "Source: this scorecard",
+      "limit": "Limit: one interviewer's word, not checked by a second source.",
       "empty": "Rate {name} to preview how the evidence score would change. Nothing is applied until you submit.",
       "pending": "Previewing…",
       "weakened": "Evidence weakened",
@@ -4724,7 +4761,7 @@
       "none": "No evidence"
     },
     "requestStatus": {
-      "notRequested": "Not requested yet",
+      "notRequested": "Not sent",
       "notNeeded": "Not needed",
       "draft": "Draft ready",
       "sent": "Sent {sentAt, date, ::dMMM}",
@@ -5129,7 +5166,7 @@
     },
     "simple": {
       "shortlistFor": "Shortlist for {client}",
-      "answerBy": "Answer by {date, date, ::EEE} {date, date, ::d MMM}",
+      "answerBy": "Answer by <nw>{date, date, ::EEE} {date, date, ::d MMM}</nw>",
       "jobAt": "{job} · {location}",
       "heading": "{count, plural, one {# person worth interviewing} other {# people worth interviewing}}, from {applicants} applicants",
       "headingNoApplicants": "{count, plural, one {# person worth interviewing} other {# people worth interviewing}}",
@@ -5192,15 +5229,14 @@
     },
     "northStar": {
       "title": "Interviews per completed hire",
-      "tag": "North Star",
       "noHire": "No hire has completed, so there is no actual figure. It appears when the first hire closes.",
       "hires": "{count, plural, one {# hire} other {# hires}}{small, select, true {, small sample} other {}}",
       "baseline": "Baseline",
       "yourBaseline": "Your baseline",
-      "passLine": "Pilot pass line",
+      "target": "Target",
       "projection": "Projection",
       "observed": "Observed",
-      "notApplicable": "n/a",
+      "none": "—",
       "meaningLabel": "What it means.",
       "projectionMeaning": "Current rounds point to {fraction, select, quarter {about a quarter of} third {about a third of} half {about half} two_thirds {about two thirds of} three_quarters {about three quarters of} same {about the same as} other {more than}} the typical interview load, but that is an estimate.",
       "noProjection": "No interview rounds are under way yet, so there is no projection.",
@@ -5261,7 +5297,7 @@
         "closeThin": "Close {count, plural, one {# thin competency} other {# thin competencies}}",
         "packsWaiting": "{count, plural, one {# decision pack is waiting} other {# decision packs are waiting}}",
         "afterFirstHire": "Available after the first hire",
-        "none": "Nothing to do now"
+        "none": "—"
       },
       "error": "We could not load these metrics. Try again.",
       "retry": "Try again",

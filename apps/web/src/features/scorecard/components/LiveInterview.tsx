@@ -5,10 +5,10 @@
 //   none yet (AIV-P1-197): the call runs in the customer's own meeting software, never inside the page (ADR-019);
 // - "Live · 14:07" reads "Live view" with no clock: the interview stores no start time, and a clock from opening the
 //   page would state a time nobody recorded (AGENTS.md 1.7);
-// - each competency is the scorecard's own card (evidence, questions with "Not asked" and "Not answered", rating, note),
+// - each competency is the scorecard's own card (evidence, questions with "Not asked", "Not answered" and "Asked and answered", rating, note),
 //   not the artboard's tick boxes: the draft records why a question tested nothing, not that it was asked;
-// - the coverage bar counts competencies rated and questions marked "Not asked" or "Not answered" ("questions marked",
-//   not the artboard's "evidence-linked questions asked": the draft records no "asked"); "about 38 minutes left" needs
+// - the coverage bar counts competencies rated and questions with any mark, "Asked and answered" included ("questions marked",
+//   not the artboard's "evidence-linked questions asked"); "about 38 minutes left" needs
 //   a length the interview does not hold; each card keeps the scorecard's header, without the artboard's "Covered" or
 //   "0 of 2 asked" status;
 // - the subtitle is the scorecard's (job · time · interviewer); the artboard's "structured screen" and co-interviewer
@@ -29,7 +29,7 @@ import Link from 'next/link';
 import { ConsentLines, ConsentWording } from '@/features/interview-consent';
 import { PageHeader } from '@/features/shell';
 import { liveCoverage } from '../domain/scorecard.ts';
-import { Competency, type ScorecardView } from './Scorecard.tsx';
+import { Competency, RatingScale, type ScorecardView } from './Scorecard.tsx';
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
 
@@ -162,6 +162,7 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
                 <p className="text-meta text-text-2">{t('scorecard.live.coverageHelp')}</p>
               </section>
             </Card>
+            <RatingScale />
             {view.competencies.map((competency) => (
               <Competency key={competency.competencyId} competency={competency} view={view} />
             ))}

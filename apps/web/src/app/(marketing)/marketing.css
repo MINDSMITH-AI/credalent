@@ -89,10 +89,23 @@
   }
 }
 
-/* Scroll reveals (Reveal.tsx) never hide content from someone who asked for less motion, or from paper. */
-@media (prefers-reduced-motion: reduce), print {
-  .mk-reveal {
-    opacity: 1 !important;
+/* Scroll reveals (Reveal.tsx): content is visible by default; Reveal arms [data-reveal] only after hydration, below the
+   fold and when motion is allowed. Transform only, so nothing is ever hidden. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    transition-property: transform;
+    transition-duration: 120ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .mk-reveal[data-reveal='pending'] {
+    transform: translateY(24px);
+  }
+  .mk-rule[data-reveal='pending'] {
+    transform: scaleX(0);
+  }
+}
+@media print {
+  [data-reveal] {
     transform: none !important;
   }
 }

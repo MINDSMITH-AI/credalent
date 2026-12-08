@@ -95,22 +95,14 @@ const hrefs = {
 const show = (view: AddCvsView, props: Partial<AddCvsProps> = {}) =>
   render(
     <IntlProvider {...intl}>
-      <AddCvs
-        view={view}
-        jobTitle="QA Automation Engineer"
-        client="Falcon Pay"
-        hrefs={hrefs}
-        onFiles={() => {}}
-        upload={upload}
-        {...props}
-      />
+      <AddCvs view={view} hrefs={hrefs} onFiles={() => {}} upload={upload} {...props} />
     </IntlProvider>,
   );
 
 describe('Add CVs in Simple mode (AIV-P1-267)', () => {
   it('Scenario Outline: no CV yet: only the drop zone and "What happens to each CV"', () => {
     show(base);
-    expect(screen.getByText('QA Automation Engineer · Falcon Pay. Drop them in, we do the rest.')).toBeTruthy();
+    expect(screen.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeTruthy();
     expect(screen.getByText('Drop all the CVs here')).toBeTruthy();
     expect(screen.getByText('PDF or Word, as many as you have.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
@@ -204,25 +196,13 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     const { rerender } = show(reading, { upload: { ...upload, open: true } });
     rerender(
       <IntlProvider {...intl}>
-        <AddCvs
-          view={reading}
-          jobTitle="QA Automation Engineer"
-          client="Falcon Pay"
-          hrefs={hrefs}
-          onFiles={() => {}}
-          upload={upload}
-        />
+        <AddCvs view={reading} hrefs={hrefs} onFiles={() => {}} upload={upload} />
       </IntlProvider>,
     );
     // Radix returns focus on a timer after the dialog unmounts.
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Add CVs' })),
     );
-  });
-
-  it('with no client, the intro names the job alone', () => {
-    show(base, { client: null });
-    expect(screen.getByText('QA Automation Engineer. Drop them in, we do the rest.')).toBeTruthy();
   });
 
   it('the progress bar stops moving under reduced motion', () => {

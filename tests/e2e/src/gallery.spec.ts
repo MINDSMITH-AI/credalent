@@ -294,5 +294,26 @@ for (const theme of themes) {
       await page.keyboard.press('Escape');
       await expect(banner.getByRole('button', { name: 'Sending…' })).toBeFocused();
     });
+
+    // AIV-P1-360: the shared site menu, inline on a desktop and behind Menu on a phone.
+    test('Scenario: The site menu collapses behind Menu on a phone and works from the keyboard', async ({ page }) => {
+      const nav = page.getByRole('navigation', { name: 'Site navigation' });
+      const menu = page.getByRole('button', { name: 'Menu' });
+      await expect(menu).toBeHidden();
+      await expect(nav.getByRole('link')).toHaveCount(3);
+      await page.setViewportSize({ width: 390, height: 800 });
+      await expect(nav).toBeHidden();
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(async () => {
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        await expect(menu).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+      }).toPass();
+      await expect(nav.getByRole('link', { name: 'How it works' })).toBeFocused();
+      await expectAccessible(page);
+      await page.keyboard.press('Escape');
+      await expect(nav).toBeHidden();
+      await expect(menu).toBeFocused();
+    });
   });
 }

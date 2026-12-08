@@ -6,17 +6,7 @@ import type { AddCvsView } from '@/features/import/domain/addCvs.ts';
 import { useAddCvsController } from '@/features/import/hooks/useAddCvsController.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 
-export function ImportClient({
-  view,
-  jobId,
-  jobTitle,
-  client,
-}: {
-  view: AddCvsView;
-  jobId: string;
-  jobTitle: string;
-  client: string | null;
-}) {
+export function ImportClient({ view, jobId, jobTitle }: { view: AddCvsView; jobId: string; jobTitle: string }) {
   const { upload, onFiles } = useAddCvsController(jobId, view.stage === 'reading');
   // The paths carry the job's opaque id only; typed routes cannot check a built path.
   const hrefs = {
@@ -25,14 +15,5 @@ export function ImportClient({
     rubric: jobPageHref(jobId, 'rubric') as Route,
     inbox: '/app/inbox?view=needsLook' as Route,
   };
-  return (
-    <AddCvs
-      view={view}
-      jobTitle={jobTitle}
-      client={client}
-      hrefs={hrefs}
-      onFiles={onFiles}
-      upload={{ ...upload, jobTitle }}
-    />
-  );
+  return <AddCvs view={view} hrefs={hrefs} onFiles={onFiles} upload={{ ...upload, jobTitle }} />;
 }

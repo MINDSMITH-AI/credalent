@@ -57,6 +57,7 @@ export default async function WebsitePage() {
         wordmark: t('app.title'),
         homeLabel: t('home.nav.home'),
         navLabel: t('home.nav.label'),
+        menu: t('home.nav.menu'),
         howItWorks: t('home.nav.howItWorks'),
         roles: t('home.nav.roles'),
         trust: t('home.nav.trust'),

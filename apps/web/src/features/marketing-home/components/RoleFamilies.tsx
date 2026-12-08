@@ -32,8 +32,9 @@ export function RoleFamilies(p: RoleFamiliesProps) {
         index={1}
         className="min-w-0 flex-[7_1_480px] overflow-hidden rounded-card border border-border bg-surface shadow-1"
       >
+        {/* No min width: cells wrap on a phone, so there is no scroll region axe would need focusable. */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-120 border-collapse text-start">
+          <table className="w-full border-collapse text-start">
             <thead>
               <tr className="border-b border-border text-meta font-semibold text-text-2">
                 <th scope="col" className="px-5 py-3 text-start">

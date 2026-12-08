@@ -278,7 +278,7 @@ export function SkillBars({ skills }: { skills: readonly Skill[] }) {
         <ul className="flex flex-col gap-1">
           {skills.map((s) => (
             <li key={s.name} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-3">
-              <span className="truncate text-body text-text">{s.name}</span>
+              <span className="text-body break-words text-text">{s.name}</span>
               {/* SAFETY: a claim is never drawn solid: solid is the proven level only, the claim the striped part. */}
               <NeedLevelBar
                 proven={s.proven}

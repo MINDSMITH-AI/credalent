@@ -519,6 +519,36 @@ describe('Scenario: A competency not assessed in this round stays a gap', () => 
   });
 });
 
+describe('Scenario: A question marked "Asked and answered"', () => {
+  it('survives the saved draft and the submit, and the competency counts as assessed', async () => {
+    const d = await daniel();
+    const draft: ScorecardDraft = {
+      competencies: [
+        {
+          competencyId: RETRIEVAL,
+          rating: 'clearly_shown',
+          note: NOTE,
+          // No questions are suggested here, so the interviewer's own entry (empty text) is the one the page shows.
+          questions: [{ text: '', mark: 'answered' }],
+        },
+        { competencyId: COST, rating: null, note: '', questions: [{ text: '', mark: 'not_asked' }] },
+      ],
+      recommendation: 'more_evidence',
+    };
+    const marks = async () =>
+      (await as(LINA, w1, (ctx) => interviews.getScorecard(ctx, d.interviewId)))?.draft?.competencies.map((c) =>
+        c.questions.map((q) => q.mark),
+      );
+    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, d.interviewId, draft));
+    expect(await marks()).toEqual([['answered'], ['not_asked']]);
+    const { previewId } = await as(LINA, w1, (ctx) =>
+      interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
+    );
+    expect(await submit(d.interviewId, previewId)).toEqual({ updated: true });
+    expect(await marks()).toEqual([['answered'], ['not_asked']]);
+  });
+});
+
 describe('Scenario: Recommendation does not decide', () => {
   // SAFETY: mutation check: made `submitScorecard` set the application's stage to 'withdrawn' on "Do not recommend"
   // -> this test failed (stage withdrawn).

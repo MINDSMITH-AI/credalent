@@ -66,7 +66,7 @@ describe('the request line', () => {
 });
 
 describe('the column order', () => {
-  it('is heaviest first, then the higher level needed', () => {
+  it('is heaviest first, equal weights in the order of the guide', () => {
     const rubric = [
       { name: 'Python service engineering', weightPercent: 15, levelNeeded: 3 },
       { name: 'Cost and reliability', weightPercent: 15, levelNeeded: 2 },
@@ -76,8 +76,8 @@ describe('the column order', () => {
     expect(rubric.toSorted(columnOrder).map((c) => c.name)).toEqual([
       'LLM systems in production',
       'Python service engineering',
-      'Product judgement',
       'Cost and reliability',
+      'Product judgement',
     ]);
   });
 });
@@ -138,7 +138,7 @@ describe('nothing backed (AIV-P1-278)', () => {
   });
 
   // SAFETY: mutation check: noRequestKey returned 'notNeeded' with needs unmet -> this test failed.
-  it('reads "Not requested yet" until every mandatory competency meets its need, then "Not needed"', () => {
+  it('reads "Not sent" until every mandatory competency meets its need, then "Not needed"', () => {
     expect(noRequestKey({ needsMet: false })).toBe('notRequested');
     expect(noRequestKey({ needsMet: true })).toBe('notNeeded');
   });

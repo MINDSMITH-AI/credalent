@@ -10,7 +10,7 @@ export const TOP = 10;
 /** One competency of the approved rubric: "LLM systems in production needs 4". */
 export type EvidenceColumn = { competencyId: string; name: string; needed: number };
 
-/** Where the candidate's open evidence request stands; `none` with no open request ("Not requested yet" or "Not needed"). */
+/** Where the candidate's open evidence request stands; `none` with no open request ("Not sent" or "Not needed"). */
 export type RequestLine =
   { status: 'none' } | { status: Exclude<OpenRequestStatus['status'], 'closed'>; sentAt: string | null };
 
@@ -53,9 +53,8 @@ export type EvidenceMatrixView = Extract<JobEvidenceData, { status: 'ready' }> &
   onShowAll: () => void;
 };
 
-/** Heaviest first, then the higher level needed, as the artboard orders the columns. */
-export const columnOrder = (a: { weightPercent: number; levelNeeded: number }, b: typeof a) =>
-  b.weightPercent - a.weightPercent || b.levelNeeded - a.levelNeeded;
+/** Heaviest first, equal weights in the guide's own order: the ranking and the profile order competencies the same way. */
+export const columnOrder = (a: { weightPercent: number }, b: typeof a) => b.weightPercent - a.weightPercent;
 
 /**
  * Backed: Supporting or better from work someone can inspect. A claim counts zero (AGENTS.md 1.6), and so does a

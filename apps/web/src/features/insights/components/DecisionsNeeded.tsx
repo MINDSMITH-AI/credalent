@@ -124,7 +124,7 @@ export function DecisionsNeeded({ items }: { items: DecisionItem[] }) {
   return (
     <section
       aria-labelledby="decisions-title"
-      className="min-w-0 flex-[5_1_360px] rounded-card border border-border bg-surface shadow-1"
+      className="min-w-0 lg:col-span-5 rounded-card border border-border bg-surface shadow-1"
     >
       <div className="flex flex-col gap-0.5 px-5 pt-5 pb-3.5">
         <h2 id="decisions-title" className="font-display text-section text-text">

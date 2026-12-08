@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyErrors, applyInput, badLink, countWord, filledLinks } from './apply.ts';
+import { applyErrors, applyInput, badLink, countWord, cvFileError, filledLinks, formatSize } from './apply.ts';
 
 describe('countWord and badLink', () => {
   it('writes the rubric size as the copy reads, and flags only a filled link that is not a web address', () => {
@@ -10,6 +10,26 @@ describe('countWord and badLink', () => {
       false,
       true,
     ]);
+  });
+});
+
+// AIV-P1-376: the CV's type and size, checked before anything is uploaded.
+describe('cvFileError and formatSize', () => {
+  const MB = 1024 * 1024;
+  it.each([
+    ['a PDF', 'cv-sample.pdf', 2 * MB, null],
+    ['a Word file, any case', 'CV-SAMPLE.DOCX', 1000, null],
+    ['exactly 10 MB', 'cv-sample.pdf', 10 * MB, null],
+    ['a 15 MB PDF', 'cv-sample.pdf', 15 * MB, 'tooBig'],
+    ['an .exe file', 'cv-sample.exe', 2048, 'wrongType'],
+    ['a file with no extension', 'cv-sample', 2048, 'wrongType'],
+    ['a large .exe: the type is said first', 'cv-sample.exe', 15 * MB, 'wrongType'],
+  ] as const)('%s', (_label, name, size, expected) => {
+    expect(cvFileError({ name, size })).toBe(expected);
+  });
+
+  it('writes a size as the candidate reads it', () => {
+    expect([formatSize(2_516_582), formatSize(348_160), formatSize(10)]).toEqual(['2.4 MB', '340 KB', '1 KB']);
   });
 });
 

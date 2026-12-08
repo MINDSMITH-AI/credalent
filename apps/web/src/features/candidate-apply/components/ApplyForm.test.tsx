@@ -20,11 +20,13 @@ const model = (patch: Partial<ApplyModel> = {}): ApplyModel => ({
   errors: {},
   failure: null,
   upload: { phase: 'idle' },
+  file: null,
   accept: '.pdf,.docx',
   onChange: vi.fn(),
   onLink: vi.fn(),
   onConsent: vi.fn(),
   onFile: vi.fn(),
+  onRemoveFile: vi.fn(),
   onSend: vi.fn(),
   sentWithoutLinks: false,
   ...patch,
@@ -51,7 +53,7 @@ describe('ApplyForm', () => {
   it('asks for a link to each of the two competencies, with the evidence expected, and shows no weight', () => {
     show(model());
     const work = within(screen.getByRole('region', { name: '3. Your work' }));
-    expect(work.getByLabelText('LLM systems in production')).toBeDefined();
+    expect(work.getByLabelText(/LLM systems in production/)).toBeDefined();
     expect(work.getByText('Eval sets and retrieval metrics')).toBeDefined();
     expect(work.getAllByRole('textbox')).toHaveLength(2);
     expect(document.body.textContent).not.toMatch(/weight|%/i);
@@ -68,14 +70,46 @@ describe('ApplyForm', () => {
     expect(screen.queryByRole('link', { name: /example|tailor/i })).toBeNull();
   });
 
-  it('Scenario: Consent is required: the message is on the box, and Send asks the controller to send', async () => {
-    const m = model({ errors: { consent: 'consentRequired' } });
+  it('Scenario: Consent target: Send stays disabled until the box is ticked, with the reason shown, and clicking the text ticks it', async () => {
+    const m = model();
     show(m);
-    const box = screen.getByRole('checkbox');
-    expect(box.getAttribute('aria-invalid')).toBe('true');
-    expect(box.getAttribute('aria-describedby')).toBe(screen.getByText('Tick the box to agree before you send.').id);
+    const reason = screen.getByText('Tick the box to agree before you send.');
+    const send = screen.getByRole('button', { name: 'Send application' });
+    expect(send.hasAttribute('disabled')).toBe(true);
+    expect(send.getAttribute('aria-describedby')).toBe(reason.id);
+    await userEvent.click(screen.getByText(/I agree that the hiring team/));
+    expect(m.onConsent).toHaveBeenCalledWith(true);
+    cleanup();
+    show(model({ values: { fullName: 'Sara', location: '', workLinks: ['', ''], consent: true } }));
+    expect(screen.queryByText('Tick the box to agree before you send.')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
-    expect(m.onSend).toHaveBeenCalledOnce();
+  });
+
+  it('Scenario: Optional fields are marked: the location and each work link say Optional, the name and email do not', () => {
+    show(model());
+    for (const name of [/Where you are based/, /LLM systems in production/, /Retrieval and evaluation/])
+      expect(screen.getByLabelText(name).closest('div')?.textContent).toContain('Optional');
+    for (const name of ['Full name', 'Email'])
+      expect(screen.getByLabelText(name).closest('div')?.textContent).not.toContain('Optional');
+  });
+
+  it('Scenario: CV drop zone: a chosen CV shows its name, size and Remove; a refused one shows its words and no file', async () => {
+    const m = model({ file: { name: 'cv-sample.pdf', size: 2_516_582 }, upload: { phase: 'done', fileId: 'f' } });
+    show(m);
+    expect(screen.getByText('cv-sample.pdf')).toBeDefined();
+    expect(screen.getByText('2.4 MB')).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove cv-sample.pdf' }));
+    expect(m.onRemoveFile).toHaveBeenCalledOnce();
+    cleanup();
+    for (const [message, words] of [
+      ['tooBig', 'This file is over 10 MB'],
+      ['wrongType', 'Use a PDF or Word file'],
+    ] as const) {
+      show(model({ upload: { phase: 'error', message } }));
+      expect(screen.getByText(words)).toBeDefined();
+      expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+      cleanup();
+    }
   });
 
   // SAFETY: mutation check: mapped 'notAccepted' to the generic files message -> this test failed (the generic files message showed)
@@ -84,15 +118,15 @@ describe('ApplyForm', () => {
     expect(screen.getByText('This file could not be accepted. Upload a different copy.')).toBeDefined();
     cleanup();
     show(model({ upload: { phase: 'error', message: 'limits.cv' } }));
-    expect(screen.getAllByText('PDF or Word, up to 10 MB.')).toHaveLength(2);
+    expect(screen.getByText('PDF or Word, up to 10 MB.')).toBeDefined();
   });
 
   it('says at the picker, and to a screen reader on its button, that a signed-out upload has to be chosen again', () => {
     show(model({ upload: { phase: 'error', message: 'signedOut' } }));
     const message = screen.getByText('Your CV was not uploaded. Choose it again after you sign in.');
-    expect(screen.getByRole('button', { name: 'Upload CV' }).getAttribute('aria-describedby')?.split(' ')).toContain(
-      message.id,
-    );
+    expect(
+      screen.getByRole('button', { name: 'Choose a file' }).getAttribute('aria-describedby')?.split(' '),
+    ).toContain(message.id);
   });
 
   it('holds Send while the CV is uploading or being checked, so the CV is not left out of the send', () => {

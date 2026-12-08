@@ -67,7 +67,7 @@ export function ValueClient({
   return (
     <div className="flex flex-col gap-6">
       <ValueLegend />
-      <div className="flex flex-wrap items-stretch gap-6">
+      <div className="grid items-stretch gap-6 lg:grid-cols-12">
         {ready && <NorthStarCard reading={ready.northStar} passLine={ready.passLine} baseline={baseline} />}
         <SupportingMetrics
           view={
@@ -87,7 +87,7 @@ export function ValueClient({
           }
         />
       </div>
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-12">
         <DecisionsNeeded items={data.decisions} />
         <ThinEvidence
           rows={ready?.thin ?? null}

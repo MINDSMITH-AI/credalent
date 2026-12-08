@@ -182,7 +182,7 @@ describe('EvidenceMatrix', () => {
       screen.getByRole('heading', { name: 'Next: request evidence from 20 candidates with nothing backed' }),
     ).toBeTruthy();
     expect(screen.queryByText(/Calibrate/)).toBeNull();
-    expect(screen.getAllByText('Not requested yet')).toHaveLength(4);
+    expect(screen.getAllByText('Not sent')).toHaveLength(4);
     expect(screen.queryByText('Not needed')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from those with nothing backed' }));
     expect(onRequest).toHaveBeenCalledOnce();

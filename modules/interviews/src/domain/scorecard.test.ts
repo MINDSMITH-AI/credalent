@@ -43,14 +43,24 @@ const scorecard = (...competencies: DraftCompetency[]) => ({
 
 describe('Scenario Outline: A competency that was not tested stays a gap', () => {
   // SAFETY: mutation check: made assessedRatings give an all-marked competency the rating 'not_shown' -> these tests failed (a "Not shown" change for Cost and reliability)
-  it.each(MARKS)('every question marked %s: not assessed, no strength change and no evidence payload', (mark) => {
-    // Even a rating given before the questions were marked carries nothing.
-    for (const cost of [allMarked(mark), allMarked(mark, { rating: 'not_shown', note: 'Could not say' })]) {
-      expect(notAssessed(cost)).toBe(true);
-      expect(assessedRatings(draft(rated, cost)).map((r) => r.competencyId)).toEqual([RETRIEVAL]);
-      expect(toInterviewNoteEvidence(scorecard(rated, cost)).map((p) => p.competencyId)).toEqual([RETRIEVAL]);
-      expect(nothingAssessed(draft(cost))).toBe(false);
-    }
+  it.each(['not_asked', 'not_answered'] as const)(
+    'every question marked %s: not assessed, no strength change and no evidence payload',
+    (mark) => {
+      // Even a rating given before the questions were marked carries nothing.
+      for (const cost of [allMarked(mark), allMarked(mark, { rating: 'not_shown', note: 'Could not say' })]) {
+        expect(notAssessed(cost)).toBe(true);
+        expect(assessedRatings(draft(rated, cost)).map((r) => r.competencyId)).toEqual([RETRIEVAL]);
+        expect(toInterviewNoteEvidence(scorecard(rated, cost)).map((p) => p.competencyId)).toEqual([RETRIEVAL]);
+        expect(nothingAssessed(draft(cost))).toBe(false);
+      }
+    },
+  );
+
+  // SAFETY: mutation check: made notAssessed count any mark -> this test failed (an answered competency read as a gap)
+  it('every question answered is a positive state: the competency is still assessed', () => {
+    const answered = allMarked('answered', { rating: 'clearly_shown', note: NOTE });
+    expect(notAssessed(answered)).toBe(false);
+    expect(assessedRatings(draft(answered)).map((r) => r.competencyId)).toEqual([COST]);
   });
 
   it('one question still open, or no question at all, is not "not assessed"', () => {
@@ -196,6 +206,7 @@ describe('Scenario: No AI or overall judgement of the person', () => {
                         "anyOf": [
                           {
                             "enum": [
+                              "answered",
                               "not_asked",
                               "not_answered",
                             ],

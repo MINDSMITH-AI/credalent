@@ -82,7 +82,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(stages(page)).toHaveCount(6);
 
   await page.goto(`/app/jobs/${jobId}/import`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Bring in candidates · Credalent');
+  await expect(page).toHaveTitle('Senior AI Engineer: Add CVs · Credalent');
   await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dCandidates/);
   await expectAccessibleInBothThemes(page);
 

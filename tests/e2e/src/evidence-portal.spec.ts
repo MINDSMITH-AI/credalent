@@ -400,7 +400,11 @@ async function candidateAccount(page: Page, fullName: string) {
   await page.getByLabel('Full name').fill(fullName);
   await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
   await page.getByRole('button', { name: 'Create free account' }).click();
-  await expect(page.getByText('You have not applied to any job yet.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'You will see each application here, with its status at every stage and any evidence a recruiter asks you for.',
+    ),
+  ).toBeVisible();
 }
 async function chooseInterview(page: Page) {
   for (const box of await page.getByRole('checkbox', { name: INTERVIEW }).all()) await box.check();
@@ -423,7 +427,11 @@ test('Scenario: Answering without consent links nothing; a guest is not asked', 
   await expect(page.getByText(DONE)).toBeVisible();
   expect(await statusOf(requestId)).toBe('answered');
   await page.goto('/candidates/me');
-  await expect(page.getByText('You have not applied to any job yet.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'You will see each application here, with its status at every stage and any evidence a recruiter asks you for.',
+    ),
+  ).toBeVisible();
 });
 
 test('Scenario: With consent the job joins My applications, and the next request is answered from there', async ({

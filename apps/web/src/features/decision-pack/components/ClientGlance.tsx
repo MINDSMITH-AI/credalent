@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { BrandStrip, BrandTile } from '@credalent/ui';
+import type { ReactNode } from 'react';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
 import type { ShortlistMember } from '../domain/send.ts';
@@ -10,6 +11,9 @@ import type { ShortlistMember } from '../domain/send.ts';
 // browser: nothing is stored or sent to draw it. Deviations: the band is the workspace's accent with its tile (ADR-016,
 // as the shared pack's header), and the two choice marks beside each person are left out, as here they would look
 // clickable and record nothing.
+
+// A date stays on one line (AIV-P1-389).
+const nowrap = (chunks: ReactNode) => <span className="whitespace-nowrap">{chunks}</span>;
 
 export function ClientGlance({
   workspace,
@@ -49,7 +53,12 @@ export function ClientGlance({
       </BrandStrip>
       <div className="flex flex-col gap-1 px-4.5 py-4">
         <p className="font-display text-section font-semibold text-text">{t('yourShortlist', { job })}</p>
-        <p className="text-meta text-text-2">{t('tapEach', { date: new Date(`${answerBy}T12:00:00Z`) })}</p>
+        <p className="text-meta text-text-2">
+          {t.rich('tapEach', {
+            date: new Date(`${answerBy}T12:00:00Z`),
+            nw: nowrap,
+          })}
+        </p>
         <ul className="mt-2 flex flex-col">
           {members.map((m) => (
             <li key={m.candidateId} className="flex items-center gap-2.5 border-t border-border py-2.5">

@@ -58,6 +58,7 @@ export function CandidateSignUp(props: CandidateSignUpProps) {
           ))}
         </ul>
         <p className="mt-3 border-t border-border pt-3 text-meta text-text-2">{t('sharing')}</p>
+        <p className="mt-3 text-meta text-text-2">{t('payRule')}</p>
       </Card>
     </div>
   );

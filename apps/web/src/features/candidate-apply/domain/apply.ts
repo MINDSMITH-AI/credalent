@@ -1,4 +1,5 @@
 import { NAME_MAX } from '@credalent/candidates';
+import { UPLOAD_LIMITS } from '@credalent/files';
 import { SLUG } from '@credalent/jobs';
 import { z } from 'zod';
 import type { DirectUpload } from '@/features/files/domain/files.ts';
@@ -59,6 +60,25 @@ export function applyErrors(input: unknown): Partial<Record<ApplyField, ApplyErr
   return found;
 }
 
+/** The CV's own checks, before anything is uploaded (AIV-P1-376): the type first, then the size. The server checks again. */
+export type CvFileError = 'wrongType' | 'tooBig';
+const cvFileSchema = z.object({
+  name: z
+    .string()
+    .refine(
+      (name) => (UPLOAD_LIMITS.cv.extensions as readonly string[]).includes(name.split('.').pop()?.toLowerCase() ?? ''),
+      'wrongType',
+    ),
+  size: z.number().max(UPLOAD_LIMITS.cv.maxBytes, 'tooBig'),
+});
+/** The message key a chosen CV fails on, or null when it can be uploaded. */
+export const cvFileError = (file: Pick<File, 'name' | 'size'>): CvFileError | null =>
+  (cvFileSchema.safeParse(file).error?.issues[0]?.message as CvFileError | undefined) ?? null;
+
+/** "2.4 MB", "340 KB": a file's size as the candidate reads it (binary, like the limit's "10 MB" = 10 MiB). */
+export const formatSize = (bytes: number): string =>
+  bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 2 ** 10))} KB`;
+
 /** What `sendApplication` answers. `alreadyApplied` and `cvNotAccepted` have their own words; the rest are one retry. */
 export type SendResult =
   | { ok: true }
@@ -89,13 +109,16 @@ export type ApplyModel = {
   /** The server's refusal of the last send, or null. */
   failure: Exclude<Extract<SendResult, { ok: false }>['error'], 'cvNotAccepted'> | null;
   /** `signedOut`: the session ended, so the chosen CV was not uploaded; it stays until a file is chosen again. */
-  upload: DirectUpload | { phase: 'error'; message: 'signedOut' };
+  upload: DirectUpload | { phase: 'error'; message: 'signedOut' | CvFileError };
+  /** The CV being uploaded or uploaded, shown with Remove; null when none (or when it was refused). */
+  file: { name: string; size: number } | null;
   /** The picker's `accept`. */
   accept: string;
   onChange: (field: 'fullName' | 'location', value: string) => void;
   onLink: (index: 0 | 1, value: string) => void;
   onConsent: (checked: boolean) => void;
   onFile: (file: File) => void;
+  onRemoveFile: () => void;
   onSend: () => void;
   /** Whether the application went with no work link, for the evidence-later line. */
   sentWithoutLinks: boolean;

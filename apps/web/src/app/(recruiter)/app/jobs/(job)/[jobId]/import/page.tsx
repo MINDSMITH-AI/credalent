@@ -17,7 +17,5 @@ export default async function ImportPage({ params }: PageProps<'/app/jobs/[jobId
   if (!loaded.canImport) forbidden();
   const view = await loadAddCvs(loaded.header.job.id);
   if (!view) return null;
-  return (
-    <ImportClient view={view} jobId={loaded.header.job.id} jobTitle={loaded.header.job.title} client={loaded.client} />
-  );
+  return <ImportClient view={view} jobId={loaded.header.job.id} jobTitle={loaded.header.job.title} />;
 }

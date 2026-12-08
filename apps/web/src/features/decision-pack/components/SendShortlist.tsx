@@ -384,12 +384,16 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
         </Button>
       )}
       <div className="flex flex-wrap items-start gap-x-8 gap-y-4.5">
-        <SegmentedControl legend={t('sendAs')} options={[{ value: 'link', label: t('secureLink') }]} value="link" />
+        {/* One way to send, so plain text, not a one-option control. */}
+        <p className="flex flex-col gap-1.5">
+          <span className="text-meta font-semibold text-text-2">{t('sendAs')}</span>
+          <span>{t('secureLink')}</span>
+        </p>
         <SegmentedControl
           legend={t('answerBy')}
           options={page.answerBy.map((day) => ({
             value: day,
-            label: t('day', { date: new Date(`${day}T12:00:00Z`) }),
+            label: <span className="whitespace-nowrap">{t('day', { date: new Date(`${day}T12:00:00Z`) })}</span>,
           }))}
           value={view.answerBy}
           onValueChange={view.onAnswerBy}
@@ -420,9 +424,7 @@ function Note({ view }: { view: SendView }) {
   const id = useId();
   return (
     <>
-      <Label htmlFor={id} className="sr-only">
-        {t('noteLabel')}
-      </Label>
+      <Label htmlFor={id}>{t('noteLabel')}</Label>
       <Textarea
         id={id}
         rows={3}

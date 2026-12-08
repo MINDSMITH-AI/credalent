@@ -1,6 +1,6 @@
 import { RATINGS as APPLIED, RATING_TARGET } from '@credalent/assessment';
 import { intlConfig } from '@credalent/i18n';
-import { RATINGS, type ScorecardDraft } from '@credalent/interviews';
+import { MARKS, RATINGS, type ScorecardDraft } from '@credalent/interviews';
 import { describe, expect, it } from 'vitest';
 import {
   effectLines,
@@ -132,7 +132,7 @@ describe('effectLines', () => {
     ],
   ] as const)('%s reads %s from %s to %s', (rating, preview, direction, from, to) => {
     expect(line(rating, preview)).toEqual([
-      { competencyId: RETRIEVAL, name: 'Retrieval and evaluation', direction, from, to },
+      { competencyId: RETRIEVAL, name: 'Retrieval and evaluation', rating, direction, from, to },
     ]);
   });
 
@@ -228,13 +228,22 @@ describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
   // SAFETY: mutation check: set RATING_TARGET.partly_shown to 'medium' in the assessment -> this test failed
   it('each line says what the assessment applies: a claim, nothing above the evidence, or Medium evidence', async () => {
     const lines: Record<string, string> = (await intlConfig('en', 'UTC')).messages.scorecard.ratingEffects;
-    const says = { claim: 'counts as a claim', medium: 'Medium evidence' } as const;
+    const says = { claim: 'counts as a claim', medium: 'Medium interview evidence' } as const;
     for (const rating of RATINGS) {
       const target = RATING_TARGET[rating];
       expect(lines[rating], rating).toContain(target === null ? 'does not raise the proven level' : says[target]);
     }
     expect(lines.partly_shown).toBe(
-      'recorded on the scorecard. It does not raise the proven level above what the evidence shows.',
+      'recorded on the scorecard. It adds no evidence and does not raise the proven level.',
     );
+  });
+
+  // The scale is defined once at the top (AIV-P1-387): two options never say the same thing, and a mark says what it adds.
+  it('no two ratings read the same, and the marks that test nothing say they leave a gap to close', async () => {
+    const { ratingEffects, markEffects } = (await intlConfig('en', 'UTC')).messages.scorecard;
+    expect(new Set(RATINGS.map((r) => ratingEffects[r])).size).toBe(RATINGS.length);
+    expect(markEffects.not_asked).toBe('Adds nothing and leaves a gap to close.');
+    expect(markEffects.not_answered).toBe(markEffects.not_asked);
+    expect(Object.keys(markEffects)).toEqual([...MARKS]);
   });
 });

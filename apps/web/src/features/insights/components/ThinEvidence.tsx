@@ -40,7 +40,7 @@ export function ThinEvidence({
     <section
       id="thin-evidence"
       aria-labelledby="thin-title"
-      className="min-w-0 flex-[7_1_520px] scroll-mt-4 rounded-card border border-border bg-surface shadow-1"
+      className="min-w-0 lg:col-span-7 scroll-mt-4 rounded-card border border-border bg-surface shadow-1"
     >
       <div className="flex flex-col gap-0.5 px-5 pt-5 pb-3.5">
         <h2 id="thin-title" className="font-display text-section text-text">

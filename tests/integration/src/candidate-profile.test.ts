@@ -130,7 +130,7 @@ beforeAll(async () => {
   const applied = createCandidateJobResolver(jobs);
   intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit, () => NOW);
   evidence = createEvidence(workspaces, audit, () => NOW, applied);
-  // The fake model answers "{}", which fails the schema, so the explanation is the template ("Summary generated without AI").
+  // The fake model answers "{}", which fails the schema, so the explanation is the template ("Summary written from the evidence").
   const ai = createAiClient({ provider: fakeProvider(), budget: memoryTokenBudget() });
   assessment = createAssessment(
     workspaces,

@@ -48,10 +48,11 @@ describe('CandidateSite', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
-  it('states the ranking rule and links Jobs and For recruiters in the footer', () => {
+  it('links Jobs and For recruiters in the footer', () => {
     renderSite(false);
     const footer = within(screen.getByRole('contentinfo'));
-    expect(footer.getByText('© Credalent. Paying never changes how recruiters rank you.')).toBeDefined();
+    expect(footer.getByText('© Credalent')).toBeDefined();
+    expect(footer.queryByText(/Paying never changes/)).toBeNull();
     expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'For recruiters']);
   });
 
