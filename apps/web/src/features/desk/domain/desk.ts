@@ -117,6 +117,8 @@ export type JobCard = {
   client: string | null;
   /** Applications to the job, from every source. */
   cvs: number;
+  /** Of those, the people with a current assessment: the ranking's count, as the Jobs list shows it (AIV-P1-321). */
+  assessed: number;
   /** The highest backed score among its applicants ("82% best"); null with nobody assessed. */
   best: number | null;
   counts: Record<Suggestion, number>;
@@ -241,6 +243,7 @@ export function jobCard(
       title: job.title,
       client: job.client,
       cvs: applications.length,
+      assessed: rows.length,
       best: rows.length ? Math.max(...rows.map((r) => r.backedScore)) : null,
       counts,
       next: nextAction({

@@ -30,14 +30,16 @@ const IMPORT_PATH = /^\/app\/jobs\/[0-9a-f-]{36}\/import$/;
 
 const row = (page: Page, title: string) => page.getByRole('row').filter({ hasText: title });
 
-async function openFromJobs(page: Page, title: string, approved = true) {
+async function openFromJobs(page: Page, title: string, addCvsButton = true) {
   await page.goto('/app/jobs');
-  if (approved) await row(page, title).getByRole('link', { name: 'Add CVs' }).click();
+  if (addCvsButton) await row(page, title).getByRole('link', { name: 'Add CVs' }).click();
   else {
-    // AIV-P1-165: a job whose scoring guide is not approved has "Approve the scoring guide" as its row button; Add CVs is its stage.
+    // Add CVs is the job's Candidates stage when the row's next action is another: "Approve the scoring guide"
+    // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Ask 3 for proof" (AIV-P1-321).
     await row(page, title).getByRole('link', { name: title }).click();
     const stages = page.getByRole('navigation', { name: 'Stages of this job' });
-    await stages.getByRole('link', { name: /^Candidates/ }).click();
+    // Followed, not clicked: a clicked stage keeps its hover and focus, which the page's screenshot would catch.
+    await page.goto((await stages.getByRole('link', { name: /^Candidates/ }).getAttribute('href')) ?? '');
   }
   await expect(page).toHaveURL((url) => IMPORT_PATH.test(url.pathname));
   // The title streams in after the page commits: waiting for it means axe never reads a page mid-navigation.
@@ -144,7 +146,7 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
   page,
 }) => {
   await signIn(page, { email: AP });
-  await openFromJobs(page, 'Senior AI Engineer');
+  await openFromJobs(page, 'Senior AI Engineer', false);
   await expect(page.getByText('Senior AI Engineer. Drop them in, we do the rest.')).toBeVisible();
   await expect(page.getByText(/^Done\. \d+ CVs in \d+ (minutes?|hours?|days?)\.$/)).toBeVisible();
   // Sara, Arjun and Huda: strong matches with little of them independently checked (as on Results).
@@ -239,7 +241,7 @@ test('Scenario Outline: a hiring owner on the job gets the 403 page for Add CVs'
 
 test("Scenario: Another workspace's job", async ({ page, context }) => {
   await signIn(page, { email: AP });
-  await openFromJobs(page, 'Senior AI Engineer');
+  await openFromJobs(page, 'Senior AI Engineer', false);
   const path = new URL(page.url()).pathname;
   await context.clearCookies({ name: '__Host-credalent-session' });
   // The creator runs "Import <stamp>", another workspace.
@@ -264,7 +266,7 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: AP });
-    await openFromJobs(page, 'Senior AI Engineer');
+    await openFromJobs(page, 'Senior AI Engineer', false);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('link', { name: 'See the results' })).toBeVisible();
     await expectAccessible(page);
