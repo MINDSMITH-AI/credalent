@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { css, expectAccessible, focusInView, openGallery, themes } from './gallery.ts';
+import { css, expectAccessible, focusInView, hydrated, openGallery, themes } from './gallery.ts';
 
 /** Whether the focused control, with its 4 px focus ring, is wholly between a dialog's pinned title and action row. */
 const clearOfPinnedRows = (dialog: Locator) =>
@@ -55,6 +55,8 @@ for (const theme of themes) {
       page,
     }) => {
       const button = page.locator('section#buttons').getByRole('button', { name: 'Schedule', exact: true });
+      // Focused before React listens, the tooltip never opens.
+      await hydrated(button);
       await button.focus();
       await expect(page.getByRole('tooltip')).toHaveText('Schedule');
       await expectAccessible(page);
