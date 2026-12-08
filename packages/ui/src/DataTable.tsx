@@ -278,7 +278,7 @@ export function DataTable<Row>({
       </div>
       {footer && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-meta text-text-2">
-          {/* A rich-text message arrives as an array of nodes: one span keeps it a single sentence, not flex items. */}
+          {/* Rich text arrives as an array of nodes; one span keeps it one sentence, not flex items. */}
           {Array.isArray(footer) ? <span>{footer}</span> : footer}
         </div>
       )}

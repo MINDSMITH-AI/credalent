@@ -66,15 +66,19 @@ for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await signIn(page, { email: AP });
     await page.goto('/app/candidates');
-    const link = page.getByRole('link', { name: 'Jobs', exact: true }).last();
+    // The element holding the sentence text: unfixed, the text is loose flex items and this is the footer row itself.
+    const sentence = page.getByText(/^Showing \d+ people?, furthest along first\./);
+    await expect(sentence).toContainText('open the job from Jobs.');
+    // Fails without the span wrapper in DataTable: the match is then the flex row (a DIV).
+    expect(await sentence.evaluate((e) => [e.tagName, getComputedStyle(e).display])).toEqual(['SPAN', 'inline']);
+    const link = sentence.getByRole('link', { name: 'Jobs', exact: true });
     await expect(link).toBeVisible();
-    const sentence = link.locator('xpath=..');
-    await expect(sentence).toHaveText(/^Showing \d+ people?, furthest along first\..*open the job from Jobs\.$/);
-    // One text run: the link sits beside its text, not 900px away at the other end of the row.
-    const [sBox, lBox] = [await sentence.boundingBox(), await link.boundingBox()];
-    expect(lBox && sBox && lBox.x + lBox.width <= sBox.x + sBox.width + 1).toBe(true);
-    await link.focus();
+    // Tab (not focus()) to the link: it is reachable and shows a focus ring.
+    for (let i = 0; i < 80 && !(await link.evaluate((e) => e === document.activeElement)); i++) {
+      await page.keyboard.press('Tab');
+    }
     await expect(link).toBeFocused();
+    expect(await link.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
   });
 }
 
