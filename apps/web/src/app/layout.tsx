@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('app.title'), description: t('app.description') };
 }
 
-// The theme comes from the cookie on the server, so the first paint already has it (no flash).
+// An explicit theme comes from the cookie on the server, so the first paint already has it (no flash).
 // shortcut: reading the cookie makes every route render dynamically; revisit for the marketing and candidate sites
 // (static pages with an inline theme script, or a theme read only in the /app layout).
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -36,11 +36,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const { messages, ...intl } = await intlConfig(locale, defaultTimeZone);
   const { errorTitle, retry } = messages.access;
   const t = await getTranslations(locale, defaultTimeZone);
+  const theme = await readTheme();
   return (
     <html
       lang={locale}
       dir={dir(locale)}
-      data-theme={await readTheme()}
+      // No cookie: no attribute, and the tokens follow prefers-color-scheme in CSS, so no script and no flash (AIV-P1-355).
+      data-theme={theme === 'system' ? undefined : theme}
       className={`${bricolage.variable} ${hanken.variable} ${jetbrains.variable}`}
     >
       <body>

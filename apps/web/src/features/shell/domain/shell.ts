@@ -47,9 +47,12 @@ export function shellMember({
 }
 
 export type Theme = 'light' | 'dark';
+/** The person's choice: "system" has no cookie and follows prefers-color-scheme (AIV-P1-355). */
+export type ThemeChoice = Theme | 'system';
+export const themeChoices = ['system', 'light', 'dark'] as const satisfies readonly ThemeChoice[];
 export const themeCookie = 'theme';
-/** Anything but "dark" is light, so a tampered cookie cannot put another value into data-theme. */
-export const parseTheme = (value: unknown): Theme => (value === 'dark' ? 'dark' : 'light');
+/** Anything but "light" or "dark" is system, so a tampered cookie cannot put another value into data-theme. */
+export const parseTheme = (value: unknown): ThemeChoice => (value === 'dark' || value === 'light' ? value : 'system');
 
 /** Up to two initials for an avatar disc: "Alex Recruiter" -> "AR". */
 export const initials = (name: string) =>

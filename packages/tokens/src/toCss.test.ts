@@ -19,6 +19,13 @@ describe('Case file tokens', () => {
     expect(dark).toContain('--focus: #FFE873;');
   });
 
+  // SAFETY: mutation check: removed the :root:not([data-theme]) block -> this test failed
+  it('with no data-theme the dark tokens apply when the system prefers dark (AIV-P1-355)', () => {
+    const system = toCss().split('@media screen and (prefers-color-scheme: dark) {')[1] ?? '';
+    expect(system).toContain(':root:not([data-theme]) {');
+    expect(system).toContain('--bg: #141118;');
+  });
+
   it('matches the Foundations artboard values that carry meaning', () => {
     expect(tokens.color.light.hl).toBe('#FFE873'); // the highlighter, cited evidence only
     expect(tokens.color.light.text).toBe('#1B1720');
