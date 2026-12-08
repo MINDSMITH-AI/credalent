@@ -22,9 +22,9 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 // keyboard; a refused logo saves nothing; a recruiter reads the section only; the decision pack and its hiring-owner
 // preview carry the branding, the "GT" tile on the default accent before anything is saved. Its own workspace, so no
 // other spec's pages change. Serial: the fallback test runs before anything is saved.
-// shortcut: this harness has no Blob storage (AZURE_STORAGE_BLOB_URL unset), so no logo is stored here: the upload, its
-// clean bytes and the save with a logo are proven against Azurite and PostgreSQL in tests/integration/src/branding.test.ts,
-// and the logo's image on the pack in PackPreview.test.tsx; add the upload here when Azurite joins the e2e harness.
+// shortcut: no logo is uploaded here: the upload, its clean bytes and the save with a logo are proven against Azurite and
+// PostgreSQL in tests/integration/src/branding.test.ts, and the logo's image on the pack in PackPreview.test.tsx. This
+// harness has Azurite since AIV-P1-214; add the upload step here when the branding page next changes.
 test.describe.configure({ mode: 'serial' });
 
 let admin: string;
@@ -309,7 +309,7 @@ function png(fileName: string, width: number, height: number) {
 }
 
 // AIV-P1-291 Scenario: Thumbnail and preview. A workspace of its own with a logo stored, so the serial workspace above
-// keeps none. This harness has no Blob storage, so the image itself is a 404 here (its bytes are proven in
+// keeps none. The stored id names no file here, so the image itself is a 404 (its bytes are proven in
 // tests/integration/src/branding.test.ts); the page draws both thumbnails and the preview from the stored id.
 for (const theme of themes)
   test(`Scenario: Thumbnail and preview: the stored logo on a light and a dark page (${theme})`, async ({

@@ -21,7 +21,7 @@ import {
 import { IntakeError, type IntakeContract, type SheetImportView } from '@credalent/intake';
 import { createIntake, createSheetImportHandler } from '@credalent/intake/composition';
 import { createJobs } from '@credalent/jobs/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
@@ -41,6 +41,7 @@ const xlsxFixture = join(import.meta.dirname, '..', 'fixtures', 'sheets', 'candi
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1';
 const SARA = '0190d4a2-0000-7000-8000-00000000a1e3';
 const OMAR = '0190d4a2-0000-7000-8000-00000000a1e2';
+const HUDA = '0190d4a2-0000-7000-8000-00000000d0da';
 const NOW = new Date('2026-11-28T09:00:00.000Z');
 const PUBLIC = '93.184.215.14';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -71,6 +72,7 @@ let azurite: StartedAzuriteContainer;
 let admin: Db;
 let app: Db;
 let workspaces: WorkspacesContract;
+let jobs: ReturnType<typeof createJobs>;
 let blobs: BlobStore;
 let files: FilesContract;
 let intake: IntakeContract;
@@ -78,7 +80,7 @@ let w1: string;
 let w2: string;
 let jobId: string;
 /** A new job for the scenarios after the first, whose 12 people are on `jobId` from then on. */
-let newJob: () => Promise<string>;
+let newJob: (title?: string, clientId?: string) => Promise<string>;
 
 const resolve: Resolve = async (host) => (host.endsWith('.credalent.example') ? [{ address: PUBLIC, family: 4 }] : []);
 const server = setupServer(
@@ -201,7 +203,7 @@ beforeAll(async () => {
   for (const name of ['uploads-quarantine', 'cvs', 'evidence']) await storage.createContainer(name);
   blobs = createBlobStore({ url: azurite.getBlobEndpoint(), sharedKey });
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false });
-  const jobs = createJobs(workspaces, audit, () => NOW);
+  jobs = createJobs(workspaces, audit, () => NOW);
   intake = createIntake(
     workspaces,
     createCandidates(workspaces, () => NOW),
@@ -218,14 +220,15 @@ beforeAll(async () => {
     tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
       values (${w1}, ${SARA}, 'recruiter', 'active')`),
   );
-  newJob = async () =>
+  newJob = async (title = 'Senior AI Engineer', clientId?: string) =>
     (
       await as(ALEX, (ctx) =>
         jobs.createJob(ctx, {
-          title: 'Senior AI Engineer',
+          title,
           jobType: 'ai_llm_engineering',
-          description: 'Senior AI Engineer, synthetic.',
+          description: `${title}, synthetic.`,
           synthetic: true,
+          ...(clientId && { clientId }),
         }),
       )
     ).id;
@@ -291,7 +294,10 @@ describe('Scenario: Map the columns and import', () => {
     jobId = await newJob();
     const { mapping, check } = await importToCheck(readFileSync(xlsxFixture), XLSX, 'candidates.xlsx');
     expect(mapping.mapping).toEqual({ name: 0, email: 1, cvLink: 2, phone: null });
-    expect(check.rows).toEqual(csvCheck.rows);
+    // The CSV test above added the same 12 people to its own Senior AI Engineer job, so each now reads "Also in" it.
+    expect(check.rows).toEqual(
+      csvCheck.rows.map((r) => (r.problem === null ? { ...r, alsoIn: ['Senior AI Engineer'] } : r)),
+    );
   });
 });
 
@@ -383,6 +389,119 @@ describe('Scenario: People already on the job are flagged, not added twice (AIV-
         and person_id not in (${sara.personId}, ${rana.personId})`,
     );
     expect(people[0]?.n).toBe(10);
+  });
+});
+
+describe('Scenario: Sheet rows warn about earlier jobs and submissions to the client, and never block (AIV-P1-214)', () => {
+  it('a row whose email is on record reads "Also in" and "Submitted to"; a new person reads neither; both are added', async () => {
+    // Only an agency workspace has clients; the tests after this one read no client.
+    await as(ALEX, (ctx) => workspaces.setWorkspaceType(ctx, 'agency'));
+    const client = await as(ALEX, (ctx) => workspaces.addClient(ctx, 'Dune Logistics'));
+    jobId = await newJob('Senior AI Engineer', client.id);
+    const other = await newJob('Staff Backend Engineer', client.id);
+    // Addresses no earlier test in this file filed, so each row's person is the one made here.
+    const tarekEmail = 'tarek.mansour+client@example.com';
+    const tarek = await as(ALEX, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: other,
+        person: {
+          displayName: 'Tarek Mansour',
+          identifiers: [{ type: 'email', value: tarekEmail }],
+          synthetic: true,
+        },
+        source: 'recruiter',
+      }),
+    );
+    const NOV_3 = new Date('2026-11-03T08:00:00.000Z');
+    await admin.execute(
+      sql`update intake.application set submitted_to_client_at = ${NOV_3.toISOString()} where id = ${tarek.applicationId}`,
+    );
+    const { id, check } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Resume URL'],
+        // In capitals: the row is filed under the lower-cased address, so the check finds him as the add would.
+        ['Tarek Mansour', tarekEmail.toUpperCase(), ''],
+        ['Rana Malik', emailOf('Rana Malik'), ''],
+      ]),
+    );
+    expect(check.rows).toEqual([
+      expect.objectContaining({
+        row: 2,
+        problem: null,
+        alsoIn: ['Staff Backend Engineer'],
+        submitted: { client: 'Dune Logistics', at: NOV_3 },
+      }),
+      expect.objectContaining({ row: 3, problem: null, alsoIn: [], submitted: null }),
+    ]);
+    await addPeople(id);
+    expect(await applicationsOnJob()).toBe(2);
+    // The confirmation is audited, and last: nothing of the add is written after it.
+    const [last] = await admin.execute<{ action: string; actor_id: string; after: Record<string, unknown> }>(
+      sql`select action, actor_id, after from audit.entry where workspace_id = ${w1} order by occurred_at desc, id desc limit 1`,
+    );
+    expect(last).toMatchObject({ action: 'intake.batch_confirmed', actor_id: ALEX, after: { jobId, people: 2 } });
+  });
+
+  it("another workspace's person with the same email is never named: no job title or client of theirs, RLS alone hides them", async () => {
+    const theirJob = (
+      await as(
+        OMAR,
+        (ctx) =>
+          jobs.createJob(ctx, {
+            title: 'Harbour Platform Lead',
+            jobType: 'ai_llm_engineering',
+            description: 'Harbour Platform Lead, synthetic.',
+            synthetic: true,
+          }),
+        w2,
+      )
+    ).id;
+    const theirs = await as(
+      OMAR,
+      (ctx) =>
+        intake.receiveApplication(ctx, {
+          jobId: theirJob,
+          person: {
+            displayName: 'Tarek Mansour',
+            identifiers: [{ type: 'email', value: 'tarek.mansour+harbour@example.com' }],
+            synthetic: true,
+          },
+          source: 'recruiter',
+        }),
+      w2,
+    );
+    jobId = await newJob();
+    const { check } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail', 'Resume URL'],
+        ['Tarek Mansour', 'tarek.mansour+harbour@example.com', ''],
+      ]),
+    );
+    expect(check.rows).toEqual([expect.objectContaining({ row: 2, problem: null, alsoIn: [], submitted: null })]);
+    // SAFETY: mutation check: `alter table intake.application disable row level security` -> this test failed (1 read)
+    const seen = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ n: number }>(
+        sql`select count(*)::int as n from intake.application where id = ${theirs.applicationId}`,
+      ),
+    );
+    expect(seen[0]?.n).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed the authorize from getSheetImport's `own` -> this test failed (sheet_not_found, not 403)
+  it('a hiring owner granted the job is refused the check, and reads nothing', async () => {
+    jobId = await newJob();
+    const { id } = await importToCheck(
+      csvOf([
+        ['Full name', 'E-mail'],
+        ['Tarek Mansour', 'tarek.mansour+client@example.com'],
+      ]),
+    );
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${HUDA}, 'hiring_owner', 'active') on conflict do nothing`),
+    );
+    await as(ALEX, (ctx) => workspaces.grantJobAccess(ctx, { userId: HUDA, jobId }));
+    await expect(view(id, HUDA)).rejects.toThrow(ForbiddenError);
   });
 });
 

@@ -221,11 +221,8 @@ test('Scenario: A hiring owner sees the status, not the file', async ({ page }) 
   await expect(rowOf(page, 'End-to-end testing').getByText('Used as evidence')).toBeVisible();
   await expect(answersOf(page).getByRole('link', { name: /^Inspect/ })).toHaveCount(0);
   await expectAccessible(page);
-  // The file route issues her no link. This e2e app has no storage account, so it answers before the role check; the
-  // refusal itself is the portal suite's "A hiring owner sees the status, not the file" (ForbiddenError).
-  expect((await page.request.get(`/api/files/${apiFile}/link`, { maxRedirects: 0 })).status()).toBeGreaterThanOrEqual(
-    400,
-  );
+  // The file route issues her no link: a hiring owner may not download a candidate's file (AGENTS.md 1.9).
+  expect((await page.request.get(`/api/files/${apiFile}/link`, { maxRedirects: 0 })).status()).toBe(403);
 });
 
 // AIV-P1-276: his row follows the answer instead of asking again, and the line it rests on quotes what his profile shows.

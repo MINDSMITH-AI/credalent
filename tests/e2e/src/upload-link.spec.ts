@@ -13,8 +13,8 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-231: the CV upload link's page, /app/upload/<token>, which ChatGPT or Claude hands a recruiter. Each link is
 // issued here through the intake contract, as the get_cv_upload_link tool issues it, for Ayesha's "Platform Engineer"
-// in a workspace of its own. This harness has no Blob storage, so no CV is stored: the batch through the link (its
-// single use, its stored job, linkCleanCvs) is proven on PostgreSQL in tests/integration/src/mcp-upload-link.test.ts.
+// in a workspace of its own. No CV is uploaded through the link here: the batch through it (its single use, its stored
+// job, linkCleanCvs) is proven on PostgreSQL in tests/integration/src/mcp-upload-link.test.ts.
 // The tool's result is asserted in apps/web/src/features/mcp/services/uploads.test.ts. Synthetic cast only.
 const UNAVAILABLE = 'This upload link has expired or is not yours. Ask the assistant for a new one.';
 const stamp = Date.now();

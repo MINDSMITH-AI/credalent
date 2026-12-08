@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 import { watchCsp } from './csp.ts';
 
 // AIV-P1-092. `next dev` serves this project, so HSTS and the production policy are checked by tests/e2e/production.
-// The add-job and add-applicants specs use the `test` of ./csp.ts, so a violation fails those journeys; no CV is
-// stored there (no Blob storage in this harness, see add-applicants.spec.ts).
+// The add-job, add-applicants and add-cvs-check specs use the `test` of ./csp.ts, so a violation fails those journeys,
+// the browser's CV upload to Azurite included (AIV-P1-214).
 for (const [path, header, value] of [
   ['/', 'content-security-policy', "frame-ancestors 'none'"],
   ['/sign-in', 'x-content-type-options', 'nosniff'],

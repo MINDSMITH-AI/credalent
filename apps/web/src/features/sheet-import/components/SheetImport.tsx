@@ -5,9 +5,12 @@ import {
   Button,
   Card,
   Checkbox,
+  Chip,
+  ClockIcon,
   DataTable,
   FilePicker,
   Label,
+  PeopleIcon,
   PreviewBanner,
   Select,
   SuccessBanner,
@@ -202,12 +205,34 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
 
 type Person = Extract<SheetImportView['rows'][number], { problem: null }>;
 
+/** A row's name and the Add CVs check's flags (AIV-P1-214), the same words and icons; a warning, never a block. */
+function PersonCell({ person }: { person: Person }) {
+  const t = useTranslations('addApplicants.check');
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      <span>{person.name}</span>
+      {person.alsoIn.map((title) => (
+        <Chip key={title} tone="info" icon={<PeopleIcon />}>
+          {t('alsoIn', { title })}
+        </Chip>
+      ))}
+      {person.submitted && (
+        <Chip tone="warn" icon={<ClockIcon />}>
+          {t('submitted', { client: person.submitted.client, at: person.submitted.at })}
+        </Chip>
+      )}
+    </span>
+  );
+}
+const personCell = (person: Person) => <PersonCell person={person} />;
+
 function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }) {
   const t = useTranslations('sheetImport.check');
   const tSheet = useTranslations('sheetImport');
   const tc = useTranslations();
   const people = peopleOf(p.view) as Person[];
   const onJob = onJobOf(p.view);
+  const submitted = people.filter((r) => r.submitted).length;
   const notes = p.view.rows.flatMap((r): { row: number; message: ReactNode }[] =>
     r.problem !== null
       ? [{ row: r.row, message: tSheet(`problems.${r.problem}`) }]
@@ -217,7 +242,11 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
   );
   const columns: DataTableColumn<Person>[] = [
     { id: 'row', header: t('row'), cell: (r) => r.row, numeric: true },
-    { id: 'name', header: t('name'), cell: (r) => r.name },
+    {
+      id: 'name',
+      header: t('name'),
+      cell: personCell,
+    },
     { id: 'email', header: t('email'), cell: (r) => r.email },
     { id: 'source', header: t('source'), cell: () => tSheet('spreadsheet') },
     { id: 'cv', header: t('cv'), cell: (r) => t(`cvState.${r.cv}`) },
@@ -226,7 +255,11 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
     <div className="flex flex-col gap-4">
       <h3 className="text-card text-text">{t('title')}</h3>
       <DataTable
-        caption={onJob ? t('captionOnJob', { count: people.length, onJob }) : t('caption', { count: people.length })}
+        caption={
+          onJob
+            ? t('captionOnJob', { count: people.length, onJob, submitted })
+            : t('caption', { count: people.length, submitted })
+        }
         columns={columns}
         rows={people}
         getRowId={(r) => String(r.row)}

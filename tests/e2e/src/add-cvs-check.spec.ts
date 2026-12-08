@@ -1,0 +1,180 @@
+import { createHash } from 'node:crypto';
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDb } from '@credalent/db/client';
+import { createIntake } from '@credalent/intake/composition';
+import { createJobs } from '@credalent/jobs/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import type { Page } from '@playwright/test';
+import { receiveConfirmed } from '../confirmedBatch.ts';
+import { databaseUrl } from '../playwright.config.ts';
+import { signIn } from './auth.ts';
+import { expect, test } from './csp.ts';
+import { expectAccessible, themes } from './gallery.ts';
+import { approvedWorkspace } from './workspaces.ts';
+
+// AIV-P1-214, a step of J2: upload, check and confirm CVs in the Add CVs dialog, end to end. The browser PUTs each CV to
+// Azurite with the signed URL, the upload settles clean at once (MALWARE_SCANNING off, as on dev), and the check and
+// the add read the stored files on the server. Each test has its own approved workspace (as import.spec.ts does), so
+// no seeded job, count or screenshot changes, and a rerun never meets "Already on this job". Synthetic files only.
+const CONFIRMATION = 'I am responsible for having the right to process these CVs for Senior AI Engineer.';
+const pdf = (name: string) => ({
+  name,
+  mimeType: 'application/pdf',
+  buffer: Buffer.from(`%PDF-1.4\n% synthetic CV for the e2e test: ${name}\n`),
+});
+const a = pdf('cv-sample-a.pdf');
+const b = pdf('cv-sample-b.pdf');
+const c = pdf('cv-sample-c.pdf');
+
+/** A fresh workspace with Senior AI Engineer (scoring guide approved), and Tarek Mansour on Staff Backend Engineer. */
+async function setup(tag: string, tarekCv?: Buffer) {
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const email = `ap+${tag}-${stamp}@example.com`;
+  const made = await approvedWorkspace(email, `Add CVs ${tag} ${stamp}`);
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
+    return await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
+      const job = await jobs.createJob(ctx, {
+        title: 'Senior AI Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Senior AI Engineer, synthetic e2e job for the Add CVs check.',
+        synthetic: true,
+      });
+      const saved = await jobs.saveRubric(ctx, job.id, {
+        successStatement: 'Ships reliable AI features.',
+        competencies: [
+          {
+            name: 'Retrieval and evaluation',
+            evidenceExpected: 'Evidence of retrieval and evaluation',
+            weightPercent: 100,
+            levelNeeded: 3,
+            type: 'mandatory',
+            origin: 'from_description',
+          },
+        ],
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id);
+      await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      if (tarekCv) {
+        const other = await jobs.createJob(ctx, {
+          title: 'Staff Backend Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Staff Backend Engineer, synthetic e2e job for the Add CVs check.',
+          synthetic: true,
+        });
+        // The hash the files module stores for the uploaded bytes, so the check finds him by his CV.
+        await receiveConfirmed(intake, ctx, {
+          jobId: other.id,
+          person: {
+            displayName: 'Tarek Mansour',
+            identifiers: [{ type: 'cv_hash', value: createHash('sha256').update(tarekCv).digest('hex') }],
+            synthetic: true,
+          },
+          source: 'linkedin',
+          fileIds: [crypto.randomUUID()],
+        });
+      }
+      return { email, jobId: job.id };
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
+
+async function openDialog(page: Page, jobId: string) {
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await page.getByRole('button', { name: 'Add CVs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add CVs' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', async ({ page }) => {
+  const { email, jobId } = await setup('batch');
+  await signIn(page, { email });
+  const dialog = await openDialog(page, jobId);
+  await dialog.getByRole('radio', { name: 'Referral' }).check();
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await (await chooser).setFiles([a, b, a]);
+  await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
+  await expect(dialog.getByText(/^2 people · 1 merged in this batch\./)).toBeVisible();
+  await expect(dialog.getByText('Duplicate merged')).toHaveCount(1);
+  await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
+  await dialog.getByRole('button', { name: 'Add 3 CVs' }).click();
+  await expect(
+    dialog.getByText(
+      '2 people added to Senior AI Engineer. Their work is being read against the scoring guide now. Most finish within a few minutes.',
+    ),
+  ).toBeVisible();
+  // The URL carries the job's opaque id only, never a file name.
+  expect(page.url()).not.toMatch(/cv-sample/);
+  await dialog.getByRole('link', { name: 'Go to ranking' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
+  // Both people are listed, unnamed until the worker reads their CVs (it does not run in this harness).
+  await expect(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link')).toHaveText([
+    'Unnamed applicant',
+    'Unnamed applicant',
+  ]);
+});
+
+test("Scenario: An earlier person's CV warns but does not block (J2 Playwright step)", async ({ page }) => {
+  const { email, jobId } = await setup('also-in', c.buffer);
+  await signIn(page, { email });
+  const dialog = await openDialog(page, jobId);
+  await dialog.getByRole('radio', { name: 'Referral' }).check();
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await (await chooser).setFiles([c]);
+  await expect(dialog.getByText('Also in Staff Backend Engineer')).toBeVisible();
+  await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
+  await expect(dialog.getByRole('button', { name: 'Add 1 CV' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Add 1 CV' }).click();
+  await expect(dialog.getByText(/^1 person added to Senior AI Engineer\./)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link')).toHaveText(['Tarek Mansour']);
+});
+
+for (const theme of themes) {
+  test(`Scenario Outline: The J2 step is keyboard operable and accessible in both themes (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const { email, jobId } = await setup(`keys-${theme}`);
+    await signIn(page, { email });
+    const dialog = await openDialog(page, jobId);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    // The sources are one radio group, chosen with the arrow keys; Radix moves focus into the dialog.
+    await dialog.getByRole('radio', { name: 'LinkedIn' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(dialog.getByRole('radio', { name: 'Referral' })).toBeChecked();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Choose CV files' })).toBeFocused();
+    const chooser = page.waitForEvent('filechooser');
+    await page.keyboard.press('Enter');
+    await (await chooser).setFiles([a, b, a]);
+    await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
+    await expectAccessible(page);
+    const box = dialog.getByRole('checkbox', { name: CONFIRMATION });
+    await box.focus();
+    await page.keyboard.press('Space');
+    await expect(box).toBeChecked();
+    const add = dialog.getByRole('button', { name: 'Add 3 CVs' });
+    await add.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByText(/^2 people added to Senior AI Engineer\./)).toBeVisible();
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();
+  });
+}

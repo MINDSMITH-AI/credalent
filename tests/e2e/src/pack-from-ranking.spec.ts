@@ -527,7 +527,7 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
 });
 
 // AGENTS.md 1.9: a card's source opens the candidate's profile; a hiring owner there sees summaries and sources only.
-// This app has no storage account, so nobody gets a file link here: that a hiring owner never gets one while a recruiter
+// No seeded evidence source has a file, so nobody gets a file link here: that a hiring owner never gets one while a recruiter
 // does is proven in loadProfile.test.ts (a file-backed item; `seesFiles` forced true -> that test failed). Here: Sara's
 // stored email and phone never show.
 test('AIV-P2-011: a hiring owner following a source reaches the evidence, never a raw file or contact detail', async ({

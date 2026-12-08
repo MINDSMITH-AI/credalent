@@ -16,5 +16,12 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  # AIV-P1-214: Blob storage for the end-to-end tests' main app (tests/e2e/azurite.ts), in memory. Keep the tag equal to
+  # the `azurite` service in .github/workflows/pr.yml, and to an Azurite that knows @azure/storage-blob's API version.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: ['azurite-blob', '--blobHost', '0.0.0.0', '--inMemoryPersistence']
+    ports:
+      - '10000:10000'
 volumes:
   postgres-data:

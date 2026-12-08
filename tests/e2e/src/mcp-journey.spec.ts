@@ -33,9 +33,9 @@ import { approvedWorkspace } from './workspaces.ts';
 // The workspace is approved with one admin, so the first run (AIV-P1-245) goes straight to "run"; its other answers are
 // apps/web/src/server/mcp.test.ts. The rubric is approved through the jobs contract (no tool approves one), and the
 // assessments are written as the worker leaves them (pilot-journey.spec.ts): this harness runs no worker.
-// shortcut: the 5 CVs arrive through intake's contract, not the upload page, because the harness has no Blob storage
-// (upload-link.spec.ts); and with no CV file there is no CV text to plant a sentence in, so the contact checker covers
-// emails, phones and meeting links only. Drive the upload page and plant the sentence when e2e gets Azurite.
+// shortcut: the 5 CVs arrive through intake's contract, not the upload page, and with no CV file there is no CV text to
+// plant a sentence in, so the contact checker covers emails, phones and meeting links only. This harness has Azurite
+// since AIV-P1-214: driving the upload page and planting the sentence is the rest of AIV-P1-249 (#911).
 
 const CLIENT_ID = 'https://client.credalent.example/oauth/metadata.json';
 const CALLBACK = 'https://client.credalent.example/callback';
@@ -58,7 +58,7 @@ const ISO_TIME = /\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?/g;
  * Fails when a tool result, its structured content or its text, holds an email address, a phone number or a meeting
  * link (AGENTS.md 1.2, ADR-021). Ids and ISO times are removed first: their digit runs are not phone numbers.
  */
-// The planted CV sentence joins these checks when the upload page can store a CV here (see the shortcut at the top).
+// The planted CV sentence joins these checks when the journey uploads its CVs (see the shortcut at the top).
 // SAFETY: mutation check: get_candidate_evidence showed the candidate's stored email after the name -> the journey
 // failed here
 function expectNoContactData(result: unknown) {
