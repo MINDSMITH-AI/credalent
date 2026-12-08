@@ -1,3 +1,4 @@
+import 'server-only';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getSessionUserId } from '@/server/auth';

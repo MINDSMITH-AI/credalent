@@ -1,3 +1,4 @@
+import 'server-only';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';

@@ -821,6 +821,20 @@
     "saveFailed": "We could not save your changes. Try again.",
     "saveForbidden": "You do not have access to do this."
   },
+  "errors": {
+    "title": "Something went wrong on our side",
+    "body": "Nothing you saved is lost. Try again, and quote the reference below if it happens again.",
+    "reference": "Reference {digest}",
+    "retry": "Try again",
+    "actionSite": "Go to Credalent",
+    "actionCandidate": "Browse jobs",
+    "actionRecruiter": "Go to your desk",
+    "actionClient": "Ask the recruiter who sent the link",
+    "actionOps": "Go to overview",
+    "maintenanceTitle": "We are back shortly",
+    "maintenanceBody": "Credalent is down for a short while. Nothing you saved is lost. Try again in a few minutes.",
+    "maintenanceStatus": "See the status page"
+  },
   "signup": {
     "points": {
       "define": "Define a job and agree its competencies with the hiring owner, the person who signs off the hire.",

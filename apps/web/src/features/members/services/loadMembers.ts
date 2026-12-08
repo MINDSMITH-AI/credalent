@@ -1,3 +1,4 @@
+import 'server-only';
 import { invitationState, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';

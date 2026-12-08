@@ -1,3 +1,4 @@
+import 'server-only';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import { getAssessment } from '@/server/assessment';

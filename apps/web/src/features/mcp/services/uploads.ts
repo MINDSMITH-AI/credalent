@@ -1,3 +1,4 @@
+import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';

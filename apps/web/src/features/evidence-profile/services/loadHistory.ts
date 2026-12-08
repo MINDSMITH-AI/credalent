@@ -1,3 +1,4 @@
+import 'server-only';
 import type { RankingRow } from '@credalent/assessment';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';

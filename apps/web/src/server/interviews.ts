@@ -1,3 +1,4 @@
+import 'server-only';
 import type { InterviewJoin, InterviewsContract, TimePicks } from '@credalent/interviews';
 import { createInterviewJoin, createInterviews, createTimePicks } from '@credalent/interviews/composition';
 import { findApplication } from '@credalent/intake/composition';

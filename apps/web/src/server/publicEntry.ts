@@ -1,3 +1,4 @@
+import 'server-only';
 // The entry-point declarations that are not a workspace policy (AGENTS.md 1.3). `reason` is for the reviewer; the
 // entry-point architecture test refuses an empty one (tests/architecture/src/entry-points.test.ts).
 

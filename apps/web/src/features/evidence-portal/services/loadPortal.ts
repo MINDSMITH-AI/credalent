@@ -1,3 +1,4 @@
+import 'server-only';
 import { portalPath, type PortalView } from '@credalent/evidence';
 import { z } from 'zod';
 import { getEvidence } from '@/server/evidence';

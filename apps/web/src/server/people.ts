@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, recordDeletionRequest } from '@credalent/candidates/composition';

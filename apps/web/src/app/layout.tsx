@@ -33,9 +33,9 @@ export async function generateMetadata(): Promise<Metadata> {
 // shortcut: reading the cookie makes every route render dynamically; revisit for the marketing and candidate sites
 // (static pages with an inline theme script, or a theme read only in the /app layout).
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Only the strings the root error page reads (RootError) cross to the client; nested layouts bring their own provider.
+  // Only the strings the error page reads (RootError) cross to the client; nested layouts bring their own provider.
   const { messages, ...intl } = await intlConfig(locale, defaultTimeZone);
-  const { errorTitle, retry } = messages.access;
+  const { errors } = messages;
   const t = await getTranslations(locale, defaultTimeZone);
   const theme = await readTheme();
   return (
@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           {t('shell.skipToContent')}
         </a>
-        <RootIntl {...intl} messages={{ access: { errorTitle, retry } }}>
+        <RootIntl {...intl} messages={{ errors }}>
           {children}
         </RootIntl>
       </body>

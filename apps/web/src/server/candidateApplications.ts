@@ -1,3 +1,4 @@
+import 'server-only';
 import type { MyApplication } from '@credalent/candidate-accounts';
 import { findMyRequest, listMyApplications, type MyApplicationsPorts } from '@credalent/candidate-accounts/composition';
 import { survivingPersonAsSystem } from '@credalent/candidates/composition';

@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import type { ClientShares, DecisionsContract } from '@credalent/decisions';
 import { createClientShares, createDecisions } from '@credalent/decisions/composition';

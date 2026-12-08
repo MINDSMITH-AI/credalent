@@ -1,3 +1,4 @@
+import 'server-only';
 import type { PortalAnswer, PortalKey, PortalScope } from '@credalent/evidence';
 import { FileError, type FileStatus } from '@credalent/files';
 import { log } from '@credalent/observability';

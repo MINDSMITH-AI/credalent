@@ -1,3 +1,4 @@
+import 'server-only';
 import { getSessionUserId } from './auth';
 
 /** The answer of a route handler called with no session (AIV-P1-346): 401 JSON, never a redirect, naming nothing. */

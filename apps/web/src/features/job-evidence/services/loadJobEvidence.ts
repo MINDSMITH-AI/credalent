@@ -1,3 +1,4 @@
+import 'server-only';
 import { log } from '@credalent/observability';
 import { ForbiddenError, JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';

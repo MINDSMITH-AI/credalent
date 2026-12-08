@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import {
   ForbiddenError,

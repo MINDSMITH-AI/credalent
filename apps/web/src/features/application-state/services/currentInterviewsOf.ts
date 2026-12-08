@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultTimeZone } from '@credalent/i18n';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { sameDay } from '@/features/interviews/domain/interviews.ts';

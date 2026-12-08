@@ -1,3 +1,4 @@
+import 'server-only';
 import { createDb, type Db } from '@credalent/db/client';
 import { env } from './env';
 

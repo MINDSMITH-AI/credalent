@@ -1,3 +1,4 @@
+import 'server-only';
 import { PackError, type PackView } from '@credalent/decisions';
 import { IntakeError } from '@credalent/intake';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';

@@ -4,7 +4,12 @@ import { parseWebEnv } from './env';
 const warn = vi.hoisted(() => vi.fn());
 vi.mock('@credalent/observability', () => ({ log: { warn } }));
 
-const valid = { APP_ENV: 'dev', DATABASE_URL: 'postgres://aivera_app@db.example:5432/aivera', COMMIT_SHA: 'abc1234' };
+const valid = {
+  APP_ENV: 'dev',
+  DATABASE_URL: 'postgres://aivera_app@db.example:5432/aivera',
+  COMMIT_SHA: 'abc1234',
+  AUTH_URL: 'https://app.credalent.example',
+};
 const missing = () => parseWebEnv({ ...valid, DATABASE_URL: undefined, COMMIT_SHA: 'secret-looking-value' });
 const pilotYes = () => parseWebEnv({ ...valid, PILOT_MODE: 'yes' });
 const malformed = () => parseWebEnv({ ...valid, DATABASE_URL: 'https://user:hunter2@db.example', APP_ENV: 'staging' });
@@ -18,6 +23,7 @@ describe('parseWebEnv', () => {
       OAUTH_TEST_CLIENT: 'off',
       OUTBOUND: 'off',
       PILOT_MODE: 'on',
+      MAINTENANCE: 'off',
       auth: null,
       candidateAuth: null,
       platformOperators: new Set(),
@@ -161,21 +167,25 @@ describe('parseWebEnv sign-in settings (AIV-P0-009)', () => {
     expect(() => parseWebEnv({ ...valid, APP_ENV })).toThrow(/AUTH_SECRET.*AUTH_ENTRA_TENANT_ID/);
   });
 
-  // Scenario: The pilot refuses to start without AUTH_URL (AIV-P2-060).
-  // SAFETY: mutation check: removed the AUTH_URL refine -> this test failed (pilot and prod started without it)
-  // SAFETY: mutation check: accepted any AUTH_URL scheme in pilot and prod -> this test failed (http was accepted)
-  it.each(['pilot', 'prod'])('%s refuses to start without AUTH_URL, naming it and no secret value', (APP_ENV) => {
-    const start = () => parseWebEnv({ ...valid, ...auth, APP_ENV });
-    expect(start).toThrow('missing or invalid: AUTH_URL');
-    // An http origin would send the session cookie's callbacks in the clear.
-    expect(() => parseWebEnv({ ...valid, ...auth, APP_ENV, AUTH_URL: 'http://app.credalent.example' })).toThrow(
-      'missing or invalid: AUTH_URL',
-    );
-    expect(start).not.toThrow(/client-secret-value|aaaa/);
-    expect(parseWebEnv({ ...valid, ...auth, APP_ENV, AUTH_URL: 'https://app.credalent.example' }).AUTH_URL).toBe(
-      'https://app.credalent.example',
-    );
-  });
+  // Scenario: AUTH_URL is required outside local (AIV-P2-060, AIV-P1-401).
+  // SAFETY: mutation check: removed the AUTH_URL refine -> this test failed (every environment started without it)
+  // SAFETY: mutation check: limited the refine to pilot and prod -> this test failed (dev and test started without it)
+  // SAFETY: mutation check: accepted any AUTH_URL scheme outside local -> this test failed (http was accepted)
+  it.each(['dev', 'test', 'pilot', 'prod'])(
+    '%s refuses to start without AUTH_URL, naming it and no secret value',
+    (APP_ENV) => {
+      const start = () => parseWebEnv({ ...valid, ...auth, APP_ENV, AUTH_URL: undefined });
+      expect(start).toThrow('missing or invalid: AUTH_URL');
+      // An http origin would send the session cookie's callbacks in the clear.
+      expect(() => parseWebEnv({ ...valid, ...auth, APP_ENV, AUTH_URL: 'http://app.credalent.example' })).toThrow(
+        'missing or invalid: AUTH_URL',
+      );
+      expect(start).not.toThrow(/client-secret-value|aaaa/);
+      expect(parseWebEnv({ ...valid, ...auth, APP_ENV, AUTH_URL: 'https://app.credalent.example' }).AUTH_URL).toBe(
+        'https://app.credalent.example',
+      );
+    },
+  );
 
   it('accepts a mocked issuer in place of the tenant only locally', () => {
     const local = parseWebEnv({ ...valid, ...mock, APP_ENV: 'local', AUTH_ENTRA_ISSUER: 'http://localhost:3299' });

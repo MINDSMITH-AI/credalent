@@ -1,3 +1,4 @@
+import 'server-only';
 import { getDeleteLinks } from '@/server/notifications';
 import { deleteToken } from '../domain/deleteData.ts';
 

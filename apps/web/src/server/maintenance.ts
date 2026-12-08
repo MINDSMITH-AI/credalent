@@ -1,0 +1,33 @@
+import 'server-only';
+import { isReachable } from '@credalent/db/client';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { getProbeDb } from './db';
+import { env } from './env';
+
+// AIV-P1-347: when the site is down on purpose (MAINTENANCE=on) or the database does not answer, every page is the
+// branded 503 with Retry-After, and nothing else leaks. One cheap probe per replica every few seconds, shared by all
+// requests in that window, so a healthy database costs one `select 1` per window and a dead one holds no request long.
+// shortcut: the check is per replica and cached for 5 s, so a recovered database shows pages again within that window;
+// move the readiness split and a static fallback origin to the edge tickets (AIV-P5-E03, #34).
+const WINDOW_MS = 5_000;
+let probe: { at: number; down: Promise<boolean> } | undefined;
+
+export async function siteUnavailable(now = Date.now()): Promise<boolean> {
+  if (env().MAINTENANCE === 'on') return true;
+  if (!probe || now - probe.at >= WINDOW_MS)
+    probe = { at: now, down: isReachable(getProbeDb(), 2000).then((ok) => !ok) };
+  return probe.down;
+}
+
+const HEADERS = { 'Retry-After': '30', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' };
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The 503 for a path: JSON for the API, a self-contained branded page for everything else (no stylesheet to fail). */
+export async function unavailableResponse(pathname: string): Promise<Response> {
+  if (pathname.startsWith('/api/') || pathname.startsWith('/.well-known/'))
+    return Response.json({ status: 'unavailable' }, { status: 503, headers: HEADERS });
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  const status = env().STATUS_URL;
+  const html = `<!doctype html><html lang="${defaultLocale}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t('errors.maintenanceTitle'))}</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}main{max-width:28rem;margin:0 auto;padding:1.5rem}h1{font-size:1.75rem;margin:.5rem 0}a{color:inherit}</style></head><body><main id="content"><p><strong>${escape(t('shell.wordmark'))}</strong></p><p>503</p><h1>${escape(t('errors.maintenanceTitle'))}</h1><p>${escape(t('errors.maintenanceBody'))}</p><p><a href="">${escape(t('errors.retry'))}</a>${status ? ` · <a href="${escape(status)}">${escape(t('errors.maintenanceStatus'))}</a>` : ''}</p></main></body></html>`;
+  return new Response(html, { status: 503, headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
+}

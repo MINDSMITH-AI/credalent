@@ -1,3 +1,4 @@
+import 'server-only';
 import { claimGroups, EvidenceError, followUpPolicy } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';

@@ -1,3 +1,4 @@
+import 'server-only';
 import { DEFAULT_FOLLOW_UP, followUpPolicy, type FollowUpPolicy } from '@credalent/evidence';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 

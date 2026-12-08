@@ -1,3 +1,4 @@
+import 'server-only';
 import { worthYourTime } from '@credalent/assessment';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';

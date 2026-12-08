@@ -1,3 +1,4 @@
+import 'server-only';
 import { getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';

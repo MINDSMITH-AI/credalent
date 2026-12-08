@@ -1,3 +1,4 @@
+import 'server-only';
 import type { NotificationsContract, Sender } from '@credalent/notifications';
 import {
   createDeleteLinks,

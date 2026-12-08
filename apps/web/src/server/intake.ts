@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { displayNamesInWorkspace } from '@credalent/candidates/composition';
 import type { IntakeContract } from '@credalent/intake';

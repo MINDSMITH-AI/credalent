@@ -1,3 +1,4 @@
+import 'server-only';
 /**
  * A fixed-window limit per key (the caller's address): `limit` calls per `windowMs`, then refused until the window
  * ends. In memory, per app replica.

@@ -1,3 +1,4 @@
+import 'server-only';
 import { log } from '@credalent/observability';
 import { z } from 'zod';
 
@@ -81,6 +82,10 @@ const webEnvSchema = z
     // AIV-P2-094: the recruiter pilot. On unless set to off, so a missing setting keeps the candidate site shut and no
     // price or plan shows (server/flags.ts).
     PILOT_MODE: z.enum(['on', 'off']).default('on'),
+    // AIV-P1-347: on takes every page down behind the branded 503 (proxy.ts); only the probes keep answering. STATUS_URL is
+    // the status page the 503 links to; unset, no link shows.
+    MAINTENANCE: z.enum(['on', 'off']).default('off'),
+    STATUS_URL: z.url({ protocol: /^https$/ }).optional(),
     // Uploads (AIV-P0-016): the storage account's blob endpoint (infra/modules/storage.bicep); unset, no upload or
     // download is offered. MALWARE_SCANNING defaults on and the pilot and production refuse to start without it.
     // shortcut: malware scanning off in dev (synthetic data, owner decision 20 Nov 2026); the pilot sets MALWARE_SCANNING=on
@@ -110,8 +115,9 @@ const webEnvSchema = z
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
   // Sending on needs what every send needs, so no confirmed action goes through with its email silently dropped.
   .refine((e) => e.OUTBOUND === 'off' || (e.NOTIFICATIONS_ENCRYPTION_KEY && e.AUTH_URL), { path: ['OUTBOUND'] })
-  // Auth.js trusts the request host (trustHost); where real people sign in, the public origin is pinned instead.
-  .refine((e) => e.AUTH_URL?.startsWith('https://') || (e.APP_ENV !== 'pilot' && e.APP_ENV !== 'prod'), {
+  // Auth.js trusts the request host (trustHost); every environment but a developer's machine pins the public origin
+  // instead, so one run outside Bicep cannot build its sign-in URLs from the Host header (AIV-P1-401, S-26).
+  .refine((e) => e.AUTH_URL?.startsWith('https://') || e.APP_ENV === 'local', {
     path: ['AUTH_URL'],
   })
   // Sign-in is all or nothing, and pilot and prod cannot run without it. Local and dev may run without it until the

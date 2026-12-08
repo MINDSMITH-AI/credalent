@@ -1,3 +1,4 @@
+import 'server-only';
 import { headers } from 'next/headers';
 import { windowLimiter } from '@/server/rateLimit';
 

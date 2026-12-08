@@ -1,3 +1,4 @@
+import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { defaultTimeZone } from '@credalent/i18n';
 import type { UndeliveredRequest } from '@credalent/evidence';
