@@ -947,9 +947,13 @@
     "close": "Close search",
     "groups": {
       "jobs": "Jobs",
-      "candidates": "Candidates"
+      "candidates": "Candidates",
+      "evidence": "Evidence"
     },
     "candidate": "{name} · {job}",
+    "evidence": "{name} · {label}",
+    "marked": "matches your search",
+    "evidenceUnavailable": "Evidence search is unavailable right now.",
     "searching": "Searching…",
     "found": "{count, plural, one {# result} other {# results}}",
     "nothing": "Nothing found for {query}",

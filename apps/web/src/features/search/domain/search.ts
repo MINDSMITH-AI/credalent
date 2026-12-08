@@ -1,6 +1,7 @@
+import type { Provenance } from '@credalent/evidence';
 import { z } from 'zod';
 
-// AIV-P1-049: the top-bar search over the workspace's jobs and candidates. Evidence by meaning is AIV-P1-162 (#662).
+// AIV-P1-049: the top-bar search over the workspace's jobs and candidates; AIV-P1-162: and evidence by meaning.
 
 /** What the palette posts: the typed text, trimmed. It travels in the request body, never a URL, and is never logged. */
 export const searchSchema = z.strictObject({ query: z.string().trim().min(1).max(100) });
@@ -11,7 +12,21 @@ export const MAX_PER_GROUP = 5;
 export type JobResult = { id: string; title: string; href: string };
 /** One person, on the first of their jobs that matched: "Sara Al Qahtani · Senior AI Engineer". */
 export type CandidateResult = { personId: string; name: string; job: string; href: string };
-export type SearchResults = { jobs: JobResult[]; candidates: CandidateResult[] };
+/**
+ * One evidence item found by meaning (AIV-P1-162): its source label, its own excerpt (`preview`), its provenance, whose it is
+ * (null for an applicant not named yet), and the link to it on their evidence profile.
+ */
+export type EvidenceResult = {
+  itemId: string;
+  name: string | null;
+  label: string;
+  excerpt: string;
+  provenance: Provenance;
+  href: string;
+};
+export type SearchResults = { jobs: JobResult[]; candidates: CandidateResult[]; evidence: EvidenceResult[] };
+/** The Evidence group, searched on its own so a slow model never holds back Jobs and Candidates. */
+export type EvidenceFound = { evidence: EvidenceResult[]; unavailable: boolean };
 
 /** Lower case with accents removed, so "hessa" finds "Hessa" and "jose" finds "José". */
 const folded = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
@@ -25,7 +40,7 @@ export function searchResults(
   query: string,
   jobs: JobInput[],
   hrefs: { job: (jobId: string) => string; person: (personId: string, jobId: string) => string },
-): SearchResults {
+): Omit<SearchResults, 'evidence'> {
   const candidates = new Map<string, CandidateResult>();
   for (const job of jobs)
     for (const { personId, displayName } of job.applicants)
@@ -40,11 +55,47 @@ export function searchResults(
   };
 }
 
-/** The results' links in reading order: jobs, then people. Enter in the search box opens the first. */
-export const resultHrefs = ({ jobs, candidates }: SearchResults) => [
+/** The results' links in reading order: jobs, people, then evidence. Enter in the search box opens the first. */
+export const resultHrefs = ({ jobs, candidates, evidence }: SearchResults) => [
   ...jobs.map((job) => job.href),
   ...candidates.map((person) => person.href),
+  ...evidence.map((item) => item.href),
 ];
+
+/** At most this many characters of an excerpt reach the palette: a link's item can hold a whole page of text. */
+export const PREVIEW_CHARS = 240;
+export const preview = (text: string) =>
+  text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text;
+
+/**
+ * Where the query's words (three letters or more, any case) occur as whole words in `text`, for the highlighter:
+ * "harness" in "llm-eval-harness". None when no word occurs.
+ */
+export function queryMarks(text: string, query: string): { start: number; end: number }[] {
+  const words = [...new Set(query.toLocaleLowerCase('en').match(/[\p{L}\p{N}]{3,}/gu) ?? [])];
+  if (words.length === 0) return [];
+  // Letters and digits only, so no word needs escaping.
+  const word = new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  return [...text.matchAll(word)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+}
+
+/**
+ * Where the highlighter marks an Evidence result (DESIGN.md, AIV-P1-162): the query's words in its source label (at
+ * `labelAt` in the shown title) and its excerpt; nothing on a claim or a point to check in interview, which stay plain,
+ * and never on the candidate's name.
+ */
+export function evidenceMarks(
+  item: Pick<EvidenceResult, 'label' | 'excerpt' | 'provenance'>,
+  query: string,
+  labelAt: number,
+) {
+  if (item.provenance === 'claim' || item.provenance === 'awaiting-defence' || labelAt < 0)
+    return { title: [], excerpt: [] };
+  return {
+    title: queryMarks(item.label, query).map(({ start, end }) => ({ start: start + labelAt, end: end + labelAt })),
+    excerpt: queryMarks(item.excerpt, query),
+  };
+}
 
 export type SearchView = {
   open: boolean;
@@ -53,6 +104,8 @@ export type SearchView = {
   onQueryChange: (query: string) => void;
   /** `idle` before anything is typed; `done` with the results of the query shown. */
   status: 'idle' | 'searching' | 'done' | 'error';
+  /** The Evidence group's own state: `unavailable` when the model or the AI budget could not serve it. */
+  evidenceStatus: 'idle' | 'searching' | 'done' | 'unavailable';
   results: SearchResults;
   /** Enter in the search box opens the first result. */
   onKeyDown: (event: { key: string; preventDefault: () => void }) => void;

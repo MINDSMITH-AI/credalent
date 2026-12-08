@@ -180,6 +180,16 @@ export const displayNamesInWorkspace = (tx: Tx, workspaceId: string, personIds: 
   candidateStore(tx).displayNames(workspaceId, personIds);
 
 /**
+ * Every named person's display name in the workspace, as the system reads it: only to redact them from a search query
+ * before it is embedded (AIV-P1-162, ADR-006 point 7), never shown or logged.
+ */
+// shortcut: reads every person per search; a names-only query or a cache when a workspace passes a few thousand people.
+export const workspaceNamesAsSystem = async (tx: Tx, workspaceId: string) =>
+  (await candidateStore(tx).listPeople(workspaceId))
+    .map((p) => p.displayName)
+    .filter((name) => name !== UNNAMED_APPLICANT);
+
+/**
  * The candidate's own request to delete their data, through the signed link in an email (AIV-P2-090), in a transaction
  * scoped to the link's workspace (`withWorkspace`): one per candidate, audited as `candidate.deletion_requested` by the
  * candidate, last. `already` records nothing more. The caller has verified the link's signature.

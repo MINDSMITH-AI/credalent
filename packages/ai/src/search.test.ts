@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CHUNK_CHARS, chunkText, OVERLAP_CHARS } from './search.ts';
+import { CHUNK_CHARS, chunkText, OVERLAP_CHARS, redactedQuery, searchLimit } from './search.ts';
 
 const STEP = CHUNK_CHARS - OVERLAP_CHARS;
 
@@ -34,5 +34,23 @@ describe('chunkText', () => {
       expect(c.hash).toBe(createHash('sha256').update(c.text).digest('hex'));
     }
     expect(chunkText(text).map((c) => c.hash)).toEqual(chunkText(text).map((c) => c.hash));
+  });
+});
+
+// AIV-P1-162. Synthetic cast only (docs/00-product/personas.md).
+describe('searchLimit', () => {
+  it("clamps a caller's limit to 1..20", () => {
+    expect([0, 1, 20, 500, -3, 2.7, Number.NaN].map(searchLimit)).toEqual([1, 1, 20, 20, 1, 2, 1]);
+  });
+});
+
+describe('redactedQuery', () => {
+  // SAFETY: mutation check: returned the query unredacted from redactedQuery -> this test failed
+  it('sends "Sara Al Qahtani evaluation harness" as "[CANDIDATE] evaluation harness", and every email and phone replaced', () => {
+    expect(redactedQuery('Sara Al Qahtani evaluation harness', ['Sara Al Qahtani', 'Arjun Menon'])).toBe(
+      '[CANDIDATE] evaluation harness',
+    );
+    expect(redactedQuery('sara.alqahtani@example.com or +971 50 123 4567', [])).toBe('[EMAIL_1] or [PHONE_1]');
+    expect(redactedQuery('evaluation harness', ['Sara Al Qahtani'])).toBe('evaluation harness');
   });
 });

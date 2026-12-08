@@ -1,10 +1,10 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { resultHrefs, type SearchResults, type SearchView } from '../domain/search.ts';
+import { resultHrefs, type EvidenceResult, type SearchResults, type SearchView } from '../domain/search.ts';
 import * as actions from '../services/searchWorkspace.ts';
 
-const NONE: SearchResults = { jobs: [], candidates: [] };
+const NONE: Omit<SearchResults, 'evidence'> = { jobs: [], candidates: [] };
 /** Debounce: a search runs once typing pauses (AIV-P1-049). */
 const SEARCH_DELAY_MS = 200;
 
@@ -15,15 +15,28 @@ const typing = (target: EventTarget | null) =>
 
 /**
  * The top-bar search palette (AIV-P1-049): opened from the top bar or "/", searched as typing pauses; Enter opens the
- * first result and Tab reaches each result's link. A reply to an older query is dropped.
+ * first result and Tab reaches each result's link. A reply to an older query is dropped. Evidence by meaning
+ * (AIV-P1-162) is its own request, so Jobs and Candidates show without waiting on the model.
  */
-export function useSearchController(services: Pick<typeof actions, 'searchWorkspace'> = actions): SearchView {
+export function useSearchController(
+  services: Pick<typeof actions, 'searchWorkspace' | 'searchEvidence'> = actions,
+): SearchView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<SearchView['status']>('idle');
-  const [results, setResults] = useState<SearchResults>(NONE);
+  const [names, setNames] = useState(NONE);
+  const [evidenceStatus, setEvidenceStatus] = useState<SearchView['evidenceStatus']>('idle');
+  const [evidence, setEvidence] = useState<EvidenceResult[]>([]);
   const latest = useRef(0);
+  const results: SearchResults = { ...names, evidence };
+
+  const reset = () => {
+    setStatus('idle');
+    setNames(NONE);
+    setEvidenceStatus('idle');
+    setEvidence([]);
+  };
 
   // shortcut: "/" is a one-key shortcut the ticket asks for, with no way yet to turn it off (WCAG 2.1.4); add a member
   // setting to turn it off when speech-input users report it.
@@ -44,29 +57,34 @@ export function useSearchController(services: Pick<typeof actions, 'searchWorksp
       if (!next) {
         latest.current += 1;
         setQuery('');
-        setStatus('idle');
-        setResults(NONE);
+        reset();
       }
     },
     query,
     onQueryChange(next) {
       setQuery(next);
       const request = ++latest.current;
-      if (!next.trim()) {
-        setStatus('idle');
-        setResults(NONE);
-        return;
-      }
+      if (!next.trim()) return reset();
       setStatus('searching');
+      setEvidenceStatus('searching');
       setTimeout(async () => {
         if (request !== latest.current) return;
+        void services
+          .searchEvidence({ query: next })
+          .catch(() => null)
+          .then((found) => {
+            if (request !== latest.current) return;
+            setEvidence(found?.evidence ?? []);
+            setEvidenceStatus(found && !found.unavailable ? 'done' : 'unavailable');
+          });
         const found = await services.searchWorkspace({ query: next }).catch(() => null);
         if (request !== latest.current) return;
-        setResults(found ?? NONE);
+        setNames(found ?? NONE);
         setStatus(found ? 'done' : 'error');
       }, SEARCH_DELAY_MS);
     },
     status,
+    evidenceStatus,
     results,
     onKeyDown(event) {
       if (event.key !== 'Enter') return;
