@@ -115,6 +115,7 @@ export function useEvidenceRequestController(
       setSendError(null);
       setLink(null);
       setNoEmail(false);
+      setRefusedName(null);
       setOpened((n) => n + 1);
       const at = ++current.current;
       setSkipped([]);

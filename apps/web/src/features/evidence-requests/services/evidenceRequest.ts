@@ -19,6 +19,7 @@ import {
   sendsTemplateUnedited,
   templateAsk,
   type LinkReason,
+  type Linked,
   type MessageText,
   type OpenOutcome,
   type ReissueOutcome,
@@ -107,13 +108,11 @@ export async function saveEvidenceRequestMessage(input: unknown): Promise<SaveOu
 
 /** Thrown inside the send's transaction, so a refusal of any one request rolls back every request sent before it. */
 class Refused extends Error {
-  readonly outcome: Exclude<SendOutcome['status'], 'sent' | 'linked'>;
-  /** The refused request's opaque id (`noEmail`); the message stays the outcome alone, never a name (AGENTS.md 1.2). */
-  readonly requestId: string | undefined;
-  constructor(outcome: Refused['outcome'], requestId?: string) {
-    super(outcome);
-    this.outcome = outcome;
-    this.requestId = requestId;
+  // The message is the status alone; a `noEmail` refusal carries its opaque request id, never a name (AGENTS.md 1.2).
+  readonly result: Exclude<SendOutcome, { status: 'sent' } | Linked>;
+  constructor(result: Refused['result']) {
+    super(result.status);
+    this.result = result;
   }
 }
 
@@ -123,7 +122,7 @@ const send = workspaceAction(
     const email = getNotifications();
     // Sending is off here (OUTBOUND, AIV-P1-165): one request is created and its link returned for the person to send
     // themselves (AIV-P1-204); the bulk preview stays disabled, so a bulk send here is refused.
-    if (!email && requests.length !== 1) throw new Refused('failed');
+    if (!email && requests.length !== 1) throw new Refused({ status: 'failed' });
     // The same strings the preview composed the template from, so the server sees what the person saw.
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);
@@ -132,14 +131,15 @@ const send = workspaceAction(
     let reason: LinkReason | null = email ? null : 'off';
     for (const { requestId, message, withoutListedProfile = false } of requests) {
       const request = await getEvidence().getRequest(ctx, requestId);
-      if (!request) throw new Refused('failed');
-      if (request.status !== 'draft') throw new Refused('alreadySent');
+      if (!request) throw new Refused({ status: 'failed' });
+      if (request.status !== 'draft') throw new Refused({ status: 'alreadySent' });
       const job = await getJobs().getJob(ctx, request.jobId);
       const person = await getCandidates().getPerson(ctx, request.candidateId);
-      if (!job || !person) throw new Refused('failed');
+      if (!job || !person) throw new Refused({ status: 'failed' });
       // SAFETY: the template quotes each claim as recorded (recruiter wording, maybe interview notes): never sent as it stands.
       const claims = claimGroups(request.items).map((group) => group.claim);
-      if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims))) throw new Refused('unedited');
+      if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
+        throw new Refused({ status: 'unedited' });
       if (!email) {
         sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
         continue;
@@ -153,7 +153,7 @@ const send = workspaceAction(
         sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
         continue;
       }
-      if (!to) throw new Refused('noEmail', requestId);
+      if (!to) throw new Refused({ status: 'noEmail', requestId });
       sends.push({
         requestId,
         message,
@@ -191,10 +191,7 @@ export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcom
     return await send(input);
   } catch (error) {
     unstable_rethrow(error);
-    if (error instanceof Refused)
-      return error.outcome === 'noEmail' && error.requestId
-        ? { status: 'noEmail', requestId: error.requestId }
-        : { status: error.outcome };
+    if (error instanceof Refused) return error.result;
     if (error instanceof ForbiddenError) forbidden();
     // Two sends racing for one draft: the second finds it sent and sends nothing.
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };

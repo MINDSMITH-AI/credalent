@@ -72,7 +72,7 @@ export type SendOutcome =
   | { status: 'sent'; count: number }
   | Linked
   | { status: 'alreadySent' | 'unedited' | 'failed' }
-  | { status: 'noEmail'; requestId?: string };
+  | { status: 'noEmail'; requestId: string };
 
 /** "Make a new link" for a request sent by a copied link (AIV-P1-204). */
 export const reissueInput = z.object({ requestId: z.uuid() });

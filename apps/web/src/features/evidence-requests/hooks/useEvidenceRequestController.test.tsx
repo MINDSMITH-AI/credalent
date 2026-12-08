@@ -175,7 +175,7 @@ describe('useEvidenceRequestController', () => {
     const refused = setup(
       async () => ready(),
       undefined,
-      vi.fn(async (): Promise<SendOutcome> => ({ status: 'noEmail' })),
+      vi.fn(async (): Promise<SendOutcome> => ({ status: 'noEmail', requestId: 'not-shown' })),
     );
     await act(() => refused.result.current.onOpen(SARA));
     await act(() => expect(refused.result.current.onSend()).rejects.toThrow('noEmail'));

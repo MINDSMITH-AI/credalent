@@ -33,6 +33,8 @@ const authorize = vi.hoisted(() => vi.fn());
 const queueEmail = vi.hoisted(() => vi.fn());
 const outbound = vi.hoisted(() => ({ on: true }));
 const thrown = vi.hoisted(() => ({ value: undefined as unknown }));
+// The one person with no email on any record, by person id (AIV-P1-213); null: everyone has one.
+const unreachable = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
@@ -62,8 +64,9 @@ const person = vi.hoisted(() => ({ value: { emails: ['sara.al.qahtani@example.co
 // open tests below failed (no email: copied link, `noEmail`).
 vi.mock('@/server/people', () => ({
   getCandidates: () => ({
-    getPerson: async () => ({ displayName: 'Arjun Menon', emails: [] }),
-    contactEmails: async () => person.value.emails,
+    // Every person is "Arjun Menon": the name check below looks for it anywhere it must not be (AIV-P1-213).
+    getPerson: async (_c: object, id: string) => ({ id, displayName: 'Arjun Menon', emails: [] }),
+    contactEmails: async (_c: object, id: string) => (id === unreachable.id ? [] : person.value.emails),
   }),
 }));
 vi.mock('@/server/notifications', () => ({
@@ -95,6 +98,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   outbound.on = true;
   person.value = { emails: ['sara.al.qahtani@example.com'] };
+  unreachable.id = null;
+  thrown.value = undefined;
   evidence.getRequest.mockResolvedValue(draft);
   evidence.getRequest.mockImplementation(async (_c, id: string) => ({ ...draft, id }));
   // The module's send: it calls back to queue each email with the token it issued for that request.
@@ -286,19 +291,23 @@ describe('sendEvidenceRequests', () => {
     expect(queueEmail).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: put the name into the Refused message (`super(`${outcome} Arjun`)`), and logged
-  // `person.displayName` at the refusal -> this test failed each time
+  // SAFETY: mutation check: put the name into the Refused message (`super(`${status} Arjun`)`) -> "The name stays on
+  // screen only" failed; logged `person.displayName` at the refusal -> it failed; refused with `requests[0].requestId`
+  // instead of the request with no email -> it failed (names the wrong person).
   it('Scenario: The name stays on screen only: a bulk send with no email returns the outcome and opaque request id alone (AIV-P1-213)', async () => {
-    person.value = { emails: [] };
-    const warn = vi.spyOn(log, 'warn');
+    // Each request is for a person of its own id; only the second has no email.
+    evidence.getRequest.mockImplementation(async (_c, id: string) => ({ ...draft, id, candidateId: id }));
+    unreachable.id = OTHER;
+    const logged = (['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const).map((level) => vi.spyOn(log, level));
     const requests = [REQUEST, OTHER].map((requestId) => ({ requestId, message }));
     const outcome = await sendEvidenceRequests(input({ requests }));
-    expect(outcome).toEqual({ status: 'noEmail', requestId: REQUEST });
+    expect(outcome).toEqual({ status: 'noEmail', requestId: OTHER });
     expect((thrown.value as Error).message).toBe('noEmail');
     // All or none: refused before the module writes anything, so every draft stays a draft and nothing is queued.
     expect(evidence.sendRequests).not.toHaveBeenCalled();
     expect(queueEmail).not.toHaveBeenCalled();
-    expect(JSON.stringify([outcome, warn.mock.calls])).not.toMatch(/Arjun|Menon/);
+    // This action emits no telemetry of its own; traces go through the allowlist scrubber (AGENTS.md 1.2).
+    expect(JSON.stringify([outcome, logged.map((spy) => spy.mock.calls)])).not.toMatch(/Arjun|Menon/);
   });
 
   it('with sending off, a bulk send is refused', async () => {
