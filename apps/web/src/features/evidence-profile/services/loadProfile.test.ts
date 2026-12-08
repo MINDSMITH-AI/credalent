@@ -50,6 +50,7 @@ vi.mock('@/server/evidence', () => ({
     describeSources: fake.describe,
   }),
 }));
+vi.mock('@/features/application-state', () => ({ currentInterviewsOf: async () => new Map() }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: fake.person }) }));
 vi.mock('@/server/files', () => ({ getFiles: () => (fake.storage ? { files: { fileNames: fake.fileNames } } : null) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));

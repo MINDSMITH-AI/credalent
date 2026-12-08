@@ -2826,8 +2826,8 @@
       "best": "best",
       "bestLabel": "{value}% best",
       "noBest": "No one assessed yet",
-      "cvs": "{count, plural, one {# CV} other {# CVs}}",
-      "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}",
+      "cvs": "{count, plural, one {# CV} other {# CVs}} · {assessed, number} assessed",
+      "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}} · {assessed, number} assessed",
       "toInterview": "{interview} to interview · {verify} to verify",
       "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs more evidence {moreEvidence}",
       "moving": "Moving on its own ({count})"

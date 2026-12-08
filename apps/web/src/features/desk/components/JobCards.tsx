@@ -75,7 +75,9 @@ function Card({ job }: { job: JobCard }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 className="text-card font-bold">{job.title}</h3>
           <span className="text-meta text-text-2">
-            {job.client ? t('clientCvs', { client: job.client, count: job.cvs }) : t('cvs', { count: job.cvs })}
+            {job.client
+              ? t('clientCvs', { client: job.client, count: job.cvs, assessed: job.assessed })
+              : t('cvs', { count: job.cvs, assessed: job.assessed })}
           </span>
         </div>
       </div>

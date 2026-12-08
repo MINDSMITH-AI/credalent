@@ -1,6 +1,7 @@
 import { worthYourTime } from '@credalent/assessment';
 import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
+import { assessedPeople, stillToAssess } from '@/features/application-state';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
@@ -26,7 +27,9 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
     // assessment (and a count-only read for the sidebar) when a workspace runs dozens of open jobs or thousands of new
     // applications.
     for (const job of jobs) {
-      const applications = await getIntake().listNewApplications(ctx, job.id);
+      // AIV-P1-321: a person with a current assessment is assessed, whatever their intake stage says.
+      const assessed = assessedPeople(await getAssessment().listRanking(ctx, job.id));
+      const applications = stillToAssess(await getIntake().listNewApplications(ctx, job.id), assessed);
       // AIV-P1-267: whose CV a person must read, for "CV needs a look", linked from Add CVs.
       const statuses = needsLook
         ? await getEvidence().listCvStatuses(ctx, job.id, [...new Set(applications.map((a) => a.personId))])

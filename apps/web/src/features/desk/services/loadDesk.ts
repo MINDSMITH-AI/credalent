@@ -3,6 +3,7 @@ import { defaultTimeZone } from '@credalent/i18n';
 import type { UndeliveredRequest } from '@credalent/evidence';
 import type { Job } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
+import { assessedPeople, inInbox } from '@/features/application-state';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
@@ -148,10 +149,10 @@ async function jobItems(
         applicationIds: toInvite,
         since: now,
       });
-    // The Inbox's applications: not yet assessed.
+    // The Inbox's applications (AIV-P1-321): the same rule the Inbox page reads.
+    const assessed = assessedPeople(rankings[job.id]);
     for (const a of applications)
-      if (a.stage === 'new' || a.stage === 'first_pass_done')
-        arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
+      if (inInbox(a, assessed)) arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
     // A request whose email was not delivered is the "Send again" card's, not waiting on the candidate.
     const bounced = new Set(notDelivered.filter((r) => r.jobId === job.id).map((r) => r.candidateId));
     const requests = await getEvidence().listOpenRequests(ctx, job.id);
