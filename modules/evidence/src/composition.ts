@@ -706,7 +706,7 @@ export function createRepositoryReadHandler(config: {
       } catch (error) {
         if (error instanceof GitHubAppUnavailable) {
           // The read stays pending, flagged so the profile says why; nothing else was written.
-          await steps.write((tx) =>
+          await steps.read((tx) =>
             repositoryReadStore(tx).markReaderAppUnavailable(envelope.workspaceId, payload.sourceId),
           );
           return rescheduleForReaderApp(config.scheduler, RepositoryReadRequestedV1, envelope, payload, error, now);
@@ -1322,12 +1322,11 @@ export function createFileReadHandlers(config: {
         await cvParseStore(tx).pendingForFile(workspaceId, payload.fileId),
         await documentReadStore(tx).pendingForFile(workspaceId, payload.fileId),
       ]);
-      // Each read stores its own result as it ends; the message is claimed last, so a failure partway redelivers it and
+      // Each read stores its own result as it ends; the consumer claims the message when this returns, so a failure partway redelivers it and
       // the reads still pending run again.
       const each = { read: steps.read, write: steps.read };
       for (const sourceId of cvs) await parse(each, workspaceId, sourceId, delivery?.last);
       for (const sourceId of documents) await read(each, workspaceId, sourceId, delivery?.last);
-      await steps.write(async () => undefined);
     },
   };
   const rejected: Handler<{ fileId: string; reason: 'infected' | 'rejected' }> = {

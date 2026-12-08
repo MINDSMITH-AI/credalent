@@ -132,7 +132,7 @@ const deadLettered = meter.createCounter('credalent.worker.dead_lettered', {
 
 /**
  * The worker's consumer for one queue: parses the envelope, runs each handler for its type once per message id (the
- * inbox row is written in the handler's workspace transaction, so a duplicate delivery is completed without work),
+ * inbox row is written in the handler's workspace transaction (a `run` handler's first `write`), so a duplicate delivery is completed without work),
  * and settles by `decide`. Each message is handled in a trace of its own, linked to the span named by the envelope's
  * `correlationId`. Once `signal` aborts, a
  * message waiting out its back-off is abandoned at once; `drain` resolves when every message in flight is settled.

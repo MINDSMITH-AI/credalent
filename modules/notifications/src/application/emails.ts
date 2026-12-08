@@ -213,12 +213,12 @@ export type SendPorts = {
  * (cancelQueued) waits for and then finds sent; ACS is called with none open; the outcome is stored in a second one.
  * A send that throws puts the row back to `queued`, so the retries leave it open to "Undo send".
  */
-// shortcut: a delivery that finds `sending` (the worker died mid-send) sends again, as a send whose transaction never
-// committed did; the lock renewal keeps a live first copy from being redelivered. ACS repeatability is AIV-P1-423.
+// shortcut: a row left `sending` by a worker that died mid-send is never sent again (the row's status is the dedup, since
+// a relay resend of the message must not send twice); it needs a person until ACS repeatability (AIV-P1-423) makes a resend safe.
 export async function sendQueued(ports: SendPorts, steps: Steps, messageId: string): Promise<void> {
   const claimed = await steps.read(async (tx) => {
     const row = await ports.find(tx, messageId);
-    if (!row || (row.status !== 'queued' && row.status !== 'sending')) return undefined;
+    if (row?.status !== 'queued') return undefined;
     const opened = ports.open(row.sealed);
     await ports.mark(tx, row.id, { status: 'sending' });
     return { row, opened };
@@ -233,7 +233,8 @@ export async function sendQueued(ports: SendPorts, steps: Steps, messageId: stri
     throw error;
   }
   const status: MessageStatus = result.accepted ? 'sent' : 'failed';
-  await steps.write(async (tx) => {
+  // A plain step, not the claiming write: the row's status already dedups, and the consumer claims the message after.
+  await steps.read(async (tx) => {
     await ports.mark(
       tx,
       row.id,

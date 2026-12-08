@@ -401,7 +401,9 @@ export async function parseCv(
     outcome: Parameters<typeof parseOutcome>[0] | null = 'unreadable',
   ) => {
     if (outcome) parseOutcome(outcome);
-    return (await steps.write((tx) => cvStoreFor(tx).finish(workspaceId, sourceId, status)))
+    // A `waiting` parse is stored in a plain step, so the handler's reschedule comes before the message is claimed.
+    const store = status === 'waiting' ? steps.read : steps.write;
+    return (await store((tx) => cvStoreFor(tx).finish(workspaceId, sourceId, status)))
       ? { status, notes: 0, candidateId: source.candidateId }
       : null;
   };

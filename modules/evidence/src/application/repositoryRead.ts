@@ -496,7 +496,9 @@ export async function readRepository(
   if (!prepared) return { retryAt: null };
   if (!prepared.inputs) return rereadFiles(ports, steps, prepared.found);
   const fetched = await fetchSource(ports, prepared.found, prepared.inputs);
-  return steps.write((tx) => storeSource(ports, tx, prepared.found, fetched));
+  // A read the rate limit cut short is stored in a plain step, so the reschedule comes before the message is claimed.
+  const store = fetched.measured?.retryAt ? steps.read : steps.write;
+  return store((tx) => storeSource(ports, tx, prepared.found, fetched));
 }
 
 /**
@@ -782,7 +784,7 @@ async function rereadFiles(
   // shortcut: the retry reads only the signal files, so test files the rate limit cut short (AIV-P1-186) wait for the
   // next stale re-read; read them here too if pilot reads hit the limit.
   const scan = await readSkillSignals(ports.github, repo, meta.defaultBranch, tree);
-  await steps.write((tx) =>
+  await (scan.retryAt ? steps.read : steps.write)((tx) =>
     ports
       .readStoreFor(tx)
       .saveSkillSignals({ ...read, ...scan.coverage, skillSignalsVersion: SKILL_SIGNALS_VERSION }, scan.signals),

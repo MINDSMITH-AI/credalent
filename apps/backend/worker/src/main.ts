@@ -289,7 +289,11 @@ const appDb = createDb(env.DATABASE_URL, {
   // A transaction that waits this long for a connection fails and retries, rather than queueing for ever (AIV-P1-421).
   acquireTimeoutMs: 30_000,
 });
-const budgetDb = createDb(env.DATABASE_URL, { max: 2 });
+// shortcut: this pool can exceed the app login's connection limit shared with the web (infra/sql/bootstrap-roles.sql);
+// derive it from the role limit (AIV-P1-423) before the pilot deploy.
+const budgetDb = createDb(env.DATABASE_URL, { max: 2, acquireTimeoutMs: 10_000 });
+// The evidence search index opens transactions of its own inside its delivery (packages/ai search), so it has a pool too.
+const searchDb = createDb(env.DATABASE_URL, { max: 2 });
 const probeDb = createDb(env.DATABASE_URL, { max: 1 });
 // The sheet import's CV fetches commit their own rows while the delivery holds an appDb connection, up to 8 at once per
 // delivery (AIV-P1-103): their own two connections keep them from draining the receivers' pool. Connects only when used.
@@ -478,7 +482,7 @@ else
 if (model)
   (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
     createEvidenceSearchHandler({
-      db: appDb,
+      db: searchDb,
       ai: createAiClient({
         provider: providerFromEnv(process.env, appCredential),
         budget: createAiTokenBudget(budgetDb),
@@ -737,6 +741,7 @@ await Promise.all([relayBus.close(), appBus.close()]);
 await Promise.all([
   appDb.$client.end(),
   budgetDb.$client.end(),
+  searchDb.$client.end(),
   probeDb.$client.end(),
   cvFetchDb.$client.end(),
   relayDb.$client.end(),

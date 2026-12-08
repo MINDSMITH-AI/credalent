@@ -531,6 +531,13 @@ export async function mapEvidence(
     if (!(await ports.mappingStoreFor(tx).tryLock(workspaceId, candidateId, jobId))) throw new MappingBusy();
     const newestNow = await ports.mappingStoreFor(tx).newest(workspaceId, candidateId, jobId);
     if ((newestNow?.id ?? null) !== snapshot.newestId) throw new MappingBusy();
+    // A person's resolution or an AI flag that landed during the model calls is not in this run: re-map with it.
+    const settledNow = [
+      await ports.mappingStoreFor(tx).resolutions(workspaceId, candidateId, jobId),
+      await ports.mappingStoreFor(tx).aiFlags(workspaceId, candidateId, jobId),
+    ];
+    if (JSON.stringify(settledNow.map((x) => [...x])) !== JSON.stringify([resolutions, aiFlags].map((x) => [...x])))
+      throw new MappingBusy();
     if (previous?.digest === digest) {
       const newest = newestNow;
       if (newest) {
