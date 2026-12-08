@@ -90,10 +90,17 @@ export function Publisher({ row }: { row: VersionRow }) {
   return <span className="text-text-2">{t(row.publishedBy === SEED_ACTOR ? 'system' : 'unknown')}</span>;
 }
 
-/** "1 added · 1 edited · 1 retired", or "First version" for the version with nothing before it. */
+/** "1 added, 1 edited, 1 retired" (zero counts left out, "No changes" when all are zero), or "First version" for the version with nothing before it. */
 export function Changes({ row }: { row: VersionRow }) {
   const t = useTranslations('ops.catalogue.history');
-  return <span className="whitespace-nowrap">{row.counts ? t('counts', row.counts) : t('first')}</span>;
+  const { counts } = row;
+  const text = counts
+    ? (['added', 'edited', 'retired'] as const)
+        .filter((kind) => counts[kind] > 0)
+        .map((kind) => t(kind, { count: counts[kind] }))
+        .join(', ') || t('noChanges')
+    : t('first');
+  return <span className="whitespace-nowrap">{text}</span>;
 }
 
 export function EvalBadge({ row }: { row: VersionRow }) {
