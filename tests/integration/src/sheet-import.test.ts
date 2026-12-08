@@ -478,13 +478,15 @@ describe('Scenario: Sheet rows warn about earlier jobs and submissions to the cl
       ]),
     );
     expect(check.rows).toEqual([expect.objectContaining({ row: 2, problem: null, alsoIn: [], submitted: null })]);
-    // SAFETY: mutation check: `alter table intake.application disable row level security` -> this test failed (1 read)
+    // SAFETY: mutation check: `alter table intake.application disable row level security` -> this test failed (1 read);
+    // `alter table candidates.person_identifier disable row level security` -> this test failed (1 read)
     const seen = await withWorkspace(app, w1, (tx) =>
       tx.execute<{ n: number }>(
-        sql`select count(*)::int as n from intake.application where id = ${theirs.applicationId}`,
+        sql`select (select count(*) from intake.application where id = ${theirs.applicationId})
+          + (select count(*) from candidates.person_identifier where value = 'tarek.mansour+harbour@example.com') as n`,
       ),
     );
-    expect(seen[0]?.n).toBe(0);
+    expect(Number(seen[0]?.n)).toBe(0);
   });
 
   // SAFETY: mutation check: removed the authorize from getSheetImport's `own` -> this test failed (sheet_not_found, not 403)

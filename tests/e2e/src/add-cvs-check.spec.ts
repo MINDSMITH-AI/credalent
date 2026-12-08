@@ -5,11 +5,12 @@ import { createDb } from '@credalent/db/client';
 import { createIntake } from '@credalent/intake/composition';
 import { createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
+import { expectKeyboardPath } from './a11y.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -86,6 +87,13 @@ async function setup(tag: string, tarekCv?: Buffer) {
   }
 }
 
+/** Tabs forward until `target` has focus, as a keyboard user would reach it. */
+async function tabTo(page: Page, target: Locator) {
+  for (let press = 0; press < 30 && !(await target.evaluate((el) => el === document.activeElement)); press++)
+    await page.keyboard.press('Tab');
+  await expect(target).toBeFocused();
+}
+
 async function openDialog(page: Page, jobId: string) {
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
@@ -106,6 +114,7 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
   await expect(dialog.getByText(/^2 people · 1 merged in this batch\./)).toBeVisible();
   await expect(dialog.getByText('Duplicate merged')).toHaveCount(1);
+  await expect(dialog.getByRole('listitem').nth(2)).toContainText('Duplicate merged');
   await dialog.getByRole('checkbox', { name: CONFIRMATION }).check();
   await dialog.getByRole('button', { name: 'Add 3 CVs' }).click();
   await expect(
@@ -164,15 +173,18 @@ for (const theme of themes) {
     await (await chooser).setFiles([a, b, a]);
     await expect(dialog.getByRole('heading', { name: 'Check before adding: 3 files read' })).toBeVisible();
     await expectAccessible(page);
+    // Every control in the dialog is reached by Tab, with its focus ring.
+    await expectKeyboardPath(page);
     const box = dialog.getByRole('checkbox', { name: CONFIRMATION });
-    await box.focus();
+    await tabTo(page, box);
     await page.keyboard.press('Space');
     await expect(box).toBeChecked();
     const add = dialog.getByRole('button', { name: 'Add 3 CVs' });
-    await add.focus();
+    await tabTo(page, add);
     await page.keyboard.press('Enter');
     await expect(dialog.getByText(/^2 people added to Senior AI Engineer\./)).toBeVisible();
     await expectAccessible(page);
+    await expectKeyboardPath(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();

@@ -469,9 +469,10 @@ export function applicationUseCases({
 
     /**
      * The same check for a sheet import's rows (AIV-P1-214), by the email each row is filed under, so it names the person
-     * the add would reach. Not in the contract: sheet imports call it through their port, after their own authorize.
+     * the add would reach. Not in the contract: sheet imports call it through their port.
      */
     async checkEmails(ctx: WorkspaceContext, jobId: string, emails: string[]): Promise<Map<string, CvCheck>> {
+      await authorize(ctx, 'candidate.create');
       const job = await jobResource(ctx, jobId);
       if (!job) throw new IntakeError('job_not_found');
       // shortcut: one findPerson per distinct email, as checkBatch does per CV (see its shortcut).

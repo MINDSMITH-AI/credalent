@@ -6,15 +6,18 @@ import { env } from './env';
 import { getWorkspaces } from './workspace';
 
 let files: FilesContract | undefined;
+let store: ReturnType<typeof createBlobStore> | null | undefined;
 
 /**
  * The app's Blob storage, or null when this environment has no storage account. Signed in with the app identity on
  * Azure; with Azurite's development account when the emulator is on (AIV-P1-214, local only, env.ts).
  */
 export function blobStore() {
+  if (store !== undefined) return store;
   const { AZURE_STORAGE_BLOB_URL: url, AZURE_STORAGE_EMULATOR } = env();
   // The identity's client id comes from AZURE_CLIENT_ID, which DefaultAzureCredential reads itself.
-  return url ? createBlobStore({ url, developmentStorage: AZURE_STORAGE_EMULATOR === 'on' }) : null;
+  store = url ? createBlobStore({ url, developmentStorage: AZURE_STORAGE_EMULATOR === 'on' }) : null;
+  return store;
 }
 
 /**

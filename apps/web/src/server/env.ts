@@ -97,9 +97,15 @@ const webEnvSchema = z
   })
   // SAFETY: storage is never signed with a shared key, nor reached over http, outside a developer's machine and CI.
   .refine((e) => e.AZURE_STORAGE_EMULATOR === 'off' || e.APP_ENV === 'local', { path: ['AZURE_STORAGE_EMULATOR'] })
-  .refine((e) => !e.AZURE_STORAGE_BLOB_URL?.startsWith('http:') || e.AZURE_STORAGE_EMULATOR === 'on', {
-    path: ['AZURE_STORAGE_BLOB_URL'],
-  })
+  .refine(
+    (e) =>
+      !e.AZURE_STORAGE_BLOB_URL ||
+      new URL(e.AZURE_STORAGE_BLOB_URL).protocol === 'https:' ||
+      e.AZURE_STORAGE_EMULATOR === 'on',
+    {
+      path: ['AZURE_STORAGE_BLOB_URL'],
+    },
+  )
   // SAFETY: the test client's callback is never an allowed redirect outside a developer's machine and CI.
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
   // Sending on needs what every send needs, so no confirmed action goes through with its email silently dropped.

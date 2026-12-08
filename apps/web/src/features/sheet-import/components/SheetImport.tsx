@@ -39,7 +39,12 @@ import {
 // DataTable, Checkbox and PreviewBanner. Deviations:
 // - the card's entry on the Bring in candidates page is the session lead's (it links here); this page repeats its copy;
 // - the check before adding is this ticket's part of AIV-P1-102: the people to add with source "Spreadsheet" and each
-//   unusable row by its number only; duplicate merging and "already submitted to this client" stay with AIV-P1-102;
+//   unusable row by its number only; AIV-P1-214 adds the artboard's "Duplicates and submissions" column with the Add
+//   CVs check's "Also in" and "Submitted to" flags, and the caption's "already submitted to this client" clause;
+// - no "New" or "Duplicate merged" in that column: a row is matched by its email only, so a person with no other job
+//   reads the same as someone new, and nothing in a sheet is merged; the column is empty for both;
+// - no "Work found" and "Consent" columns: no CV is read before the add, and nobody is held back one by one
+//   (AIV-P1-104), as in "Add applicants";
 // - a row whose person is already on this job (AIV-P1-172) is one of those rows, "Already on this job", not a table row;
 // - the confirmation above the add button is AIV-P1-104's, as in "Add applicants".
 
@@ -205,12 +210,11 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
 
 type Person = Extract<SheetImportView['rows'][number], { problem: null }>;
 
-/** A row's name and the Add CVs check's flags (AIV-P1-214), the same words and icons; a warning, never a block. */
-function PersonCell({ person }: { person: Person }) {
+/** A row's flags from the Add CVs check (AIV-P1-214), the same words and icons; a warning, never a block. */
+function FlagsCell({ person }: { person: Person }) {
   const t = useTranslations('addApplicants.check');
   return (
     <span className="flex flex-wrap items-center gap-1">
-      <span>{person.name}</span>
       {person.alsoIn.map((title) => (
         <Chip key={title} tone="info" icon={<PeopleIcon />}>
           {t('alsoIn', { title })}
@@ -224,7 +228,7 @@ function PersonCell({ person }: { person: Person }) {
     </span>
   );
 }
-const personCell = (person: Person) => <PersonCell person={person} />;
+const flagsCell = (person: Person) => <FlagsCell person={person} />;
 
 function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }) {
   const t = useTranslations('sheetImport.check');
@@ -242,13 +246,10 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
   );
   const columns: DataTableColumn<Person>[] = [
     { id: 'row', header: t('row'), cell: (r) => r.row, numeric: true },
-    {
-      id: 'name',
-      header: t('name'),
-      cell: personCell,
-    },
+    { id: 'name', header: t('name'), cell: (r) => r.name },
     { id: 'email', header: t('email'), cell: (r) => r.email },
     { id: 'source', header: t('source'), cell: () => tSheet('spreadsheet') },
+    { id: 'flags', header: t('flags'), cell: flagsCell },
     { id: 'cv', header: t('cv'), cell: (r) => t(`cvState.${r.cv}`) },
   ];
   return (

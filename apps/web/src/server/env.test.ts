@@ -70,11 +70,18 @@ describe('Scenario Outline: The storage emulator is refused outside local (AIV-P
     );
   });
 
-  // SAFETY: mutation check: removed the http AZURE_STORAGE_BLOB_URL refine -> this test failed (http storage accepted)
-  it('refuses an http storage URL unless the emulator is on', () => {
-    expect(() => parseWebEnv({ ...valid, AZURE_STORAGE_BLOB_URL: emulator.AZURE_STORAGE_BLOB_URL })).toThrow(
-      'missing or invalid: AZURE_STORAGE_BLOB_URL',
-    );
+  // SAFETY: mutation check: removed the http AZURE_STORAGE_BLOB_URL refine -> this test failed (http storage accepted);
+  // read the scheme with startsWith('http:') -> the HTTP:// case failed
+  it.each(['http://127.0.0.1:10000/devstoreaccount1', 'HTTP://127.0.0.1:10000/devstoreaccount1'])(
+    'refuses an http storage URL unless the emulator is on: %s',
+    (AZURE_STORAGE_BLOB_URL) => {
+      expect(() => parseWebEnv({ ...valid, AZURE_STORAGE_BLOB_URL })).toThrow(
+        'missing or invalid: AZURE_STORAGE_BLOB_URL',
+      );
+    },
+  );
+
+  it('accepts an https storage URL with the emulator off', () => {
     expect(parseWebEnv({ ...valid, AZURE_STORAGE_BLOB_URL: 'https://st.blob.core.windows.net' })).toBeTruthy();
   });
 });
