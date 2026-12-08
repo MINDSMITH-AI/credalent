@@ -37,14 +37,14 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
     /^(Not yet available|\d+ of \d+Observed)$/,
     'Approved',
-    // AIV-P1-165 "The next action is the button": for an admin or recruiter, an approved job's is "Add CVs".
-    'Add CVs',
+    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for proof"), or
+    // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
+    /^(Add CVs|Review top \d|Ask \d+ for proof|Send shortlist|Decide Round 2|Open candidates)$/,
   ]);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
     /^\/app\/jobs\/[0-9a-f-]+\/candidates$/,
   );
-  await expect(sae.getByRole('link', { name: 'Add CVs' })).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]+\/import$/);
 });
 
 test('Scenario: A job without an approved scoring guide is not assessed', async ({ page }) => {
@@ -107,11 +107,14 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
     await expectAccessible(page);
-    // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283).
+    // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283), and
+    // so does a next action read from My desk ("Ask 3 for proof", AIV-P1-321); a next action that is a button stays.
+    const table = page.getByRole('table', { name: 'Jobs' });
     await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
       fullPage: true,
       mask: [
-        page.getByRole('table', { name: 'Jobs' }).locator('tbody td:nth-child(3), tbody td:nth-child(5)'),
+        table.locator('tbody td:nth-child(3), tbody td:nth-child(5)'),
+        table.locator('tbody td:nth-child(7)').filter({ hasNot: page.getByRole('link') }),
         page.getByRole('radio', { name: /^Needs your action/ }),
       ],
     });

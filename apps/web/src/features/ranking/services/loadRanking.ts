@@ -1,6 +1,5 @@
 import { UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
-import { defaultTimeZone } from '@credalent/i18n';
-import { sameDay } from '@/features/interviews/domain/interviews.ts';
+import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
@@ -12,12 +11,11 @@ import { getFiles } from '@/server/files';
 import { enabledFlags } from '@/server/flags';
 import { getCandidates } from '@/server/people';
 import { getIntake } from '@/server/intake';
-import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { cvView, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
-import { currentInterviews, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
+import { toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
 import { bulkActionsFor } from '../domain/selection.ts';
 
 /**
@@ -107,20 +105,6 @@ export async function cvsOf(
 }
 
 /**
- * Each application's current interview round (AIV-P2-007), from the interviews the member may see: the contract checks
- * `interview.view` and job scope, and gives an interviewer only their own.
- */
-// shortcut: reads every interview the member may see, not only this job's; filter by job in the contract past ~500.
-async function interviewsOf(ctx: WorkspaceContext) {
-  const interviews = getInterviews();
-  const now = new Date();
-  return currentInterviews(
-    [...(await interviews.listInterviews(ctx, 'ongoing')), ...(await interviews.listInterviews(ctx, 'completed'))],
-    (at) => sameDay(at, now, defaultTimeZone),
-  );
-}
-
-/**
  * The ranked candidates page (AIV-P1-034): the job's applicants from intake joined to assessment's ranking, both of
  * which check `candidate.view` on the job and the member's job scope. 'notFound' for a job the member cannot see or a
  * malformed id; null with no workspace. The log line carries ids and counts, never a name or a score.
@@ -133,7 +117,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
       const ranking = await getAssessment().listRanking(ctx, jobId);
       const duplicates = await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))]);
-      const interviews = await interviewsOf(ctx);
+      const interviews = await currentInterviewsOf(ctx);
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3).
       const bulkActions = bulkActionsFor(ctx.role, enabledFlags());
       const cvs = await cvsOf(ctx, { jobId, rubricApproved: ranking.status !== 'awaiting_rubric' }, applicants);
