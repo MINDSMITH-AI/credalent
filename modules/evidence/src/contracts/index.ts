@@ -39,7 +39,6 @@ export {
   REFERENCE_ROLES,
   SOURCE_KINDS,
   STRENGTHS,
-  EVIDENCE_STRENGTHS,
 } from '../domain/evidence.ts';
 export type {
   CompetencyLink,
@@ -51,7 +50,6 @@ export type {
   SourceDescription,
   SourceKind,
   Strength,
-  EvidenceStrength,
 } from '../domain/evidence.ts';
 export type {
   EvidenceItemView,

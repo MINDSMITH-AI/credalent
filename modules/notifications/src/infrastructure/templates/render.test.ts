@@ -92,7 +92,7 @@ describe('evidence-request-reminder template', () => {
     const { html } = await renderEmail('evidence-request-reminder', reminder, ctx(false));
     expect(html).toContain('Your evidence request is still open.');
     expect(html).toContain('A reminder: your evidence request is still open');
-    expect(html).toContain('Layla Haddad at Gulf Talent Partners asked for more evidence on 18 Nov.');
+    expect(html).toContain('Layla Haddad at Gulf Talent Partners asked for more evidence on Wed 18 Nov.');
     expect(html).toContain('The original request');
     expect(html).toContain('the cost cut?<br/>A link or file is fine.');
     expect(html).not.toMatch(/<span class="e-hl"/);

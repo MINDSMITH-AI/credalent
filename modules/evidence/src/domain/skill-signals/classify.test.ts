@@ -498,7 +498,7 @@ describe('a QA automation repository (example-qa-suite)', () => {
         citations: [],
       });
     expect(en.evidence.skillGrade.noEvidence.replace('{n}', String(coverage.filesInspected))).toBe(
-      'Not found in the 14 files inspected. This is not evidence the skill is missing.',
+      'Not found in the 14 files inspected. This is not evidence the competency is missing.',
     );
     // Never a negative signal: an implied CI tool the repository does not show is not graded at all.
     expect(graded('Continuous Integration test management')).toEqual({ 'GitHub Actions': 'STRONG' });

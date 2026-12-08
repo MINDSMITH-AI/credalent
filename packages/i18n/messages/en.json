@@ -1196,20 +1196,16 @@
     "error": "We could not load your inbox. Try again.",
     "retry": "Try again"
   },
+  "zone": {
+    "gulf": "Gulf time",
+    "city": "{city} time"
+  },
   "jobsList": {
     "intro": "Every job runs on an approved scoring guide.",
     "guideLabel": "What is a scoring guide?",
     "guideHint": "The competencies the job needs, the level of each and its weight. Candidates are assessed only after a version is approved.",
     "observedLabel": "What is Observed?",
     "observedHint": "Counted from what is in Credalent now.",
-    "stages": {
-      "rubric": "Scoring guide",
-      "import": "Applications",
-      "evidence": "Evidence",
-      "candidates": "Ranking",
-      "interviews": "Interviews",
-      "pack": "Decision"
-    },
     "add": "Add a job",
     "import": "Add CVs",
     "caption": "Jobs",

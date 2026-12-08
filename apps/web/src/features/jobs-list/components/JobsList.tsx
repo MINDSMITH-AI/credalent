@@ -172,7 +172,7 @@ function StageCell({ row }: { row: JobRow }) {
   if (row.stage === 'closed') return t('jobsList.stage.closed');
   if (!row.step) return t('jobsList.stage.allDone');
   if (row.step === 'interviews' && row.round) return row.round.name ?? t('interviews.roundNumber', { n: row.round.n });
-  return t(`jobsList.stages.${row.step}`);
+  return t(`jobHeader.stages.${row.step}`);
 }
 
 /** A count; its basis is in the column header. */

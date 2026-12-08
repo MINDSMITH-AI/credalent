@@ -8,7 +8,7 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 // AIV-P1-353: a date a person reads is formatted by @credalent/i18n (named tokens, an explicit zone), never by an ad-hoc
 // Intl.DateTimeFormat or toLocale*String. Intl.DateTimeFormat stays only where it does zone arithmetic on a machine
 // value (a YYYY-MM-DD day key, an hour), never text for a person.
-export const ARITHMETIC = new Set([
+const ARITHMETIC = new Set([
   'apps/web/src/features/desk/domain/desk.ts',
   'apps/web/src/features/interviews/domain/calendar.ts',
   'apps/web/src/features/interviews/domain/interviews.ts',

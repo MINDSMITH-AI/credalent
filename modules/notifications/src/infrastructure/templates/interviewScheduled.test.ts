@@ -31,7 +31,7 @@ const ctx = {
 describe('interview-scheduled template', () => {
   it('has the subject with the round, job and time in Gulf time, and no candidate', async () => {
     const { subject } = await renderEmail('interview-scheduled', data, ctx);
-    expect(subject).toBe('Round 2 interview: Senior AI Engineer, 3 Dec 2026, 11:00 Gulf time');
+    expect(subject).toBe('Round 2 interview: Senior AI Engineer, 3 December 2026, 11:00 Gulf time');
   });
 
   it('renders the plain text and HTML: the facts, "Open the scorecard" to the scorecard page, the member footer', async () => {
@@ -47,7 +47,7 @@ describe('interview-scheduled template', () => {
   it('says a moved interview has a new time, and its file moves the same event (AIV-P1-310)', async () => {
     const moved = { ...data, sequence: 1, scheduledAt: new Date('2026-12-04T07:00:00Z') };
     const { subject, text, attachments } = await renderEmail('interview-scheduled', moved, ctx);
-    expect(subject).toBe('New time: round 2 interview: Senior AI Engineer, 4 Dec 2026, 11:00 Gulf time');
+    expect(subject).toBe('New time: round 2 interview: Senior AI Engineer, 4 December 2026, 11:00 Gulf time');
     expect(text).toContain('Ayesha Perera at Meridian Talent moved this interview to a new time.');
     const ics = attachments?.[0]?.content ?? '';
     for (const line of [`UID:${ID}@credalent`, 'SEQUENCE:1', 'DTSTART:20261204T070000Z'])

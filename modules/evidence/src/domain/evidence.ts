@@ -25,10 +25,6 @@ export type Provenance = (typeof PROVENANCES)[number];
 export const STRENGTHS = ['strong', 'medium', 'supporting', 'claim'] as const;
 export type Strength = (typeof STRENGTHS)[number];
 
-/** What a cell or item can show for strength: a stored strength, or `none` when nothing is cited (AIV-P1-324). */
-export const EVIDENCE_STRENGTHS = [...STRENGTHS, 'none'] as const;
-export type EvidenceStrength = (typeof EVIDENCE_STRENGTHS)[number];
-
 /** Who was called for a reference, by role only: never a name or contact (AGENTS.md 1.2). */
 export const REFERENCE_ROLES = ['manager', 'peer', 'direct_report', 'client', 'other'] as const;
 export type ReferenceRole = (typeof REFERENCE_ROLES)[number];
