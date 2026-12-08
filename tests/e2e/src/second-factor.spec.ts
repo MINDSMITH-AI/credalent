@@ -46,6 +46,14 @@ for (const path of ['/app/settings', '/app/settings/members'])
     await expect(page).toHaveURL(/\/app\/settings$/);
   });
 
+// AIV-P1-398 with AIV-P1-396: "Sign out everywhere" stays within reach of an admin whose second factor is missing.
+test('an admin without a second factor still reaches Sign out everywhere', async ({ page }) => {
+  await signIn(page, { email: 'alex@example.com', mfa: false });
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto('/app/account');
+  await expect(page.getByRole('button', { name: 'Sign out everywhere' })).toBeVisible();
+});
+
 test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async ({ context }) => {
   const recruiter = await context.newPage();
   const candidate = await context.newPage();

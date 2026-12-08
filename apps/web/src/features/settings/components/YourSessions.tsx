@@ -2,7 +2,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card } from '@credalent/ui';
 
 /**
- * Members and roles > "Your sessions" (AIV-P1-398): sign out of Credalent in every browser at once, for a lost laptop
+ * Account > "Your sessions" (AIV-P1-398): sign out of Credalent in every browser at once, for a lost laptop
  * or a shared computer. Not on the artboard; a secondary button, as the section's primary is "Invite member".
  */
 export function YourSessions({ onSignOutEverywhere }: { onSignOutEverywhere: () => Promise<void> }) {

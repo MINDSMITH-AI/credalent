@@ -46,7 +46,7 @@ for (const theme of themes)
   test(`axe passes on Your sessions (${theme})`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: LEILA });
-    await page.goto('/app/settings#members');
+    await page.goto('/app/account');
     await expect(page.getByRole('heading', { name: 'Your sessions' })).toBeVisible();
     await expectAccessible(page);
   });
@@ -62,7 +62,7 @@ test('Scenario: Sign out everywhere kills a copied cookie', async ({ page, conte
   await other.goto('/app/jobs');
   await expect(other.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
 
-  await page.goto('/app/settings#members');
+  await page.goto('/app/account');
   const button = page.getByRole('button', { name: 'Sign out everywhere' });
   // The keyboard path: the button takes focus and Enter signs out.
   await button.focus();
