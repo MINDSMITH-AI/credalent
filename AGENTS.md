@@ -61,6 +61,15 @@ Every back-end app lives under `apps/backend/`: the worker (`apps/backend/worker
 17. **No prompt or answer text in logs** or telemetry, nor any candidate value: log the task id, prompt version, model, token counts, latency and outcome only (rule 1.2, ADR-006 point 9). Its OpenTelemetry export goes through the same allowlist scrubbing as the TypeScript apps; never weaken it.
 18. **The eval set runs in CI** for every prompt or model change in the service, with the same hard gates as `pnpm ai:eval` (ADR-006 point 8).
 
+### Resilience and exposure rules (from the 8 Dec 2026 audit, epic AIV-P1-E18)
+
+19. **No outside I/O inside a database transaction.** A model, GitHub, email or document call never runs in `ctx.tx` or a `withWorkspace` callback: read first, call outside, write last (`workspaceSteps`). Every outbound `fetch` carries `AbortSignal.timeout`. A pool's size comes from the role's connection limit, and the readiness probe and the token-budget store never share the request pool.
+20. **A transient AI failure reschedules; it never spends a delivery.** Every AI handler uses the scheduler path decision-pack summaries use, so a model outage cannot dead-letter a batch.
+21. **Every token-bearing route is listed in the telemetry redaction test** (`packages/observability`), and any path segment of 32 or more base64url characters is redacted. A new route that carries a token in its path is not done until the test names it.
+22. **Every route and table is guarded by a test, not by memory.** The entry-point test covers pages, layouts and `generateMetadata` as well as actions and handlers; a guard call must run on every path before data is read; `*AsSystem` imports are allowlisted; every workspace table is FORCE-RLS or on a named allowlist, and grants are opt-in per module.
+23. **A new prompt, or a new kind of source text fed to a prompt, ships an injection eval case** for that source (repository, document, reference, CV, interview text) with `maxLevel` and safety gates.
+24. **An error is never a 200.** An invalid or expired link, a missing record or a refused request returns 404, 403 or 410 with the neutral copy; a dependency outage returns 503 with `Retry-After` (see 4, status pages).
+
 ## 4 · Front end (Next.js 16 App Router, `apps/web`): hard rule, [ADR-003](docs/adr/ADR-003-frontend-feature-layers.md)
 
 ```
@@ -91,6 +100,16 @@ src/features/<feature>/components/ presentational .tsx only: props in, events ou
 - **Use the shared component; never build a local copy.** A new shared component is not done until it is in the `@credalent/ui` gallery in light and dark.
 - Motion: 120 ms, `cubic-bezier(.16,1,.3,1)`, named properties, never `transition-all`, off under `prefers-reduced-motion`. The website alone may sequence longer entrances in 120 ms steps (DESIGN.md).
 
+**One product, one skin (from the 8 Dec 2026 audit, epic AIV-P1-E18).** The marketing site, sign-in pages, candidate site, recruiter app, client links, portal and operator console are one brand. The audit found five logos, seven browser-title patterns and two unrelated sign-in pages; these rules stop that.
+
+- **Shared shell parts only:** one `Logo` (tile and wordmark; lockup suffixes such as "for candidates"), one public header and footer, one `PageHeader` and one `StatusPage` layout. The operator console renders through `AppShell`. A second copy of any of them is a defect.
+- **Every surface ships its status states:** 401, 403, 404, 500 and 503 (maintenance) pages with the logo, the status, a reference id from `error.digest` (never a stack or personal data), a way out that fits the surface (candidate to Jobs, recruiter to the desk or sign-in, client link to the recruiter), and `noindex`. A new route family is not done until its error and not-found states exist.
+- **Every route family has a browser title** from the title template (`<Page> · Credalent`, with the surface lockup where one exists); a detail page is titled by its entity, never by its list.
+- **One number, one source.** A figure shown on two pages (assessed, stage, counts, verified, score) comes from one read model, and a Playwright test asserts the pages agree. A score is written one way: "68 of 100, up to 84". A claim never carries a verified tag.
+- **One vocabulary.** The glossary in `packages/i18n` names each concept once (scoring guide, evidence, Inspected, Verified, competency); a lint over `en.json` rejects banned synonyms, straight quotes and hard-coded date formats. Dates, times and empty values go through the shared formatter, with the time zone named ("Gulf time").
+- **No unfinished UI in the product.** A feature that is not built is hidden behind a flag or absent: no nav item, step, button, column or card that leads to "not available yet", "Coming soon" or "Blocked".
+- **Theme and size:** the theme follows `prefers-color-scheme` when no cookie is set; tables stack as cards below 640 px; a new screen ships light, dark and 390 px captures.
+
 ## 5 · Definition of Done (every PR)
 
 The only Definition of Done; the PR template links here.
@@ -102,6 +121,9 @@ The only Definition of Done; the PR template links here.
 - [ ] Cross-cutting X1–X8 considered: X1 security, X2 privacy, X3 fairness and human decision (rules 1.5–1.8), X4 states (empty, loading, error, 403), X5 accessibility and language, X6 performance, X7 migrations and idempotent retries, X8 quality
 - [ ] Docs, ADRs, README structure table and translations updated in the same PR when behaviour or decisions change
 - [ ] Database change: migration generated with `pnpm db:generate`, reviewed, forward-only
+- [ ] UI: shared Logo, PageHeader, StatusPage and title template used; light, dark and 390 px captures; no unfinished UI in navigation; numbers on two pages come from one read model (section 4, "One product, one skin")
+- [ ] Back end: no outside I/O inside a transaction, outbound calls time-boxed, new token routes in the redaction test, new tables FORCE-RLS (rules 3.19 to 3.24)
+- [ ] CodeQL, secret scanning and push protection are on and the PR adds no alert
 - [ ] CI green. **Never merge red CI.** Never bypass hooks (`--no-verify`) or force-push `main`
 
 ## 6 · Dependencies

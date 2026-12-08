@@ -31,3 +31,10 @@ Stack: <!-- e.g. #4 → **#181** → #2xx, or "none" (AGENTS.md 7.1) -->
 - [ ] X7 Migrations forward-only; retries idempotent
 - [ ] X8 Quality: unit, integration on PostgreSQL, and e2e where a journey is touched
 - [ ] Docs, ADRs, README structure table updated where behaviour or layout changed
+
+## Audit self-review (AGENTS.md section 4 "One product, one skin" and rules 3.19 to 3.24; write "n/a" where the change does not touch it)
+
+- [ ] UX: shared Logo, PageHeader, StatusPage and title template; light, dark and 390 px captures; no unfinished UI in navigation; one source for any number shown on two pages; copy uses the glossary
+- [ ] Security: new token routes are in the telemetry redaction test; no error returns 200; new tables FORCE-RLS; guard runs before data is read
+- [ ] Architecture: no outside I/O inside a transaction; outbound calls have a timeout; a transient AI failure reschedules; new prompt or source type has an injection eval case
+- [ ] CodeQL, secret scanning and push protection are on and this PR adds no alert
