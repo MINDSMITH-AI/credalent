@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { matches, MAX_PER_GROUP, resultHrefs, searchResults, searchSchema } from './search.ts';
+import {
+  matches,
+  MAX_PER_GROUP,
+  preview,
+  PREVIEW_CHARS,
+  queryMarks,
+  resultHrefs,
+  searchResults,
+  searchSchema,
+} from './search.ts';
 
 // AIV-P1-049: the top-bar search's matching. Synthetic cast only (docs/00-product/personas.md).
 const hrefs = {
@@ -60,13 +69,24 @@ describe('results', () => {
     expect(searchResults('engineer', many, hrefs).jobs).toHaveLength(MAX_PER_GROUP);
   });
 
-  it('read jobs then people, in order: Enter opens the first', () => {
-    expect(resultHrefs(searchResults('a', [ai, qa], hrefs))).toEqual([
+  it('read jobs, people, then evidence, in order: Enter opens the first', () => {
+    const harness = {
+      itemId: 'i-harness',
+      name: 'Sara Al Qahtani',
+      label: 'llm-eval-harness',
+      excerpt: 'authored 412 of 460 commits',
+      provenance: 'corroborated' as const,
+      href: '/app/candidates/p-sara?job=j-ai#evidence-i-harness',
+    };
+    expect(
+      resultHrefs({ ...searchResults('a', [ai, qa], hrefs), evidence: [harness], evidenceUnavailable: false }),
+    ).toEqual([
       '/app/jobs/j-ai',
       '/app/jobs/j-qa',
       '/app/candidates/p-sara?job=j-ai',
       '/app/candidates/p-arjun?job=j-ai',
       '/app/candidates/p-hessa?job=j-qa',
+      '/app/candidates/p-sara?job=j-ai#evidence-i-harness',
     ]);
   });
 
@@ -75,5 +95,22 @@ describe('results', () => {
     expect(searchSchema.safeParse({ query: '   ' }).success).toBe(false);
     expect(searchSchema.safeParse({ query: 'x'.repeat(101) }).success).toBe(false);
     expect(searchSchema.safeParse({ query: 'Sara', jobId: 'j' }).success).toBe(false);
+  });
+});
+
+describe('Scenario: Find evidence by meaning (AIV-P1-162): the query words the highlighter marks', () => {
+  it('marks "harness" in "llm-eval-harness", whole words only and in any case', () => {
+    expect(queryMarks('Sara Al Qahtani · llm-eval-harness', 'evaluation Harness')).toEqual([{ start: 27, end: 34 }]);
+    expect(queryMarks('Harness, harnessed', 'harness')).toEqual([{ start: 0, end: 7 }]);
+  });
+
+  it('shows at most PREVIEW_CHARS of an excerpt, cut with an ellipsis', () => {
+    expect(preview('authored 412 of 460 commits')).toBe('authored 412 of 460 commits');
+    expect(preview(`${'a'.repeat(PREVIEW_CHARS - 1)} tail`)).toBe(`${'a'.repeat(PREVIEW_CHARS - 1)}…`);
+  });
+
+  it('marks nothing when no word of the query occurs, or the words are under three letters', () => {
+    expect(queryMarks('authored 412 of 460 commits', 'evaluation harness')).toEqual([]);
+    expect(queryMarks('authored 412 of 460 commits', 'of')).toEqual([]);
   });
 });

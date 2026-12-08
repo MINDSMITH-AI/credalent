@@ -231,8 +231,10 @@ describe('Recruiter app shell', () => {
             candidates: [
               { personId: 'p1', name: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/app/candidates/p1?job=j1' },
             ],
+            evidence: [],
+            evidenceUnavailable: false,
           }
-        : { jobs: [], candidates: [] },
+        : { jobs: [], candidates: [], evidence: [], evidenceUnavailable: false },
     );
     renderShell();
     await userEvent.keyboard('/');
@@ -255,6 +257,8 @@ describe('Recruiter app shell', () => {
     search.mockResolvedValue({
       jobs: [{ id: 'j3', title: 'QA Automation Engineer', href: '/app/jobs/j3' }],
       candidates: [],
+      evidence: [],
+      evidenceUnavailable: false,
     });
     renderShell();
     await userEvent.click(screen.getByRole('button', { name: 'Search jobs and candidates' }));
@@ -264,6 +268,44 @@ describe('Recruiter app shell', () => {
     await userEvent.keyboard('{Enter}');
     expect(push).toHaveBeenCalledWith('/app/jobs/j3');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // AIV-P1-162, synthetic cast only.
+  it('Scenario: Find evidence by meaning, a claim labelled a claim, and the Evidence group when it cannot run', async () => {
+    search.mockImplementation(async ({ query }: { query: string }) =>
+      query === 'cost reduction'
+        ? {
+            jobs: [],
+            candidates: [],
+            evidence: [
+              {
+                itemId: 'i1',
+                name: 'Sara Al Qahtani',
+                label: 'CV',
+                excerpt: 'Reduced cost per request by 40%.',
+                provenance: 'claim',
+                href: '/app/candidates/p1?job=j1#evidence-i1',
+              },
+            ],
+            evidenceUnavailable: false,
+          }
+        : { jobs: [], candidates: [], evidence: [], evidenceUnavailable: true },
+    );
+    renderShell();
+    await userEvent.keyboard('/');
+    const box = await screen.findByRole('searchbox', { name: 'Search jobs and candidates' });
+    await userEvent.keyboard('cost reduction');
+    const dialog = screen.getByRole('dialog', { name: 'Search' });
+    const claim = await within(dialog).findByRole('link', { name: /^Sara Al Qahtani · CV/ });
+    expect(claim.getAttribute('href')).toBe('/app/candidates/p1?job=j1#evidence-i1');
+    expect(claim.textContent).toContain('Claim, not yet shown in work');
+    // The highlighter marks the query's words in the item's own excerpt.
+    expect([...claim.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['matches your search cost']);
+    expect(within(dialog).getByText('1 result')).toBeTruthy();
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Sara');
+    expect(await within(dialog).findByText('Evidence search is unavailable right now.')).toBeTruthy();
+    expect(within(dialog).getByRole('heading', { name: 'Evidence' })).toBeTruthy();
   });
 
   it('Scenario: Keyboard users can skip the navigation', async () => {

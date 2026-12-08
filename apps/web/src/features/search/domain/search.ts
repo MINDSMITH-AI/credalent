@@ -1,6 +1,7 @@
+import type { Provenance } from '@credalent/evidence';
 import { z } from 'zod';
 
-// AIV-P1-049: the top-bar search over the workspace's jobs and candidates. Evidence by meaning is AIV-P1-162 (#662).
+// AIV-P1-049: the top-bar search over the workspace's jobs and candidates; AIV-P1-162: and evidence by meaning.
 
 /** What the palette posts: the typed text, trimmed. It travels in the request body, never a URL, and is never logged. */
 export const searchSchema = z.strictObject({ query: z.string().trim().min(1).max(100) });
@@ -11,7 +12,25 @@ export const MAX_PER_GROUP = 5;
 export type JobResult = { id: string; title: string; href: string };
 /** One person, on the first of their jobs that matched: "Sara Al Qahtani · Senior AI Engineer". */
 export type CandidateResult = { personId: string; name: string; job: string; href: string };
-export type SearchResults = { jobs: JobResult[]; candidates: CandidateResult[] };
+/**
+ * One evidence item found by meaning (AIV-P1-162): its source label, its own excerpt (`preview`), its provenance, whose it is
+ * (null for an applicant not named yet), and the link to it on their evidence profile.
+ */
+export type EvidenceResult = {
+  itemId: string;
+  name: string | null;
+  label: string;
+  excerpt: string;
+  provenance: Provenance;
+  href: string;
+};
+/** `evidenceUnavailable`: the model could not search evidence; Jobs and Candidates are still found. */
+export type SearchResults = {
+  jobs: JobResult[];
+  candidates: CandidateResult[];
+  evidence: EvidenceResult[];
+  evidenceUnavailable: boolean;
+};
 
 /** Lower case with accents removed, so "hessa" finds "Hessa" and "jose" finds "José". */
 const folded = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
@@ -25,7 +44,7 @@ export function searchResults(
   query: string,
   jobs: JobInput[],
   hrefs: { job: (jobId: string) => string; person: (personId: string, jobId: string) => string },
-): SearchResults {
+): Pick<SearchResults, 'jobs' | 'candidates'> {
   const candidates = new Map<string, CandidateResult>();
   for (const job of jobs)
     for (const { personId, displayName } of job.applicants)
@@ -40,11 +59,29 @@ export function searchResults(
   };
 }
 
-/** The results' links in reading order: jobs, then people. Enter in the search box opens the first. */
-export const resultHrefs = ({ jobs, candidates }: SearchResults) => [
+/** The results' links in reading order: jobs, people, then evidence. Enter in the search box opens the first. */
+export const resultHrefs = ({ jobs, candidates, evidence }: SearchResults) => [
   ...jobs.map((job) => job.href),
   ...candidates.map((person) => person.href),
+  ...evidence.map((item) => item.href),
 ];
+
+/** At most this many characters of an excerpt reach the palette: a link's item can hold a whole page of text. */
+export const PREVIEW_CHARS = 240;
+export const preview = (text: string) =>
+  text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text;
+
+/**
+ * Where the query's words (three letters or more, any case) occur as whole words in `text`, for the highlighter:
+ * "harness" in "llm-eval-harness". None when no word occurs.
+ */
+export function queryMarks(text: string, query: string): { start: number; end: number }[] {
+  const words = [...new Set(query.toLocaleLowerCase('en').match(/[\p{L}\p{N}]{3,}/gu) ?? [])];
+  if (words.length === 0) return [];
+  // Letters and digits only, so no word needs escaping.
+  const word = new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  return [...text.matchAll(word)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+}
 
 export type SearchView = {
   open: boolean;

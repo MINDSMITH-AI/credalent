@@ -1,11 +1,13 @@
 // Workspace-scoped embeddings in pgvector (AIV-P0-030): the owning module keeps the text; search.chunk keeps each
 // chunk's hash, offsets and vector. Callers authorise the workspace first; RLS keeps every query inside it.
+// Every text and query is redacted here before it is embedded (ADR-006 point 7, AIV-P1-162), as generateStructured does.
 import { createHash } from 'node:crypto';
 import type { Db, Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
-import { and, cosineDistance, eq, sql } from 'drizzle-orm';
+import { and, cosineDistance, eq, lt, sql } from 'drizzle-orm';
 import type { AiClient } from './client.ts';
+import { redactSources, type Identifiers } from './identifiers.ts';
 import { chunk } from './infrastructure/schema.ts';
 
 // shortcut: tokens estimated as characters / 4 (no tokenizer installed); 2,000 characters stays far under the model's
@@ -33,7 +35,28 @@ export function chunkText(text: string): Chunk[] {
   return chunks;
 }
 
+/** Offsets are into the redacted text that was embedded, not the owner's own text. */
 export type SearchHit = { ownerModule: string; ownerId: string; chunkIndex: number; start: number; end: number };
+
+/** The most chunks one search returns (AIV-P1-162): a caller's `limit` is clamped to 1..MAX_HITS. */
+export const MAX_HITS = 20;
+export const searchLimit = (limit: number) => Math.min(MAX_HITS, Math.max(1, Math.trunc(limit) || 1));
+
+/**
+ * A chunk further than this in cosine distance from the query is no match, so "zzzz" finds nothing rather than the
+ * nearest of unrelated work (AIV-P1-162).
+ */
+// shortcut: one fixed cut-off (cosine similarity 0.25), set by judgement, not measured on text-embedding-3-large; tune it
+// from the live smoke test or pilot queries if relevant evidence is missed or noise is shown.
+export const MAX_DISTANCE = 0.75;
+
+/**
+ * The query as it is embedded: `names` (the people it may name) become `[CANDIDATE]`, and every email and phone a
+ * numbered placeholder, whoever's they are.
+ */
+export const redactedQuery = (query: string, names: readonly string[]) =>
+  redactSources([{ id: 'query', kind: 'document', text: query }], { names, emails: [], phones: [] }, false).sources[0]
+    ?.text ?? '';
 
 // The repository's workspace filter, under RLS (two layers, ADR-005).
 const ofOwner = (workspaceId: string, ownerModule: string, ownerId: string) =>
@@ -44,19 +67,25 @@ export async function removeModuleVectors(tx: Tx, workspaceId: string, ownerModu
   await tx.delete(chunk).where(and(eq(chunk.workspaceId, workspaceId), eq(chunk.ownerModule, ownerModule)));
 }
 
-export function createSearchIndex({ db, ai, now }: { db: Db; ai: AiClient; now: () => Date }) {
-  // shortcut: the text reaches the embeddings deployment unredacted (ADR-006 point 7), so nothing in production indexes
-  // (AIV-P1-088); search (AIV-P1-049) redacts the candidate's identifiers (identifiers.ts) first and indexes after commit.
+export function createSearchIndex({ db, ai, now }: { db: Db; ai: Pick<AiClient, 'embed'>; now: () => Date }) {
   const embed = async (workspaceId: string, value: string) =>
     (await ai.embed({ task: 'search.embed', workspaceId, value })).embedding;
 
   return {
     /**
-     * Chunks, embeds and replaces the owner's vectors. A chunk whose hash the owner already has reuses its vector.
+     * Redacts the candidate's `identifiers` (as strictly as a CV: their name, every email, phone and protected trait),
+     * then chunks, embeds and replaces the owner's vectors. A chunk whose hash the owner already has reuses its vector.
      * Every embed runs before the write, so a failure (AiUnavailable) changes nothing and the caller retries later.
      */
-    async indexDocument(workspaceId: string, ownerModule: string, ownerId: string, text: string): Promise<void> {
-      const chunks = chunkText(text);
+    async indexDocument(
+      workspaceId: string,
+      ownerModule: string,
+      ownerId: string,
+      text: string,
+      identifiers: Identifiers,
+    ): Promise<void> {
+      const [redacted] = redactSources([{ id: ownerId, kind: 'cv', text }], identifiers, false).sources;
+      const chunks = chunkText(redacted?.text ?? '');
       const known = new Map(
         (
           await withWorkspace(db, workspaceId, (tx) =>
@@ -92,18 +121,21 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: AiClient; now: 
       });
     },
 
-    /** The chunks nearest in meaning to `query`, nearest first, from this workspace only. */
+    /**
+     * The chunks nearest in meaning to `query` within MAX_DISTANCE, nearest first, from this workspace only; at most
+     * `limit`, clamped to 1..MAX_HITS. The query is redacted first (`redactedQuery`, with `names`).
+     */
     async searchSimilar(
       workspaceId: string,
       query: string,
-      { ownerModule, limit = 10 }: { ownerModule?: string; limit?: number } = {},
+      { ownerModule, limit = 10, names = [] }: { ownerModule?: string; limit?: number; names?: readonly string[] } = {},
     ): Promise<SearchHit[]> {
-      const embedding = await embed(workspaceId, query);
+      const embedding = await embed(workspaceId, redactedQuery(query, names));
       return withWorkspace(db, workspaceId, async (tx) => {
         // The HNSW scan finds neighbours across every workspace before RLS filters them; iterating keeps it going
         // until `limit` rows of this workspace are found, still nearest first (pgvector 0.8).
         // shortcut: no test reaches the HNSW path (a few rows plan a sequential scan); add one with enable_seqscan off
-        // when search ranks real volumes (AIV-P1-049).
+        // when search ranks real volumes.
         await tx.execute(sql`select set_config('hnsw.iterative_scan', 'strict_order', true)`);
         return tx
           .select({
@@ -114,9 +146,15 @@ export function createSearchIndex({ db, ai, now }: { db: Db; ai: AiClient; now: 
             end: chunk.endOffset,
           })
           .from(chunk)
-          .where(and(eq(chunk.workspaceId, workspaceId), ownerModule ? eq(chunk.ownerModule, ownerModule) : undefined))
+          .where(
+            and(
+              eq(chunk.workspaceId, workspaceId),
+              ownerModule ? eq(chunk.ownerModule, ownerModule) : undefined,
+              lt(cosineDistance(chunk.embedding, embedding), MAX_DISTANCE),
+            ),
+          )
           .orderBy(cosineDistance(chunk.embedding, embedding))
-          .limit(limit);
+          .limit(searchLimit(limit));
       });
     },
 

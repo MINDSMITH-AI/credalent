@@ -100,6 +100,8 @@ import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
+import { indexEvidence, searchUseCases, type SearchPorts } from './application/search.ts';
+import { createSearchIndex } from '@credalent/ai/search';
 
 export { createLinkFetcher, type Resolve } from './infrastructure/linkFetch.ts';
 // A person's evidence for a duplicate merge (AIV-P1-018); apps wire it into `createCandidates`.
@@ -258,6 +260,8 @@ export function createEvidence(
   candidateJob: Ports['candidateJob'] = async () => null,
   /** Drafting an evidence request's message (AIV-P1-038); without it every draft is the template. */
   drafting?: { ai: Pick<AiClient, 'generateStructured'>; readPerson: ReadPerson },
+  /** Evidence by meaning (AIV-P1-162), `@credalent/ai/search`'s `searchSimilar`; without it evidence search is unavailable. */
+  searchSimilar?: SearchPorts['searchSimilar'],
 ): EvidenceContract {
   const ports: Ports = {
     storeFor: evidenceStore,
@@ -276,6 +280,7 @@ export function createEvidence(
   };
   return {
     ...evidenceUseCases(ports),
+    ...searchUseCases({ ...ports, ...(searchSimilar && { searchSimilar }) }),
     ...repositoryReadUseCases({
       ...ports,
       readStoreFor: repositoryReadStore,
@@ -1077,6 +1082,53 @@ export function createEvidenceMappingHandlers(config: {
       },
     } satisfies Handler<{ candidateId: string; jobId: string; classifierVersion?: number | undefined }>,
   ];
+}
+
+/**
+ * The worker job `evidence.search.index` on `EvidenceRecorded.v1` (AIV-P1-162): indexes the recorded items for the
+ * top-bar search, in a delivery of its own after the source's transaction committed. `@credalent/ai` redacts the
+ * candidate's name, emails, phones and protected traits before anything is embedded. A model failure (AiUnavailable)
+ * throws, so the consumer backs off and redelivers while search serves the vectors it has; a spent daily AI budget
+ * ends the job unindexed (a replay of the event indexes it, as unchanged text is never embedded twice). Logs ids and a
+ * count only.
+ */
+export function createEvidenceSearchHandler(config: {
+  db: Db;
+  ai: Pick<AiClient, 'embed'>;
+  readPerson: ReadPerson;
+  now?: () => Date;
+}): Handler<{ candidateId: string; sourceId: string; itemIds: string[]; classifierVersion?: number | undefined }> {
+  const index = createSearchIndex({ db: config.db, ai: config.ai, now: config.now ?? (() => new Date()) });
+  const ports = {
+    storeFor: evidenceStore,
+    // shortcut: an applicant with no name yet gets nothing indexed, since a name we do not know cannot be redacted; nothing
+    // indexes their earlier items once a CV names them. Re-index on naming (a replay of their events) if recruiters miss it.
+    identifiers: async (tx: Tx, workspaceId: string, candidateId: string) => {
+      const person = await config.readPerson(tx, workspaceId, candidateId);
+      return person && !person.unnamed
+        ? { names: [person.displayName], emails: person.emails, phones: person.phones }
+        : undefined;
+    },
+    indexDocument: index.indexDocument,
+  };
+  return {
+    event: EvidenceRecordedV1,
+    inbox,
+    consumer: 'evidence.search.index',
+    async handle(tx, { itemIds }, envelope) {
+      let indexed: number;
+      try {
+        indexed = await indexEvidence(ports, tx, envelope.workspaceId, itemIds);
+      } catch (error) {
+        if (!(error instanceof BudgetExceeded)) throw error;
+        return log.info({ 'outbox.event_id': envelope.id }, 'evidence not indexed for search: AI budget spent');
+      }
+      log.info(
+        { 'outbox.event_id': envelope.id, 'credalent.evidence.indexed': indexed },
+        'evidence indexed for search',
+      );
+    },
+  };
 }
 
 /**

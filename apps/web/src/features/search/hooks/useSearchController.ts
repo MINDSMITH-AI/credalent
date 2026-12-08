@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { resultHrefs, type SearchResults, type SearchView } from '../domain/search.ts';
 import * as actions from '../services/searchWorkspace.ts';
 
-const NONE: SearchResults = { jobs: [], candidates: [] };
+const NONE: SearchResults = { jobs: [], candidates: [], evidence: [], evidenceUnavailable: false };
 /** Debounce: a search runs once typing pauses (AIV-P1-049). */
 const SEARCH_DELAY_MS = 200;
 

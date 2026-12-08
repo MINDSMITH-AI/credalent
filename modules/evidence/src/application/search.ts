@@ -1,0 +1,149 @@
+import { AiUnavailable, BudgetExceeded, type Identifiers } from '@credalent/ai';
+import type { Tx } from '@credalent/db';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import type { Provenance } from '../domain/evidence.ts';
+import type { Ports } from './evidence.ts';
+
+// AIV-P1-162: evidence found by meaning from the top-bar search. Each recorded item's source label and excerpt is
+// indexed after its source commits (`indexEvidence`, the `evidence.search.index` job); @credalent/ai redacts the
+// candidate's identifiers before anything is embedded. Search reads only what the member may see. It ranks nothing:
+// no score, rank or stage reads it.
+
+/** The vectors' owner module in `search.chunk`. */
+export const SEARCH_OWNER = 'evidence';
+/** The most results the Evidence group shows. */
+export const MAX_EVIDENCE_RESULTS = 5;
+/** Hits read before the job filter, so up to MAX_EVIDENCE_RESULTS can survive it; search clamps to 20. */
+const OVERFETCH = 20;
+
+export type EvidenceSearchInput = {
+  query: string;
+  /** People the query may name (the member's applicants): each becomes `[CANDIDATE]` before the query is embedded. */
+  names: readonly string[];
+  /**
+   * The applications the member's jobs list. A hit is kept only for a candidate listed here, and only once
+   * `candidate.view` is authorised on that application's job (job-scoped roles, ADR-005 point 6).
+   */
+  applications: readonly { candidateId: string; jobId: string }[];
+};
+
+/** One item found: the item's own excerpt and source label, never the redacted text that was embedded. */
+export type EvidenceSearchHit = {
+  itemId: string;
+  candidateId: string;
+  /** The job the hit was authorised on, which its profile link opens. */
+  jobId: string;
+  label: string;
+  excerpt: string;
+  provenance: Provenance;
+};
+
+/** `unavailable`: the model could not embed the query (AiUnavailable) or the workspace's AI budget is spent. */
+export type EvidenceSearchResult = { status: 'found'; hits: EvidenceSearchHit[] } | { status: 'unavailable' };
+
+export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob'> & {
+  /** `@credalent/ai/search`'s `searchSimilar`; absent when the app has no model, so evidence search is unavailable. */
+  searchSimilar?: (
+    workspaceId: string,
+    query: string,
+    options: { ownerModule: string; limit: number; names: readonly string[] },
+  ) => Promise<{ ownerId: string }[]>;
+};
+
+export function searchUseCases({ storeFor, authorize, candidateJob, searchSimilar }: SearchPorts) {
+  const mayView = async (ctx: WorkspaceContext, candidateId: string, jobId: string) => {
+    try {
+      await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenError) return false;
+      throw error;
+    }
+  };
+  return {
+    async searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchResult> {
+      const jobOf = new Map<string, string>();
+      for (const { candidateId, jobId } of input.applications)
+        if (!jobOf.has(candidateId)) jobOf.set(candidateId, jobId);
+      // A member who sees no applicant finds no evidence, and nothing is embedded.
+      if (jobOf.size === 0) return { status: 'found', hits: [] };
+      if (!searchSimilar) return { status: 'unavailable' };
+      let found: { ownerId: string }[];
+      try {
+        found = await searchSimilar(ctx.workspaceId, input.query, {
+          ownerModule: SEARCH_OWNER,
+          limit: OVERFETCH,
+          names: input.names,
+        });
+      } catch (error) {
+        if (error instanceof AiUnavailable || error instanceof BudgetExceeded) return { status: 'unavailable' };
+        throw error;
+      }
+      // A long item has several chunks: each item once, at its nearest chunk.
+      const ids = [...new Set(found.map((hit) => hit.ownerId))];
+      if (ids.length === 0) return { status: 'found', hits: [] };
+      const items = new Map(
+        (await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: ids }, null)).map((item) => [item.id, item]),
+      );
+      const seen = new Map<string, boolean>();
+      const hits: EvidenceSearchHit[] = [];
+      for (const id of ids) {
+        const item = items.get(id);
+        const jobId = item && jobOf.get(item.candidateId);
+        if (!item || !jobId) continue;
+        let visible = seen.get(item.candidateId);
+        if (visible === undefined) seen.set(item.candidateId, (visible = await mayView(ctx, item.candidateId, jobId)));
+        if (!visible) continue;
+        hits.push({
+          itemId: item.id,
+          candidateId: item.candidateId,
+          jobId,
+          label: item.source.label,
+          excerpt: item.excerpt,
+          provenance: item.provenance,
+        });
+        if (hits.length === MAX_EVIDENCE_RESULTS) break;
+      }
+      return { status: 'found', hits };
+    },
+  };
+}
+
+export type IndexPorts = Pick<Ports, 'storeFor'> & {
+  /** The candidate's identifiers to redact; undefined when there is no such person, so nothing is sent. */
+  identifiers(tx: Tx, workspaceId: string, candidateId: string): Promise<Identifiers | undefined>;
+  /** `@credalent/ai/search`'s `indexDocument`, which redacts `identifiers` before it embeds. */
+  indexDocument(
+    workspaceId: string,
+    ownerModule: string,
+    ownerId: string,
+    text: string,
+    identifiers: Identifiers,
+  ): Promise<void>;
+};
+
+/**
+ * Indexes the recorded items for search: each item's source label and excerpt, under its candidate's identifiers.
+ * Idempotent (unchanged text reuses its vectors), so a redelivery or a replay costs nothing. Returns how many were
+ * indexed. Throws what `indexDocument` throws (AiUnavailable, BudgetExceeded) for the caller to retry or end.
+ */
+export async function indexEvidence(
+  ports: IndexPorts,
+  tx: Tx,
+  workspaceId: string,
+  itemIds: readonly string[],
+): Promise<number> {
+  if (itemIds.length === 0) return 0;
+  const identifiers = new Map<string, Identifiers | undefined>();
+  let indexed = 0;
+  for (const item of await ports.storeFor(tx).list(workspaceId, { itemIds }, null)) {
+    // The item's own candidate, not the event's: a duplicate merge (AIV-P1-018) may have moved the item since.
+    if (!identifiers.has(item.candidateId))
+      identifiers.set(item.candidateId, await ports.identifiers(tx, workspaceId, item.candidateId));
+    const own = identifiers.get(item.candidateId);
+    if (!own) continue;
+    await ports.indexDocument(workspaceId, SEARCH_OWNER, item.id, `${item.source.label}\n${item.excerpt}`, own);
+    indexed++;
+  }
+  return indexed;
+}

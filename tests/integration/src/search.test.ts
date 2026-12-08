@@ -27,6 +27,8 @@ const ARJUN_K8S = '0190d4a2-0000-7000-8000-0000000e0003';
 const MAYA_LEDGER = '0190d4a2-0000-7000-8000-0000000e0004';
 const HUDA_TEXT = 'Arabic OCR pipeline, public and documented';
 const W2_ONLY = '0190d4a2-0000-7000-8000-0000000e00f2'; // the same write-up, indexed in W2 only
+/** No candidate identifiers: these texts name nobody, so the redacted text is the text and offsets are its own. */
+const NONE = { names: [], emails: [], phones: [] };
 
 /**
  * A stand-in for meaning: one dimension per concept, so "Arabic evaluation work" lands near the Arabic OCR write-up
@@ -89,11 +91,11 @@ beforeAll(async () => {
   w2 = (await create('Gulf Talent Partners', OMAR)).id;
   // The evidence every scenario starts from: W1's, and Huda's write-up again in W2 only.
   const search = indexWith(conceptProvider().provider);
-  await search.indexDocument(w1, 'evidence', HUDA_OCR, HUDA_TEXT);
-  await search.indexDocument(w1, 'evidence', SARA_HARNESS, 'Eval harness, 412 of 460 commits');
-  await search.indexDocument(w1, 'evidence', ARJUN_K8S, 'Kubernetes cluster upgrades');
-  await search.indexDocument(w1, 'evidence', MAYA_LEDGER, 'Payments ledger reconciliation');
-  await search.indexDocument(w2, 'evidence', W2_ONLY, HUDA_TEXT);
+  await search.indexDocument(w1, 'evidence', HUDA_OCR, HUDA_TEXT, NONE);
+  await search.indexDocument(w1, 'evidence', SARA_HARNESS, 'Eval harness, 412 of 460 commits', NONE);
+  await search.indexDocument(w1, 'evidence', ARJUN_K8S, 'Kubernetes cluster upgrades', NONE);
+  await search.indexDocument(w1, 'evidence', MAYA_LEDGER, 'Payments ledger reconciliation', NONE);
+  await search.indexDocument(w2, 'evidence', W2_ONLY, HUDA_TEXT, NONE);
 }, 120_000);
 
 afterAll(async () => {
@@ -106,7 +108,8 @@ describe('Scenario: Indexed evidence can be found by meaning', () => {
   it('finds Huda Al Mansoori\'s Arabic OCR write-up in the top 3 for "Arabic evaluation work", with its offsets', async () => {
     const search = indexWith(conceptProvider().provider);
     const hits = await search.searchSimilar(w1, 'Arabic evaluation work', { limit: 3 });
-    expect(hits).toHaveLength(3);
+    // AIV-P1-162: beyond MAX_DISTANCE is no match, so the Kubernetes and ledger write-ups, sharing no concept, are left out.
+    expect(ownersOf(hits)).toEqual([HUDA_OCR, SARA_HARNESS]);
     expect(hits).toContainEqual({
       ownerModule: 'evidence',
       ownerId: HUDA_OCR,
@@ -150,12 +153,12 @@ describe('Scenario: Unchanged text is not re-embedded', () => {
     const text = `${'Arabic evaluation set, '.repeat(100)}${'documented pipeline. '.repeat(100)}`;
     const { provider, embedded } = conceptProvider();
     const search = indexWith(provider);
-    await search.indexDocument(w1, 'evidence', owner, text);
+    await search.indexDocument(w1, 'evidence', owner, text, NONE);
     expect(embedded).toHaveLength(3); // 4,400 characters: three overlapping chunks
     embedded.length = 0;
-    await search.indexDocument(w1, 'evidence', owner, text);
+    await search.indexDocument(w1, 'evidence', owner, text, NONE);
     expect(embedded).toEqual([]);
-    await search.indexDocument(w1, 'evidence', owner, `${text.slice(0, 4000)}Ledger.`);
+    await search.indexDocument(w1, 'evidence', owner, `${text.slice(0, 4000)}Ledger.`, NONE);
     expect(embedded).toHaveLength(1);
   });
 });
@@ -178,7 +181,7 @@ describe('Scenario: Deleting an owner removes its vectors', () => {
 describe('Scenario: The model is unavailable', () => {
   it('indexing throws AiUnavailable and changes nothing, so search still serves the existing vectors', async () => {
     await expect(
-      indexWith(conceptProvider(true).provider).indexDocument(w1, 'evidence', HUDA_OCR, 'Rewritten: payments'),
+      indexWith(conceptProvider(true).provider).indexDocument(w1, 'evidence', HUDA_OCR, 'Rewritten: payments', NONE),
     ).rejects.toBeInstanceOf(AiUnavailable);
     const hits = await indexWith(conceptProvider().provider).searchSimilar(w1, 'Arabic evaluation work', { limit: 3 });
     expect(hits[0]).toMatchObject({ ownerId: HUDA_OCR, end: HUDA_TEXT.length });
