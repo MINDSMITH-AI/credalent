@@ -13,6 +13,13 @@ describe('Scenario: The gallery is not shipped to production', () => {
   });
 });
 
+describe('Scenario: No framework badge (AIV-P1-384)', () => {
+  // SAFETY: mutation check: removed devIndicators: false -> this test failed
+  it.each([PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD])('%s: the dev indicator is off', (phase) => {
+    expect(config(phase).devIndicators).toBe(false);
+  });
+});
+
 const value = (phase: string, key: string) => securityHeaders(phase).find((h) => h.key === key)?.value;
 
 describe('Scenario: Every page is served with security headers (AIV-P1-092)', () => {

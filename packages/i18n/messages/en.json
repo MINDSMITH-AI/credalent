@@ -3,6 +3,22 @@
     "title": "Credalent",
     "description": "Hire on evidence, not claims."
   },
+  "publicShell": {
+    "footer": {
+      "label": "Footer",
+      "copyright": "© {year} Credalent",
+      "residency": "Data stays in the UAE",
+      "privacy": "Privacy",
+      "terms": "Terms",
+      "contact": "Contact"
+    }
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "home": {
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
@@ -122,8 +138,6 @@
       "createAccount": "Create account",
       "myApplications": "My applications",
       "footer": {
-        "label": "Site links",
-        "rule": "© Credalent",
         "jobs": "Jobs",
         "forRecruiters": "For recruiters"
       },

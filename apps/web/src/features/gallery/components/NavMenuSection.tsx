@@ -1,6 +1,6 @@
 'use client';
 
-import { NavMenu } from '@credalent/ui';
+import { Logo, NavMenu } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -12,7 +12,7 @@ export function NavMenuSection() {
     <Section id="navmenu" title={sample.sections.navMenu}>
       <State title={m.menu}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border py-3">
-          <span className="font-display text-[20px] font-bold tracking-tight text-text">{m.brand}</span>
+          <Logo wordmark={m.brand} />
           <NavMenu menuLabel={m.menu} navLabel={m.nav} className="md:flex-1">
             <ul className="flex flex-col md:flex-row md:gap-x-4">
               {m.links.map((link) => (

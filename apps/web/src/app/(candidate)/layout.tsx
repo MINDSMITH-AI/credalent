@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { candidateSignOut } from '@/features/candidate-sign-in/services/candidateSignOut.ts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite, pilotMode } from '@/server/flags';
+import { ThemeControl } from '../ThemeControl.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,7 +21,14 @@ export default async function CandidateLayout({ children }: { children: ReactNod
   const intl = await intlConfig(defaultLocale, defaultTimeZone);
   const signedIn = (await getCandidateSessionUserId()) !== null;
   return (
-    <CandidateSite intl={intl} signedIn={signedIn} signOutAction={candidateSignOut}>
+    <CandidateSite
+      intl={intl}
+      signedIn={signedIn}
+      signOutAction={candidateSignOut}
+      // shortcut: the year is read from the system clock here; take it from the Clock port when the web app has one.
+      year={new Date().getUTCFullYear()}
+      themeControl={<ThemeControl />}
+    >
       {children}
     </CandidateSite>
   );

@@ -1,8 +1,9 @@
+// The header and footer are the shared PublicHeader and PublicFooter (AIV-P1-334).
 // Deviation from the Landing artboard: on a phone the links sit behind a Menu button and Sign in moves into it, so the header
 // row fits 360 px (WCAG 2.2 reflow). Create workspace stays a secondary button in the header because the hero owns the one
 // primary button (DESIGN.md: one primary per view).
 // Deviation from the Landing artboard: no "For candidates" link while pilot mode closes the candidate site (AIV-P2-094).
-import { buttonClassName, NavMenu } from '@credalent/ui';
+import { buttonClassName, Logo, PublicHeader } from '@credalent/ui';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { column } from '../domain/layout.ts';
@@ -65,35 +66,16 @@ const navLink =
 export function MarketingHome({ labels: l, card, children, footer }: MarketingHomeProps) {
   return (
     <div className="mk-page flex min-h-screen flex-col bg-bg text-text">
-      <header className="sticky top-0 z-10 border-b border-border bg-bg">
-        <div className={`${column} flex flex-wrap items-center justify-between gap-x-2 gap-y-2 py-3.5 md:gap-x-6`}>
-          <Link
-            href="/"
-            aria-label={l.homeLabel}
-            className="inline-flex min-h-11 items-center font-display text-[20px] font-bold tracking-tight text-text"
-          >
-            {l.wordmark}
+      <PublicHeader
+        logo={
+          <Link href="/" aria-label={l.homeLabel} className="inline-flex min-h-11 items-center rounded-control">
+            <Logo wordmark={l.wordmark} />
           </Link>
-          <NavMenu menuLabel={l.menu} navLabel={l.navLabel} className="md:gap-x-4">
-            <a className={navLink} href={links.howItWorks}>
-              {l.howItWorks}
-            </a>
-            <a className={navLink} href={links.roles}>
-              {l.roles}
-            </a>
-            <a className={navLink} href={links.trust}>
-              {l.trust}
-            </a>
-            {l.candidates && (
-              <a className={navLink} href={links.candidates}>
-                {l.candidates}
-              </a>
-            )}
-            {/* Sign in sits in the opened menu on a phone, so the header row is the logo, Menu and Create workspace. */}
-            <a className={`${navLink} md:hidden`} href={links.signIn}>
-              {l.signIn}
-            </a>
-          </NavMenu>
+        }
+        menuLabel={l.menu}
+        navLabel={l.navLabel}
+        navClassName="md:gap-x-4"
+        actions={
           <div className="flex items-center gap-2">
             <a className={`${buttonClassName('ghost')} max-md:hidden`} href={links.signIn}>
               {l.signIn}
@@ -105,8 +87,27 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
               {l.createWorkspaceShort}
             </a>
           </div>
-        </div>
-      </header>
+        }
+      >
+        <a className={navLink} href={links.howItWorks}>
+          {l.howItWorks}
+        </a>
+        <a className={navLink} href={links.roles}>
+          {l.roles}
+        </a>
+        <a className={navLink} href={links.trust}>
+          {l.trust}
+        </a>
+        {l.candidates && (
+          <a className={navLink} href={links.candidates}>
+            {l.candidates}
+          </a>
+        )}
+        {/* Sign in sits in the opened menu on a phone, so the header row is the logo, Menu and Create workspace. */}
+        <a className={`${navLink} md:hidden`} href={links.signIn}>
+          {l.signIn}
+        </a>
+      </PublicHeader>
 
       <main id="content" tabIndex={-1} className="flex-1">
         <section className={`${column} flex flex-wrap items-center gap-x-14 gap-y-12 py-[clamp(48px,7vw,96px)]`}>
