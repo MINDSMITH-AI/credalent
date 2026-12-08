@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { IdentityStore } from '../application/identity.ts';
 import { signInMethod, user } from './schema.ts';
 
@@ -14,7 +14,9 @@ export function identityStore(tx: Tx): IdentityStore {
         .select(userColumns)
         .from(signInMethod)
         .innerJoin(user, eq(user.id, signInMethod.userId))
-        .where(and(eq(signInMethod.issuer, issuer), inArray(signInMethod.subject, subjects)));
+        .where(and(eq(signInMethod.issuer, issuer), inArray(signInMethod.subject, subjects)))
+        // The current key (first) wins over an older one.
+        .orderBy(desc(sql`${signInMethod.subject} = ${subjects[0]}`));
       return row ?? null;
     },
     findById: (id) => findBy(eq(user.id, id)),

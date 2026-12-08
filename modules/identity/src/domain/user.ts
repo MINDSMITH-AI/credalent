@@ -70,6 +70,8 @@ export const trustedEmail = (token: IdTokenIdentity, issuers: Issuers): boolean 
     case 'local':
       return token.emailVerified !== false;
     case 'google': {
+      // shortcut: a Workspace user on a secondary domain (`hd` is the primary) and googlemail.com are refused; accept them
+      // when a pilot user reports it.
       const domain = normalizeEmail(token.email).split('@')[1];
       return token.emailVerified === true && (domain === 'gmail.com' || token.hostedDomain?.toLowerCase() === domain);
     }

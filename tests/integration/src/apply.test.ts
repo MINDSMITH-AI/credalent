@@ -853,7 +853,7 @@ describe('Feature: Application confirmation and guest linking', () => {
     expect(await Promise.all(tables.map(count))).toEqual(before);
   });
 
-  // SAFETY: mutation check: removed the isEmailVerified check from upsertUserFromIdToken (identity) -> this test failed
+  // SAFETY: mutation check: removed the trustedEmail check from upsertUserFromIdToken (identity) -> this test failed
   it('Scenario: Earlier guest applications are still found, once the same email is verified and never before', async () => {
     await guestApplied(qa, PRIYA, 'Priya Nair');
     const identity = createIdentity(app, { trustedIssuer: ISSUER });

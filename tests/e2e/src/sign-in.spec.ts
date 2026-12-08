@@ -301,6 +301,9 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
     await expectAccessible(page);
+    await page.goto('/sign-in?error=email_not_confirmed');
+    await expect(page.getByRole('alert').filter({ hasText: 'We could not confirm this email.' })).toBeVisible();
+    await expectAccessible(page);
   });
 }
 

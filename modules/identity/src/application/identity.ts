@@ -50,7 +50,6 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers }
               displayName: token.displayName,
             });
         // A federated IdP can assert any email, so SSO only ever creates a user: it never joins one that exists.
-        // SAFETY: mutation check: removed this refusal -> "sso never joins an existing user" test failed
         if (!known && !found.created && signInKind(token, issuers) === 'sso')
           throw new IdentityError('email_not_confirmed');
         const { user } = found;

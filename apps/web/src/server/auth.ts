@@ -63,13 +63,11 @@ let identity: IdentityContract | undefined;
  * The app's one identity module instance (also used by the workspace context, AIV-P0-010). Our own tenant's issuer is
  * trusted without `email_verified`; with no tenant, none is. Google's issuer is the one the mocked Google plays in tests.
  */
-export const getIdentity = (): IdentityContract => {
-  const googleIssuer = env().auth?.google?.issuer;
-  return (identity ??= createIdentity(getDb(), {
+export const getIdentity = (): IdentityContract =>
+  (identity ??= createIdentity(getDb(), {
     trustedIssuer: env().auth?.issuer ?? '',
-    ...(googleIssuer && { googleIssuer }),
+    ...(env().auth?.google?.issuer && { googleIssuer: env().auth?.google?.issuer as string }),
   }));
-};
 
 export const authConfigured = (): boolean => env().auth !== null;
 
