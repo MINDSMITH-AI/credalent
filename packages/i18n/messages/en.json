@@ -4680,8 +4680,8 @@
     "seeWhat": "{named, select, yes {See what {firstName} will see} other {See what they will see}}",
     "sending": "Sending…",
     "cancel": "Cancel",
-    "footer": "Nothing is sent until you choose Send request. Replies go to you.",
-    "footerOff": "Nothing is sent until you choose Send request, and sending is not switched on yet: nothing leaves Credalent.",
+    "footer": "Nothing is sent until you choose {count, plural, one {Send request} other {Send # requests}}. Replies go to you.",
+    "footerOff": "Nothing is sent until you choose {count, plural, one {Send request} other {Send # requests}}, and sending is not switched on yet: nothing leaves Credalent.",
     "footerLink": "Nothing changes until you confirm.",
     "sendLink": "Create request and copy link",
     "sendingLink": "Creating the request…",
@@ -4722,7 +4722,7 @@
     "sendRefused": {
       "alreadySent": "This request was sent already. Nothing was sent again.",
       "unedited": "Rewrite the listed claims in your own words first. Nothing was sent.",
-      "noEmail": "There is no email address on file for this candidate. Nothing was sent."
+      "noEmail": "There is no email address on file for {named, select, yes {{name}} other {this candidate}}. Nothing was sent."
     },
     "sentOne": "Evidence request sent to {name}. Their assessment updates when they reply. Nothing else changed.",
     "sentMany": "{count} evidence requests sent. My desk will tell you if anyone goes quiet.",
