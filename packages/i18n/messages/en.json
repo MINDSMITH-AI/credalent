@@ -3792,7 +3792,6 @@
       "first": "First assessment. Evidence score {to} of 100.",
       "moved": "Evidence score {from} to {to}, out of 100.",
       "unchanged": "Evidence score unchanged at {to} of 100.",
-      "repeated": "Assessed {count, number} times, nothing changed.",
       "change": "{name}: {from} to {to}.",
       "noChange": "{name}: no change.",
       "noStrength": "No evidence",
@@ -3859,7 +3858,7 @@
     }
   },
   "suggestedQuestions": {
-    "title": "Interview questions",
+    "title": "Needs live verification",
     "probes": "To check in interview, from the interview guide",
     "probeLine": "{name}: {text}",
     "intro": "Competencies whose evidence is below the job's need or rests on a claim. The questions are suggestions for the person who interviews: they change no score, stage or rank.",

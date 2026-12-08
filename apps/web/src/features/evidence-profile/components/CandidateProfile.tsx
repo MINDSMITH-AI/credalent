@@ -98,10 +98,9 @@ import { ScoreHistory } from './ScoreHistory.tsx';
 //   applicant" (AIV-P1-165 §7);
 // - a line under the fit card says how many CV lines could not be cited, so were not mapped (AIV-P1-156), which the
 //   artboard does not draw;
-// - "Needs live verification" is the page's `children`, SuggestedQuestions (AIV-P1-113), headed "Interview questions"
-//   (AIV-P1-165 §11), with its own deviations;
+// - "Needs live verification" is the page's `children`, SuggestedQuestions (AIV-P1-113), with its own deviations;
 // - "Interview history and score changes" (ScoreHistory) and "Across your roles" (AcrossJobs, headed "Across your
-//   jobs") are full-width cards under "Interview questions", not a right column (AIV-P1-046), each with its own deviations;
+//   jobs") are full-width cards under it, not a right column (AIV-P1-046), each with its own deviations;
 // - "Notes" (NotesPanel, AIV-P1-208) is a full-width card below the interview history, which the artboard does not draw;
 // - a GitHub profile the CV lists that could not be read is a claim card under the evidence (ListedProfiles,
 //   AIV-P1-179), with its own deviations;
@@ -165,7 +164,7 @@ export function CandidateProfile({
   onTargetClosed?: (() => void) | undefined;
   /** The primary action's preview and its success message, from the feature that owns the action. */
   banner?: ReactNode;
-  /** "Interview questions"; absent when the candidate has no result on the approved rubric. */
+  /** "Needs live verification"; absent when the candidate has no result on the approved rubric. */
   children?: ReactNode;
   /** "Interview history and score changes" (AIV-P1-046), newest first; none drawn while it is empty. */
   history?: HistoryView | null | undefined;

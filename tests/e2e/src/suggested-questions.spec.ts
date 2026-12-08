@@ -3,7 +3,8 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
-// AIV-P1-113, a step of J2: suggested interview questions, shown since AIV-P1-264 as Simple mode's "Ask in the
+// AIV-P1-113 and AIV-P1-046 ("Needs live verification": a question for each claim-backed competency, each citing its
+// source, as the model words them, with the AI stubbed so the wording here is the fixture's), a step of J2: suggested interview questions, shown since AIV-P1-264 as Simple mode's "Ask in the
 // interview" (board S.4): the two weakest areas. In AP's workspace "Demo" (seed.ts) Sara Al Qahtani has two gaps on
 // Senior AI Engineer: "Product judgement", proven below the job's need by a
 // submitted repository, and "Arabic and bilingual NLP", a claim from the Round 1 notes. The model is stubbed at the

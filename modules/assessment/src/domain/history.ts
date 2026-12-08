@@ -18,8 +18,7 @@ export type HistoryChange = { competencyId: string; from: Strength | null; to: S
 /**
  * "Evidence assessed" (`from` null on the first) or one submitted interview, with the backed score before and after.
  * `cause` is why the worker assessed (`ScoreCause`, AIV-P1-172): `evidence`, `contradiction` or `rubric`; null on an
- * entry from before causes were recorded, or a member's own assessment. `count` is how many consecutive re-assessments
- * that changed nothing a person sees this step stands for (AIV-P1-221); 1 otherwise.
+ * entry from before causes were recorded, or a member's own assessment.
  */
 export type HistoryStep =
   | {
@@ -29,7 +28,6 @@ export type HistoryStep =
       from: number | null;
       to: number;
       cause: 'evidence' | 'contradiction' | 'rubric' | null;
-      count: number;
     }
   | {
       kind: 'interview';
@@ -57,15 +55,13 @@ const seen = (summary: NonNullable<ScoreEntry['after']>) =>
 /**
  * The steps, newest first, from the entries (oldest first) whose stored result is one of `resultIds`, the job's results
  * of this candidate: another job's entries about the same person are left out. One apply's entries share the interview
- * and the results before and after, so they make one step. A run of re-assessments in a row, by the same actor for the
- * same cause, that each changed nothing in the summary (a new citation at the same level) is one step, the newest,
- * with their count: the audit log and the stored results keep every one (AGENTS.md 3.6).
+ * and the results before and after, so they make one step. A re-assessment that changed nothing in the summary (a new
+ * citation at the same level) is not a step: the history lists the first assessment and every change, while the audit
+ * log and the stored results keep every one (AGENTS.md 3.6).
  */
 export function scoreHistory(resultIds: ReadonlySet<string>, entries: readonly ScoreEntry[]): HistoryStep[] {
   const steps: HistoryStep[] = [];
   const applies = new Map<string, Extract<HistoryStep, { kind: 'interview' }>>();
-  // The last step, when it is a re-assessment that changed nothing: the next such one folds into it.
-  let unchanged: Extract<HistoryStep, { kind: 'assessed' }> | null = null;
   for (const { occurredAt: at, actorId, note, before, after } of entries) {
     const to = score(after?.['backedScore']);
     if (!after || to === null || !resultIds.has(String(after['resultId']))) continue;
@@ -73,27 +69,10 @@ export function scoreHistory(resultIds: ReadonlySet<string>, entries: readonly S
     const interviewId = after['interviewId'];
     if (typeof interviewId !== 'string') {
       const cause = CAUSES.find((c) => c === after['cause']) ?? null;
-      const same = before !== null && seen(before) === seen(after);
-      // Same actor too: the Audit trail names who made each line ("by you", "by Credalent").
-      if (same && unchanged && unchanged.cause === cause && unchanged.actorId === actorId) {
-        unchanged.at = at;
-        unchanged.count++;
-        continue;
-      }
-      const step: Extract<HistoryStep, { kind: 'assessed' }> = {
-        kind: 'assessed',
-        at,
-        actorId,
-        from,
-        to,
-        cause,
-        count: 1,
-      };
-      steps.push(step);
-      unchanged = same ? step : null;
+      if (before !== null && seen(before) === seen(after)) continue;
+      steps.push({ kind: 'assessed', at, actorId, from, to, cause });
       continue;
     }
-    unchanged = null;
     const key = [interviewId, before?.['resultId'], after['resultId'], actorId].join(':');
     let step = applies.get(key);
     if (!step) {
