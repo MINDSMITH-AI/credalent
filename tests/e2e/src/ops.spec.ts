@@ -49,7 +49,7 @@ test('Scenario: An operator opens the console', async ({ page, context }) => {
 // tests, "opens /app goes to the console" and "Being an operator grants nothing" failed (create-workspace page)
 // Theo takes the Google case: the unverified-email scenario below needs Pia's Google method to be new.
 for (const [email, button] of [
-  [PIA, 'Sign in'],
+  [PIA, 'Continue with email'],
   ['theo.platform@example.com', 'Continue with Google'],
 ] as const)
   test(`Scenario: An operator signing in from the sign-in page lands on the console (${button})`, async ({ page }) => {

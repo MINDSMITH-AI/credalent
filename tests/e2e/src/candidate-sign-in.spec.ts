@@ -100,6 +100,7 @@ test('Scenario: A recruiter session does not open candidate pages', async ({ pag
   await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fcandidates%2Fme$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   // The public candidate pages stay signed out for a recruiter.
+  await page.goto('/jobs');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toBeVisible();
 });
 

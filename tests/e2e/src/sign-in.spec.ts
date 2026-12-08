@@ -155,8 +155,9 @@ test('Scenario: The page offers only the two ways in and the artboard copy', asy
   await expect(page).toHaveTitle(/Credalent/);
   await expect(page.locator('body')).not.toContainText(/aivera/i);
   await expect(page.getByText('Hire on evidence, not claims.')).toBeVisible();
-  await expect(page.locator('mark')).toHaveCount(1);
-  await expect(page.locator('mark')).toHaveText('evidence');
+  // The headline's mark and the sample evidence card's (decorative).
+  await expect(page.locator('mark')).toHaveCount(2);
+  await expect(page.locator('mark').first()).toHaveText('evidence');
   for (const point of [
     'Every score cites the work it rests on.',
     'Claims are labelled as claims: what a CV says that no work shows yet.',
