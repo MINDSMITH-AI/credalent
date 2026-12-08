@@ -42,6 +42,11 @@ const cells = (r: HTMLElement) =>
     .map((c) => c.textContent);
 
 describe('PacksList', () => {
+  it('Scenario: AIV-P1-329 an empty list points to the jobs, outside the table', () => {
+    show({ status: 'ready', rows: [] });
+    expect(screen.getByRole('link', { name: /jobs/i })).toBeTruthy();
+  });
+
   it('Scenario: Every pack in the workspace: the columns, a row per pack and its link by opaque ids', () => {
     show({
       status: 'ready',
