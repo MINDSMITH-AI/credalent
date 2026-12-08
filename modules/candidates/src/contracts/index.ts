@@ -4,7 +4,13 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { DuplicateReport, MergePreview } from '../application/merge.ts';
 import type { AddNoteInput } from '../application/notes.ts';
-import type { CorrectNameInput, FindOrCreatePersonInput, FindOrCreatePersonResult } from '../application/people.ts';
+import type {
+  CorrectNameInput,
+  FindOrCreatePersonInput,
+  FindOrCreatePersonResult,
+  PeoplePage,
+  PersonListItem,
+} from '../application/people.ts';
 import type { Note } from '../domain/note.ts';
 import type { Identifier, Person } from '../domain/person.ts';
 
@@ -21,7 +27,13 @@ export type { LikelyReason } from '../domain/duplicates.ts';
 export { NOTE_MAX } from '../domain/note.ts';
 export type { Note } from '../domain/note.ts';
 export type { AddNoteInput } from '../application/notes.ts';
-export type { CorrectNameInput, FindOrCreatePersonInput, FindOrCreatePersonResult } from '../application/people.ts';
+export type {
+  CorrectNameInput,
+  FindOrCreatePersonInput,
+  FindOrCreatePersonResult,
+  PeoplePage,
+  PersonListItem,
+} from '../application/people.ts';
 export type { DuplicateReport, MergePreview, PersonMergeSummary } from '../application/merge.ts';
 
 /**
@@ -64,6 +76,13 @@ export interface CandidatesContract {
   contactEmails(ctx: WorkspaceContext, personId: string): Promise<string[]>;
   /** Every person not merged into another, oldest first. Admins and recruiters. */
   listPeople(ctx: WorkspaceContext): Promise<Person[]>;
+  /**
+   * One page (at most 100) of every person not merged into another, newest first (first arrival, then
+   * id), whatever job or stage, with how many match `query` (a name or email fragment, blank for everyone) in total
+   * (AIV-P2-139). Id and name only. Admins and recruiters (`candidate.view` with no job): hiring owners and
+   * interviewers get `ForbiddenError`. Another workspace's people never appear.
+   */
+  searchPeople(ctx: WorkspaceContext, page: PeoplePage): Promise<{ total: number; people: PersonListItem[] }>;
   /**
    * Deletes every person in the workspace, for the demo seed's reset (AIV-P0-031); the workspaces purge follows in the
    * same `ctx.tx` and its `workspace.purged` audit entry covers these deletes too. Admins. Throws `CandidateError('not_synthetic')`, deleting nothing, unless the workspace and everyone in it is synthetic.

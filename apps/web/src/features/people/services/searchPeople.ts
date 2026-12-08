@@ -1,0 +1,45 @@
+'use server';
+
+import { UNNAMED_APPLICANT } from '@credalent/candidates';
+import { getIntake } from '@/server/intake';
+import { getJobs } from '@/server/jobs';
+import { getCandidates } from '@/server/people';
+import { workspaceAction } from '@/server/workspace';
+import {
+  PAGE_SIZE,
+  searchPeopleSchema,
+  toAllPeopleRows,
+  type AllPeoplePage,
+  type SearchPeopleInput,
+} from '../domain/allPeople.ts';
+
+// AIV-P2-139: one page of everyone in the workspace. `candidate.view` with no job: admins and recruiters; a hiring owner
+// or interviewer gets the 403 page before anything is read. The query is personal data: it arrives in the body, is
+// matched in the database and is never logged. Three reads however many jobs there are, all under row-level security.
+// SAFETY: mutation check: replaced workspaceAction's authorize with a no-op -> searchPeople.test.ts "403" failed
+export const searchPeople = workspaceAction(
+  'candidate.view',
+  async (ctx, { query, page }: SearchPeopleInput): Promise<AllPeoplePage> => {
+    const { total, people } = await getCandidates().searchPeople(ctx, {
+      query,
+      offset: page * PAGE_SIZE,
+      limit: PAGE_SIZE,
+    });
+    const applications = await getIntake().listApplicationsOfPeople(
+      ctx,
+      people.map((p) => p.id),
+    );
+    const jobs = (await getJobs().listJobs(ctx)).map((j) => ({
+      id: j.id,
+      title: j.title,
+      closed: j.stage === 'closed',
+    }));
+    const named = people.map((p) => ({
+      id: p.id,
+      name: p.displayName === UNNAMED_APPLICANT ? null : p.displayName,
+      createdAt: p.createdAt,
+    }));
+    return { total, rows: toAllPeopleRows(named, applications, jobs) };
+  },
+  { input: searchPeopleSchema },
+);

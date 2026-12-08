@@ -1,24 +1,37 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { notFound } from 'next/navigation';
+import { parseView } from '@/features/people/domain/viewParam.ts';
 import { loadPeople } from '@/features/people/services/loadPeople.ts';
 import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
+import { AllPeopleClient } from './AllPeopleClient.tsx';
 import { PeopleClient } from './PeopleClient.tsx';
+import { ViewSwitchClient } from './ViewSwitchClient.tsx';
 
 export const generateMetadata = screenMetadata('candidates');
 
 // Candidates (all jobs), AIV-P1-048: admins and recruiters only (the screen's capability). Loading and error states:
 // loading.tsx and error.tsx beside this page. The workspace comes from the request context, never the browser (ADR-005).
-export default async function CandidatesPage() {
+// "All people" (AIV-P2-139) is the same screen: its rows come from a server action as it opens and as a search runs, so
+// only the live view loads data here.
+export default async function CandidatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string | string[] }>;
+}) {
   await requireScreen('candidates');
-  const data = await loadPeople();
-  if (!data) notFound();
+  const view = parseView((await searchParams).view);
+  const data = view === 'live' ? await loadPeople() : null;
+  if (view === 'live' && !data) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
       <PageHeader title={t('shell.nav.candidates')} />
-      <PeopleClient data={data} />
+      <div className="flex flex-col gap-4">
+        <ViewSwitchClient value={view} />
+        {data ? <PeopleClient data={data} /> : <AllPeopleClient />}
+      </div>
     </>
   );
 }

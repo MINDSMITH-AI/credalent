@@ -163,6 +163,18 @@ export function intakeStore(tx: Tx): IntakeStore {
         .returning({ id: application.id });
       return moved.length === 1;
     },
+    listAnyJobForPeople(workspaceId, personIds) {
+      return tx
+        .select({
+          personId: application.personId,
+          jobId: application.jobId,
+          stage: application.stage,
+          receivedAt: application.receivedAt,
+        })
+        .from(application)
+        .where(and(eq(application.workspaceId, workspaceId), inArray(application.personId, personIds)))
+        .orderBy(desc(application.receivedAt), desc(application.id));
+    },
     listForJob(workspaceId, jobId) {
       // One row per application: DISTINCT ON keeps its earliest source.
       return tx
