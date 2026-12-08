@@ -34,7 +34,6 @@ export type {
   PeoplePage,
   PersonListItem,
 } from '../application/people.ts';
-export { PEOPLE_PAGE_MAX } from '../application/people.ts';
 export type { DuplicateReport, MergePreview, PersonMergeSummary } from '../application/merge.ts';
 
 /**
@@ -78,7 +77,7 @@ export interface CandidatesContract {
   /** Every person not merged into another, oldest first. Admins and recruiters. */
   listPeople(ctx: WorkspaceContext): Promise<Person[]>;
   /**
-   * One page (at most `PEOPLE_PAGE_MAX`) of every person not merged into another, newest first (first arrival, then
+   * One page (at most 100) of every person not merged into another, newest first (first arrival, then
    * id), whatever job or stage, with how many match `query` (a name or email fragment, blank for everyone) in total
    * (AIV-P2-139). Id and name only. Admins and recruiters (`candidate.view` with no job): hiring owners and
    * interviewers get `ForbiddenError`. Another workspace's people never appear.

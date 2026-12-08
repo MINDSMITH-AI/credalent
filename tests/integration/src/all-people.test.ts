@@ -209,6 +209,8 @@ describe('Scenario: Search and pages', () => {
   it('finds by a fragment of the name or of an email, ignoring case, and treats wildcards literally', async () => {
     expect((await search('hala')).people.map((p) => p.displayName)).toEqual(['Hala Saleh']);
     expect((await search('TAREK.MANSOUR@')).people.map((p) => p.id)).toEqual([ids.tarek]);
+    // An address on a record merged into Tarek still finds him, not the merged record.
+    expect((await search('tarek.old@')).people.map((p) => p.id)).toEqual([ids.tarek]);
     expect((await search('no one by this name')).total).toBe(0);
     expect((await search('%')).total).toBe(0);
     expect((await search('_')).total).toBe(0);

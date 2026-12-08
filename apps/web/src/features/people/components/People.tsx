@@ -26,6 +26,7 @@ import { ALL_JOBS, type PeopleData, type PersonRow } from '../domain/people.ts';
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), not as rows of their own,
 //   and give each job's backed score and claim range as one line of text, not a second score bar per job;
 // - every row is shown, not the first 8: pilot workspaces list tens of people (the footer counts them all);
+// - a "In a live process / All people" switch above the tabs (AIV-P2-139): the artboard draws no such switch;
 // - no search field and no assistant panel: AIV-P1-049 and AIV-P2-E06, as in the shell.
 
 export type PeopleView =

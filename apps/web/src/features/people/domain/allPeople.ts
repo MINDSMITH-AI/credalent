@@ -70,7 +70,6 @@ export type AllPeopleView = {
   searched: string;
   page: number;
   pages: number;
-  from: number;
   onQueryChange: (query: string) => void;
   onPage: (page: number) => void;
   onRetry: () => void;

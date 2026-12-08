@@ -1008,7 +1008,6 @@
       "unnamed": "Name not read yet",
       "noJob": "Not on a job",
       "inJobs": "In {count} jobs",
-      "noLatest": "Not on a job",
       "date": "{at, date, ::dMMMy}",
       "total": "{count, plural, one {# person} other {# people}}",
       "observed": "Observed",
@@ -1017,8 +1016,7 @@
       "previous": "Previous page",
       "next": "Next page",
       "empty": "Nobody here yet. Add CVs to a job to start.",
-      "noMatch": "No one matches that search.",
-      "addJob": "Add a job"
+      "noMatch": "No one matches that search."
     }
   },
   "inbox": {

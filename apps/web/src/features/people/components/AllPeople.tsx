@@ -65,7 +65,7 @@ export function AllPeople({ view }: { view: AllPeopleView }) {
             <span className="flex flex-col items-start gap-3">
               {t('all.empty')}
               <Link href="/app/jobs/new" className={buttonClassName('secondary')}>
-                {t('all.addJob')}
+                {t('addJob')}
               </Link>
             </span>
           )
@@ -161,5 +161,5 @@ function PlaceLine({ place }: { place: Place }) {
 
 function DateCell({ at }: { at: Date | null }) {
   const t = useTranslations('people.all');
-  return at ? t('date', { at }) : <span className="text-text-2">{t('noLatest')}</span>;
+  return at ? t('date', { at }) : <span className="text-text-2">{t('noJob')}</span>;
 }

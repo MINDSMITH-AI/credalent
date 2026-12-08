@@ -55,8 +55,14 @@ beforeEach(() => {
       { id: 'p-2', displayName: 'Unnamed applicant', createdAt: at },
     ],
   });
-  fake.applications.mockResolvedValue([{ personId: 'p-1', jobId: 'j-ai', stage: 'interview', receivedAt: at }]);
-  fake.listJobs.mockResolvedValue([{ id: 'j-ai', title: 'Senior AI Engineer', stage: 'round_1' }]);
+  fake.applications.mockResolvedValue([
+    { personId: 'p-1', jobId: 'j-ai', stage: 'interview', receivedAt: at },
+    { personId: 'p-2', jobId: 'j-old', stage: 'assessing', receivedAt: at },
+  ]);
+  fake.listJobs.mockResolvedValue([
+    { id: 'j-ai', title: 'Senior AI Engineer', stage: 'round_1' },
+    { id: 'j-old', title: 'Data Engineer, Marketplace', stage: 'closed' },
+  ]);
 });
 
 describe('searchPeople', () => {
@@ -72,7 +78,8 @@ describe('searchPeople', () => {
       places: [{ jobTitle: 'Senior AI Engineer', kind: 'stage', stage: 'interview' }],
     });
     // A name not read yet is null, so the page says "Name not read yet".
-    expect(page.rows[1]).toMatchObject({ personId: 'p-2', name: null, places: [] });
+    // A closed job reads as closed.
+    expect(page.rows[1]).toMatchObject({ personId: 'p-2', name: null, places: [{ kind: 'closed' }] });
   });
 
   // SAFETY: mutation check: replaced the authorize call in workspaceAction with a no-op -> both 403 cases failed

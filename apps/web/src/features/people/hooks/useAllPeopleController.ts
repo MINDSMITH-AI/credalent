@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PAGE_SIZE, pageCount, type AllPeoplePage, type AllPeopleView } from '../domain/allPeople.ts';
+import { pageCount, type AllPeoplePage, type AllPeopleView } from '../domain/allPeople.ts';
 import * as actions from '../services/searchPeople.ts';
 
 /** Debounce: a search runs once typing pauses. */
@@ -49,7 +49,6 @@ export function useAllPeopleController(services: Pick<typeof actions, 'searchPeo
     query,
     page,
     pages: pageCount(state.data.total),
-    from: page * PAGE_SIZE + 1,
     onQueryChange(next) {
       setQuery(next);
       setPage(0);
@@ -57,9 +56,13 @@ export function useAllPeopleController(services: Pick<typeof actions, 'searchPeo
       timer.current = setTimeout(() => void load(next, 0), SEARCH_DELAY_MS);
     },
     onPage(next) {
+      clearTimeout(timer.current);
       setPage(next);
       void load(query, next);
     },
-    onRetry: () => void load(query, page),
+    onRetry() {
+      clearTimeout(timer.current);
+      void load(query, page);
+    },
   };
 }

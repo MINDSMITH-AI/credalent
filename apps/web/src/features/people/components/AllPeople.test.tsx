@@ -40,7 +40,6 @@ const view = (over: Partial<AllPeopleView> = {}): AllPeopleView => ({
   searched: '',
   page: 0,
   pages: 1,
-  from: 1,
   onQueryChange: vi.fn(),
   onPage: vi.fn(),
   onRetry: vi.fn(),

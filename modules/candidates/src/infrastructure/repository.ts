@@ -193,6 +193,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .orderBy(asc(person.createdAt), asc(person.id));
     },
     async searchPeople(workspaceId, { query, offset, limit }) {
+      // shortcut: unindexed ilike and a count per search; add a pg_trgm index when a workspace passes ~10,000 people.
       // A fragment of a name or of any email, wildcards in the text taken literally; blank matches everyone.
       const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
       const matches = and(
@@ -202,6 +203,9 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
           ? or(
               sql`${person.displayName} ilike ${like}`,
               sql`exists (select 1 from unnest(${person.emails}) as e where e ilike ${like})`,
+              // An address received on a record since merged into this person still finds them.
+              sql`exists (select 1 from candidates.person as m, unnest(m.emails) as e where m.workspace_id = ${workspaceId}
+                and m.merged_into_id = ${person.id} and e ilike ${like})`,
             )
           : undefined,
       );
