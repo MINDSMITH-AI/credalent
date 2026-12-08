@@ -89,7 +89,8 @@ const webEnvSchema = z
     // pilot or production, below).
     DELETE_LINK_KEYS: z
       .string()
-      .regex(/^\d{1,3}:[A-Za-z0-9+/]{43}=(,\d{1,3}:[A-Za-z0-9+/]{43}=)*$/)
+      // A version is 0 to 255 (one byte of the link).
+      .regex(/^(?:25[0-5]|2[0-4]\d|1?\d?\d):[A-Za-z0-9+/]{43}=(?:,(?:25[0-5]|2[0-4]\d|1?\d?\d):[A-Za-z0-9+/]{43}=)*$/)
       .optional(),
     AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     // AIV-P1-224: the end-to-end tests' stand-in MCP client (server/oauth.ts), whose metadata cannot be fetched from

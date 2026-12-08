@@ -22,6 +22,7 @@ describe('delete-data link', () => {
     expect(links.verify(token)).toEqual({ workspaceId: W1, candidateId: SARA });
   });
 
+  // SAFETY: mutation check: skipped the HMAC verification in verify -> this test failed
   it('Scenario: A tampered link is refused: one character changed, wherever it is', () => {
     const token = links.token(W1, SARA);
     for (let i = 0; i < token.length; i++) {
@@ -39,6 +40,7 @@ describe('delete-data link', () => {
     expect(links.verify('not a token')).toBeNull();
   });
 
+  // SAFETY: mutation check: expiry check removed from verifyDeleteLink -> expired-delete-link-refused test failed
   it('expired-delete-link-refused: Scenario: An expired link is refused 30 days after it was signed', () => {
     const token = links.token(W1, SARA);
     expect(createDeleteLinks(`1:${KEY1}`, () => new Date(SENT.getTime() + 30 * DAY - 1000)).verify(token)).toEqual({

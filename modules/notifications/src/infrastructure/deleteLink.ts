@@ -97,9 +97,7 @@ export function createDeleteLinks(keyList: string, now: () => Date = () => new D
       if (raw.length !== 69 || raw.toString('base64url') !== token) return null;
       const signed = raw.subarray(0, 37);
       const key = keys.get(signed.readUInt8(0));
-      // SAFETY: mutation check: skip the HMAC verification -> "refuses a token with one character changed" failed
       if (!key || !timingSafeEqual(raw.subarray(37), mac(key, signed))) return null;
-      // SAFETY: mutation check: expiry check removed from verifyDeleteLink -> expired-delete-link-refused test failed
       if (signed.readUInt32BE(1) * 1000 <= now().getTime()) return null;
       return { workspaceId: uuidOf(signed.subarray(5, 21)), candidateId: uuidOf(signed.subarray(21, 37)) };
     },

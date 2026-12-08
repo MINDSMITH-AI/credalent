@@ -125,6 +125,10 @@ describe('parseWebEnv delete-link keys (AIV-P1-408)', () => {
     const bad = () => parseWebEnv({ ...valid, DELETE_LINK_KEYS: 'secret-value' });
     expect(bad).toThrow('missing or invalid: DELETE_LINK_KEYS');
     expect(bad).not.toThrow(/secret-value/);
+    // A version is one byte: 255 is the last.
+    const key = `${'k'.repeat(43)}=`;
+    expect(parseWebEnv({ ...valid, DELETE_LINK_KEYS: `255:${key}` }).DELETE_LINK_KEYS).toBe(`255:${key}`);
+    expect(() => parseWebEnv({ ...valid, DELETE_LINK_KEYS: `256:${key}` })).toThrow('DELETE_LINK_KEYS');
   });
 });
 
