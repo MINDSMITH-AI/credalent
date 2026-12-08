@@ -29,7 +29,10 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     await page.goto('/dev/crash');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong. Try again.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong on our side' })).toBeVisible();
+    // AIV-P1-347: the code, the way on and, when the server gave a digest, the reference to quote.
+    await expect(page.getByText('500', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Credalent' })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('crash-page-secret-text');
     await expectAccessible(page);
     // The dev-tools overlay takes the first Tab, so the button is focused directly and checked to be in view.

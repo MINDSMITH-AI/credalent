@@ -18,6 +18,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
     <RootIntl
       {...intl}
       messages={{
+        errors: messages.errors,
         portal,
         files,
         deleteData,

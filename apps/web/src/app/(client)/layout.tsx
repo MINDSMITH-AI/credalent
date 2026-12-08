@@ -28,6 +28,7 @@ export default async function ClientLayout({ children }: { children: ReactNode }
         ranking,
         score,
         money,
+        errors: messages.errors,
         suggestedQuestions: messages.suggestedQuestions,
         interviews: messages.interviews,
       }}
