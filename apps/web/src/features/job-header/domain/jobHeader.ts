@@ -1,7 +1,11 @@
 import type { JobHeader, NextDeadline, RubricState } from '@credalent/jobs';
 import type { OwnerChange } from './hiringOwner.ts';
 
-/** The six stages of a job, in order; each is a page under /app/jobs/[jobId] (AIV-P1-011, AIV-P1-100). Calibrate (AIV-P2-071) joins between Ranking and Interviews when built; until then it has no step and its URL is a 404 (AIV-P1-330). */
+/**
+ * The six stages of a job, in order; each is a page under /app/jobs/[jobId] (AIV-P1-011, AIV-P1-100). Calibrate
+ * (AIV-P2-071) joins between Ranking and Interviews when built; until then it has no step and its URL is a 404
+ * (AIV-P1-330). Its assistant context and i18n keys stay for that ticket.
+ */
 export const JOB_PAGES = ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'] as const;
 export type JobPage = (typeof JOB_PAGES)[number];
 
@@ -163,7 +167,7 @@ export function jobHeaderView(
 ): JobHeaderView {
   const f: JobFacts = { ...facts, approved: approved !== null };
   const states = jobSteps(f);
-  // The steps that show a count; Calibrate's "4 of 6 agreed" is AIV-P2-070. People assessed before the scoring guide
+  // The steps that show a count. People assessed before the scoring guide
   // lost its approval are not counted.
   const counts: Partial<Record<JobPage, number>> = {
     import: f.imported,
