@@ -4,6 +4,7 @@ import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  IconButton,
   DataTable,
   Dialog,
   DialogClose,
@@ -13,6 +14,7 @@ import {
   SuccessBanner,
   type DataTableColumn,
 } from '@credalent/ui';
+import { Archive, Pencil } from 'lucide-react';
 import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { CLIENT_NAME_MAX, type ClientRow, type ClientsView } from '../domain/clients.ts';
 
@@ -55,20 +57,21 @@ export function ClientsList({ view }: { view: ClientsView }) {
     jobs: t('openJobs', { count: row.openJobs }),
     actions: !row.archived && (
       <span className="flex flex-wrap gap-2">
-        <Button
+        {/* Icon buttons, their words in a tooltip and the name (AIV-P1-319). */}
+        <IconButton
           variant="ghost"
+          label={t('rename')}
+          icon={<Pencil aria-hidden="true" className="size-4" />}
           aria-label={t('renameFor', { name: row.name })}
           onClick={opened(() => view.onRenameOpen(row))}
-        >
-          {t('rename')}
-        </Button>
-        <Button
+        />
+        <IconButton
           variant="ghost"
+          label={t('archive')}
+          icon={<Archive aria-hidden="true" className="size-4" />}
           aria-label={t('archiveFor', { name: row.name })}
           onClick={opened(() => view.onArchiveOpen(row))}
-        >
-          {t('archive')}
-        </Button>
+        />
       </span>
     ),
   }));

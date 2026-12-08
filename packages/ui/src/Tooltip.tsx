@@ -1,7 +1,7 @@
 'use client';
 
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import { Fragment, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 export type TooltipProps = {
   content: ReactNode;
@@ -18,7 +18,8 @@ export type TooltipProps = {
 
 /**
  * Supplementary only: the same information must also be on screen or in the trigger's accessible name, because
- * touch users never see a tooltip. Never wrap a disabled control (it cannot take focus or hover).
+ * touch users never see a tooltip. A disabled control never shows it (it takes no focus or hover): never put the only
+ * reason it is disabled there. IconButton wraps one only to keep its button, and focus, across a pending toggle.
  * Radix shows it on focus and hover, hides it on Escape and links it with aria-describedby (WCAG 1.4.13).
  */
 // shortcut: Radix sides are physical (left/right), so side="left"/"right" does not flip in RTL; map start/end when Arabic ships
@@ -31,8 +32,6 @@ export function Tooltip({ content, children, side = 'top', openOnTap = false }: 
     if (next) escaped.current = false;
     setOpen(next || (openOnTap && !escaped.current && document.activeElement === trigger.current));
   };
-  // Held open while focused, it renders beside its trigger, inside the page's landmarks, not in a portal at the body's end.
-  const Layer = openOnTap ? Fragment : TooltipPrimitive.Portal;
   return (
     <TooltipPrimitive.Provider delayDuration={300}>
       <TooltipPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -51,18 +50,18 @@ export function Tooltip({ content, children, side = 'top', openOnTap = false }: 
         >
           {children}
         </TooltipPrimitive.Trigger>
-        <Layer>
-          <TooltipPrimitive.Content
-            side={side}
-            sideOffset={4}
-            onEscapeKeyDown={() => {
-              escaped.current = true;
-            }}
-            className="z-50 max-w-xs rounded-control bg-action px-2 py-1 text-meta text-on-action shadow-pop transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none"
-          >
-            {content}
-          </TooltipPrimitive.Content>
-        </Layer>
+        {/* Beside its trigger, not in a portal at the body's end: inside the page's landmarks and an open dialog, so axe's
+            region rule holds while it shows on a focused icon button (AIV-P1-319); its fixed position escapes clipping. */}
+        <TooltipPrimitive.Content
+          side={side}
+          sideOffset={4}
+          onEscapeKeyDown={() => {
+            escaped.current = true;
+          }}
+          className="z-50 max-w-xs rounded-control bg-action px-2 py-1 text-meta text-on-action shadow-pop transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none"
+        >
+          {content}
+        </TooltipPrimitive.Content>
       </TooltipPrimitive.Root>
     </TooltipPrimitive.Provider>
   );

@@ -11,12 +11,12 @@
 // - The summary line carries an "Observed" basis marker, which the artboard lacks (AGENTS.md 1.7), and is left out
 //   until an interview is completed rather than saying "0 interviews".
 // - An interview with no time ("Not scheduled yet", owner decision of 24 Nov 2026) is not on the artboard: it shows
-//   "No time yet", and a Schedule button for admins and recruiters (AIV-P2-007). A completed row has no action.
+//   "No time yet", and a Schedule action for admins and recruiters (AIV-P2-007). A completed row has no action.
 // - "Scorecard due, 2 days" is a link to the scorecard, not plain text: it is the way to a scorecard whose interview
 //   nobody started before its time passed.
 // - "Start interview" on an interview that has not started (AIV-P1-165 §12), for its interviewer and for admins and
 //   recruiters, where the artboard draws "Guide ready": it marks the interview started and opens its scorecard. It is
-//   a secondary button, beside "Schedule" on a row with no time yet.
+//   a secondary action, beside "Schedule" on a row with no time yet.
 // - The rounds read "Round 1", "Round 2" and "Round 3", not "Round 1, structured screen" (AIV-P1-165 §12).
 // - `empty`, when given, replaces the table while there is no interview at all: a job's Interviews tab says how to
 //   choose candidates and offers "Go to ranking" (AIV-P1-165 §12). The artboard draws no empty state.
@@ -28,6 +28,9 @@
 // - "Reschedule" on a booked row (AIV-P1-310): not on this artboard.
 // - "Create interview link" or "Make a new link", and "Link created, not emailed", on a booked row where Credalent sends no
 //   email (AIV-P1-307): not on this artboard.
+// - Schedule, Start interview, Reschedule, the meeting link, the interview link and the interviewers are icon buttons,
+//   their words in a tooltip and the accessible name (AIV-P1-319, owner, 8 Dec 2026): the artboard draws text buttons,
+//   and up to seven crowded the action column. "Plan Round 2", a completed row's one action, keeps its words.
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
@@ -37,12 +40,23 @@ import {
   Chip,
   DataTable,
   FilterTabs,
+  IconButton,
   StatusBadge,
   SuccessBanner,
   ValueBasis,
   type ChipTone,
   type DataTableColumn,
 } from '@credalent/ui';
+import {
+  CalendarClock,
+  CalendarPlus,
+  Link as LinkIcon,
+  Play,
+  RefreshCw,
+  UserMinus,
+  UserPlus,
+  Video,
+} from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { createContext, use, type ReactNode } from 'react';
@@ -381,37 +395,56 @@ export function PanelActions({ row, starts, many }: { row: InterviewRow; starts?
     <>
       {many && <span className="w-full text-meta font-semibold text-text-2">{interviewer}</span>}
       {starts && start && (
-        <Button disabled={start.pending} onClick={() => start.onStart(row.id)} aria-label={t('startFor', { name })}>
-          {t('start')}
-        </Button>
+        <IconButton
+          label={t('start')}
+          icon={<Play aria-hidden="true" className="size-4" />}
+          disabled={start.pending}
+          onClick={() => start.onStart(row.id)}
+          aria-label={t('startFor', { name })}
+        />
       )}
       {onMeetingLink && (
-        <Button onClick={() => onMeetingLink(row)} aria-label={t(`meetingLink.${verb}For`, { name })}>
-          {t(`meetingLink.${verb}`)}
-        </Button>
+        <IconButton
+          label={t(`meetingLink.${verb}`)}
+          icon={<Video aria-hidden="true" className="size-4" />}
+          onClick={() => onMeetingLink(row)}
+          aria-label={t(`meetingLink.${verb}For`, { name })}
+        />
       )}
       {/* AIV-P1-307: where Credalent sends no email, a booked interview's page link is made and copied by hand. */}
       {onLink && row.status === 'scheduled' && (
         <>
-          <Button
+          <IconButton
+            label={t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`)}
+            icon={
+              row.linkOpen ? (
+                <RefreshCw aria-hidden="true" className="size-4" />
+              ) : (
+                <LinkIcon aria-hidden="true" className="size-4" />
+              )
+            }
             onClick={() => onLink(row)}
             aria-label={t(`linkRow.${row.linkOpen ? 'renewFor' : 'createFor'}`, { name })}
-          >
-            {t(`linkRow.${row.linkOpen ? 'renew' : 'create'}`)}
-          </Button>
+          />
           {row.linkOpen && <StatusBadge status="informational" label={t('linkRow.status')} />}
         </>
       )}
       {/* AIV-P1-281: a scheduled round takes more interviewers; one of several may be marked not taking part. */}
       {onPanel && row.status === 'scheduled' && (
-        <Button onClick={() => onPanel(row, 'add')} aria-label={t('panel.addFor', { name })}>
-          {t('panel.add')}
-        </Button>
+        <IconButton
+          label={t('panel.add')}
+          icon={<UserPlus aria-hidden="true" className="size-4" />}
+          onClick={() => onPanel(row, 'add')}
+          aria-label={t('panel.addFor', { name })}
+        />
       )}
       {onPanel && row.panel && (
-        <Button onClick={() => onPanel(row, 'withdraw')} aria-label={t('panel.withdrawFor', { interviewer, name })}>
-          {t('panel.withdraw')}
-        </Button>
+        <IconButton
+          label={t('panel.withdraw')}
+          icon={<UserMinus aria-hidden="true" className="size-4" />}
+          onClick={() => onPanel(row, 'withdraw')}
+          aria-label={t('panel.withdrawFor', { interviewer, name })}
+        />
       )}
     </>
   );
@@ -424,9 +457,13 @@ export function RowAction({ row }: { row: InterviewRow }) {
   const action = rowAction(row, onSchedule !== null);
   const name = row.candidate ?? t('unnamed');
   const starts = start && startable(row, onSchedule !== null) && (
-    <Button disabled={start.pending} onClick={() => start.onStart(row.id)} aria-label={t('startFor', { name })}>
-      {t('start')}
-    </Button>
+    <IconButton
+      label={t('start')}
+      icon={<Play aria-hidden="true" className="size-4" />}
+      disabled={start.pending}
+      onClick={() => start.onStart(row.id)}
+      aria-label={t('startFor', { name })}
+    />
   );
   // The guide (AIV-P2-003) opens on the scorecard page, beside "Start interview".
   const guideLink = (action?.kind === 'guideReady' || action?.kind === 'guideFailed') && (
@@ -443,17 +480,23 @@ export function RowAction({ row }: { row: InterviewRow }) {
     return (
       <>
         {action?.kind === 'schedule' && (
-          <Button onClick={() => onSchedule?.(row)} aria-label={t('schedule.openFor', { name })}>
-            {t('schedule.open')}
-          </Button>
+          <IconButton
+            label={t('schedule.open')}
+            icon={<CalendarPlus aria-hidden="true" className="size-4" />}
+            onClick={() => onSchedule?.(row)}
+            aria-label={t('schedule.openFor', { name })}
+          />
         )}
         {starts}
         {guideLink}
         {/* AIV-P1-310: a booked interview that has not started can be moved. */}
         {onSchedule && row.status === 'scheduled' && (
-          <Button onClick={() => onSchedule(row)} aria-label={t('schedule.moveFor', { name })}>
-            {t('schedule.move')}
-          </Button>
+          <IconButton
+            label={t('schedule.move')}
+            icon={<CalendarClock aria-hidden="true" className="size-4" />}
+            onClick={() => onSchedule(row)}
+            aria-label={t('schedule.moveFor', { name })}
+          />
         )}
       </>
     );
@@ -461,6 +504,7 @@ export function RowAction({ row }: { row: InterviewRow }) {
   if (nextRound && planNext) {
     const round = nextRound.name ?? t('roundNumber', { n: nextRound.round });
     return (
+      // The row's one action, so it keeps its words (AIV-P1-319).
       <Button
         disabled={planNext.pending}
         onClick={() => planNext.onPlan(row.id)}

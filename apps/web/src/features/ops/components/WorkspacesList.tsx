@@ -2,7 +2,8 @@
 
 import type { Messages } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, Input, Label, ValueBasis, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, IconButton, Input, Label, ValueBasis, type DataTableColumn } from '@credalent/ui';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import {
   workspaceHref,
@@ -104,12 +105,19 @@ function Pager({ page, pageCount, onPage }: { page: number; pageCount: number; o
     <>
       <span>{t('pages', { page, count: pageCount })}</span>
       <span className="flex gap-2">
-        <Button size="compact" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          {t('previous')}
-        </Button>
-        <Button size="compact" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
-          {t('next')}
-        </Button>
+        {/* Icon buttons, their words in a tooltip and the name (AIV-P1-319). */}
+        <IconButton
+          label={t('previous')}
+          icon={<ChevronLeft aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+        />
+        <IconButton
+          label={t('next')}
+          icon={<ChevronRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+          disabled={page >= pageCount}
+          onClick={() => onPage(page + 1)}
+        />
       </span>
     </>
   );

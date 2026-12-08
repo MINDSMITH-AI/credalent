@@ -6,7 +6,8 @@
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
 // - an interview started, done or cancelled without ever having a time is a record: it has a group of its own.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
+import { Button, IconButton } from '@credalent/ui';
+import { CalendarSearch, Play } from 'lucide-react';
 import { use } from 'react';
 import { byJob, type CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
@@ -132,19 +133,22 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
           </div>
           <LetPickButton row={row} times={times.map((time) => time.start)} />
           <div className="-ms-3 flex flex-wrap gap-1">
-            <Button size="compact" variant="ghost" onClick={() => schedule.onOpen(row)}>
-              {c('another')}
-            </Button>
+            {/* Icon buttons, their words in a tooltip and the name (AIV-P1-319); "Let … pick" emails, so it keeps words. */}
+            <IconButton
+              variant="ghost"
+              label={c('another')}
+              icon={<CalendarSearch aria-hidden="true" className="size-4" />}
+              onClick={() => schedule.onOpen(row)}
+            />
             {start && (
-              <Button
-                size="compact"
+              <IconButton
                 variant="ghost"
+                label={t('start')}
+                icon={<Play aria-hidden="true" className="size-4" />}
                 disabled={start.pending}
                 onClick={() => start.onStart(row.id)}
                 aria-label={t('startFor', { name })}
-              >
-                {t('start')}
-              </Button>
+              />
             )}
           </div>
         </div>

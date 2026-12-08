@@ -17,7 +17,9 @@ import {
   RadioGroup,
   SuccessBanner,
   UploadIcon,
+  IconButton,
 } from '@credalent/ui';
+import { RotateCw, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ComponentProps, type ReactNode } from 'react';
@@ -229,17 +231,19 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                       {rowText(row)}
                       {row.check && !row.added && <CheckFlags check={row.check} repeat={check.repeats.has(row.key)} />}
                       {row.upload.phase === 'error' && row.upload.message === 'failed' && !row.added && (
-                        <Button
+                        <IconButton
                           className="ms-auto shrink-0"
+                          label={t('retryShort')}
+                          icon={<RotateCw aria-hidden="true" className="size-4" />}
                           aria-label={t('retry', { name: row.name })}
                           onClick={() => props.onRetry(row.key)}
-                        >
-                          {t('retryShort')}
-                        </Button>
+                        />
                       )}
                       {row.upload.phase === 'error' && !row.added && (
-                        <Button
+                        <IconButton
                           data-remove
+                          label={t('removeShort')}
+                          icon={<X aria-hidden="true" className="size-4" />}
                           className={`shrink-0 ${row.upload.message === 'failed' ? '' : 'ms-auto'}`}
                           aria-label={t('remove', { name: row.name })}
                           onClick={(event) => {
@@ -252,9 +256,7 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
                             props.onRemove(row.key);
                             next?.focus();
                           }}
-                        >
-                          {t('removeShort')}
-                        </Button>
+                        />
                       )}
                     </span>
                     {row.upload.phase === 'uploading' && (

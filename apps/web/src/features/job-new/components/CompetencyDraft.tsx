@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  IconButton,
   Chip,
   DataTable,
   EvidenceHighlight,
@@ -21,6 +22,7 @@ import {
   Textarea,
   type DataTableColumn,
 } from '@credalent/ui';
+import { Check, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import {
   RUBRIC_MAX,
   isSuggestion,
@@ -521,25 +523,37 @@ function ActionsCell({ row }: { row: Row }) {
     <div className="flex gap-2">
       {/* One button for Edit and Done, so focus stays on it when editing ends. */}
       {!row.removed && (
-        <Button
-          size="compact"
+        <IconButton
+          label={row.editing ? t('done') : t('editAction')}
+          icon={
+            row.editing ? (
+              <Check aria-hidden="true" className="size-4" />
+            ) : (
+              <Pencil aria-hidden="true" className="size-4" />
+            )
+          }
           aria-label={row.editing ? undefined : t('edit', { name })}
           onClick={() => (row.editing ? row.on.onDone() : row.on.onEdit(row.id))}
-        >
-          {row.editing ? t('done') : t('editAction')}
-        </Button>
+        />
       )}
       {/* One button for Remove and Restore (Add for a suggestion), in the same place, so focus stays on it. */}
-      <Button
-        size="compact"
+      <IconButton
         variant="ghost"
+        label={!row.removed ? t('removeAction') : isSuggestion(row) ? t('addAction') : t('restoreAction')}
+        icon={
+          !row.removed ? (
+            <Trash2 aria-hidden="true" className="size-4" />
+          ) : isSuggestion(row) ? (
+            <Plus aria-hidden="true" className="size-4" />
+          ) : (
+            <Undo2 aria-hidden="true" className="size-4" />
+          )
+        }
         aria-label={
           !row.removed ? t('remove', { name }) : isSuggestion(row) ? t('addFromPack', { name }) : t('restore', { name })
         }
         onClick={() => (row.removed ? row.on.onRestore(row.id) : row.on.onRemove(row.id))}
-      >
-        {!row.removed ? t('removeAction') : isSuggestion(row) ? t('addAction') : t('restoreAction')}
-      </Button>
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { CalendarPlus } from 'lucide-react';
 import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import {
   Button,
@@ -9,6 +10,7 @@ import {
   Dialog,
   DialogClose,
   DialogFooter,
+  IconButton,
   Input,
   Label,
   RadioGroup,
@@ -120,6 +122,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <Button size="touch">{sample.buttons.touch}</Button>
             <Button size="large">{sample.buttons.large}</Button>
             <Button size="wrap">{sample.buttons.wrap}</Button>
+            <IconButton label={sample.buttons.icon} icon={<CalendarPlus aria-hidden="true" className="size-4" />} />
           </div>
         </Section>
 

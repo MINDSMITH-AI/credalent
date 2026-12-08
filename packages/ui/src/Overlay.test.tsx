@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
 import { Card } from './Card.tsx';
+import { IconButton } from './IconButton.tsx';
 import { Toast, ToastProvider } from './Toast.tsx';
 import { Tooltip } from './Tooltip.tsx';
 
@@ -109,5 +110,42 @@ describe('Card', () => {
     expect(document.querySelector('[aria-busy]')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: 'Evidence' })).toBeTruthy();
+  });
+});
+
+describe('IconButton', () => {
+  it('names itself by its label and shows the label in a tooltip on keyboard focus', async () => {
+    const onClick = vi.fn();
+    render(
+      <IconButton
+        label="Add meeting link"
+        aria-label="Add meeting link for Karim Nasser"
+        icon={<svg aria-hidden="true" />}
+        onClick={onClick}
+      />,
+    );
+    await userEvent.tab();
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Add meeting link');
+    await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Karim Nasser' }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  // SAFETY: mutation check: a disabled IconButton rendered without the Tooltip -> this test failed (focus lost)
+  it('keeps its button, and keyboard focus, while it turns disabled and back (a pending action)', async () => {
+    const { rerender } = render(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} />);
+    await userEvent.tab();
+    const button = screen.getByRole('button', { name: 'Start interview' });
+    rerender(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} disabled />);
+    expect(screen.getByRole('button', { name: 'Start interview' })).toBe(button);
+    rerender(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} />);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('a disabled one keeps its name and shows no tooltip on hover', async () => {
+    render(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} disabled />);
+    const button = screen.getByRole('button', { name: 'Start interview' });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    await userEvent.hover(button);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

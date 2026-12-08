@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -96,6 +96,11 @@ const cellsOf = (name: string) =>
   within(screen.getByText(name).closest('tr') as HTMLElement)
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
+
+const actions = (name: string) =>
+  within(screen.getByText(name).closest('tr') as HTMLElement)
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label'));
 
 describe('Scenario: Ongoing interviews', () => {
   it('Daniel Novak\'s row reads as the artboard does, with the signed-in member as "You"', () => {
@@ -216,13 +221,13 @@ describe('Row action by status', () => {
       status: 'to_schedule',
     });
     show(ready({ rows: [unscheduled, karim], schedule }));
-    expect(cellsOf('Omar Al Suwaidi').at(-1)).toBe('ScheduleStart interview');
-    expect(cellsOf('Karim Nasser').at(-1)).toBe('Start interviewReschedule');
+    expect(actions('Omar Al Suwaidi')).toEqual(['Schedule Omar Al Suwaidi', 'Start interview with Omar Al Suwaidi']);
+    expect(actions('Karim Nasser')).toEqual(['Start interview with Karim Nasser', 'Reschedule Karim Nasser']);
   });
 
   // AIV-P1-220, WCAG 2.5.3 Label in Name: voice control reaches a control by the words it shows.
   // SAFETY: mutation check: restored "Open the interview guide for {name}" -> this test failed on "Guide ready"
-  it('every action\'s accessible name starts with its visible text, a ready guide beside "Start interview" included', () => {
+  it("every action's accessible name starts with its visible text or its icon's tooltip, a ready guide included", async () => {
     const schedule = { onOpen: vi.fn(), done: false, row: null, people: null } as unknown as NonNullable<
       Extract<InterviewsListView, { status: 'ready' }>['schedule']
     >;
@@ -236,7 +241,10 @@ describe('Row action by status', () => {
     for (const tr of screen.getAllByRole('row').slice(1)) {
       const action = within(tr).getAllByRole('cell').at(-1) as HTMLElement;
       for (const control of [...within(action).queryAllByRole('button'), ...within(action).queryAllByRole('link')]) {
-        const visible = control.textContent ?? '';
+        // An icon button's words are its tooltip, shown on focus.
+        if (!control.textContent) act(() => control.focus());
+        const visible = control.textContent || ((await screen.findByRole('tooltip')).textContent ?? '');
+        act(() => control.blur());
         seen.add(visible);
         expect((control.getAttribute('aria-label') ?? visible).startsWith(visible), visible).toBe(true);
       }

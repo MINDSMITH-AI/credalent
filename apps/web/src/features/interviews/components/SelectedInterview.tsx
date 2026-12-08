@@ -2,6 +2,7 @@
 // AIV-P1-311: "Selected" beside the calendar (InterviewsCal.dc.html): the chosen interview, no pop-up. Deviations:
 // - its actions are outlined, not ink: "Schedule interview" is the page's one primary button (DESIGN.md);
 // - "More actions" holds what the list offers and the artboard does not draw (start, meeting link, interviewers);
+// - the "More actions" interview actions are icon buttons, their words in a tooltip and the name, as in the list (AIV-P1-319);
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
 // - the ring's number is the evidence score; its accessible name adds the "up to" range (AGENTS.md 1.6).
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
