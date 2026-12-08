@@ -10,6 +10,7 @@
 // - the toolbar is the shared buttons and segmented control, so its other views have no white ground;
 // - the legend says "Suggested time", as the rest of the page does, not "Suggested slot";
 // - an interview is drawn 45 minutes long, the one length the product has;
+// - the hours stand in the body face, and the legend keeps to one row from a laptop's width up (AIV-P1-380);
 // - Monday to Friday for every workspace: workspaces have no country yet.
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, SegmentedControl, Tooltip } from '@credalent/ui';
@@ -231,7 +232,7 @@ function Legend({ view }: { view: CalendarView }) {
   return (
     <ul
       aria-label={c('legend')}
-      className="interview-legend flex flex-wrap gap-x-3.5 gap-y-1.5 border-t border-border px-4 py-3 text-meta text-text-2"
+      className="interview-legend flex flex-wrap gap-x-3 gap-y-1.5 lg:flex-nowrap border-t border-border px-4 py-3 text-meta text-text-2"
     >
       {looks.map((look) => {
         const Icon = LOOK_ICONS[look];

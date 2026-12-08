@@ -27,6 +27,7 @@ export default async function JobInterviewsPage({ params }: PageProps<'/app/jobs
     <div className="flex flex-col gap-6">
       <InterviewsClient
         {...data}
+        showJob={false}
         empty={
           <div className="flex flex-col items-start gap-4">
             <p className="max-w-[72ch] text-body text-text">{t('interviews.emptyJob')}</p>

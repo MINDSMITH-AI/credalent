@@ -11,7 +11,10 @@ import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel.tsx';
 import { useAssistantController } from '@/features/assistant/hooks/useAssistantController.ts';
 
-type Props = Pick<AppShellProps, 'member' | 'screens' | 'counts' | 'clients' | 'workspaces' | 'children'> & {
+type Props = Pick<
+  AppShellProps,
+  'member' | 'screens' | 'counts' | 'interviewsDue' | 'clients' | 'workspaces' | 'children'
+> & {
   intl: Omit<ComponentProps<typeof IntlProvider>, 'children'>;
   theme: Theme;
 };

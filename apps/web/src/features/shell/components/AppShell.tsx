@@ -20,6 +20,8 @@ export type AppShellProps = {
   screens: readonly NavigationEntry[];
   /** A section's count beside its name: Interviews is the member's ongoing interviews. None, or zero, shows no count. */
   counts: Partial<Record<ScreenId, number>>;
+  /** Of the Interviews count, the scorecards due: the badge's accessible name reads "3 interviews, 1 scorecard due". */
+  interviewsDue?: number | undefined;
   /** An agency's clients, each a link to its jobs (AIV-P1-165); null or absent for an in-house team: no Clients entry. */
   clients?: readonly { id: string; name: string }[] | null;
   /** The member's workspaces for the top bar's switcher (AIV-P1-055); null with one: only its name shows. */
@@ -108,6 +110,7 @@ export function AppShell({
   member,
   screens,
   counts,
+  interviewsDue,
   clients,
   workspaces,
   switcherOpen,
@@ -257,7 +260,20 @@ export function AppShell({
                   // The space keeps the link's name "Interviews 5" for assistive technology.
                   <>
                     {' '}
-                    <span className="ms-auto text-meta tabular-nums">{counts[id]}</span>
+                    <span
+                      aria-hidden={id === 'interviews' && interviewsDue !== undefined}
+                      className="ms-auto text-meta tabular-nums"
+                    >
+                      {counts[id]}
+                    </span>
+                    {id === 'interviews' && interviewsDue !== undefined && (
+                      <span className="sr-only">
+                        {t('nav.interviewsBadge', {
+                          interviews: (counts[id] ?? 0) - interviewsDue,
+                          due: interviewsDue,
+                        })}
+                      </span>
+                    )}
                   </>
                 )}
               </Link>

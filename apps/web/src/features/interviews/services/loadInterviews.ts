@@ -301,10 +301,12 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
  * The sidebar's Interviews count: the member's ongoing interviews, the same list the page's "Ongoing" tab shows. Null
  * with no workspace, or when the read fails: the shell then shows no count rather than break every page.
  */
-export async function countOngoingInterviews(): Promise<number | null> {
+export async function countOngoingInterviews(): Promise<{ total: number; due: number } | null> {
   try {
     const result = await inActiveWorkspace((ctx) => getInterviews().listInterviews(ctx, 'ongoing'));
-    return result && result.value.length;
+    return (
+      result && { total: result.value.length, due: result.value.filter((i) => i.status === 'scorecard_due').length }
+    );
   } catch (error) {
     // Next's redirect (no session) and 403 signals pass through.
     unstable_rethrow(error);

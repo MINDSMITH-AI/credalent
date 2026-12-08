@@ -25,9 +25,11 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
     <>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-display text-section">{c('title')}</h2>
-        <span className="text-meta text-text-2 tabular-nums">
-          {c('people', { count: new Set(waiting.map((row) => row.candidateId)).size })}
-        </span>
+        {waiting.length > 0 && (
+          <span className="text-meta text-text-2 tabular-nums">
+            {c('people', { count: new Set(waiting.map((row) => row.candidateId)).size })}
+          </span>
+        )}
       </div>
       {waiting.length === 0 && <p className="text-meta text-text-2">{c('none')}</p>}
       {byJob(waiting).map(({ jobId, job, rows }) => (

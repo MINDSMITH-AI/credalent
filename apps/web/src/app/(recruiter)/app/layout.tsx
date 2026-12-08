@@ -108,7 +108,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       member={member}
       theme={theme}
       screens={screens}
-      counts={{ ...(worth ? { inbox: worth } : {}), ...(ongoing ? { interviews: ongoing } : {}) }}
+      counts={{ ...(worth ? { inbox: worth } : {}), ...(ongoing?.total ? { interviews: ongoing.total } : {}) }}
+      interviewsDue={ongoing?.total ? ongoing.due : undefined}
       clients={clients}
       workspaces={workspaces}
     >
