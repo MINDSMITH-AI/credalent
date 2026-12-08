@@ -4,6 +4,7 @@ import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import {
   answerByChoices,
   atLevel,
+  decisionPackOf,
   defaultTicks,
   sendReason,
   shortlistRows,
@@ -115,5 +116,23 @@ describe('sendReason', () => {
     expect(sendReason(true, [at('verifyFirst')])).toBe('noInterview');
     expect(sendReason(true, [])).toBe('noInterview');
     expect(sendReason(true, [at('interview')])).toBeNull();
+  });
+});
+
+describe('decisionPackOf', () => {
+  it('AIV-P1-329: the newest decided pack wins over a newer open one; else the newest open one; else none', () => {
+    expect(
+      decisionPackOf([
+        { id: 'new', status: 'ready' },
+        { id: 'old', status: 'decided' },
+      ]),
+    ).toEqual({ id: 'old', decided: true });
+    expect(
+      decisionPackOf([
+        { id: 'new', status: 'ready' },
+        { id: 'old', status: 'ready' },
+      ]),
+    ).toEqual({ id: 'new', decided: false });
+    expect(decisionPackOf([])).toBeNull();
   });
 });

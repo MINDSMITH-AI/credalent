@@ -20,7 +20,7 @@ import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { NOTE_MAX } from '../domain/pack.ts';
-import { sendReason, type SendPage, type SendView, type ShortlistRow } from '../domain/send.ts';
+import { defaultTicks, sendReason, type SendPage, type SendView, type ShortlistRow } from '../domain/send.ts';
 import { ClientGlance } from './ClientGlance.tsx';
 import { ClientPage } from './ClientPage.tsx';
 import { PackList } from './PackList.tsx';
@@ -63,7 +63,11 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
     members: chosen,
     branding,
   };
-  const reason = page.guide ? (view.ticked.size === 0 ? sendReason(true, page.rows) : null) : 'noGuide';
+  const reason = page.guide
+    ? view.ticked.size === 0 && !view.showSent
+      ? sendReason(true, page.rows)
+      : null
+    : 'noGuide';
   return (
     <div className="flex flex-col gap-6">
       <DecisionState page={page} reason={reason} />
@@ -200,7 +204,7 @@ function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<ty
         (decision.packId ? (
           // packHref builds the path from opaque ids, which typed routes cannot check.
           <Link href={packHref(page.jobId, decision.packId) as Route} className={buttonClassName('secondary')}>
-            {t('recordDecision')}
+            {t(decision.mayDecide ? 'recordDecision' : 'openDecisionPack')}
           </Link>
         ) : (
           <p className="max-w-[72ch] text-body text-text-2">{t('noPack')}</p>
@@ -294,9 +298,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
             : t('decisionPack.send.showEveryone', { count: rows.length })}
         </Button>
       )}
-      {first.some((r) => r.suggestion === 'interview') && (
-        <p className="text-meta text-text-2">{t('decisionPack.send.ticked')}</p>
-      )}
+      {defaultTicks(rows).length > 0 && <p className="text-meta text-text-2">{t('decisionPack.send.ticked')}</p>}
     </>
   );
 }

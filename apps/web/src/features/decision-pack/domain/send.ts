@@ -58,9 +58,21 @@ export const defaultTicks = (rows: readonly ShortlistRow[]) =>
 export const sendReason = (guide: boolean, rows: readonly ShortlistRow[]): 'noGuide' | 'noInterview' | null =>
   !guide ? 'noGuide' : defaultTicks(rows).length === 0 ? 'noInterview' : null;
 
-/** Where the job's decision stands: the latest pack's, and the pack to record on. */
+/**
+ * Where the job's decision stands. `recorded`: the newest decided pack, who recorded it and when. `none`: the newest
+ * pack still open (null when the job has none) and whether this reader may record on it (`decision.record`).
+ */
 export type DecisionState =
-  { state: 'none'; packId: string | null } | { state: 'recorded'; packId: string; by: string | null; at: Date };
+  | { state: 'none'; packId: string | null; mayDecide: boolean }
+  | { state: 'recorded'; packId: string; by: string | null; at: Date };
+
+/** The packs (newest first) that carry the decision state: the newest decided one, else the newest open one. */
+export const decisionPackOf = (
+  packs: readonly { id: string; status: string }[],
+): { id: string; decided: boolean } | null => {
+  const pack = packs.find((p) => p.status === 'decided') ?? packs[0];
+  return pack ? { id: pack.id, decided: pack.status === 'decided' } : null;
+};
 
 /** UAE working days: Saturday and Sunday off. */
 const weekday = (isoDate: string) => ![0, 6].includes(new Date(`${isoDate}T12:00:00Z`).getUTCDay());

@@ -49,7 +49,7 @@ const page = (over: Partial<SendPage> = {}): SendPage => ({
   applicants: 21,
   rows: ROWS,
   guide: true,
-  decision: { state: 'none', packId: null },
+  decision: { state: 'none', packId: null, mayDecide: true },
   recipient: { name: 'Huda Client', email: 'huda@example.com' },
   answerBy: ['2026-12-08', '2026-12-09', '2026-12-11'],
   outbound: true,
@@ -161,7 +161,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
   });
 
   it('Scenario: AIV-P1-329 decision state: "Record decision" opens the pack; a recorded decision says who and when', () => {
-    show(page({ decision: { state: 'none', packId: id(7) } }));
+    show(page({ decision: { state: 'none', packId: id(7), mayDecide: true } }));
     expect(screen.getByRole('link', { name: 'Record decision' }).getAttribute('href')).toContain(id(7));
     cleanup();
     show(
@@ -171,6 +171,40 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     );
     expect(screen.getByText(/Decisions recorded by Layla Haddad on 5 Dec 2026/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Record decision' })).toBeNull();
+  });
+
+  it('Scenario: AIV-P1-329 a reader who may not record is not offered "Record decision"', () => {
+    show(page({ decision: { state: 'none', packId: id(7), mayDecide: false } }));
+    expect(screen.queryByRole('link', { name: 'Record decision' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open decision pack' }).getAttribute('href')).toContain(id(7));
+  });
+
+  it('Scenario: AIV-P1-329 no pack yet: the top says where a decision is recorded, with no link', () => {
+    show(page());
+    expect(screen.getByText(/A decision is recorded on a decision pack/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Record decision' })).toBeNull();
+  });
+
+  it('Scenario: AIV-P1-329 after a send, "no one is at Interview" is not shown', () => {
+    const sharedAt = new Date();
+    show(
+      page({
+        rows: ROWS.slice(3),
+        sent: {
+          packId: id(20),
+          client: 'Huda Client',
+          sharedAt,
+          today: true,
+          undoUntil: null,
+          openedAt: null,
+          decided: 0,
+          of: 1,
+          interviews: 0,
+          links: [{ shareId: id(21), client: 'Huda Client' }],
+        },
+      }),
+    );
+    expect(screen.queryByText('No one is at Interview yet, so there is nothing to send.')).toBeNull();
   });
 
   it('Scenario Outline: the job has no client contact: step 2 asks for a name and email', async () => {

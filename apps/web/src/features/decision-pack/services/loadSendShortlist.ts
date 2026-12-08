@@ -15,6 +15,7 @@ import { outboundOn } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   answerByChoices,
+  decisionPackOf,
   shortlistRows,
   type DecisionState,
   type SendPage,
@@ -100,12 +101,15 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
       const packs = await getDecisions().listPacks(ctx, jobId);
       const { rows, applicants } = await shortlistIn(ctx, jobId);
       const guide = (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId)) !== null;
-      const latest = packs[0] ? await getDecisions().getPack(ctx, packs[0].id) : null;
-      const decidedBy = latest?.decisions[0]?.decidedBy;
+      const target = decisionPackOf(packs);
+      const pack = target ? await getDecisions().getPack(ctx, target.id) : null;
+      const decidedAt = pack?.decisions.map((d) => d.decidedAt).toSorted((x, y) => y.getTime() - x.getTime())[0];
+      const decidedBy = pack?.decisions.find((d) => d.decidedAt === decidedAt)?.decidedBy;
       const by = decidedBy ? await getIdentity().getUser(decidedBy, ctx) : null;
-      const decision: DecisionState = latest?.decisions[0]
-        ? { state: 'recorded', packId: latest.id, by: by?.displayName ?? null, at: latest.decisions[0].decidedAt }
-        : { state: 'none', packId: latest?.id ?? null };
+      const decision: DecisionState =
+        target?.decided && pack && decidedAt
+          ? { state: 'recorded', packId: pack.id, by: by?.displayName ?? null, at: decidedAt }
+          : { state: 'none', packId: pack?.id ?? null, mayDecide: pack?.mayDecide ?? false };
       return {
         jobId,
         job: header.job.title,

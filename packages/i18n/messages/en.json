@@ -3419,6 +3419,7 @@
       "decisionTitle": "Decision",
       "decisionNone": "No decision recorded yet",
       "recordDecision": "Record decision",
+      "openDecisionPack": "Open decision pack",
       "noPack": "A decision is recorded on a decision pack. Add candidates to one from the ranking.",
       "noGuide": "This job has no approved scoring guide yet, so there is nothing to rank or send. Approve the guide first.",
       "toGuide": "Open the scoring guide",
