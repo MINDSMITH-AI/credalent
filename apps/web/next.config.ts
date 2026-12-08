@@ -52,6 +52,8 @@ type Header = { key: string; value: string };
  */
 export function securityHeaders(phase: string): Header[] {
   const dev = phase === PHASE_DEVELOPMENT_SERVER;
+  // AIV-P1-214: the end-to-end tests' Azurite, under `next dev` only and only when the emulator is on (env.ts: local).
+  const emulator = dev && process.env['AZURE_STORAGE_EMULATOR'] === 'on' && process.env['AZURE_STORAGE_BLOB_URL'];
   const csp = [
     "default-src 'self'",
     // shortcut: 'unsafe-inline' scripts, because Next.js inlines its hydration payload and a nonce needs the CSP set in
@@ -65,7 +67,7 @@ export function securityHeaders(phase: string): Header[] {
     "font-src 'self'",
     // The browser uploads straight to Blob storage with a signed URL (AIV-P0-016).
     // shortcut: any storage account; narrow to AZURE_STORAGE_BLOB_URL's account when the CSP moves to the proxy.
-    "connect-src 'self' https://*.blob.core.windows.net",
+    `connect-src 'self' https://*.blob.core.windows.net${emulator ? ` ${new URL(emulator).origin}` : ''}`,
     "object-src 'none'",
     "base-uri 'self'",
     // The OAuth consent returns to ChatGPT's and Claude's callbacks (AIV-P1-224); the stand-in client only in dev.

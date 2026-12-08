@@ -2,11 +2,12 @@ import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
 import type { EvidencePortal } from '@credalent/evidence';
 import { createEvidencePortal } from '@credalent/evidence/composition';
-import { createBlobStore, createPortalUploads } from '@credalent/files/composition';
+import { createPortalUploads } from '@credalent/files/composition';
 import { createApprovedRubricReads, readJobTitleAsSystem } from '@credalent/jobs/composition';
 import { workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { getDb } from './db';
 import { env } from './env';
+import { blobStore } from './files';
 
 let portal: EvidencePortal | undefined;
 let uploads: ReturnType<typeof createPortalUploads> | null | undefined;
@@ -14,9 +15,9 @@ let uploads: ReturnType<typeof createPortalUploads> | null | undefined;
 /** The upload portal's uploads (AIV-P1-041); null when this environment has no storage account, so none is offered. */
 export function getPortalUploads(): ReturnType<typeof createPortalUploads> | null {
   if (uploads !== undefined) return uploads;
-  const { AZURE_STORAGE_BLOB_URL: url, MALWARE_SCANNING } = env();
-  uploads = url
-    ? createPortalUploads({ db: getDb(), blobs: createBlobStore({ url }), malwareScanning: MALWARE_SCANNING === 'on' })
+  const blobs = blobStore();
+  uploads = blobs
+    ? createPortalUploads({ db: getDb(), blobs, malwareScanning: env().MALWARE_SCANNING === 'on' })
     : null;
   return uploads;
 }

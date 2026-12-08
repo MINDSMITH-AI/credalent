@@ -213,8 +213,13 @@ jobs:
           POSTGRES_PASSWORD: local_dev_only
           POSTGRES_DB: aivera
         options: --health-cmd "pg_isready -U aivera -d aivera" --health-interval 2s --health-timeout 3s --health-retries 30
+      # AIV-P1-214: Blob storage for the main app's uploads (tests/e2e/azurite.ts makes its containers). Same tag as
+      # docker-compose.yml; its API version must be the one @azure/storage-blob sends.
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
     env:
       E2E_DATABASE_URL: postgres://aivera_app:local_dev_only@postgres:5432/aivera
+      E2E_AZURE_STORAGE_BLOB_URL: http://azurite:10000/devstoreaccount1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

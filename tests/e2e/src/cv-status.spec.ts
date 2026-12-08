@@ -25,9 +25,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // (D), read but not assessable (F, its mapping failed for good), refused by Azure's content filter (R), and read but
 // with the mapping refused by the content filter (M). States are set in the database as the worker leaves them; no
 // worker runs.
-// The e2e server has no storage account, so no file can be named there (getFiles() is null) and the rows read
-// "Unnamed applicant": the file name standing in is proven by loadRanking.test.ts, loadProfile.test.ts, Ranking.test.tsx
-// and CandidateProfile.test.tsx, its absence from the log by the mutation-checked test in loadRanking.test.ts.
+// The e2e server has storage (AIV-P1-214), so an unnamed applicant's profile is titled by the CV's file name (cv-a.pdf);
+// its absence from the log is the mutation-checked test in loadRanking.test.ts.
 // Serial: the refresh and the retry change A's and C's rows.
 test.describe.configure({ mode: 'serial' });
 
@@ -227,7 +226,7 @@ test('Scenario: The ranking and an open profile refresh on their own when CV A f
   await openRanking(page);
   const profile = await context.newPage();
   await profile.goto(`/app/candidates/${ids['A']}?job=${jobId}`);
-  await expect(profile.getByRole('heading', { level: 1 })).toHaveText('Unnamed applicant');
+  await expect(profile.getByRole('heading', { level: 1 })).toHaveText('cv-a.pdf');
   await expect(profile.getByText('Reading the CV…')).toBeVisible();
 
   // The worker reads the CV, names the applicant and assesses them, while both pages stay open.
@@ -300,7 +299,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/candidates/${ids['R']}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unnamed applicant');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('cv-r.pdf');
     await expect(
       page.getByText('Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.'),
     ).toBeVisible();
@@ -318,7 +317,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/candidates/${ids['M']}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unnamed applicant');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('cv-m.pdf');
     await expect(page.getByText(REFUSED_MAPPING)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Try again/ })).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('instructions aimed at the AI');
@@ -335,9 +334,9 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/candidates/${ids['F']}?job=${jobId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unnamed applicant');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('cv-f.pdf');
     await expect(page.getByText('We could not assess this CV. Try again.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Try again for Unnamed applicant' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again for cv-f.pdf' })).toBeVisible();
     await expectAccessible(page);
   });
 

@@ -12,8 +12,8 @@ import { AP, asAp, sendToYoussef, statusOf } from './portalRequest.ts';
 // AIV-P1-041, a step of J2: the candidate answers an evidence request on the upload portal, with no account. Youssef
 // Aziz has two open claims on Senior AI Engineer in AP's workspace "Demo" (seed.ts); each test sends him a fresh request
 // as AP would (AIV-P1-039's send, called on the module here) and opens its link. Sara's request stays the AIV-P1-038
-// preview's draft. This harness has no Blob storage, so the file step of "Sharing a link and a file" is proven against
-// Azurite in tests/integration/src/evidence-portal.test.ts; here a link is shared for each item.
+// preview's draft. The file step of "Sharing a link and a file" is proven against Azurite in
+// tests/integration/src/evidence-portal.test.ts; here a link is shared for each item.
 const ARABIC_CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
 const COST_CLAIM = 'I cut cost per request by 40%.';
 const DONE = 'Thank you, Youssef. Your evidence has gone to the hiring team for Senior AI Engineer.';

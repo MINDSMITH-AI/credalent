@@ -15,6 +15,7 @@
   "devDependencies": {
     "@auth/core": "0.41.3",
     "@axe-core/playwright": "4.14.1",
+    "@azure/storage-blob": "12.34.0",
     "@credalent/ai": "workspace:*",
     "@credalent/assessment": "workspace:*",
     "@credalent/audit": "workspace:*",

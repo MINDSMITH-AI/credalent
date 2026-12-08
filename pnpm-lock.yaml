@@ -1183,6 +1183,9 @@ importers:
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.65.2)
+      '@azure/storage-blob':
+        specifier: 12.34.0
+        version: 12.34.0
       '@credalent/ai':
         specifier: workspace:*
         version: link:../../packages/ai

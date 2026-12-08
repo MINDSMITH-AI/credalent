@@ -54,7 +54,7 @@ export function createIntake(
     (await workspaces.getWorkspace(ctx))?.synthetic === true;
   const authorize = (ctx: WorkspaceContext, action: Action, resource?: JobResource) =>
     workspaces.authorize(ctx, action, resource);
-  const applications = applicationUseCases({
+  const { checkEmails, ...applications } = applicationUseCases({
     storeFor: intakeStore,
     publishApplicationReceived: (tx, source) =>
       enqueue(tx, outbox, ApplicationReceivedV1, {
@@ -121,6 +121,7 @@ export function createIntake(
       const people = await displayNames(ctx.tx, ctx.workspaceId, [...new Set(personIds)]);
       return new Set(people.flatMap((person) => person.emails.map((email) => email.toLowerCase())));
     },
+    checkEmails,
     isSyntheticWorkspace,
     newId: () => uuidv7(),
     now,

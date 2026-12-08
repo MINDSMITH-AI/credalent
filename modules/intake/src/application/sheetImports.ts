@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import { IntakeError } from '../domain/application.ts';
+import { type CvCheck, IntakeError } from '../domain/application.ts';
 import {
   isValidMapping,
   MAX_SHEET_ROWS,
@@ -51,6 +51,12 @@ export type SheetPorts = {
   receiveBatch(ctx: WorkspaceContext, input: ReceiveBatchInput): Promise<{ batchId: string }>;
   /** Every email, lower-cased, of the people with an application on the job (the candidates module's record). */
   emailsOnJob(ctx: WorkspaceContext, jobId: string): Promise<Set<string>>;
+  /** Intake's own check before adding (AIV-P1-214): the other jobs and client submissions of each email's person. */
+  checkEmails(
+    ctx: WorkspaceContext,
+    jobId: string,
+    emails: string[],
+  ): Promise<Map<string, Pick<CvCheck, 'alsoIn' | 'submitted'>>>;
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   newId(): string;
   now(): Date;
@@ -68,7 +74,16 @@ export type SheetWorkerPorts = {
 /** One row of the check before adding: a person (with what became of their CV link) or a row number and its problem. */
 export type SheetRowView =
   | { row: number; problem: 'missing_name' | 'missing_email' | 'invalid_email' | 'on_job' }
-  | { row: number; problem: null; name: string; email: string; cv: 'attached' | 'unreadable' | 'none' };
+  | {
+      row: number;
+      problem: null;
+      name: string;
+      email: string;
+      cv: 'attached' | 'unreadable' | 'none';
+      /** As the Add CVs check says it: the person's other jobs, and their latest submission to this job's client. */
+      alsoIn: string[];
+      submitted: CvCheck['submitted'];
+    };
 
 export type SheetImportView = {
   id: string;
@@ -130,6 +145,8 @@ export function sheetImportUseCases(p: SheetPorts) {
       const sheet = await own(ctx, id);
       const headers = sheet.headers ?? [];
       const onJob = sheet.rows ? await p.emailsOnJob(ctx, sheet.jobId) : new Set<string>();
+      const usable = (sheet.rows ?? []).flatMap((r) => (r.problem === null && !onJob.has(r.email) ? [r.email] : []));
+      const checks = usable.length ? await p.checkEmails(ctx, sheet.jobId, usable) : new Map();
       return {
         id: sheet.id,
         jobId: sheet.jobId,
@@ -147,6 +164,8 @@ export function sheetImportUseCases(p: SheetPorts) {
                   name: r.name,
                   email: r.email,
                   cv: typeof r.cv === 'object' ? 'attached' : r.cv,
+                  alsoIn: checks.get(r.email)?.alsoIn ?? [],
+                  submitted: checks.get(r.email)?.submitted ?? null,
                 }
               : { row: r.row, problem: r.problem },
         ),

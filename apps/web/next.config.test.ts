@@ -1,5 +1,5 @@
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from 'next/constants';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import config, { securityHeaders } from './next.config.ts';
 
 describe('Scenario: The gallery is not shipped to production', () => {
@@ -41,6 +41,22 @@ describe('Scenario: Every page is served with security headers (AIV-P1-092)', ()
       "form-action 'self' https://*.ciamlogin.com https://accounts.google.com https://chatgpt.com https://claude.ai;",
     );
     expect(csp).toContain("connect-src 'self' https://*.blob.core.windows.net;");
+  });
+
+  // SAFETY: mutation check: dropped `dev &&` from the emulator origin -> this test failed (the build allowed http Azurite)
+  it('allows the storage emulator origin under next dev only, when it is on (AIV-P1-214)', () => {
+    vi.stubEnv('AZURE_STORAGE_EMULATOR', 'on');
+    vi.stubEnv('AZURE_STORAGE_BLOB_URL', 'http://127.0.0.1:10000/devstoreaccount1');
+    try {
+      expect(value(PHASE_DEVELOPMENT_SERVER, 'Content-Security-Policy')).toContain(
+        "connect-src 'self' https://*.blob.core.windows.net http://127.0.0.1:10000;",
+      );
+      expect(value(PHASE_PRODUCTION_BUILD, 'Content-Security-Policy')).toContain(
+        "connect-src 'self' https://*.blob.core.windows.net;",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   // `next start` serves the headers the build wrote to routes-manifest.json, so the build phase must carry HSTS.

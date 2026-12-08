@@ -8,7 +8,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
-import { databaseUrl } from '../playwright.config.ts';
+import { blobUrl, databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
@@ -19,9 +19,8 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 // done summary (Youssef Aziz, with no CV on record since 14 Nov, does not hold it on "Reading"). The live progress is
 // a job of this spec's own workspace with a CV received just now and not yet assessed; the latest five and the board's
 // figures are proven in AddCvs.test.tsx and addCvs.test.ts.
-// shortcut: this harness has no Blob storage (AZURE_STORAGE_BLOB_URL unset), so no CV is stored here: a dropped CV
-// within the limits fails at its upload ticket ("did not finish"); upload to ranking is proven against Azurite and
-// PostgreSQL in tests/integration/src/add-applicants.test.ts. Add the step here when Azurite joins the e2e harness.
+// The drop here fails each upload on purpose (`drop` aborts the PUT to Blob storage) to prove "Try again"; upload, check
+// and confirm through to the ranking are add-cvs-check.spec.ts (AIV-P1-214), which this page opens the same dialog for.
 const AP = 'ap@example.com';
 // Its own workspace and users for the empty job, the waiting scoring guide and the job-scoped member (made through the
 // contracts, as seed.ts does), so no seeded user, job or screenshot changes.
@@ -48,8 +47,9 @@ async function openFromJobs(page: Page, title: string, approved = true) {
 const pdf = (n: number) => ({ name: `cv-sample-${n}.pdf`, mimeType: 'application/pdf', buffer: `%PDF-1.7 ${n}` });
 const png = { name: 'photo-sample.png', mimeType: 'image/png', buffer: 'png' };
 
-/** Drops files on the drop zone, as a browser's drag and drop does. */
+/** Drops files on the drop zone, as a browser's drag and drop does; their PUT to Blob storage fails. */
 async function drop(page: Page, files: { name: string; mimeType: string; buffer: string }[]) {
+  await page.route(`${blobUrl}/**`, (route) => route.abort());
   const transfer = await page.evaluateHandle((list) => {
     const data = new DataTransfer();
     for (const f of list) data.items.add(new File([f.buffer], f.name, { type: f.mimeType }));

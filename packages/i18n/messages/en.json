@@ -2896,8 +2896,9 @@
     },
     "check": {
       "title": "Check before adding",
-      "caption": "{count, plural, one {# person to add} other {# people to add}}",
-      "captionOnJob": "{count, plural, one {# person to add} other {# people to add}} · {onJob} already on this job",
+      "caption": "{count, plural, one {# person to add} other {# people to add}}{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
+      "flags": "Duplicates and submissions",
+      "captionOnJob": "{count, plural, one {# person to add} other {# people to add}} · {onJob} already on this job{submitted, plural, =0 {} one { · # was already submitted to this client} other { · # were already submitted to this client}}",
       "row": "Row",
       "name": "Name",
       "email": "Email",

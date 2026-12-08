@@ -84,8 +84,10 @@ const webEnvSchema = z
     // Uploads (AIV-P0-016): the storage account's blob endpoint (infra/modules/storage.bicep); unset, no upload or
     // download is offered. MALWARE_SCANNING defaults on and the pilot and production refuse to start without it.
     // shortcut: malware scanning off in dev (synthetic data, owner decision 20 Nov 2026); the pilot sets MALWARE_SCANNING=on
-    AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https$/ }).optional(),
+    AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https?$/ }).optional(),
     MALWARE_SCANNING: z.enum(['on', 'off']).default('on'),
+    // AIV-P1-214: Azurite in the end-to-end tests, signed with its development account (server/files.ts). Local only.
+    AZURE_STORAGE_EMULATOR: z.enum(['on', 'off']).default('off'),
   })
   // Deployed environments must say which commit runs (health and the deploy smoke test rely on it).
   .refine((e) => e.APP_ENV === 'local' || e.COMMIT_SHA, { path: ['COMMIT_SHA'] })
@@ -93,6 +95,17 @@ const webEnvSchema = z
   .refine((e) => e.MALWARE_SCANNING === 'on' || ['local', 'dev', 'test'].includes(e.APP_ENV), {
     path: ['MALWARE_SCANNING'],
   })
+  // SAFETY: storage is never signed with a shared key, nor reached over http, outside a developer's machine and CI.
+  .refine((e) => e.AZURE_STORAGE_EMULATOR === 'off' || e.APP_ENV === 'local', { path: ['AZURE_STORAGE_EMULATOR'] })
+  .refine(
+    (e) =>
+      !e.AZURE_STORAGE_BLOB_URL ||
+      new URL(e.AZURE_STORAGE_BLOB_URL).protocol === 'https:' ||
+      e.AZURE_STORAGE_EMULATOR === 'on',
+    {
+      path: ['AZURE_STORAGE_BLOB_URL'],
+    },
+  )
   // SAFETY: the test client's callback is never an allowed redirect outside a developer's machine and CI.
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
   // Sending on needs what every send needs, so no confirmed action goes through with its email silently dropped.

@@ -3,9 +3,9 @@ import { completeCandidateSignUp, newAddress, signIn } from './auth.ts';
 import { expectAccessible, primaryButtons, themes } from './gallery.ts';
 
 // AIV-P3-008, journey J5 step 6: the apply form at /jobs/[slug]/apply, for the five synthetic jobs published
-// by seed.ts ("Candidate site employers"). This harness has no Blob storage (AZURE_STORAGE_BLOB_URL unset), so no CV is
-// stored here: the upload, the application, consent, link and outbox event in one transaction are proven against
-// Azurite and PostgreSQL in tests/integration/src/apply.test.ts, and the scan message in ApplyForm.test.tsx. This spec
+// by seed.ts ("Candidate site employers"). A CV uploads to this harness's Azurite and settles clean at once (AIV-P1-214);
+// the application, consent, link and outbox event in one transaction are proven against Azurite and PostgreSQL in
+// tests/integration/src/apply.test.ts, and the scan message in ApplyForm.test.tsx. This spec
 // covers the page, the way in from a job through sign-up (AIV-P3-016), the application in the recruiter's Inbox, the
 // keyboard path and axe. A guest calling the actions is tests/integration/src/apply.test.ts. Synthetic people only; each
 // candidate uses a new address, so a retry or a reused database never starts from "already applied".
@@ -197,12 +197,12 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(formHeading(tab, 'Senior AI Engineer')).toBeVisible();
   await tab.close();
   await formKept();
-  // Still said after signing in, so the CV is not left out unnoticed, until a file is chosen again. This harness has no
-  // storage, so that upload is tried and fails as any does here; that it goes with the application is proven in
-  // useApplyController.test.ts and, on PostgreSQL and Azurite, tests/integration/src/apply.test.ts.
+  // Still said after signing in, so the CV is not left out unnoticed, until a file is chosen again; that it goes with
+  // the application is proven in useApplyController.test.ts and, on PostgreSQL and Azurite, tests/integration/src/apply.test.ts.
   await expect(upload).toHaveAccessibleDescription(chooseAgain);
   await chooseCv();
-  await expect(upload).toHaveAccessibleDescription(/The upload did not finish\. Try again\.$/);
+  await expect(page.getByText('CV uploaded.')).toBeVisible();
+  await expect(upload).toHaveAccessibleDescription('PDF or Word, up to 10 MB.');
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });

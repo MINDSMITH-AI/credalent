@@ -282,6 +282,46 @@ export function applicationUseCases({
   newId,
   now,
 }: Ports) {
+  /**
+   * What each found person is already in (AIV-P1-102): this job, the workspace's other jobs, and their latest submission to
+   * this job's client. Keyed as `people` is (a CV hash, a sheet row's email); a key with no person is someone new.
+   */
+  async function placesFor<K>(
+    ctx: WorkspaceContext,
+    job: { jobId: string; clientId: string | null },
+    people: Map<K, { id: string; displayName: string } | null>,
+  ): Promise<Map<K, CvCheck>> {
+    const known = [...new Set([...people.values()].flatMap((p) => (p ? [p.id] : [])))];
+    const applications = await storeFor(ctx.tx).listForPeople(ctx.workspaceId, known);
+    const jobs = new Map<string, { title: string; clientId: string | null }>();
+    for (const id of new Set(applications.map((a) => a.jobId))) {
+      const summary = await jobSummary(ctx, id);
+      if (summary) jobs.set(id, summary);
+    }
+    const clients = job.clientId && known.length > 0 ? await clientNames(ctx) : new Map<string, string>();
+    const client = job.clientId && clients.get(job.clientId);
+    return new Map(
+      [...people].map(([key, person]): [K, CvCheck] => {
+        if (!person) return [key, { personId: null, displayName: null, onJob: false, alsoIn: [], submitted: null }];
+        const places = placesOf(
+          job,
+          applications.filter((a) => a.personId === person.id),
+          jobs,
+        );
+        return [
+          key,
+          {
+            personId: person.id,
+            displayName: person.displayName === UNNAMED_APPLICANT ? null : person.displayName,
+            onJob: places.onJob,
+            alsoIn: places.alsoIn,
+            submitted: places.submittedAt && client ? { client, at: places.submittedAt } : null,
+          },
+        ];
+      }),
+    );
+  }
+
   async function receive(
     ctx: WorkspaceContext,
     input: ReceiveApplicationInput,
@@ -422,28 +462,23 @@ export function applicationUseCases({
       // slow on Azure dev.
       const people = new Map<string, { id: string; displayName: string } | null>();
       for (const hash of new Set(cvHashes)) people.set(hash, await findPerson(ctx, { type: 'cv_hash', value: hash }));
-      const known = [...new Set([...people.values()].flatMap((p) => (p ? [p.id] : [])))];
-      const applications = await storeFor(ctx.tx).listForPeople(ctx.workspaceId, known);
-      const jobs = new Map<string, { title: string; clientId: string | null }>();
-      for (const id of new Set(applications.map((a) => a.jobId))) {
-        const summary = await jobSummary(ctx, id);
-        if (summary) jobs.set(id, summary);
-      }
-      const clients = job.clientId && known.length > 0 ? await clientNames(ctx) : new Map<string, string>();
-      return cvHashes.map((hash) => {
-        const person = people.get(hash) ?? null;
-        if (!person) return { personId: null, displayName: null, onJob: false, alsoIn: [], submitted: null };
-        const mine = applications.filter((a) => a.personId === person.id);
-        const places = placesOf({ jobId, clientId: job.clientId ?? null }, mine, jobs);
-        const client = job.clientId && clients.get(job.clientId);
-        return {
-          personId: person.id,
-          displayName: person.displayName === UNNAMED_APPLICANT ? null : person.displayName,
-          onJob: places.onJob,
-          alsoIn: places.alsoIn,
-          submitted: places.submittedAt && client ? { client, at: places.submittedAt } : null,
-        };
-      });
+      const checks = await placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
+      // Every hash is a key of `people`, so of `checks`.
+      return cvHashes.map((hash) => checks.get(hash) as CvCheck);
+    },
+
+    /**
+     * The same check for a sheet import's rows (AIV-P1-214), by the email each row is filed under, so it names the person
+     * the add would reach. Not in the contract: sheet imports call it through their port.
+     */
+    async checkEmails(ctx: WorkspaceContext, jobId: string, emails: string[]): Promise<Map<string, CvCheck>> {
+      await authorize(ctx, 'candidate.create');
+      const job = await jobResource(ctx, jobId);
+      if (!job) throw new IntakeError('job_not_found');
+      // shortcut: one findPerson per distinct email, as checkBatch does per CV (see its shortcut).
+      const people = new Map<string, { id: string; displayName: string } | null>();
+      for (const email of new Set(emails)) people.set(email, await findPerson(ctx, { type: 'email', value: email }));
+      return placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
     },
 
     // shortcut: no paging; the ranked table (AIV-P1-034) shows the first 7 in the browser, page here past ~500 applicants.

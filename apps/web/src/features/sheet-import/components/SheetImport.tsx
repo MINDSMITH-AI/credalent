@@ -5,9 +5,12 @@ import {
   Button,
   Card,
   Checkbox,
+  Chip,
+  ClockIcon,
   DataTable,
   FilePicker,
   Label,
+  PeopleIcon,
   PreviewBanner,
   Select,
   SuccessBanner,
@@ -36,7 +39,12 @@ import {
 // DataTable, Checkbox and PreviewBanner. Deviations:
 // - the card's entry on the Bring in candidates page is the session lead's (it links here); this page repeats its copy;
 // - the check before adding is this ticket's part of AIV-P1-102: the people to add with source "Spreadsheet" and each
-//   unusable row by its number only; duplicate merging and "already submitted to this client" stay with AIV-P1-102;
+//   unusable row by its number only; AIV-P1-214 adds the artboard's "Duplicates and submissions" column with the Add
+//   CVs check's "Also in" and "Submitted to" flags, and the caption's "already submitted to this client" clause;
+// - no "New" or "Duplicate merged" in that column: a row is matched by its email only, so a person with no other job
+//   reads the same as someone new, and nothing in a sheet is merged; the column is empty for both;
+// - no "Work found" and "Consent" columns: no CV is read before the add, and nobody is held back one by one
+//   (AIV-P1-104), as in "Add applicants";
 // - a row whose person is already on this job (AIV-P1-172) is one of those rows, "Already on this job", not a table row;
 // - the confirmation above the add button is AIV-P1-104's, as in "Add applicants".
 
@@ -202,12 +210,33 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
 
 type Person = Extract<SheetImportView['rows'][number], { problem: null }>;
 
+/** A row's flags from the Add CVs check (AIV-P1-214), the same words and icons; a warning, never a block. */
+function FlagsCell({ person }: { person: Person }) {
+  const t = useTranslations('addApplicants.check');
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {person.alsoIn.map((title) => (
+        <Chip key={title} tone="info" icon={<PeopleIcon />}>
+          {t('alsoIn', { title })}
+        </Chip>
+      ))}
+      {person.submitted && (
+        <Chip tone="warn" icon={<ClockIcon />}>
+          {t('submitted', { client: person.submitted.client, at: person.submitted.at })}
+        </Chip>
+      )}
+    </span>
+  );
+}
+const flagsCell = (person: Person) => <FlagsCell person={person} />;
+
 function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }) {
   const t = useTranslations('sheetImport.check');
   const tSheet = useTranslations('sheetImport');
   const tc = useTranslations();
   const people = peopleOf(p.view) as Person[];
   const onJob = onJobOf(p.view);
+  const submitted = people.filter((r) => r.submitted).length;
   const notes = p.view.rows.flatMap((r): { row: number; message: ReactNode }[] =>
     r.problem !== null
       ? [{ row: r.row, message: tSheet(`problems.${r.problem}`) }]
@@ -220,13 +249,18 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
     { id: 'name', header: t('name'), cell: (r) => r.name },
     { id: 'email', header: t('email'), cell: (r) => r.email },
     { id: 'source', header: t('source'), cell: () => tSheet('spreadsheet') },
+    { id: 'flags', header: t('flags'), cell: flagsCell },
     { id: 'cv', header: t('cv'), cell: (r) => t(`cvState.${r.cv}`) },
   ];
   return (
     <div className="flex flex-col gap-4">
       <h3 className="text-card text-text">{t('title')}</h3>
       <DataTable
-        caption={onJob ? t('captionOnJob', { count: people.length, onJob }) : t('caption', { count: people.length })}
+        caption={
+          onJob
+            ? t('captionOnJob', { count: people.length, onJob, submitted })
+            : t('caption', { count: people.length, submitted })
+        }
         columns={columns}
         rows={people}
         getRowId={(r) => String(r.row)}

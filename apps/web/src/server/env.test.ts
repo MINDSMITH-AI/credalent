@@ -14,6 +14,7 @@ describe('parseWebEnv', () => {
     expect(parseWebEnv(valid)).toEqual({
       ...valid,
       MALWARE_SCANNING: 'on',
+      AZURE_STORAGE_EMULATOR: 'off',
       OAUTH_TEST_CLIENT: 'off',
       OUTBOUND: 'off',
       PILOT_MODE: 'on',
@@ -51,6 +52,37 @@ describe('parseWebEnv malware scanning (AIV-P0-016)', () => {
   it.each(['local', 'dev', 'test'])('%s may turn it off; unset, it is on', (APP_ENV) => {
     expect(parseWebEnv({ ...valid, APP_ENV, MALWARE_SCANNING: 'off' }).MALWARE_SCANNING).toBe('off');
     expect(parseWebEnv({ ...valid, APP_ENV }).MALWARE_SCANNING).toBe('on');
+  });
+});
+
+describe('Scenario Outline: The storage emulator is refused outside local (AIV-P1-214)', () => {
+  const emulator = { AZURE_STORAGE_EMULATOR: 'on', AZURE_STORAGE_BLOB_URL: 'http://127.0.0.1:10000/devstoreaccount1' };
+
+  it('local starts with it on', () => {
+    expect(parseWebEnv({ ...valid, ...emulator, APP_ENV: 'local' }).AZURE_STORAGE_EMULATOR).toBe('on');
+    expect(parseWebEnv(valid).AZURE_STORAGE_EMULATOR).toBe('off');
+  });
+
+  // SAFETY: mutation check: removed the AZURE_STORAGE_EMULATOR refine -> this test failed (dev started with it on)
+  it.each(['dev', 'test', 'pilot', 'prod'])('%s refuses to start, naming AZURE_STORAGE_EMULATOR', (APP_ENV) => {
+    expect(() => parseWebEnv({ ...valid, ...emulator, APP_ENV })).toThrow(
+      /missing or invalid: .*AZURE_STORAGE_EMULATOR/,
+    );
+  });
+
+  // SAFETY: mutation check: removed the http AZURE_STORAGE_BLOB_URL refine -> this test failed (http storage accepted);
+  // read the scheme with startsWith('http:') -> the HTTP:// case failed
+  it.each(['http://127.0.0.1:10000/devstoreaccount1', 'HTTP://127.0.0.1:10000/devstoreaccount1'])(
+    'refuses an http storage URL unless the emulator is on: %s',
+    (AZURE_STORAGE_BLOB_URL) => {
+      expect(() => parseWebEnv({ ...valid, AZURE_STORAGE_BLOB_URL })).toThrow(
+        'missing or invalid: AZURE_STORAGE_BLOB_URL',
+      );
+    },
+  );
+
+  it('accepts an https storage URL with the emulator off', () => {
+    expect(parseWebEnv({ ...valid, AZURE_STORAGE_BLOB_URL: 'https://st.blob.core.windows.net' })).toBeTruthy();
   });
 });
 

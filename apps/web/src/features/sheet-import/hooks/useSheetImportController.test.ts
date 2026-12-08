@@ -72,7 +72,7 @@ describe('Scenario Outline: The success line says what happens to the CVs', () =
     expect(line(12, 0)).toBe(
       '12 people added to Applied AI Engineer. None of their CV links could be read. Add their CVs.',
     );
-    expect(t('sheetImport.check.captionOnJob', { count: 11, onJob: 1 })).toBe(
+    expect(t('sheetImport.check.captionOnJob', { count: 11, onJob: 1, submitted: 0 })).toBe(
       '11 people to add · 1 already on this job',
     );
     expect(t('sheetImport.problems.on_job')).toBe('Already on this job');
@@ -85,6 +85,8 @@ describe('Scenario Outline: The success line says what happens to the CVs', () =
       name: `Person ${i}`,
       email: `person.${i}@example.com`,
       cv: i < 3 ? ('unreadable' as const) : ('attached' as const),
+      alsoIn: [],
+      submitted: null,
     }));
     const ready = view({ status: 'ready', rows: [...people, { row: 14, problem: 'on_job' }] });
     const addSheetImport = vi.fn(async () => ({ ok: true }));

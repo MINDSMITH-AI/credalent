@@ -1,12 +1,12 @@
 import { type Locator, type Page } from '@playwright/test';
+import { blobUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-019, AIV-P1-165: the Add CVs dialog, opened by "Add CVs" in the job header over the ranking, as AP, admin of
-// "Demo" (seed.ts). This harness has no Blob storage (AZURE_STORAGE_BLOB_URL unset), so no CV is stored here: the
-// upload-to-application path is proven against Azurite and PostgreSQL in tests/integration/src/add-applicants.test.ts.
-// This spec covers the dialog itself.
+// "Demo" (seed.ts). This spec covers the dialog itself and adds nothing to Demo; upload, check and confirm end to end, in
+// its own workspace, are add-cvs-check.spec.ts (AIV-P1-214).
 const AP = 'ap@example.com';
 
 async function openDialog(page: Page) {
@@ -46,8 +46,8 @@ for (const [file, payload] of refused) {
   });
 }
 
-// AIV-P1-111: several CVs in one pick, each with its own row; one failing never stops the others. With no Blob storage
-// here, a CV within the limits fails at its upload ticket, which shows the "did not finish" message.
+// AIV-P1-111: several CVs in one pick, each with its own row; one failing never stops the others. The browser's PUT to
+// Blob storage is aborted here, so a CV within the limits shows the "did not finish" message.
 const batch = [
   { name: 'cv-sample-a.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2048) },
   { name: 'cv-sample-b.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(12 * 1024 * 1024) },
@@ -59,6 +59,7 @@ const batch = [
 ];
 
 async function pickBatch(page: Page, dialog: Locator) {
+  await page.route(`${blobUrl}/**`, (route) => route.abort());
   const chooser = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: 'Choose CV files' }).click();
   await (await chooser).setFiles(batch);
@@ -104,9 +105,8 @@ test('the dialog is keyboard operable: source, upload, then close with Escape ba
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();
 });
 
-// AIV-P1-104: the confirmation above the add button. No CV can be stored in this harness, so the button stays disabled for
-// that reason too; the batch, its audit entry and the worker guard are proven against PostgreSQL in
-// tests/integration/src/intake.test.ts and cv-intake.test.ts.
+// AIV-P1-104: the confirmation above the add button, with no CV picked; the batch, its audit entry and the worker guard
+// are proven against PostgreSQL in tests/integration/src/intake.test.ts and cv-intake.test.ts.
 const CONFIRMATION = 'I am responsible for having the right to process these CVs for Senior AI Engineer.';
 
 test('Scenario: The add button waits for the confirmation: an unticked box, with its hint, from the keyboard', async ({

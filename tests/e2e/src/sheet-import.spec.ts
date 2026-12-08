@@ -16,9 +16,8 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-103, J2: import candidates from a synthetic CSV and confirm, by keyboard, in light and dark. This harness has
-// no Blob storage and no worker (AZURE_STORAGE_BLOB_URL unset), so the spec starts each import as the page's action
-// would once the upload is clean, and plays the worker through its own consumer and handler with the file read and the
+// AIV-P1-103, J2: import candidates from a synthetic CSV and confirm, by keyboard, in light and dark. This harness runs
+// no worker, so the spec starts each import as the page's action would once the upload is clean, and plays the worker through its own consumer and handler with the file read and the
 // CV fetch stubbed. The upload, the scan, the real CV fetch and its SSRF guard are proven against PostgreSQL, Azurite
 // and msw in tests/integration/src/sheet-import.test.ts and cv-link-fetch.test.ts. Its own workspace and jobs, so no
 // seeded job, count or screenshot changes. Synthetic cast (docs/00-product/personas.md) and @example.com only.
@@ -216,6 +215,19 @@ for (const theme of themes) {
         source: 'recruiter',
       }),
     );
+    // AIV-P1-214: Arjun Menon is on another job of the workspace, so his row says so, as the Add CVs check does.
+    const other = await newJob(`Staff Backend Engineer ${theme}`);
+    await as((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: other,
+        person: {
+          displayName: 'Arjun Menon',
+          identifiers: [{ type: 'email', value: emailOf('Arjun Menon') }],
+          synthetic: true,
+        },
+        source: 'recruiter',
+      }),
+    );
     const rows = NAMES.map((n) => [n, n === 'Sara Al Qahtani' ? emailOf(n).toUpperCase() : emailOf(n), linkOf(n)]);
     const sheetImportId = await startImport(jobId, csvOf([HEADER, ...rows]));
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
@@ -238,6 +250,10 @@ for (const theme of themes) {
     await expect(table).toBeVisible();
     await expect(table.getByRole('row')).toHaveCount(12);
     await expect(table.getByText('Sara Al Qahtani')).toHaveCount(0);
+    // A warning, never a block: he is still counted in the 11 added below.
+    await expect(table.getByRole('row').filter({ hasText: 'Arjun Menon' })).toContainText(
+      `Also in Staff Backend Engineer ${theme}`,
+    );
     await expect(page.getByRole('region', { name: 'Rows to look at' }).getByRole('listitem')).toHaveText([
       'Row 2: Already on this job',
     ]);
@@ -252,7 +268,7 @@ for (const theme of themes) {
     await expect(
       page.getByText(`11 people added to Applied AI Engineer ${theme}. Credalent reads each CV next.`),
     ).toBeVisible();
-    // Sara keeps her one application: 1 + 11.
+    // Sara keeps her one application: 1 + 11, Arjun among them.
     expect(await applicationsOn(jobId)).toBe(12);
     await expectAccessible(page);
   });

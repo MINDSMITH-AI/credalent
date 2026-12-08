@@ -18,10 +18,23 @@ export type BlobStoreConfig = {
   credential?: TokenCredential;
   /** Tests against Azurite only: Azurite signs with its well-known account key (a service SAS, same scope). */
   sharedKey?: StorageSharedKeyCredential;
+  /** Azurite's development account (AIV-P1-214, local end-to-end only): its key comes from the SDK, never the repo. */
+  developmentStorage?: boolean;
 };
 
 /** Blob storage through `@azure/storage-blob`, signed in with the app identity (infra/modules/storage.bicep). */
-export function createBlobStore({ url, clientId, credential, sharedKey }: BlobStoreConfig): BlobStore {
+export function createBlobStore({
+  url,
+  clientId,
+  credential,
+  developmentStorage,
+  ...given
+}: BlobStoreConfig): BlobStore {
+  const sharedKey =
+    given.sharedKey ??
+    (developmentStorage
+      ? (BlobServiceClient.fromConnectionString('UseDevelopmentStorage=true').credential as StorageSharedKeyCredential)
+      : undefined);
   const service = new BlobServiceClient(
     url,
     sharedKey ?? credential ?? new DefaultAzureCredential(clientId ? { managedIdentityClientId: clientId } : {}),

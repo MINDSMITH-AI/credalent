@@ -11,6 +11,13 @@ const unconfiguredPort = 3201;
 const pilotPort = 3203;
 const oidcPort = 3299;
 const googlePort = 3298;
+/** The main app's origin, the one Azurite's CORS rule lets upload (azurite.ts). */
+export const mainOrigin = `http://localhost:${port}`;
+/**
+ * The main app's Blob storage (AIV-P1-214): Azurite's development account, from docker compose locally and the
+ * `azurite` service container in CI. Port 10000 is one the SDK reads as path-style (account in the path).
+ */
+export const blobUrl = process.env['E2E_AZURE_STORAGE_BLOB_URL'] ?? 'http://127.0.0.1:10000/devstoreaccount1';
 /** The dev server's database; specs that set up rows directly use it too. */
 export const databaseUrl =
   process.env['E2E_DATABASE_URL'] ?? 'postgres://aivera_app:local_dev_only@localhost:5432/aivera';
@@ -30,7 +37,7 @@ const recruiterAuth = {
 export default defineConfig({
   testDir: 'src',
   // The synthetic cast's workspaces (AIV-P0-010).
-  globalSetup: ['./seed.ts', './warm.ts'],
+  globalSetup: ['./azurite.ts', './seed.ts', './warm.ts'],
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   // One worker in CI (AIV-P5-030): a shard's spec files share one seeded database, and the default (half the runner's
@@ -48,7 +55,7 @@ export default defineConfig({
   ignoreSnapshots: process.platform !== 'linux',
   expect: { toHaveScreenshot: { animations: 'disabled', stylePath: './hide-dev-overlay.css' } },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
-  use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   // CI shards by project (AIV-P0-929, pr.yml "e2e-shard"): "gallery" in twenty (AIV-P1-299), then "publish" and
   // "unconfigured" with --no-deps against their own database, since plain --shard keeps "publish" and "gallery" in one
   // shard.
@@ -132,7 +139,12 @@ export default defineConfig({
         PLATFORM_OPERATOR_EMAILS: 'pia.platform@example.com,Theo.Platform@example.com',
         // AIV-P1-003: invitations queue their email (AIV-P0-017); a test-only key that seals nothing anywhere else.
         NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
-        AUTH_URL: `http://localhost:${port}`,
+        AUTH_URL: mainOrigin,
+        // AIV-P1-214: uploads land in Azurite and settle clean at once (no scan outside Azure, env.ts). The main app
+        // only: the unconfigured and pilot-mode apps keep no storage, so "no upload offered" stays covered.
+        AZURE_STORAGE_EMULATOR: 'on',
+        AZURE_STORAGE_BLOB_URL: blobUrl,
+        MALWARE_SCANNING: 'off',
         // AIV-P1-224: the stand-in MCP client for oauth.spec.ts (server/oauth.ts TEST_CLIENT).
         OAUTH_TEST_CLIENT: 'on',
         // AIV-P1-165: sending on, for the specs of the send features (invitations, rubric emails, publishing); the
