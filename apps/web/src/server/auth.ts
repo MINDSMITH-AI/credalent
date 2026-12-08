@@ -351,6 +351,8 @@ export function authConfig(
           user.id = found.id;
           user.email = found.email;
           // AIV-P1-398: a password reset ends every session signed in before it; this sign-in starts after.
+          // shortcut: only a reset started from our "Forgot password?" is seen; one from the tenant page's own link
+          // revokes nothing. Upgrade: compare Microsoft Graph's lastPasswordChangeDateTime at sign-in.
           if (reset) await getIdentity().revokeSessions(found.id);
           return true;
         } catch (error) {

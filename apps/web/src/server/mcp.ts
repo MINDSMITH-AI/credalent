@@ -253,9 +253,11 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
       if (why !== 'run' || !workspaceId)
         throw new FirstRunStop(why === 'run' ? 'no_workspace' : why, workspaceId, mine);
       // A grant approved before its person had a workspace is bound by its first run (AIV-P1-417).
-      if (!bound) await getOAuth().bindWorkspace(grantId, workspaceId);
+      // False when another call bound it to another workspace first: then this one runs nowhere.
+      if (!bound && !(await getOAuth().bindWorkspace(grantId, workspaceId))) throw new ForbiddenError();
       annotateSpan({ 'workspace.id': workspaceId });
-      return getWorkspaces().withWorkspace({ userId }, workspaceId, async (ctx) => {
+      // A connector's token proves no second factor, so admin-only actions are refused here (AIV-P1-396).
+      return getWorkspaces().withWorkspace({ userId, secondFactor: false }, workspaceId, async (ctx) => {
         // SAFETY: see "Scenario: A new workspace starts with the connector off" in mcp.test.ts (AIV-P1-227).
         if (!(await getWorkspaces().getSettings(ctx)).connectorEnabled)
           throw new ConnectorOff((await getWorkspaces().getWorkspace(ctx))?.name ?? '');

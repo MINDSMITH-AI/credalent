@@ -50,10 +50,10 @@ export const switchWorkspace = mcpSessionTool(
     // SAFETY: AIV-P1-417, a grant bound to one workspace never moves to another, so nothing switches.
     if (bound && bound !== workspaceId)
       throw new McpRefusal('mcp.workspaceBound', { workspace: mine.find((w) => w.id === bound)?.name ?? '' });
+    // Bound first, so a grant another call bound elsewhere meanwhile moves nothing (AIV-P1-417); a retry is harmless.
+    if (!(await getOAuth().bindWorkspace(grantId, workspaceId))) throw new ForbiddenError();
     // The module re-checks the membership and keeps the active workspace when it refuses.
     await getWorkspaces().switchWorkspace({ userId }, workspaceId, 'connector');
-    // Its own transaction, after the audited switch: if it fails, the chat is asked again and a retry is harmless.
-    await getOAuth().bindWorkspace(grantId, workspaceId);
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     return {
       workspace: { id: target.id, name: target.name },

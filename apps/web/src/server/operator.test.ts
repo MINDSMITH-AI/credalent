@@ -161,7 +161,7 @@ describe('platformOperator', () => {
   });
 
   // AIV-P2-060: a session signed in before Pia was listed has no one-hour idle limit, so she signs in again.
-  // SAFETY: mutation check: removed the sessionSignedInAsOperator check from platformOperator -> this test failed
+  // SAFETY: mutation check: removed the proof.operator check from platformOperator -> this test failed
   it('an operator whose session was not signed in as one is sent to sign in again', async () => {
     session.mockResolvedValue(PIA);
     operatorSession.mockResolvedValue({ ...MFA, operator: false });
@@ -195,7 +195,7 @@ describe('platformOperator', () => {
   });
 
   // A non-operator is refused before the flag is read: the other order would send them to sign in, round and round.
-  // SAFETY: mutation check: moved the sessionSignedInAsOperator check above operatorUser -> this test failed (sign-in loop)
+  // SAFETY: mutation check: moved the proof.operator check above operatorUser -> this test failed (sign-in loop)
   it('a non-operator without the flag still gets 403, never a sign-in loop', async () => {
     session.mockResolvedValue(ALEX);
     operatorSession.mockResolvedValue({ ...MFA, operator: false, mfaAt: null });

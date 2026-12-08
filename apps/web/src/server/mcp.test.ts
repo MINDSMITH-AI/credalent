@@ -732,6 +732,14 @@ describe('Scenario: Narrow connector grants', () => {
     });
   });
 
+  // SAFETY: mutation check: ignored bindWorkspace's false in mcpTool -> this test failed (the tool ran)
+  it('a first run that loses the race to bind the grant elsewhere runs nowhere', async () => {
+    h.bindWorkspace.mockResolvedValueOnce(false);
+    const result = await callTool(standIn, 't-ayesha', 'list_jobs');
+    expect(result.isError).toBe(true);
+    expect(ran).not.toHaveBeenCalled();
+  });
+
   // Scenario: A grant is bound to one workspace.
   // SAFETY: mutation check: workspace binding check removed from the MCP tool guard -> grant-bound-to-one-workspace test failed
   it("grant-bound-to-one-workspace: a grant for Demo runs in Demo, whatever her active workspace, never in Meridian's", async () => {
@@ -739,7 +747,11 @@ describe('Scenario: Narrow connector grants', () => {
     expect(h.members['user-ayesha']?.workspaceId).toBe(MERIDIAN);
     expect((await callTool(standIn, 't-ayesha', 'list_jobs')).structuredContent).toEqual({ workspace: DEMO });
     expect(h.workspaces.withWorkspace).toHaveBeenCalledTimes(1);
-    expect(h.workspaces.withWorkspace).toHaveBeenCalledWith({ userId: 'user-ayesha' }, DEMO, expect.any(Function));
+    expect(h.workspaces.withWorkspace).toHaveBeenCalledWith(
+      { userId: 'user-ayesha', secondFactor: false },
+      DEMO,
+      expect.any(Function),
+    );
     // Asking to move it is refused, and nothing switches.
     const moved = await callTool(POST, 't-ayesha', 'switch_workspace', { workspaceId: MERIDIAN });
     expect(moved.content[0]?.text).toBe(

@@ -71,7 +71,6 @@ export type {
 export { ACCENTS, DEFAULT_ACCENT, brandingSchema } from '../domain/branding.ts';
 export type { Accent, Branding } from '../domain/branding.ts';
 export {
-  adminOnly,
   ForbiddenError,
   grantsCover,
   JOB_SCOPED_ROLES,

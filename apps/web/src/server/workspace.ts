@@ -37,6 +37,8 @@ function refused(error: unknown): void {
   if (error instanceof ForbiddenError) forbidden();
 }
 
+// shortcut: any second factor proven at sign-in counts, however old (a kept session lasts 30 days); add a maximum age
+// for admin actions if the owner wants step-up within a session. Refusals land on settings whatever page refused.
 /** Admins open settings only with a second factor in the session (AIV-P1-396); others pass, the page checks the rest. */
 export async function requireAdminSecondFactor(): Promise<void> {
   if ((await currentMembership())?.role !== 'admin') return;
