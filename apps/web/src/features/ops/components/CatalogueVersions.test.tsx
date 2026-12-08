@@ -53,7 +53,14 @@ describe('CatalogueVersions change counts', () => {
 
   it('shows the empty message and no key for an empty history', () => {
     withIntl(<CatalogueVersions rows={[]} page={1} pageCount={1} />);
-    expect(screen.getByText('No master data version is published yet.')).toBeTruthy();
+    expect(screen.getByText('No versions yet')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/ops\.catalogue/);
+  });
+
+  it('takes only the count argument in each count message, which Changes supplies', () => {
+    const { added, edited, retired } = (intl.messages as { ops: { catalogue: { history: Record<string, unknown> } } })
+      .ops.catalogue.history;
+    for (const message of [added, edited, retired])
+      expect([...String(message).matchAll(/\{(\w+)/g)].map((m) => m[1])).toEqual(['count']);
   });
 });
