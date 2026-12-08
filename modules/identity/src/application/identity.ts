@@ -1,11 +1,24 @@
-import { IdentityError, isEmailVerified, normalizeEmail, type IdTokenIdentity, type User } from '../domain/user.ts';
+import {
+  IdentityError,
+  methodSubject,
+  normalizeEmail,
+  signInKind,
+  trustedEmail,
+  type IdTokenIdentity,
+  type Issuers,
+  type User,
+} from '../domain/user.ts';
 
 /** The store a use case sees inside one transaction. `identity` tables are global, not workspace-owned. */
 export type IdentityStore = {
-  findByMethod(issuer: string, subject: string): Promise<User | null>;
+  /** The user of the method with this issuer and any of these subjects (the current key, then the one before it). */
+  findByMethod(issuer: string, subjects: string[]): Promise<User | null>;
   findById(id: string): Promise<User | null>;
-  /** Inserts the user unless one with this email exists (a concurrent first sign-in), then returns the stored user. */
-  findOrInsertByEmail(user: Omit<User, 'createdAt'>): Promise<User>;
+  /**
+   * Inserts the user unless one with this email exists (a concurrent first sign-in), then returns the stored user and
+   * whether this call created it.
+   */
+  findOrInsertByEmail(user: Omit<User, 'createdAt'>): Promise<{ user: User; created: boolean }>;
   /** Attaches the method; a method that is already attached is left as it is. */
   attachMethod(userId: string, issuer: string, subject: string): Promise<void>;
   setDisplayName(userId: string, displayName: string): Promise<void>;
@@ -16,25 +29,31 @@ export type Ports<Tx> = {
   /** The store over a transaction the caller already holds. */
   storeFor(tx: Tx): IdentityStore;
   newId(): string;
-  /** Credalent's own External ID tenant issuer, whose emails count as verified without the claim. */
-  trustedIssuer: string;
+  issuers: Issuers;
 };
 
-export function identityUseCases<Tx>({ inTransaction, storeFor, newId, trustedIssuer }: Ports<Tx>) {
+export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers }: Ports<Tx>) {
   return {
     upsertUserFromIdToken(token: IdTokenIdentity): Promise<User> {
       return inTransaction(async (store) => {
-        const known = await store.findByMethod(token.issuer, token.subject);
-        // An unverified email never creates or joins a user, so no one can claim an address before its owner does.
-        if (!known && !isEmailVerified(token, trustedIssuer)) throw new IdentityError('unverified_email');
-        const user =
-          known ??
-          (await store.findOrInsertByEmail({
-            id: newId(),
-            email: normalizeEmail(token.email),
-            displayName: token.displayName,
-          }));
-        if (!known) await store.attachMethod(user.id, token.issuer, token.subject);
+        const subject = methodSubject(token, issuers);
+        // `sub` is looked up too: methods stored before the key moved to `oid` are still keyed on it.
+        const known = await store.findByMethod(token.issuer, [subject, token.subject]);
+        // An untrusted email never creates or joins a user, so no one can claim an address before its owner does.
+        if (!known && !trustedEmail(token, issuers))
+          throw new IdentityError(token.emailVerified === true ? 'email_not_confirmed' : 'unverified_email');
+        const found = known
+          ? { user: known, created: false }
+          : await store.findOrInsertByEmail({
+              id: newId(),
+              email: normalizeEmail(token.email),
+              displayName: token.displayName,
+            });
+        // A federated IdP can assert any email, so SSO only ever creates a user: it never joins one that exists.
+        if (!known && !found.created && signInKind(token, issuers) === 'sso')
+          throw new IdentityError('email_not_confirmed');
+        const { user } = found;
+        if (!known || subject !== token.subject) await store.attachMethod(user.id, token.issuer, subject);
         if (token.displayName && token.displayName !== user.displayName) {
           await store.setDisplayName(user.id, token.displayName);
           return { ...user, displayName: token.displayName };

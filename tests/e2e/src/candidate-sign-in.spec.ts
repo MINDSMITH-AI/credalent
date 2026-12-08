@@ -19,7 +19,16 @@ async function candidateSignIn(page: Page, email: string, button: 'Sign in' | 'C
   await page.getByRole('button', { name: button === 'Sign in' ? 'Continue' : 'Sign in with Google' }).click();
 }
 
-for (const button of ['Sign in', 'Continue with Google'] as const) {
+// AIV-P1-397: the candidate site sends Google through the tenant, whose token names `idp` and sends no email_verified.
+// A federated sign-in is not trusted without that claim, so it is refused until the candidate side goes to Google directly.
+// SAFETY: mutation check: trusted a missing email_verified for a federated token -> this test failed
+test('Scenario: Google through the tenant sends no email_verified and is not trusted', async ({ page }) => {
+  await candidateSignIn(page, 'sara.google@example.com', 'Continue with Google');
+  await expect(page).toHaveURL(/\/candidates\/sign-in/);
+  await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
+});
+
+for (const button of ['Sign in'] as const) {
   test(`Scenario Outline: A candidate signs in with "${button}"`, async ({ page, context }) => {
     await page.goto('/candidates/me');
     await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fcandidates%2Fme$/);

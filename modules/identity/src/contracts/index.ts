@@ -63,9 +63,10 @@ export interface OAuthContract {
 
 export interface IdentityContract {
   /**
-   * Finds the user by sign-in method, or by verified email (attaching the method), or creates one; updates the display
-   * name. Throws `IdentityError('unverified_email')` for an unknown method whose email is not verified: neither
-   * `email_verified: true` nor the trusted tenant without the claim.
+   * Finds the user by sign-in method, or by trusted email (attaching the method), or creates one; updates the display
+   * name. Throws `IdentityError('unverified_email')` for an unknown method whose email is not verified, and
+   * `IdentityError('email_not_confirmed')` for a Google email whose domain is not proven (`hd`) or an SSO email that
+   * already has a user (AIV-P1-397, `trustedEmail`).
    */
   upsertUserFromIdToken(token: IdTokenIdentity): Promise<User>;
   /**

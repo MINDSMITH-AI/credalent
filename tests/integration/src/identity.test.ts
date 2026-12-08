@@ -86,7 +86,7 @@ describe('upsertUserFromIdToken', () => {
     expect(await methodsOf(password.id)).toEqual(['nadia-google', 'nadia-password']);
   });
 
-  // SAFETY: mutation check: removed the `!isEmailVerified(...)` refusal in identityUseCases -> this test, "does not create a user either" and "another issuer" failed
+  // SAFETY: mutation check: removed the `!trustedEmail(...)` refusal in identityUseCases -> this test, "does not create a user either" and "another issuer" failed
   it('Scenario: An unverified email never joins an existing account (explicit email_verified false, even from our tenant)', async () => {
     const nadia = await identity.upsertUserFromIdToken(
       token({ subject: 'nadia-password', email: 'nadia@example.com' }),
@@ -123,7 +123,7 @@ describe('upsertUserFromIdToken', () => {
     expect(await usersWith('omar.agency@example.com')).toBe(1);
   });
 
-  // SAFETY: mutation check: isEmailVerified trusted a missing claim from any issuer (dropped the issuer comparison) -> this test failed
+  // SAFETY: mutation check: trustedEmail trusted a missing claim from any issuer (dropped the issuer comparison) -> this test failed
   it('another issuer without an email_verified claim is refused', async () => {
     await expect(
       identity.upsertUserFromIdToken(
@@ -135,7 +135,7 @@ describe('upsertUserFromIdToken', () => {
 
   // Scenario: The same person is one account on both sides (AIV-P0-011). The candidate app registration on the same
   // tenant has the same issuer but its own (pairwise) subject, and sends no email_verified claim.
-  // SAFETY: mutation check: isEmailVerified stopped trusting our tenant without the claim -> this test failed
+  // SAFETY: mutation check: trustedEmail stopped trusting our tenant without the claim -> this test failed
   it("a candidate sign-in for an existing recruiter's verified email reuses the identity user", async () => {
     const recruiter = await identity.upsertUserFromIdToken(
       token({ subject: 'nadia-freelance-recruiter-app', email: 'nadia.freelance@example.com' }),
@@ -149,6 +149,99 @@ describe('upsertUserFromIdToken', () => {
     );
     expect(candidate.id).toBe(recruiter.id);
     expect(await usersWith('nadia.freelance@example.com')).toBe(1);
+  });
+
+  // AIV-P1-397: which emails are trusted, and when a method may join an existing user.
+  const GOOGLE = 'https://accounts.google.com';
+
+  // SAFETY: mutation check: hd check removed from trustedEmail -> this test failed
+  it('Scenario: Google on a company domain without hd is not trusted and adds no method', async () => {
+    const rhea = await identity.upsertUserFromIdToken(
+      token({ subject: 'rhea-password', email: 'rhea@agency.example.com' }),
+    );
+    const google = identity.upsertUserFromIdToken(
+      token({ issuer: GOOGLE, subject: 'rhea-google', email: 'rhea@agency.example.com' }),
+    );
+    await expect(google).rejects.toThrow('We could not confirm this email. Use the sign-in you used before.');
+    expect(await methodsOf(rhea.id)).toEqual(['rhea-password']);
+    expect(await usersWith('rhea@agency.example.com')).toBe(1);
+  });
+
+  it('Scenario: Google on gmail.com, or with hd equal to the domain, is trusted', async () => {
+    const dev = await identity.upsertUserFromIdToken(
+      token({ issuer: GOOGLE, subject: 'dev-google', email: 'dev@gmail.com' }),
+    );
+    expect(await usersWith('dev@gmail.com')).toBe(1);
+    expect(dev.email).toBe('dev@gmail.com');
+    await identity.upsertUserFromIdToken(
+      token({
+        issuer: GOOGLE,
+        subject: 'pia-google',
+        email: 'pia@agency.example.com',
+        hostedDomain: 'agency.example.com',
+      }),
+    );
+    expect(await usersWith('pia@agency.example.com')).toBe(1);
+  });
+
+  // SAFETY: mutation check: removed the SSO refusal in identityUseCases -> this test failed
+  it('Scenario: an SSO method never joins an existing user, even with email_verified true', async () => {
+    const owner = await identity.upsertUserFromIdToken(
+      token({ subject: 'omar-sso-owner', email: 'omar.sso@example.com' }),
+    );
+    const sso = identity.upsertUserFromIdToken(
+      token({ subject: 'omar-sso', email: 'omar.sso@example.com', idp: 'okta.credalent.example' }),
+    );
+    await expect(sso).rejects.toThrow(IdentityError);
+    expect(await methodsOf(owner.id)).toEqual(['omar-sso-owner']);
+  });
+
+  it('Scenario: an SSO token without email_verified is not trusted, and creates no user', async () => {
+    await expect(
+      identity.upsertUserFromIdToken(
+        token({
+          subject: 'sso-x',
+          email: 'sso.new@example.com',
+          idp: 'okta.credalent.example',
+          emailVerified: undefined,
+        }),
+      ),
+    ).rejects.toThrow('Verify your email to continue.');
+    expect(await usersWith('sso.new@example.com')).toBe(0);
+  });
+
+  it('an SSO sign-in with an email nobody has creates the user, and is found by its method after', async () => {
+    const first = await identity.upsertUserFromIdToken(
+      token({ subject: 'lara-sso', email: 'lara.sso@example.com', idp: 'okta.credalent.example' }),
+    );
+    const again = await identity.upsertUserFromIdToken(
+      token({ subject: 'lara-sso', email: 'lara.sso@example.com', idp: 'okta.credalent.example' }),
+    );
+    expect(again.id).toBe(first.id);
+  });
+
+  // SAFETY: mutation check: keyed the method on sub instead of oid -> this test failed (two rows)
+  it('Scenario: the same oid under two app registrations is one method; an older sub-keyed row is found and upgraded', async () => {
+    const recruiterApp = await identity.upsertUserFromIdToken(
+      token({ subject: 'tala-recruiter-app', objectId: 'oid-tala', email: 'tala@example.com' }),
+    );
+    const candidateApp = await identity.upsertUserFromIdToken(
+      token({
+        subject: 'tala-candidate-app',
+        objectId: 'oid-tala',
+        email: 'tala@example.com',
+        emailVerified: undefined,
+      }),
+    );
+    expect(candidateApp.id).toBe(recruiterApp.id);
+    expect(await methodsOf(recruiterApp.id)).toEqual(['oid-tala']);
+
+    const legacy = await identity.upsertUserFromIdToken(token({ subject: 'kai-sub', email: 'kai@example.com' }));
+    const upgraded = await identity.upsertUserFromIdToken(
+      token({ subject: 'kai-sub', objectId: 'oid-kai', email: 'kai@example.com' }),
+    );
+    expect(upgraded.id).toBe(legacy.id);
+    expect(await methodsOf(legacy.id)).toEqual(['kai-sub', 'oid-kai']);
   });
 
   it('updates the display name from the latest sign-in', async () => {

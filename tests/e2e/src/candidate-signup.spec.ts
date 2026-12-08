@@ -99,14 +99,12 @@ test('Scenario: Signing in returns me where I was, for a new candidate who signs
   await expect(page).toHaveURL(apply);
 });
 
-test('Scenario: Signing up with Google', async ({ page }) => {
+// AIV-P1-397: Google through the tenant names `idp` and sends no email_verified, so it is not trusted (a follow-up
+// sends the candidate side to Google directly, as the recruiter side does).
+test('Scenario: Signing up with Google through the tenant is refused until its email is proven', async ({ page }) => {
   await page.goto('/candidates/signup');
   await throughTenant(page, newAddress('arjun.mehta'), 'Continue with Google');
-  await expect(page).toHaveURL(/\/candidates\/signup$/);
-  await fullName(page).fill('Arjun Mehta');
-  await workType(page).selectOption({ label: 'QA and test automation' });
-  await page.getByRole('button', { name: 'Create free account' }).click();
-  await expect(page).toHaveURL(/\/candidates\/me$/);
+  await expect(page.getByRole('alert').filter({ hasText: 'Verify your email to continue.' })).toBeVisible();
 });
 
 test('Scenario: Only the two ways in are offered, and sharing is explained before sign-up', async ({ page }) => {
