@@ -15,6 +15,7 @@ import type {
 } from '../application/evidence.ts';
 import type { Comparison } from '../domain/corroboration.ts';
 import type { EvidenceMappingView } from '../application/mapping.ts';
+import type { EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
 import type {
   EvidenceRequestView,
   OpenRequestStatus,
@@ -58,6 +59,7 @@ export type {
   RecordReferenceCallInput,
 } from '../application/evidence.ts';
 export type { Comparison, ComparisonOutcome } from '../domain/corroboration.ts';
+export type { EvidenceSearchHit, EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
 export { DUPLICATE_RESOLUTIONS, NEAR_DUPLICATE_THRESHOLD } from '../domain/fingerprint.ts';
 export type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.ts';
 export type { RepositoryReadView, RequestRepositoryReadInput, SkillGradeView } from '../application/repositoryRead.ts';
@@ -328,6 +330,16 @@ export interface EvidenceContract {
    * earlier mapping run for the job are left out (AIV-P1-027). An empty list when there are none. Admins and recruiters.
    */
   listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceItemView[]>;
+  /**
+   * The top-bar search's Evidence group (AIV-P1-162): at most five items nearest in meaning to the
+   * query, from this workspace only, each with its own excerpt, source label, provenance and the item its job's profile
+   * shows for it (`anchorItemId`). A hit is kept only for a candidate of `applications`, once `candidate.view` on that
+   * application's job is authorised, so a job-scoped hiring owner or interviewer finds evidence only on jobs granted to
+   * them. The query is redacted (every named person in the workspace, every email and phone) before it is embedded.
+   * `unavailable` when the model or the workspace's AI budget cannot serve it. Reads only: it changes no score, rank or
+   * stage.
+   */
+  searchEvidence(ctx: WorkspaceContext, input: EvidenceSearchInput): Promise<EvidenceSearchResult>;
   /** The item with its source and every competency link, or null when the workspace has none. Admins and recruiters. */
   getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceItemView | null>;
   /**

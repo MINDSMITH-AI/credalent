@@ -415,9 +415,13 @@ describe('The synthetic purge', () => {
         tx.execute(sql`select (select count(*) from search.chunk)::int as chunks,
           (select count(*) from evidence.link_read)::int as reads`),
       );
-    // Nothing indexes evidence in production (AIV-P1-088); a vector the search ticket would write stands in.
+    // A vector the search index job (AIV-P1-162) would write stands in.
     const ai = createAiClient({ provider: fakeProvider(), budget: createAiTokenBudget(app) });
-    await createSearchIndex({ db: app, ai, now: () => NOW }).indexDocument(w1, 'evidence', randomUUID(), LABEL);
+    await createSearchIndex({ db: app, ai, now: () => NOW }).indexDocument(w1, 'evidence', randomUUID(), LABEL, {
+      names: [],
+      emails: [],
+      phones: [],
+    });
     const [before] = [...(await count())];
     expect(Number(before?.['chunks'])).toBeGreaterThan(0);
     await as(w1, (ctx) => evidence.purgeSyntheticEvidence(ctx));

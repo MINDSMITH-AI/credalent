@@ -1,5 +1,6 @@
+import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
-import { readPersonAsSystem } from '@credalent/candidates/composition';
+import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readInspectedItemIdsAsSystem } from '@credalent/evidence/composition';
 import { createCandidateJobResolver } from '@credalent/intake/composition';
@@ -19,6 +20,12 @@ export const getEvidence = (): EvidenceContract =>
     createCandidateJobResolver(getJobs()),
     // Drafting an evidence request's message (AIV-P1-038), lazy: an app with no AI shows the template.
     { ai: aiOrUnavailable('evidence.draftRequest'), readPerson: readPersonAsSystem },
+    // Evidence by meaning in the top-bar search (AIV-P1-162), lazy: with no AI its Evidence group says it is unavailable.
+    {
+      searchSimilar: createSearchIndex({ db: getDb(), ai: aiOrUnavailable('search.embed'), now: () => new Date() })
+        .searchSimilar,
+      names: workspaceNamesAsSystem,
+    },
   ));
 
 /**

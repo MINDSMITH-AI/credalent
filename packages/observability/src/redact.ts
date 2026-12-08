@@ -101,6 +101,10 @@ const ALLOWED = [
   // How many jobs and people a top-bar search found (AIV-P1-049): counts, never the query or a name.
   'credalent.search.jobs',
   'credalent.search.candidates',
+  // And how many evidence items, -1 when evidence search was unavailable (AIV-P1-162); never the query or an excerpt.
+  'credalent.search.evidence',
+  // How many items one EvidenceRecorded.v1 indexed for search (AIV-P1-162): a count, never the text.
+  'credalent.evidence.indexed',
   // CVs attached in ChatGPT that were stored but never linked (AIV-P1-232): a count, never a file name.
   'credalent.mcp.left_out',
   // Why a sign-in failed: the cause's class name and code (AIV-P0-930). Trusted only because apps/web auth.ts

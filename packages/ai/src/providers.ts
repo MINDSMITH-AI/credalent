@@ -48,6 +48,19 @@ type FakeFixture = z.infer<typeof fakeFixtures>[number];
 const FAKE_DIMENSIONS = 3072; // text-embedding-3-large
 const tokens = (text: string) => Math.ceil(text.length / 4);
 
+/**
+ * A stand-in for meaning (AIV-P1-162): one dimension per word and per word's first four letters, hashed, so texts that
+ * share words ("evaluation harness", "llm-eval-harness") land near each other in tests. The last dimension is always
+ * set, so a text with no words still has a direction.
+ */
+function fakeEmbedding(text: string): number[] {
+  const vector = Array.from({ length: FAKE_DIMENSIONS }, (_, i): number => (i === FAKE_DIMENSIONS - 1 ? 0.05 : 0));
+  for (const word of text.toLocaleLowerCase('en').match(/[\p{L}\p{N}]+/gu) ?? [])
+    for (const feature of new Set([word, word.slice(0, 4)]))
+      vector[createHash('sha256').update(feature).digest().readUInt32BE(0) % (FAKE_DIMENSIONS - 1)] = 1;
+  return vector;
+}
+
 const fakeError = (statusCode: number, responseBody?: string) =>
   new APICallError({
     message: `fake ${statusCode}`,
@@ -59,7 +72,7 @@ const fakeError = (statusCode: number, responseBody?: string) =>
 
 /**
  * Deterministic model for unit, integration and end-to-end tests: a fixed completion (or the first matching fixture's),
- * token counts from the input length, an embedding hashed from the text. `failures` lists HTTP statuses the next
+ * token counts from the input length, an embedding from its words. `failures` lists HTTP statuses the next
  * attempts fail with, in order.
  */
 export function fakeProvider(
@@ -99,10 +112,7 @@ export function fakeProvider(
         doEmbed: async ({ values }) => {
           failNext();
           return {
-            embeddings: values.map((value) => {
-              const bytes = createHash('sha256').update(value).digest();
-              return Array.from({ length: FAKE_DIMENSIONS }, (_, i) => (bytes[i % bytes.length] ?? 0) / 255);
-            }),
+            embeddings: values.map(fakeEmbedding),
             usage: { tokens: values.reduce((sum, value) => sum + tokens(value), 0) },
             warnings: [],
           };
