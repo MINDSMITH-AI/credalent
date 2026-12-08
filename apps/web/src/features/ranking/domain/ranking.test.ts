@@ -63,6 +63,17 @@ const ranking = [
 const rows = toCandidateRows(applicants, ranking, (id) => names[id]);
 
 describe('toCandidateRows', () => {
+  // SAFETY: mutation check: dropped the archived flag in toCandidateRows -> this test failed
+  it('keeps an archived person in rank order with their score, marked archived (AIV-P2-140)', () => {
+    const archived = toCandidateRows(
+      [{ ...applicant(1, 'Maria Santos', 'not_advanced'), archivedAt: at }],
+      ranking,
+      () => undefined,
+    );
+    expect(archived[0]).toMatchObject({ name: 'Maria Santos', archived: true, score: { rank: 1, backedScore: 68 } });
+    expect(rows.some((r) => 'archived' in r)).toBe(false);
+  });
+
   it('ranked rows come in rank order, then everyone not yet scored, so nobody drops out of the list', () => {
     expect(rows.map((r) => [r.name, r.score?.rank ?? null])).toEqual([
       ['Sara Al Qahtani', 1],
