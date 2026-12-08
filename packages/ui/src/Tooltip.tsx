@@ -1,7 +1,7 @@
 'use client';
 
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import { Fragment, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 export type TooltipProps = {
   content: ReactNode;
@@ -32,8 +32,6 @@ export function Tooltip({ content, children, side = 'top', openOnTap = false }: 
     if (next) escaped.current = false;
     setOpen(next || (openOnTap && !escaped.current && document.activeElement === trigger.current));
   };
-  // Held open while focused, it renders beside its trigger, inside the page's landmarks, not in a portal at the body's end.
-  const Layer = openOnTap ? Fragment : TooltipPrimitive.Portal;
   return (
     <TooltipPrimitive.Provider delayDuration={300}>
       <TooltipPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -52,18 +50,18 @@ export function Tooltip({ content, children, side = 'top', openOnTap = false }: 
         >
           {children}
         </TooltipPrimitive.Trigger>
-        <Layer>
-          <TooltipPrimitive.Content
-            side={side}
-            sideOffset={4}
-            onEscapeKeyDown={() => {
-              escaped.current = true;
-            }}
-            className="z-50 max-w-xs rounded-control bg-action px-2 py-1 text-meta text-on-action shadow-pop transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none"
-          >
-            {content}
-          </TooltipPrimitive.Content>
-        </Layer>
+        {/* Beside its trigger, not in a portal at the body's end: inside the page's landmarks and an open dialog, so axe's
+            region rule holds while it shows on a focused icon button (AIV-P1-319); its fixed position escapes clipping. */}
+        <TooltipPrimitive.Content
+          side={side}
+          sideOffset={4}
+          onEscapeKeyDown={() => {
+            escaped.current = true;
+          }}
+          className="z-50 max-w-xs rounded-control bg-action px-2 py-1 text-meta text-on-action shadow-pop transition-opacity duration-120 ease-case starting:opacity-0 motion-reduce:transition-none"
+        >
+          {content}
+        </TooltipPrimitive.Content>
       </TooltipPrimitive.Root>
     </TooltipPrimitive.Provider>
   );
