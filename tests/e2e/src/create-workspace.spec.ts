@@ -226,6 +226,10 @@ test('Scenario: Creating a second workspace from a stale tab shows the No access
   expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
   await expect(page).toHaveURL(/\/no-access$/);
   await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
+  // AIV-P1-346: one workspace, so Back to desk and Sign out and no Switch workspace.
+  await expect(page.getByRole('link', { name: 'Back to desk' })).toHaveAttribute('href', '/app');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByText('Switch workspace')).toHaveCount(0);
   expect((await page.reload())?.status()).toBe(403);
   await expectAccessibleInBothThemes(page);
   // She still has the one workspace, and only one "workspace.created" row was written for her.

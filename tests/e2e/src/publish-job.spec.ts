@@ -126,6 +126,10 @@ test('Scenario: A refused "Unpublish" shows the No access page and the job stays
     const unpublish = page.getByRole('button', { name: 'Unpublish' });
     await expect(unpublish).toBeVisible();
     await expectRefused(page, 'tariq@example.com', PUBLICATION, () => unpublish.click());
+    // AIV-P1-346: Tariq belongs to more than one workspace, so the 403 page offers to switch as well.
+    await expect(page.getByRole('link', { name: 'Back to desk' })).toBeVisible();
+    await expect(page.getByText('Switch workspace')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   } finally {
     await setListed(false);
   }

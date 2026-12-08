@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signIn, signInOperator } from './auth.ts';
 import { expectAccessible, focusInView, tab, themes } from './gallery.ts';
 
 // AIV-P1-346: branded 4xx pages on every surface, real statuses for dead links, a skip link on every page.
@@ -46,6 +47,21 @@ for (const theme of themes) {
     });
   });
 }
+
+test('Scenario Outline: A signed-in recruiter and an operator each get their own 404 action', async ({
+  page,
+  context,
+}) => {
+  await signIn(page, { email: 'alex@example.com' });
+  expect((await page.goto('/no-such-page'))?.status()).toBe(404);
+  await expect(page.getByRole('main').getByRole('link', { name: 'Go to your desk' })).toHaveAttribute('href', '/app');
+  await context.clearCookies();
+  await signInOperator(page, 'pia.platform@example.com');
+  expect((await page.goto('/ops/no-such-page'))?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Go to overview' })).toHaveAttribute('href', '/ops');
+  await expectAccessible(page);
+});
 
 test('a dead link page fits a 390 px viewport and its actions stay reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
