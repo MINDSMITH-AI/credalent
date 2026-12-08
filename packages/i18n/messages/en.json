@@ -822,7 +822,7 @@
   "signUp": {
     "title": "Create your workspace",
     "lead": "Start with your work email. You can invite your team afterwards.",
-    "panelLead": "Set up Credalent for your hiring team. Your first role takes about ten minutes to define.",
+    "panelLead": "Set up Credalent for your hiring team. Your first job takes about ten minutes to define.",
     "start": "Continue with email",
     "haveAccount": "Already have a workspace?",
     "signIn": "Sign in"
