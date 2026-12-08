@@ -177,8 +177,8 @@ test('Scenario: The three steps, ticked by the Interview suggestion, with no con
   await expect(page.getByText('Huda Client', { exact: true })).toBeVisible();
   await expect(page.getByText('Hiring owner on this job')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Ask for an answer by' }).getByRole('radio')).toHaveCount(3);
-  await expect(page.getByRole('radiogroup', { name: 'Send as' }).getByRole('radio')).toHaveCount(1);
-  await expect(page.getByRole('radiogroup', { name: 'Send as' })).toHaveText(/Secure link/);
+  await expect(page.getByRole('radiogroup', { name: 'Send as' })).toHaveCount(0);
+  await expect(page.getByText('Secure link', { exact: true })).toBeVisible();
   // The only address on the page is the recipient's.
   expect((await page.getByRole('main').innerText()).match(/@example\.com/g)).toHaveLength(1);
 });

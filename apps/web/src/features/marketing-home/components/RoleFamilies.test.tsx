@@ -14,6 +14,8 @@ vi.stubGlobal(
   },
 );
 
+vi.stubGlobal('matchMedia', () => ({ matches: false }));
+
 describe('Feature: Role families', () => {
   it('Scenario: The table matches the product catalogue: ten job types, in its order', () => {
     render(

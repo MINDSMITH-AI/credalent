@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type * as actions from '../services/apply.ts';
 import { useApplyController } from './useApplyController.ts';
 
@@ -67,4 +67,38 @@ it('the CV chosen again after signing in clears both messages and goes with the 
   act(() => result.current.onSend());
   await waitFor(() => expect(result.current.phase).toBe('sent'));
   expect(sendApplication).toHaveBeenCalledWith(expect.objectContaining({ cvFileId: FILE }));
+});
+
+// AIV-P1-376: a refused CV is never uploaded, and Remove clears a chosen one.
+describe('the CV picker', () => {
+  it.each([
+    ['cv-sample.exe', 2048, 'wrongType'],
+    ['cv-sample.pdf', 15 * 1024 * 1024, 'tooBig'],
+  ] as const)('refuses %s with %s before any upload is asked for', (name, size, message) => {
+    const requestApplyUpload = vi.fn();
+    const { result } = renderHook(() =>
+      useApplyController('slug', 'a@example.com', { fullName: '', location: '' }, services({ requestApplyUpload })),
+    );
+    const file = new File(['x'], name);
+    Object.defineProperty(file, 'size', { value: size });
+    act(() => result.current.onFile(file));
+    expect(result.current.upload).toEqual({ phase: 'error', message });
+    expect(result.current.file).toBeNull();
+    expect(requestApplyUpload).not.toHaveBeenCalled();
+  });
+
+  it('shows the chosen file, and Remove clears it', () => {
+    const { result } = renderHook(() =>
+      useApplyController(
+        'slug',
+        'a@example.com',
+        { fullName: '', location: '' },
+        services({ requestApplyUpload: () => new Promise(() => undefined) }),
+      ),
+    );
+    act(() => result.current.onFile(new File(['%PDF-1.7'], 'cv.pdf', { type: 'application/pdf' })));
+    expect(result.current.file).toEqual({ name: 'cv.pdf', size: 8 });
+    act(() => result.current.onRemoveFile());
+    expect([result.current.file, result.current.upload]).toEqual([null, { phase: 'idle' }]);
+  });
 });

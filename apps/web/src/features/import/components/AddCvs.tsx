@@ -38,8 +38,6 @@ import type { AddCvsView, BatchSummary } from '../domain/addCvs.ts';
 
 export type AddCvsProps = {
   view: AddCvsView;
-  jobTitle: string;
-  client: string | null;
   hrefs: { results: Route; sheet: Route; inbox: Route; rubric: Route };
   /** Files dropped or chosen: the page opens the Add CVs dialog with them. */
   onFiles: (files: File[]) => void;
@@ -54,7 +52,7 @@ const BUCKETS: { key: Suggestion; className: string }[] = [
   { key: 'moreEvidence', className: 'bg-border-strong' },
 ];
 
-export function AddCvs({ view, jobTitle, client, hrefs, onFiles, upload }: AddCvsProps) {
+export function AddCvs({ view, hrefs, onFiles, upload }: AddCvsProps) {
   const t = useTranslations('importPage.simple');
   const input = useRef<HTMLInputElement>(null);
   // "Choose files" or "Add more CVs", whichever is shown: focus returns there when the dialog closes.
@@ -69,9 +67,7 @@ export function AddCvs({ view, jobTitle, client, hrefs, onFiles, upload }: AddCv
         <h2 ref={heading} tabIndex={-1} className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="max-w-[72ch] text-body text-text-2">
-          {client ? t('intro', { title: jobTitle, client }) : t('introNoClient', { title: jobTitle })}
-        </p>
+        <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
       </div>
       <input
         ref={input}

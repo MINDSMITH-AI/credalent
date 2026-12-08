@@ -63,7 +63,7 @@ for (const theme of themes) {
     // AIV-P1-165 "Levels and Mandatory are explained where they appear".
     await expect(page.getByText('Mandatory never rejects anyone automatically.', { exact: false })).toBeVisible();
     const levels = page
-      .getByRole('table', { name: 'Agreed competencies' })
+      .getByRole('table', { name: 'Competencies, levels and weights' })
       .getByRole('cell', { name: /^Level \d of 5/ });
     // AIV-P1-289: the four drafted competencies; the two suggestions were left unticked.
     await expect(levels).toHaveCount(4);

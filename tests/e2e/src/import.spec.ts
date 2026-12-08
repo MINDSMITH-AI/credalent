@@ -43,7 +43,7 @@ async function openFromJobs(page: Page, title: string, addCvsButton = true) {
   }
   await expect(page).toHaveURL((url) => IMPORT_PATH.test(url.pathname));
   // The title streams in after the page commits: waiting for it means axe never reads a page mid-navigation.
-  await expect(page).toHaveTitle(`${title}: Bring in candidates · Credalent`);
+  await expect(page).toHaveTitle(`${title}: Add CVs · Credalent`);
 }
 
 const pdf = (n: number) => ({ name: `cv-sample-${n}.pdf`, mimeType: 'application/pdf', buffer: `%PDF-1.7 ${n}` });
@@ -131,7 +131,7 @@ test('Scenario: Watch progress: the share done and the count, announced politely
   await signIn(page, { email: creator });
   await openFromJobs(page, 'Data Engineer');
   await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' })).toBeVisible();
-  await expect(page.getByText('Data Engineer. Drop them in, we do the rest.')).toBeVisible();
+  await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.locator('output').filter({ hasText: /^Reading 1 CV…0 done$/ })).toBeVisible();
   await expect(page.getByRole('img', { name: '0% done' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What happens to each CV' })).toBeVisible();
@@ -147,7 +147,7 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
 }) => {
   await signIn(page, { email: AP });
   await openFromJobs(page, 'Senior AI Engineer', false);
-  await expect(page.getByText('Senior AI Engineer. Drop them in, we do the rest.')).toBeVisible();
+  await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.getByText(/^Done\. \d+ CVs in \d+ (minutes?|hours?|days?)\.$/)).toBeVisible();
   // Sara, Arjun and Huda: strong matches with little of them independently checked (as on Results).
   await expect(page.getByText('Verify first 3', { exact: true })).toBeVisible();

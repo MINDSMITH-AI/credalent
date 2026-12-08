@@ -89,7 +89,7 @@ import { ScoreHistory } from './ScoreHistory.tsx';
 // - a cited phrase is highlighted under its statement with its source's label, not inside the sentence: statements
 //   cite an evidence item's quoted words (AIV-P1-033). It links to that item on its evidence card (AIV-P1-045), the
 //   first card that cites it when it backs two competencies, and stays plain text if no card cites the item;
-// - "Summary generated without AI" shows when the explanation is the template (AIV-P1-033), which the artboard does not draw;
+// - "Summary written from the evidence" shows when the explanation is the template (AIV-P1-033), which the artboard does not draw;
 //   nor "Explanation unavailable, try again" when it could not be read or stored this time (AIV-P1-421);
 // - the fit line sits beside the big score, under the bar, not under both: it is the shared ScoreWithUncertainty's caption;
 // - a line under the fit gives the figures' basis, "Observed" (AGENTS.md 1.7), which the artboard does not draw;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef } from 'react';
+import { useId, useRef, useState, type DragEvent } from 'react';
 import { Button } from './Button.tsx';
 import { UploadIcon } from './UploadIcon.tsx';
 
@@ -9,7 +9,8 @@ import { UploadIcon } from './UploadIcon.tsx';
 // Deviations from the artboards, which draw only the resting state:
 // - the progress bar, the status line and the error line are not drawn there; they follow the Field error style
 //   (err-text with an icon and words) and DESIGN.md's rule that status colour always travels with an icon and a word;
-// - no drag and drop: the artboards show a button only.
+// - drag and drop and a selected-file row are opt-in (AIV-P1-376): `dropText` turns the control into a drop zone and
+//   `selected` shows the chosen file with Remove; without them it is the artboards' button only.
 
 export type FilePickerProps = {
   /** The button's words, e.g. "Upload a file". */
@@ -29,6 +30,10 @@ export type FilePickerProps = {
   status?: string | null;
   /** The size, type or scan refusal, e.g. "We cannot use this file." */
   error?: string | null;
+  /** Makes the control a drop zone and says so, e.g. "Drag your CV here, or". Only the first dropped file is used unless `multiple`. */
+  dropText?: string;
+  /** The chosen file, shown with a Remove button; `size`, `removeText` ("Remove") and `removeLabel` ("Remove cv.pdf") are already worded. */
+  selected?: { name: string; size: string; removeText: string; removeLabel: string; onRemove: () => void } | null;
 };
 
 /** A real button opening the browser's file dialog; a native file input keeps its accessibility and mobile pickers. */
@@ -42,12 +47,41 @@ export function FilePicker({
   progress,
   status,
   error,
+  dropText,
+  selected,
 }: FilePickerProps) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
+  const [over, setOver] = useState(false);
+  const drop = dropText
+    ? {
+        onDragOver: (event: DragEvent) => {
+          event.preventDefault();
+          if (!disabled) setOver(true);
+        },
+        // Leaving onto a child fires dragleave too; only clear when the pointer leaves the zone itself.
+        onDragLeave: (event: DragEvent) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+        },
+        onDrop: (event: DragEvent) => {
+          event.preventDefault();
+          setOver(false);
+          const files = [...event.dataTransfer.files];
+          if (!disabled && files.length > 0) onSelect(multiple ? files : files.slice(0, 1));
+        },
+      }
+    : {};
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      {...drop}
+      className={
+        dropText
+          ? `flex flex-col gap-2 rounded-card border-2 border-dashed p-4 ${over ? 'border-text bg-surface-subtle' : 'border-border-strong'}`
+          : 'flex flex-col gap-2'
+      }
+    >
       <div className="flex flex-wrap items-center gap-3">
+        {dropText && <span className="text-body text-text">{dropText}</span>}
         <Button
           disabled={disabled}
           aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
@@ -74,6 +108,15 @@ export function FilePicker({
           }}
         />
       </div>
+      {selected && (
+        <div className="flex flex-wrap items-center gap-3 text-body text-text">
+          <span className="min-w-0 break-all font-semibold">{selected.name}</span>
+          <span className="text-meta text-text-2">{selected.size}</span>
+          <Button variant="ghost" aria-label={selected.removeLabel} onClick={selected.onRemove}>
+            {selected.removeText}
+          </Button>
+        </div>
+      )}
       {typeof progress === 'number' && (
         <progress value={progress} max={100} aria-label={status ?? label} className="h-1 w-full max-w-80 accent-text" />
       )}

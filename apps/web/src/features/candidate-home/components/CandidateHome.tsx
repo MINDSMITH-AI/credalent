@@ -1,12 +1,15 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Input, Label, LevelMeter } from '@credalent/ui';
+import { buttonClassName, LevelMeter } from '@credalent/ui';
 import Link from 'next/link';
-import { useId, type CSSProperties, type ReactNode } from 'react';
-import type { JobCardData } from '@/features/public-jobs/index.ts';
+import { type CSSProperties, type ReactNode } from 'react';
+import { JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
 
 // Deviation from the CHome artboard: no "Check my CV, free" button until the CV check is built (AIV-P1-095).
 // Deviation from the CHome artboard: no Plus price ("AED 49 a month") until Plans and billing own it (AIV-P4-003).
-// Deviation: the sample card shows a visible "Example:" label, so sighted users see it is a sample (AIV-P2-066).
+// Deviation from the CHome artboard: the job search shows a visible "Search jobs" label and a "Search" button (a labelled field
+// and a real submit for keyboard and screen-reader users, WCAG 2.2 AA).
+// Deviation from the CHome artboard: the pay-rule line moved from the footer to the Plus band, beside the offer it qualifies.
+// Deviation: the sample card shows a visible "Illustrative example:" label, so sighted users see it is a sample (AIV-P2-066).
 export type CandidateHomeProps = {
   /** Up to three newest open jobs; null when the jobs could not be read (the rest of the page still renders). */
   newJobs: JobCardData[] | null;
@@ -28,25 +31,9 @@ const mark = (chunks: ReactNode) => (
 );
 const display = 'font-display font-bold tracking-[-0.025em] text-balance';
 
-const arrow = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-    className="size-4.5 flex-none transition-transform duration-120 ease-case group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M5 12h14M13 6l6 6-6 6" />
-  </svg>
-);
-
 /** The candidate home page (artboard CHome): hero and sample job, principles, New this week and the Plus teaser. */
 export function CandidateHome({ newJobs }: CandidateHomeProps) {
   const t = useTranslations();
-  const searchId = useId();
   return (
     <div className="flex flex-col gap-7">
       <section className="flex flex-wrap items-center gap-x-14 gap-y-10 py-[clamp(16px,3vw,40px)]">
@@ -60,28 +47,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
           <p className="mk-rise max-w-[52ch] text-[clamp(17px,1.5vw,20px)] leading-normal text-text-2" style={step(1)}>
             {t('candidate.home.lead')}
           </p>
-          {/* A GET form to the jobs list: "Find jobs" lands on the list filtered by the words typed. */}
-          <search className="mk-rise" style={step(2)}>
-            <form action="/jobs" className="flex max-w-140 flex-wrap gap-2">
-              <div className="min-w-0 flex-[1_1_240px]">
-                <Label htmlFor={searchId} className="sr-only">
-                  {t('candidate.jobs.searchLabel')}
-                </Label>
-                <Input
-                  id={searchId}
-                  type="search"
-                  name="q"
-                  maxLength={100}
-                  placeholder={t('candidate.jobs.searchLabel')}
-                  className="min-h-11"
-                />
-              </div>
-              <button type="submit" className={`group ${buttonClassName('primary', 'touch')}`}>
-                {t('candidate.home.findJobs')}
-                {arrow}
-              </button>
-            </form>
-          </search>
+          <JobSearch className="mk-rise" style={step(2)} />
           <p className="mk-rise text-text-2" style={step(3)}>
             {t('candidate.home.free')}
           </p>
@@ -203,6 +169,7 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
             {t('candidate.home.plusTitle')}
           </h2>
           <p className="max-w-[56ch] text-[17px] leading-6.5 text-text-2">{t('candidate.home.plusBody')}</p>
+          <p className="text-meta text-text-2">{t('candidate.home.payRule')}</p>
         </div>
         {/* Deviation from the CHome artboard: no "See what Plus adds" call to action until Plans is built (AIV-P1-095). */}
       </section>

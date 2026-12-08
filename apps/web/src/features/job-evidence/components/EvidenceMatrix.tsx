@@ -10,7 +10,7 @@
 //   evidence from N candidates with nothing backed" with a secondary "Request evidence" (its preview sends nothing until
 //   confirmed), in place of "Ready for the next step" and its Calibrate line (AIV-P1-278). Secondary, so the title
 //   row's button stays the one primary.
-// - A row with no open request reads "Not requested yet" until something is backed and every mandatory competency
+// - A row with no open request reads "Not sent" until something is backed and every mandatory competency
 //   meets its need, then "Not needed" (AIV-P1-278); never "Not needed yet" for someone with nothing backed.
 // - No "Authorship checks" card: AIV-P1-106.
 // - Columns carry the rubric's competency names ("LLM systems in production"), not the artboard's short names: the
@@ -54,9 +54,11 @@ const nameCell = (row: EvidenceRow) => <NameCell row={row} />;
 const strengthCell = (jobId: string, column: EvidenceColumn) => (row: EvidenceRow) => (
   <StrengthCell row={row} jobId={jobId} column={column} />
 );
+// Only the short "Not sent" / "Not needed" text stays on one line; "Sent 18 Nov · no reply" may wrap.
+const requestClass = (status: string) => (status === 'none' ? 'whitespace-nowrap text-text-2' : 'text-text-2');
 const requestCell = (row: EvidenceRow) =>
   row.request ? (
-    <span className="text-text-2">
+    <span className={requestClass(row.request.status)}>
       <RequestText request={row.request} needsMet={row.needsMet} />
     </span>
   ) : null;

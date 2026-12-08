@@ -23,7 +23,9 @@ const show = (state: RubricState) =>
 describe('Scenario: Loading and error', () => {
   it('a slow request shows a table skeleton', () => {
     show({ status: 'loading' });
-    expect(screen.getByRole('table', { name: 'Agreed competencies' }).getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('table', { name: 'Competencies, levels and weights' }).getAttribute('aria-busy')).toBe(
+      'true',
+    );
   });
 
   it('the scoring guide request fails: "We could not load this scoring guide. Try again." and a retry', async () => {
@@ -104,6 +106,33 @@ const competency = (name: string) => ({
   levelNeeded: 3,
   type: 'mandatory' as const,
   origin: 'added_by_recruiter' as const,
+});
+
+// AIV-P1-389: "Rubric versions", "One heading".
+describe('Approved version line', () => {
+  it('names the date and the approver, and "Agreed competencies" appears once', () => {
+    const rubric = {
+      shown: { version: 1, successStatement: '', competencies: [competency('Test automation design')] },
+      history: [
+        {
+          version: 1,
+          status: 'approved' as const,
+          approved: { by: 'Head of Engineering', at: new Date('2026-12-08T09:00:00Z') },
+          note: null,
+          returnNote: null,
+        },
+      ],
+      edit: null,
+      review: null,
+      approvable: null,
+      approvedCompetencies: 1,
+      codeAnchors: {},
+    };
+    show({ status: 'ready', rubric });
+    expect(screen.getByText('Version 1, approved 8 Dec 2026 by Head of Engineering')).toBeTruthy();
+    expect(screen.getAllByText('Agreed competencies')).toHaveLength(1);
+    expect(screen.queryByLabelText('Agreed competencies')).toBeNull();
+  });
 });
 
 // AIV-P1-190: "The rubric shows the anchors", "A competency without anchors shows nothing new".

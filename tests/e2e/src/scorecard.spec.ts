@@ -92,7 +92,7 @@ test('Scenario: Scorecard shows what to test', async ({ page }) => {
         card(page, name)
           .getByRole('group', { name: `Question ${number}` })
           .getByRole('button'),
-      ).toHaveText(['Not asked', 'Not answered']);
+      ).toHaveText(['Asked and answered', 'Not asked', 'Not answered']);
   }
   await expect(
     retrieval.getByText('How was the 71% measured, on which questions, and who built that set?'),

@@ -292,7 +292,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   const rows = page.getByRole('table', { name: 'Evidence by competency, in ranking order' }).getByRole('row');
   await expect(rows.filter({ hasText: 'Priya Nair' }).getByRole('cell').last()).toHaveText('Draft ready');
   for (const name of ['Daniel Novak', 'Maria Santos'])
-    await expect(rows.filter({ hasText: name }).getByRole('cell').last()).toHaveText('Not requested yet');
+    await expect(rows.filter({ hasText: name }).getByRole('cell').last()).toHaveText('Not sent');
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
   // The card's "Request evidence" opens the preview for the three with nothing backed, by keyboard; Cancel sends nothing.
   await next.getByRole('button', { name: 'Request evidence from those with nothing backed' }).focus();

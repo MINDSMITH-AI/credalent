@@ -190,6 +190,7 @@ describe('Scenario: Scorecard shows what to test', () => {
             .getAllByRole('button')
             .map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
         ).toEqual([
+          ['Asked and answered', 'false'],
           ['Not asked', 'false'],
           ['Not answered', 'false'],
         ]);
@@ -328,11 +329,13 @@ describe('Scenario Outline: A competency that was not tested stays a gap', () =>
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-pressed'));
     await user.click(within(marks).getByRole('button', { name: 'Not asked' }));
-    expect(pressed()).toEqual(['true', 'false']);
+    expect(pressed()).toEqual(['false', 'true', 'false']);
     await user.click(within(marks).getByRole('button', { name: 'Not answered' }));
-    expect(pressed()).toEqual(['false', 'true']);
-    await user.click(within(marks).getByRole('button', { name: 'Not answered' }));
-    expect(pressed()).toEqual(['false', 'false']);
+    expect(pressed()).toEqual(['false', 'false', 'true']);
+    await user.click(within(marks).getByRole('button', { name: 'Asked and answered' }));
+    expect(pressed()).toEqual(['true', 'false', 'false']);
+    await user.click(within(marks).getByRole('button', { name: 'Asked and answered' }));
+    expect(pressed()).toEqual(['false', 'false', 'false']);
   });
 
   it('a competency with no suggested question can still be marked as not tested', async () => {
@@ -383,6 +386,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     expect(fake.submit).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     expect(screen.queryByText(BLOCKED)).toBeNull();
     expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: 'p-medium' });
@@ -433,6 +437,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     expect(screen.queryByRole('list', { name: 'To fix before submitting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Submit anyway' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     expect(screen.queryByText('Write what you asked and what was missing.')).toBeNull();
   });
@@ -444,23 +449,82 @@ const NO_NOTE =
 const INCOMPLETE = 'Not submitted: 1 to fix';
 const UPDATED = "Scorecard submitted and logged. Daniel Novak's assessment has been updated.";
 
-describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
-  it('under the scale, one line per rating, and the scale is described by them', () => {
+describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
+  it('the scale is one card at the top, not under each competency, and describes every option', () => {
     show();
-    const retrieval = within(card('Retrieval and evaluation'));
+    const scale = screen.getByRole('region', { name: 'What each answer does' });
+    const lines = within(scale)
+      .getAllByRole('term')
+      .map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
+    expect(lines).toEqual([
+      "Strongly shown: adds Medium interview evidence, the most one interviewer's word can add. Strong needs a second, independent source.",
+      'Clearly shown: adds Medium interview evidence, at the level the job needs.',
+      'Partly shown: recorded on the scorecard. It adds no evidence and does not raise the proven level.',
+      'Not shown: evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.',
+      'Asked and answered: Counts as tested: rate the competency below.',
+      'Not asked: Adds nothing and leaves a gap to close.',
+      'Not answered: Adds nothing and leaves a gap to close.',
+    ]);
+    for (const name of ['Retrieval and evaluation', 'Cost and reliability'])
+      expect(within(card(name)).queryByText(/adds Medium interview evidence/)).toBeNull();
+    // Each rating group is described by the one scale.
+    expect(document.querySelectorAll('[aria-describedby~="rating-scale"]')).toHaveLength(2);
+  });
+
+  it('the meeting summary comes before the competencies, and Submit after them', () => {
+    withSummary('filled');
+    const body = document.body.textContent ?? '';
+    const at = body.indexOf.bind(body);
+    expect(at('Meeting summary')).toBeGreaterThanOrEqual(0);
+    expect(at('Meeting summary')).toBeLessThan(at('Retrieval and evaluation'));
+    expect(at('Cost and reliability')).toBeLessThan(at('Submit scorecard'));
+  });
+
+  it('source links read in the body face, and "Your own questions" appears once', () => {
+    show();
+    for (const sources of screen.getAllByRole('list', { name: 'Sources' }))
+      expect(sources.className).not.toContain('font-mono');
+    cleanup();
+    const [retrieval, cost] = competencies;
+    const bare = [retrieval, { ...cost, questions: [] }] as ScorecardCompetency[];
+    show({ competencies: bare, draft: startingDraft(bare, null) });
+    expect(screen.getAllByText('Your own questions on this competency')).toHaveLength(1);
+  });
+
+  it('Submit opens a preview of the evidence added and sends nothing until Confirm', async () => {
+    fake.submit.mockResolvedValue('updated');
+    const user = userEvent.setup();
+    await ready(user);
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    const preview = screen.getByRole('region', { name: 'Preview: submit this scorecard' });
+    expect(within(preview).getByText('Nothing changes until you confirm.')).toBeTruthy();
+    expect(within(preview).getByText('Evidence score 55 to 67, out of 100.')).toBeTruthy();
+    expect(within(preview).getByRole('link', { name: 'Source: this scorecard' })).toBeTruthy();
+    // SAFETY: mutation check: sent from onSubmit, before the confirm -> this expectation failed
+    expect(fake.submit).not.toHaveBeenCalled();
+    await user.click(within(preview).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('region', { name: 'Preview: submit this scorecard' })).toBeNull();
+    expect(fake.submit).not.toHaveBeenCalled();
+  });
+
+  it('keeps Submit enabled while the card is open, and Escape returns focus to it', async () => {
+    const user = userEvent.setup();
+    await ready(user);
+    const submit = screen.getByRole('button', { name: 'Submit scorecard' });
+    await user.click(submit);
+    const preview = screen.getByRole('region', { name: 'Preview: submit this scorecard' });
+    expect((submit as HTMLButtonElement).disabled).toBe(false);
+    await user.click(within(preview).getByRole('button', { name: 'Keep editing' }));
+    expect(document.activeElement).toBe(submit);
+    await user.click(submit);
+    // Escape cancels from inside the card, as the keyboard user reaches it by Tab.
+    await user.tab();
     expect(
-      retrieval.getByText(
-        (_, el) =>
-          el?.tagName === 'LI' &&
-          el.textContent ===
-            'Partly shown: recorded on the scorecard. It does not raise the proven level above what the evidence shows.',
-      ),
-    ).toBeTruthy();
-    const list = retrieval
-      .getAllByRole('listitem')
-      .find((li) => li.textContent?.startsWith('Not shown:'))?.parentElement;
-    expect(list?.children).toHaveLength(4);
-    expect(document.querySelector(`[aria-describedby~="${list?.id}"]`)).toBeTruthy();
+      document.activeElement?.closest('section')?.contains(screen.getByRole('button', { name: 'Confirm and submit' })),
+    ).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Preview: submit this scorecard' })).toBeNull();
+    expect(document.activeElement).toBe(submit);
   });
 });
 
@@ -801,6 +865,7 @@ describe('Scenario: Submitting applies the change', () => {
     const user = userEvent.setup();
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     expect(fake.save).toHaveBeenCalled();
     // Only the interview and the preview the person saw: the ratings are the saved draft's, and no stage is sent.
@@ -828,6 +893,7 @@ describe('Scenario: Submitting applies the change', () => {
     for (const name of ['Retrieval and evaluation', 'Cost and reliability'])
       for (const button of within(card(name)).getAllByRole('button', { name: 'Not asked' })) await user.click(button);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText("Scorecard submitted. Daniel Novak's assessment is unchanged.")).toBeTruthy();
     expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: null });
   });
@@ -841,6 +907,7 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     const user = userEvent.setup();
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText('Already submitted')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See the ranking' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Submit scorecard' }) as HTMLButtonElement).disabled).toBe(true);
@@ -854,6 +921,7 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     const user = userEvent.setup();
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(text)).toBeTruthy();
     expect(fake.submit).not.toHaveBeenCalled();
     expect(fake.refresh).toHaveBeenCalled();
@@ -871,6 +939,7 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     const user = userEvent.setup();
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'See the ranking' })).toBeNull();
   });
@@ -880,6 +949,7 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     const user = userEvent.setup();
     await ready(user);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(fake.refresh).not.toHaveBeenCalled();
     expect(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' })).toBeTruthy();

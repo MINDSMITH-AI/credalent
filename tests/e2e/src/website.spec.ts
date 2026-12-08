@@ -103,6 +103,30 @@ test('the header keyboard path reaches every link in order', async ({ page }) =>
   }
 });
 
+// AIV-P1-360: on a phone the links sit behind a labelled Menu, the header stays one row.
+test('Scenario: The header collapses behind Menu at 390 px and desktop is unchanged', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Site', exact: true });
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await page.goto('/');
+  await expect(menu).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'How it works' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(nav).toBeHidden();
+  const header = page.getByRole('banner');
+  expect((await header.boundingBox())?.height).toBeLessThan(80);
+  await expect(header.getByRole('link', { name: 'Create workspace' })).toBeVisible();
+  await expect(async () => {
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass();
+  await expect(nav.getByRole('link', { name: 'How it works' })).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await expect(nav).toBeHidden();
+  await expect(menu).toBeFocused();
+});
+
 // J7 step 2: how it works (AIV-P5-002).
 
 test('Scenario: The three-line contrast', async ({ page }) => {
@@ -157,16 +181,39 @@ const revealOpacities = (page: Page) =>
 test.describe('content never waits for a reveal', () => {
   test.describe('reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
-    // SAFETY: mutation check: deleted the reduced-motion .mk-reveal rule in marketing.css -> this test failed (0)
     test('every section is fully visible without scrolling', async ({ page }) => {
       await page.goto('/');
       await expect.poll(() => revealOpacities(page)).toEqual(['1']);
+      await expect(page.locator('[data-reveal]')).toHaveCount(0);
+    });
+  });
+
+  test.describe('motion allowed', () => {
+    test.use({ reducedMotion: 'no-preference' });
+    test('sections are visible before and after scrolling, and the page does not shift', async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { cls: number };
+        w.cls = 0;
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; value: number }[])
+            if (!e.hadRecentInput) w.cls += e.value;
+        }).observe({ type: 'layout-shift', buffered: true });
+      });
+      await page.goto('/');
+      await expect.poll(() => revealOpacities(page)).toEqual(['1']);
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 400) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      });
+      await expect.poll(() => revealOpacities(page)).toEqual(['1']);
+      expect(await page.evaluate(() => (window as unknown as { cls: number }).cls)).toBeLessThanOrEqual(0.05);
     });
   });
 
   test.describe('no JavaScript', () => {
     test.use({ javaScriptEnabled: false });
-    // SAFETY: mutation check: deleted the <noscript> style in MarketingHome.tsx -> this test failed (0)
     test('every section is fully visible', async ({ page }) => {
       await page.goto('/');
       expect(await revealOpacities(page)).toEqual(['1']);

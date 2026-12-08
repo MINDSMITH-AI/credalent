@@ -15,6 +15,9 @@ import {
 } from '../domain/value.ts';
 
 // AIV-P2-025: the North Star card on the Main artboard (docs/01-design/artboards/Main.dc.html). Deviations:
+// - the artboard's "North Star" tag is dropped (the page title and card heading already name it), the pass line reads
+//   "Target" for "Pilot pass line" (the figure is a baseline-derived target, not a pass/fail gate), and a missing value
+//   reads "—" for "n/a" (a dash with the value-basis marker beside it is not read as a number);
 // - each row's value carries its value-basis marker (the pass line is a baseline: it is cut from one), where the artboard
 //   relies on the bar's drawing alone; the scenario asks for each value "with its marker" (AGENTS.md 1.7);
 // - the observed row draws a solid bar once a hire completes, with "1 hire, small sample" under the figure;
@@ -67,7 +70,7 @@ function Row({
       </span>
       <span className="flex items-center justify-end gap-2">
         <span className={value.value === null ? 'font-semibold text-text-3' : 'font-semibold tabular-nums'}>
-          {text ?? t('notApplicable')}
+          {text ?? t('none')}
         </span>
         <ValueBasis basis={basisKind(value)} label={tBasis(value.basis)} />
       </span>
@@ -96,16 +99,11 @@ export function NorthStarCard({
   return (
     <section
       aria-labelledby="north-star-title"
-      className="flex min-w-0 flex-[4_1_360px] flex-col justify-between gap-6 rounded-card border border-border bg-surface p-6 shadow-1"
+      className="flex min-w-0 flex-col lg:col-span-5 justify-between gap-6 rounded-card border border-border bg-surface p-6 shadow-1"
     >
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h2 id="north-star-title" className="font-display text-section text-text">
-          {t('title')}
-        </h2>
-        <span className="inline-flex h-6 items-center rounded-tag border border-border bg-surface-subtle px-2 text-meta font-medium text-text-2">
-          {t('tag')}
-        </span>
-      </div>
+      <h2 id="north-star-title" className="font-display text-section text-text">
+        {t('title')}
+      </h2>
       <div className="flex flex-col gap-1.5">
         {observed === null ? (
           <>
@@ -130,7 +128,7 @@ export function NorthStarCard({
       </div>
       <div className="flex flex-col gap-4">
         <Row label={own ? t('yourBaseline') : t('baseline')} value={base} width={wBase ?? 0} bar="outline" />
-        <Row label={t('passLine')} value={passLine} width={wPass ?? 0} bar="pass" />
+        <Row label={t('target')} value={passLine} width={wPass ?? 0} bar="pass" />
         <Row label={t('projection')} value={projection} width={wProj ?? 0} bar="hatch" />
         <Row label={t('observed')} value={actual} width={wObs ?? 0} bar="solid" />
       </div>

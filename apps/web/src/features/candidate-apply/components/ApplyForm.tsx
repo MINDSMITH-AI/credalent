@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
 import { CANDIDATE_HOME, signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
-import { badLink, countWord, LOCATION_MAX, type ApplyModel } from '../domain/apply.ts';
+import { badLink, countWord, formatSize, LOCATION_MAX, type ApplyModel } from '../domain/apply.ts';
 import { NAME_MAX } from '@credalent/candidates';
 
 // AIV-P3-008: the apply form, ported from the CApply artboards (docs/01-design/artboards/CApply.dc.html to CApply5):
@@ -12,7 +12,10 @@ import { NAME_MAX } from '@credalent/candidates';
 // - the Plus tag is a neutral chip, not the highlighter: DESIGN.md keeps the highlighter for cited evidence, and a Plus
 //   teaser is not evidence; the teasers show no price and "See an example" links nowhere until the tailored CV exists
 //   (AIV-P4-013), and the second teaser waits for portfolio attach (AIV-P4-018);
-// - the CV picker is the shared FilePicker, whose progress, status and error lines the artboard does not draw;
+// - the CV picker is the shared FilePicker, whose progress, status and error lines the artboard does not draw; it is
+//   a drop zone with a selected-file row (AIV-P1-376), which the artboard does not draw;
+// - optional fields carry the word "Optional" and Send stays disabled until the consent box is ticked, with the reason
+//   shown (AIV-P1-376); the artboard marks neither;
 // - applying needs an account, by owner decision (AIV-P3-016), so the lead drops "New here? Create a free account to
 //   follow your application.";
 // - the artboard's header "My applications" button follows the shell's own links (AIV-P1-095);
@@ -36,6 +39,12 @@ type Props = {
 
 const card = 'flex flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-1';
 const sectionTitle = 'font-display text-section text-text';
+
+/** The word that marks a field the candidate may leave blank; required fields carry no mark. */
+function Optional() {
+  const t = useTranslations('candidate.apply');
+  return <span className="text-meta font-normal text-text-2">{t('optional')}</span>;
+}
 
 function Message({ id, children }: { id: string; children: ReactNode }) {
   return (
@@ -72,14 +81,13 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
   const id = useId();
   const { values, errors, upload, phase } = model;
   const sending = phase === 'sending';
+  const ownCvMessages = ['signedOut', 'notAccepted', 'tooBig', 'wrongType'] as const;
   const cvError =
     upload.phase !== 'error'
       ? null
-      : upload.message === 'signedOut'
-        ? t('cvSignedOut')
-        : upload.message === 'notAccepted'
-          ? t('cvNotAccepted')
-          : files(upload.message);
+      : (ownCvMessages as readonly string[]).includes(upload.message)
+        ? t(`cvError.${upload.message as (typeof ownCvMessages)[number]}`)
+        : files(upload.message as Exclude<typeof upload.message, (typeof ownCvMessages)[number]>);
   const cvStatus =
     upload.phase === 'uploading'
       ? files('uploading', { percent: upload.percent })
@@ -151,7 +159,9 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
               <Input id={`${id}-email`} type="email" className="min-h-11" readOnly value={email} />
             </div>
             <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
-              <Label htmlFor={`${id}-location`}>{t('location')}</Label>
+              <Label htmlFor={`${id}-location`}>
+                {t('location')} <Optional />
+              </Label>
               <Input
                 id={`${id}-location`}
                 autoComplete="address-level2"
@@ -169,8 +179,18 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             {t('cv')}
           </h2>
           <FilePicker
-            label={files('uploadCv')}
-            hint={files('limits.cv')}
+            label={t('chooseFile')}
+            hint={t('cvHint')}
+            dropText={t('dropCv')}
+            selected={
+              model.file && {
+                name: model.file.name,
+                size: formatSize(model.file.size),
+                removeText: t('removeFile'),
+                removeLabel: t('removeFileNamed', { name: model.file.name }),
+                onRemove: model.onRemoveFile,
+              }
+            }
             accept={model.accept}
             disabled={sending || upload.phase === 'uploading' || upload.phase === 'checking'}
             progress={upload.phase === 'uploading' ? upload.percent : null}
@@ -187,7 +207,9 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
           <p className="text-text-2">{t('workIntro')}</p>
           {competencies.map((competency, index) => (
             <div key={competency.name} className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor={`${id}-link-${index}`}>{competency.name}</Label>
+              <Label htmlFor={`${id}-link-${index}`}>
+                {competency.name} <Optional />
+              </Label>
               <Input
                 id={`${id}-link-${index}`}
                 type="url"
@@ -211,21 +233,21 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
         </section>
         <div className="flex flex-col gap-1.5">
           <Checkbox
-            className="items-start"
+            className="min-h-11! items-start py-2"
             checked={values.consent}
-            aria-invalid={Boolean(errors.consent) || undefined}
-            aria-describedby={errors.consent ? `${id}-consent-error` : undefined}
+            aria-describedby={values.consent ? undefined : `${id}-consent-hint`}
             onChange={(e) => model.onConsent(e.target.checked)}
             label={t('consent')}
           />
-          {errors.consent && <Message id={`${id}-consent-error`}>{t(`errors.${errors.consent}`)}</Message>}
+          {!values.consent && <Message id={`${id}-consent-hint`}>{t('errors.consentRequired')}</Message>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
             type="submit"
             variant="primary"
             size="large"
-            disabled={sending || upload.phase === 'uploading' || upload.phase === 'checking'}
+            disabled={!values.consent || sending || upload.phase === 'uploading' || upload.phase === 'checking'}
+            aria-describedby={values.consent ? undefined : `${id}-consent-hint`}
           >
             {sending ? t('sending') : t('send')}
           </Button>

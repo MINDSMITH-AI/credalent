@@ -10,7 +10,7 @@ import type { JobRow } from '@/features/jobs-list/domain/jobsList.ts';
 import { ActiveJobs } from './ActiveJobs.tsx';
 import { DecisionsNeeded } from './DecisionsNeeded.tsx';
 import { NorthStarCard } from './NorthStarCard.tsx';
-import { SupportingMetrics, type SupportingView } from './SupportingMetrics.tsx';
+import { SupportingMetrics, type SupportingRow, type SupportingView } from './SupportingMetrics.tsx';
 import { ThinEvidence } from './ThinEvidence.tsx';
 
 // AIV-P2-025 to 027: the value dashboard's cards over fixtures. Synthetic cast and ids only.
@@ -77,9 +77,9 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
     expect(within(card).getAllByText('Not yet available').length).toBeGreaterThan(0);
     for (const [label, value, basis] of [
       ['Baseline', '~18', 'Baseline'],
-      ['Pilot pass line', '12.6', 'Baseline'],
+      ['Target', '12.6', 'Baseline'],
       ['Projection', '9.5', 'Projection'],
-      ['Observed', 'n/a', 'Not yet available'],
+      ['Observed', '—', 'Not yet available'],
     ] as const) {
       const row = barRow(label);
       expect(row?.textContent).toContain(value);
@@ -110,7 +110,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
     const row = barRow('Your baseline');
     expect(row?.textContent).toContain('16');
     expect(row?.textContent).toContain('Baseline');
-    expect(barRow('Pilot pass line')?.textContent).toContain('11.2');
+    expect(barRow('Target')?.textContent).toContain('11.2');
   });
 
   it('Scenario: Invalid baseline shows a field error', async () => {
@@ -166,13 +166,13 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
     ['Time to decision', ['6 days', '4 decisions'], ['Observed', 'No baseline recorded'], '1 decision pack is waiting'],
     [
       'Candidates interviewed per completed hire',
-      ['Not yet available'],
+      ['—'],
       ['Projection', '3.8', 'Baseline: 8 or more'],
       'Available after the first hire',
     ],
     [
       'Hiring owner hours per hire',
-      ['Not yet available'],
+      ['—'],
       ['Projection', '7 h', 'Baseline: about 24 h'],
       'Available after the first hire',
     ],
@@ -187,7 +187,7 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
   it('Scenario: A projection is never in the value column', () => {
     show(<SupportingMetrics view={ready} />);
     const [, value, basis] = cells('Hiring owner hours per hire');
-    expect(value).toBe('Not yet available');
+    expect(value).toBe('—Not yet available');
     expect(basis).toContain('Projection7 h');
   });
 
@@ -197,6 +197,17 @@ describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', ()
       '/app/jobs/job-1/packs/pack-1',
     );
     expect(screen.getByRole('link', { name: 'Close 3 thin competencies' }).getAttribute('href')).toBe('#thin-evidence');
+  });
+
+  it('Scenario: metrics with nothing at all collapse into one Not yet available line and no table', () => {
+    const empty: SupportingRow = {
+      reading: { key: 'evidence_coverage', actual: NYA, baseline: NYA, projection: NYA },
+      next: { key: 'none' },
+    };
+    show(<SupportingMetrics view={{ status: 'ready', rows: [empty] }} />);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText('No metrics yet.')).toBeNull();
+    expect(screen.getByText('Not yet available').parentElement?.textContent).toContain('Evidence found');
   });
 
   it('Scenario: Error state', async () => {

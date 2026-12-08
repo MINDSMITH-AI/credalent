@@ -24,7 +24,7 @@ test('the list shows every published job with counts, and a card says who, what 
     /^\/jobs\/real-estate-sales-consultant-[0-9a-f]{12}$/,
   );
   await expect(page.getByText(/You meet/)).toHaveCount(0);
-  await expect(page.getByRole('contentinfo')).toContainText('Paying never changes how recruiters rank you.');
+  await expect(page.getByRole('contentinfo')).not.toContainText('Paying never changes how recruiters rank you.');
 });
 
 test('a chip chosen with the keyboard filters the list and keeps the filter in the URL', async ({ page }) => {
@@ -44,7 +44,7 @@ test('a chip chosen with the keyboard filters the list and keeps the filter in t
 
 test('searching by title, and a search with no results', async ({ page }) => {
   await page.goto('/jobs');
-  await page.getByRole('searchbox', { name: 'Job title or skill' }).fill('QA');
+  await page.getByRole('searchbox', { name: 'Search jobs' }).fill('QA');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/q=QA/);
   await expect(titles(page)).toHaveText(['QA Automation Engineer']);
@@ -53,7 +53,7 @@ test('searching by title, and a search with no results', async ({ page }) => {
   await expect(page.getByText('No jobs match. Try a different word or clear the filters.')).toBeVisible();
   await page.getByRole('link', { name: 'Clear filters' }).click();
   await expect(page).toHaveURL(/\/jobs$/);
-  await expect(page.getByRole('searchbox', { name: 'Job title or skill' })).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: 'Search jobs' })).toHaveValue('');
   await expect(titles(page)).toHaveCount(5);
 });
 

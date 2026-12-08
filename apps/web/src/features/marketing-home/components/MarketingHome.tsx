@@ -1,5 +1,8 @@
+// Deviation from the Landing artboard: on a phone the links sit behind a Menu button and Sign in moves into it, so the header
+// row fits 360 px (WCAG 2.2 reflow). Create workspace stays a secondary button in the header because the hero owns the one
+// primary button (DESIGN.md: one primary per view).
 // Deviation from the Landing artboard: no "For candidates" link while pilot mode closes the candidate site (AIV-P2-094).
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, NavMenu } from '@credalent/ui';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { column } from '../domain/layout.ts';
@@ -10,6 +13,8 @@ export type MarketingHomeLabels = {
   wordmark: string;
   homeLabel: string;
   navLabel: string;
+  /** The phone header's button that opens the links. */
+  menu: string;
   howItWorks: string;
   roles: string;
   trust: string;
@@ -60,10 +65,6 @@ const navLink =
 export function MarketingHome({ labels: l, card, children, footer }: MarketingHomeProps) {
   return (
     <div className="mk-page flex min-h-screen flex-col bg-bg text-text">
-      {/* Without JavaScript nothing waits for a scroll reveal. */}
-      <noscript>
-        <style>{'.mk-reveal{opacity:1!important;transform:none!important}'}</style>
-      </noscript>
       <header className="sticky top-0 z-10 border-b border-border bg-bg">
         <div className={`${column} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5`}>
           <Link
@@ -73,7 +74,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
           >
             {l.wordmark}
           </Link>
-          <nav aria-label={l.navLabel} className="order-last flex w-full flex-wrap gap-x-4 md:order-none md:w-auto">
+          <NavMenu menuLabel={l.menu} navLabel={l.navLabel} className="md:gap-x-4">
             <a className={navLink} href={links.howItWorks}>
               {l.howItWorks}
             </a>
@@ -88,9 +89,13 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
                 {l.candidates}
               </a>
             )}
-          </nav>
-          <div className="flex flex-wrap items-center gap-2">
-            <a className={buttonClassName('ghost')} href={links.signIn}>
+            {/* Sign in sits in the opened menu on a phone, so the header row is the logo, Menu and Create workspace. */}
+            <a className={`${navLink} md:hidden`} href={links.signIn}>
+              {l.signIn}
+            </a>
+          </NavMenu>
+          <div className="flex items-center gap-2">
+            <a className={`${buttonClassName('ghost')} max-md:hidden`} href={links.signIn}>
               {l.signIn}
             </a>
             <a className={buttonClassName('secondary')} href={links.signUp}>

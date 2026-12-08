@@ -6,7 +6,7 @@ import { ScoreHistory } from '@/features/evidence-profile/components/ScoreHistor
 import type { HistoryView } from '@/features/evidence-profile/domain/history.ts';
 import type { SummaryPanel } from '@/features/interview-summary/domain/summary.ts';
 import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
-import { ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
+import { EffectLines, ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
 import type { ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { useScoreEffectController } from '@/features/scorecard/hooks/useScoreEffectController.ts';
 import { useScorecardController } from '@/features/scorecard/hooks/useScorecardController.ts';
@@ -60,6 +60,13 @@ export function ScorecardClient({
       leaveBlocked={summaryBusy}
       {...(data.video && { liveHref: `/app/interviews/${data.interviewId}/live` })}
       effect={data.canEdit && first && <ScoreEffect state={effect} first={first.name} />}
+      confirmBody={
+        effect.status === 'ready' ? (
+          <EffectLines state={effect} live={false} />
+        ) : (
+          <p className="text-meta">{t('confirm.nothing')}</p>
+        )
+      }
       audit={
         history &&
         history.length > 0 && <ScoreHistory steps={history} title={t('auditTitle')} headingId="audit-trail" withActor />

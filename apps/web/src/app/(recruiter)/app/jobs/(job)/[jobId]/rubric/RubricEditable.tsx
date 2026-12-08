@@ -72,6 +72,10 @@ export function RubricEditable({
               withOwner={withOwner}
             />
           )}
+        </>
+      }
+      asideEnd={
+        <>
           {/* job.publish allows the same roles as rubric.edit; the jobs module checks it again. It steps aside while
               editing too, so the view keeps one primary button. Where sending is off it shows only to unpublish. */}
           {(outbound || publication.published) && canEdit && !editor.editing && (

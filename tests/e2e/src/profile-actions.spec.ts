@@ -265,11 +265,11 @@ for (const theme of themes) {
       });
       expect(outside).toEqual([]);
       await expect(radar.locator('text')).toHaveText([
-        'Python serviceengineering',
-        'Evaluation designand measurement',
-        'Retrieval andevaluation',
-        'Cost andreliability',
-        'LLM systems inproduction',
+        'Python service engineering',
+        'Evaluation design and measurement',
+        'Retrieval and evaluation',
+        'Cost and reliability',
+        'LLM systems in production',
         'Product judgement',
       ]);
       await expectAccessible(page);
@@ -364,6 +364,7 @@ test('Scenario: Invite to interview from the profile, then schedule and start th
   await submit.click();
   // "Cost and reliability" stays a gap: the person confirms that (AIV-P1-172).
   await page.getByRole('button', { name: 'Submit anyway' }).click();
+  await page.getByRole('button', { name: 'Confirm and submit' }).click();
   await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toBeVisible();
   await expect(page.getByText(/^Write what you saw or heard before submitting/)).toHaveCount(0);
   expect(await messagesQueued()).toBe(queued);

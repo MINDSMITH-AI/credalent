@@ -34,7 +34,11 @@ test('Scenario: No applications yet, then the two I applied to, each with its st
   baseURL,
 }) => {
   await signUp(page, 'Huda Al Mansoori');
-  await expect(page.getByText('You have not applied to any job yet.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'You will see each application here, with its status at every stage and any evidence a recruiter asks you for.',
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse jobs' })).toHaveAttribute('href', '/jobs');
   await expectAccessible(page);
 
@@ -71,7 +75,11 @@ test('Scenario: Earlier guest applications are still found after sign-up with th
   await earlierGuestApplication('QA Automation Engineer', priya.name, priya.email);
   const other = await (await browser.newContext()).newPage();
   await signUp(other, 'Arjun Mehta');
-  await expect(other.getByText('You have not applied to any job yet.')).toBeVisible();
+  await expect(
+    other.getByText(
+      'You will see each application here, with its status at every stage and any evidence a recruiter asks you for.',
+    ),
+  ).toBeVisible();
   await other.context().close();
 
   await signUp(page, priya.name, priya.email);

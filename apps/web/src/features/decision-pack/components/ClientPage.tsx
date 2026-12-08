@@ -80,7 +80,12 @@ export function ClientPage({
             {page.client && <span className="text-meta">{t('shortlistFor', { client: page.client })}</span>}
           </span>
           {page.answerBy && (
-            <span className="ms-auto text-body">{t('answerBy', { date: new Date(`${page.answerBy}T12:00:00Z`) })}</span>
+            <span className="ms-auto text-body">
+              {t.rich('answerBy', {
+                date: new Date(`${page.answerBy}T12:00:00Z`),
+                nw: nowrap,
+              })}
+            </span>
           )}
         </Header>
       </BrandStrip>
@@ -194,6 +199,7 @@ export function ClientPage({
   );
 }
 
+const nowrap = (chunks: ReactNode) => <span className="whitespace-nowrap">{chunks}</span>;
 const term = (chunks: ReactNode) => <b className="text-text">{chunks}</b>;
 
 function Card({
