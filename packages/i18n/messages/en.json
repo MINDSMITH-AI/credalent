@@ -338,7 +338,7 @@
       "flag": "Also submitted by another applicant",
       "resolve": "Resolve",
       "resolved": "Resolved: {reason}",
-      "cites": "{kind} \"{label}\" from {name}, {at, date, fullDate}",
+      "cites": "{kind} “{label}” from {name}, {at, date, fullDate}",
       "kind": {
         "cv": "CV",
         "repository": "Repository",
