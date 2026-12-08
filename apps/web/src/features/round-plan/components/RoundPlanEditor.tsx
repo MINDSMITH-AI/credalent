@@ -2,10 +2,12 @@
 
 // The interview rounds of a job, or the workspace default (AIV-P2-096). Deviation: no artboard draws this editor; it is
 // built from the Case file tokens and the shared form controls, as the settings form is. "Save rounds" is a secondary
-// button: the job's Interviews tab already has its one primary action ("Go to ranking") when it is empty.
+// button: the job's Interviews tab already has its one primary action ("Go to ranking") when it is empty. Each round's
+// Move up, Move down and Remove are icon buttons, their words in a tooltip and the name (AIV-P1-319).
 import { useTranslations } from '@credalent/i18n/react';
 import { ROUND_FORMATS, ROUND_NAME_MAX, type RoundFormat } from '@credalent/interviews';
-import { Button, Card, Checkbox, Input, Label, RadioGroup, Select } from '@credalent/ui';
+import { Button, Card, Checkbox, IconButton, Input, Label, RadioGroup, Select } from '@credalent/ui';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { fixed, roundControlId, testsOf, type RoundPlanView, type Tests } from '../domain/roundPlan.ts';
 
 export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
@@ -40,29 +42,29 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
                   </span>
                   {view.canEdit && (
                     <span className="flex flex-wrap gap-2">
-                      <Button
+                      <IconButton
                         id={roundControlId(key, 'up')}
+                        label={t('up')}
+                        icon={<ArrowUp aria-hidden="true" className="size-4" />}
                         disabled={i === 0 || i <= view.roundsInUse}
                         onClick={() => view.onMove(i, i - 1)}
                         aria-label={t('moveUp', { round: label })}
-                      >
-                        {t('up')}
-                      </Button>
-                      <Button
+                      />
+                      <IconButton
                         id={roundControlId(key, 'down')}
+                        label={t('down')}
+                        icon={<ArrowDown aria-hidden="true" className="size-4" />}
                         disabled={i === view.rounds.length - 1 || inUse}
                         onClick={() => view.onMove(i, i + 1)}
                         aria-label={t('moveDown', { round: label })}
-                      >
-                        {t('down')}
-                      </Button>
-                      <Button
+                      />
+                      <IconButton
+                        label={t('remove')}
+                        icon={<Trash2 aria-hidden="true" className="size-4" />}
                         disabled={view.rounds.length === 1 || inUse}
                         onClick={() => view.onRemove(i)}
                         aria-label={t('removeRound', { round: label })}
-                      >
-                        {t('remove')}
-                      </Button>
+                      />
                     </span>
                   )}
                 </div>

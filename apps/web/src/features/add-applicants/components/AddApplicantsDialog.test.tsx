@@ -70,8 +70,8 @@ describe('Add CVs list (AIV-P1-111)', () => {
       'cv-sample-1.pdf · uploading 40%',
       'cv-sample-2.pdf · checking',
       'cv-sample-3.pdf · ready',
-      'cv-sample-4.pdf · not added: PDF or Word, up to 10 MB.Remove',
-      'cv-sample-5.pdf · not added: We cannot use this file. Try a different file.Remove',
+      'cv-sample-4.pdf · not added: PDF or Word, up to 10 MB.',
+      'cv-sample-5.pdf · not added: We cannot use this file. Try a different file.',
     ]);
     expect(list.querySelectorAll('progress')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /^Remove/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -121,7 +121,7 @@ describe('Add CVs list (AIV-P1-111)', () => {
     const failed: CvRow = { key: '6', name: 'cv-sample-6.pdf', upload: { phase: 'error', message: 'failed' } };
     show({ onRetry, rows: [...rows, failed] });
     expect(screen.getByRole('list', { name: '7 files' }).querySelectorAll('li')[6]?.textContent).toBe(
-      'cv-sample-6.pdf · not added: The upload did not finish. Try again.Try againRemove',
+      'cv-sample-6.pdf · not added: The upload did not finish. Try again.',
     );
     expect(screen.getAllByRole('button', { name: /^Try again/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
       'Try again cv-sample-6.pdf',

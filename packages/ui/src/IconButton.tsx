@@ -20,7 +20,8 @@ export type IconButtonProps = Omit<ButtonProps, 'size' | 'children'> & {
 export function IconButton({ label, icon, ...props }: IconButtonProps) {
   return (
     <Tooltip content={label}>
-      <Button size="iconOnly" aria-label={label} {...props}>
+      {/* The label names it whenever `aria-label` is left out or undefined. */}
+      <Button size="iconOnly" {...props} aria-label={props['aria-label'] ?? label}>
         {icon}
       </Button>
     </Tooltip>

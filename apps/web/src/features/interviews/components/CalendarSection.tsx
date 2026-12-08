@@ -12,7 +12,7 @@
 // - an interview is drawn 45 minutes long, the one length the product has;
 // - Monday to Friday for every workspace: workspaces have no country yet.
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, SegmentedControl } from '@credalent/ui';
+import { Button, SegmentedControl, Tooltip } from '@credalent/ui';
 import dynamic from 'next/dynamic';
 import { use, useRef, type RefObject } from 'react';
 import { LOOKS, SHOWS, type CalendarLook, type CalendarView } from '../domain/calendar.ts';
@@ -173,15 +173,20 @@ function Toolbar({ view, heading }: { view: CalendarView; heading: RefObject<HTM
     <div className="flex flex-wrap items-center gap-2.5 border-b border-border px-4 py-3.5">
       {show !== 'list' && (
         <nav className="flex gap-1" aria-label={c('navLabel')}>
-          <Button size="compact" onClick={view.onPrevious} aria-label={c(`previous.${show}`)}>
-            <ArrowIcon className="size-4 rtl:-scale-x-100" />
-          </Button>
+          {/* Compact like "Today", so the shared Tooltip on the house arrow rather than IconButton (AIV-P1-319). */}
+          <Tooltip content={c(`previous.${show}`)}>
+            <Button size="compact" onClick={view.onPrevious} aria-label={c(`previous.${show}`)}>
+              <ArrowIcon className="size-4 rtl:-scale-x-100" />
+            </Button>
+          </Tooltip>
           <Button size="compact" onClick={view.onToday}>
             {c('today')}
           </Button>
-          <Button size="compact" onClick={view.onNext} aria-label={c(`nextStep.${show}`)}>
-            <ArrowIcon className="size-4 -scale-x-100 rtl:scale-x-100" />
-          </Button>
+          <Tooltip content={c(`nextStep.${show}`)}>
+            <Button size="compact" onClick={view.onNext} aria-label={c(`nextStep.${show}`)}>
+              <ArrowIcon className="size-4 -scale-x-100 rtl:scale-x-100" />
+            </Button>
+          </Tooltip>
         </nav>
       )}
       <h2 ref={heading} tabIndex={-1} aria-live="polite" className="text-card font-bold">
