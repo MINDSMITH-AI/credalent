@@ -68,8 +68,8 @@ export function scoreHistory(resultIds: ReadonlySet<string>, entries: readonly S
     const from = score(before?.['backedScore']);
     const interviewId = after['interviewId'];
     if (typeof interviewId !== 'string') {
-      const cause = CAUSES.find((c) => c === after['cause']) ?? null;
       if (before !== null && seen(before) === seen(after)) continue;
+      const cause = CAUSES.find((c) => c === after['cause']) ?? null;
       steps.push({ kind: 'assessed', at, actorId, from, to, cause });
       continue;
     }
