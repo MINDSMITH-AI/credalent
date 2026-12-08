@@ -175,12 +175,28 @@ describe('useEvidenceRequestController', () => {
     const refused = setup(
       async () => ready(),
       undefined,
-      vi.fn(async (): Promise<SendOutcome> => ({ status: 'noEmail' })),
+      vi.fn(async (): Promise<SendOutcome> => ({ status: 'noEmail', requestId: 'not-shown' })),
     );
     await act(() => refused.result.current.onOpen(SARA));
     await act(() => expect(refused.result.current.onSend()).rejects.toThrow('noEmail'));
     expect(refused.result.current.sendError).toBe('noEmail');
+    expect(refused.result.current.refusedName).toBeNull();
     expect(refused.result.current.status).toBe('ready');
+  });
+
+  it('Scenario: A refused bulk send names the person with no email, from the people shown (AIV-P1-213)', async () => {
+    const people = [
+      { candidateId: 'sara', name: 'Sara Al Qahtani' },
+      { candidateId: 'arjun', name: 'Arjun Menon' },
+      { candidateId: 'huda', name: 'Huda Al Mansoori' },
+    ];
+    const send = vi.fn(async (): Promise<SendOutcome> => ({ status: 'noEmail', requestId: 'r-arjun' }));
+    const { result } = setup(async ({ candidateId }) => ready({ requestId: `r-${candidateId}` }), undefined, send);
+    await act(() => result.current.onOpen(people));
+    await act(() => expect(result.current.onSend()).rejects.toThrow(/^noEmail$/));
+    expect(result.current.refusedName).toBe('Arjun Menon');
+    expect(result.current.sendError).toBe('noEmail');
+    expect(result.current.status).toBe('ready');
   });
 
   it("the template's ask is kept for the unedited check; a model draft has none", async () => {

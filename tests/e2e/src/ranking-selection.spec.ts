@@ -94,6 +94,8 @@ for (const theme of themes)
     const card = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
     await expect(card.getByText('Not sent yet')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Send 2 requests' })).toBeVisible();
+    // AIV-P1-213: the footer names the button shown.
+    await expect(card.getByText('Nothing is sent until you choose Send 2 requests. Replies go to you.')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await card.getByRole('button', { name: 'Cancel' }).click();

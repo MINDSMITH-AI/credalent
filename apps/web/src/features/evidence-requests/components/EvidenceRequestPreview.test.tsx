@@ -38,6 +38,7 @@ const view = (people: PreviewPerson[], over: Partial<RequestPreviewView> = {}): 
   followUp: true,
   policy: { afterDays: 2, maxCount: 2 },
   sendError: null,
+  refusedName: null,
   link: null,
   copied: null,
   onReissuePreview: vi.fn(),
@@ -371,5 +372,36 @@ describe("Feature: Send an evidence request yourself when Credalent's email is o
     expect(card.textContent).toContain('Nothing changes until you confirm.');
     await userEvent.click(within(card).getByRole('button', { name: 'Make a new link' }));
     expect(v.onReissue).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Feature: The bulk preview names who has no email and names its own button (AIV-P1-213)', () => {
+  const three = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'].map((name) => person(name, `Hi ${name},`));
+
+  it.each([
+    [true, 3, 'Send 3 requests', 'Nothing is sent until you choose Send 3 requests. Replies go to you.'],
+    [true, 1, 'Send request', 'Nothing is sent until you choose Send request. Replies go to you.'],
+    [
+      false,
+      3,
+      'Send 3 requests',
+      'Nothing is sent until you choose Send 3 requests, and sending is not switched on yet: nothing leaves Credalent.',
+    ],
+  ] as const)(
+    'Scenario Outline: The footer names the button shown (sending on: %s, %i people)',
+    (canSend, n, button, footer) => {
+      show(view(three.slice(0, n), { canSend }));
+      expect(screen.getByRole('button', { name: button })).toBeTruthy();
+      expect(screen.getByText(footer)).toBeTruthy();
+    },
+  );
+
+  it('Scenario: A refused bulk send names the person with no email', async () => {
+    const onSend = vi.fn(async () => Promise.reject(new Error('noEmail')));
+    show(view(three, { sendError: 'noEmail', refusedName: 'Arjun Menon', onSend }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send 3 requests' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'There is no email address on file for Arjun Menon. Nothing was sent.',
+    );
   });
 });
