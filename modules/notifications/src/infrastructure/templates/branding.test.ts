@@ -97,6 +97,7 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'workspace-approved': { link },
   'workspace-rejected': { reason: 'The company could not be confirmed.' },
   'link-code': { code: '042917', deleteUrl },
+  'deletion-code': { code: '048213' },
 };
 const CREDALENT_OWN: TemplateName[] = ['application-received', 'workspace-approved', 'workspace-rejected', 'link-code'];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));

@@ -1,4 +1,4 @@
-import { createHmac, hkdfSync } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
@@ -21,15 +21,25 @@ import { approvedWorkspace } from './workspaces.ts';
 // Round 1 interviews with no time yet for Sara Al Qahtani and Arjun Menon. The email is queued (OUTBOUND on); nothing
 // is delivered here. Synthetic cast (personas.md).
 
-// Sara's link as her email carries it, signed with the e2e server's NOTIFICATIONS_ENCRYPTION_KEY (playwright.config.ts)
-// as modules/notifications/src/infrastructure/deleteLink.ts signs it. Its composition is not imported: it loads the
-// JSX email templates, which this package does not compile.
-const E2E_KEY = Buffer.from('e2e-only-not-a-secret-e2e-only!!');
-function deleteToken(workspace: string, candidate: string) {
-  const key = Buffer.from(hkdfSync('sha256', E2E_KEY, Buffer.alloc(0), 'credalent notifications delete link v1', 32));
-  const ids = Buffer.from(`${workspace}${candidate}`.replaceAll('-', ''), 'hex');
-  return Buffer.concat([ids, createHmac('sha256', key).update(ids).digest()]).toString('base64url');
+// Sara's link as her email carries it (AIV-P1-408): version 1 | expiresAt | the ids | HMAC, signed with the e2e server's
+// DELETE_LINK_KEYS (playwright.config.ts) as modules/notifications/src/infrastructure/deleteLink.ts signs it. Its
+// composition is not imported: it loads the JSX email templates, which this package does not compile.
+const E2E_DELETE_KEY = Buffer.from('e2e-only-delete-link-key-32byte!');
+function deleteToken(workspace: string, candidate: string, expiresAt = Date.now() + 24 * 60 * 60 * 1000) {
+  const signed = Buffer.alloc(37);
+  signed.writeUInt8(1, 0);
+  signed.writeUInt32BE(Math.floor(expiresAt / 1000), 1);
+  Buffer.from(`${workspace}${candidate}`.replaceAll('-', ''), 'hex').copy(signed, 5);
+  return Buffer.concat([signed, createHmac('sha256', E2E_DELETE_KEY).update(signed).digest()]).toString('base64url');
 }
+
+/** Sets the live code of the candidate's confirmation to `code`, stored as the app stores it (deletionCode.ts). */
+const knownCode = (candidate: string, code: string) =>
+  inWorkspace((tx) =>
+    tx.execute(sql`update candidates.deletion_confirmation
+      set code_hash = ${createHash('sha256').update(`${workspaceId}:${candidate}:${code}`).digest('hex')}
+      where candidate_id = ${candidate}`),
+  );
 
 let creator: string;
 let workspaceId: string;
@@ -126,6 +136,15 @@ const queued = async (template = 'interview-invitation') =>
     )
   )[0]?.n ?? 0;
 
+const requestsOf = async (candidate: string) =>
+  (
+    await inWorkspace((tx) =>
+      tx.execute<{ requests: number; audited: number }>(sql`select
+        (select count(*)::int from candidates.deletion_request where candidate_id = ${candidate}) as requests,
+        (select count(*)::int from audit.entry where action = 'candidate.deletion_requested' and subject_id = ${candidate}) as audited`),
+    )
+  )[0];
+
 /** Opens Schedule for `name`, fills next week at `time`, and saves; each candidate at their own hour, so none clash. */
 async function schedule(page: import('@playwright/test').Page, name: string, time: string) {
   await page.goto('/app/interviews?show=list');
@@ -175,7 +194,7 @@ test('Scenario: The invitation is drafted as a preview, and Send invitation queu
 });
 
 for (const theme of themes)
-  test(`Scenario: The candidate asks for her data to be deleted, by keyboard, axe clean (${theme})`, async ({
+  test(`Scenario: A fresh link asks for confirmation, and the code creates the request, by keyboard, axe clean (${theme})`, async ({
     page,
     context,
     baseURL,
@@ -183,33 +202,51 @@ for (const theme of themes)
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const sara = candidateIds['Sara Al Qahtani'] ?? '';
     const token = deleteToken(workspaceId, sara);
+    const codeEmails = await queued('deletion-code');
+    const first = (await requestsOf(sara))?.requests === 0;
     await page.goto(`/l/delete/${token}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Ask us to delete your data' })).toBeVisible();
+    const field = page.getByLabel('Code from the email');
+    if (first) {
+      // The first run: a code is emailed to the address on file and no request exists yet.
+      await expect(page.getByText('We sent a code to the email we have for you.')).toBeVisible();
+      expect(await queued('deletion-code')).toBe(codeEmails + 1);
+      expect(await requestsOf(sara)).toEqual({ requests: 0, audited: 0 });
+      await expectAccessible(page);
+      await field.fill('000000');
+      await page.getByRole('button', { name: 'Confirm my request' }).click();
+      await expect(page.getByText('That code is not right. Check the email and try again.')).toBeVisible();
+      await knownCode(sara, '482913');
+      await field.fill('482913');
+      await field.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Request received. We will confirm by email.')).toBeVisible();
+    } else {
+      // The next run (the other theme) finds it already in, and sends no code.
+      await expect(page.getByText('We already have your request. You do not need to ask again.')).toBeVisible();
+      await expect(field).toHaveCount(0);
+      expect(await queued('deletion-code')).toBe(codeEmails);
+    }
     await expectAccessible(page);
-    const ask = page.getByRole('button', { name: 'Ask us to delete my data' });
-    await ask.focus();
-    await page.keyboard.press('Enter');
-    // The first run records it; the second (the other theme) finds it already in.
-    await expect(page.getByText(/We have your request|We already have your request/)).toBeVisible();
-    await page.reload();
-    await page.getByRole('button', { name: 'Ask us to delete my data' }).click();
-    await expect(page.getByText('We already have your request. You do not need to ask again.')).toBeVisible();
-    await expectAccessible(page);
-    const [row] = await inWorkspace((tx) =>
-      tx.execute<{ requests: number; audited: number }>(sql`select
-        (select count(*)::int from candidates.deletion_request where candidate_id = ${sara}) as requests,
-        (select count(*)::int from audit.entry where action = 'candidate.deletion_requested' and subject_id = ${sara}) as audited`),
-    );
-    expect(row).toEqual({ requests: 1, audited: 1 });
+    expect(await requestsOf(sara)).toEqual({ requests: 1, audited: 1 });
   });
 
-test('Scenario: A changed link is refused', async ({ page }) => {
-  const token = deleteToken(workspaceId, candidateIds['Arjun Menon'] ?? '');
+test('Scenario: A tampered or expired link is refused with the same neutral page, and nothing is created', async ({
+  page,
+}) => {
+  const arjun = candidateIds['Arjun Menon'] ?? '';
+  const token = deleteToken(workspaceId, arjun);
   const changed = `${token.slice(0, 10)}${token[10] === 'A' ? 'B' : 'A'}${token.slice(11)}`;
-  await page.goto(`/l/delete/${changed}`);
-  await expect(page.getByText('This link is not valid', { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ask us to delete my data' })).toHaveCount(0);
+  const expired = deleteToken(workspaceId, arjun, Date.now() - 1000);
+  const codeEmails = await queued('deletion-code');
+  for (const link of [changed, expired]) {
+    await page.goto(`/l/delete/${link}`);
+    await expect(page.getByText('This link has expired. Ask the recruiter for a new one.')).toBeVisible();
+    await expect(page.getByLabel('Code from the email')).toHaveCount(0);
+  }
   await expectAccessible(page);
+  expect(await queued('deletion-code')).toBe(codeEmails);
+  expect(await requestsOf(arjun)).toEqual({ requests: 0, audited: 0 });
 });
 
 // AIV-P1-310, after "Not now contacts nobody" booked Arjun at 09:00.

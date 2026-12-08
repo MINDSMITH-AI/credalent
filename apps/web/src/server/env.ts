@@ -84,6 +84,13 @@ const webEnvSchema = z
     // origin for links in emails (also read by Auth.js; set on Azure in infra/modules/web.bicep). Unset, no email can be
     // queued, so nothing that sends one (an invitation) can be done.
     NOTIFICATIONS_ENCRYPTION_KEY: z.string().min(1).optional(),
+    // AIV-P1-408: the delete-data links' own keys (Key Vault delete-link-keys): `<version>:<base64 32 bytes>`, comma-
+    // separated, current first, then the previous one. Unset, a key derived from the column key signs them (not in the
+    // pilot or production, below).
+    DELETE_LINK_KEYS: z
+      .string()
+      .regex(/^\d{1,3}:[A-Za-z0-9+/]{43}=(,\d{1,3}:[A-Za-z0-9+/]{43}=)*$/)
+      .optional(),
     AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     // AIV-P1-224: the end-to-end tests' stand-in MCP client (server/oauth.ts), whose metadata cannot be fetched from
     // localhost through the SSRF guard. Local only.
@@ -121,6 +128,9 @@ const webEnvSchema = z
   )
   // SAFETY: the test client's callback is never an allowed redirect outside a developer's machine and CI.
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
+  .refine((e) => e.DELETE_LINK_KEYS || !e.NOTIFICATIONS_ENCRYPTION_KEY || !['pilot', 'prod'].includes(e.APP_ENV), {
+    path: ['DELETE_LINK_KEYS'],
+  })
   // Sending on needs what every send needs, so no confirmed action goes through with its email silently dropped.
   .refine((e) => e.OUTBOUND === 'off' || (e.NOTIFICATIONS_ENCRYPTION_KEY && e.AUTH_URL), { path: ['OUTBOUND'] })
   // Auth.js trusts the request host (trustHost); where real people sign in, the public origin is pinned instead.

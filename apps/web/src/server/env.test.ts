@@ -109,6 +109,25 @@ describe('parseWebEnv outbound (AIV-P1-165)', () => {
   });
 });
 
+describe('parseWebEnv delete-link keys (AIV-P1-408)', () => {
+  const email = { NOTIFICATIONS_ENCRYPTION_KEY: 'key', AUTH_URL: 'https://app.credalent.example' };
+  const keys = `2:${Buffer.alloc(32, 2).toString('base64')},1:${Buffer.alloc(32, 1).toString('base64')}`;
+
+  // SAFETY: mutation check: removed the DELETE_LINK_KEYS refine -> this test failed (pilot signed links with the fallback)
+  it.each(['pilot', 'prod'])('%s refuses to start with the email key but no delete-link keys', (APP_ENV) => {
+    const pilot = { ...valid, ...auth, ...email, APP_ENV, PILOT_MODE: 'on' };
+    expect(() => parseWebEnv(pilot)).toThrow('missing or invalid: DELETE_LINK_KEYS');
+    expect(parseWebEnv({ ...pilot, DELETE_LINK_KEYS: keys }).DELETE_LINK_KEYS).toBe(keys);
+  });
+
+  it('local and dev may leave them unset; a malformed list is refused without its value', () => {
+    expect(parseWebEnv({ ...valid, ...email }).DELETE_LINK_KEYS).toBeUndefined();
+    const bad = () => parseWebEnv({ ...valid, DELETE_LINK_KEYS: 'secret-value' });
+    expect(bad).toThrow('missing or invalid: DELETE_LINK_KEYS');
+    expect(bad).not.toThrow(/secret-value/);
+  });
+});
+
 describe('parseWebEnv pilot mode (AIV-P2-094)', () => {
   // SAFETY: mutation check: PILOT_MODE default 'on' -> 'off' -> this test failed
   it('is on when unset, so the candidate site stays shut (fails closed)', () => {

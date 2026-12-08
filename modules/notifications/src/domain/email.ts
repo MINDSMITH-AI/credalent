@@ -339,6 +339,13 @@ export type WorkspaceRejectedData = z.infer<typeof workspaceRejectedData>;
 export const linkCodeData = z.strictObject({ code: z.string().regex(/^\d{6}$/), deleteUrl });
 export type LinkCodeData = z.infer<typeof linkCodeData>;
 
+/**
+ * The one-time code that confirms a "Delete my data" request (AIV-P1-408), to the candidate's address on file, from the
+ * workspace that holds the data. The code only: no link, so a forwarded email cannot be opened into a request.
+ */
+export const deletionCodeData = z.strictObject({ code: z.string().regex(/^\d{6}$/) });
+export type DeletionCodeData = z.infer<typeof deletionCodeData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -360,6 +367,7 @@ export const TEMPLATES = {
   'workspace-approved': workspaceApprovedData,
   'workspace-rejected': workspaceRejectedData,
   'link-code': linkCodeData,
+  'deletion-code': deletionCodeData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

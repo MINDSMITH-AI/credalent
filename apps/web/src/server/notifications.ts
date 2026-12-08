@@ -3,6 +3,7 @@ import {
   createDeleteLinks,
   createLogoLinks,
   createNotifications,
+  fallbackDeleteLinkKeys,
   type DeleteLinks,
   type LogoLinks,
 } from '@credalent/notifications/composition';
@@ -60,11 +61,17 @@ function emailBranding(ctx: Scope) {
 }
 
 function build(): { notifications: NotificationsContract; origin: string } | null {
-  const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV } = env();
+  const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV, DELETE_LINK_KEYS } = env();
   if (!encryptionKey || !origin) return null;
   // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
   const synthetic = APP_ENV !== 'pilot' && APP_ENV !== 'prod';
-  notifications ??= createNotifications({ encryptionKey, origin, synthetic, branding: emailBranding });
+  notifications ??= createNotifications({
+    encryptionKey,
+    ...(DELETE_LINK_KEYS && { deleteLinkKeys: DELETE_LINK_KEYS }),
+    origin,
+    synthetic,
+    branding: emailBranding,
+  });
   return { notifications, origin };
 }
 
@@ -102,13 +109,14 @@ export async function senderFor(ctx: WorkspaceContext): Promise<Sender> {
 }
 
 /**
- * The check of a signed delete-data link's token (AIV-P2-090), wherever the email key is set: a link sent before
- * sending was turned off still opens. Null without the key: no link can have been signed here.
+ * The check of a signed delete-data link's token (AIV-P2-090, AIV-P1-408), wherever the email key is set: a link sent
+ * before sending was turned off still opens. Signed with DELETE_LINK_KEYS, or the fallback where it is not set yet (as
+ * `build`). Null without the email key: no link can have been signed here.
  */
 export function getDeleteLinks(): DeleteLinks | null {
-  const key = env().NOTIFICATIONS_ENCRYPTION_KEY;
+  const { NOTIFICATIONS_ENCRYPTION_KEY: key, DELETE_LINK_KEYS } = env();
   if (!key) return null;
-  deleteLinks ??= createDeleteLinks(key);
+  deleteLinks ??= createDeleteLinks(DELETE_LINK_KEYS ?? fallbackDeleteLinkKeys(key));
   return deleteLinks;
 }
 

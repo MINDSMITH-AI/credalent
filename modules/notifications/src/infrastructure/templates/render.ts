@@ -18,6 +18,7 @@ import { interviewScheduled } from './InterviewScheduled.tsx';
 import { interviewTimePicked, interviewTimes } from './InterviewTimes.tsx';
 import { memberInvitation } from './MemberInvitation.tsx';
 import { clientResponded } from './ClientResponded.tsx';
+import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
@@ -86,6 +87,7 @@ const TEMPLATES: {
   'workspace-approved': workspaceApproved,
   'workspace-rejected': workspaceRejected,
   'link-code': linkCode,
+  'deletion-code': deletionCode,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, or the
@@ -110,6 +112,7 @@ const REASONS = {
   'workspace-approved': 'emails.layout.reasonCreator',
   'workspace-rejected': 'emails.layout.reasonCreator',
   'link-code': 'emails.layout.reasonLinkCode',
+  'deletion-code': 'emails.layout.reasonDeletion',
 } as const satisfies Record<TemplateName, string>;
 
 export async function renderEmail<T extends TemplateName>(

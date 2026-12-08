@@ -5,7 +5,8 @@ import type { NoteStore } from '../application/notes.ts';
 import type { CandidateStore } from '../application/people.ts';
 import { UNNAMED_APPLICANT, type IdentifierType, type Person } from '../domain/person.ts';
 import type { Note } from '../domain/note.ts';
-import { deletionRequest, merge, note, person, personIdentifier } from './schema.ts';
+import type { DeletionConfirmation } from '../domain/deletionCode.ts';
+import { deletionConfirmation, deletionRequest, merge, note, person, personIdentifier } from './schema.ts';
 
 // Thrown inside a locking round's savepoint to roll it back and lock a larger set (findPeople).
 const relock = new Error('relock');
@@ -161,6 +162,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
       await tx.delete(personIdentifier).where(eq(personIdentifier.workspaceId, workspaceId));
       await tx.delete(person).where(eq(person.workspaceId, workspaceId));
       await tx.delete(deletionRequest).where(eq(deletionRequest.workspaceId, workspaceId));
+      await tx.delete(deletionConfirmation).where(eq(deletionConfirmation.workspaceId, workspaceId));
       return true;
     },
     async recordDeletionRequest(row) {
@@ -415,3 +417,43 @@ export const noteStore = (tx: Tx): NoteStore => ({
     return deleted.length > 0;
   },
 });
+
+/**
+ * The "Delete my data" confirmation codes (AIV-P1-408) over a workspace-scoped transaction: the workspace filter here,
+ * row-level security below (ADR-005).
+ */
+export function deletionStore(tx: Tx, workspaceId: string, candidateId: string) {
+  const one = and(eq(deletionConfirmation.workspaceId, workspaceId), eq(deletionConfirmation.candidateId, candidateId));
+  const columns = {
+    codeHash: deletionConfirmation.codeHash,
+    expiresAt: deletionConfirmation.expiresAt,
+    failedAttempts: deletionConfirmation.failedAttempts,
+    lockedUntil: deletionConfirmation.lockedUntil,
+  };
+  return {
+    /** Locked for the transaction, so two guesses at once cannot both miss the count. */
+    async lock(): Promise<DeletionConfirmation | null> {
+      const [row] = await tx.select(columns).from(deletionConfirmation).where(one).for('update');
+      return row ?? null;
+    },
+    async save(row: DeletionConfirmation): Promise<void> {
+      await tx
+        .insert(deletionConfirmation)
+        .values({ workspaceId, candidateId, ...row })
+        .onConflictDoUpdate({ target: [deletionConfirmation.workspaceId, deletionConfirmation.candidateId], set: row });
+    },
+    async update(set: Pick<DeletionConfirmation, 'failedAttempts' | 'lockedUntil'>): Promise<void> {
+      await tx.update(deletionConfirmation).set(set).where(one);
+    },
+    async remove(): Promise<void> {
+      await tx.delete(deletionConfirmation).where(one);
+    },
+    async requested(): Promise<boolean> {
+      const rows = await tx
+        .select({ id: deletionRequest.id })
+        .from(deletionRequest)
+        .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, candidateId)));
+      return rows.length > 0;
+    },
+  };
+}

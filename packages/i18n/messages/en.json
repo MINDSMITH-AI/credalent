@@ -2443,7 +2443,8 @@
       "sentByOperator": "Sent by {sender}, Credalent",
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
-      "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address."
+      "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
+      "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -2623,6 +2624,16 @@
       "intro": "Someone signed in to Credalent with another email asked to add the evidence you sent to their applications. Type this code on the page that asked for it to confirm it is you.",
       "expiry": "The code works for 15 minutes.",
       "ignore": "If this was not you, ignore this email. Nothing is added without the code, and your evidence has gone to the hiring team either way."
+    },
+    "deletionCode": {
+      "subject": "Your code to confirm deleting your data",
+      "preheader": "Enter this code on the page that asked for it.",
+      "sentBy": "Sent by Credalent for {workspace}",
+      "heading": "Confirm that you want your data deleted",
+      "intro": "Someone opened the link to delete your data. If it was you, enter this code on that page to send your request.",
+      "codeLabel": "Your code:",
+      "expiry": "The code works for 15 minutes.",
+      "notYou": "Not you? Ignore this email. Nothing changes without the code."
     },
     "applicationReceived": {
       "subject": "Application sent for {jobTitle}",
@@ -5186,12 +5197,19 @@
   },
   "deleteData": {
     "title": "Ask us to delete your data",
-    "body": "The hiring team that emailed you holds your application, your CV and anything you sent them. Ask, and they delete it. Nothing changes until you choose the button below.",
-    "ask": "Ask us to delete my data",
+    "body": "The hiring team that emailed you holds your application, your CV and anything you sent them. Ask, and they delete it. Nothing changes until you enter the code we emailed you.",
+    "codeSent": "We sent a code to the email we have for you.",
+    "codeHint": "It works for 15 minutes. Did not get it? Check your spam folder.",
+    "codeLabel": "Code from the email",
+    "ask": "Confirm my request",
     "asking": "Sending your request…",
-    "recorded": "We have your request. The hiring team acts on it and may email you to confirm.",
+    "recorded": "Request received. We will confirm by email.",
     "already": "We already have your request. You do not need to ask again.",
-    "invalid": "This link is not valid. Use the link in the email exactly as it came.",
+    "invalid": "This link has expired. Ask the recruiter for a new one.",
+    "wrong": "That code is not right. Check the email and try again.",
+    "codeExpired": "This code has expired. Open the link in your email again for a new one.",
+    "locked": "Too many wrong codes. Try again in 15 minutes.",
+    "unavailable": "We cannot email you a code from here yet. Reply to the email you received and ask the hiring team to delete your data.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "Your request did not go through. Try again in a moment."
   },
