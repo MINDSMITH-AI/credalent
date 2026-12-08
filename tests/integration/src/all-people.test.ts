@@ -99,6 +99,14 @@ const apply = (workspaceId: string, displayName: string, email: string, jobId: s
     ).applications;
     return { personId: first?.personId ?? '', applicationId: first?.applicationId ?? '' };
   });
+const applicationsCount = async (workspaceId: string) =>
+  Number(
+    (
+      await withWorkspace(app, workspaceId, (tx) =>
+        tx.execute<{ n: string }>(sql`select count(*) as n from intake.application`),
+      )
+    )[0]?.n,
+  );
 const sql1 = (statement: ReturnType<typeof sql>) => withWorkspace(app, w1, (tx) => tx.execute(statement));
 const search = (query = '', offset = 0, limit = 50) =>
   as(AYESHA, w1, (ctx) => candidates.searchPeople(ctx, { query, offset, limit }));
@@ -262,4 +270,41 @@ describe("Scenario: Another workspace's people never appear", () => {
     );
     expect(found.people.map((p) => p.id)).toEqual([ids.hala]);
   });
+});
+
+/** The SQL statements the all-people page's three reads send (as the search action calls them). */
+const statementsForPage = async (workspaceId: string) => {
+  const seen: string[] = [];
+  // postgres.js reads `options.debug` on every statement.
+  const options = app.$client.options as { debug?: unknown };
+  const before = options.debug;
+  options.debug = (_connection: number, query: string) => seen.push(query);
+  try {
+    await as(AYESHA, workspaceId, async (ctx) => {
+      const { people } = await candidates.searchPeople(ctx, { query: '', offset: 0, limit: 50 });
+      await intake.listApplicationsOfPeople(
+        ctx,
+        people.map((p) => p.id),
+      );
+      await jobs.listJobs(ctx);
+    });
+  } finally {
+    options.debug = before;
+  }
+  return seen.length;
+};
+
+describe('Scenario: A page costs a fixed number of queries, however many jobs there are', () => {
+  // SAFETY: mutation check: made listApplicationsOfPeople read once per application in a loop -> this test failed (40 statements for 30 jobs, not 11)
+  it('is the same number of statements for a person on 1 job and a person on 30 jobs', async () => {
+    const one = await newWorkspace('One Job Co');
+    const many = await newWorkspace('Thirty Jobs Co');
+    await apply(one, 'Sara Al Qahtani', 'sara.alqahtani@example.com', await newJob(one, 'Job 0'));
+    for (let i = 0; i < 30; i++)
+      await apply(many, 'Sara Al Qahtani', 'sara.alqahtani@example.com', await newJob(many, `Job ${i}`));
+    expect(await applicationsCount(many)).toBe(30);
+    const small = await statementsForPage(one);
+    expect(small).toBeGreaterThan(0);
+    expect(await statementsForPage(many)).toBe(small);
+  }, 120_000);
 });
