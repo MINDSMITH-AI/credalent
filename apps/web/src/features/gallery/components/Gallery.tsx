@@ -17,6 +17,7 @@ import {
   SegmentedControl,
   Select,
   Skeleton,
+  ReviewBadge,
   StatusBadge,
   Textarea,
   Toast,
@@ -229,6 +230,12 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <StatusBadge status="needsValidation" label={sample.status.needsValidation} />
             <StatusBadge status="contradiction" label={sample.status.contradiction} />
             <StatusBadge status="informational" label={sample.status.informational} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ReviewBadge review="interview" label={sample.status.reviews.interview} />
+            <ReviewBadge review="verifyFirst" label={sample.status.reviews.verifyFirst} />
+            <ReviewBadge review="maybe" label={sample.status.reviews.maybe} />
+            <ReviewBadge review="moreEvidence" label={sample.status.reviews.moreEvidence} />
           </div>
           <div className="flex flex-wrap gap-2">
             {(['neutral', 'ok', 'warn', 'err', 'info'] as const).map((tone) => (

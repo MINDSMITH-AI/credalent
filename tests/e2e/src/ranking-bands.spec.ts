@@ -510,7 +510,7 @@ for (const theme of themes) {
     for (const status of await statuses.all()) {
       expect(await status.textContent()).not.toMatch(VERDICT);
       await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-      expect(await status.getAttribute('class')).toMatch(/text-(info|ok)-text/);
+      expect(await status.getAttribute('class')).toMatch(/text-(info|ok)-text|text-text-2/);
     }
     await expect(table(page).locator('mark')).toHaveCount(0);
     // The reason line drops its repeated lead, still calls it a claim, and still links to the cited item.

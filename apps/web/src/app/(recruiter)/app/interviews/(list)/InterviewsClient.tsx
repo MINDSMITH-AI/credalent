@@ -27,8 +27,9 @@ import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members'
 export function InterviewsClient({
   empty,
   withCalendar,
+  showJob,
   ...read
-}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean }) {
+}: InterviewsData & { empty?: ReactNode; withCalendar?: boolean; showJob?: boolean }) {
   const timeZone = useTimeZone();
   const clock = useNow(read.now);
   const data = { ...read, ongoing: inListOrder(atNow(read.ongoing, clock.now, timeZone)) };
@@ -86,6 +87,7 @@ export function InterviewsClient({
           planNext,
         }}
         empty={empty}
+        {...(showJob === false && { showJob })}
         {...(withCalendar && {
           stacked: calendar.narrow,
           onScheduleClosed: calendar.onDialogClosed,

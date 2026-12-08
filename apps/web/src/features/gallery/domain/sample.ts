@@ -168,6 +168,12 @@ export const sample = {
     needsValidation: 'Needs validation',
     contradiction: 'Contradiction',
     informational: 'Informational',
+    reviews: {
+      interview: 'Interview',
+      verifyFirst: 'Verify first',
+      maybe: 'Maybe',
+      moreEvidence: 'Needs more evidence',
+    },
     chips: {
       neutral: 'Applied to 5 roles',
       ok: 'Shortlisted',

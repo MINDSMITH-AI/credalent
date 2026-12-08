@@ -345,3 +345,23 @@ describe('Scenario: Loading and error', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });
+
+const showJob = (showJobProp: boolean) =>
+  render(
+    <IntlProvider {...intl}>
+      <InterviewsList view={ready()} showJob={showJobProp} />
+    </IntlProvider>,
+  );
+
+// AIV-P1-380: a job's own tab leaves its title off each row; the all-jobs page keeps it.
+describe('Scenario: A job tab does not repeat the job title', () => {
+  // SAFETY: mutation check: the title shown whatever `showJob` says -> this test failed (the job was listed).
+  it('shows the job under each name by default, and not with showJob off', () => {
+    showJob(true);
+    expect(screen.getAllByText('Senior Product Manager, Payments').length).toBeGreaterThan(0);
+    cleanup();
+    showJob(false);
+    expect(screen.queryByText('Senior Product Manager, Payments')).toBeNull();
+    expect(screen.getByText('Daniel Novak')).toBeTruthy();
+  });
+});

@@ -4,9 +4,13 @@
 // - "Join" shows only with a saved meeting link this member may read (AIV-P1-197);
 // - the first scorecard due reads "today, 08:30", not "this morning";
 // - during an interview the card stays on it, as "Now", until its end;
-// - "3 for Senior AI Engineer", not a shortened job title: the app has no short titles.
+// - "3 for Senior AI Engineer", not a shortened job title: the app has no short titles;
+// - the scorecards-due card carries the scorecard icon beside its words (colour never alone, AIV-P1-380), and the "to
+//   schedule" card is left out while nobody waits: the queue beside the calendar says "Everyone has a time" once, and
+//   the card's detail text is whole, not clamped to two lines (AIV-P1-380).
 import { useTranslations } from '@credalent/i18n/react';
 import type { ReactNode } from 'react';
+import { PenIcon } from './CalendarIcons.tsx';
 import { byJob, dayIn, isRunning, untilStart, type CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 
@@ -37,16 +41,18 @@ export function SummaryCards({
       name: firstDue.rows[0]?.candidate ?? t('unnamed'),
       at: new Date(firstDue.start),
     });
+  const showWaiting = waiting !== null && waiting.length > 0;
   const named = jobs.slice(0, 2).map(({ job, rows }) => c('waiting.job', { count: rows.length, job }));
   return (
     <div
-      className={`grid grid-cols-1 gap-4 ${waiting ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]'}`}
+      className={`grid grid-cols-1 gap-4 ${showWaiting ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]'}`}
     >
       <UpNext view={view} canSchedule={waiting !== null} />
       <Count
         tone={due.length > 0 ? 'due' : 'plain'}
         value={scorecards}
         label={c('due.label', { count: scorecards })}
+        icon={due.length > 0 ? <PenIcon className="size-4" /> : null}
         onChoose={firstDue && (() => view.onGoTo(firstDue))}
       >
         {dueLine
@@ -55,18 +61,14 @@ export function SummaryCards({
             : dueLine
           : c('due.none')}
       </Count>
-      {waiting && (
+      {showWaiting && (
         <Count
           tone="plain"
           value={new Set(waiting.map((row) => row.candidateId)).size}
           label={c('waiting.label')}
-          onChoose={waiting.length > 0 ? onWaiting : undefined}
+          onChoose={onWaiting}
         >
-          {jobs.length === 0
-            ? c('waiting.none')
-            : jobs.length > 2
-              ? c('waiting.more', { jobs: named.join(', '), count: jobs.length - 2 })
-              : named.join(', ')}
+          {jobs.length > 2 ? c('waiting.more', { jobs: named.join(', '), count: jobs.length - 2 }) : named.join(', ')}
         </Count>
       )}
     </div>
@@ -77,12 +79,14 @@ function Count({
   tone,
   value,
   label,
+  icon = null,
   onChoose,
   children,
 }: {
   tone: 'due' | 'plain';
   value: number;
   label: string;
+  icon?: ReactNode;
   onChoose: (() => void) | undefined;
   children: ReactNode;
 }) {
@@ -90,8 +94,11 @@ function Count({
   const body = (
     <>
       <span className={`block ${number}`}>{value}</span>
-      <b className="block text-body">{label}</b>
-      <span className="line-clamp-2 text-meta text-text-2">{children}</span>
+      <b className="flex items-center gap-1.5 text-body">
+        {label}
+        {icon}
+      </b>
+      <span className="block text-meta text-text-2">{children}</span>
     </>
   );
   return (

@@ -143,6 +143,15 @@ describe('strongestPerSkill', () => {
   });
 });
 
+// SAFETY: mutation check: dropped the `best >= need` check from `strongestPerSkill` -> this test failed ('daniel').
+describe('strongestPerSkill below the need', () => {
+  it('gives no ★ when even the best proven level is below the job’s need', () => {
+    expect(
+      strongestPerSkill([row('priya', 82, 59, frameworks(2)), row('daniel', 75, 42, frameworks(1))], 'Test frameworks'),
+    ).toBeNull();
+  });
+});
+
 describe('strengths, gap and best at', () => {
   const skills = [
     skill('Automated test suites', 14, 4, 4),
@@ -165,5 +174,7 @@ describe('strengths, gap and best at', () => {
     expect(gap([skill('Automated test suites', 14, 4, 4, 5)])).toBeNull();
     expect(bestAt(skills)).toBe('Test frameworks');
     expect(bestAt([skill('Programming', 10, 4, 0, 3)])).toBeNull();
+    // SAFETY: mutation check: dropped the `proven >= levelNeeded` filter from `bestAt` -> this test failed ('Cost and reliability').
+    expect(bestAt([skill('Cost and reliability', 10, 3, 1)])).toBeNull();
   });
 });

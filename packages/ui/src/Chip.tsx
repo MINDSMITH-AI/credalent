@@ -75,3 +75,32 @@ export function StatusBadge({ status, label, className }: StatusBadgeProps) {
     </Chip>
   );
 }
+
+export type ReviewStatus = 'interview' | 'verifyFirst' | 'maybe' | 'moreEvidence';
+
+// AIV-P1-385: the four review states each have their own icon (check, magnifier, question mark, plus), so no two read
+// alike. Interview is ok, Verify first info; Maybe and Needs more evidence stay neutral: thin evidence is a gap to
+// close, never a warning or a rejection (AGENTS.md 1.5, 1.6).
+const reviews: Record<ReviewStatus, { tone: ChipTone; icon: ReactNode }> = {
+  interview: { tone: 'ok', icon: glyph('m3.5 8.5 3 3 6-7') },
+  verifyFirst: { tone: 'info', icon: glyph('M7 12A5 5 0 1 1 7 2a5 5 0 0 1 0 10m3.5-1.5L14 14') },
+  maybe: { tone: 'neutral', icon: glyph('M6 6.2a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.6M8 12v.25') },
+  moreEvidence: { tone: 'neutral', icon: glyph('M8 3v10M3 8h10') },
+};
+
+export type ReviewBadgeProps = {
+  review: ReviewStatus;
+  /** The word, from i18n, with any count: always shown, so the state never rests on icon or colour alone. */
+  label: string;
+  className?: string;
+};
+
+/** The one chip for a candidate's review state, in ranking, compare, the profile, the pack and the Desk. */
+export function ReviewBadge({ review, label, className }: ReviewBadgeProps) {
+  const { tone, icon } = reviews[review];
+  return (
+    <Chip tone={tone} icon={icon} className={className}>
+      {label}
+    </Chip>
+  );
+}

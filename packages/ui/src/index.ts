@@ -37,8 +37,15 @@ export type { PreviewConfirmCardProps, PreviewConfirmProps, SuccessBannerProps }
 // AIV-P0-021: data table, filter tabs, status badges and bulk-action bar
 export { BulkActionBar } from './BulkActionBar.tsx';
 export type { BulkAction, BulkActionBarProps, BulkPreviewHandler } from './BulkActionBar.tsx';
-export { Chip, StatusBadge } from './Chip.tsx';
-export type { ChipProps, ChipTone, StatusBadgeProps, StatusBadgeStatus } from './Chip.tsx';
+export { Chip, ReviewBadge, StatusBadge } from './Chip.tsx';
+export type {
+  ChipProps,
+  ChipTone,
+  ReviewBadgeProps,
+  ReviewStatus,
+  StatusBadgeProps,
+  StatusBadgeStatus,
+} from './Chip.tsx';
 export { DataTable } from './DataTable.tsx';
 export type {
   DataTableColumn,

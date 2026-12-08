@@ -4,7 +4,11 @@
 // - the fourth bucket is "Needs more evidence", not "Unlikely fit": thin evidence is a gap to close, never a reason to
 //   reject (AGENTS.md 1.6), as Simple mode's Results names it (AIV-P1-263);
 // - the bar's colours are the status tokens, and the bar is an image named with every bucket's count in words, beside
-//   a legend of words: colour never carries a bucket alone (DESIGN.md);
+//   the card's own legend: the shared ReviewBadge per bucket with its icon, word and count, buckets at 0 left out
+//   (AIV-P1-379); the stages the ticket's example names ("In review", "Round 1") are the suggestion buckets here, the
+//   Desk's one model of where people are, so the legend uses their words; each card also shows an "Observed" marker;
+// - a job nobody is assessed on is a compact card: title, "No one assessed yet" and its one action, with no ring, bar
+//   or legend (AIV-P1-379);
 // - the ring is the shared MatchRing (104 px, unit "best"), not a 76 px copy; with nobody assessed it reads "No one
 //   assessed yet" instead of a figure (AGENTS.md 1.7);
 // - "Send shortlist" and "Decide Round 2" open the job's pack (the send-shortlist page is AIV-P1-268), "Review top 3"
@@ -19,7 +23,7 @@
 //   is a button posting the audited switch, never a link carrying a workspace id.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { MatchRing, buttonClassName } from '@credalent/ui';
+import { MatchRing, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { packHref } from '@/features/ranking/domain/pack.ts';
@@ -40,17 +44,20 @@ const hrefOf = (jobId: string, next: NextStep) =>
       ? `/app/jobs/${jobId}/import`
       : `/app/jobs/${jobId}/candidates`;
 
-function Legend() {
+/** Each bucket with people in it: icon, word and count, never colour alone; none for a bucket at 0. */
+function Legend({ counts }: { counts: JobCard['counts'] }) {
   const t = useTranslations('ranking.suggestion');
-  const label = useTranslations('desk.simple')('legend');
+  const d = useTranslations('desk.simple');
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1.5 text-meta text-text-2">
-      {SUGGESTIONS.map((s) => (
-        <li key={s} className="inline-flex items-center gap-1.5">
-          <i aria-hidden="true" className={`size-2.5 rounded-xs ${BAR[s]}`} />
-          {t(s)}
-        </li>
-      ))}
+    <ul aria-label={d('legend')} className="flex flex-wrap gap-1.5">
+      {SUGGESTIONS.map(
+        (s) =>
+          counts[s] > 0 && (
+            <li key={s}>
+              <ReviewBadge review={s} label={d('legendItem', { word: t(s), count: counts[s] })} />
+            </li>
+          ),
+      )}
     </ul>
   );
 }
@@ -58,22 +65,37 @@ function Legend() {
 function Card({ job }: { job: JobCard }) {
   const t = useTranslations('desk.simple');
   const percentSign = useTranslations('ranking.simple')('percentSign');
+  const observed = useTranslations('ranking')('observed');
   const total = SUGGESTIONS.reduce((sum, s) => sum + job.counts[s], 0);
   const action = 'count' in job.next ? t(job.next.kind, { count: job.next.count }) : t(job.next.kind);
+  const link = (
+    // The hrefs are built from opaque ids, which typed routes cannot check.
+    <Link
+      href={hrefOf(job.jobId, job.next) as Route}
+      aria-label={t('nextLabel', { action, job: job.title })}
+      className={buttonClassName('secondary')}
+    >
+      {action}
+    </Link>
+  );
+  if (total === 0 || job.best === null)
+    return (
+      <li className="flex flex-col gap-2 rounded-card border border-border bg-surface p-5 shadow-1">
+        <h3 className="text-card font-bold">{job.title}</h3>
+        <span className="text-meta text-text-2">{t('noBest')}</span>
+        <div className="mt-1">{link}</div>
+      </li>
+    );
   return (
     <li className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5 shadow-1">
       <div className="flex items-center gap-4">
-        {job.best === null ? (
-          <span className="text-meta text-text-2">{t('noBest')}</span>
-        ) : (
-          <MatchRing
-            value={job.best}
-            label={t('bestLabel', { value: job.best })}
-            unit={t('best')}
-            percentSign={percentSign}
-            unavailableLabel={t('noBest')}
-          />
-        )}
+        <MatchRing
+          value={job.best}
+          label={t('bestLabel', { value: job.best })}
+          unit={t('best')}
+          percentSign={percentSign}
+          unavailableLabel={t('noBest')}
+        />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 className="text-card font-bold">{job.title}</h3>
           <span className="text-meta text-text-2">
@@ -83,30 +105,23 @@ function Card({ job }: { job: JobCard }) {
           </span>
         </div>
       </div>
-      {total > 0 && (
-        <div
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn bar, named with every count in words
-          role="img"
-          aria-label={t('bar', { total, ...job.counts })}
-          className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
-        >
-          {SUGGESTIONS.map(
-            (s) => job.counts[s] > 0 && <span key={s} className={BAR[s]} style={{ flex: `${job.counts[s]} 1 0` }} />,
-          )}
-        </div>
-      )}
+      <div
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn bar, named with every count in words
+        role="img"
+        aria-label={t('bar', { total, ...job.counts })}
+        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+      >
+        {SUGGESTIONS.map(
+          (s) => job.counts[s] > 0 && <span key={s} className={BAR[s]} style={{ flex: `${job.counts[s]} 1 0` }} />,
+        )}
+      </div>
+      <Legend counts={job.counts} />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-        <span className="text-meta text-text-2">
+        <span className="inline-flex flex-wrap items-center gap-2 text-meta text-text-2">
           {t('toInterview', { interview: job.counts.interview, verify: job.counts.verifyFirst })}
+          <ValueBasis basis="observed" label={observed} />
         </span>
-        {/* The hrefs are built from opaque ids, which typed routes cannot check. */}
-        <Link
-          href={hrefOf(job.jobId, job.next) as Route}
-          aria-label={t('nextLabel', { action, job: job.title })}
-          className={buttonClassName('secondary')}
-        >
-          {action}
-        </Link>
+        {link}
       </div>
     </li>
   );
@@ -132,7 +147,6 @@ export function JobCards({
         <h2 id="your-jobs" className="font-display text-section">
           {t('jobs')}
         </h2>
-        {jobs.length > 0 && <Legend />}
       </div>
       {jobs.length === 0 ? (
         <>

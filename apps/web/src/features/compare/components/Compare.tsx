@@ -3,6 +3,8 @@
 // "Send these 3 to Falcon Pay" action, the computed recommendation lines, one row per skill with the strongest marked ★,
 // the overall row, then "How they differ" (the page's `children`, Tradeoffs.tsx, unchanged with its own deviations).
 // Deviations, each for an owner decision, a rule or a later ticket:
+// - the Overall row reads "Strongest on 4 skills" whole in the display face (AIV-P1-386), not a 28 px figure with a
+//   small word: the sentence's word order is the message's, so a translation can move the figure;
 // - the ★ follows the computed rule (strongestPerSkill: the one candidate strictly highest on the proven level; a tie
 //   marks nobody), not the board's illustrative stars, so the counts of skills won differ from the board's too;
 // - the highlighter marks the ★ alone, on an ink outline with the accessible name "Strongest" (DESIGN.md, Simple mode),
@@ -293,7 +295,7 @@ function Lines({
           <Icon path="M12 11v6M12 7.5v.5" circle />
           <div>
             <p className="font-display text-card font-bold text-text">
-              {t('compare.simple.pickIf', { name: nameOf(p.row), skill: inSentence(p.skill) })}
+              {t('compare.simple.pickIf', { name: nameOf(p.row), skill: p.skill })}
             </p>
             <p className="mt-1 text-meta text-text-2">
               {safest
@@ -391,7 +393,9 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
                 claimed: s.claimed,
                 needed: s.levelNeeded,
               })
-            : t('ranking.simple.panel.bar', { name: s.name, proven: s.proven, needed: s.levelNeeded })
+            : s.proven < s.levelNeeded
+              ? t('compare.simple.belowNeed', { name: s.name, proven: s.proven, needed: s.levelNeeded })
+              : t('ranking.simple.panel.bar', { name: s.name, proven: s.proven, needed: s.levelNeeded })
         }
         unavailableLabel={t('score.unavailable')}
       />
@@ -414,15 +418,14 @@ function Level({ row, skill, strongest }: { row: CandidateRow; skill: CompareRow
   );
 }
 
-/** "4 skills won" and the verified share. */
+/** "Strongest on 4 skills" and the verified share. */
 function Overall({ row, won }: { row: CandidateRow; won: number }) {
   const t = useTranslations();
   const percent = row.score ? verifiedPercent(row.score) : null;
   return (
     <div className="flex flex-col gap-1.5">
       <p>
-        <span className="font-display text-title font-bold tabular-nums">{won}</span>{' '}
-        <span className="text-meta text-text-2">{t('compare.simple.won', { count: won })}</span>
+        <span className="font-display text-title font-bold">{t('compare.simple.won', { count: won })}</span>
       </p>
       {percent === null ? (
         <span className="text-meta text-text-2">{t('ranking.simple.verifiedUnavailable')}</span>

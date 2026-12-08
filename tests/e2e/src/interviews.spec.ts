@@ -25,10 +25,12 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
   await expect(page.locator('#content').getByText(/^This week: /)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Ongoing 4' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Completed 1' })).toBeVisible();
-  // The sidebar count is the ongoing interviews.
-  await expect(
-    page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Interviews 4' }),
-  ).toHaveAttribute('aria-current', 'page');
+  // The sidebar count is the ongoing interviews, and its accessible name says what they are (AIV-P1-380).
+  const badge = page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: /^Interviews \d+ interviews?, \d+ scorecards? due$/ });
+  await expect(badge).toHaveAttribute('aria-current', 'page');
+  await expect(badge).toContainText('4');
 
   // What is under way leads the list; then what is coming, soonest first; then the overdue scorecard.
   const table = page.getByRole('table', { name: 'Interviews' });

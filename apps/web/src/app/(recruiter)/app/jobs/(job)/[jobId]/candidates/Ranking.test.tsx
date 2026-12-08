@@ -283,18 +283,18 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
     expect(bodyRows()[0]?.textContent).toContain('Needs more evidence');
   });
 
-  // The Gherkin's thresholds, on the table: an icon and words, "Interview" supported and never a warning colour.
+  // The Gherkin's thresholds, on the table: an icon and words, "Interview" supported, Maybe and Needs more evidence neutral, never a warning colour.
   it.each([
-    [82, 59, 'Interview', 'ok'],
-    [75, 30, 'Verify first', 'info'],
-    [55, 30, 'Maybe', 'info'],
-    [28, 5, 'Needs more evidence', 'info'],
+    [82, 59, 'Interview', 'ok-text'],
+    [75, 30, 'Verify first', 'info-text'],
+    [55, 30, 'Maybe', 'text-2'],
+    [28, 5, 'Needs more evidence', 'text-2'],
   ] as const)('Scenario Outline: match %i, verified %i reads "%s"', (backed, verified, words, tone) => {
     const row = scoredRow(1, 'Hessa Al Mazrouei', backed, 95, []);
     showRanking([{ ...row, score: { ...(row.score as NonNullable<CandidateRow['score']>), verifiedScore: verified } }]);
     const status = within(table()).getByText(words);
     expect(status.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(status.className).toContain(`text-${tone}-text`);
+    expect(status.className).toContain(`text-${tone}`);
     expect(screen.queryByText('Unlikely fit')).toBeNull();
   });
 

@@ -24,6 +24,7 @@ import {
   Label,
   LevelMeter,
   Select,
+  ReviewBadge,
   StatusBadge,
   SuccessBanner,
   ValueBasis,
@@ -686,9 +687,7 @@ function VerifiedCell({ score }: { score: CandidateScore }) {
 export function SuggestionBadge({ score }: { score: Pick<CandidateScore, 'backedScore' | 'verifiedScore'> }) {
   const t = useTranslations('ranking');
   const bucket = suggestion(score);
-  return (
-    <StatusBadge status={bucket === 'interview' ? 'supported' : 'informational'} label={t(`suggestion.${bucket}`)} />
-  );
+  return <ReviewBadge review={bucket} label={t(`suggestion.${bucket}`)} />;
 }
 
 export function MeetsNeedCell({ score }: { score: CandidateScore }) {

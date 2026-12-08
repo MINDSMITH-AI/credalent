@@ -339,8 +339,14 @@ describe('countOngoingInterviews (the sidebar count)', () => {
   it('counts the ongoing list the page shows', async () => {
     inWorkspace();
     fake.list.mockResolvedValue([interview({}), interview({ id: 'i2' })]);
-    expect(await countOngoingInterviews()).toBe(2);
+    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 0 });
     expect(fake.list).toHaveBeenCalledExactlyOnceWith(ctx, 'ongoing');
+  });
+
+  it('says how many of them are scorecards due, for the badge’s accessible name', async () => {
+    inWorkspace();
+    fake.list.mockResolvedValue([interview({}), interview({ id: 'i2', status: 'scorecard_due' })]);
+    expect(await countOngoingInterviews()).toEqual({ total: 2, due: 1 });
   });
 
   it('a failed read gives no count, never a made-up one, and logs no detail of the error', async () => {

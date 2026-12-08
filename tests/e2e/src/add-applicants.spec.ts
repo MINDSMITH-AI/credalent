@@ -208,7 +208,7 @@ test('Scenario: Show all', async ({ page }) => {
   const rows = bodyRows(table);
   await expect(rows).toHaveCount(9);
   await expect(rows.nth(7)).toHaveText(
-    /^Select Maria Santos8Maria SantosNewBest at Retrieval and evaluationLargest part of the evidence score: Retrieval and evaluation, proven at 2 of 5\.31%up to 69 if claims hold/,
+    /^Select Maria Santos8Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, proven at 2 of 5\.31%up to 69 if claims hold/,
   );
   // Not assessed yet and still listed: nobody drops out of the ranking (AGENTS.md 1.5).
   await expect(rows.nth(8)).toHaveText(/^Select Youssef AzizYoussef AzizNewNot started: no CV was added/);

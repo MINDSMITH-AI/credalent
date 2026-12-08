@@ -44,7 +44,7 @@ export const EnvelopeIcon = glyph(
   <path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 7l9 6 9-6" />,
 );
 const CalendarIcon = glyph(<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7" />);
-const PenIcon = glyph(<path d="M4 20l1-4.5L16.5 4 20 7.5 8.500 19zM14 6.500 17.500 10" />);
+export const PenIcon = glyph(<path d="M4 20l1-4.5L16.5 4 20 7.5 8.500 19zM14 6.500 17.500 10" />);
 const MicrophoneIcon = glyph(
   <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />,
 );

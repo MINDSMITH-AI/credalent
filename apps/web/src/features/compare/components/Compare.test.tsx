@@ -133,12 +133,22 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     ).toBeTruthy();
   });
 
+  // SAFETY: mutation check: dropped the `belowNeed` branch of the level's name -> this test failed (it read "2 proven, need 3").
+  it('names a level below the need in words and gives it no ★', () => {
+    show(ready(TRIO));
+    const priyaCell = within(cells('Risk-based testing')[0] as HTMLElement);
+    expect(priyaCell.getByRole('img', { name: 'Risk-based testing: 2 of 5, below the need of 3' })).toBeTruthy();
+    expect(priyaCell.queryByRole('img', { name: 'Strongest' })).toBeNull();
+  });
+
   it('says who is the safest pick and who to pick if a skill matters most, from the figures', () => {
     show(ready(TRIO));
     const lines = screen.getByRole('region', { name: 'What the figures say' });
     expect(lines.textContent).toContain('Priya Nair is the safest pick');
-    expect(lines.textContent).toContain('7 points ahead on match, and 72% of it is verified. Wins 1 of 4 skills.');
-    expect(lines.textContent).toContain('Pick Daniel Novak if risk-based testing matters most');
+    expect(lines.textContent).toContain(
+      '7 points ahead on match, and 72% of it is verified. Strongest on 1 of 4 skills.',
+    );
+    expect(lines.textContent).toContain('Pick Daniel Novak if Risk-based testing matters most');
     expect(lines.textContent).toContain('Stronger than Priya Nair there. Same suggestion: interview.');
     expect(lines.textContent).toContain('Pick Hessa Al Mazrouei if CI test runs matters most');
   });
@@ -146,9 +156,9 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
   it('shows each candidate’s skills won and verified share in the overall row', () => {
     show(ready(TRIO));
     expect(cells('Overall').map((c) => c.textContent)).toEqual([
-      '1 skill won72% verified',
-      '1 skill won56% verified',
-      '1 skill won52% verified',
+      'Strongest on 1 skill72% verified',
+      'Strongest on 1 skill56% verified',
+      'Strongest on 1 skill52% verified',
     ]);
   });
 
@@ -175,7 +185,7 @@ describe('Scenario: No safest pick when the top match is tied or not an Intervie
     show(ready([daniel, hessa]));
     expect(screen.queryByText(/safest pick/)).toBeNull();
     const lines = screen.getByRole('region', { name: 'What the figures say' });
-    expect(lines.textContent).toContain('Pick Daniel Novak if risk-based testing matters most');
+    expect(lines.textContent).toContain('Pick Daniel Novak if Risk-based testing matters most');
     expect(lines.textContent).toContain('Pick Hessa Al Mazrouei if CI test runs matters most');
     expect(lines.textContent).toContain('The strongest of those compared there. Suggestion: interview.');
   });
@@ -193,7 +203,7 @@ describe('Scenario: Two to ten candidates', () => {
       'Unnamed applicantNot yet scoredNot yet available',
     );
     expect(cells('Risk-based testing')[1]?.textContent).toBe('Not yet available');
-    expect(cells('Overall')[1]?.textContent).toBe('0 skills wonVerified share not yet available');
+    expect(cells('Overall')[1]?.textContent).toBe('Strongest on 0 skillsVerified share not yet available');
   });
 
   it('scrolls the candidate columns while the skill column stays in view', () => {

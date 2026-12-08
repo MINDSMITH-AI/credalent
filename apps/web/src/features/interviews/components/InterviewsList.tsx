@@ -31,6 +31,8 @@
 // - Schedule, Start interview, Reschedule, the meeting link, the interview link and the interviewers are icon buttons,
 //   their words in a tooltip and the accessible name (AIV-P1-319, owner, 8 Dec 2026): the artboard draws text buttons,
 //   and up to seven crowded the action column. "Plan Round 2", a completed row's one action, keeps its words.
+// - a job's Interviews tab leaves the job's title off each row, which would repeat the page's own (AIV-P1-380); its
+//   action column keeps its icon buttons: the "one labelled action and a More menu" of C-24 is a later ticket;
 // - "Huda Client will join · suits …" under the candidate (AIV-P1-282), from the shortlist link: not on the artboard.
 import type { InterviewStatus } from '@credalent/interviews';
 import type { Messages } from '@credalent/i18n';
@@ -152,6 +154,9 @@ const cells: (Omit<DataTableColumn<InterviewRow>, 'header'> & { id: keyof Messag
   { id: 'action', cell: (row) => <ActionCell row={row} /> },
 ];
 
+/** False on a job's own tab, where the job's title under every name would only repeat the page's. */
+const ShowJob = createContext(true);
+
 /** The tabs and table, for the calendar's List view. */
 export const ListBody = createContext<ReactNode>(null);
 
@@ -176,6 +181,7 @@ export function InterviewsList({
   guest,
   calendar,
   stacked = false,
+  showJob = true,
   onScheduleClosed,
 }: {
   view: InterviewsListView;
@@ -184,6 +190,7 @@ export function InterviewsList({
   calendar?: ReactNode;
   /** A phone's width: each interview as a card, so nothing scrolls sideways (AIV-P1-311). */
   stacked?: boolean;
+  showJob?: boolean;
   onScheduleClosed?: ((event: Event) => void) | undefined;
   /** "Invite a guest interviewer" in the Schedule dialog (AIV-P1-281). */
   guest?: ReactNode;
@@ -261,43 +268,47 @@ export function InterviewsList({
     </div>
   );
   return (
-    <div className="flex flex-col gap-6">
-      {/* Mounted while empty, so what they say is announced; they take no room until then. */}
-      <div className="-mb-6 flex flex-col has-[svg]:mb-0">
-        {schedule && (
-          <SuccessBanner>
-            {schedule.done &&
-              t(
-                `schedule.done.${schedule.canInvite && (schedule.done === 'scheduled' || schedule.done === 'moved') ? (`${schedule.done}Emailed` as const) : schedule.done}`,
-                { count: schedule.interviewerCount },
-              )}
-          </SuccessBanner>
+    <ShowJob value={showJob}>
+      <div className="flex flex-col gap-6">
+        {/* Mounted while empty, so what they say is announced; they take no room until then. */}
+        <div className="-mb-6 flex flex-col has-[svg]:mb-0">
+          {schedule && (
+            <SuccessBanner>
+              {schedule.done &&
+                t(
+                  `schedule.done.${schedule.canInvite && (schedule.done === 'scheduled' || schedule.done === 'moved') ? (`${schedule.done}Emailed` as const) : schedule.done}`,
+                  { count: schedule.interviewerCount },
+                )}
+            </SuccessBanner>
+          )}
+          {meetingLink && (
+            <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>
+          )}
+        </div>
+        <RowActions
+          value={{
+            onSchedule: schedule?.onOpen ?? null,
+            start: ready ? view.start : null,
+            planNext: ready ? view.planNext : null,
+            onMeetingLink: meetingLink?.onOpen ?? null,
+            onPanel: panel?.onOpen ?? null,
+            // Where Credalent sends no email the recruiter sends the page link (AIV-P1-307); `onInvite` needs a booked time.
+            onLink: schedule && !schedule.canInvite && schedule.canCopy ? schedule.onInvite : null,
+          }}
+        >
+          {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
+        </RowActions>
+        {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
+        {meetingLink && <MeetingLinkDialog view={meetingLink} />}
+        {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} />}
+        {/* "Plan the next round" (AIV-P2-096): stays mounted so its outcome is announced. */}
+        {ready && !calendar && (
+          <output className="text-meta text-text-2">
+            {view.planNext.outcome ? t(`planNextOutcome.${view.planNext.outcome}`) : ''}
+          </output>
         )}
-        {meetingLink && <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>}
       </div>
-      <RowActions
-        value={{
-          onSchedule: schedule?.onOpen ?? null,
-          start: ready ? view.start : null,
-          planNext: ready ? view.planNext : null,
-          onMeetingLink: meetingLink?.onOpen ?? null,
-          onPanel: panel?.onOpen ?? null,
-          // Where Credalent sends no email the recruiter sends the page link (AIV-P1-307); `onInvite` needs a booked time.
-          onLink: schedule && !schedule.canInvite && schedule.canCopy ? schedule.onInvite : null,
-        }}
-      >
-        {calendar ? <ListBody value={list}>{calendar}</ListBody> : list}
-      </RowActions>
-      {schedule && <ScheduleDialog view={schedule} guest={guest} onCloseAutoFocus={onScheduleClosed} />}
-      {meetingLink && <MeetingLinkDialog view={meetingLink} />}
-      {panel && schedule && <PanelDialog view={panel} interviewers={schedule.interviewers} />}
-      {/* "Plan the next round" (AIV-P2-096): stays mounted so its outcome is announced. */}
-      {ready && !calendar && (
-        <output className="text-meta text-text-2">
-          {view.planNext.outcome ? t(`planNextOutcome.${view.planNext.outcome}`) : ''}
-        </output>
-      )}
-    </div>
+    </ShowJob>
   );
 }
 
@@ -308,7 +319,7 @@ function CandidateCell({ row }: { row: InterviewRow }) {
   return (
     <>
       <span className="font-semibold">{row.candidate ?? t('unnamed')}</span>
-      <span className="block text-meta text-text-2">{row.job}</span>
+      {use(ShowJob) && <span className="block text-meta text-text-2">{row.job}</span>}
       {/* AIV-P1-282: "Huda Client will join · suits Tue 9 Dec 10:00–12:00 (Asia/Dubai)", from the shortlist link. */}
       {join && (
         <span className="block text-meta text-text">

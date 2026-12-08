@@ -83,13 +83,14 @@
   color: var(--on-action);
 }
 
-/* The hours stand on their lines, in the evidence face, as the artboard draws them; no half-hour lines. */
+/* The hours stand on their lines, in the body face (AIV-P1-380, not the artboard's evidence face); no half-hour lines. */
 .interview-calendar .calendar-hour {
   border-color: transparent;
 }
 .interview-calendar .calendar-hour * {
   overflow: visible;
-  font-family: var(--font-jetbrains), ui-monospace, Menlo, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   line-height: 18px;
   color: var(--text-3);

@@ -7,34 +7,38 @@
 //   candidates (AIV-P1-165); a candidate with no verified share yet is not plotted, and the line under the chart says
 //   how many, so no one is silently left out (AGENTS.md 1.5);
 // - the horizontal axis starts at the nearest ten below the lowest match, as the board's 30%, so the dots spread;
+// - each dot carries its person's first name, not initials, and is a keyboard stop (AIV-P1-385); a hatched bar from the
+//   dot to the "up to" match draws what claims could add, never solid (they count zero, AGENTS.md 1.6);
+// - the filled dots are the top 3 with a score (`topThree`), and a top-3 person not plotted is named under the chart;
+// - the two zones are explained under the chart, and an empty Interview zone says why (the artboard draws neither);
 // - with every match 0 the card reads "Nothing to plot yet: no one has evidence backing a skill" and draws no axes
 //   (AIV-P1-277); the board draws no empty state.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
-import { scored, verifiedPercent } from '../domain/simple.ts';
+import { scored, topThree, verifiedPercent } from '../domain/simple.ts';
 
 const W = 620;
 const H = 380;
 const PAD = { left: 48, right: 16, top: 16, bottom: 40 };
-const TOP = 3;
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .filter((_, i, all) => i === 0 || i === all.length - 1)
-    .join('')
-    .toLocaleUpperCase();
+// A placeholder ("Name not read yet") stays whole: its first word would read as a name.
+const firstName = (name: string, named: boolean) => (named ? (name.split(/\s+/)[0] ?? name) : name);
 
 export function MatchChart({ rows }: { rows: CandidateRow[] }) {
   const t = useTranslations('ranking');
-  const points = scored(rows).flatMap((row, i) => {
-    const verified = verifiedPercent(row.score);
-    const name = rowName(row, t('unnamed'), t('nameNotRead'));
-    return verified === null ? [] : [{ id: row.id, name, match: row.score.backedScore, verified, top: i < TOP }];
-  });
+  const top = new Set(topThree(rows).map((row) => row.id));
+  const all = scored(rows).map((row) => ({
+    id: row.id,
+    name: rowName(row, t('unnamed'), t('nameNotRead')),
+    named: Boolean(row.name),
+    match: row.score.backedScore,
+    upTo: row.score.upperBound,
+    verified: verifiedPercent(row.score),
+    top: top.has(row.id),
+  }));
+  const points = all.flatMap((p) => (p.verified === null ? [] : [{ ...p, verified: p.verified }]));
+  const unplottedTop = all.filter((p) => p.verified === null && p.top).map((p) => p.name);
+  const interviewZoneEmpty = !points.some((p) => p.match >= 70 && p.verified >= 50);
   const missing = scored(rows).length - points.length;
   const nothing = scored(rows).every((row) => row.score.backedScore === 0);
   const low = Math.max(0, Math.floor((Math.min(100, ...points.map((p) => p.match)) - 1) / 10) * 10);
@@ -66,6 +70,11 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
           role="group"
           aria-label={t('simple.chart.label', { count: points.length })}
         >
+          <defs>
+            <pattern id="claim-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="5" stroke="currentColor" strokeWidth="2" />
+            </pattern>
+          </defs>
           {/* The two zones the suggestions name: Interview (match 70+, verified 50+) and Verify first (match 60+). */}
           <g aria-hidden="true" className="text-meta">
             <rect
@@ -85,6 +94,11 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
             <text x={x(100) - 8} y={y(100) + 18} textAnchor="end" className="fill-ok-text font-semibold">
               {t('simple.chart.interviewZone')}
             </text>
+            {interviewZoneEmpty && (
+              <text x={x(100) - 8} y={y(100) + 36} textAnchor="end" className="fill-ok-text">
+                {t('simple.chart.interviewZoneEmpty')}
+              </text>
+            )}
             <text x={x(100) - 8} y={y(0) - 10} textAnchor="end" className="fill-info-text font-semibold">
               {t('simple.chart.proofZone')}
             </text>
@@ -120,9 +134,27 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
             ))}
           </g>
           {points.map((p) => (
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG mark, named for assistive technology
-            <g key={p.id} role="img" aria-label={label(p)}>
+            <g
+              key={p.id}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG mark, named for assistive technology
+              role="img"
+              aria-label={label(p)}
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a dot is a stop so a keyboard user hears who it is
+              tabIndex={0}
+              className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
               <title>{label(p)}</title>
+              {p.upTo > p.match && (
+                // Hatched, never solid: what claims could add is not backed (AGENTS.md 1.6).
+                <rect
+                  x={x(p.match)}
+                  y={y(p.verified) - 3}
+                  width={x(Math.min(100, p.upTo)) - x(p.match)}
+                  height="6"
+                  fill="url(#claim-hatch)"
+                  aria-hidden="true"
+                />
+              )}
               <circle
                 cx={x(p.match)}
                 cy={y(p.verified)}
@@ -132,21 +164,34 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
               />
               <text
                 x={x(p.match)}
-                y={y(p.verified) + 4}
+                y={y(p.verified) - 16}
                 textAnchor="middle"
                 aria-hidden="true"
-                // In the chart's own units: the initials scale with it, as the board draws them inside an 11-unit dot.
-                fontSize={9}
-                className={`font-bold ${p.top ? 'fill-surface' : 'fill-text'}`}
+                // In the chart's own units; the halo keeps the name readable over a zone or a line.
+                fontSize={11}
+                paintOrder="stroke"
+                className="fill-text stroke-surface stroke-[3px] font-bold"
               >
-                {initials(p.name)}
+                {firstName(p.name, p.named)}
               </text>
             </g>
           ))}
         </svg>
       )}
+      {points.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-meta text-text-2">
+          <li>{t('simple.chart.interviewZoneNote')}</li>
+          <li>{t('simple.chart.proofZoneNote')}</li>
+          <li>{t('simple.chart.hatchNote')}</li>
+        </ul>
+      )}
       {missing > 0 && !nothing && (
         <p className="text-meta text-text-2">{t('simple.chart.notPlotted', { count: missing })}</p>
+      )}
+      {unplottedTop.length > 0 && !nothing && (
+        <p className="text-meta text-text-2">
+          {t('simple.chart.topNotPlotted', { names: unplottedTop.join(', '), count: unplottedTop.length })}
+        </p>
       )}
       {points.length > 0 && (
         <details className="text-meta">
@@ -165,6 +210,9 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
                 <th scope="col" className="py-1 text-end">
                   {t('columns.verified')}
                 </th>
+                <th scope="col" className="py-1 text-end">
+                  {t('simple.chart.upToColumn')}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -175,6 +223,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
                   </th>
                   <td className="py-1 text-end tabular-nums">{t('simple.percent', { value: p.match })}</td>
                   <td className="py-1 text-end tabular-nums">{t('simple.percent', { value: p.verified })}</td>
+                  <td className="py-1 text-end tabular-nums">{t('simple.percent', { value: p.upTo })}</td>
                 </tr>
               ))}
             </tbody>

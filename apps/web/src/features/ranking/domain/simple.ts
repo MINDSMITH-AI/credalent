@@ -73,15 +73,20 @@ export const firstUnbacked = (rows: readonly CandidateRow[]) =>
     .filter((r) => r.score.backedScore === 0)
     .slice(0, MAX_REQUEST);
 
-/** The one candidate with the strictly highest proven level on the skill; a tie, or nothing proven, names nobody. */
+/**
+ * The one candidate with the strictly highest proven level on the skill; a tie, nothing proven, or a best level below
+ * the job's need (AIV-P1-386: no ★ for a weakness) names nobody.
+ */
 export function strongestPerSkill(rows: readonly CandidateRow[], skill: string): string | null {
   const levels = scored(rows).map((r) => ({
     id: r.personId,
     proven: r.score.skills.find((s) => s.name === skill)?.proven ?? 0,
+    needed: r.score.skills.find((s) => s.name === skill)?.levelNeeded ?? 0,
   }));
   const best = Math.max(0, ...levels.map((l) => l.proven));
   const at = levels.filter((l) => l.proven === best);
-  return best > 0 && at.length === 1 ? (at[0]?.id ?? null) : null;
+  // SAFETY: a best level below the need earns no ★.
+  return best > 0 && at.length === 1 && best >= (at[0]?.needed ?? 0) ? (at[0]?.id ?? null) : null;
 }
 
 export type Strength = { name: string; source: 'proven' | 'cv' };
@@ -104,7 +109,12 @@ export const strengths = (skills: readonly Skill[]): Strength[] =>
 export const gap = (skills: readonly Skill[]) =>
   skills.filter((s) => s.proven < s.levelNeeded).toSorted((a, b) => b.weightPercent - a.weightPercent)[0]?.name ?? null;
 
-/** "Best at": the skill proven highest, the heavier on a tie; null with nothing proven. */
+/**
+ * "Best at": the skill proven highest, the heavier on a tie; null with nothing proven at or above the job's need, so a
+ * line never praises a weakness (AIV-P1-385).
+ */
 export const bestAt = (skills: readonly Skill[]) =>
-  skills.filter((s) => s.proven > 0).toSorted((a, b) => b.proven - a.proven || b.weightPercent - a.weightPercent)[0]
-    ?.name ?? null;
+  // SAFETY: only a skill proven at the need can be "best at".
+  skills
+    .filter((s) => s.proven > 0 && s.proven >= s.levelNeeded)
+    .toSorted((a, b) => b.proven - a.proven || b.weightPercent - a.weightPercent)[0]?.name ?? null;
