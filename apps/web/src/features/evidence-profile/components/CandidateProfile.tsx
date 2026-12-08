@@ -38,6 +38,7 @@ import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { PageHeader } from '@/features/shell';
+import { StageLine } from '@/features/ranking';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import type { ProfileActions } from '../domain/actions.ts';
 import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
@@ -243,7 +244,10 @@ export function CandidateProfile({
         title={name}
         description={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span>{[view.jobTitle, view.client, t(`ranking.stages.${view.stage}`)].filter(Boolean).join(' · ')}</span>
+            <span>
+              {[view.jobTitle, view.client].flatMap((part) => (part ? [`${part} · `] : []))}
+              <StageLine row={view} />
+            </span>
             {rename && <CorrectName view={rename} />}
             {/* AIV-P2-140: the profile still opens for an archived person; the icon and the word say so. */}
             {view.archived && <Chip icon={<ArchiveIcon />}>{t('candidateProfile.archived')}</Chip>}

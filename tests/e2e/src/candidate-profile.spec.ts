@@ -163,7 +163,8 @@ for (const theme of themes) {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(
       'Candidates/Sara Al Qahtani·Back to the Senior AI Engineer ranking',
     );
-    await expect(page.getByText('Senior AI Engineer · New', { exact: true })).toBeVisible();
+    // AIV-P1-321: the stage the ranking names; her seeded Round 1 is completed (seed.ts).
+    await expect(page.getByText('Senior AI Engineer · Round 1 complete', { exact: true })).toBeVisible();
 
     await expect(page.getByRole('heading', { level: 2, name: 'Fit for Senior AI Engineer' })).toBeVisible();
     // AIV-P1-256: the Fit card opens with the status her ranking row shows: inspected work, so "meets", with an icon.

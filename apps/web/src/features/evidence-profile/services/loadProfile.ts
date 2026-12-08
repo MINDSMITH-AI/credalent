@@ -10,6 +10,7 @@ import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
+import { currentInterviewsOf } from '@/features/application-state';
 import { glanceStatus } from '@/features/ranking/domain/glance.ts';
 import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import { cvFacts } from '../domain/cvFacts.ts';
@@ -92,6 +93,7 @@ export async function loadProfile(
     // Not an applicant of this job (or another workspace's person): nothing about them is read.
     if (!applicant) return 'notFound';
     const ranking = await getAssessment().listRanking(ctx, job);
+    const interview = (await currentInterviewsOf(ctx)).get(applicant.applicationId);
     // SAFETY: raw candidate files and the quotes of unusual content are for admins and recruiters (AGENTS.md 1.9); the
     // evidence and files modules refuse a job-scoped member too.
     const seesFiles = !JOB_SCOPED_ROLES.includes(ctx.role);
@@ -108,6 +110,7 @@ export async function loadProfile(
       client: await clientName(ctx, found.clientId),
       name: applicant.displayName,
       stage: applicant.stage,
+      ...(interview && { interview }),
       archived: Boolean(applicant.archivedAt),
       canArchive: seesFiles,
       fileName,

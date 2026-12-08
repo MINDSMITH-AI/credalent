@@ -28,6 +28,7 @@ const fake = vi.hoisted(() => ({
   describe: vi.fn(),
   person: vi.fn(),
   warn: vi.fn(),
+  interviews: vi.fn(),
   storage: true,
   // Whether the profile's own transaction is open: the explanation's model call must not run inside it (AIV-P1-421).
   open: false,
@@ -63,6 +64,7 @@ vi.mock('@/server/evidence', () => ({
     describeSources: fake.describe,
   }),
 }));
+vi.mock('@/features/application-state', () => ({ currentInterviewsOf: fake.interviews }));
 vi.mock('@/server/people', () => ({ getCandidates: () => ({ getPerson: fake.person }) }));
 vi.mock('@/server/files', () => ({ getFiles: () => (fake.storage ? { files: { fileNames: fake.fileNames } } : null) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
@@ -147,6 +149,7 @@ const assessed = () => {
 };
 
 beforeEach(() => {
+  fake.interviews.mockResolvedValue(new Map());
   fake.statuses.mockResolvedValue([]);
   fake.mapping.mockResolvedValue(null);
   fake.listed.mockResolvedValue([]);
@@ -265,6 +268,20 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
 });
 
 describe('loadProfile', () => {
+  // AIV-P1-321: the profile names the stage the ranking does, from the one shared interview read.
+  it('Scenario: Sara\'s completed Round 1 reaches the profile; the stage line reads it, not intake\'s "new"', async () => {
+    assessed();
+    const round = { id: 'i-1', round: 1, roundName: null, status: 'completed', scheduledAt: null, today: false };
+    fake.interviews.mockResolvedValue(new Map([['a1', round]]));
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ stage: 'new', interview: round });
+  });
+
+  it('Scenario: Loading and error: a failed shared read fails the whole load, no stage is guessed', async () => {
+    assessed();
+    fake.interviews.mockRejectedValue(new Error('interviews unavailable'));
+    await expect(loadProfile(SARA, JOB)).rejects.toThrow('interviews unavailable');
+  });
+
   it("Scenario: Sara's fit: the ranking row, the candidates ranked, her open claims and the explanation", async () => {
     assessed();
     expect(await loadProfile(SARA, JOB)).toEqual({

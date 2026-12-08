@@ -1,3 +1,4 @@
+import type { RowInterview } from '@/features/ranking/domain/ranking.ts';
 import type { ExplanationStatement, RankingRow } from '@credalent/assessment';
 import type { ListedProfile } from '@credalent/evidence';
 import type { Stage } from '@credalent/intake';
@@ -47,6 +48,8 @@ export type ProfileData = {
   /** Null only if the person record is gone. */
   name: string | null;
   stage: Stage;
+  /** The application's current interview round, so the profile names the stage the ranking does (AIV-P1-321). */
+  interview?: RowInterview;
   /** Archived (AIV-P2-140): the "Archived" badge; the profile and its history stay as they are. */
   archived: boolean;
   /** Whether this member may archive or restore the person (admins and recruiters); the server decides and checks again. */
