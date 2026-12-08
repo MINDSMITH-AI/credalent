@@ -338,7 +338,7 @@
       "flag": "Also submitted by another applicant",
       "resolve": "Resolve",
       "resolved": "Resolved: {reason}",
-      "cites": "{kind} “{label}” from {name}, {at, date, short}",
+      "cites": "{kind} \"{label}\" from {name}, {at, date, fullDate}",
       "kind": {
         "cv": "CV",
         "repository": "Repository",
@@ -450,7 +450,7 @@
     "monthlyRange": "{min} to {max} a month"
   },
   "date": {
-    "short": "{value, date, short}"
+    "short": "{value, date, fullDate}"
   },
   "score": {
     "backed": "{backed} of 100 backed by evidence",
@@ -1042,7 +1042,7 @@
       "unnamed": "Name not read yet",
       "noJob": "Not on a job",
       "inJobs": "In {count} jobs",
-      "date": "{at, date, ::dMMMy}",
+      "date": "{at, date, fullDate}",
       "total": "{count, plural, one {# person} other {# people}}",
       "observed": "Observed",
       "pageLabel": "Pages of people",
@@ -1063,9 +1063,9 @@
         "archived": "Archived"
       },
       "badge": "Archived",
-      "archivedLine": "Archived by {by} on {at, date, ::dMMMy}: {reason}",
+      "archivedLine": "Archived by {by} on {at, date, fullDate}: {reason}",
       "someone": "a former member",
-      "wasArchived": "Was archived on {at, date, ::dMMMy}",
+      "wasArchived": "Was archived on {at, date, fullDate}",
       "none": "Nobody is archived.",
       "selectAll": "Select all {count} shown",
       "selectRow": "Select {name}",
@@ -1113,7 +1113,7 @@
   },
   "inbox": {
     "intro": "New applications, first pass done.",
-    "lead": "{arrivals} since {thisWeek, select, true {{since, date, ::EEEE}} other {{since, date, ::dMMM}}} from {sources, plural, one {# source} other {# sources}}, merged into {people, plural, one {# person} other {# people}}.{several, plural, =0 {} other { # of them applied to more than one of your jobs.}}",
+    "lead": "{arrivals} since {thisWeek, select, true {{since, date, weekdayLong}} other {{since, date, weekday} {since, date, dayMonth}}} from {sources, plural, one {# source} other {# sources}}, merged into {people, plural, one {# person} other {# people}}.{several, plural, =0 {} other { # of them applied to more than one of your jobs.}}",
     "import": "Add CVs",
     "pool": "Talent pool",
     "viewsLabel": "Views",
@@ -1166,8 +1166,8 @@
     },
     "flags": {
       "severalJobs": "Applied to {count} jobs",
-      "submitted": "Already submitted, {at, date, ::dMMM}",
-      "wasArchived": "Was archived on {at, date, ::dMMMy}"
+      "submitted": "Already submitted, {at, date, weekday} {at, date, dayMonth}",
+      "wasArchived": "Was archived on {at, date, fullDate}"
     },
     "firstPass": {
       "backed": "{backed} of {of}",
@@ -1197,7 +1197,19 @@
     "retry": "Try again"
   },
   "jobsList": {
-    "intro": "Every job runs on an approved scoring guide: the competencies the job needs, the level of each and its weight. Candidates are assessed only after a version is approved. Figures marked Observed are counted from what is in Credalent now.",
+    "intro": "Every job runs on an approved scoring guide.",
+    "guideLabel": "What is a scoring guide?",
+    "guideHint": "The competencies the job needs, the level of each and its weight. Candidates are assessed only after a version is approved.",
+    "observedLabel": "What is Observed?",
+    "observedHint": "Counted from what is in Credalent now.",
+    "stages": {
+      "rubric": "Job and scoring guide",
+      "import": "Applications",
+      "evidence": "Evidence",
+      "candidates": "Ranking",
+      "interviews": "Interviews",
+      "pack": "Decision"
+    },
     "add": "Add a job",
     "import": "Add CVs",
     "caption": "Jobs",
@@ -1319,7 +1331,7 @@
         "rejected": "Not approved"
       },
       "synthetic": "Synthetic",
-      "createdOn": "{value, date, short}",
+      "createdOn": "{value, date, fullDate}",
       "count": "{count, number}",
       "empty": "No workspaces yet.",
       "noMatch": "No workspace matches “{query}”.",
@@ -1338,8 +1350,8 @@
         "actions": "Operator actions",
         "noActions": "No operator actions yet.",
         "error": "We could not load this workspace. Try again.",
-        "history": "{action} on {date, date, short} at {date, time, ::HHmm} ({timeZone}): {reason}",
-        "historyNoReason": "{action} on {date, date, short} at {date, time, ::HHmm} ({timeZone})",
+        "history": "{action} on {date, date, fullDate} at {date, time, clock} ({timeZone}): {reason}",
+        "historyNoReason": "{action} on {date, date, fullDate} at {date, time, clock} ({timeZone})",
         "actionNames": {
           "workspace": {
             "suspended": "Suspended",
@@ -1473,7 +1485,7 @@
           "eval": "Eval"
         },
         "version": "Version {version, number}",
-        "publishedAt": "{at, date, short} {at, time, ::HHmm}",
+        "publishedAt": "{at, date, fullDate} {at, time, clock}",
         "system": "System",
         "unknown": "Unknown operator",
         "added": "{count, number} added",
@@ -1595,7 +1607,7 @@
             "stale": "Master data changed after the last eval run. Run it again.",
             "error": "The eval could not run. Try again."
           },
-          "ranAt": "Ran on {at, date, short} at {at, time, ::HHmm} ({timeZone})",
+          "ranAt": "Ran on {at, date, fullDate} at {at, time, clock} ({timeZone})",
           "tasks": {
             "detectDomain": "Industry and region detection",
             "draftCompetencies": "Competency drafting"
@@ -1652,7 +1664,7 @@
           "evaluations": "Evaluations"
         },
         "subItems": "{competencies, plural, one {# competency} other {# competencies}}",
-        "none": "None"
+        "none": "— Not recorded"
       },
       "runs": {
         "title": "Past eval runs",
@@ -1781,7 +1793,7 @@
       },
       "time": "{time} (UTC)",
       "noName": "Name not set",
-      "none": "None",
+      "none": "— Not recorded",
       "workspace": "Workspace {id}",
       "catalogueVersion": "Master data version {version, number}",
       "change": "{field}: {before} → {after}",
@@ -2028,7 +2040,7 @@
     "caption": "Apps connected to your account",
     "app": "App",
     "actions": "Actions",
-    "detail": "connected {connectedAt, date, short} · last used {lastUsedAt, date, short}, {lastUsedAt, time, ::HHmm} ({timeZone})",
+    "detail": "connected {connectedAt, date, fullDate} · last used {lastUsedAt, date, fullDate}, {lastUsedAt, time, clock} ({timeZone})",
     "empty": "No apps are connected to your account.",
     "disconnect": "Disconnect",
     "disconnectFor": "Disconnect {app}",
@@ -2297,8 +2309,8 @@
     },
     "approval": "Approval",
     "version": "Version {version}, {status}",
-    "versionApproved": "Version {version}, approved {date, date, ::d MMM yyyy}",
-    "versionApprovedBy": "Version {version}, approved {date, date, ::d MMM yyyy} by {name}",
+    "versionApproved": "Version {version}, approved {date, date, fullDate}",
+    "versionApprovedBy": "Version {version}, approved {date, date, fullDate} by {name}",
     "status": {
       "approved": "approved",
       "superseded": "replaced by a newer version",
@@ -2427,7 +2439,7 @@
       "subject": "A reminder about your application: {jobTitle}",
       "preheader": "Your evidence request is still open.",
       "heading": "A reminder: your evidence request is still open",
-      "intro": "{recruiter} at {workspace} asked for more evidence on {sentAt, date, ::dMMM}. If you have a moment, you can add it with the button below.",
+      "intro": "{recruiter} at {workspace} asked for more evidence on {sentAt, date, weekday} {sentAt, date, dayMonth}. If you have a moment, you can add it with the button below.",
       "original": "The original request",
       "more": "You will get one more reminder at most. Replies go to {name}.",
       "last": "This is the last reminder. Replies go to {name}."
@@ -2443,7 +2455,7 @@
       "roundNumber": "Round {n}",
       "with": "With",
       "when": "When",
-      "whenValue": "{at, date, ::EEEE} {at, date, ::dMMMMyyyy}, {at, time, ::HHmm} Gulf time",
+      "whenValue": "{at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} Gulf time",
       "length": "Length",
       "lengthValue": "About {minutes} minutes",
       "expect": "Expect questions on {list}.",
@@ -2457,7 +2469,7 @@
       "reply": "<hl>Reply to this email</hl> if this time does not suit you."
     },
     "interviewScheduled": {
-      "subject": "Round {round} interview: {jobTitle}, {at, date, ::dMMMyyyy}, {at, time, ::HHmm} Gulf time",
+      "subject": "Round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} Gulf time",
       "preheader": "The calendar file is attached. The scorecard opens after you sign in.",
       "heading": "You are interviewing for {jobTitle}",
       "intro": "{sender} at {workspace} booked you for this interview. The calendar file is attached: open it to add the interview to your calendar.",
@@ -2465,12 +2477,12 @@
       "button": "Open the scorecard",
       "calendarSummary": "Round {round} interview · {jobTitle}",
       "calendarDescription": "Open the scorecard: {link}",
-      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, ::dMMMyyyy}, {at, time, ::HHmm} Gulf time",
+      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} Gulf time",
       "introMoved": "{sender} at {workspace} moved this interview to a new time. The calendar file is attached: open it to move the interview in your calendar."
     },
     "memberInvitation": {
       "subject": "You are invited to {workspace} on Credalent",
-      "preheader": "Accept to see what this role covers. The invitation expires on {expiresAt, date, short}.",
+      "preheader": "Accept to see what this role covers. The invitation expires on {expiresAt, date, fullDate}.",
       "heading": "{inviter} invited you to {workspace}",
       "intro": "{inviter} invited you to {workspace} as <b>{role}</b>{scoped, select, yes { for {scope}} other {}}. Accept the invitation to get started.",
       "youCan": "You can:",
@@ -2487,7 +2499,7 @@
         "hiring_owner": "see other jobs or their candidates. Hiring owners see only the jobs they are given.",
         "interviewer": "see rankings, other interviewers’ scores, or other jobs. Interviewers see only the jobs they are given."
       },
-      "expires": "<hl>Accept the invitation before it expires on {expiresAt, date, short}.</hl>",
+      "expires": "<hl>Accept the invitation before it expires on {expiresAt, date, fullDate}.</hl>",
       "button": "Accept invitation",
       "allOfClient": "all of {client} jobs"
     },
@@ -2512,7 +2524,7 @@
       "status": "Approved",
       "version": "Version {version}",
       "heading": "The scoring guide for {jobTitle} is approved",
-      "body": "{approver} approved version {version} · {approvedAt, date, short}. Assessment can now start for this job.",
+      "body": "{approver} approved version {version} · {approvedAt, date, fullDate}. Assessment can now start for this job.",
       "next": "You do not need to do anything.",
       "button": "Open the job"
     },
@@ -2536,15 +2548,15 @@
       "heading": "The shortlist is ready for your decision",
       "intro": "{sender} at {workspace} prepared a shortlist of {count} for {jobTitle}. Open it to choose who to interview.",
       "body": "For each candidate you will see what their work proves against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}}, and what still rests on their word.",
-      "expires": "<hl>The link works until {expiresAt, date, ::d MMM yyyy}.</hl> Ask the recruiter for a new one after that.",
+      "expires": "<hl>The link works until {expiresAt, date, fullDate}.</hl> Ask the recruiter for a new one after that.",
       "callout": "Credalent recommends. You decide. No candidate is contacted from the shortlist page.",
       "button": "Open the shortlist"
     },
     "packResults": {
       "subject": "Interview results: {jobTitle}",
       "preheader": "The decisions, and the evidence each one rests on.",
-      "recorded": "Decisions recorded by {name} on {date, date, ::d MMM yyyy}",
-      "recordedUnknown": "Decisions recorded on {date, date, ::d MMM yyyy}",
+      "recorded": "Decisions recorded by {name} on {date, date, fullDate}",
+      "recordedUnknown": "Decisions recorded on {date, date, fullDate}",
       "claimSource": "{claim}. {source}",
       "level": "{name}: {level}",
       "basis": "Observed: evidence scores are counted from inspected work. A claim counts zero in them.",
@@ -2556,7 +2568,7 @@
       "status": "Answer due",
       "heading": "Your answer on the shortlist is due",
       "intro": "{sender} at {workspace} asked for your answer on the shortlist for {jobTitle}. One click on each person tells them who to interview.",
-      "answer": "<hl>Answer by {answerBy, date, ::EEE} {answerBy, date, ::d MMM}.</hl> The recruiter books the interviews you choose."
+      "answer": "<hl>Answer by {answerBy, date, weekday} {answerBy, date, dayMonth}.</hl> The recruiter books the interviews you choose."
     },
     "clientResponded": {
       "subject": "Client decisions received: {jobTitle}",
@@ -2589,7 +2601,7 @@
       "preheader": "What happens next, and how your application will be judged.",
       "sentBy": "Sent by Credalent for the hiring team",
       "status": "Received",
-      "receivedAt": "{at, date, ::dMMMyyyy}",
+      "receivedAt": "{at, date, fullDate}",
       "heading": "Your application for {jobTitle} is in",
       "intro": "Employer: {descriptor}. A recruiter will review your work against the {competencies} competencies. You do not need to do anything now.",
       "judged": "You are judged on work you can show. There is no test.",
@@ -2604,7 +2616,7 @@
       "heading": "Choose a time for your interview",
       "intro": "The hiring team would like to meet you about your application for {jobTitle}. {count, plural, one {This is the time} other {These are the times}} you can book.",
       "time": "{count, plural, one {When} other {Time {n}}}",
-      "ask": "<hl>Choose a time</hl> by {at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm} Gulf time. A time can be booked by someone else before then.",
+      "ask": "<hl>Choose a time</hl> by {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time. A time can be booked by someone else before then.",
       "button": "Choose a time",
       "reply": "If none of these suits you, reply to this email."
     },
@@ -2614,7 +2626,7 @@
       "sentBy": "Sent by Credalent",
       "status": "Booked",
       "heading": "The candidate chose a time for {jobTitle}",
-      "body": "Round {round} is booked for {at, date, ::EEEE} {at, date, ::dMMMMyyyy}, {at, time, ::HHmm} Gulf time, one of the times you offered. The interviewer has the calendar file.",
+      "body": "Round {round} is booked for {at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} Gulf time, one of the times you offered. The interviewer has the calendar file.",
       "callout": "The candidate has no invitation yet. Add the meeting link, then send it from the interview.",
       "button": "Open interviews"
     },
@@ -2625,7 +2637,7 @@
       "status": "Due",
       "detail": "Round {round} scorecard",
       "heading": "Your Round {round} scorecard is due",
-      "body": "You held the {jobTitle} interview on {at, date, ::EEEE} {at, date, ::dMMMM}. Open the scorecard to rate {count, plural, =0 {it} one {# competency} other {# competencies}}.",
+      "body": "You held the {jobTitle} interview on {at, date, weekdayLong} {at, date, dayMonthLong}. Open the scorecard to rate {count, plural, =0 {it} one {# competency} other {# competencies}}.",
       "callout": "The candidate’s score does not change until you submit.",
       "button": "Open the scorecard"
     }
@@ -2691,7 +2703,7 @@
       "allJobs": "Workspace admins and recruiters see every job.",
       "submit": "Send invitation",
       "submitLink": "Create invitation link",
-      "sent": "Invitation sent to {email}. It expires on {expiresAt, date, short}.",
+      "sent": "Invitation sent to {email}. It expires on {expiresAt, date, fullDate}.",
       "errors": {
         "email": "Enter an email address.",
         "jobsRequired": "Choose the jobs this person works on.",
@@ -2711,7 +2723,7 @@
     },
     "link": {
       "title": "Invitation link for {email}",
-      "once": "Shown once. Send it to {email} yourself. Credalent has not emailed it. It expires on {expiresAt, date, short}.",
+      "once": "Shown once. Send it to {email} yourself. Credalent has not emailed it. It expires on {expiresAt, date, fullDate}.",
       "label": "Invitation link",
       "copy": "Copy",
       "copied": {
@@ -2775,7 +2787,7 @@
     "openPack": "Open pack",
     "openPackLabel": "Open pack: {job}",
     "scorecard": "Round {round} scorecard: {named, select, yes {{name}} other {an applicant}}",
-    "scorecardContext": "{job}. {when, select, today {Interview today at {at, time, ::HHmm}.} past {Interview held {at, date, ::dMMM}.} other {Not scheduled yet.}}",
+    "scorecardContext": "{job}. {when, select, today {Interview today at {at, time, clock} {zone}.} past {Interview held {at, date, weekday} {at, date, dayMonth}.} other {Not scheduled yet.}}",
     "openScorecardLabel": "Open the round {round} scorecard for {job}",
     "undelivered": "Evidence request not delivered: {named, select, yes {{name}} other {an applicant}}",
     "undeliveredContext": "{job}. {failure, select, bounced {The email bounced.} other {The email could not be delivered.}}",
@@ -2812,7 +2824,7 @@
     "clientWaitingFor": "{job} shortlist. Waiting for {client}.",
     "simple": {
       "greeting": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}",
-      "lead": "{today, date, ::EEEE} {today, date, ::dMMMM}. {count, plural, =0 {Nothing needs you today.} one {# thing needs you today. Everything else is moving on its own.} other {# things need you today. Everything else is moving on its own.}}",
+      "lead": "{today, date, weekdayLong} {today, date, dayMonthLong}. {count, plural, =0 {Nothing needs you today.} one {# thing needs you today. Everything else is moving on its own.} other {# things need you today. Everything else is moving on its own.}}",
       "addCvs": "Add CVs",
       "needsYou": "What needs you today",
       "interview": "ready to interview",
@@ -2845,7 +2857,7 @@
       "moving": "Moving on its own ({count})"
     },
     "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
-    "timePickedContext": "{job}. Booked for {at, date, ::EEEdMMM}, {at, time, ::HHmm}.",
+    "timePickedContext": "{job}. Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.",
     "timesGone": "Offer {named, select, yes {{name}} other {an applicant}} new interview times",
     "timesGoneContext": "{job}. The times you offered are no longer available.",
     "openInterviews": "Open interviews",
@@ -2919,7 +2931,7 @@
       "duplicate": "Duplicate merged",
       "onJob": "Already on this job",
       "alsoIn": "Also in {title}",
-      "submitted": "Submitted to {client} on {at, date, ::dMMM}"
+      "submitted": "Submitted to {client} on {at, date, weekday} {at, date, dayMonth}"
     },
     "linkExpired": "This upload link has expired or is not yours. Ask the assistant for a new one."
   },
@@ -3062,7 +3074,7 @@
       "decision": "Decision"
     },
     "members": "{count, plural, one {# candidate} other {# candidates}}",
-    "prepared": "{date, date, ::d MMM yyyy}",
+    "prepared": "{date, date, fullDate}",
     "shared": {
       "none": "Not shared yet",
       "active": "Shared with {count}",
@@ -3080,11 +3092,11 @@
   },
   "decisionPack": {
     "title": "{name}: {job}",
-    "prepared": "Decision pack · prepared {date, date, ::d MMM yyyy}",
-    "preparedOn": "Decision pack · prepared {date, date, ::d MMM yyyy} · scoring guide version {version}",
+    "prepared": "Decision pack · prepared {date, date, fullDate}",
+    "preparedOn": "Decision pack · prepared {date, date, fullDate} · scoring guide version {version}",
     "preparedFor": "Prepared for {client}",
     "members": "{count, plural, one {# candidate} other {# candidates}}",
-    "addedBy": "Added by {name} on {date, date, ::d MMM yyyy}",
+    "addedBy": "Added by {name} on {date, date, fullDate}",
     "basis": "Evidence scores are counted from inspected work, as they were when each candidate joined the pack.",
     "others": "{count, plural, =0 {Everyone who applied is in this pack.} one {# other candidate stays in the ranking and can be added to a later pack.} other {# other candidates stay in the ranking and can be added to a later pack.}}",
     "back": "Back to ranking",
@@ -3121,7 +3133,7 @@
       "unknown": "A former member"
     },
     "now": {
-      "line": "{now, number} now · {joined, number} when added on {date, date, ::d MMM}",
+      "line": "{now, number} now · {joined, number} when added on {date, date, weekday} {date, date, dayMonth}",
       "lineUndated": "{now, number} now · {joined, number} when added",
       "because": "Changed by: {cause}",
       "observed": "Observed",
@@ -3150,7 +3162,7 @@
     "preview": {
       "note": "This is how the hiring owner will see this pack. Nothing is sent or downloaded from this page.",
       "back": "Back to the pack",
-      "prepared": "Prepared {date, date, ::d MMM yyyy} · Confidential",
+      "prepared": "Prepared {date, date, fullDate} · Confidential",
       "lead": "{count, plural, one {# candidate} other {# candidates}}, scored out of 100 against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}} you approved. You see what their work proves, what still rests on their word, and what the recruiter knows about them. Raw CVs stay with the recruiter.",
       "strengths": "Proven by their work",
       "risks": "Still their word: test in the interview",
@@ -3179,8 +3191,8 @@
         "availability": "Free for interview"
       },
       "decision": "Decision: {decision}",
-      "decidedBy": "Recorded by {name} on {date, date, ::d MMM yyyy}",
-      "decidedOn": "Recorded on {date, date, ::d MMM yyyy}",
+      "decidedBy": "Recorded by {name} on {date, date, fullDate}",
+      "decidedOn": "Recorded on {date, date, fullDate}",
       "choice": {
         "legend": "The hiring owner’s choice for {name}",
         "interview": "Interview",
@@ -3192,9 +3204,9 @@
       "noRisks": "Every competency reaches the needed level on inspected work.",
       "recommends": "{workspace} recommends:",
       "poweredBy": "Powered by Credalent",
-      "sharedOn": "Shared {date, date, ::d MMM yyyy} · Confidential",
+      "sharedOn": "Shared {date, date, fullDate} · Confidential",
       "notShared": "Not shared yet. The link and how long it works are set when you share.",
-      "expires": "Link works until {date, date, ::d MMM yyyy}, for you only",
+      "expires": "Link works until {date, date, fullDate}, for you only",
       "badge": "Preview",
       "rawFiles": "You see summaries and sources, not candidates’ raw files."
     },
@@ -3211,9 +3223,9 @@
       "choose": "Choose a decision for {name}",
       "submit": "Record decisions",
       "onlyOwner": "Only the job’s recruiters and admins can record decisions.",
-      "done": "Decisions recorded by you on {date, date, ::d MMM yyyy} and added to the audit trail.",
-      "recorded": "Decisions recorded by {name} on {date, date, ::d MMM yyyy} and added to the audit trail.",
-      "recordedUnknown": "Decisions recorded on {date, date, ::d MMM yyyy} and added to the audit trail.",
+      "done": "Decisions recorded by you on {date, date, fullDate} and added to the audit trail.",
+      "recorded": "Decisions recorded by {name} on {date, date, fullDate} and added to the audit trail.",
+      "recordedUnknown": "Decisions recorded on {date, date, fullDate} and added to the audit trail.",
       "schedule": "Schedule {round} interviews",
       "scheduleNext": "Plan the next interviews",
       "advanceNext": "Advance to the next stage",
@@ -3292,7 +3304,7 @@
       "signed": "Your recruiter at {workspace}",
       "empty": "This pack has no candidates yet.",
       "tiles": "At a glance",
-      "asOf": "Counts as of {date, date, ::d MMM yyyy}.",
+      "asOf": "Counts as of {date, date, fullDate}.",
       "top": "Top proven score",
       "topDetail": "{name}, out of 100",
       "topNone": "No one in this pack has inspected work yet. That is a gap to close, not a reason to pass.",
@@ -3342,7 +3354,7 @@
       "unconfirmedEarlier": "An earlier send could not be confirmed and may have gone. Close this and check “Results emailed” before you send again.",
       "notDecided": "Record the decisions first.",
       "sent": "Results emailed",
-      "sentTo": "{name} · {date, date, ::d MMM yyyy}",
+      "sentTo": "{name} · {date, date, fullDate}",
       "status": {
         "sending": "Sending",
         "sent": "Sent",
@@ -3366,7 +3378,7 @@
       "emailDuplicate": "This address is already listed.",
       "nameRequired": "Enter their name.",
       "emailInvalid": "Enter a valid email address.",
-      "expiry": "The link works for {days, plural, one {# day} other {# days}}, until {date, date, ::d MMM yyyy}. Change this in Settings.",
+      "expiry": "The link works for {days, plural, one {# day} other {# days}}, until {date, date, fullDate}. Change this in Settings.",
       "emailPreview": "Email to each person",
       "notSent": "Not sent yet",
       "subject": "Subject:",
@@ -3389,27 +3401,27 @@
         "expired": "Expired",
         "revoked": "Revoked"
       },
-      "sharedWith": "{client} · shared {date, date, ::d MMM yyyy}",
-      "until": "Works until {date, date, ::d MMM yyyy}",
-      "opened": "Last opened {date, date, ::d MMM yyyy}",
+      "sharedWith": "{client} · shared {date, date, fullDate}",
+      "until": "Works until {date, date, fullDate}",
+      "opened": "Last opened {date, date, fullDate}",
       "notOpened": "Not opened yet",
       "revoke": "Revoke link",
       "revokeFor": "Revoke link for {client}",
       "revokeFailed": "The link was not revoked. Try again.",
       "rawData": "This pack quotes a contact detail or a file link, so it cannot be shared. Nothing was sent.",
       "clientSaid": "Client said: {choice, select, interview {Interview} hold {Hold} question {Question} other {Pass}}",
-      "clientSaidBy": "{client}, {date, date, ::d MMM yyyy}",
+      "clientSaidBy": "{client}, {date, date, fullDate}",
       "willJoin": "{client} will join",
-      "suits": "suits {start, date, ::EEEdMMM} {start, time, ::HHmm}–{end, time, ::HHmm} ({timeZone})",
-      "responded": "Responded {date, date, ::d MMM yyyy}"
+      "suits": "suits {start, date, weekday} {start, date, dayMonth} {start, time, clock}–{end, time, clock} ({timeZone})",
+      "responded": "Responded {date, date, fullDate}"
     },
     "hire": {
       "title": "Record the hire",
       "lead": "Record the candidate you hired once they accept. The hire completes, and interviews per completed hire becomes observed. No candidate is contacted.",
       "open": "Record hire",
       "openLabel": "Record hire for {name}",
-      "hired": "{name}: hired. Recorded by {by} on {date, date, ::d MMM yyyy}.",
-      "hiredUnknown": "{name}: hired. Recorded on {date, date, ::d MMM yyyy}.",
+      "hired": "{name}: hired. Recorded by {by} on {date, date, fullDate}.",
+      "hiredUnknown": "{name}: hired. Recorded on {date, date, fullDate}.",
       "onlyOwner": "Only the job’s recruiters and admins can record a hire.",
       "none": "Nobody was advanced on this pack, so there is no hire to record here.",
       "preview": {
@@ -3453,7 +3465,7 @@
       "sendAs": "Send as",
       "secureLink": "Secure link",
       "answerBy": "Ask for an answer by",
-      "day": "{date, date, ::EEE} {date, date, ::d MMM}",
+      "day": "{date, date, weekday} {date, date, dayMonth}",
       "remind": "Remind {name} automatically if there is no answer by the date",
       "remindNoName": "Remind them automatically if there is no answer by the date",
       "line": "Add a line from you",
@@ -3473,13 +3485,13 @@
       "seesNoName": "What the client sees",
       "shortlistFor": "Shortlist for {client}",
       "yourShortlist": "Your shortlist for {job}",
-      "tapEach": "Tap Interview or Not now on each. Answer by <nw>{date, date, ::EEE} {date, date, ::d MMM}</nw>.",
+      "tapEach": "Tap Interview or Not now on each. Answer by <nw>{date, date, weekday} {date, date, dayMonth}</nw>.",
       "previewNote": "Not sent. This is what the page will show. Contact details and files are never on it.",
       "sent": "Sent. We will tell you the moment {name} answers.",
       "progress": "Progress",
       "sentStep": "Sent",
-      "sentAt": "{date, date, ::d MMM, HH:mm}",
-      "sentToday": "Today {date, time, ::HH:mm}",
+      "sentAt": "{date, date, weekday} {date, date, dayMonth}, {date, time, clock}",
+      "sentToday": "Today {date, time, clock}",
       "opened": "Opened",
       "notYet": "Not yet",
       "decided": "Decided",
@@ -3493,7 +3505,7 @@
       "another": "Send another shortlist",
       "earlier": "Earlier shortlists",
       "openPack": "Open decision pack",
-      "packName": "Shortlist for {client}, {date, date, ::d MMM}",
+      "packName": "Shortlist for {client}, {date, date, weekday} {date, date, dayMonth}",
       "reason": "Sent to the client as a shortlist",
       "openPreview": "Open full preview"
     }
@@ -3546,7 +3558,7 @@
     },
     "bands": {
       "heading": "Claims only · up to {from}–{to}",
-      "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, ::d MMM yyyy}). Within a band, candidates are listed in the order they applied."
+      "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, fullDate}). Within a band, candidates are listed in the order they applied."
     },
     "caption": "Ranked candidates",
     "basis": "Evidence scores and needed levels met are counted from inspected work.",
@@ -3680,8 +3692,8 @@
     "roundNumber": "Round {n}",
     "roundLine": {
       "to_schedule": "{round}, not scheduled yet",
-      "scheduled": "{round} on {at, date, ::dMMM}",
-      "today": "{round} today, {at, time, ::HHmm}",
+      "scheduled": "{round} on {at, date, weekday} {at, date, dayMonth}",
+      "today": "{round} today, {at, time, clock} {zone}",
       "in_progress": "{round} in progress",
       "scorecard_due": "{round}, scorecard due",
       "completed": "{round} complete"
@@ -3695,7 +3707,7 @@
       "Low": "Under 30%"
     },
     "noneMissing": "None",
-    "scoredOn": "{value, date, ::d MMM}",
+    "scoredOn": "{value, date, weekday} {value, date, dayMonth}",
     "notScored": "Not yet scored",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
@@ -3840,8 +3852,8 @@
     "noEvidence": "No evidence is cited for this competency yet.",
     "answers": {
       "title": "Answers to your request",
-      "waiting": "Waiting for an answer, sent {sent, date, medium}",
-      "given": "{what} · {at, date, medium}",
+      "waiting": "Waiting for an answer, sent {sent, date, fullDate}",
+      "given": "{what} · {at, date, fullDate}",
       "file": "A file",
       "link": "A link",
       "note": "A note",
@@ -3864,7 +3876,7 @@
     "showEvidence": "Show the evidence for {competency}",
     "hideEvidence": "Hide the evidence for {competency}",
     "sources": "Sources",
-    "checked": "{method}, checked {at, date, short}",
+    "checked": "{method}, checked {at, date, fullDate}",
     "newTab": "(opens in a new tab)",
     "limit": "Limit:",
     "claimLimit": "A claim, not inspected work. It counts zero in the evidence score.",
@@ -3918,8 +3930,8 @@
       "title": "Interview history and score changes",
       "assessed": "Evidence assessed",
       "interview": "Interview",
-      "at": "· {at, date, short}",
-      "atTime": "· {at, date, short}, {at, time, ::HHmm} ({timeZone})",
+      "at": "· {at, date, fullDate}",
+      "atTime": "· {at, date, fullDate}, {at, time, clock} ({timeZone})",
       "byCredalent": "· by Credalent",
       "byYou": "· by you",
       "byMember": "· by {name}",
@@ -4012,7 +4024,7 @@
   "interviews": {
     "ownerJoin": {
       "willJoin": "{client} will join",
-      "suits": "suits {start, date, ::EEEdMMM} {start, time, ::HHmm}–{end, time, ::HHmm} ({timeZone})"
+      "suits": "suits {start, date, weekday} {start, date, dayMonth} {start, time, clock}–{end, time, clock} ({timeZone})"
     },
     "panel": {
       "progress": "{submitted} of {of} scorecards in",
@@ -4061,9 +4073,9 @@
     "unnamed": "Unnamed applicant",
     "you": "You",
     "when": {
-      "today": "Today, {at, time, ::HHmm}",
-      "at": "{at, date, ::dMMM}, {at, time, ::HHmm}",
-      "day": "{at, date, ::dMMM}",
+      "today": "Today, {at, time, clock} {zone}",
+      "at": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
+      "day": "{at, date, weekday} {at, date, dayMonth}",
       "none": "No time yet"
     },
     "openScorecard": "Open scorecard",
@@ -4075,6 +4087,7 @@
     "guideFailed": "Guide could not be generated",
     "guideFailedFor": "Guide could not be generated for {name}. Open the scorecard",
     "summary": "{count, plural, one {# interview} other {# interviews}} completed with {people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}} so far.",
+    "summaryJob": "{count, plural, one {# interview} other {# interviews}} completed with {people, plural, one {# person} other {# people}} so far.",
     "observed": "Observed",
     "empty": "No interviews yet. To invite candidates to interview, open a job’s ranking, tick them and choose “Invite to interview”.",
     "emptyJob": "No candidate is invited to interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.",
@@ -4102,7 +4115,7 @@
       "completed": "Completed",
       "cancelled": "Cancelled"
     },
-    "scorecardDueFor": "Scorecard due, {days, plural, =0 {today} one {# day} other {# days}}",
+    "scorecardDueFor": "{days, plural, =0 {Due today} one {Overdue by # day} other {Overdue by # days}}",
     "schedule": {
       "open": "Schedule",
       "openFor": "Schedule {name}",
@@ -4134,7 +4147,7 @@
         "sameTime": "This is the time it already has. Choose another."
       },
       "anInterviewer": "An interviewer",
-      "clash": "{interviewer} already has an interview at this time ({at, date, ::dMMM}, {at, time, ::HHmm}).",
+      "clash": "{interviewer} already has an interview at this time ({at, date, weekday} {at, date, dayMonth}, {at, time, clock}).",
       "keep": "Keep this time",
       "done": {
         "scheduled": "Scheduled. Nobody has been contacted.",
@@ -4148,7 +4161,7 @@
       "move": "Reschedule",
       "moveFor": "Reschedule {name}",
       "moveTitle": "Reschedule {round}",
-      "moveFrom": "Booked for {at, date, ::EEEdMMM}, {at, time, ::HHmm} with {interviewer}.",
+      "moveFrom": "Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} with {interviewer}.",
       "moveTogether": "All {count} interviewers in this round move together.",
       "moving": "Saving…",
       "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part. Nothing was changed.",
@@ -4238,8 +4251,8 @@
       "schedule": "Schedule interview",
       "next": {
         "label": "Up next",
-        "at": "Up next · {at, time, ::HHmm}",
-        "onDay": "Up next · {at, date, ::EEEdMMM}, {at, time, ::HHmm}",
+        "at": "Up next · {at, time, clock}",
+        "onDay": "Up next · {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
         "who": "{name}, {round}",
         "joins": "{job} · {people} {count, plural, one {joins} other {join}}",
         "join": "Join",
@@ -4253,12 +4266,12 @@
         },
         "from": "{name} from {client}",
         "now": "Now",
-        "nowAt": "Now · {at, time, ::HHmm}"
+        "nowAt": "Now · {at, time, clock}"
       },
       "due": {
         "label": "{count, plural, one {scorecard due} other {scorecards due}}",
-        "who": "{name}, {at, date, ::EEEdMMM}, {at, time, ::HHmm}",
-        "whoToday": "{name}, today, {at, time, ::HHmm}",
+        "who": "{name}, {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+        "whoToday": "{name}, today, {at, time, clock}",
         "more": "{first} and {count} more",
         "none": "Every scorecard is in."
       },
@@ -4289,7 +4302,7 @@
       },
       "range": "{from} to {to}",
       "allInterviews": "All interviews",
-      "timeZone": "{city} time",
+      "timeZone": "{zone}",
       "dayCount": "{count, plural, =0 {Free day} one {# interview} other {# interviews}}",
       "empty": {
         "day": "No interviews on this day.",
@@ -4340,8 +4353,8 @@
         "title": "Selected",
         "none": "Choose an interview on the calendar to see it here.",
         "job": "{job} · {round}",
-        "when": "{from, date, ::EEEdMMM}, {from, time, ::HHmm} to {to, time, ::HHmm}",
-        "whenToday": "Today, {from, time, ::HHmm} to {to, time, ::HHmm}",
+        "when": "{from, date, weekday} {from, date, dayMonth}, {from, time, clock} to {to, time, clock}",
+        "whenToday": "Today, {from, time, clock} to {to, time, clock}",
         "starts": {
           "min": "{when} · starts in {value, plural, one {# minute} other {# minutes}}",
           "hour": "{when} · starts in {value, plural, one {# hour} other {# hours}}",
@@ -4370,14 +4383,14 @@
         "title": "To schedule",
         "people": "{count, plural, one {# person} other {# people}}",
         "job": "{job} · {count}",
-        "planned": "{round} · Planned {at, date, ::dMMM}",
+        "planned": "{round} · Planned {at, date, weekday} {at, date, dayMonth}",
         "joins": "{round} · {client} will join",
         "find": "Find a time",
         "findFor": "Find a time for {name}",
         "times": "Suggested times for {name}",
         "free": "No other interview in Credalent then.",
         "noneFree": "No free time in the next four weeks. Choose another time.",
-        "slot": "{at, date, ::EEEd}, {at, time, ::HHmm}",
+        "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
         "offered": "{slot} · {client} offered this",
         "another": "Choose another time",
         "limit": "Credalent cannot see Outlook or Google calendars.",
@@ -4388,7 +4401,7 @@
         "cancelled": "Cancelled without a booked time",
         "alsoDrawn": "Also shown on the calendar."
       },
-      "at": "{at, time, ::HHmm}",
+      "at": "{at, time, clock}",
       "justBooked": "Just booked",
       "untilTiny": {
         "min": "{value}m",
@@ -4427,10 +4440,10 @@
         "failed": "The link was not copied. Select it and copy it."
       },
       "waiting": "Waiting for a choice",
-      "until": "Open until {at, date, ::EEEdMMM}, {at, time, ::HHmm}",
+      "until": "Open until {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
       "closed": "No times left",
       "offerNew": "Offer new times.",
-      "clash": "{interviewer} already has an interview at {clashAt, date, ::EEEdMMM}, {clashAt, time, ::HHmm}, so {at, date, ::EEEdMMM}, {at, time, ::HHmm} cannot be offered. Choose another time.",
+      "clash": "{interviewer} already has an interview at {clashAt, date, weekday} {clashAt, date, dayMonth}, {clashAt, time, clock}, so {at, date, weekday} {at, date, dayMonth}, {at, time, clock} cannot be offered. Choose another time.",
       "errors": {
         "noTime": "Choose at least one time.",
         "sameTime": "Two of these times are the same. Change one.",
@@ -4454,7 +4467,7 @@
     "consent": {
       "transcription": "Transcription agreed",
       "notes": "Notes only · no transcription",
-      "notesFrom": "Notes only · no transcription from {at, time, ::HHmm}",
+      "notesFrom": "Notes only · no transcription from {at, time, clock}",
       "tasks": "Tasks agreed",
       "noTasks": "No tasks",
       "extraTime": "Extra time requested",
@@ -4524,7 +4537,7 @@
     "saveAndClose": "Save and close",
     "rounds": "Interview rounds",
     "assessed": "Evidence assessed",
-    "assessedOn": "{at, date, ::dMMM} · evidence score {score} of 100",
+    "assessedOn": "{at, date, weekday} {at, date, dayMonth} · evidence score {score} of 100",
     "notAssessedYet": "No assessment on this scoring guide yet",
     "current": "Current round",
     "roundDone": "Done: scorecard submitted",
@@ -4746,10 +4759,10 @@
       "notRequested": "Not sent",
       "notNeeded": "Not needed",
       "draft": "Draft ready",
-      "sent": "Sent {sentAt, date, ::dMMM}",
-      "opened": "Sent {sentAt, date, ::dMMM} · opened",
-      "answered": "Sent {sentAt, date, ::dMMM} · answered",
-      "quiet": "Sent {sentAt, date, ::dMMM} · no reply",
+      "sent": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth}",
+      "opened": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · opened",
+      "answered": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · answered",
+      "quiet": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · no reply",
       "sentUndated": "Sent"
     },
     "showing": "Showing {shown, number} of {total, number}.{thinnest, select, yes { Thinnest column: {name}, backed for {backed, number} of the top {top, number}.} other {}}",
@@ -5148,7 +5161,7 @@
     },
     "simple": {
       "shortlistFor": "Shortlist for {client}",
-      "answerBy": "Answer by <nw>{date, date, ::EEE} {date, date, ::d MMM}</nw>",
+      "answerBy": "Answer by <nw>{date, date, weekday} {date, date, dayMonth}</nw>",
       "jobAt": "{job} · {location}",
       "heading": "{count, plural, one {# person worth interviewing} other {# people worth interviewing}}, from {applicants} applicants",
       "headingNoApplicants": "{count, plural, one {# person worth interviewing} other {# people worth interviewing}}",
@@ -5180,7 +5193,7 @@
         "addTime": "Add another time",
         "timeToFix": "Finish each time you started, with an end after its start, or clear it.",
         "sent": "You will join the interview.",
-        "suits": "Suits {start, date, ::EEEdMMM} {start, time, ::HHmm}–{end, time, ::HHmm} ({timeZone})"
+        "suits": "Suits {start, date, weekday} {start, date, dayMonth} {start, time, clock}–{end, time, clock} ({timeZone})"
       },
       "questionRequired": "Write your question, or choose another answer.",
       "sideBySide": "Side by side",
@@ -5200,7 +5213,7 @@
   },
   "value": {
     "loading": "Loading the value dashboard…",
-    "headline": "{activeJobs, plural, one {# active job} other {# active jobs}}, {approved, plural, one {# scoring guide approved} other {# scoring guides approved}}, {hires, plural, =0 {no completed hires yet} one {# completed hire} other {# completed hires}}. As of {date, date, ::d MMM yyyy}.",
+    "headline": "{activeJobs, plural, one {# active job} other {# active jobs}}, {approved, plural, one {# scoring guide approved} other {# scoring guides approved}}, {hires, plural, =0 {no completed hires yet} one {# completed hire} other {# completed hires}}. As of {date, date, fullDate}.",
     "seeRanked": "See ranked candidates",
     "addJob": "Add a job",
     "legend": {
@@ -5292,7 +5305,7 @@
       "packDetail": "{job}. Decision pack ready with {count, plural, one {# candidate} other {# candidates}}.",
       "openPack": "Open decision pack",
       "scorecard": "Complete a Round {round} scorecard",
-      "scorecardDetail": "{candidate}, {job}.{hasTime, select, true { Interview {at, date, ::d MMM HH:mm}.} other {}}",
+      "scorecardDetail": "{candidate}, {job}.{hasTime, select, true { Interview {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.} other {}}",
       "anApplicant": "An applicant",
       "openScorecard": "Open scorecard",
       "rubric": "Approve the scoring guide",
@@ -5373,10 +5386,10 @@
     "pageTitle": "Choose an interview time",
     "header": "Interview · {jobTitle}",
     "heading": "Choose a time for your interview",
-    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in Gulf time (Dubai).",
+    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in Gulf time.",
     "roundNumber": "Round {n}",
     "legend": "Times you can book",
-    "time": "{at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm}",
+    "time": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock}",
     "timeGone": "No longer available",
     "book": "Book this time",
     "booking": "Booking…",
@@ -5384,7 +5397,7 @@
     "note": "Nothing is booked until you press the button. If no time suits you, tell your recruiter.",
     "allGone": "These times are no longer available. Your recruiter will send you new ones. You do not need to do anything.",
     "taken": "That time has just gone. Choose another one.",
-    "booked": "Booked: {at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm} Gulf time.",
+    "booked": "Booked: {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time.",
     "bookedNext": "Keep a note of the time. Your recruiter sends you the call details before the interview.",
     "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
@@ -5394,11 +5407,11 @@
     "pageTitle": "Your interview",
     "header": "Interview · {jobTitle}",
     "heading": "Your interview",
-    "lead": "{round} for {jobTitle}. Times are in Gulf time (Dubai).",
+    "lead": "{round} for {jobTitle}. Times are in Gulf time.",
     "round": "Round {n}",
     "roundNamed": "Round {n}, {name}",
     "whenLabel": "When",
-    "when": "{at, date, ::EEEE} {at, date, ::dMMMM}, {at, time, ::HHmm} Gulf time",
+    "when": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time",
     "guidelines": {
       "interview-guidelines@1": {
         "heading": "Before you join",

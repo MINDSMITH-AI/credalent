@@ -75,9 +75,9 @@ describe('RequestAnswers', () => {
     expect(within(rowOf('End-to-end testing')).getByText('Used as evidence')).toBeTruthy();
   });
 
-  it('Scenario Outline: sent on 6 Dec with no reply reads "Waiting for an answer, sent 6 Dec 2026"', () => {
+  it('Scenario Outline: sent on 6 Dec with no reply reads "Waiting for an answer, sent 6 December 2026"', () => {
     draw(<RequestAnswers answers={{ sentAt: AT, answered: false, rows: [] }} retryHref="/x" />);
-    expect(screen.getByText('Waiting for an answer, sent 6 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Waiting for an answer, sent 6 December 2026')).toBeTruthy();
   });
 
   it('Scenario Outline: failed to load says so and offers "Try again"', () => {

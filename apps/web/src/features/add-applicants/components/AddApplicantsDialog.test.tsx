@@ -190,7 +190,7 @@ describe('Scenario: The check summarises the batch', () => {
     ).toBeTruthy();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual([
-      'cv-sample-a.pdf · readyAnna SchmidtSubmitted to Falcon Pay on 3 Nov',
+      'cv-sample-a.pdf · readyAnna SchmidtSubmitted to Falcon Pay on Tue 3 Nov',
       'cv-sample-s1.pdf · readySneha IyerAlso in Staff Backend Engineer',
       'cv-sample-s2.pdf · readySneha IyerDuplicate merged',
       'cv-sample-n.pdf · readyNew',

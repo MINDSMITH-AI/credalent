@@ -13,6 +13,9 @@ import {
   StatTile,
   StrengthMeter,
   ValueBasis,
+  DataTable,
+  type DataTableColumn,
+  NotAvailable,
 } from '@credalent/ui';
 import type { ComponentProps } from 'react';
 import { citations, evidenceText, sample } from '../domain/sample.ts';
@@ -35,6 +38,22 @@ export function useScoreLabels(compact = false) {
 
 // shortcut: the "Score cannot be shown" state is not shown; the score components throw on bad values outside production by
 // design, so the gallery (development only) cannot render it. Unit tests in packages/ui cover it.
+type BasisRow = { job: string; assessed: number | null };
+const basisRows: BasisRow[] = [
+  { job: 'Senior AI Engineer', assessed: 11 },
+  { job: 'Data Analyst', assessed: null },
+];
+const basisColumns: DataTableColumn<BasisRow>[] = [
+  { id: 'job', header: 'Job', cell: (row) => row.job },
+  {
+    id: 'assessed',
+    header: 'Assessed',
+    basis: { kind: 'observed', label: sample.basis.observed },
+    numeric: true,
+    cell: (row) => (row.assessed === null ? <NotAvailable label={sample.basis.notAvailable} /> : row.assessed),
+  },
+];
+
 export function EvidenceSections() {
   const t = useTranslations();
   const score = useScoreLabels();
@@ -67,6 +86,14 @@ export function EvidenceSections() {
           <ValueBasis basis="projection" label={sample.basis.projection} />
           <ValueBasis basis="not-available" label={sample.basis.notAvailable} />
         </div>
+        {/* The basis once in the column header; unavailable cells are an em dash (AIV-P1-383). */}
+        <DataTable
+          caption={s.basis}
+          columns={basisColumns}
+          rows={basisRows}
+          getRowId={(row) => row.job}
+          emptyMessage=""
+        />
       </Section>
 
       <Section id="stat" title={s.stat}>

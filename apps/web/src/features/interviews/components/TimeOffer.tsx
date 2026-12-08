@@ -4,7 +4,7 @@
 // - the dialog, its preview and the offer's state under the name are not drawn: they follow the Schedule dialog, the
 //   invitation preview and the evidence request's copy-link panel (AIV-P1-204);
 // - once asked, "Reminder set for 17:00" takes the reminder button's place: the artboard draws no later state.
-import { useTranslations } from '@credalent/i18n/react';
+import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import {
   Button,
@@ -189,7 +189,7 @@ function Times({ view }: { view: TimeOfferView }) {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor={`${id}-time-${i}`}>{t('time', { timeZone: view.timeZone })}</Label>
+            <Label htmlFor={`${id}-time-${i}`}>{t('time', { timeZone: zoneLabel(view.timeZone) })}</Label>
             <Input
               id={`${id}-time-${i}`}
               type="time"

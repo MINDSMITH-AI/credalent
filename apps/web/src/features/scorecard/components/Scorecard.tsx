@@ -2,7 +2,7 @@
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   MARKS,
   NOTE_MAX,
@@ -189,6 +189,7 @@ export function Scorecard({
   leaveBlocked?: boolean;
 }) {
   const t = useTranslations();
+  const timeZone = useTimeZone();
   if (view.status !== 'ready')
     return (
       <>
@@ -228,7 +229,9 @@ export function Scorecard({
   const at = view.scheduledAt && new Date(view.scheduledAt);
   const subtitle = [
     view.job,
-    at ? t(view.today ? 'interviews.when.today' : 'interviews.when.at', { at }) : t('interviews.when.none'),
+    at
+      ? t(view.today ? 'interviews.when.today' : 'interviews.when.at', { at, zone: zoneLabel(timeZone) })
+      : t('interviews.when.none'),
     view.interviewer === null ? t('scorecard.interviewerYou') : t('scorecard.interviewer', { name: view.interviewer }),
   ].join(' · ');
   return (

@@ -1,7 +1,7 @@
 'use client';
 
 import type { Messages } from '@credalent/i18n';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, DataTable, IconButton, Input, Label, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -36,7 +36,10 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header'> & { id: ColumnId })[
 export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');
   const timeZone = useTimeZone();
-  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`, { timeZone }) }));
+  const columns = cells.map((column) => ({
+    ...column,
+    header: t(`columns.${column.id}`, { timeZone: zoneLabel(timeZone) }),
+  }));
   const ready = table.status === 'ready' ? table : null;
 
   return (

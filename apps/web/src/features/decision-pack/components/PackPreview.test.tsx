@@ -183,7 +183,7 @@ describe('PackPreview', () => {
     expect(within(huda).getByRole('status').textContent).toBe('Preparing summary');
     expect(screen.getAllByText('Observed').length).toBeGreaterThan(0);
     expect(screen.getByText('Powered by Credalent')).toBeTruthy();
-    expect(screen.getByText('Prepared 17 Nov 2026 · Confidential')).toBeTruthy();
+    expect(screen.getByText('Prepared 17 November 2026 · Confidential')).toBeTruthy();
   });
 
   // AIV-P1-165 section 13: the top summary, in the order given (loadPack orders by evidence score), printed with the cards.
@@ -312,7 +312,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     const header = within(container.querySelector('article header') as HTMLElement);
     expect(header.getByText('Meridian Talent')).toBeTruthy();
     expect(header.getByText('Prepared for Hassan Barakat')).toBeTruthy();
-    expect(header.getByText('Prepared 29 Nov 2026 · Confidential')).toBeTruthy();
+    expect(header.getByText('Prepared 29 November 2026 · Confidential')).toBeTruthy();
     expect(header.getByText('Not shared yet. The link and how long it works are set when you share.')).toBeTruthy();
     expect(screen.getByText('Shortlist · Senior AI Engineer')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Who should you interview?');
@@ -329,8 +329,8 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
       },
     );
     const header = within(container.querySelector('article header') as HTMLElement);
-    expect(header.getByText('Shared 1 Dec 2026 · Confidential')).toBeTruthy();
-    expect(header.getByText('Link works until 15 Dec 2026, for you only')).toBeTruthy();
+    expect(header.getByText('Shared 1 December 2026 · Confidential')).toBeTruthy();
+    expect(header.getByText('Link works until 15 December 2026, for you only')).toBeTruthy();
     expect(header.queryByText(/^Prepared \d/)).toBeNull();
   });
 
@@ -377,7 +377,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     expect(text).not.toMatch(/AED|35,000|45,000|Dubai|Weekdays/);
     expect(text).not.toMatch(EMAIL);
     expect(text).not.toMatch(PHONE);
-    expect(screen.getByText('Counts as of 29 Nov 2026.')).toBeTruthy();
+    expect(screen.getByText('Counts as of 29 November 2026.')).toBeTruthy();
   });
 
   // AIV-P1-285. SAFETY: mutation check: the cell text read `claimed` again -> this test failed ('1 / 3')

@@ -1,6 +1,6 @@
 'use client';
 
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import type { OperatorActionRow, WorkspaceRow } from '../domain/workspaces.ts';
@@ -25,7 +25,7 @@ export function WorkspaceDetail({
   const timeZone = useTimeZone();
   const facts: [string, ReactNode][] = [
     [t('columns.type'), t(`type.${workspace.type}`)],
-    [t('columns.created', { timeZone }), t('createdOn', { value: workspace.createdAt })],
+    [t('columns.created', { timeZone: zoneLabel(timeZone) }), t('createdOn', { value: workspace.createdAt })],
     [t('columns.members'), t('count', { count: workspace.activeMembers })],
     [t('columns.jobs'), t('count', { count: workspace.jobs })],
     [t('columns.status'), <WorkspaceStatus key="status" status={workspace.status} />],
@@ -51,7 +51,11 @@ export function WorkspaceDetail({
           ) : (
             <ol className="flex flex-col">
               {history.map((entry) => {
-                const when = { action: t(`detail.actionNames.${entry.action}`), date: entry.occurredAt, timeZone };
+                const when = {
+                  action: t(`detail.actionNames.${entry.action}`),
+                  date: entry.occurredAt,
+                  timeZone: zoneLabel(timeZone),
+                };
                 return (
                   <li
                     key={`${entry.action} ${entry.occurredAt.toISOString()}`}

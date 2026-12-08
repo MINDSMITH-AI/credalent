@@ -1,4 +1,4 @@
-import type { getTranslations } from '@credalent/i18n';
+import { formatClock, formatDateTime, type getTranslations } from '@credalent/i18n';
 import { CHOICE_REASON_MAX } from '@credalent/intake';
 import { MEETING_URL_MAX, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
 import { z } from 'zod';
@@ -10,35 +10,11 @@ import { z } from 'zod';
 type T = Awaited<ReturnType<typeof getTranslations>>;
 const summary = z.string();
 
-const parts = (at: Date, timeZone: string) =>
-  Object.fromEntries(
-    // shortcut: English with the UAE region, as packages/i18n formats dates, until a second language ships (AIV-P5-007).
-    new Intl.DateTimeFormat('en-AE', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-      timeZone,
-      timeZoneName: 'long',
-    })
-      .formatToParts(at)
-      .map((part) => [part.type, part.value]),
-  );
-
-/** "Tue 8 Dec 2026, 10:00 Gulf Standard Time": an interview's time in the workspace's time zone, always named. */
-export function slotText(at: Date, timeZone: string): string {
-  const p = parts(at, timeZone);
-  return `${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} ${p.timeZoneName}`;
-}
+/** "Tue 8 Dec, 10:00 Gulf time": an interview's time in the workspace's time zone, always named. */
+export const slotText = (at: Date, timeZone: string) => formatDateTime(at, 'en', timeZone);
 
 /** "10:30": the clock time of a clash, in the same time zone as the slot it clashes with. */
-export const clockText = (at: Date, timeZone: string) => {
-  const p = parts(at, timeZone);
-  return `${p.hour}:${p.minute}`;
-};
+export const clockText = (at: Date, timeZone: string) => formatClock(at, 'en', timeZone);
 
 /** A round as the Interviews page names it: the plan's name, else "Round 1". */
 export const roundText = (t: T, round: number, roundName: string | null) =>

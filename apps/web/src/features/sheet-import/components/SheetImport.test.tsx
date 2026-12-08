@@ -76,7 +76,7 @@ describe('Scenario: A sheet row shows "Also in" and "Submitted to" before adding
     const [tarek, priya] = within(table).getAllByRole('row').slice(1);
     expect(within(table).getByRole('columnheader', { name: 'Duplicates and submissions' })).toBeTruthy();
     expect(tarek?.textContent).toContain(
-      'SpreadsheetAlso in Staff Backend EngineerSubmitted to Dune Logistics on 3 Nov',
+      'SpreadsheetAlso in Staff Backend EngineerSubmitted to Dune Logistics on Tue 3 Nov',
     );
     expect(priya?.textContent).toMatch(/^3Priya Nairpriya\.nair@example\.com/);
     expect(priya?.textContent).not.toMatch(/Also in|Submitted to/);

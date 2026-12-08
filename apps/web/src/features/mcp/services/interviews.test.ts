@@ -216,7 +216,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     expect(text(preview)).toBe(
       [
         'Schedule Sara Al Qahtani’s Round 1:',
-        'Tue 8 Dec 2026, 10:00 Gulf Standard Time, with Rami Panel on Microsoft Teams',
+        'Tue 8 Dec, 10:00 Gulf time, with Rami Panel on Microsoft Teams',
         NOTHING_CHANGES,
       ].join('\n'),
     );
@@ -352,7 +352,7 @@ describe('Feature: Reach the scorecard and the decision pack from the assistant 
     const result = await links();
     expect(text(result)).toBe(
       [
-        'Sara Al Qahtani · Round 1 · Scheduled · Tue 8 Dec 2026, 10:00 Gulf Standard Time',
+        'Sara Al Qahtani · Round 1 · Scheduled · Tue 8 Dec, 10:00 Gulf time',
         `Fill in the Round 1 scorecard in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`,
         `Record the decision in the decision pack in Credalent: ${ORIGIN}/app/jobs/${JOB}/pack`,
       ].join('\n'),
@@ -425,7 +425,7 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
       { jobId: JOB },
       { scheduledAt: new Date(AT), interviewerUserId: RAMI },
     );
-    expect(text(preview)).toContain('Tue 8 Dec 2026, 10:00 Gulf Standard Time, with Rami Panel');
+    expect(text(preview)).toContain('Tue 8 Dec, 10:00 Gulf time, with Rami Panel');
     expect(text(preview)).toContain(CLASH);
     // The clash is thrown inside the choice’s transaction, before its audit entry: everything rolls back.
     const refused = await choose({ ...timed, confirmationId: confirmationOf(preview) });
@@ -514,7 +514,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     const result = await invite(input);
     expect(text(result)).toBe(
       [
-        'Send the Round 1 invitation to the candidate, Sara Al Qahtani, for Tue 8 Dec 2026, 10:00 Gulf Standard Time, ' +
+        'Send the Round 1 invitation to the candidate, Sara Al Qahtani, for Tue 8 Dec, 10:00 Gulf time, ' +
           'with Rami Panel on Microsoft Teams. It is sent from you, with a link to ask Credalent to delete their data.',
         'Nothing is sent until you confirm.',
       ].join('\n'),

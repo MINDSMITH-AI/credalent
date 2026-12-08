@@ -102,7 +102,7 @@ test('Scenario: Open a scorecard (the link), by keyboard', async ({ page }) => {
   await page.goto('/app/interviews?show=list');
   const open = row(page, 'Daniel Novak').getByRole('link', { name: 'Open scorecard' });
   await expect(open).toHaveAttribute('href', /^\/app\/interviews\/[0-9a-f-]{36}$/);
-  // Daniel's "Open scorecard", Arjun's "Guide ready" and Huda's overdue "Scorecard due, 2 days"; Daniel's row is first.
+  // Daniel's "Open scorecard", Arjun's "Guide ready" and Huda's overdue "Overdue by 2 days"; Daniel's row is first.
   await expect(page.getByRole('table', { name: 'Interviews' }).getByRole('link')).toHaveCount(3);
   // Tab moves on from the tabs into the table; when the table is wider than its box, the box is a stop on the way.
   await page.getByRole('radio', { name: 'Ongoing 4' }).focus();

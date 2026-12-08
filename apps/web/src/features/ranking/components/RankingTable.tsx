@@ -11,7 +11,7 @@
 
 import type { Messages } from '@credalent/i18n';
 import type { Stage } from '@credalent/intake';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   ArchiveIcon,
   BulkActionBar,
@@ -244,7 +244,8 @@ export function RankingTable({
       ...(column.id === 'candidate' && ready && { cell: nameCell(ready.jobId, duplicates) }),
       ...(column.id === 'score' && ready && { cell: scoreCell(retry, ready) }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
-      header: column.id === 'lastScored' ? t('lastScoredIn', { timeZone }) : t(`columns.${column.id}`),
+      header:
+        column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
     }));
 
   return (

@@ -98,7 +98,7 @@ test('Scenario: The matrix for Senior AI Engineer', async ({ page }) => {
   await page.getByRole('button', { name: /^Show all \d+$/ }).click();
   const omar = row(page, 'Omar Al Suwaidi');
   await expect(omar.getByRole('link')).toHaveText(Array.from({ length: 6 }, () => 'No evidence yet'));
-  await expect(omar.getByRole('cell').last()).toHaveText('Sent 10 Nov · no reply');
+  await expect(omar.getByRole('cell').last()).toHaveText('Sent Tue 10 Nov · no reply');
 });
 
 test('Scenario: A claim is a gap, not a failure', async ({ page }) => {

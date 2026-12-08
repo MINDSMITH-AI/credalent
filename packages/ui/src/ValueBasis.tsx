@@ -25,3 +25,18 @@ export function ValueBasis({ basis, label }: ValueBasisProps) {
     </span>
   );
 }
+
+const EM_DASH = '—';
+
+/**
+ * An empty number cell: an em dash, with the words for assistive technology. The basis is said once, in the column
+ * header (`DataTableColumn.basis`) or the row note, so the cell stays quiet (AGENTS.md 1.7, DESIGN.md "Value basis").
+ */
+export function NotAvailable({ label }: { label: string }) {
+  return (
+    <span className="text-text-3">
+      <span aria-hidden="true">{EM_DASH}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}

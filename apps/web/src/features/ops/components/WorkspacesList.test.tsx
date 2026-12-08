@@ -57,13 +57,13 @@ describe('Scenario: Listing workspaces', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Workspace', 'Type', 'Created (Asia/Dubai)', 'Members', 'Jobs', 'AI tokens today', 'Status']);
+    ).toEqual(['Workspace', 'Type', 'Created (Gulf time)', 'Members', 'Jobs', 'AI tokens today', 'Status']);
     const [, demo, gulf] = within(table).getAllByRole('row');
     expect(
       within(demo as HTMLElement)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['Demo Hiring CoSynthetic', 'In-house team', '19 Nov 2026', '3', '5', '1,500Observed', 'Active']);
+    ).toEqual(['Demo Hiring CoSynthetic', 'In-house team', '19 November 2026', '3', '5', '1,500Observed', 'Active']);
     expect(within(gulf as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('Agency');
     // AIV-P2-038 Scenario: Usage not available: the store could not be read for this workspace.
     expect(within(gulf as HTMLElement).getAllByRole('cell')[5]?.textContent).toBe('Not yet available');
@@ -152,7 +152,7 @@ describe('Scenario: Opening a workspace', () => {
     );
     expect(facts).toEqual({
       Type: 'Agency',
-      'Created (Asia/Dubai)': '19 Nov 2026',
+      'Created (Gulf time)': '19 November 2026',
       Members: '4',
       Jobs: '2',
       Status: 'Active',

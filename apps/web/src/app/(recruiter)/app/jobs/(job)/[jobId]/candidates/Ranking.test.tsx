@@ -166,7 +166,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
         .map((h) => h.textContent),
     ).toEqual(['#', 'Candidate', 'Match', 'Verified', 'Suggestion', 'Next action']);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68%up to 84 if claims holdNot yet availableNeeds evidenceNot yet available',
+      '1Sara Al QahtaniNew68%up to 84 if claims hold—Not yet availableNeeds evidence—Not yet available',
     );
     // AIV-P1-165 §9: the other columns are one click away, in the Columns menu.
     await userEvent.click(screen.getByText('Columns'));
@@ -185,11 +185,11 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'At the needed level',
       'Weight on Strong evidence',
       'Missing critical evidence',
-      'Last scored (Asia/Dubai)',
+      'Last scored (Gulf time)',
       'Next action',
     ]);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68%up to 84 if claims holdNot yet availableNeeds evidence4 of 660% or more1 competencyProduct judgement15 NovNot yet available',
+      '1Sara Al QahtaniNew68%up to 84 if claims hold—Not yet availableNeeds evidence4 of 660% or more1 competencyProduct judgementSun 15 Nov—Not yet available',
     );
     // AIV-P1-043: the name opens the candidate’s profile for this job.
     expect(within(table()).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
@@ -213,7 +213,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show all 9' }));
     expect(bodyRows()).toHaveLength(9);
     // One cell says it, not one "Not yet available" in every column (AIV-P1-165 §9).
-    expect(bodyRows()[8]?.textContent).toBe('Huda RahmanNewNot yet scoredNot yet available');
+    expect(bodyRows()[8]?.textContent).toBe('Huda RahmanNewNot yet scored—Not yet available');
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
   });
 
@@ -497,7 +497,7 @@ describe('One line of explanation, the detail behind "How this is ordered" (AIV-
     // Moved, not cut (AGENTS.md 1.5, 1.7): the order, the band rule with its own marker, and the scores' basis.
     expect([...disclosure().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
       'Grouped by the “up to” score, which rests on claims, in bands of 10 points, then by who applied first. Every candidate stays in the list.',
-      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 Dec 2026). Within a band, candidates are listed in the order they applied.',
+      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed in the order they applied.',
       BASIS,
     ]);
     await userEvent.click(screen.getByText('How this is ordered'));
@@ -566,7 +566,7 @@ describe('Claims-only candidates in tied bands of the "up to" score (AIV-P1-244)
     showRanking(banded);
     const rule = screen.getByText(/^Candidates with only claims are grouped in bands of 10 points/);
     expect(rule.textContent).toBe(
-      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 Dec 2026). Within a band, candidates are listed in the order they applied.',
+      'Observed Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed in the order they applied.',
     );
   });
 

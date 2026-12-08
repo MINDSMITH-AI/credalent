@@ -53,7 +53,7 @@ test('Scenario: Approval history and what success means', async ({ page }) => {
   await openRubric(page);
   const history = page.getByRole('listitem').filter({ hasText: /^Version \d/ });
   await expect(history).toHaveText([
-    'Version 2, approved 12 Nov 2026 by Head of Engineering',
+    'Version 2, approved 12 November 2026 by Head of Engineering',
     'Version 1, replaced by a newer version · Product judgement raised from 10% to 15%; Arabic NLP changed to desirable.',
   ]);
   await expect(page.getByText('Editing a weight creates a new version that needs approval again.')).toBeVisible();

@@ -42,7 +42,7 @@ describe('the eval panel', () => {
     });
     expect(screen.getByRole('status').textContent).toContain('Eval passed');
     expect(screen.getByRole('status').querySelector('svg')).not.toBeNull();
-    expect(screen.getByText(/Ran on .* at 13:05 \(Asia\/Dubai\)/)).toBeTruthy();
+    expect(screen.getByText(/Ran on .* at 13:05 \(Gulf time\)/)).toBeTruthy();
     expect(screen.getByText('Domain accuracy')).toBeTruthy();
     expect(screen.getByText('No clear domain')).toBeTruthy();
     expect(screen.getByText('Fairness')).toBeTruthy();

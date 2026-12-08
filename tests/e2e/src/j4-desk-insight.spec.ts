@@ -221,7 +221,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   await expect(() => schedule.click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   const invitation = dialog.getByRole('region', { name: 'Preview: invitation to Hala Saleh' });
   await expect(invitation).toContainText('Not sent yet');

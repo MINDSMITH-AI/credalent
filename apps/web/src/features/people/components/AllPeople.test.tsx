@@ -166,7 +166,7 @@ describe('AllPeople', () => {
       archived: { at, by: 'Ayesha Perera', reason: 'Moved abroad' },
     };
     show(view({ archived: true, data: { total: 1, rows: [hala] } }), a);
-    expect(cell('Hala').textContent).toContain('Archived by Ayesha Perera on 14 Nov 2026: Moved abroad');
+    expect(cell('Hala').textContent).toContain('Archived by Ayesha Perera on 14 November 2026: Moved abroad');
     expect(within(cell('Hala')).getByText('Archived')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Restore Hala Saleh' }));
     expect(a.onPreview).toHaveBeenCalledWith('restore', [{ id: 'p-3', name: 'Hala Saleh' }]);
@@ -177,7 +177,7 @@ describe('AllPeople', () => {
     show(
       view({ onArchivedChange, data: { total: 1, rows: [{ ...row('p-3', 'Hala Saleh', []), wasArchivedAt: at }] } }),
     );
-    expect(cell('Hala').textContent).toContain('Was archived on 14 Nov 2026');
+    expect(cell('Hala').textContent).toContain('Was archived on 14 November 2026');
     await userEvent.click(screen.getByRole('radio', { name: 'Archived' }));
     expect(onArchivedChange).toHaveBeenCalledWith(true);
   });

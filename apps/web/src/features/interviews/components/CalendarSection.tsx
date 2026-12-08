@@ -12,7 +12,7 @@
 // - an interview is drawn 45 minutes long, the one length the product has;
 // - the hours stand in the body face, and the legend keeps to one row from a laptop's width up (AIV-P1-380);
 // - Monday to Friday for every workspace: workspaces have no country yet.
-import { useFormatter, useTranslations } from '@credalent/i18n/react';
+import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, SegmentedControl, Tooltip } from '@credalent/ui';
 import dynamic from 'next/dynamic';
 import { use, useRef, type RefObject } from 'react';
@@ -193,9 +193,7 @@ function Toolbar({ view, heading }: { view: CalendarView; heading: RefObject<HTM
       <h2 ref={heading} tabIndex={-1} aria-live="polite" className="text-card font-bold">
         <Title view={view} />
       </h2>
-      <span className="text-meta text-text-2">
-        {c('timeZone', { city: (view.timeZone.split('/').at(-1) ?? '').replaceAll('_', ' ') })}
-      </span>
+      <span className="text-meta text-text-2">{c('timeZone', { zone: zoneLabel(view.timeZone) })}</span>
       <SegmentedControl
         legend={c('showLabel')}
         className="ms-auto [&>legend]:sr-only"

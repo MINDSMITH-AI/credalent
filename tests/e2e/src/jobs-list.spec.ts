@@ -23,7 +23,7 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
   for (const name of ['All 5', /^Needs your action [1-9]\d*$/, 'Scoring guide not approved 1'])
     await expect(page.getByRole('radio', { name })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Every job runs on an approved scoring guide:', { exact: false })).toBeVisible();
+  await expect(page.getByText('Every job runs on an approved scoring guide.', { exact: false })).toBeVisible();
 
   const sae = row(page, 'Senior AI Engineer');
   await expect(sae).toContainText('Engineering · DIFC, Dubai');
@@ -32,10 +32,10 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     'Head of Engineering',
     // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
     /^Round \d$/,
-    // A count shows its basis; before anything is assessed it is a bare "0" (AIV-P1-165).
-    /^(0|\d+Observed)$/,
+    // A count is the bare number; the Assessed header carries Observed (AIV-P1-383).
+    /^\d+$/,
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
-    /^(Not yet available|\d+ of \d+Observed)$/,
+    /^(—Not yet available|\d+ of \d+)$/,
     'Approved',
     // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for evidence"), or
     // "Add CVs" (the button, AIV-P1-165) when nothing else waits.

@@ -69,7 +69,7 @@ test('Scenario: Several jobs, best fit shown, and already submitted: flags with 
   const youssef = personRow(page, 'Youssef Aziz');
   await expect(youssef).toContainText('Applied to 5 jobs');
   const anna = personRow(page, 'Anna Schmidt');
-  await expect(anna.getByText('Already submitted, 3 Nov').locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  await expect(anna.getByText('Already submitted, Tue 3 Nov').locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(anna.getByRole('link', { name: 'Check before acting' })).toBeVisible();
   await views(page).locator('label', { hasText: 'Already submitted' }).click();
   await expect(names(page)).toHaveText(['Anna Schmidt']);
