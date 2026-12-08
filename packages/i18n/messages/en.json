@@ -4713,6 +4713,8 @@
   "portal": {
     "pageTitle": "Evidence request",
     "header": "Evidence request · {jobTitle}",
+    "logoAlt": "{name} logo",
+    "poweredBy": "powered by Credalent",
     "heading": "{named, select, yes {{firstName}, show us} other {Show us}} the work behind {count, plural, =1 {one thing} =2 {two things} =3 {three things} =4 {four things} =5 {five things} other {# things}} you told us",
     "lead": "Anything you share is weighed as evidence for {jobTitle}. Sharing nothing does not remove you from consideration. Those points are simply discussed in the interview.",
     "item": "{n}. {name}",
@@ -4996,7 +4998,7 @@
       "match": "<b>Match</b> is how closely each person fits the {skills, plural, one {# skill} other {# skills}} you agreed for this job, counting only work we could inspect. What a CV says without proof counts zero.",
       "verified": "<b>Verified</b> is how much of that match a second, independent source confirmed, such as a reference.",
       "contact": "Contact details are shared only after you choose Interview and the candidate agrees to the introduction. You see summaries and sources, not CV files.",
-      "prepared": "Prepared with Credalent. People decide, nobody is rejected automatically.",
+      "prepared": "Powered by Credalent. People decide, nobody is rejected automatically.",
       "decided": "{decided} of {count} decided",
       "missing": "{decided} of {count} decided. Choose an answer for everyone before you send.",
       "send": "Send my answers to {name}",

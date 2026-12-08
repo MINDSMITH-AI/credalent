@@ -1,6 +1,7 @@
 import type { PortalAnswer, PortalView } from '@credalent/evidence';
 import { UPLOAD_LIMITS } from '@credalent/files';
 import { z } from 'zod';
+import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import type { DirectUpload } from '@/features/files/domain/files.ts';
 
 // The candidate upload portal (AIV-P1-041), at /r/[token]. Pure.
@@ -73,7 +74,14 @@ export type SentModel = {
   onConfirm: () => void;
 };
 
-export type PortalLoad = { status: 'open'; page: PortalView } | { status: 'gone' | 'limited' };
+export type PortalLoad =
+  | {
+      status: 'open';
+      page: PortalView;
+      /** The link's own workspace's branding (AIV-P2-079); null shows Credalent's, as a dead link does. */
+      branding: BrandingView | null;
+    }
+  | { status: 'gone' | 'limited' };
 
 /** One item's fields in the browser. */
 export type ItemState = {

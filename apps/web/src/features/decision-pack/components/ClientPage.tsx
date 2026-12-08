@@ -25,6 +25,8 @@ import { JoinFields } from './JoinFields.tsx';
 // - "What the numbers mean" says what owner decision 1 says (a CV's word without proof counts zero; verified is what a
 //   second, independent source confirmed); "Contact details and full CVs open after you choose Interview" becomes "are
 //   shared only after you choose Interview and the candidate agrees to the introduction" (AGENTS.md 1.9);
+// - "Prepared with Credalent." at the foot reads "Powered by Credalent.": the hiring owner sees the same "Powered by
+//   Credalent" as on the shared pack and the recruiter's preview (AIV-P2-077, ADR-016);
 // - the footer drops "replies to questions within a working day" and "in touch today": promises the product cannot keep;
 // - the footer's three progress marks are left out: "{n} of 3 decided" says it in words;
 // - the answers are the shared SegmentedControl, 40 px segments in a row with a visible legend ("Your answer for

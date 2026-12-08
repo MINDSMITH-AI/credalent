@@ -77,6 +77,17 @@ export function hardToSeeOnWhite(rgba: Uint8ClampedArray): boolean {
 /** The same-origin address of the workspace's logo; `v` changes with the file, so a new logo is never a cached old one. */
 export const logoSrc = (logoFileId: string | null) => (logoFileId ? `/api/branding/logo?v=${logoFileId}` : null);
 
+/**
+ * Link text in the accent on a candidate page (ADR-016 point 1: each accent reaches 4.5:1 on every surface in both
+ * themes). Whole class names, so Tailwind sees each one.
+ */
+export const ACCENT_TEXT: Record<Accent, string> = {
+  teal: 'text-accent-teal',
+  ink: 'text-accent-ink',
+  mulberry: 'text-accent-mulberry',
+  amber: 'text-accent-amber',
+};
+
 /** What the decision pack and the preview draw (ADR-016): the name, the logo's address and the accent. */
 export type BrandingView = { name: string; logoSrc: string | null; accent: Accent };
 export const brandingView = (b: Branding): BrandingView => ({

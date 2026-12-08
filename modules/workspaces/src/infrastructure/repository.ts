@@ -202,13 +202,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
         .returning({ id: client.id });
       return rows.length > 0;
     },
-    async readBranding(workspaceId) {
-      const [row] = await tx
-        .select({ accent: branding.accent, logoFileId: branding.logoFileId })
-        .from(branding)
-        .where(eq(branding.workspaceId, workspaceId));
-      return row ?? null;
-    },
+    readBranding: (workspaceId) => readBrandingRow(tx, workspaceId),
     async writeBranding(workspaceId, { name, accent, logoFileId }, updatedBy) {
       await tx.update(workspace).set({ name }).where(eq(workspace.id, workspaceId));
       await tx
@@ -451,6 +445,15 @@ export async function listDirectory(tx: Tx): Promise<string[]> {
     .from(directory)
     .orderBy(desc(directory.createdAt), desc(directory.workspaceId));
   return rows.map((r) => r.id);
+}
+
+/** The workspace's stored accent and logo; null when it never saved its branding (AIV-P2-077). */
+export async function readBrandingRow(tx: Tx, workspaceId: string) {
+  const [row] = await tx
+    .select({ accent: branding.accent, logoFileId: branding.logoFileId })
+    .from(branding)
+    .where(eq(branding.workspaceId, workspaceId));
+  return row ?? null;
 }
 
 /** The workspace's platform facts, over its own scoped transaction; the filter and RLS both apply. */
