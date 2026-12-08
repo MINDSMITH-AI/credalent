@@ -6,6 +6,7 @@ import {
   type DeleteLinks,
   type LogoLinks,
 } from '@credalent/notifications/composition';
+import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from './auth';
 import { env } from './env';
@@ -25,18 +26,36 @@ let logoLinks: LogoLinks | undefined;
  */
 export const outboundOn = (): boolean => env().OUTBOUND === 'on';
 
+type Scope = Pick<WorkspaceContext, 'tx' | 'workspaceId'>;
+
 /**
- * The sending workspace's accent and the logo its emails show (AIV-P2-078), in the queueing workspace's transaction.
- * Only a clean PNG logo: mail clients do not draw SVG reliably (ADR-016 point 2), so an SVG logo shows the initials.
- * shortcut: reads the logo's bytes once per email to learn its type, and an SVG logo shows as initials; store the type
- * with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
+ * The sending workspace's name, accent and the logo its emails show (AIV-P2-078), in the queueing workspace's
+ * transaction. Only a clean PNG logo: mail clients do not draw SVG reliably (ADR-016 point 2), so an SVG logo shows the
+ * initials, and so does a logo storage cannot give back: a hiring action never fails over its email's logo.
+ * shortcut: reads the logo's bytes once per transaction to learn its type, and an SVG logo shows as initials; store the
+ * type with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
  */
-async function emailBranding(ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>) {
-  const { accent, logoFileId } = await getWorkspaces().getBranding(ctx);
+async function readEmailBranding(ctx: Scope) {
+  const { name, accent, logoFileId } = await getWorkspaces().getBranding(ctx);
   const read = getCleanFileReader();
-  const file = logoFileId && read ? await read(ctx.tx, ctx.workspaceId, logoFileId) : null;
+  const file =
+    logoFileId && read
+      ? await read(ctx.tx, ctx.workspaceId, logoFileId).catch(() => {
+          log.warn({ area: 'notifications', 'workspace.id': ctx.workspaceId }, 'email logo unreadable');
+          return null;
+        })
+      : null;
   const png = file && typeof file !== 'string' && file.purpose === 'workspace_logo' && file.contentType === 'image/png';
-  return { accent, logoFileId: png ? logoFileId : null };
+  return { name, accent, logoFileId: png ? logoFileId : null };
+}
+// One read per transaction: a bulk send (evidence requests, shortlists) queues many emails in one.
+const brandingOf = new WeakMap<Scope['tx'], ReturnType<typeof readEmailBranding>>();
+function emailBranding(ctx: Scope) {
+  const known = brandingOf.get(ctx.tx);
+  if (known) return known;
+  const read = readEmailBranding(ctx);
+  brandingOf.set(ctx.tx, read);
+  return read;
 }
 
 function build(): { notifications: NotificationsContract; origin: string } | null {

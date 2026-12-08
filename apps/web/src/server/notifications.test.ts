@@ -74,23 +74,40 @@ describe('Where sending is off, the web app queues no email', () => {
 });
 
 // AIV-P2-078: the branding an email is rendered with, read in the queueing workspace's transaction.
-const branding = () => {
+const branding = (tx: object = {}) => {
   outbound = 'on';
   getNotifications();
-  return built.config?.branding({ tx: 'tx', workspaceId: 'w1' });
+  return built.config?.branding({ tx, workspaceId: 'w1' });
 };
+const GTP = { name: 'Gulf Talent Partners', accent: 'teal' };
 
 describe('The email branding the app wires into the notifications module', () => {
   // SAFETY: mutation check: dropped the image/png check -> this test failed (the SVG logo's id was passed)
   it('passes a clean PNG logo, and leaves out an SVG (mail clients do not draw it) or a file of another purpose', async () => {
+    const tx = {};
     logoFile = { purpose: 'workspace_logo', contentType: 'image/png', data: Buffer.from('PNG') };
-    expect(await branding()).toEqual({ accent: 'teal', logoFileId: LOGO });
-    expect(reader).toHaveBeenLastCalledWith('tx', 'w1', LOGO);
+    expect(await branding(tx)).toEqual({ ...GTP, logoFileId: LOGO });
+    expect(reader).toHaveBeenLastCalledWith(tx, 'w1', LOGO);
     logoFile = { purpose: 'workspace_logo', contentType: 'image/svg+xml', data: Buffer.from('<svg/>') };
-    expect(await branding()).toEqual({ accent: 'teal', logoFileId: null });
+    expect(await branding()).toEqual({ ...GTP, logoFileId: null });
     logoFile = { purpose: 'cv', contentType: 'image/png', data: Buffer.from('PNG') };
-    expect(await branding()).toEqual({ accent: 'teal', logoFileId: null });
+    expect(await branding()).toEqual({ ...GTP, logoFileId: null });
     logoFile = 'pending';
-    expect(await branding()).toEqual({ accent: 'teal', logoFileId: null });
+    expect(await branding()).toEqual({ ...GTP, logoFileId: null });
+  });
+
+  // SAFETY: mutation check: removed the .catch on the logo read -> this test failed (the read's error reached the action)
+  it('a logo storage cannot give back shows the initials: the hiring action never fails over it', async () => {
+    reader.mockRejectedValueOnce(new Error('blob storage throttled'));
+    expect(await branding()).toEqual({ ...GTP, logoFileId: null });
+  });
+
+  it('reads the logo once per transaction, however many emails a bulk send queues in it', async () => {
+    const tx = {};
+    logoFile = { purpose: 'workspace_logo', contentType: 'image/png', data: Buffer.from('PNG') };
+    reader.mockClear();
+    await branding(tx);
+    await branding(tx);
+    expect(reader).toHaveBeenCalledOnce();
   });
 });

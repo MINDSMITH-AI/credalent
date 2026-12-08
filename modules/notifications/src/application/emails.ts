@@ -2,6 +2,7 @@ import type { Tx } from '@credalent/db';
 import { z } from 'zod';
 import {
   attachmentSchema,
+  CREDALENT_OWN,
   EmailError,
   senderSchema,
   TEMPLATES,
@@ -53,8 +54,11 @@ export type QueuePorts = {
     sender: Sender,
     branding?: EmailBranding,
   ): Promise<Rendered>;
-  /** The sending workspace's branding, read in `ctx.tx`: the transaction scoped to `ctx.workspaceId` (AIV-P2-078). */
-  branding(ctx: { tx: Tx; workspaceId: string }): Promise<EmailBranding>;
+  /**
+   * The sending workspace's branding, read in `ctx.tx`: the transaction scoped to `ctx.workspaceId` (AIV-P2-078).
+   * Undefined where the app wires no branding: the sender's workspace name, the ink accent and the initials.
+   */
+  branding(ctx: { tx: Tx; workspaceId: string }): Promise<EmailBranding | undefined>;
   seal(value: SealedEmail): string;
   hash(email: string): string;
   insert(tx: Tx, row: MessageRow): Promise<void>;
@@ -107,7 +111,8 @@ export async function queueEmail<T extends TemplateName>(
   if (!sender.success || !email.safeParse(input.to).success) throw new EmailError('invalid_address');
 
   // In the caller's own workspace transaction: an email carries its sender's branding and no other workspace's.
-  const branding = await ports.branding(ctx);
+  // Credalent's own emails show none, so none is read for them.
+  const branding = CREDALENT_OWN.has(input.template) ? undefined : await ports.branding(ctx);
   const rendered = await ports.render(input.template, data.data as TemplateData[T], sender.data, branding);
   // Only calendar files, 64 KB at most (AIV-P2-091): refused before anything is written.
   if (rendered.attachments && !attachments.safeParse(rendered.attachments).success)

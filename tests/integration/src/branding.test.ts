@@ -277,7 +277,8 @@ describe('AIV-P2-078: branded email', () => {
           name: 'Layla Haddad',
           shortName: 'Layla',
           email: 'layla.haddad@example.com',
-          workspace: 'Gulf Talent Partners',
+          // The sender's own label: the header's name must be the one read with the branding.
+          workspace: 'GTP',
         },
         data: {
           jobTitle: 'Senior AI Engineer',
@@ -309,6 +310,7 @@ describe('AIV-P2-078: branded email', () => {
     expect(html).toContain(`src="${logo}" alt="Gulf Talent Partners logo"`);
     expect(html).toContain('background-color:#0B3D5C');
     expect(html).not.toContain('#8A4B08');
+    expect(html).toMatch(/font-weight:700;color:#1B1720">Gulf Talent Partners<\/td>/);
     expect(html).not.toContain('Oasis Talent');
     expect(plainText.split('\n').at(-1)).toBe('Powered by Credalent');
   });

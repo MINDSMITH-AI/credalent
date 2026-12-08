@@ -119,7 +119,7 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
   it.each(BRANDED)(
     '%s: a workspace with a logo and Deep teal brands the header, button and footer',
     async (template) => {
-      const { html, text } = await render(template, { accent: 'teal', logoUrl: LOGO });
+      const { html, text } = await render(template, { name: 'Gulf Talent Partners', accent: 'teal', logoUrl: LOGO });
       const teal = accentColor.light.teal;
       // The accent strip, then the logo with its alt text, and the name.
       expect(html).toContain(
@@ -141,7 +141,7 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
   it.each(BRANDED)(
     '%s: a workspace with no logo shows the initials tile "GT" with the same alt text',
     async (template) => {
-      const { html } = await render(template, { accent: 'teal', logoUrl: null });
+      const { html } = await render(template, { name: 'Gulf Talent Partners', accent: 'teal', logoUrl: null });
       expect(html).toContain(
         `<td class="e-accent" role="img" aria-label="Gulf Talent Partners logo" width="32" height="32" align="center"`,
       );
@@ -153,7 +153,7 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
   it.each(CREDALENT_OWN)(
     "%s: Credalent's own email keeps the Credalent logo and no workspace branding",
     async (template) => {
-      const { html, text } = await render(template, { accent: 'teal', logoUrl: LOGO });
+      const { html, text } = await render(template, { name: 'Gulf Talent Partners', accent: 'teal', logoUrl: LOGO });
       expect(html).toContain('src="https://credalent.example/brand/credalent-mark.png" alt="Credalent"');
       expect(html).not.toContain(LOGO);
       expect(html).not.toContain('class="e-accent"');
@@ -164,7 +164,11 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
   );
 
   it('the evidence request: plain text starts with who sent it and ends with "Powered by Credalent"', async () => {
-    const { subject, text } = await render('evidence-request', { accent: 'teal', logoUrl: LOGO });
+    const { subject, text } = await render('evidence-request', {
+      name: 'Gulf Talent Partners',
+      accent: 'teal',
+      logoUrl: LOGO,
+    });
     expect(text.split('\n')[0]).toBe('Sent by Layla Haddad at Gulf Talent Partners through Credalent');
     expect(text.split('\n').at(-1)).toBe('Powered by Credalent');
     // The subject carries the job only, never the candidate (AGENTS.md 1.2).
@@ -175,6 +179,13 @@ describe('Workspace branding on every email (AIV-P2-078)', () => {
     const { html } = await render('member-invitation');
     expect(html).toContain(`role="img" aria-label="Gulf Talent Partners logo"`);
     expect(html).toContain(`background-color:${accentColor.light.ink};border-radius:8px"`);
+  });
+
+  it("the header's name, alt text and initials are the name read with the branding, not the sender's label", async () => {
+    const { html } = await render('rubric-approval', { name: 'Oasis Talent', accent: 'amber', logoUrl: null });
+    expect(html).toContain('aria-label="Oasis Talent logo"');
+    expect(html).toMatch(/color:#FFFFFF">OT<\/td>/);
+    expect(html).toMatch(/font-weight:700;color:#1B1720">Oasis Talent<\/td>/);
   });
 });
 

@@ -1,7 +1,14 @@
 import { dir as directionOf, getTranslations, type Locale } from '@credalent/i18n';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
-import type { Attachment, EmailBranding, Sender, TemplateData, TemplateName } from '../../domain/email.ts';
+import {
+  CREDALENT_OWN,
+  type Attachment,
+  type EmailBranding,
+  type Sender,
+  type TemplateData,
+  type TemplateName,
+} from '../../domain/email.ts';
 import type { Direction, LayoutCopy } from './components.tsx';
 import { applicationReceived } from './ApplicationReceived.tsx';
 import { evidenceRequest, evidenceRequestReminder } from './EvidenceRequest.tsx';
@@ -30,21 +37,12 @@ export type RenderContext = {
   synthetic: boolean;
   sender: Sender;
   /**
-   * The sending workspace's accent and hosted logo (null: its initials), read in its own transaction (AIV-P2-078).
-   * Absent where nothing was read (the copied text, AIV-P1-307): the ink accent and the initials.
+   * The sending workspace's name, accent and hosted logo (null: its initials), read in its own transaction
+   * (AIV-P2-078). Absent where nothing was read (the copied text, AIV-P1-307): the sender's workspace name, the ink
+   * accent and the initials.
    */
   branding?: EmailBranding;
 };
-
-/**
- * Credalent's own emails, which keep its logo and no workspace brands (ADR-016 point 3): the application receipt names
- * no workspace (AIV-P3-009), and an operator's decision on a workspace is Credalent's (AIV-P2-039).
- */
-const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set([
-  'application-received',
-  'workspace-approved',
-  'workspace-rejected',
-]);
 
 /** "GT" for Gulf Talent Partners: the first letters of the first two words, as the app shell's `initials`. */
 const initials = (name: string) =>
@@ -126,9 +124,10 @@ export async function renderEmail<T extends TemplateName>(
   const deleteData = 'deleteUrl' in data &&
     data.deleteUrl && { label: t('emails.layout.deleteData'), href: data.deleteUrl };
   const credalentMark = `${ctx.origin}/brand/credalent-mark.png`;
-  const workspace = ctx.sender.workspace;
   const branded = !CREDALENT_OWN.has(template);
-  const branding = ctx.branding ?? { accent: 'ink', logoUrl: null };
+  const branding = ctx.branding ?? { name: ctx.sender.workspace, accent: 'ink', logoUrl: null };
+  // The header's name is the one read with the branding, in the sending workspace's own transaction.
+  const workspace = branding.name;
   const poweredBy = t('emails.layout.poweredBy');
   const layout: TemplateContext['layout'] = {
     lang: ctx.locale,

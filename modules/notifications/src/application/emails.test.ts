@@ -102,7 +102,11 @@ describe('a shortlist reminder', () => {
 
   it('a shortlist sent with an answer-by day is queued not before its "Undo send" ends, with the reminder sealed', async () => {
     const render = vi.fn(async (template: string) => body(template));
-    const branding = { accent: 'teal', logoUrl: 'https://credalent.example/l/logo/token' };
+    const branding = {
+      name: 'Gulf Talent Partners',
+      accent: 'teal',
+      logoUrl: 'https://credalent.example/l/logo/token',
+    };
     const p = {
       render,
       branding: vi.fn(async () => branding),
@@ -136,6 +140,24 @@ describe('a shortlist reminder', () => {
     expect(p.seal).toHaveBeenCalledWith(expect.objectContaining({ reminders: [body('pack-reminder')] }));
     expect(p.publishQueued).toHaveBeenCalledWith(ctx.tx, expect.objectContaining({ id: 'm4' }), notBefore);
   });
+});
+
+// AIV-P2-078: Credalent's own emails show no workspace branding, so none is read (and no logo is fetched) for them.
+it("queueEmail reads no branding for Credalent's own email", async () => {
+  const p = {
+    ...queuePorts({ name: 'x.ics', contentType: 'text/calendar', content: '' }),
+    render: vi.fn(async () => body('approved')),
+    branding: vi.fn(async () => undefined),
+  };
+  await queueEmail(p, ctx, {
+    template: 'workspace-approved',
+    to: 'layla.haddad@example.com',
+    causedBy: '0190d4a2-0000-7000-9000-000000000078',
+    sender: replyTo,
+    data: { link: 'https://credalent.example/app' },
+  });
+  expect(p.branding).not.toHaveBeenCalled();
+  expect(p.render).toHaveBeenCalledWith('workspace-approved', expect.anything(), replyTo, undefined);
 });
 
 describe('queueEmail with an attachment', () => {

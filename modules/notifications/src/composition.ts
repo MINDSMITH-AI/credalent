@@ -123,15 +123,16 @@ const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, 
 /**
  * Where emails are queued (the web app, within a confirmed action's transaction). `encryptionKey` is the Key Vault
  * secret notifications-encryption-key (base64, 32 bytes); `origin` the web app's public URL; `synthetic` adds the
- * development band. `now` is the injected clock (AGENTS.md 3.9). `branding` reads the sending workspace's accent and
- * the logo an email may show (a PNG: the caller leaves out what mail clients cannot draw) in the queueing transaction,
- * through the workspaces contract (AIV-P2-078); without it every email draws the ink accent and the initials.
+ * development band. `now` is the injected clock (AGENTS.md 3.9). `branding` reads the sending workspace's name,
+ * accent and the logo an email may show (a PNG: the caller leaves out what mail clients cannot draw) in the queueing
+ * transaction, through the workspaces contract (AIV-P2-078); without it every email draws the sender's workspace name,
+ * the ink accent and the initials.
  */
 export function createNotifications(config: {
   encryptionKey: string;
   origin: string;
   synthetic: boolean;
-  branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Pick<Branding, 'accent' | 'logoFileId'>>;
+  branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
   now?: () => Date;
 }): NotificationsContract {
   const sealer = createSealer(config.encryptionKey);
@@ -139,11 +140,14 @@ export function createNotifications(config: {
   const logoLinks = createLogoLinks(config.encryptionKey);
   const now = config.now ?? (() => new Date());
   const branding: QueuePorts['branding'] = async (ctx) => {
-    const { accent, logoFileId } = (await config.branding?.(ctx)) ?? { accent: 'ink', logoFileId: null };
-    return {
-      accent,
-      logoUrl: logoFileId && `${config.origin}/l/logo/${logoLinks.token(ctx.workspaceId, logoFileId)}`,
-    };
+    const read = await config.branding?.(ctx);
+    return (
+      read && {
+        name: read.name,
+        accent: read.accent,
+        logoUrl: read.logoFileId && `${config.origin}/l/logo/${logoLinks.token(ctx.workspaceId, read.logoFileId)}`,
+      }
+    );
   };
   // Loaded on first use: React Email templates are JSX, which the worker (plain node) never needs.
   const render: QueuePorts['render'] = async (template, data, sender, brand) => {
