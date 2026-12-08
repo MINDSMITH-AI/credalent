@@ -317,10 +317,10 @@ for (const theme of themes) {
       .getByRole('row')
       .filter({ hasText: 'Round 1 complete' })
       .count();
-    await expect(stages.getByRole('link', { name: /^Round 1/ })).toHaveAccessibleName(
-      `Round 1 · ${complete} submitted ${complete === 2 ? 'Done' : 'Current'}`,
+    await expect(stages.getByRole('link', { name: /Interviews · Round 1/ })).toHaveAccessibleName(
+      `5. Interviews · Round 1 ${complete === 2 ? 'Done' : 'Current'}`,
     );
-    await expect(stages.getByRole('link', { name: /^Decision/ })).toHaveAccessibleName('Decision Current');
+    await expect(stages.getByRole('link', { name: /Decision/ })).toHaveAccessibleName('6. Decision Current');
 
     // AIV-P1-287 "Current scores beside the snapshot" and "Interview results on the card": the pack keeps the 55 he
     // joined with and shows the 75 now, changed by this scorecard, with its recommendation (the creator ran the

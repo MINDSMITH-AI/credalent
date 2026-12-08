@@ -54,7 +54,7 @@ test('Scenario: A job without an approved scoring guide is not assessed', async 
     'Senior Product DesignerDesign · Abu Dhabi',
     'Design Director',
     // AIV-P1-283: the job header's current step, not the stored "Writing the scoring guide".
-    'Job and scoring guide',
+    'Scoring guide',
     // AIV-P1-165: a zero count is "0", with no "Observed" chip.
     '0',
     'Starts after scoring guide approval',

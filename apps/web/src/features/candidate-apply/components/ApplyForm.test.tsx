@@ -59,15 +59,9 @@ describe('ApplyForm', () => {
     expect(document.body.textContent).not.toMatch(/weight|%/i);
   });
 
-  it('shows the Plus rows as teasers: no price, nothing to press', () => {
+  it('shows no Plus rows while Plus cannot be bought', () => {
     show(model());
-    for (const text of [
-      'Use a CV Credalent tailors for this job.',
-      'Attach evidence from your portfolio in one click.',
-    ])
-      expect(screen.getByText(text).parentElement?.textContent).toContain('Plus');
-    expect(document.body.textContent).not.toMatch(/AED|a month/);
-    expect(screen.queryByRole('link', { name: /example|tailor/i })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Plus|AED|a month/);
   });
 
   it('Scenario: Consent target: Send stays disabled until the box is ticked, with the reason shown, and clicking the text ticks it', async () => {

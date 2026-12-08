@@ -26,7 +26,6 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header'> & { id: ColumnId })[
   { id: 'jobs', numeric: true, cell: (row) => <Count value={row.jobs} /> },
   { id: 'aiToday', numeric: true, cell: (row) => <AiTodayCell row={row} /> },
   { id: 'status', cell: (row) => <WorkspaceStatus status={row.status} /> },
-  { id: 'plan', cell: () => <NoPlan /> },
 ];
 
 /**
@@ -165,10 +164,4 @@ function AiTodayCell({ row }: { row: WorkspaceRow }) {
   ) : (
     <ValueBasis basis="not-available" label={t('ai.notAvailable')} />
   );
-}
-
-// No plan or price exists before recruiter pricing (AIV-P5-013), and none shows during the pilot (AIV-P2-094).
-function NoPlan() {
-  const t = useTranslations('money');
-  return <span className="whitespace-nowrap text-text-2">{t('comingSoon')}</span>;
 }

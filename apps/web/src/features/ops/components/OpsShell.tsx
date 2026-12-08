@@ -5,21 +5,19 @@ import type { ReactNode } from 'react';
 import { initials } from '@/features/shell/domain/shell.ts';
 import type { OpsSection } from '../domain/ops.ts';
 
-export type OpsSectionLink = { id: OpsSection; label: string; href?: Route | undefined };
+export type OpsSectionLink = { id: OpsSection; label: string; href: Route };
 
 export type OpsShellProps = {
   labels: {
     home: string;
     overview: string;
     nav: string;
-    soon: string;
-    later: string;
     signOut: string;
     operator: string;
     metadataOnly: string;
     theme: string;
   };
-  /** The console's sections: a link where the section has a page, otherwise its label under "Coming later". */
+  /** The console's sections: each a link to its page. */
   sections: readonly OpsSectionLink[];
   /** The section the current path is in, marked `aria-current="page"`; `home` for the overview. */
   activeId: string | undefined;
@@ -84,22 +82,13 @@ const icons: Record<OpsSection | 'home', ReactNode> = {
   ),
   // Bars over a baseline: rates, counted.
   quality: <path d="M4.5 19.5h15M7 16v-5M12 16V7M17 16v-3" />,
-  requests: <path d="M4 6.5h16v10H9l-5 3.5zM8 10.5h8M8 13.5h5" />,
-  subscriptions: (
-    <>
-      <rect x="3.5" y="6" width="17" height="12" rx="2" />
-      <path d="M3.5 10h17M7 14.5h4" />
-    </>
-  ),
-  deletions: <path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7M10.5 11v5M13.5 11v5" />,
 };
 
 const SectionIcon = ({ id }: { id: OpsSection | 'home' }) => <svg {...svg}>{icons[id]}</svg>;
 
 /**
  * The operator console frame (AIV-P2-035, restyled in the console design pass): the Credalent mark with an "Operator" tag
- * so the console never reads as the recruiter app, the sections with icons and the current one in ink, the sections not
- * built yet under "Coming later", a standing reminder that the console holds platform metadata only (ADR-012 point 7),
+ * so the console never reads as the recruiter app, the sections with icons and the current one in ink, a standing reminder that the console holds platform metadata only (ADR-012 point 7),
  * and the signed-in operator with the theme switch and sign out. Under 1024px the sidebar sits above the page.
  */
 export function OpsShell({
@@ -111,8 +100,6 @@ export function OpsShell({
   signOutAction,
   children,
 }: OpsShellProps) {
-  const built = sections.flatMap(({ href, ...section }) => (href ? [{ ...section, href }] : []));
-  const later = sections.filter((section) => !section.href);
   const current = (id: string) => (id === activeId ? 'page' : undefined);
   return (
     <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -137,7 +124,7 @@ export function OpsShell({
               {labels.overview}
             </Link>
           </li>
-          {built.map(({ id, label, href }) => (
+          {sections.map(({ id, label, href }) => (
             <li key={id}>
               <Link href={href} aria-current={current(id)} className={navLink}>
                 <SectionIcon id={id} />
@@ -146,21 +133,6 @@ export function OpsShell({
             </li>
           ))}
         </ul>
-        {later.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <h2 className="px-2.5 text-meta font-semibold text-text-3">{labels.later}</h2>
-            <ul className="flex flex-col gap-0.5">
-              {later.map(({ id, label }) => (
-                <li key={id} className={`${navItem} text-text-3`}>
-                  <SectionIcon id={id} />
-                  {label}
-                  {/* The space keeps the accessible name "Requests Coming soon". */}{' '}
-                  <span className="sr-only">{labels.soon}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         <div className="mt-auto flex flex-col gap-3 border-t border-border pt-4">
           <p className="flex gap-2 px-2.5 text-meta text-text-2">
             <svg {...svg} className="mt-px size-4 flex-none">

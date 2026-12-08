@@ -11,7 +11,7 @@ import { addCvsIsNext, type InvitedOwner, type JobHeaderView } from '@/features/
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
 import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
-import { useCurrentJobPage } from '@/features/job-header/hooks/useCurrentJobPage.ts';
+import { useCurrentJobPage, useOnDescriptionPage } from '@/features/job-header/hooks/useCurrentJobPage.ts';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
 /** `hired`: a hire is recorded on the job, which the close confirm's default reason says (AIV-P1-290). */
@@ -55,6 +55,7 @@ export function JobHeaderNav({
     deadlineKind: view.nextDeadline?.kind ?? 'shortlist',
   });
   const current = useCurrentJobPage();
+  const onDescription = useOnDescriptionPage();
   const changeOwner = view.ownerChange && (
     <ChangeHiringOwner
       view={owner}
@@ -67,6 +68,8 @@ export function JobHeaderNav({
     <JobHeader
       view={view}
       current={current}
+      onDescription={onDescription}
+      onEditDescription={() => details.onOpenChange(true)}
       invitedOwner={invitedOwner?.name ?? null}
       // Adding CVs, editing, closing and exporting are all for admins and recruiters (`candidate.create`,
       // `job.edit_details`, `job.change_stage`, `audit.export`); each checks its own again on the server.
@@ -94,7 +97,7 @@ export function JobHeaderNav({
       }
       ownerAction={
         inviting ? (
-          <div className="flex flex-wrap items-start gap-2">
+          <span className="inline-flex flex-wrap items-baseline gap-2">
             {changeOwner}
             {/* Admins and recruiters invite a hiring owner for a job with none (`job.invite`, AIV-P1-280). */}
             <InviteOwnerDialog
@@ -104,7 +107,7 @@ export function JobHeaderNav({
               copyAgainId={invitedOwner?.copyAgain ? invitedOwner.invitationId : null}
               trigger={<Button variant="secondary">{t('owner.inviteNew')}</Button>}
             />
-          </div>
+          </span>
         ) : (
           // As before AIV-P1-280: a job with an owner keeps the header's layout.
           changeOwner

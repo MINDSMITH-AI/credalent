@@ -30,7 +30,7 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior AI Engineer');
   await page.goto(`/app/jobs/${id}/candidates`);
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText('Jobs/Senior AI Engineer');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText('Jobs/Senior AI Engineer/Ranking');
   // The count is assessment's (AIV-P1-099); other specs on this database may have assessed candidates, so any number.
   await expect(
     page.getByText(/^Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · \d+ candidates? assessed$/),
@@ -40,14 +40,14 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
   // AIV-P1-172). Other specs on this database may add applicants, assess them, submit scorecards or build packs, so
   // those steps take any count.
   await expect(stages(page)).toHaveText([
-    'Scoring guide Done',
-    /^Candidates( Current| · \d+ Done)$/,
-    /^Evidence( Current| · \d+ assessed Done)$/,
-    // The current stage carries its number.
-    /^4Ranking (Not started|Done)$/,
+    '1. Scoring guide Done',
+    /^2\. Add CVs( Current| · \d+ Done)$/,
+    /^3\. Evidence( Current| · \d+ assessed Done)$/,
+    // Every step carries its number and its state word.
+    /^4\. Ranking (Not started|Done)$/,
     // Sara's Round 1 scorecard is in and Daniel's and Priya's are to come (seed.ts): the step names the latest round.
-    /^Round \d( · \d+ submitted)? (Current|Done)$/,
-    /^Decision (Not started|Current|Done)$/,
+    /^5\. Interviews · Round \d (Current|Done)$/,
+    /^6\. Decision (Not started|Current|Done)$/,
   ]);
   // The scoring guide's version is not a line in the step bar: the header's chip says its state.
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
@@ -60,18 +60,22 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
   const id = await openJob(page, 'Senior AI Engineer');
   for (const [stage, segment] of [
     ['Scoring guide', 'rubric'],
-    ['Candidates', 'import'],
+    ['Add CVs', 'import'],
     ['Evidence', 'evidence'],
     ['Ranking', 'candidates'],
-    // AIV-P1-279: the Interviews step is named after the job's latest round.
-    ['Round \\d', 'interviews'],
+    // AIV-P1-337: the Interviews step keeps its name; the latest round is a count after it.
+    ['Interviews', 'interviews'],
     ['Decision', 'pack'],
   ]) {
     await stages(page)
-      .filter({ hasText: new RegExp(`^\\d?${stage}`) })
+      .filter({ hasText: new RegExp(`^\\d\\. ${stage}`) })
       .click();
     await expect(page).toHaveURL(`/app/jobs/${id}/${segment}`);
-    await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(new RegExp(`^\\d${stage}`));
+    await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(new RegExp(`^\\d\\. ${stage}`));
+    // One name per step (AIV-P1-337): the step bar, the tab title, the page heading and the breadcrumb agree.
+    await expect(page).toHaveTitle(new RegExp(`: ${stage} · Credalent$`));
+    await expect(page.getByRole('heading', { level: 2, name: stage, exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(stage);
   }
 });
 
@@ -106,7 +110,10 @@ test('Scenario: The job description sits under the first stage', async ({ page }
   await page.getByRole('link', { name: 'Job description', exact: true }).click();
   await expect(page).toHaveURL(`/app/jobs/${id}/description`);
   await expect(page).toHaveTitle('Senior AI Engineer: Job description · Credalent');
-  await expect(stages(page).first()).toHaveAttribute('aria-current', 'page');
+  // AIV-P1-337: an H2 and an Edit button, and no step marked current.
+  await expect(page.getByRole('heading', { level: 2, name: 'Job description' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  await expect(stages(page).and(page.locator('[aria-current]'))).toHaveCount(0);
 });
 
 test('Scenario: A job waiting for approval', async ({ page }) => {
@@ -116,10 +123,10 @@ test('Scenario: A job waiting for approval', async ({ page }) => {
   // People can be brought in before approval (AIV-P1-101); seed.ts gives this job none.
   // AIV-P1-255: the first step has no "Draft, version 1" line; a later step says why it waits in its accessible name,
   // and draws an empty ring (no tick, no number).
-  await expect(stages(page).nth(0)).toHaveAccessibleName('Scoring guide Current');
-  await expect(stages(page).nth(1)).toHaveAccessibleName('Candidates Not started');
-  await expect(stages(page).nth(2)).toHaveAccessibleName('Evidence Starts after scoring guide approval');
-  await expect(stages(page).nth(3)).toHaveAccessibleName('Ranking Starts after scoring guide approval');
+  await expect(stages(page).nth(0)).toHaveAccessibleName('1. Scoring guide Current');
+  await expect(stages(page).nth(1)).toHaveAccessibleName('2. Add CVs Not started');
+  await expect(stages(page).nth(2)).toHaveAccessibleName('3. Evidence Not started');
+  await expect(stages(page).nth(3)).toHaveAccessibleName('4. Ranking Not started');
   await expect(stages(page).nth(2).locator('[aria-hidden="true"]')).toHaveText('');
   await expect(stages(page).nth(2).locator('svg')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
@@ -134,7 +141,7 @@ test('Scenario: The current stage is marked, and the stages are keyboard reachab
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior Product Designer');
   await expect(page).toHaveURL(`/app/jobs/${id}/rubric`);
-  await expect(page.getByRole('link', { name: /^Scoring guide/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAttribute('aria-current', 'page');
   await expect(stages(page).and(page.locator('[aria-current]'))).toHaveCount(1);
   await stages(page).first().focus();
   await page.keyboard.press('Tab');
@@ -246,7 +253,7 @@ test('Scenario: Done steps are ticked, announced as done', async ({ page }) => {
   await signIn(page, { email: AP });
   await openJob(page, 'Senior AI Engineer');
   const guide = stages(page).nth(0);
-  await expect(guide).toHaveAccessibleName('Scoring guide Done');
+  await expect(guide).toHaveAccessibleName('1. Scoring guide Done');
   await expect(guide.locator('svg')).toHaveCount(1);
 });
 
@@ -321,19 +328,16 @@ test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200%
 test('Scenario: The current step looks the same on every job page', async ({ page }) => {
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior AI Engineer');
-  // The header's button and the step never share words.
   await page.goto(`/app/jobs/${id}/candidates`);
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
-  await expect(stages(page).filter({ hasText: 'Add CVs' })).toHaveCount(0);
-  // The current stage carries its number (AIV-P1-100); the job description sits under the first stage.
+  // Every step carries its number (AIV-P1-337); the job description is no step.
   const pages: [string, RegExp][] = [
-    ['rubric', /^1Scoring guide/],
-    ['description', /^1Scoring guide/],
-    ['import', /^2Candidates/],
-    ['evidence', /^3Evidence/],
-    ['candidates', /^4Ranking/],
-    ['interviews', /^5Round \d/],
-    ['pack', /^6Decision/],
+    ['rubric', /^1\. Scoring guide/],
+    ['import', /^2\. Add CVs/],
+    ['evidence', /^3\. Evidence/],
+    ['candidates', /^4\. Ranking/],
+    ['interviews', /^5\. Interviews/],
+    ['pack', /^6\. Decision/],
   ];
   const outline = async () =>
     stages(page)
@@ -357,4 +361,15 @@ test('Scenario: The current step looks the same on every job page', async ({ pag
     await page.keyboard.press('Tab');
     await expect(stages(page).nth(i)).toBeFocused();
   }
+});
+
+// AIV-P1-337 "Step bar on a phone": one row that scrolls sideways, the current step in view.
+test('Scenario: Step bar on a phone scrolls on one row with the current step in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await signIn(page, { email: AP });
+  const id = await openJob(page, 'Senior AI Engineer');
+  await page.goto(`/app/jobs/${id}/pack`);
+  const tops = await stages(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toBeInViewport();
 });

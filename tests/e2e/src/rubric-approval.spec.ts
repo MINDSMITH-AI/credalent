@@ -120,7 +120,7 @@ for (const theme of themes) {
 
     // The recruiter sees Approved, and the desk item moves to done.
     await page.goto(rubricUrl);
-    await expect(page.getByRole('link', { name: /^Scoring guide/ })).toHaveAccessibleName('Scoring guide Done');
+    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
     await openDesk(page);
     await expect(deskItem(page, title)).toContainText(`Scoring guide approved${title}, version 1.`);
     await expect(deskItem(page, title)).toContainText('Done');
@@ -186,7 +186,7 @@ test('Scenario: A refused send for approval shows the No access page and sends n
   await page.goto('/app/jobs');
   // A job with a draft opens on its scoring guide; loaded once, so no request is left to render Tariq's lost access.
   await page.getByRole('link', { name: title, exact: true }).click();
-  await expect(page).toHaveTitle(`${title}: Job and scoring guide · Credalent`);
+  await expect(page).toHaveTitle(`${title}: Scoring guide · Credalent`);
   const send = page.getByRole('button', { name: 'Send to the hiring owner' });
   await expect(send).toBeVisible();
   await expectRefused(page, 'tariq@example.com', version, () => send.click());
