@@ -110,6 +110,7 @@ describe('The email branding the app wires into the notifications module', () =>
     await branding(tx);
     expect(reader).toHaveBeenCalledOnce();
     // Another workspace's id in the same transaction is never answered from the cache: it reads again.
+    // SAFETY: mutation check: answered any workspace id from the transaction's cache -> this test failed (no read for w2)
     await branding(tx, 'w2');
     expect(reader).toHaveBeenLastCalledWith(tx, 'w2', LOGO);
   });
