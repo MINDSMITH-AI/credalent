@@ -84,7 +84,8 @@ export interface CandidatesContract {
   /**
    * One page (at most 100) of every person not merged into another, newest first (first arrival, then
    * id), whatever job or stage, with how many match `query` (a name or email fragment, blank for everyone) in total
-   * (AIV-P2-139). Id and name only. Admins and recruiters (`candidate.view` with no job): hiring owners and
+   * (AIV-P2-139). Id and name only, and the archive state. Archived people are left out unless `archived` is set, which
+   * lists only them (AIV-P2-140). Admins and recruiters (`candidate.view` with no job): hiring owners and
    * interviewers get `ForbiddenError`. Another workspace's people never appear.
    */
   searchPeople(ctx: WorkspaceContext, page: PeoplePage): Promise<{ total: number; people: PersonListItem[] }>;

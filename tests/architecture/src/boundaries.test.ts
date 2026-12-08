@@ -169,6 +169,16 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['modules/assessment/src/application/rank.ts', 'modules/assessment/src/infrastructure/repository.ts']);
   });
 
+  // SAFETY: mutation check: removed the archive-not-ranking check -> this test failed
+  it('a scoring or ranking file naming the archive state is reported (AIV-P2-140)', () => {
+    expect(
+      findViolations(fixture('archive-not-ranking'))
+        .filter((v) => v.rule === 'archive-not-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual(['modules/assessment/src/application/rank.ts', 'packages/ai/src/x.ts']);
+  });
+
   // SAFETY: mutation check: removed `interview-join` from the reader allow-list -> 'the repository has no violations' failed; removed the check itself -> this test failed
   it('a file outside the consent readers list naming the candidate consent answers is reported, a listed reader is not (AIV-P1-200)', () => {
     expect(
