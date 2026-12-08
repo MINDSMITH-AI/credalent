@@ -174,7 +174,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
-    /^Select Arjun Menon2Arjun MenonRound 2 on \d{1,2} \w{3}(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?64%up to 76 if claims holdRe-assess/,
+    /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?64%up to 76 if claims holdRe-assess/,
   );
   await expect(rows.nth(2)).toHaveText(
     /^Select Tarek Mansour3Tarek MansourNew(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?63%up to 80 if claims hold/,
@@ -238,7 +238,7 @@ test('Scenario: Job without an approved scoring guide, and no applicants', async
   await page.getByRole('link', { name: /^4\. Ranking/ }).click();
   await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toContainText(
-    'No candidates yet. Add CVs to see the ranking.',
+    'No approved scoring guide yet. Nothing is ranked until one is approved.',
   );
   // People can be brought in before the scoring guide is approved (AIV-P1-101).
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();

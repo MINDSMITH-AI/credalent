@@ -342,8 +342,8 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(first).toContainText('Recommended');
   await expect(first.getByRole('img', { name: /^\d+% match$/ })).toBeVisible();
   await expect(first).toContainText('% verified');
-  await expect(first).toContainText(/\d+ of 1 skills? at your level/);
-  await expect(page.getByText(/What a CV says without proof counts zero\./)).toBeVisible();
+  await expect(first).toContainText(/\d+ of 1 competenc(y|ies) at your level/);
+  await expect(page.getByText(/What a CV says without evidence counts zero\./)).toBeVisible();
   await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();
   // One Tab stop per person; the arrow keys move between Interview, Not now and Question, with a visible focus ring.
   const group = page.getByRole('radiogroup').first();

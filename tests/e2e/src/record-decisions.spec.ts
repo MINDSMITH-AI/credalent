@@ -489,7 +489,7 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toHaveText(
-    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]{2} \d{4} and added to the audit trail\. Schedule Round 2 interviews$/,
+    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]+ \d{4} and added to the audit trail\. Schedule Round 2 interviews$/,
   );
   await expect(page.getByRole('link', { name: 'Schedule Round 2 interviews' })).toBeVisible();
   // Three decisions, each audited; no email or message to any candidate.
@@ -513,7 +513,7 @@ test('Scenario: Already decided: the hiring owner reviews them read-only, with t
   await expect(
     page.getByText(
       new RegExp(
-        `^Decisions recorded by ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} on \\d{1,2} [A-Z][a-z]{2} \\d{4}`,
+        `^Decisions recorded by ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} on \\d{1,2} [A-Z][a-z]+ \\d{4}`,
       ),
     ),
   ).toBeVisible();

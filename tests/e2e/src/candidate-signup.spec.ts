@@ -89,7 +89,7 @@ test('Scenario: Signing in returns me where I was, for a new candidate who signs
   const apply = '/jobs';
   const next = `next=${encodeURIComponent(apply)}`;
   await page.goto(`/candidates/sign-in?${next}`);
-  await page.getByRole('link', { name: 'Create free account' }).click();
+  await page.locator('#content').getByRole('link', { name: 'Create free account' }).click();
   await expect(page).toHaveURL(`/candidates/signup?${next}`);
   await throughTenant(page, newAddress('huda.almansoori'), 'Create free account');
   await expect(page).toHaveURL(`/candidates/signup?${next}`);
@@ -115,7 +115,7 @@ test('Scenario: Only the two ways in are offered, and sharing is explained befor
     await expect(page.getByText('Continue with Microsoft')).toHaveCount(0);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
   }
-  await page.getByRole('link', { name: 'Create free account' }).click();
+  await page.locator('#content').getByRole('link', { name: 'Create free account' }).click();
   await expect(page).toHaveURL(/\/candidates\/signup$/);
   await expect(page.getByRole('main')).toContainText(SHARING);
   await expect(page.getByRole('main')).toContainText('Free, with no card needed.');

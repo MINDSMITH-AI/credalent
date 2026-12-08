@@ -254,9 +254,9 @@ test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend 
   await expect(page.getByRole('main')).not.toContainText('Falcon Pay');
   // A hiring owner adds no CVs and gets no invite, reminder or shortlist cards: the job's action only opens it.
   await expect(page.getByRole('link', { name: 'Open candidates: Staff Backend Engineer' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Ask \d+ for proof)/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Ask \d+ for evidence)/ }),
+  ).toHaveCount(0);
   await expectAccessible(page);
 });
 

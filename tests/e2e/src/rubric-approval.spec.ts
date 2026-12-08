@@ -48,7 +48,7 @@ async function addJobAndSend(page: Page, title: string) {
   // Scenario: Send version 1 for approval from Add a job.
   await page.getByRole('button', { name: 'Send scoring guide for approval' }).click();
   await expect(page.getByText(/^Sent to the hiring owner\./)).toHaveText(
-    'Sent to the hiring owner. The job shows in Jobs as "Draft, needs approval", and My desk tells you when it is ' +
+    'Sent to the hiring owner. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is ' +
       'approved. Meanwhile you can line up people who already have evidence.',
   );
   await expectAccessible(page);
@@ -113,7 +113,7 @@ for (const theme of themes) {
       'Version 1 is approved. Assessment can now start for this job.',
     );
     await expect(owner.getByRole('listitem').filter({ hasText: /^Version 1/ })).toHaveText(
-      /^Version 1, approved \d{1,2} \w{3} \d{4} by .+$/,
+      /^Version 1, approved \d{1,2} \w+ \d{4} by .+$/,
     );
     await expect(panel.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
     await owner.context().close();

@@ -34,7 +34,9 @@ const EM_DASH = '—';
  */
 export function NotAvailable({ label }: { label: string }) {
   return (
-    <span className="text-text-3">
+    // `relative`: the sr-only label is absolute, and without a positioned parent it sits outside the table's scroll box,
+    // where a cell far to the right of a narrow screen widens the whole page.
+    <span className="relative text-text-3">
       <span aria-hidden="true">{EM_DASH}</span>
       <span className="sr-only">{label}</span>
     </span>

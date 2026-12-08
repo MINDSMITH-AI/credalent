@@ -71,7 +71,7 @@ const ORDER = [
   'Paolo Garcia',
 ];
 const RULE =
-  'Candidates with only claims are grouped in bands of 10 points of the "up to" score: that is how far the score moved when the same CV was read again (measured 4 Dec 2026). Within a band, candidates are listed in the order they applied.';
+  'Candidates with only claims are grouped in bands of 10 points of the “up to” score: that is how far the score moved when the same CV was read again (measured 4 December 2026). Within a band, candidates are listed in the order they applied.';
 
 /** A line of a CV as CV parsing stores it: a claim with nothing to inspect. */
 const cvLine = (excerpt: string, limit: string) => ({

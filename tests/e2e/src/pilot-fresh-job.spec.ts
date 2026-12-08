@@ -229,7 +229,7 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
   await expect(line.getByText('Not verified', { exact: true })).toBeVisible();
   await expect(line.locator(':scope > :not(details)').filter({ hasText: /^Observed$/ })).toBeVisible();
   const order = page.getByText(
-    'Grouped by the "up to" score, which rests on claims, in bands of 20 points, then by who applied first. Every candidate stays in the list.',
+    'Grouped by the “up to” score, which rests on claims, in bands of 20 points, then by who applied first. Every candidate stays in the list.',
   );
   const rule = page.locator('p').filter({ hasText: 'Candidates with only claims are grouped in bands of 20 points' });
   const basis = page.getByText('Evidence scores and needed levels met are counted from inspected work.');
@@ -356,7 +356,7 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
     await expect(row(name).getByRole('cell').nth(1)).toHaveText(rank);
     await expect(row(name)).toContainText(`0%up to ${range} if claims hold`);
   }
-  await expect(page.getByText('All read against the one skill')).toBeVisible();
+  await expect(page.getByText('All read against the one competency')).toBeVisible();
   const top = page.getByRole('region', { name: 'Your top 3' });
   await expect(top.getByText(NO_TOP, { exact: true })).toBeVisible();
   await expect(top.getByText(/^#1/)).toHaveCount(0);
@@ -447,7 +447,7 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toBeVisible();
   // Decisions recorded for every pack member: Decision is done, and stays done.
   await page.reload();
-  await expect(decision).toHaveAccessibleName('Decision Done');
+  await expect(decision).toHaveAccessibleName('6. Decision Done');
 
   // Saved, audited with her as the actor and each reason, and no email queued for anyone.
   expect(await stored()).toEqual({

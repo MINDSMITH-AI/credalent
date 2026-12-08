@@ -130,12 +130,13 @@ test('Scenario: Watch progress: the share done and the count, announced politely
 }) => {
   await signIn(page, { email: creator });
   await openFromJobs(page, 'Data Engineer');
-  await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' })).toBeVisible();
+  // Two h2 say it: the job header's page heading (AIV-P1-337) and the section's own, so the first stands for both.
+  await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' }).first()).toBeVisible();
   await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.locator('output').filter({ hasText: /^Reading 1 CV…0 done$/ })).toBeVisible();
   await expect(page.getByRole('img', { name: '0% done' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What happens to each CV' })).toBeVisible();
-  await expect(page.getByText('Read against the 2 skills of this job')).toBeVisible();
+  await expect(page.getByText('Read against the 2 competencies of this job')).toBeVisible();
   // Scenario: Board tiles that are not built are not shown.
   await expect(page.getByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toHaveCount(0);
   // Nothing about a candidate reaches the URL.
@@ -163,7 +164,7 @@ test('Scenario Outline: no CV yet: only the drop zone and "What happens to each 
   await expect(page.getByText('Drop all the CVs here')).toBeVisible();
   await expect(page.getByText('PDF or Word, as many as you have.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What happens to each CV' })).toBeVisible();
-  await expect(page.getByText('Read against the 2 skills of this job')).toBeVisible();
+  await expect(page.getByText('Read against the 2 competencies of this job')).toBeVisible();
   await expect(page.getByText(/Reading|Just scored|Done\./)).toHaveCount(0);
   // The sheet import (AIV-P1-103) stays reachable under the drop zone.
   await page.getByRole('link', { name: 'From a CSV or Excel file' }).click();

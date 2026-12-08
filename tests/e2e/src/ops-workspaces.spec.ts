@@ -47,7 +47,7 @@ test('Scenario: Listing workspaces', async ({ page }) => {
   for (const name of ['Demo Hiring Co', 'Gulf Talent Partners', 'Nadia Freelance']) {
     await search(page, name);
     const cells = rowOf(page, name).getByRole('cell');
-    await expect(cells.nth(2)).toHaveText(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    await expect(cells.nth(2)).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
     await expect(cells.nth(5)).toHaveText(/^[\d,]+Observed$/);
     await expect(cells.nth(6)).toHaveText('Active');
   }
@@ -81,7 +81,7 @@ test('Scenario: Searching by name', async ({ page }) => {
 test('Scenario Outline: States: the search matches nothing', async ({ page }) => {
   await openList(page);
   await search(page, 'zzz');
-  await expect(table(page)).toContainText('No workspace matches "zzz".');
+  await expect(table(page)).toContainText('No workspace matches “zzz”.');
 });
 
 test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {

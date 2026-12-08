@@ -53,16 +53,16 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(edit).toBeHidden();
   await expect(row(page, `${added} and insurtech`)).toBeVisible();
 
-  // Delete is soft: the row stays, marked "Deleted", with no actions.
+  // Retiring is soft: the row stays, marked "Retired", with no actions.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
   await expect(row(page, LEDGER)).toBeVisible();
-  const remove = page.getByRole('button', { name: `Delete ${LEDGER}` });
+  const remove = page.getByRole('button', { name: `Retire ${LEDGER}` });
   // Only the first attempt finds it live.
   if (await remove.count()) {
     await remove.click();
     await page.getByRole('button', { name: `Confirm retire ${LEDGER}` }).click();
   }
-  await expect(row(page, LEDGER)).toContainText('Deleted');
+  await expect(row(page, LEDGER)).toContainText('Retired');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
 
   // The eval is a check on the live version, from the keyboard; it blocks nothing.

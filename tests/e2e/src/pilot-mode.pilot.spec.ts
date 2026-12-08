@@ -147,9 +147,7 @@ test('Scenario: Workspace sign-up and invitations stay open', async ({ page }) =
   expect((await page.goto('/sign-in'))?.status()).toBe(200);
 });
 
-test('Scenario: An operator lands on /ops; the Plan cells read "Coming soon" and no console page shows a price', async ({
-  page,
-}) => {
+test('Scenario: An operator lands on /ops; no Plan column or price shows on any console page', async ({ page }) => {
   await signInOperator(page, PIA);
   const paths = await hrefsIn(page, 'Operations');
   expect(paths).toContain('/ops/workspaces');
@@ -162,16 +160,16 @@ test('Scenario: An operator lands on /ops; the Plan cells read "Coming soon" and
     .filter({ has: page.getByRole('cell') });
   await expect(rows.first()).toBeVisible();
   // Rows keep arriving after the first paints, so assert on content, not a count taken mid-load.
-  const planCells = rows.locator('td:nth-child(8)');
-  await expect(planCells.first()).toHaveText('Coming soon');
-  await expect(planCells.filter({ hasNotText: /^Coming soon$/ })).toHaveCount(0);
+  // AIV-P1-331: the Plan column is gone until recruiter pricing (AIV-P5-013); nothing says "Coming soon" in its place.
+  await expect(page.getByRole('table', { name: 'Workspaces' }).getByRole('columnheader', { name: 'Plan' })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('table', { name: 'Workspaces' })).not.toContainText('Coming soon');
   await expectAccessibleInBothThemes(page);
 
   await rows.first().getByRole('link').first().click();
   await expect(page).toHaveURL(/\/ops\/workspaces\/[0-9a-f-]{36}$/);
-  await expect(page.locator('dt', { hasText: /^Plan$/ }).locator('xpath=following-sibling::dd')).toHaveText(
-    'Coming soon',
-  );
+  await expect(page.locator('dt', { hasText: /^Plan$/ })).toHaveCount(0);
   await expectNoPriceOrCandidateLink(page, new URL(page.url()).pathname);
 });
 

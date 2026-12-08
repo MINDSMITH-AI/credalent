@@ -287,7 +287,7 @@ for (const theme of themes) {
     // The artboard's ok note: a status region with its tick, its words and "See the ranking" inline.
     const confirmed = page
       .getByRole('status')
-      .filter({ hasText: `Scorecard submitted and logged. Daniel Novak ${theme}'s assessment has been updated.` });
+      .filter({ hasText: `Scorecard submitted and logged. Daniel Novak ${theme}’s assessment has been updated.` });
     await expect(confirmed).toBeVisible();
     await expect(confirmed.getByRole('link', { name: 'See the ranking' })).toBeVisible();
     await expect(page.getByText('This scorecard is submitted. It can no longer change.')).toBeVisible();
@@ -327,7 +327,7 @@ for (const theme of themes) {
     // interview and is an admin, so may see it).
     await page.goto(packPath);
     const member = page.getByRole('region', { name: `Daniel Novak ${theme}` });
-    await expect(member.getByText(/^75 now · 55 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
+    await expect(member.getByText(/^75 now · 55 when added on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/)).toBeVisible();
     await expect(member.getByText('Changed by: Round 1 scorecard')).toBeVisible();
     await expect(member.getByRole('list', { name: 'Interview results' })).toHaveText(
       /^Round 1 · 1 scorecard · .+ · Recommendation: Do not recommend for Round 2$/,

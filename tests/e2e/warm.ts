@@ -38,6 +38,23 @@ async function open(context: BrowserContext, paths: string[]) {
   );
 }
 
+/**
+ * A real candidate profile: a made-up id answers 404 before the profile's data components load, so the first test to
+ * open Sara's profile still waited on the compiler (seen on every shard once the ranking page grew). Follows the
+ * ranking's own first candidate link, as the specs do.
+ */
+async function openRealProfile(context: BrowserContext) {
+  const page = await context.newPage();
+  await page.goto('/app/jobs', { timeout: 120_000 });
+  await page.getByRole('link', { name: 'Senior AI Engineer' }).click({ timeout: 120_000 });
+  await page
+    .getByRole('table', { name: 'Ranked candidates' })
+    .getByRole('link', { name: 'Sara Al Qahtani' })
+    .click({ timeout: 120_000 });
+  await page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' }).waitFor({ timeout: 120_000 });
+  await page.close();
+}
+
 /** Signs in through the mocked tenant (the proxy sends a request without a session to sign-in, uncompiled). */
 async function signedIn(context: BrowserContext, baseURL: string, from: string, email: string) {
   const page = await context.newPage();
@@ -79,6 +96,7 @@ export default async function warm(config: FullConfig) {
         ),
         open(candidateContext, candidate),
       ]);
+      await openRealProfile(recruiter);
     };
     // The candidate site is closed there (AIV-P2-094), so only the recruiter and console pages compile.
     const warmPilot = async () => {

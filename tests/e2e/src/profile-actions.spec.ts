@@ -195,7 +195,7 @@ for (const theme of themes) {
     await expect(page).toHaveTitle('Senior AI Engineer: Interviews · Credalent');
     await expect(
       page.getByText(
-        'No candidate is chosen for interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.',
+        'No candidate is invited to interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('table', { name: 'Interviews' })).toHaveCount(0);

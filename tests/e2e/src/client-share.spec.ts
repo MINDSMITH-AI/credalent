@@ -352,7 +352,7 @@ test('Scenarios: Every candidate needs an answer, a Question its text, sent once
   await choose('Sara Al Qahtani', 'Interview');
   // AIV-P1-282 Scenario: Choose Interview and join: "I'll join the interview" and a time that suits, for Sara only.
   const sara = page.getByRole('article').filter({ hasText: 'Sara Al Qahtani' });
-  await sara.getByRole('checkbox', { name: "I'll join the interview with Sara Al Qahtani" }).check();
+  await sara.getByRole('checkbox', { name: 'I’ll join the interview with Sara Al Qahtani' }).check();
   await sara.getByLabel('Date, time 1').fill('2026-12-09');
   await sara.getByLabel('From, time 1').fill('10:00');
   await sara.getByLabel('To, time 1').fill('12:00');

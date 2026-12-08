@@ -105,12 +105,12 @@ test('the keyboard path: from the lists into a pack, then Delete asks once more'
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Payments and fintech' })).toBeVisible();
   const name = 'Idempotent payment APIs and retries';
-  await page.getByRole('button', { name: `Delete ${name}` }).focus();
+  await page.getByRole('button', { name: `Retire ${name}` }).focus();
   await page.keyboard.press('Enter');
   // Focus stays on the button; moving away cancels, so nothing is deleted.
   await expect(page.getByRole('button', { name: `Confirm retire ${name}` })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: `Delete ${name}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Retire ${name}` })).toBeVisible();
 });
 
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {

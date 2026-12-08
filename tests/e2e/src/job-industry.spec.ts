@@ -31,7 +31,7 @@ const packTable = (page: Page, industry: string) =>
   page.getByRole('table', { name: `Suggestions from the ${industry} pack` });
 const rowOf = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
 const SAVED =
-  "Job saved. These competencies are now version 1 of this job's own scoring guide, marked as a draft. Other jobs keep " +
+  'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
   'their own scoring guides.';
 
 for (const theme of themes) {

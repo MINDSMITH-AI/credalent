@@ -12,7 +12,7 @@ import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 // seededInterviewLabels: a run across Gulf midnight reads the next day's (AIV-P1-149). Nadia's workspace has none.
 const AP = 'ap@example.com';
 const EMPTY =
-  'No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Invite to interview”.';
+  'No interviews yet. To invite candidates to interview, open a job’s ranking, tick them and choose “Invite to interview”.';
 
 const row = (page: Page, candidate: string) => page.getByRole('row').filter({ hasText: candidate });
 
@@ -59,7 +59,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     'Arjun MenonSenior AI Engineer',
     'Round 2',
     'Head of Engineering',
-    /^\d{1,2} [A-Z][a-z]{2}, 11:00$/,
+    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 11:00 Gulf time$/,
     'Scheduled',
     'Retrieval and evaluation',
     // The rest are icon buttons (AIV-P1-319); a scheduled round takes more interviewers (AIV-P1-281).

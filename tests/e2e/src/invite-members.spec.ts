@@ -65,7 +65,7 @@ test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ 
   await inviteDialog(page).getByLabel("All of Dune Logistics' jobs").check();
   await send(page);
   await expect(
-    page.getByText(/^Invitation sent to faisal@example\.com\. It expires on \d{1,2} \w{3} \d{4}\.$/),
+    page.getByText(/^Invitation sent to faisal@example\.com\. It expires on \d{1,2} [A-Z][a-z]+ \d{4}\.$/),
   ).toBeVisible();
   await closeInvite(page);
   // seed.ts invited Faisal too: the newest invitation is listed first.

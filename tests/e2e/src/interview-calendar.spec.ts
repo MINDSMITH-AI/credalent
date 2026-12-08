@@ -21,6 +21,11 @@ const plus = (day: string, days: number) =>
 const monday = plus(today.toISOString().slice(0, 10), (8 - today.getUTCDay()) % 7 || 7);
 /** A day of this week (0 is Monday), or with more or fewer days of another. */
 const day = (days: number) => plus(monday, days);
+/** "15 Dec", the one day-and-month shape (AIV-P1-353). */
+const dayMonth = (days: number) =>
+  new Intl.DateTimeFormat('en-AE', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${day(days)}T00:00:00Z`),
+  );
 const gulf = (days: number, time: string) => new Date(`${day(days)}T${time}:00+04:00`);
 const MEETING = 'https://teams.microsoft.com/l/meetup-join/synthetic-e2e-calendar';
 const AI = 'Senior AI Engineer';
@@ -301,7 +306,7 @@ test('Scenario: Select an interview', async ({ page }) => {
     panel.getByRole('img', { name: '64 of 100 backed by evidence · up to 78 if claims hold' }),
   ).toBeVisible();
   await expect(panel).toContainText(`${AI} · Round 2`);
-  await expect(panel).toContainText(/Wed, \d+ [A-Z][a-z]{2}, 13:00 to 13:45/);
+  await expect(panel).toContainText(/Wed \d+ [A-Z][a-z]{2}, 13:00 to 13:45/);
   await expect(panel).toContainText('You');
   await expect(panel.getByText('Test in this interview')).toBeVisible();
   await expect(panel.getByRole('listitem').filter({ hasText: 'System design' })).toBeVisible();
@@ -390,9 +395,9 @@ test('Scenario: Find a time, by keyboard', async ({ page }) => {
   await expect(queue(page)).toContainText('Credalent cannot see Outlook or Google calendars.');
   const times = queue(page).getByRole('group', { name: 'Suggested times for Huda Al Mansoori' }).getByRole('button');
   await expect(times).toHaveText([
-    `Tue ${Number(day(1).slice(8))}, 10:00`,
-    `Wed ${Number(day(2).slice(8))}, 10:00`,
-    `Thu ${Number(day(3).slice(8))}, 10:00`,
+    `Tue ${dayMonth(1)}, 10:00`,
+    `Wed ${dayMonth(2)}, 10:00`,
+    `Thu ${dayMonth(3)}, 10:00`,
   ]);
   await expect(grid(page).locator('.calendar-slot')).toHaveCount(3);
   await times.first().focus();
@@ -775,7 +780,7 @@ test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested tim
   const tuesday = column(page, 22);
   await queue(page).getByRole('button', { name: 'Find a time for Anjali Iyer' }).click();
   const times = queue(page).getByRole('group', { name: 'Suggested times for Anjali Iyer' }).getByRole('button');
-  await expect(times.first()).toHaveText(`Tue ${Number(day(22).slice(8))}, 10:00`);
+  await expect(times.first()).toHaveText(`Tue ${dayMonth(22)}, 10:00`);
   await expect(tuesday.locator('[data-entry]')).toHaveCount(2);
   for (const shown of await tuesday
     .locator('[role="button"]')

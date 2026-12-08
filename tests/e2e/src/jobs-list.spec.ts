@@ -39,7 +39,7 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     'Approved',
     // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for evidence"), or
     // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
-    /^(Add CVs|Review top \d|Ask \d+ for proof|Send shortlist|Decide Round 2|Open candidates)$/,
+    /^(Add CVs|Review top \d|Ask \d+ for evidence|Send shortlist|Decide Round 2|Open candidates)$/,
   ]);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
@@ -75,6 +75,10 @@ test('Scenario: Filter to rubrics not approved, by keyboard, kept in the URL', a
   await page.goto('/app/jobs');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeChecked();
   await page.getByRole('link', { name: 'Add a job' }).focus();
+  // The intro's two definitions (AIV-P1-383) are buttons in the tab order, before the filter.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'What is a scoring guide?' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeFocused();
   await page.keyboard.press('ArrowRight');

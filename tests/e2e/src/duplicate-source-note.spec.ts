@@ -178,7 +178,7 @@ for (const theme of themes)
     expect(await css(title, 'color')).toBe(await css(page.getByRole('heading', { level: 1 }), 'color'));
     await expect(note(page).locator('mark')).toHaveCount(0);
     const cites = note(page).getByRole('link', {
-      name: 'Write-up "Retrieval evaluation harness" from Maria Santos, 14 November 2026',
+      name: 'Write-up “Retrieval evaluation harness” from Maria Santos, 14 November 2026',
     });
     await expect(cites).toHaveAttribute('href', `/app/candidates/${people['Maria Santos']}?job=${jobId}`);
     // Opaque ids only in the address (AGENTS.md 1.2).
@@ -189,7 +189,7 @@ for (const theme of themes)
     await expect(page.getByRole('heading', { level: 1, name: 'Maria Santos' })).toBeVisible();
     await openCard(page, 'Retrieval and evaluation');
     await expect(
-      note(page).getByRole('link', { name: 'Write-up "Evaluating retrieval" from Omar Al Suwaidi, 16 November 2026' }),
+      note(page).getByRole('link', { name: 'Write-up “Evaluating retrieval” from Omar Al Suwaidi, 16 November 2026' }),
     ).toBeVisible();
     // Opening the flag changed nothing: Omar's score reads as before.
     await openProfile(page, 'Omar Al Suwaidi');

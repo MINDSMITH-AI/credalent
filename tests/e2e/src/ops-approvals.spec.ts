@@ -49,7 +49,7 @@ for (const theme of themes) {
     await expect(row.getByRole('cell')).toHaveText([
       name,
       'In-house team',
-      /^\d{1,2} [A-Z][a-z]{2} \d{4}$/,
+      /^\d{1,2} [A-Z][a-z]+ \d{4}$/,
       'Less than a day',
       email,
       /Approve/,

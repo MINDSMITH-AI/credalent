@@ -79,8 +79,8 @@ test('Scenario: Calls to action', async ({ page }) => {
   await page.goto('/');
   // Where sign-up leads is signup.spec.ts (AIV-P1-059).
   const createLinks = page.getByRole('link', { name: 'Create workspace' });
-  // The hero and the pilot section.
-  await expect(createLinks).toHaveCount(2);
+  // The header, the hero and the pilot section: one name for all three since the vocabulary pass (AIV-P1-350).
+  await expect(createLinks).toHaveCount(3);
   for (const link of await createLinks.all()) await expect(link).toHaveAttribute('href', '/signup');
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);

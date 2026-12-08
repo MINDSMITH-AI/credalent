@@ -323,7 +323,7 @@ test('Scenario: The ranking fits 1280 and keeps fast ticks', async ({ page }) =>
 test('Scenario: A claim never wins a ★', async ({ page }) => {
   await compareTop(page);
   await expect(grid(page).getByRole('columnheader')).toHaveText([
-    'Skill',
+    'Competency',
     '60%matchSara Al QahtaniMaybe',
     '45%matchArjun MenonNeeds evidence',
     '0%matchMaria SantosNeeds evidence',
@@ -346,7 +346,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
     grid(page)
       .getByRole('row', { name: /^Overall/ })
       .getByRole('cell'),
-  ).toHaveText([/^Strongest on 1 skill/, /^Strongest on 0 skills/, /^Strongest on 0 skills/]);
+  ).toHaveText([/^Strongest on 1 competency/, /^Strongest on 0 competencies/, /^Strongest on 0 competencies/]);
 });
 
 test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {

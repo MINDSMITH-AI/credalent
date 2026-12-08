@@ -32,9 +32,10 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
   await page.goto(`/app/jobs/${id}/candidates`);
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText('Jobs/Senior AI Engineer/Ranking');
   // The count is assessment's (AIV-P1-099); other specs on this database may have assessed candidates, so any number.
-  await expect(
-    page.getByText(/^Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · \d+ candidates? assessed$/),
-  ).toBeVisible();
+  // The hiring owner's "Change" button sits inline after the name (AIV-P1-337), so it is part of the line's text.
+  await expect(page.getByRole('main')).toContainText(
+    /Engineering · DIFC, Dubai · Hiring owner: Head of Engineering\s*Change\s*· \d+ candidates? assessed/,
+  );
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
   // One line per step (AIV-P1-255): a short label, its count, and its state in words for a screen reader ("Done",
   // AIV-P1-172). Other specs on this database may add applicants, assess them, submit scorecards or build packs, so
@@ -133,7 +134,7 @@ test('Scenario: A job waiting for approval', async ({ page }) => {
   // A stage not reached stays reachable and says why it is empty.
   await stages(page).nth(3).click();
   await expect(page).toHaveURL(/\/candidates$/);
-  await expect(page.getByText('No ranking yet.', { exact: false })).toBeVisible();
+  await expect(page.getByText('No approved scoring guide yet.', { exact: false })).toBeVisible();
 });
 
 // mutation check: aria-current set on every stage link -> this test failed (6 current links)
@@ -151,7 +152,7 @@ test('Scenario: The current stage is marked, and the stages are keyboard reachab
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/app/jobs/${id}/candidates`);
-  await expect(page.getByRole('link', { name: /^Ranking/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: /^4\. Ranking/ })).toHaveAttribute('aria-current', 'page');
 });
 
 test('Scenario: Unknown or other-workspace job', async ({ page, context }) => {
@@ -286,9 +287,9 @@ test('Scenario: A hiring owner sees the same stepper on a granted job', async ({
   await expect(page.getByText('403', { exact: true })).toBeVisible();
 });
 
-// AIV-P1-255 "The step bar wraps whole steps at 200% zoom, without overlap". That the six sit on one row at 1280 px
-// is ranking-bands.spec.ts, whose job has fixed counts; this job's counts grow with the other specs.
-test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200% zoom without overlap', async ({
+// AIV-P1-255 / AIV-P1-337: the step bar keeps every step whole on one row and scrolls sideways inside itself, so a
+// phone or 200% zoom never wraps it or widens the page. This job's counts grow with the other specs.
+test('Scenario: Every step is one line, 48 px tall, and the bar scrolls at 200% zoom without overlap', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -308,7 +309,7 @@ test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200%
   const checkSteps = async () => {
     const steps = await rects();
     expect(steps).toHaveLength(6);
-    for (const step of steps) expect(step).toMatchObject({ height: 40, whole: true });
+    for (const step of steps) expect(step).toMatchObject({ height: 48, whole: true });
     // No step overlaps another step or a button (the header's "Add CVs", "Edit job details", "Close job"…).
     // Within main: `next dev` floats its own badge over the page's corner.
     const others = (await rects(page.getByRole('main').getByRole('button'))).filter((b) => b.height > 0);
@@ -317,10 +318,12 @@ test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200%
         expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
     return new Set(steps.map((step) => step.top)).size;
   };
-  await checkSteps();
-  // 200% zoom of 1280 by 800: the same CSS pixels as a 640 by 400 window.
+  expect(await checkSteps()).toBe(1);
+  // 200% zoom of 1280 by 800: the same CSS pixels as a 640 by 400 window. Still one row; the bar itself scrolls.
   await page.setViewportSize({ width: 640, height: 400 });
-  expect(await checkSteps()).toBeGreaterThan(1);
+  expect(await checkSteps()).toBe(1);
+  const bar = page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('list');
+  expect(await bar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   // Nothing is cut off, and the page does not scroll sideways.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

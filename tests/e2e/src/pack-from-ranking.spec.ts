@@ -385,7 +385,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   }
   await expect(
     row(page, 'Daniel Novak').getByRole('button', {
-      name: /^55% match, Daniel Novak: 55 of 100 backed by evidence · up to \d+ if claims hold\. Show their skills$/,
+      name: /^55% match, Daniel Novak: 55 of 100 backed by evidence · up to \d+ if claims hold\. Show their competencies$/,
     }),
   ).toBeVisible();
   await expect(row(page, 'Maria Santos')).toContainText('Not started: no CV was added');
@@ -406,7 +406,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
   packPath = new URL(page.url()).pathname;
   await expect(
-    page.getByText(/^Decision pack · prepared \d{1,2} [A-Z][a-z]{2} \d{4} · scoring guide version 1$/),
+    page.getByText(/^Decision pack · prepared \d{1,2} [A-Z][a-z]+ \d{4} · scoring guide version 1$/),
   ).toBeVisible();
   // AIV-P1-165: an agency's pack names the job's client.
   await expect(page.getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
@@ -414,7 +414,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   // AIV-P1-139: who added each member and when, the three from the new pack and Daniel alike.
   const addedBy = `Added by ${creator.slice(0, creator.indexOf('@'))} on `;
   await expect(page.getByText(addedBy)).toHaveCount(4);
-  await expect(page.getByText(/^Added by .+ on \d{1,2} [A-Z][a-z]{2} \d{4}$/)).toHaveCount(4);
+  await expect(page.getByText(/^Added by .+ on \d{1,2} [A-Z][a-z]+ \d{4}$/)).toHaveCount(4);
   await expect(
     page.getByText(
       'Shared packs show evidence summaries and sources, not raw files. 1 other candidate stays in the ranking and can be added to a later pack.',
@@ -623,7 +623,7 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
   const header = view.locator('header');
   await expect(header).toContainText(workspaceName);
   await expect(header).toContainText(/^P\d/);
-  await expect(header.getByText(/^Prepared \d{1,2} [A-Z][a-z]{2} \d{4} · Confidential$/)).toBeVisible();
+  await expect(header.getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
   // AIV-P1-165: the agency's client, and the top summary above the cards.
   await expect(view.getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
   await expect(view.getByRole('region', { name: 'Summary' }).getByRole('listitem')).toHaveCount(4);
@@ -724,7 +724,7 @@ for (const theme of themes) {
     const title = shortlist(page).getByRole('heading', { level: 2 });
     await expect(title).toHaveText('Who should you interview?');
     expect(await css(title, 'color')).toBe('rgb(27, 23, 32)');
-    await expect(shortlist(page).getByText(/^Prepared \d{1,2} [A-Z][a-z]{2} \d{4} · Confidential$/)).toBeVisible();
+    await expect(shortlist(page).getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
     // The top summary and each card, with every citation and value-basis marker shown on screen.
     await expect(shortlist(page).getByText(/^4 candidates, /)).toBeVisible();
     await expect(shortlist(page).getByText('Prepared for Falcon Pay', { exact: true })).toBeVisible();
