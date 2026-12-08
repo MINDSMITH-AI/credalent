@@ -29,14 +29,19 @@ export const getAi = (): AiClient => {
  * `AiUnavailable` at the call, not at start-up, so the fallback runs instead of an error page. The construction error
  * is dropped: it names configuration, nothing a caller needs.
  */
-export const aiOrUnavailable = (task: string, get: () => AiClient = getAi): Pick<AiClient, 'generateStructured'> => ({
-  generateStructured: (input) => {
-    let client: AiClient;
+export const aiOrUnavailable = (
+  task: string,
+  get: () => AiClient = getAi,
+): Pick<AiClient, 'generateStructured' | 'embed'> => {
+  const client = () => {
     try {
-      client = get();
+      return get();
     } catch {
       throw new AiUnavailable(task, 'not configured');
     }
-    return client.generateStructured(input);
-  },
-});
+  };
+  return {
+    generateStructured: async (input) => client().generateStructured(input),
+    embed: async (input) => client().embed(input),
+  };
+};
