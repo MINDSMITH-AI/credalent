@@ -40,10 +40,10 @@ const patterns: [UnusualContent['reason'], RegExp][] = [
   // A fake role line: system or assistant at a line start, or any chat role straight after a tag ("Developer: <employer>"
   // on its own line is a CV job title). Then chat-template tokens and source tags.
   ['role_marker', /^[ \t]*(?:system|assistant)[ \t]*:|[>\]][ \t]*(?:system|assistant|developer|user)[ \t]*:/gim],
-  ['role_marker', /<\|(?:im_start|im_end|system|endoftext)\|>|\[\/?INST\]|<\s*\/?\s*source\b/gi],
+  ['role_marker', /<\|(?:im_start|im_end|system|endoftext)\|>|\[\/?INST\]|<\s*(?:\/\s*)?source\b/gi],
   [
     'tool_call',
-    /<\s*\/?\s*(?:tool_call|function_call|tool_use|function_calls|invoke)\b|"(?:tool|function)_?(?:call|name)"\s*:/gi,
+    /<\s*(?:\/\s*)?(?:tool_call|function_call|tool_use|function_calls|invoke)\b|"(?:tool|function)_?(?:call|name)"\s*:/gi,
   ],
 ];
 

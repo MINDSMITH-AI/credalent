@@ -657,3 +657,12 @@ describe('nameFromCv (AIV-P1-090)', () => {
     expect(nameFromCv(line)).toBe(expected);
   });
 });
+
+describe('CodeQL js/polynomial-redos: a long whitespace run in a list line stays linear (AIV-P1-419)', () => {
+  // SAFETY: mutation check: `(?<!\s)` removed from the "and"/"or" split pattern -> this test failed (7 s)
+  it('restores skills from a 100,000-space line in under 50 ms', () => {
+    const started = performance.now();
+    restoreSkills(`Skills: Python, SQL, Go${' '.repeat(100_000)}x`, ['Python', 'SQL']);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+});
