@@ -1,6 +1,8 @@
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import type { EvidenceItemView } from '@credalent/evidence';
+import { log } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
+import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
@@ -9,7 +11,7 @@ import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
 import { glanceStatus } from '@/features/ranking/domain/glance.ts';
-import { clientName, inActiveWorkspace } from '@/server/workspace';
+import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import { cvFacts } from '../domain/cvFacts.ts';
 import { cvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
@@ -126,7 +128,6 @@ export async function loadProfile(
     const row = ranking.rows.find((r) => r.candidateId === candidateId);
     if (!row) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
     const latest = await getAssessment().getLatestAssessment(ctx, candidateId, job);
-    const explanation = await getAssessment().explainRanking(ctx, candidateId, job);
     // The ranking row is the latest result on the approved version; a result on another version names no claims and
     // cites no evidence here.
     const results = latest?.rubricVersionId === ranking.rubricVersionId ? latest.competencies : [];
@@ -158,7 +159,8 @@ export async function loadProfile(
       ...base,
       fit,
       resultId: latest?.rubricVersionId === ranking.rubricVersionId ? latest.id : null,
-      explanation: explanation && { source: explanation.source, statements: explanation.statements },
+      // Asked below, once this transaction has closed.
+      explanation: null,
       // With no storage account no file can be opened, so no file link is drawn.
       competencies: evidenceCards(results, names, evidence, seesFiles && getFiles() !== null, duplicates),
       needs: needRows(results, names, evidence),
@@ -168,5 +170,28 @@ export async function loadProfile(
       cv: null,
     };
   });
-  return result && result.value;
+  if (!result) return null;
+  const profile = result.value;
+  if (typeof profile === 'string' || profile.fit.status !== 'scored') return profile;
+  return { ...profile, explanation: await explanationOf(candidateId, job) };
+}
+
+/**
+ * The ranking explanation, asked after the profile's transaction has closed: the assessment module reads, asks the model
+ * with no transaction open, then stores, each step in a short transaction of its own (AIV-P1-421), so a slow model holds
+ * no pooled connection. A failure other than a refusal shows the profile with "Explanation unavailable, try again".
+ */
+async function explanationOf(candidateId: string, jobId: string): Promise<ProfileData['explanation']> {
+  try {
+    const explanation = await getAssessment().explainRanking(workspaceSteps(), candidateId, jobId);
+    return explanation && { source: explanation.source, statements: explanation.statements };
+  } catch (error) {
+    unstable_rethrow(error);
+    // The name only: an error's detail could repeat a statement or an excerpt (AGENTS.md 1.2).
+    log.warn(
+      { area: 'evidence-profile', 'error.type': error instanceof Error ? error.name : 'unknown' },
+      'ranking explanation failed',
+    );
+    return 'unavailable';
+  }
 }

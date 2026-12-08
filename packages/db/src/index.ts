@@ -1,4 +1,4 @@
-export { createDb, DbQueryError, isReachable } from './client.ts';
+export { createDb, DbQueryError, isReachable, PoolTimeoutError } from './client.ts';
 export type { Db, Tx } from './client.ts';
 export { withCandidateAccount, withWorkspace } from './withWorkspace.ts';
 export { uuidv7 } from './uuidv7.ts';

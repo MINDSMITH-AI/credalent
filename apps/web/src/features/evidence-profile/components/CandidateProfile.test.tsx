@@ -599,6 +599,12 @@ describe('CandidateProfile states', () => {
     show(ready(scored, { source: 'template', statements: [cited] }));
     expect(screen.getByText('Summary generated without AI')).toBeTruthy();
   });
+
+  it('AIV-P1-421: an explanation that could not be had says "Explanation unavailable, try again"; the fit still shows', () => {
+    show(ready(scored, 'unavailable'));
+    expect(screen.getByText(/rank 1 of 8/)).toBeTruthy();
+    expect(screen.getByText('Explanation unavailable, try again')).toBeTruthy();
+  });
 });
 
 // AIV-P1-045: "Competency by competency". Sara's cards as the Candidate artboard draws them.

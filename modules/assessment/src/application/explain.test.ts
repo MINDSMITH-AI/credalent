@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createAiClient, fakeProvider, memoryTokenBudget, recordFallback } from '@credalent/ai';
 import type { EvidenceItemView } from '@credalent/evidence';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
 import { assess } from '../domain/assess.ts';
 import { citationOf, factsOf } from '../domain/explain.ts';
@@ -127,6 +127,7 @@ const snapshot = (id: string, items = EVIDENCE): StoredAssessment => ({
 });
 
 const ctx = { userId: 'ap', workspaceId: 'w1', role: 'recruiter', tx: {} } as unknown as WorkspaceContext;
+const run: InWorkspace = (work) => work(ctx);
 
 // Azure's answer to a prompt its content filter refuses (AIV-P1-136), synthetic.
 const REFUSAL = JSON.stringify({
@@ -174,10 +175,12 @@ function setup(
       real.generateStructured(input)
     ),
   };
-  const state = { latest };
+  const state = { latest, revoked: false };
   const useCases = explainUseCases({
     storeFor: () => ({ latest: async () => state.latest }) as never,
-    authorize: async () => {},
+    authorize: async () => {
+      if (state.revoked) throw new ForbiddenError();
+    },
     candidateJob: async () => ({ jobId: JOB, clientId: null }),
     now: () => day,
     explanationsFor: () => store,
@@ -206,10 +209,55 @@ const GOOD = {
 // excerpt: S2 is llm-eval-harness.
 const EXCERPT = 'llm-eval-harness';
 
+describe('The model is asked with no transaction open (AIV-P1-421)', () => {
+  // SAFETY: mutation check: ran generateStructured inside the read step of explainRanking -> this test failed
+  it('read, then the model with no step open, then the store in a step of its own', async () => {
+    const { useCases, calls } = setup(GOOD);
+    const events: string[] = [];
+    const step: InWorkspace = async (work) => {
+      events.push(`open@${calls.model}`);
+      const value = await work(ctx);
+      events.push(`close@${calls.model}`);
+      return value;
+    };
+    expect((await useCases.explainRanking(step, 'sara', JOB))?.source).toBe('ai');
+    expect(events).toEqual(['open@0', 'close@0', 'open@1', 'close@1']);
+  });
+
+  it('a cached answer, and the template on a model failure, each take one step and store nothing', async () => {
+    const { useCases } = setup(GOOD);
+    await useCases.explainRanking(run, 'sara', JOB);
+    let steps = 0;
+    const counted: InWorkspace = (work) => (steps++, work(ctx));
+    expect((await useCases.explainRanking(counted, 'sara', JOB))?.source).toBe('ai');
+    expect(steps).toBe(1);
+
+    const failing = setup(GOOD, { failure: 503 }).useCases;
+    steps = 0;
+    expect((await failing.explainRanking(counted, 'sara', JOB))?.source).toBe('template');
+    expect(steps).toBe(1);
+  });
+
+  // SAFETY: mutation check: removed `await authorized(...)` from the store step -> this test failed (the answer was stored and shown)
+  it('the store step authorises again: access withdrawn while the model answered stores nothing', async () => {
+    const { useCases, state, calls } = setup(GOOD);
+    let steps = 0;
+    const withdrawn: InWorkspace = async (work) => {
+      if (steps++ === 1) state.revoked = true;
+      return work(ctx);
+    };
+    await expect(useCases.explainRanking(withdrawn, 'sara', JOB)).rejects.toBeInstanceOf(ForbiddenError);
+    state.revoked = false;
+    // Nothing was stored, so the next view asks the model again.
+    await useCases.explainRanking(run, 'sara', JOB);
+    expect(calls.model).toBe(2);
+  });
+});
+
 describe("Scenario: Sara's explanation", () => {
   it('says what the ticket says, with every number from the snapshot, and cites the source', async () => {
     const { useCases } = setup(GOOD);
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('ai');
     expect(explained?.statements.map((s) => s.text)).toEqual([
       'Independently checked work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, 45% of the weight.',
@@ -235,7 +283,7 @@ describe('one competency whose name holds "and"', () => {
   it('names a single checked "Retrieval and evaluation" as written in the facts handed to the model', async () => {
     const checkedOnly = EVIDENCE.filter((e) => e.id === 'e1');
     const { useCases, calls } = setup(GOOD, { evidence: checkedOnly });
-    await useCases.explainRanking(ctx, 'sara', JOB);
+    await useCases.explainRanking(run, 'sara', JOB);
     const facts = calls.sources[0]?.find((s) => s.id === 'facts')?.text;
     expect(facts).toBe(
       'Independently checked work backs the heaviest competency: Retrieval and evaluation, {checkedWeight} of the weight.',
@@ -252,10 +300,10 @@ describe('Scenario: A reworded facts line is rejected, never shown', () => {
       citations: [cite('S1', 'Still resting on claims')],
     };
     const { useCases, calls } = setup({ statements: [GOOD.statements[1], reworded] });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     expect(JSON.stringify(explained)).not.toContain('based on claims');
-    await useCases.explainRanking(ctx, 'sara', JOB);
+    await useCases.explainRanking(run, 'sara', JOB);
     expect(calls.model).toBe(2);
   });
 });
@@ -280,7 +328,7 @@ describe('Scenario: Numbers come from the snapshot', () => {
     'A {madeUp} share',
   ])('rejects the model text %j and shows the template', async (text) => {
     const { useCases } = setup({ statements: [{ text, citations: [cite('S2', EXCERPT)] }] });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     expect(JSON.stringify(explained)).not.toContain('60%');
   });
@@ -294,7 +342,7 @@ describe('Scenario Outline: A number the model wrote is never shown', () => {
   it('shows a figure the statement quotes from the excerpt it cites', async () => {
     const text = 'The candidate authored 412 of 460 commits.';
     const { useCases } = setup(answer(text, 'S2', 'authored 412 of 460 commits'));
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('ai');
     expect(explained?.statements.map((s) => s.text)).toEqual([text]);
   });
@@ -312,7 +360,7 @@ describe('Scenario Outline: A number the model wrote is never shown', () => {
     ['a figure from another excerpt', 'The candidate authored 120 of 180 commits.', 'S2', '412 of 460 commits'],
   ])('rejects %s and shows the template', async (_, text, sourceId, quote) => {
     const { useCases } = setup(answer(text, sourceId, quote));
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     expect(JSON.stringify(explained)).not.toContain(text);
   });
@@ -332,7 +380,7 @@ describe('A figure is checked against the quote that is stored, not only the one
       ),
       { evidence },
     );
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     expect(JSON.stringify(explained)).not.toContain('18 months the candidate');
   });
@@ -364,7 +412,7 @@ describe('Scenario: The facts line holds placeholders, and a line copied from it
   // SAFETY: mutation check: citationOf returned the facts quote unfilled -> this test failed ({claimNames} was shown)
   it('accepts the copied line and shows the snapshot figures in its text and its facts quote, never a brace', async () => {
     const { useCases } = setup({ statements: [{ text: CLAIMS, citations: [cite('S1', CLAIMS)] }] });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     const shown = 'Still resting on claims: Cost and reliability, and Arabic NLP, 25% of the weight.';
     // The client trims the quote's final full stop.
     expect(explained).toMatchObject({
@@ -385,7 +433,7 @@ describe('Scenario: The facts line holds placeholders, and a line copied from it
     const { useCases } = setup({
       statements: [{ text: CLAIMS, citations: [cite('S1', '{claimNames}, {claimWeight')] }],
     });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     for (const s of explained?.statements ?? [])
       expect(s.text + s.citations.map((c) => c.quote).join('')).not.toMatch(/[{}]/);
@@ -411,7 +459,7 @@ describe('Statements the facts do not support are dropped', () => {
       },
       { evidence },
     );
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('ai');
     expect(explained?.statements.map((s) => s.text)).toEqual(['One competency still rest on claims.']);
   });
@@ -423,7 +471,7 @@ describe('Scenario: A statement without a citation is dropped', () => {
     const { useCases } = setup({
       statements: [...GOOD.statements.slice(1), { text: 'The candidate is a strong hire.', citations: [] }],
     });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('ai');
     expect(explained?.statements).toHaveLength(2);
     expect(explained?.statements.every((s) => s.citations.length > 0)).toBe(true);
@@ -433,7 +481,7 @@ describe('Scenario: A statement without a citation is dropped', () => {
     const { useCases } = setup({
       statements: [{ text: 'Work is checked.', citations: [cite('S2', 'authored all 460 commits')] }],
     });
-    expect((await useCases.explainRanking(ctx, 'sara', JOB))?.source).toBe('template');
+    expect((await useCases.explainRanking(run, 'sara', JOB))?.source).toBe('template');
   });
 });
 
@@ -441,7 +489,7 @@ describe('Scenario: Model unavailable', () => {
   it('shows a template from the same facts, marked as not AI', async () => {
     vi.mocked(recordFallback).mockClear();
     const { useCases } = setup(GOOD, { failure: 503 });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     // Scenario: A fallback is counted (AIV-P1-125).
     // SAFETY: mutation check: removed recordFallback from explainRanking's catch -> this assertion failed
@@ -459,7 +507,7 @@ describe('Scenario Outline: Tasks with a fallback keep it (AIV-P1-136)', () => {
   // SAFETY: mutation check: removed ContentFiltered from unusable -> this test failed (the refusal threw)
   it('a request the content filter refuses shows the template, as an outage does, after one request', async () => {
     const { useCases, calls } = setup(GOOD, { refused: true });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     expect(calls.model).toBe(1);
   });
@@ -472,7 +520,7 @@ describe('The template never states what the facts do not', () => {
       e.id === 'e1' ? { ...e, strength: 'supporting' as const, provenance: 'claim' as const } : e,
     );
     const { useCases } = setup(GOOD, { failure: 503, evidence });
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('template');
     const texts = explained?.statements.map((s) => s.text) ?? [];
     expect(texts).toContain('The cited work behind LLM systems in production is rag-service.');
@@ -490,7 +538,7 @@ describe('Rule 1.6 wording is enforced in code, not only asked of the model', ()
   // Here the checked work IS the heaviest (Sara's own evidence), so only a claim being "heaviest" is wrong.
   it('drops a statement calling the claims the heaviest, even when the checked work is', async () => {
     const { useCases } = setup({ statements: [say('{claimNames} are the heaviest.')] });
-    expect((await useCases.explainRanking(ctx, 'sara', JOB))?.source).toBe('template');
+    expect((await useCases.explainRanking(run, 'sara', JOB))?.source).toBe('template');
   });
 
   it.each([
@@ -503,7 +551,7 @@ describe('Rule 1.6 wording is enforced in code, not only asked of the model', ()
   ])('drops a statement saying %s, leaving the template', async (_, statement) => {
     const { useCases } = setup({ statements: [statement] }, { evidence });
     vi.mocked(recordFallback).mockClear();
-    expect((await useCases.explainRanking(ctx, 'sara', JOB))?.source).toBe('template');
+    expect((await useCases.explainRanking(run, 'sara', JOB))?.source).toBe('template');
     // Every statement dropped is a fallback too (AIV-P1-125).
     // SAFETY: mutation check: removed recordFallback from the statements.length === 0 branch -> this assertion failed
     expect(recordFallback).toHaveBeenCalledExactlyOnceWith('assessment.explainRanking', ctx.workspaceId, JOB);
@@ -524,7 +572,7 @@ describe("A rubric competency named like a banned word is a server fact, not the
       },
       { names },
     );
-    const explained = await useCases.explainRanking(ctx, 'sara', JOB);
+    const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('ai');
     expect(explained?.statements[0]?.text).toBe(
       'Still resting on claims: Test and verification, and Arabic NLP, 25% of the weight.',
@@ -535,16 +583,16 @@ describe("A rubric competency named like a banned word is a server fact, not the
 describe('Scenario: Explanation follows the snapshot', () => {
   it('is cached per snapshot id and written again for a new snapshot', async () => {
     const { useCases, calls, state } = setup(GOOD);
-    await useCases.explainRanking(ctx, 'sara', JOB);
-    await useCases.explainRanking(ctx, 'sara', JOB);
+    await useCases.explainRanking(run, 'sara', JOB);
+    await useCases.explainRanking(run, 'sara', JOB);
     expect(calls.model).toBe(1);
     state.latest = snapshot('r2');
-    const next = await useCases.explainRanking(ctx, 'sara', JOB);
+    const next = await useCases.explainRanking(run, 'sara', JOB);
     expect(calls.model).toBe(2);
     expect(next?.resultId).toBe('r2');
   });
 
   it('is null with no snapshot', async () => {
-    expect(await setup(GOOD, { latest: null }).useCases.explainRanking(ctx, 'sara', JOB)).toBeNull();
+    expect(await setup(GOOD, { latest: null }).useCases.explainRanking(run, 'sara', JOB)).toBeNull();
   });
 });

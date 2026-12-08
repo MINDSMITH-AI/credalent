@@ -64,19 +64,65 @@ redactErrors(PostgresJsTransaction.prototype, 'transaction');
  */
 const APP_TIMEOUTS = { lock_timeout: 10_000, statement_timeout: 60_000 };
 
+/** No pooled connection came free for a transaction within the pool's acquire time (AIV-P1-421). Names no value. */
+export class PoolTimeoutError extends Error {
+  override name = 'PoolTimeoutError';
+  constructor(waitedMs: number) {
+    super(`No database connection was free within ${waitedMs} ms`);
+  }
+}
+
+/**
+ * `db.transaction` that rejects with `PoolTimeoutError` when no connection is free within `ms`: postgres-js queues for
+ * ever. A transaction that gets its connection after the caller gave up rolls back at once, so it runs nothing.
+ */
+function acquiring(begin: Db['transaction'], ms: number): Db['transaction'] {
+  return (work, config) =>
+    new Promise((resolve, reject) => {
+      let gaveUp = false;
+      const timer = setTimeout(() => {
+        gaveUp = true;
+        reject(new PoolTimeoutError(ms));
+      }, ms);
+      begin(async (tx) => {
+        clearTimeout(timer);
+        if (gaveUp) throw new PoolTimeoutError(ms);
+        return work(tx);
+      }, config)
+        .then(resolve, reject)
+        .finally(() => clearTimeout(timer));
+    });
+}
+
 // shortcut: $client (raw postgres-js) is not redacted; use it only for role setup and end(); add a lint restriction once app code needs raw SQL
 /**
  * A Drizzle client over postgres-js. The caller owns the connection and closes it with `$client.end()`.
  * A URL without a password signs in with the managed identity's Entra token (Azure, ADR-008), always over verified
  * TLS because the token travels as the password. Without an identity endpoint the first connection fails clearly.
  * `timeouts: false` is for the migrator only: a migration may wait for its locks and run as long as it needs.
+ * `acquireTimeoutMs` bounds a transaction's wait for a free connection; `idleInTransactionMs` has PostgreSQL end a
+ * session whose transaction sits idle that long, and the pool opens a new one (AIV-P1-421).
  */
-export function createDb(url: string, options: { max?: number; clientId?: string; timeouts?: false } = {}): Db {
+// shortcut: the acquire timeout covers transactions only; a query outside one still queues, so add it there too if
+// app code ever reads outside `withWorkspace` under load.
+export function createDb(
+  url: string,
+  options: {
+    max?: number;
+    clientId?: string;
+    timeouts?: false;
+    acquireTimeoutMs?: number;
+    idleInTransactionMs?: number;
+  } = {},
+): Db {
   // `clientId` picks a second identity in one process (the worker's relay, AIV-P0-015); default AZURE_CLIENT_ID.
   const env = options.clientId ? { ...process.env, AZURE_CLIENT_ID: options.clientId } : process.env;
   const entra = new URL(url).password ? {} : { password: () => entraToken(env), ssl: 'verify-full' as const };
-  const connection = options.timeouts === false ? {} : { connection: APP_TIMEOUTS };
-  return drizzle(postgres(url, { max: options.max ?? 10, onnotice: () => {}, ...connection, ...entra }));
+  const idle = options.idleInTransactionMs && { idle_in_transaction_session_timeout: options.idleInTransactionMs };
+  const connection = options.timeouts === false ? {} : { connection: { ...APP_TIMEOUTS, ...idle } };
+  const db: Db = drizzle(postgres(url, { max: options.max ?? 10, onnotice: () => {}, ...connection, ...entra }));
+  if (options.acquireTimeoutMs) db.transaction = acquiring(db.transaction.bind(db), options.acquireTimeoutMs);
+  return db;
 }
 
 /** True when `select 1` answers within `timeoutMs`; never throws (readiness probes). */

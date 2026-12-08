@@ -89,6 +89,7 @@ import { ScoreHistory } from './ScoreHistory.tsx';
 //   cite an evidence item's quoted words (AIV-P1-033). It links to that item on its evidence card (AIV-P1-045), the
 //   first card that cites it when it backs two competencies, and stays plain text if no card cites the item;
 // - "Summary generated without AI" shows when the explanation is the template (AIV-P1-033), which the artboard does not draw;
+//   nor "Explanation unavailable, try again" when it could not be read or stored this time (AIV-P1-421);
 // - the fit line sits beside the big score, under the bar, not under both: it is the shared ScoreWithUncertainty's caption;
 // - a line under the fit gives the figures' basis, "Observed" (AGENTS.md 1.7), which the artboard does not draw;
 // - the big score is the 28 px title size, not 40 px, and the card's padding is the shared Card's 16 px, not 24 px:
@@ -348,9 +349,12 @@ export function CandidateProfile({
                     explanation={view.explanation}
                     onCards={new Set(view.competencies.flatMap((card) => card.items.map((item) => item.id)))}
                   />
-                  {feedback && view.resultId && view.explanation && view.explanation.statements.length > 0 && (
+                  {feedback &&
+                  view.resultId &&
+                  view.explanation !== 'unavailable' &&
+                  view.explanation?.statements.length ? (
                     <AiFeedback view={feedback({ subjectKind: 'explanation', subjectId: view.resultId })} />
-                  )}
+                  ) : null}
                 </section>
               )}
             </div>
@@ -508,6 +512,7 @@ export function RankingWhy({
   onCards: ReadonlySet<string>;
 }) {
   const t = useTranslations('candidateProfile');
+  if (explanation === 'unavailable') return <p className="text-body text-text-2">{t('explanationUnavailable')}</p>;
   if (!explanation || explanation.statements.length === 0)
     return <p className="text-body text-text-2">{t('noExplanation')}</p>;
   return (

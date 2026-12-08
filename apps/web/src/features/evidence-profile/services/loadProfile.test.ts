@@ -27,10 +27,22 @@ const fake = vi.hoisted(() => ({
   flags: vi.fn(),
   describe: vi.fn(),
   person: vi.fn(),
+  warn: vi.fn(),
   storage: true,
+  // Whether the profile's own transaction is open: the explanation's model call must not run inside it (AIV-P1-421).
+  open: false,
 }));
+const step = async (fn: (c: typeof ctx) => Promise<unknown>) => fn(ctx);
 vi.mock('@/server/workspace', () => ({
-  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
+  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
+    fake.open = true;
+    try {
+      return { value: await fn(ctx) };
+    } finally {
+      fake.open = false;
+    }
+  },
+  workspaceSteps: () => step,
   // The header's client (AIV-P1-264); `clientName` decides who may read it, tested in server/workspace.
   clientName: async (_ctx: unknown, clientId: string | null | undefined) => (clientId ? 'Falcon Pay' : null),
 }));
@@ -55,6 +67,12 @@ vi.mock('@/server/files', () => ({ getFiles: () => (fake.storage ? { files: { fi
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 vi.mock('@/server/assessment', () => ({
   getAssessment: () => ({ listRanking: fake.ranking, getLatestAssessment: fake.latest, explainRanking: fake.explain }),
+}));
+vi.mock('@credalent/observability', () => ({ log: { warn: fake.warn } }));
+vi.mock('next/navigation', () => ({
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('NEXT_')) throw error;
+  },
 }));
 
 const sara = { applicationId: 'a1', personId: SARA, displayName: 'Sara Al Qahtani', stage: 'new' };
@@ -287,10 +305,41 @@ describe('loadProfile', () => {
       // AIV-P1-256: the one cited CV line is scored, and the CV stores no position: no CV fact.
       cvFacts: null,
     });
-    expect(fake.explain).toHaveBeenCalledWith(ctx, SARA, JOB);
+    expect(fake.explain).toHaveBeenCalledWith(step, SARA, JOB);
     expect(fake.evidence).toHaveBeenCalledWith(ctx, SARA, JOB);
     expect(fake.rubric).toHaveBeenCalledWith(ctx.tx, ctx.workspaceId, JOB);
     expect(fake.cvParse).toHaveBeenCalledWith(ctx, 's-cv');
+  });
+
+  // SAFETY: mutation check: called explainRanking inside the inActiveWorkspace callback again -> this test failed
+  it('AIV-P1-421: the explanation is asked once the profile transaction has closed, in steps of its own', async () => {
+    assessed();
+    let openDuringExplain: boolean | undefined;
+    fake.explain.mockImplementation(async () => {
+      openDuringExplain = fake.open;
+      return { resultId: 'r1', source: 'ai', statements };
+    });
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ explanation: { source: 'ai', statements } });
+    expect(openDuringExplain).toBe(false);
+  });
+
+  // SAFETY: mutation check: rethrew every error in explanationOf -> this test failed (the profile did not load)
+  it('Scenario: Model failure shows the safe fallback: the profile without the explanation, nothing about the candidate logged', async () => {
+    assessed();
+    fake.explain.mockRejectedValue(new Error('Sara Al Qahtani: no connection was free'));
+    const profile = await loadProfile(SARA, JOB);
+    expect(profile).toMatchObject({ name: 'Sara Al Qahtani', fit: { status: 'scored' }, explanation: 'unavailable' });
+    expect(fake.warn).toHaveBeenCalledExactlyOnceWith(
+      { area: 'evidence-profile', 'error.type': 'Error' },
+      'ranking explanation failed',
+    );
+    expect(JSON.stringify(fake.warn.mock.calls)).not.toMatch(/Sara|Qahtani/);
+  });
+
+  it('a refusal in the explanation steps is still the 403 page, not the fallback', async () => {
+    assessed();
+    fake.explain.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
+    await expect(loadProfile(SARA, JOB)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 
   it('Scenario: Unusual content: the fit and the card are the same with the note as without it', async () => {

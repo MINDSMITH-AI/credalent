@@ -25,8 +25,14 @@ import {
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import { RubricApprovedV1, type Competency, type JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import { ForbiddenError, type Role, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import {
+  ForbiddenError,
+  type InWorkspace,
+  type Role,
+  type WorkspaceContext,
+  type WorkspacesContract,
+} from '@credalent/workspaces';
+import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -582,7 +588,7 @@ describe('Scenario: Who may read a ranking explanation, and the cache (AIV-P1-03
         createEvidence(workspaces, audit, () => NOW, applied).listEvidenceForCandidate(ctx, candidateId, jobId),
       identifiersOf: async () => ({ names: ['Sara Al Qahtani'], emails: [], phones: [] }),
     });
-  const explain = (userId: string) => as(userId, w1, (ctx) => explaining().explainRanking(ctx, SARA, sae));
+  const explain = (userId: string) => explaining().explainRanking((fn) => as(userId, w1, fn), SARA, sae);
 
   it('an interviewer with no grant on the job is refused before and after the cache is warm; the recruiter warms it once', async () => {
     await withWorkspace(app, w1, (tx) =>
@@ -615,6 +621,75 @@ describe('Scenario: Who may read a ranking explanation, and the cache (AIV-P1-03
     });
     expect(calls.model).toBe(1);
     expect(await stored()).toBe(1);
+  });
+
+  // AIV-P1-421, Scenarios "Profile views no longer hold a transaction while the model runs" and "The explanation is
+  // still written once, scoped and cited". The model waits until released, as a slow one does; the issue's own
+  // reproduction (every connection held, an 11th never returns) is in web-pools.test.ts.
+  // SAFETY: mutation check: ran generateStructured inside the read step (`inWorkspace`) of explainRanking -> this test
+  // failed (10 sessions idle in transaction, expected 0)
+  it('10 concurrent cache-miss views hold no transaction while the model runs; an 11th read answers within 1 s', async () => {
+    await admin.execute(sql`delete from assessment.explanation`);
+    // The web's pools (apps/web/src/server/db.ts): the main one, and the budget store's own.
+    const main = createDb(urlFor('aivera_app'), { max: 10, acquireTimeoutMs: 2_000 });
+    const budgetPool = createDb(urlFor('aivera_app'), { max: 2, acquireTimeoutMs: 2_000 });
+    const { promise: answered, resolve: answerNow } = Promise.withResolvers<void>();
+    let views: Promise<unknown>[] = [];
+    try {
+      const mainWorkspaces = createWorkspaces(
+        main,
+        createAudit(main, () => NOW),
+      );
+      let asked = 0;
+      const model = createAiClient({
+        provider: fakeProvider({ completion: JSON.stringify(answer) }),
+        budget: createAiTokenBudget(budgetPool),
+      });
+      const slow = createAssessment(mainWorkspaces, audit, jobs, () => NOW, applied, undefined, {
+        ai: {
+          generateStructured: async (input) => {
+            asked++;
+            await answered;
+            return model.generateStructured(input);
+          },
+        },
+        approvedRubric: createApprovedRubricReads().approvedRubric,
+        evidence: (ctx, candidateId, jobId) =>
+          createEvidence(mainWorkspaces, audit, () => NOW, applied).listEvidenceForCandidate(ctx, candidateId, jobId),
+        identifiersOf: async () => ({ names: ['Sara Al Qahtani'], emails: [], phones: [] }),
+      });
+      const step: InWorkspace = (fn) => mainWorkspaces.withWorkspace({ userId: RANA }, w1, fn);
+
+      const explaining10 = Array.from({ length: 10 }, () => slow.explainRanking(step, SARA, sae));
+      views = explaining10;
+      await until(() => asked === 10);
+      const idle = await admin.execute<{ n: number }>(
+        sql`select count(*)::int as n from pg_stat_activity where usename = 'aivera_app' and state like 'idle in transaction%'`,
+      );
+      expect(idle[0]?.n).toBe(0);
+      const started = performance.now();
+      const read = await step((ctx) => slow.getLatestAssessment(ctx, SARA, sae));
+      expect(performance.now() - started).toBeLessThan(1_000);
+      expect(read?.candidateId).toBe(SARA);
+
+      answerNow();
+      const explained = await Promise.all(explaining10);
+      // Written once, for the snapshot, and every view shows that stored text with its citation.
+      expect(await stored()).toBe(1);
+      expect(new Set(explained.map((e) => JSON.stringify(e))).size).toBe(1);
+      expect(explained[0]?.statements[0]?.citations[0]).toMatchObject({ quote: '412 of 460 commits' });
+      // Workspace B reads none of it with no repository filter, by row-level security alone.
+      const other = await withWorkspace(app, w2, (tx) =>
+        tx.execute<{ n: number }>(sql`select count(*)::int as n from assessment.explanation`),
+      );
+      expect(other[0]?.n).toBe(0);
+    } finally {
+      // A failed assertion must not leave the views waiting on the model, holding the pools open.
+      answerNow();
+      await Promise.allSettled(views);
+      await main.$client.end();
+      await budgetPool.$client.end();
+    }
   });
 });
 
