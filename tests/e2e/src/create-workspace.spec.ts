@@ -113,11 +113,14 @@ for (const theme of themes) {
     await other.fill('x'.repeat(201));
     await expect(page.getByRole('alert').filter({ hasText: 'At most 200 characters.' })).toBeVisible();
     await expectAccessible(page);
+    const posts: string[] = [];
+    page.on('request', (r) => r.method() === 'POST' && posts.push(r.url()));
     await page.getByRole('button', { name: 'Create your workspace' }).click();
     // SAFETY: mutation check: removed the preventDefault in onSubmit (useCreateWorkspaceController) -> this test failed
     // Nothing was sent: no server round trip, so no failed-create alert either.
     await expect(page.getByRole('alert').filter({ hasText: 'We could not create' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+    expect(posts).toHaveLength(0);
 
     // From the keyboard: the select, then the new field, then the button.
     await other.fill('');

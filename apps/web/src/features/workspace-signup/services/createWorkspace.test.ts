@@ -105,6 +105,7 @@ describe('createWorkspace (server action)', () => {
   });
 
   // AIV-P1-060 "The text never reaches logs or URLs"
+  // SAFETY: mutation check: echoed hiringFocusOther into the failed state's values -> this test failed
   it('on a service error with "Something else" text, neither the log nor the returned state holds the text', async () => {
     const log = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     workspaces.createWorkspace.mockRejectedValue(new Error('bad value: Clinical research coordinators'));
