@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
-import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import {
+  createCandidates,
+  createContactRecorder,
+  displayNamesInWorkspace,
+  nameUnnamedPerson,
+} from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import { createEvidence } from '@credalent/evidence/composition';
@@ -20,7 +25,6 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type { Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
-import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
@@ -31,11 +35,11 @@ import { approvedWorkspace } from './workspaces.ts';
 // invitation, each write previewed and confirmed. The stand-in client (OAUTH_TEST_CLIENT, server/oauth.ts) is a CIMD
 // client whose callback is intercepted, never reached; oauth.spec.ts covers consent, decline and the refused requests.
 // The workspace is approved with one admin, so the first run (AIV-P1-245) goes straight to "run"; its other answers are
-// apps/web/src/server/mcp.test.ts. The rubric is approved through the jobs contract (no tool approves one), and the
-// assessments are written as the worker leaves them (pilot-journey.spec.ts): this harness runs no worker.
-// shortcut: the 5 CVs arrive through intake's contract, not the upload page, and with no CV file there is no CV text to
-// plant a sentence in, so the contact checker covers emails, phones and meeting links only. This harness has Azurite
-// since AIV-P1-214: driving the upload page and planting the sentence is the rest of AIV-P1-249 (#911).
+// apps/web/src/server/mcp.test.ts. The rubric is approved through the jobs contract (no tool approves one). The 5 CVs
+// are uploaded on the page get_cv_upload_link opens, to Azurite (AIV-P1-214), each with a sentence planted in it; this
+// harness runs no worker, so what it leaves after reading and assessing each CV is written here as it writes it: the
+// name and contact details from the CV, the parsed CV source on the uploaded file with its claims and its note (the
+// planted sentence), and the assessment.
 
 const CLIENT_ID = 'https://client.credalent.example/oauth/metadata.json';
 const CALLBACK = 'https://client.credalent.example/callback';
@@ -54,15 +58,19 @@ async function within10s<T>(act: () => Promise<T>): Promise<T> {
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const ISO_TIME = /\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?/g;
 
+/** A synthetic sentence planted in every CV: CV text, which no tool result may hold (AGENTS.md 1.2, ADR-021). */
+const PLANTED = 'Planted for the privacy check: the orchid lantern ledger balances at dawn.';
+
 /**
- * Fails when a tool result, its structured content or its text, holds an email address, a phone number or a meeting
- * link (AGENTS.md 1.2, ADR-021). Ids and ISO times are removed first: their digit runs are not phone numbers.
+ * Fails when a tool result, its structured content or its text, holds an email address, a phone number, a meeting link
+ * or the planted CV sentence (AGENTS.md 1.2, ADR-021). Ids and ISO times are removed first: their digit runs are not
+ * phone numbers.
  */
-// The planted CV sentence joins these checks when the journey uploads its CVs (see the shortcut at the top).
 // SAFETY: mutation check: get_candidate_evidence showed the candidate's stored email after the name -> the journey
-// failed here
+// failed here; get_candidate_evidence showed the CV's note excerpt in its summary -> the journey failed here
 function expectNoContactData(result: unknown) {
   const text = JSON.stringify(result).replace(UUID, '').replace(ISO_TIME, '');
+  expect(text).not.toContain(PLANTED.slice(0, 40));
   expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
   expect(text).not.toMatch(/\+?\d(?:[\s().-]?\d){7,}/);
   expect(text).not.toMatch(/teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|zoom\.us/i);
@@ -130,6 +138,7 @@ function modules(db: ReturnType<typeof createDb>) {
   const jobs = createJobs(workspaces, audit);
   const applied = createCandidateJobResolver(jobs);
   return {
+    audit,
     workspaces,
     jobs,
     intake: createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit),
@@ -161,32 +170,65 @@ const CLAIMS = [
   'Shipped a merchant help assistant.',
 ];
 
+/** The five synthetic CVs, each naming its candidate and holding the planted sentence. */
+const cvsFor = (stamp: string) =>
+  CANDIDATES.map((name, i) => ({
+    name: `cv-journey-${i + 1}.pdf`,
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(`%PDF-1.4\n% Synthetic CV ${stamp}-${i}: ${name}. ${PLANTED}\n`),
+  }));
+
+/** The recruiter adds the five CVs on the upload page, through its Add CVs dialog: uploaded, checked, confirmed. */
+async function uploadCvs(page: Page, cvs: ReturnType<typeof cvsFor>) {
+  await page.getByRole('button', { name: 'Add CVs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add CVs' });
+  await dialog.getByRole('radio', { name: 'Referral' }).check();
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Choose CV files' }).click();
+  await (await chooser).setFiles(cvs);
+  await expect(dialog.getByRole('heading', { name: 'Check before adding: 5 files read' })).toBeVisible();
+  await dialog
+    .getByRole('checkbox', {
+      name: 'I am responsible for having the right to process these CVs for Platform Engineer.',
+    })
+    .check();
+  await dialog.getByRole('button', { name: 'Add 5 CVs' }).click();
+  await expect(dialog.getByText(/^5 people added to Platform Engineer\./)).toBeVisible();
+}
+
 /**
- * Five synthetic CVs on the job, each with an email and a phone the tools must never return, read and assessed as the
- * worker leaves them: a checked repository for the first competency, ranked by level, and claims that widen "up to".
- * The first (top-ranked) candidate's claims are the two the evidence request asks about.
+ * What the worker leaves once it has read and assessed each uploaded CV: the person named from it with its email and
+ * phone (the tools must never return them), the parsed CV source on the uploaded file with its claims and the note
+ * holding the planted sentence, a checked repository for the first competency, ranked by level, and claims that widen
+ * "up to". The first (top-ranked) candidate's claims are the two the evidence request asks about.
  */
-async function addAssessedCandidates(workspaceId: string, adminId: string, jobId: string) {
+async function readAndAssessCvs(workspaceId: string, adminId: string, jobId: string, cvs: ReturnType<typeof cvsFor>) {
   const stamp = Date.now().toString(36);
-  await asAdmin(workspaceId, adminId, async ({ intake, evidence, assessment }, ctx) => {
+  await asAdmin(workspaceId, adminId, async ({ audit, evidence, assessment }, ctx) => {
     const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, jobId);
     if (!rubric) throw new Error('The rubric was not approved.');
     const [shown, first, second] = rubric.competencies;
     if (!shown || !first || !second) throw new Error('The drafted rubric has fewer than three competencies.');
     for (const [i, displayName] of CANDIDATES.entries()) {
-      const { personId } = await receiveConfirmed(intake, ctx, {
-        jobId,
-        person: {
-          displayName,
-          identifiers: [
-            { type: 'email', value: `candidate-${i}+${stamp}@example.com` },
-            { type: 'phone', value: `+971 50 555 010${i}` },
-            { type: 'cv_hash', value: createHash('sha256').update(`${stamp}${i}`).digest('hex') },
-          ],
-          synthetic: true,
-        },
-        source: 'linkedin',
-        fileIds: [crypto.randomUUID()],
+      // The upload filed each CV under its hash: the person it made, unnamed, and the clean file.
+      const hash = createHash('sha256')
+        .update(cvs[i]?.buffer ?? '')
+        .digest('hex');
+      const [found] = await ctx.tx.execute<{ personId: string; fileId: string }>(
+        sql`select i.person_id as "personId", f.id as "fileId" from candidates.person_identifier i
+          join files.file f on f.sha256 = i.value and f.status = 'clean'
+          where i.type = 'cv_hash' and i.value = ${hash}`,
+      );
+      if (!found) throw new Error(`CV ${i + 1} was not added.`);
+      const { personId, fileId } = found;
+      expect(await nameUnnamedPerson(ctx.tx, workspaceId, personId, displayName)).toBe(true);
+      await audit.record(
+        { tx: ctx.tx, workspaceId, actor: { type: 'system' } },
+        { action: 'candidate.renamed', subject: { type: 'candidate', id: personId }, note: 'Named from the CV' },
+      );
+      await createContactRecorder()(ctx.tx, workspaceId, personId, {
+        emails: [`candidate-${i}+${stamp}@example.com`],
+        phones: [`+97150555010${i}`],
       });
       const claims = i === 0 ? CLAIMS : ['raised answer accuracy from 71% to 88%'];
       await evidence.recordEvidence(ctx, {
@@ -212,13 +254,13 @@ async function addAssessedCandidates(workspaceId: string, adminId: string, jobId
         ],
         synthetic: true,
       });
-      await evidence.recordEvidence(ctx, {
+      const { sourceId } = await evidence.recordEvidence(ctx, {
         candidateId: personId,
         source: {
           kind: 'cv',
           label: 'CV',
           url: null,
-          blobFileId: null,
+          blobFileId: fileId,
           capturedAt: new Date('2026-11-10T08:00:00.000Z'),
           checkedAt: null,
           checkMethod: null,
@@ -233,6 +275,13 @@ async function addAssessedCandidates(workspaceId: string, adminId: string, jobId
         })),
         synthetic: true,
       });
+      // The parse as it stores it (seed.ts mariaCvNote): parsed, and the planted line noted as unusual content.
+      await ctx.tx.execute(sql`insert into evidence.cv_parse (workspace_id, source_id, candidate_id, status)
+        values (${workspaceId}, ${sourceId}, ${personId}, 'parsed')`);
+      await ctx.tx.execute(sql`insert into evidence.source_note
+          (id, workspace_id, source_id, candidate_id, reason, excerpt, excerpt_span, created_at)
+        values (${crypto.randomUUID()}, ${workspaceId}, ${sourceId}, ${personId}, 'instruction', ${PLANTED}, 'page 1',
+          '2026-11-10T08:00:00.000Z')`);
       await assessment.assessCandidate(ctx, {
         candidateId: personId,
         jobId,
@@ -351,11 +400,13 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
   });
   expect(content<{ jobs: unknown[] }>(await call(client, 'list_jobs')).jobs).toHaveLength(1);
 
-  // The upload link opens Credalent's own upload page for this recruiter; the CVs arrive through intake (see the top).
+  // The upload link opens Credalent's own upload page for this recruiter, where the five CVs are added.
   const { link } = content<{ link: string }>(await call(client, 'get_cv_upload_link', { jobId }));
   await page.goto(link);
   await expect(page.getByRole('heading', { level: 1, name: 'Add CVs to Platform Engineer' })).toBeVisible();
-  await addAssessedCandidates(workspaceId, adminId, jobId);
+  const cvs = cvsFor(Date.now().toString(36));
+  await uploadCvs(page, cvs);
+  await readAndAssessCvs(workspaceId, adminId, jobId, cvs);
 
   await expect
     .poll(
