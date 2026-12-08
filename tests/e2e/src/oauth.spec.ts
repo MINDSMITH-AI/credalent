@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { expectAccessibleInBothThemes } from './a11y.ts';
-import { signIn, test } from './auth.ts';
+import { resealSession, signIn, test } from './auth.ts';
 import { css } from './gallery.ts';
 
 // AIV-P1-224 and AIV-P1-225: Credalent's authorization server for MCP clients, end to end with the stand-in client (OAUTH_TEST_CLIENT,
@@ -127,6 +127,24 @@ test('Scenario: Signing in goes through Entra External ID first, then the person
 
   // Scenario: Revocation stops the token: /oauth/revoke answers 200 (RFC 7009); the module scenarios are integration.
   expect((await request.post('/oauth/revoke', { form: { token: next.refresh_token } })).status()).toBe(200);
+});
+
+// AIV-P1-398: approving needs a sign-in in the last 10 minutes, so a copied cookie cannot mint a connector grant.
+test('Scenario: Consent needs a recent sign-in, and a fresh one issues the code', async ({
+  recruiter: page,
+  context,
+  baseURL,
+}) => {
+  await resealSession(context, baseURL ?? '', { signedInAt: Math.floor(Date.now() / 1000) - 40 * 60 });
+  await page.goto(authorizeUrl(baseURL ?? ''));
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Foauth%2Fconsent%3F.*&error=sign_in_again$/);
+  await expect(page.getByRole('alert').filter({ hasText: 'To connect an app, sign in again.' })).toBeVisible();
+  await signIn(page, { email: 'ap@example.com' });
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Allow Test client to use Credalent as you?' }),
+  ).toBeVisible();
+  const callback = await callbackAfter(page, () => page.getByRole('button', { name: 'Allow' }).click());
+  expect(callback.searchParams.get('code')).toBeTruthy();
 });
 
 test('Scenario: The person declines', async ({ recruiter: page, baseURL }) => {

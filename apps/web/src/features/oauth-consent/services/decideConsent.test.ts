@@ -7,7 +7,8 @@ import { decideConsent } from './decideConsent.ts';
 const issueCode = vi.fn(async () => 'code-1');
 const checkAuthorize = vi.fn();
 const forbidden = vi.hoisted(() => vi.fn());
-vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'u1' }));
+const recent = vi.fn(async () => true);
+vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'u1', signedInRecently: () => recent() }));
 vi.mock('@/server/publicEntry', () => ({ sessionEntry: (_why: string, handler: unknown) => handler }));
 vi.mock('@/server/oauth', () => ({
   checkAuthorize: (...args: unknown[]) => checkAuthorize(...args),
@@ -45,6 +46,21 @@ describe('decideConsent', () => {
     },
   );
 
+  // Scenario: Consent needs a recent sign-in (AIV-P1-398).
+  // SAFETY: mutation check: removed the signedInRecently check from decideConsent -> this test failed
+  it('"allow" from a sign-in older than 10 minutes issues no code and signs in again back to the consent', async () => {
+    recent.mockResolvedValueOnce(false);
+    const form = new FormData();
+    form.set('client_id', 'c');
+    form.set('decision', 'allow');
+    await expect(decideConsent(form)).rejects.toThrow(
+      'NEXT_REDIRECT;/sign-in?next=%2Foauth%2Fconsent%3Fclient_id%3Dc&error=sign_in_again',
+    );
+    expect(issueCode).not.toHaveBeenCalled();
+    expect(checkAuthorize).not.toHaveBeenCalled();
+  });
+
+  // Scenario: Consent with a fresh sign-in issues the code.
   it('"allow" on a valid request stores a code and returns to the host with it', async () => {
     checkAuthorize.mockResolvedValueOnce({ redirect_uri: 'https://client.credalent.example/cb', state: 's' });
     await expect(post('allow')).rejects.toThrow(

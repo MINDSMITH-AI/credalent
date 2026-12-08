@@ -38,9 +38,17 @@ export const rememberCookie = (remember: boolean) => ({
   maxAge: remember ? 15 * 60 : 0,
 });
 
-/** The sign-in page for a request that needs a session, remembering where it was going. */
-export const signInPath = (pathname: string, search: string, page = '/sign-in') =>
-  `${page}?${new URLSearchParams({ next: `${pathname}${search}` })}`;
+/**
+ * The cookie that marks a round trip through "Forgot password?" (AIV-P1-398): the sign-in it ends revokes every older
+ * session of that person, so a password reset ends sessions elsewhere. Set for 15 minutes, or cleared, like the above.
+ */
+export const RESET_COOKIE = '__Host-credalent-reset';
+
+export const resetCookie = (reset: boolean) => ({ ...rememberCookie(reset), name: RESET_COOKIE });
+
+/** The sign-in page for a request that needs a session, remembering where it was going, and why when it says. */
+export const signInPath = (pathname: string, search: string, page = '/sign-in', error?: 'sign_in_again') =>
+  `${page}?${new URLSearchParams({ next: `${pathname}${search}`, ...(error && { error }) })}`;
 
 // Email with password (the recruiter user flow) and Google (direct, AIV-P0-928). A user flow has one email method
 // (password, not one-time code), and Microsoft accounts cannot be added to it yet (docs/runbooks/recruiter-sign-in.md). `reset`
@@ -78,7 +86,7 @@ export function authorizationParams(email: string | undefined): Record<string, s
   return email ? { prompt: 'login', login_hint: email } : { prompt: 'login' };
 }
 
-type SignInError = 'unverifiedEmail' | 'emailNotConfirmed' | 'unavailable' | 'mfaRequired' | 'failed';
+type SignInError = 'unverifiedEmail' | 'emailNotConfirmed' | 'unavailable' | 'mfaRequired' | 'signInAgain' | 'failed';
 
 /** The message key for `?error=`: ours by name, anything else from Auth.js or the tenant is a generic failure. */
 export function signInError(value: string | string[] | undefined): SignInError | null {
@@ -88,6 +96,8 @@ export function signInError(value: string | string[] | undefined): SignInError |
   if (value === 'unavailable') return 'unavailable';
   // The console and admin settings need a second factor (AIV-P1-396): signing in again meets the tenant's MFA policy.
   if (value === 'mfa_required') return 'mfaRequired';
+  // Connecting an app needs a sign-in in the last 10 minutes (AIV-P1-398).
+  if (value === 'sign_in_again') return 'signInAgain';
   return 'failed';
 }
 

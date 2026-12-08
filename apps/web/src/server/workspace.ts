@@ -13,7 +13,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import type { z } from 'zod';
-import { getIdentity, getSessionUserId, sessionProof } from './auth';
+import { getIdentity, getSessionUserId, sessionProof, type SessionLimits } from './auth';
 import { getDb } from './db';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
@@ -41,6 +41,24 @@ function refused(error: unknown): void {
 export async function requireAdminSecondFactor(): Promise<void> {
   if ((await currentMembership())?.role !== 'admin') return;
   if (((await sessionProof())?.mfaAt ?? null) === null) redirect(SECOND_FACTOR);
+}
+
+/**
+ * The session limits the user's active workspace sets (AIV-P1-398): "Sign out after inactivity" and "Keep me signed in
+ * lasts", read in that workspace's own scope after the membership check; null with no workspace or no membership.
+ */
+export async function sessionLimits(userId: string): Promise<SessionLimits | null> {
+  const workspaceId = await getWorkspaces().activeWorkspace(userId);
+  if (!workspaceId) return null;
+  try {
+    return await getWorkspaces().withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const settings = await getWorkspaces().getSettings(ctx);
+      return { idleHours: settings.sessionIdleHours, maxDays: settings.sessionMaxDays };
+    });
+  } catch (error) {
+    if (error instanceof ForbiddenError) return null;
+    throw error;
+  }
 }
 
 /**

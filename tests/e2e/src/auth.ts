@@ -1,4 +1,6 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { decode, encode } from '@auth/core/jwt';
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { e2eAuthSecret } from '../playwright.config.ts';
 
 type SignInOptions = {
   email?: string;
@@ -34,6 +36,30 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   // The mocked Google plays the same page; its "Sign in with Google" marks the method.
   const tenantButton = button === 'Continue with Google' ? 'Sign in with Google' : 'Continue';
   await page.getByRole('button', { name: tenantButton }).click();
+}
+
+const SESSION = '__Host-credalent-session';
+
+/** The recruiter session token's payload, read with the e2e-only secret. */
+export async function readSession(context: BrowserContext) {
+  const token = (await context.cookies()).find((c) => c.name === SESSION)?.value ?? '';
+  const payload = await decode({ token, secret: e2eAuthSecret, salt: SESSION });
+  if (!payload) throw new Error('no session');
+  return payload;
+}
+
+/**
+ * Re-seals the recruiter session token with `changes` (AIV-P1-398), as if the app had issued it earlier: the server's
+ * clock cannot be moved from the browser.
+ */
+export async function resealSession(
+  context: BrowserContext,
+  baseURL: string,
+  changes: Record<string, number | boolean>,
+) {
+  const token = { ...(await readSession(context)), ...changes };
+  const value = await encode({ token, secret: e2eAuthSecret, salt: SESSION, maxAge: 30 * 24 * 60 * 60 });
+  await context.addCookies([{ name: SESSION, value, url: baseURL, httpOnly: true, secure: true, sameSite: 'Lax' }]);
 }
 
 /** A synthetic address no run has used, so a reused database starts it with no account and no application. */

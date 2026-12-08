@@ -547,6 +547,7 @@
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
       "unavailable": "Sign-in is not available here.",
       "mfaRequired": "Sign in again with your password and a second factor, such as a code sent to your email.",
+      "signInAgain": "To connect an app, sign in again. It keeps your account safe if someone else has your browser.",
       "failed": "Sign-in did not finish. Try again."
     }
   },
@@ -1950,6 +1951,11 @@
       "title": "Invitations and sign-in",
       "help": "How long an invitation to this workspace and a recruiter’s sign-in last.",
       "save": "Save timings"
+    },
+    "sessions": {
+      "title": "Your sessions",
+      "help": "Signs you out of Credalent in every browser, this one included. Use it if you lost a device or signed in on a shared computer.",
+      "signOutEverywhere": "Sign out everywhere"
     },
     "fields": {
       "clientShareLinkDays": {

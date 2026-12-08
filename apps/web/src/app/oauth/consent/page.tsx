@@ -7,7 +7,7 @@ import { decideConsent } from '@/features/oauth-consent/services/decideConsent.t
 import { switchConsentAccount } from '@/features/oauth-consent/services/switchConsentAccount.ts';
 import { AuthPage, inkMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { signInPath } from '@/features/sign-in/domain/signIn.ts';
-import { getIdentity, getSessionUserId } from '@/server/auth';
+import { getIdentity, getSessionUserId, signedInRecently } from '@/server/auth';
 import { checkAuthorize, oauthServer } from '@/server/oauth';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,6 +36,9 @@ export default async function ConsentPage({ searchParams }: PageProps<'/oauth/co
   // The person's own email, on their own page, never in a URL: it names the account the client will act as.
   const user = await getIdentity().getUser(userId);
   if (!user) redirect(signInPath('/oauth/consent', `?${new URLSearchParams(params)}`) as Route);
+  // AIV-P1-398: approving needs a sign-in in the last 10 minutes (decideConsent checks it again on the post).
+  if (!(await signedInRecently()))
+    redirect(signInPath('/oauth/consent', `?${new URLSearchParams(params)}`, undefined, 'sign_in_again') as Route);
   const { clientName, ...checked } = request;
   const fields = Object.fromEntries(Object.entries(checked).filter((e): e is [string, string] => e[1] !== undefined));
   const t = await getTranslations(defaultLocale, defaultTimeZone);

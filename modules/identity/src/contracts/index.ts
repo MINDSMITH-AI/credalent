@@ -74,4 +74,11 @@ export interface IdentityContract {
    * one from the pool while the first is held (AIV-P2-061).
    */
   getUser(id: string, within?: { tx: Tx }): Promise<User | null>;
+  /**
+   * Ends every session of the user signed in before now (AIV-P1-398): "Sign out everywhere" and a password reset. The
+   * session check refuses an older one on its next request (`sessionsValidAfter`).
+   */
+  revokeSessions(userId: string): Promise<void>;
+  /** When the user's sessions were last revoked, or null: a session signed in before it is refused. */
+  sessionsValidAfter(userId: string): Promise<Date | null>;
 }

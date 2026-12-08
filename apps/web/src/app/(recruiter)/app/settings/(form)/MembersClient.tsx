@@ -12,6 +12,8 @@ import { useInviteController } from '@/features/members/hooks/useInviteControlle
 import { useMembersController } from '@/features/members/hooks/useMembersController.ts';
 import { SettingsSection } from '@/features/settings/components/SettingsSection.tsx';
 import { SignInTimings } from '@/features/settings/components/SignInTimings.tsx';
+import { YourSessions } from '@/features/settings/components/YourSessions.tsx';
+import { signOutEverywhere } from '@/features/settings/services/signOutEverywhere.ts';
 import { SIGN_IN_KEYS, type WorkspaceSettings } from '@/features/settings/domain/settings.ts';
 import { useSettingsController } from '@/features/settings/hooks/useSettingsController.ts';
 
@@ -20,7 +22,7 @@ type Props = { members: MembersData | null; settings: WorkspaceSettings; canEdit
 
 /**
  * Members and roles (AIV-P1-003, AIV-P1-108): an admin's members table with "Invite member" and Edit; then "What each
- * role can do" and the folded invitation and sign-in timings. Only an admin lists members (`member.invite`), so anyone
+ * role can do", the folded invitation and sign-in timings, and "Sign out everywhere" (AIV-P1-398). Only an admin lists members (`member.invite`), so anyone
  * else sees the role guide and the timings, read-only.
  */
 export function MembersClient({ members, settings, canEdit, outbound }: Props) {
@@ -30,6 +32,7 @@ export function MembersClient({ members, settings, canEdit, outbound }: Props) {
     <>
       <RoleGuide />
       <SignInTimings view={timings} canEdit={canEdit} />
+      <YourSessions onSignOutEverywhere={signOutEverywhere} />
     </>
   );
   if (!members)

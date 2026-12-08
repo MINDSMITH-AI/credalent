@@ -1,12 +1,25 @@
 import { IdentityError } from '@credalent/identity';
 import { decode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authConfig, secondFactorAt, tokenMaxAge } from './auth';
+import { authConfig, secondFactorAt, sessionAlive, tokenMaxAge } from './auth';
 
 // Scenario: A refused sign-in adds nothing (AIV-P0-009): the log line holds no email, name or token (AGENTS.md 1.2).
 
 const upsert = vi.fn();
-vi.mock('@credalent/identity/composition', () => ({ createIdentity: () => ({ upsertUserFromIdToken: upsert }) }));
+// AIV-P1-398: when the user's sessions were last revoked, and the active workspace's limits.
+const validAfter = vi.fn(async (_userId: string): Promise<Date | null> => null);
+const revokeSessions = vi.fn(async (_userId: string) => {});
+const limits = vi.hoisted(() =>
+  vi.fn(async (_userId: string) => null as { idleHours: number; maxDays: number } | null),
+);
+vi.mock('@credalent/identity/composition', () => ({
+  createIdentity: () => ({
+    upsertUserFromIdToken: upsert,
+    sessionsValidAfter: (id: string) => validAfter(id),
+    revokeSessions: (id: string) => revokeSessions(id),
+  }),
+}));
+vi.mock('./workspace', () => ({ sessionLimits: (id: string) => limits(id) }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('./env', () => ({
   env: () => ({
@@ -334,7 +347,17 @@ describe('session length follows "Keep me signed in"', () => {
 
   it('the token holds only the user id, the choice, the sign-in time and the operator flag: no email or name', async () => {
     const { payload } = await issue(true);
-    expect(Object.keys(payload).toSorted()).toEqual(['exp', 'iat', 'jti', 'operator', 'remember', 'signedInAt', 'sub']);
+    expect(Object.keys(payload).toSorted()).toEqual([
+      'checkedAt',
+      'exp',
+      'iat',
+      'jti',
+      'lastSeen',
+      'operator',
+      'remember',
+      'signedInAt',
+      'sub',
+    ]);
   });
 });
 
@@ -377,7 +400,15 @@ describe('second factor (AIV-P1-396)', () => {
   it('the token holds the time of the second factor and none of the claims', async () => {
     const token = await signInWith('entra', { amr: ['pwd', 'mfa'], acr: 'x', auth_time: NOW });
     expect(token).toMatchObject({ mfaAt: NOW });
-    expect(Object.keys(token ?? {}).toSorted()).toEqual(['mfaAt', 'operator', 'remember', 'signedInAt', 'sub']);
+    expect(Object.keys(token ?? {}).toSorted()).toEqual([
+      'checkedAt',
+      'lastSeen',
+      'mfaAt',
+      'operator',
+      'remember',
+      'signedInAt',
+      'sub',
+    ]);
   });
 
   // Scenario: Google sign-in cannot open the console: a Google token never proves a second factor.
@@ -407,5 +438,74 @@ describe('second factor (AIV-P1-396)', () => {
       expect(recruiter?.[name]?.name).toContain('credalent-recruiter');
       expect(candidate?.[name]?.name).toContain('credalent-candidate');
     }
+  });
+});
+
+// AIV-P1-398: sessions end when they should.
+describe('session idle limit and revocation (AIV-P1-398)', () => {
+  const NOW = 1_765_000_000;
+  const MIN = 60;
+  const signedIn = { sub: 'user-1', remember: false, signedInAt: NOW - 2 * 60 * MIN };
+  const oneHour = { idleHours: 1, maxDays: 30 };
+
+  beforeEach(() => {
+    validAfter.mockResolvedValue(null);
+    limits.mockResolvedValue(null);
+  });
+
+  // Scenario: Idle timeout is enforced / Activity keeps the session alive.
+  // SAFETY: mutation check: removed the idle comparison from sessionAlive -> this test failed
+  it('a session idle longer than the workspace limit is refused; a recent request keeps it', () => {
+    expect(sessionAlive({ ...signedIn, lastSeen: NOW - 61 * MIN }, NOW, null, oneHour)).toBe(false);
+    expect(sessionAlive({ ...signedIn, lastSeen: NOW - 20 * MIN }, NOW, null, oneHour)).toBe(true);
+  });
+
+  it('"Keep me signed in" ends after the workspace\'s own length, never later', () => {
+    const remembered = { ...signedIn, remember: true, signedInAt: NOW - 8 * 24 * 60 * MIN, lastSeen: NOW };
+    expect(sessionAlive(remembered, NOW, null, { idleHours: 12, maxDays: 7 })).toBe(false);
+    expect(sessionAlive(remembered, NOW, null, { idleHours: 12, maxDays: 30 })).toBe(true);
+  });
+
+  // Scenario: Sign out everywhere kills a copied cookie / Password reset revokes sessions.
+  it('a session signed in before the revocation is refused; one signed in after, or in the same second, is not', () => {
+    const at = new Date((NOW - 60) * 1000 + 700);
+    expect(sessionAlive(signedIn, NOW, at, null)).toBe(false);
+    expect(sessionAlive({ ...signedIn, signedInAt: NOW - 60 }, NOW, at, null)).toBe(true);
+  });
+
+  // SAFETY: mutation check: sessions_valid_after comparison removed from jwt callback -> copied-cookie-refused test failed
+  it('copied-cookie-refused: the jwt callback drops a token signed in before the revocation', async () => {
+    const { callbacks } = authConfig(settings);
+    const token = { ...signedIn, signedInAt: Math.floor(Date.now() / 1000) - 60 };
+    expect(await callbacks?.jwt?.({ token } as never)).toMatchObject({ sub: 'user-1' });
+    validAfter.mockResolvedValueOnce(new Date());
+    expect(await callbacks?.jwt?.({ token } as never)).toBeNull();
+    expect(validAfter).toHaveBeenLastCalledWith('user-1');
+  });
+
+  it('the jwt callback reads the workspace limits after an hour, records lastSeen, and drops an idle token', async () => {
+    const { callbacks } = authConfig(settings);
+    const now = Math.floor(Date.now() / 1000);
+    const fresh = { ...signedIn, signedInAt: now - 30 * MIN, checkedAt: now - 30 * MIN, lastSeen: now - 30 * MIN };
+    expect(await callbacks?.jwt?.({ token: fresh } as never)).toMatchObject({ lastSeen: now });
+    expect(limits).not.toHaveBeenCalled();
+    limits.mockResolvedValue(oneHour);
+    const idle = { ...signedIn, signedInAt: now - 3 * 60 * MIN, checkedAt: now - 61 * MIN, lastSeen: now - 61 * MIN };
+    expect(await callbacks?.jwt?.({ token: idle } as never)).toBeNull();
+    expect(limits).toHaveBeenCalledWith('user-1');
+  });
+
+  it('a sign-in back from "Forgot password?" revokes the older sessions first', async () => {
+    upsert.mockResolvedValueOnce({ id: 'user-1', email: 'nadia@example.com' });
+    const { callbacks } = authConfig(settings, false, undefined, true);
+    expect(await callbacks?.signIn?.({ user: {}, profile, account: null } as never)).toBe(true);
+    expect(revokeSessions).toHaveBeenCalledWith('user-1');
+  });
+
+  it('an ordinary sign-in revokes nothing', async () => {
+    revokeSessions.mockClear();
+    upsert.mockResolvedValueOnce({ id: 'user-1', email: 'nadia@example.com' });
+    await authConfig(settings).callbacks?.signIn?.({ user: {}, profile, account: null } as never);
+    expect(revokeSessions).not.toHaveBeenCalled();
   });
 });

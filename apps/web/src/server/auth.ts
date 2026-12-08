@@ -9,7 +9,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server
 import { cache } from 'react';
 import { z } from 'zod';
 import { consoleOpenedCookie } from '@/features/ops/domain/ops.ts';
-import { REMEMBER_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
+import { REMEMBER_COOKIE, RESET_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getDb } from './db';
 import { env, type WebEnv } from './env';
 
@@ -18,8 +18,7 @@ import { env, type WebEnv } from './env';
 // (AIV-P0-928): the tenant cannot create Google users. The session is an encrypted JWT in an HTTP-only cookie holding
 // only the identity user id.
 
-// shortcut: platform session lengths; read sessionIdleHours and sessionMaxDays from the workspace settings when
-// AIV-P1-051 (#201) ships.
+// The platform's session lengths; a workspace may only shorten them (its sessionIdleHours and sessionMaxDays, sessionAlive).
 const EIGHT_HOURS = 8 * 60 * 60;
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 // ADR-012: an operator session also ends after one hour with no request, whatever the sign-in choice.
@@ -37,6 +36,33 @@ export function tokenMaxAge(token: Record<string, unknown> | undefined, nowSecon
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** The limits the active workspace sets on its members' sessions (AIV-P1-398, workspace settings). */
+export type SessionLimits = { idleHours: number; maxDays: number };
+
+// The workspace's limits are read again at most this often: the shortest idle limit is one hour, so a request after an
+// hour or more of inactivity always reads them.
+const LIMITS_EVERY = ONE_HOUR;
+
+/**
+ * Whether a session token is still good at `now` (AIV-P1-398): not signed in before the user's sessions were revoked
+ * (sign out everywhere, a password reset), and, when the workspace's limits were read, not idle longer than its "Sign
+ * out after inactivity" nor, with "Keep me signed in", older than its "Keep me signed in lasts". Exported for its test.
+ */
+export function sessionAlive(
+  token: Record<string, unknown>,
+  now: number,
+  validAfter: Date | null,
+  limits: SessionLimits | null,
+): boolean {
+  const signedInAt = typeof token['signedInAt'] === 'number' ? token['signedInAt'] : 0;
+  // Whole seconds, like signedInAt: the sign-in that follows a password reset in the same second stays good.
+  if (validAfter && signedInAt < Math.floor(validAfter.getTime() / 1000)) return false;
+  if (!limits) return true;
+  const lastSeen = typeof token['lastSeen'] === 'number' ? token['lastSeen'] : signedInAt;
+  if (now - lastSeen > limits.idleHours * ONE_HOUR) return false;
+  return !(token['remember'] === true && now - signedInAt > limits.maxDays * 24 * ONE_HOUR);
+}
 
 // The ID token's claims, validated at the trust boundary (AGENTS.md 3.7). `email_verified` stays undefined when absent;
 // identity decides what counts as verified (ADR-009 point 4).
@@ -160,6 +186,8 @@ export type SignInSide = {
   flowCookies: string;
   basePath: string;
   signInPage: string;
+  /** Whether the active workspace's session limits apply (recruiters; a candidate belongs to no workspace). */
+  workspaceLimits?: true;
 };
 
 const RECRUITER: SignInSide = {
@@ -167,6 +195,7 @@ const RECRUITER: SignInSide = {
   flowCookies: 'credalent-recruiter',
   basePath: '/api/auth',
   signInPage: '/sign-in',
+  workspaceLimits: true,
 };
 
 // Auth.js's flow cookies under the side's own names (AIV-P1-396); options as its secure defaults (15 minutes for the
@@ -185,12 +214,14 @@ const flowCookies = (prefix: string) => {
 
 /**
  * Exported for its test (auth.test.ts): the logger and the refusal path must never print personal data, and the
- * session length follows "Keep me signed in". `remember` is that choice, read from the sign-in request.
+ * session length follows "Keep me signed in". `remember` is that choice and `reset` whether the person came back from
+ * "Forgot password?", both read from the sign-in request.
  */
 export function authConfig(
   auth: NonNullable<WebEnv['auth']>,
   remember = false,
   side: SignInSide = RECRUITER,
+  reset = false,
 ): NextAuthConfig {
   return {
     secret: auth.secret,
@@ -270,6 +301,8 @@ export function authConfig(
           // the stored email (verified, lower-case) is what the operator list is compared with (operator.ts).
           user.id = found.id;
           user.email = found.email;
+          // AIV-P1-398: a password reset ends every session signed in before it; this sign-in starts after.
+          if (reset) await getIdentity().revokeSessions(found.id);
           return true;
         } catch (error) {
           if (error instanceof IdentityError) return `${side.signInPage}?error=${error.code}`;
@@ -281,9 +314,23 @@ export function authConfig(
       // token from before signedInAt existed is dropped (sign in again), or it would slide forever. The operator flag
       // sets the session length only; operator.ts checks the list per request. A person added to
       // PLATFORM_OPERATOR_EMAILS after signing in has no flag: platformOperator() sends them to sign in.
-      jwt: ({ token, user, account, profile }) => {
-        if (!user?.id) return typeof token.signedInAt === 'number' ? token : null;
+      // Each later request checks the token is still good (sessionAlive) and records the request time (`lastSeen`);
+      // a token that is not comes back null, so Auth.js drops the cookie and the proxy sends the person to sign in.
+      jwt: async ({ token, user, account, profile }) => {
         const now = nowSeconds();
+        if (!user?.id) {
+          if (typeof token.signedInAt !== 'number' || !token.sub) return null;
+          const userId = token.sub;
+          const checkedAt = typeof token['checkedAt'] === 'number' ? token['checkedAt'] : token.signedInAt;
+          const due = side.workspaceLimits === true && now - checkedAt >= LIMITS_EVERY;
+          const [validAfter, limits] = await Promise.all([
+            getIdentity().sessionsValidAfter(userId),
+            // Imported here: workspace.ts imports this file.
+            due ? import('./workspace').then((w) => w.sessionLimits(userId)) : null,
+          ]);
+          if (!sessionAlive(token, now, validAfter, limits)) return null;
+          return { ...token, lastSeen: now, ...(due && { checkedAt: now }) };
+        }
         const google = account?.provider === 'google';
         // Only our tenant's token can prove a second factor (AIV-P1-396); Google's never counts for the console.
         const mfaAt = google ? null : secondFactorAt(profile, auth.mfaAcr, now);
@@ -291,6 +338,8 @@ export function authConfig(
           sub: user.id,
           remember,
           signedInAt: now,
+          lastSeen: now,
+          checkedAt: now,
           operator: env().platformOperators.has(user.email ?? ''),
           ...(mfaAt !== null && { mfaAt }),
           ...(google && { google: true }),
@@ -307,8 +356,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
   const settings = env().auth;
   // Callers check authConfigured() first; reaching here without settings is a bug, not a user error.
   if (!settings) throw new Error('Recruiter sign-in is not configured.');
-  // Only the sign-in callback request uses it (startSignIn sets it); everywhere else the token already holds the choice.
-  return authConfig(settings, request?.cookies.get(REMEMBER_COOKIE)?.value === '1');
+  // Only the sign-in callback request uses them (startSignIn sets them); everywhere else the token holds the choice.
+  return authConfig(
+    settings,
+    request?.cookies.get(REMEMBER_COOKIE)?.value === '1',
+    RECRUITER,
+    request?.cookies.get(RESET_COOKIE)?.value === '1',
+  );
 });
 
 /**
@@ -332,10 +386,11 @@ export const sessionProxy = auth as unknown as (request: NextRequest, event: Nex
 /**
  * What the signed-in session proves, read from its encrypted token on the server only (the browser's session object has
  * none of it): signed in as an operator (its length, tokenMaxAge; the list is checked apart), the time a second factor
- * was proven (or null), and whether it was Google. Null with no live session. Once per request.
+ * was proven (or null), whether it was Google, and when it signed in (consent needs a recent sign-in, AIV-P1-398).
+ * Null with no live session. Once per request.
  */
 export const sessionProof = cache(
-  async (): Promise<{ operator: boolean; mfaAt: number | null; google: boolean } | null> => {
+  async (): Promise<{ operator: boolean; mfaAt: number | null; google: boolean; signedInAt: number } | null> => {
     const settings = env().auth;
     const userId = await getSessionUserId();
     if (!settings || !userId) return null;
@@ -346,17 +401,30 @@ export const sessionProof = cache(
       salt: RECRUITER.cookie,
     }).catch(() => null);
     // The same session getSessionUserId() accepted, or nothing.
-    if (token?.sub !== userId) return null;
+    if (token?.sub !== userId || typeof token['signedInAt'] !== 'number') return null;
     return {
       operator: token['operator'] === true,
       mfaAt: typeof token['mfaAt'] === 'number' ? token['mfaAt'] : null,
       google: token['google'] === true,
+      signedInAt: token['signedInAt'],
     };
   },
 );
 
-/** The signed-in user's identity id, or null. The one way server code learns who is signed in (AIV-P0-010 builds on it). */
-export async function getSessionUserId(): Promise<string | null> {
+// AIV-P1-398: approving an MCP client needs a sign-in this recent, so a copied cookie cannot mint a connector grant.
+const RECENT_SIGN_IN = 10 * 60;
+
+/** Whether the session was signed in within the last 10 minutes (the OAuth consent's check). */
+export async function signedInRecently(): Promise<boolean> {
+  const proof = await sessionProof();
+  return proof !== null && nowSeconds() - proof.signedInAt <= RECENT_SIGN_IN;
+}
+
+/**
+ * The signed-in user's identity id, or null. The one way server code learns who is signed in (AIV-P0-010 builds on it).
+ * Once per request: each read checks the session against the database (sessionAlive).
+ */
+export const getSessionUserId = cache(async (): Promise<string | null> => {
   if (!authConfigured()) return null;
   return (await auth())?.user?.id || null;
-}
+});

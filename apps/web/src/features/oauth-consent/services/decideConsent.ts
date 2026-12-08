@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { signInPath } from '@/features/sign-in/domain/signIn.ts';
-import { getSessionUserId } from '@/server/auth';
+import { getSessionUserId, signedInRecently } from '@/server/auth';
 import { checkAuthorize, getOAuth, oauthServer, paramsOf } from '@/server/oauth';
 import { sessionEntry } from '@/server/publicEntry';
 
@@ -18,28 +18,30 @@ export const decideConsent = sessionEntry(
   'the signed-in recruiter allows or declines an MCP client acting as themselves; the code is bound to that user',
   async (form: FormData): Promise<void> => {
     const userId = await getSessionUserId();
+    // Only the request's own fields: not the button's value or Next.js's action fields ($ACTION_…).
+    const request = Object.entries(paramsOf(form)).filter(([name]) => !name.startsWith('$') && name !== 'decision');
+    const back = `?${new URLSearchParams(request)}`;
     // A session that ended between the page and the post signs in again and comes back to the same request.
-    if (!userId) {
-      // Only the request's own fields: not the button's value or Next.js's action fields ($ACTION_…).
-      const request = Object.entries(paramsOf(form)).filter(([name]) => !name.startsWith('$') && name !== 'decision');
-      redirect(signInPath('/oauth/consent', `?${new URLSearchParams(request)}`) as Route);
-    }
+    if (!userId) redirect(signInPath('/oauth/consent', back) as Route);
+    // AIV-P1-398: no code for a sign-in older than 10 minutes; signing in again comes back to the same request.
+    if (!(await signedInRecently())) redirect(signInPath('/oauth/consent', back, undefined, 'sign_in_again') as Route);
     const server = oauthServer();
     if (!server) notFound();
-    let request;
+    let checked;
     try {
-      request = await checkAuthorize(paramsOf(form), server);
+      checked = await checkAuthorize(paramsOf(form), server);
     } catch (error) {
       // A redirect, not forbidden(): a form action's rejection never shows the 403 page (AIV-P1-301).
       if (error instanceof OAuthError) redirect(NO_ACCESS);
       throw error;
     }
-    const back = new URL(request.redirect_uri);
-    if (form.get('decision') === 'allow') back.searchParams.set('code', await getOAuth().issueCode(userId, request));
-    else back.searchParams.set('error', 'access_denied');
-    if (request.state !== undefined) back.searchParams.set('state', request.state);
-    back.searchParams.set('iss', server.issuer);
+    const callback = new URL(checked.redirect_uri);
+    if (form.get('decision') === 'allow')
+      callback.searchParams.set('code', await getOAuth().issueCode(userId, checked));
+    else callback.searchParams.set('error', 'access_denied');
+    if (checked.state !== undefined) callback.searchParams.set('state', checked.state);
+    callback.searchParams.set('iss', server.issuer);
     // The host's own callback, one of the allowlisted redirects checked above.
-    redirect(back.toString() as Route);
+    redirect(callback.toString() as Route);
   },
 );
