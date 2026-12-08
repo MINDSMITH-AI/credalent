@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json' with { type: 'json' };
+import bannedWords from '../src/bannedWords.json' with { type: 'json' };
+import copyAllow from '../src/copyAllow.json' with { type: 'json' };
+import { lintCopy } from '../src/copyLint.ts';
 
 // Product voice rules for every user-facing message (AIV-P2-066, PRODUCT.md, AGENTS.md 1.7).
 const flatten = (o: object, prefix = ''): [string, string][] =>
@@ -138,5 +141,42 @@ describe('the message catalogue', () => {
 describe('Value dashboard jargon (AIV-P1-327)', () => {
   it('uses plain words: no internal jargon or "n/a" in any message', () => {
     expect(matching((text) => /North Star|Pilot pass line|\bn\/a\b/i.test(text))).toEqual([]);
+  });
+});
+
+describe('the copy lint (AIV-P1-352)', () => {
+  const banned = [{ word: 'rubric', use: 'scoring guide' }];
+  const run = (value: string, allowed: { key: string; word: string; reason: string }[] = []) =>
+    lintCopy({ a: { b: value } }, banned, allowed);
+
+  // SAFETY: mutation check: the banned-word branch removed from lintCopy -> this test failed
+  it('names the key, the banned word and the term to use', () => {
+    expect(run('Approve the rubric.').errors).toEqual(['a.b: "rubric" is banned, say "scoring guide"']);
+  });
+
+  it.each(["don't", 'a "word"'])('fails on straight quotes: %s', (value) => {
+    expect(run(value).errors).toEqual([expect.stringContaining('a.b: straight quote')]);
+  });
+
+  it('passes ICU escapes, plural blocks and tag attributes', () => {
+    const value = "It''s {n, plural, one {# job} other {# jobs}} '{'x'}' <a href=\"/x\">link</a>";
+    expect(run(value).errors).toEqual([]);
+  });
+
+  it('passes an explicit exception and prints its reason', () => {
+    const result = run('Approve the rubric.', [{ key: 'a.b', word: 'rubric', reason: 'quoted route name' }]);
+    expect(result).toEqual({ errors: [], notes: ['a.b: "rubric" allowed, quoted route name'] });
+  });
+
+  it('passes on the production catalogue with no exclusions', () => {
+    expect(lintCopy(en, bannedWords, copyAllow)).toEqual({ errors: [], notes: [] });
+    expect(copyAllow).toEqual([]);
+  });
+
+  it('keeps one sign-up label per side', () => {
+    for (const key of ['home.createWorkspace', 'home.nav.createWorkspace', 'signIn.createWorkspace', 'signup.submit'])
+      expect(message(key), key).toBe('Create workspace');
+    for (const key of ['candidate.shell.createAccount', 'candidate.signup.create', 'candidate.signIn.createAccount'])
+      expect(message(key), key).toBe('Create free account');
   });
 });

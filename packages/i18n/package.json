@@ -7,7 +7,7 @@
     "./react": "./src/react.ts"
   },
   "scripts": {
-    "lint": "oxlint --deny-warnings .",
+    "lint": "oxlint --deny-warnings . && node src/copyLint.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
