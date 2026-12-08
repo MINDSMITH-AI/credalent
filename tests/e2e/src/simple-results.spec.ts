@@ -80,6 +80,13 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   const chart = page.getByRole('region', { name: 'Match against proof' });
   await expect(chart.getByRole('img', { name: /^Arjun Menon: 64% match, \d+% verified$/ })).toBeVisible();
   await expect(chart).toContainText('3 candidates have no verified share yet and are not plotted.');
+  // AIV-P1-385: first names on the dots, each dot a keyboard stop, the zones explained, the top-3 rule stated.
+  const dot = chart.getByRole('img', { name: /^Arjun Menon: 64% match/ });
+  await expect(dot).toContainText('Arjun');
+  await dot.focus();
+  await expect(dot).toBeFocused();
+  await expect(chart).toContainText('Interview now: a match of 70% or more');
+  await expect(chart).toContainText('Filled dots are your top 3 with a score.');
   // The same figures as a table, opened by keyboard.
   await chart.locator('summary').focus();
   await page.keyboard.press('Enter');

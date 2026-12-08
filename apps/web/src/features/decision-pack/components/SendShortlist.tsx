@@ -8,6 +8,7 @@ import {
   Dialog,
   Input,
   Label,
+  ReviewBadge,
   SegmentedControl,
   Textarea,
   buttonClassName,
@@ -284,7 +285,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
                         : t('decisionPack.send.verified', { percent: r.verified })}
                     </span>
                   </span>
-                  <Chip>{t(`ranking.suggestion.${r.suggestion}`)}</Chip>
+                  <ReviewBadge review={r.suggestion} label={t(`ranking.suggestion.${r.suggestion}`)} />
                 </span>
               }
             />

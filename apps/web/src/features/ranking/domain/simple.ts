@@ -109,7 +109,12 @@ export const strengths = (skills: readonly Skill[]): Strength[] =>
 export const gap = (skills: readonly Skill[]) =>
   skills.filter((s) => s.proven < s.levelNeeded).toSorted((a, b) => b.weightPercent - a.weightPercent)[0]?.name ?? null;
 
-/** "Best at": the skill proven highest, the heavier on a tie; null with nothing proven. */
+/**
+ * "Best at": the skill proven highest, the heavier on a tie; null with nothing proven at or above the job's need, so a
+ * line never praises a weakness (AIV-P1-385).
+ */
 export const bestAt = (skills: readonly Skill[]) =>
-  skills.filter((s) => s.proven > 0).toSorted((a, b) => b.proven - a.proven || b.weightPercent - a.weightPercent)[0]
-    ?.name ?? null;
+  // SAFETY: only a skill proven at the need can be "best at".
+  skills
+    .filter((s) => s.proven > 0 && s.proven >= s.levelNeeded)
+    .toSorted((a, b) => b.proven - a.proven || b.weightPercent - a.weightPercent)[0]?.name ?? null;

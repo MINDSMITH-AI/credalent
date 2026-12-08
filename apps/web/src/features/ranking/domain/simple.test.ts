@@ -174,5 +174,7 @@ describe('strengths, gap and best at', () => {
     expect(gap([skill('Automated test suites', 14, 4, 4, 5)])).toBeNull();
     expect(bestAt(skills)).toBe('Test frameworks');
     expect(bestAt([skill('Programming', 10, 4, 0, 3)])).toBeNull();
+    // SAFETY: mutation check: dropped the `proven >= levelNeeded` filter from `bestAt` -> this test failed ('Cost and reliability').
+    expect(bestAt([skill('Cost and reliability', 10, 3, 1)])).toBeNull();
   });
 });

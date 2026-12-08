@@ -25,7 +25,7 @@
 //   the bar's name.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, MatchRing, NeedLevelBar, StatusBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import { Button, Card, MatchRing, NeedLevelBar, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -113,10 +113,7 @@ export function GlanceSummary({
                   {t('evidenceProfile.simple.rankOf', { rank: score.rank, total: scored(rows).length })}
                 </span>
                 {/* SAFETY: a suggestion orders attention; it rejects, contacts and hides no one (AGENTS.md 1.5). */}
-                <StatusBadge
-                  status={suggestion(score) === 'interview' ? 'supported' : 'informational'}
-                  label={t(`ranking.suggestion.${suggestion(score)}`)}
-                />
+                <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
               </p>
               <p className="font-display text-section font-bold text-text">
                 {t(`evidenceProfile.simple.line.${suggestionLine(score, topPick(rows) === row?.personId)}`, { name })}
