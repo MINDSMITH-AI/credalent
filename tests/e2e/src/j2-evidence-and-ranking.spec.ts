@@ -24,12 +24,12 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P1-050, journey J2 (docs/01-design/journeys.md) in two parts, each axe clean in light and dark on every screen.
 // Part 1 walks the recruiter's pages on AP's workspace "Demo" (seed.ts, where Sara Al Qahtani is 68 up to 84): Inbox,
 // Import, Evidence, the ranking, a bulk evidence request previewed and cancelled (nothing sent), Sara's profile, Compare
-// three, all candidates, and Calibrate. Part 2 is the evidence loop in a workspace of its own, so Demo's rows stay as
+// three, and all candidates. Part 2 is the evidence loop in a workspace of its own, so Demo's rows stay as
 // the other specs expect them: a bulk request sent after its preview, a candidate's answer on the upload page, and the
 // re-assessed profile.
 // Where this differs from the ticket's wording: the preview reads "Preview: evidence requests to 2 people"; new
-// evidence shows as "Sent by the candidate"; Calibrate is blocked in the pilot (AIV-P1-279), so it is asserted as
-// Blocked; the e2e harness runs no worker, so the worker's step (evidence from the answer, then the re-assessment) is
+// evidence shows as "Sent by the candidate"; Calibrate is hidden until built (AIV-P1-330, job-header.spec.ts), so it
+// is not walked; the e2e harness runs no worker, so the worker's step (evidence from the answer, then the re-assessment) is
 // written through the contracts, as evidence-portal.spec.ts and desk.spec.ts do; the emailed request's link cannot be
 // read back, so the candidate who answers has her request sent through the module, as portalRequest.ts does.
 
@@ -55,7 +55,7 @@ const messages = () =>
     async (tx) => (await tx.execute<{ n: number }>(sql`select count(*)::int as n from notifications.message`))[0]?.n,
   );
 
-test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Compare, all candidates, Calibrate', async ({
+test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Compare, all candidates', async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -79,7 +79,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
   const jobId = new URL(page.url()).pathname.split('/')[3] ?? '';
   expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
-  await expect(stages(page)).toHaveCount(7);
+  await expect(stages(page)).toHaveCount(6);
 
   await page.goto(`/app/jobs/${jobId}/import`);
   await expect(page).toHaveTitle('Senior AI Engineer: Bring in candidates · Credalent');

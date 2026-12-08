@@ -69,8 +69,9 @@ for (const width of [1440, 1024, 390]) {
     // The element holding the sentence text: unfixed, the text is loose flex items and this is the footer row itself.
     const sentence = page.getByText(/^Showing \d+ people?, furthest along first\./);
     await expect(sentence).toContainText('open the job from Jobs.');
-    // Fails without the span wrapper in DataTable: the match is then the flex row (a DIV).
-    expect(await sentence.evaluate((e) => [e.tagName, getComputedStyle(e).display])).toEqual(['SPAN', 'inline']);
+    // Fails without the span wrapper in DataTable: the match is then the flex row (a DIV). The span is the row's one
+    // flex item, so its computed display is block, not inline.
+    expect(await sentence.evaluate((e) => e.tagName)).toBe('SPAN');
     const link = sentence.getByRole('link', { name: 'Jobs', exact: true });
     await expect(link).toBeVisible();
     // Tab (not focus()) to the link: it is reachable and shows a focus ring.
