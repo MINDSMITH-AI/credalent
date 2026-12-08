@@ -98,9 +98,20 @@ describe('createWorkspace (server action)', () => {
     workspaces.createWorkspace.mockRejectedValue(new Error('duplicate key: Demo Hiring Co, Nadia Freelance'));
     await expect(submit({ company: 'Demo Hiring Co', hiringFocus: 'sales' })).resolves.toEqual({
       error: 'failed',
-      values: { company: 'Demo Hiring Co', hiringFocus: 'sales' },
+      values: { company: 'Demo Hiring Co' },
     });
     expect(log).toHaveBeenCalledOnce();
     expect(String(log.mock.calls[0])).not.toMatch(/Demo Hiring|Nadia/);
+  });
+
+  // AIV-P1-060 "The text never reaches logs or URLs"
+  it('on a service error with "Something else" text, neither the log nor the returned state holds the text', async () => {
+    const log = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    workspaces.createWorkspace.mockRejectedValue(new Error('bad value: Clinical research coordinators'));
+    const state = await submit({ hiringFocus: 'other', hiringFocusOther: 'Clinical research coordinators' });
+    expect(state.error).toBe('failed');
+    expect(JSON.stringify(state)).not.toMatch(/Clinical research/);
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0])).not.toMatch(/Clinical research/);
   });
 });

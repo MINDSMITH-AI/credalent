@@ -146,7 +146,7 @@ describe('Scenario: What I hire for, when it is "Something else", is stored with
         synthetic: true,
         creatorUserId: ALEX,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/workspace_hiring_focus_other_check/);
   });
 });
 

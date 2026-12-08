@@ -29,7 +29,7 @@ export const createWorkspace = sessionEntry(
     if (!user) redirect(NO_ACCESS);
     const failed: CreateWorkspaceState = {
       error: 'failed',
-      values: { company: String(form.get('company') ?? ''), hiringFocus: String(form.get('hiringFocus') ?? '') },
+      values: { company: String(form.get('company') ?? '') },
     };
     try {
       const input = parseCreateWorkspaceForm(form, await getCatalogue().getPublishedCatalogue());
