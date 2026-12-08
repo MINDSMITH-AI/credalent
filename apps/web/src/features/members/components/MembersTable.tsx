@@ -10,7 +10,7 @@ import {
   type MemberRow,
   type Option,
 } from '../domain/members.ts';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
@@ -35,38 +35,37 @@ type RowActions = Pick<MembersTableProps, 'action' | 'pending' | 'onOpenDialog'>
 
 const Hidden = ({ name, value }: { name: string; value: string }) => <input type="hidden" name={name} value={value} />;
 
-function PersonCell({ row }: { row: MemberRow }) {
+// The name (or the title shown in the app, "CPO, Payments") over the email, as the artboard draws it.
+function MemberCell({ row }: { row: MemberRow }) {
   const detail = [row.name, row.title].filter(Boolean).join(' · ');
   return (
-    <div className="flex flex-col">
-      <span className="text-text">{row.email}</span>
-      {detail && <span className="text-meta text-text-2">{detail}</span>}
+    <div className="flex min-w-45 flex-col">
+      <span className="font-semibold text-text">{detail || row.email}</span>
+      {detail && <span className="text-meta text-text-2">{row.email}</span>}
     </div>
   );
 }
 
+// "Hiring owner · invited": an open invitation carries its state after the role.
 function RoleCell({ row }: { row: MemberRow }) {
-  return useTranslations('members')(`roles.${row.role}`);
+  const t = useTranslations('members');
+  const role = t(`roles.${row.role}`);
+  return row.kind === 'invitation' ? t(`roleStatus.${statusKey(row)}`, { role }) : role;
 }
 
 function JobsCell({ row }: { row: MemberRow }) {
   const t = useTranslations('members.table');
-  return jobsCell(row, { all: t('allJobs'), none: t('noJobs') });
+  return <span className="text-text-2">{jobsCell(row, { all: t('allJobs'), none: t('noJobs') })}</span>;
 }
 
-function StatusCell({ row }: { row: MemberRow }) {
-  return useTranslations('members')(`status.${statusKey(row)}`);
-}
-
-type Row = MemberRow & { actions: ReactNode };
+type Row = MemberRow & { edit: ReactNode };
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'person' | 'role' | 'jobs' | 'status' | 'actions' })[] = [
-  { id: 'person', cell: (row) => <PersonCell row={row} /> },
+const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'member' | 'role' | 'jobs' | 'edit' })[] = [
+  { id: 'member', cell: (row) => <MemberCell row={row} /> },
   { id: 'role', cell: (row) => <RoleCell row={row} /> },
   { id: 'jobs', cell: (row) => <JobsCell row={row} /> },
-  { id: 'status', cell: (row) => <StatusCell row={row} /> },
-  { id: 'actions', cell: (row) => row.actions },
+  { id: 'edit', cell: (row) => row.edit },
 ];
 
 function ActionsCell({ row, action, pending, onOpenDialog }: RowActions & { row: MemberRow }) {
@@ -141,18 +140,39 @@ function ActionsCell({ row, action, pending, onOpenDialog }: RowActions & { row:
 }
 
 /**
- * Members and open invitations, with a "Jobs" column ("All jobs", or the job and client names). Each row changes the
- * member's role, edits a hiring owner's or interviewer's jobs, removes the member, or revokes the invitation; an
- * invitation sent by link also takes "Make a new link" (AIV-P1-205).
+ * Members and open invitations (AIV-P1-003, re-ported to the Settings artboard in AIV-P1-108): each row's member, role
+ * ("Hiring owner · invited"), the jobs they can see ("All jobs", or the job and client names), and "Edit". Edit opens
+ * the row's changes: the member's role, a hiring owner's or interviewer's jobs, removing the member; or revoking the
+ * invitation, and for one sent by link "Make a new link" (AIV-P1-205).
  */
 export function MembersTable(props: MembersTableProps) {
   const { rows, jobs, clients, action, state, pending, dialog, onOpenDialog, onCloseDialog, link } = props;
   const t = useTranslations('members');
   const open = dialog && rows.find((r) => r.id === dialog.id);
+  // Edit can hand over to the Jobs or Remove dialog, which has no trigger: focus goes back to the row's Edit button, or
+  // stays put if the row is gone.
+  const opener = useRef<HTMLElement | null>(null);
+  const returnFocus = (event: Event) => {
+    if (!opener.current?.isConnected) return;
+    event.preventDefault();
+    opener.current.focus();
+  };
   const columns = cells.map((column) => ({ ...column, header: t(`table.${column.id}`) }));
-  const withActions = rows.map((row) => ({
+  const withEdit = rows.map((row) => ({
     ...row,
-    actions: <ActionsCell row={row} action={action} pending={pending} onOpenDialog={onOpenDialog} />,
+    edit: (
+      <Button
+        variant="ghost"
+        size="compact"
+        aria-label={t('actions.editFor', { email: row.email })}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          onOpenDialog({ kind: 'edit', id: row.id });
+        }}
+      >
+        {t('actions.edit')}
+      </Button>
+    ),
   }));
   const error = state.error && (
     <p role="alert" className="text-body text-err-text">
@@ -160,23 +180,35 @@ export function MembersTable(props: MembersTableProps) {
     </p>
   );
   return (
-    <section aria-labelledby="members-title" className="flex flex-col gap-3">
-      <h2 id="members-title" className="font-display text-section text-text">
-        {t('table.title')}
-      </h2>
+    <div className="flex flex-col gap-3">
       {!dialog && error}
       {link && <InviteLinkPanel {...link} />}
       <DataTable
         caption={t('table.caption')}
         columns={columns}
-        rows={withActions}
+        rows={withEdit}
         getRowId={(row) => row.id}
         emptyMessage={t('table.empty')}
       />
-      {open && (
+      {open && dialog.kind === 'edit' && (
         <Dialog
           open
           onOpenChange={(next) => !next && onCloseDialog()}
+          onCloseAutoFocus={returnFocus}
+          closeLabel={t('actions.close')}
+          title={t('editDialog.title', { email: open.email })}
+        >
+          <div className="flex flex-col gap-4 pb-4">
+            {error}
+            <ActionsCell row={open} action={action} pending={pending} onOpenDialog={onOpenDialog} />
+          </div>
+        </Dialog>
+      )}
+      {open && dialog.kind !== 'edit' && (
+        <Dialog
+          open
+          onOpenChange={(next) => !next && onCloseDialog()}
+          onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
           title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { email: open.email })}
           description={dialog.kind === 'remove' ? t('removeDialog.body') : undefined}
@@ -199,6 +231,6 @@ export function MembersTable(props: MembersTableProps) {
           </form>
         </Dialog>
       )}
-    </section>
+    </div>
   );
 }

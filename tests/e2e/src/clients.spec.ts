@@ -25,9 +25,9 @@ async function addClient(page: Page, name: string) {
 test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive one', async ({ page }) => {
   await signIn(page, { email: ZAID });
   await page.goto('/app/settings');
-  // The settings page's link; the sidebar has a "Clients" entry too (AIV-P1-165).
-  await page.getByRole('main').getByRole('link', { name: 'Clients' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
+  // The settings sections' link; the sidebar has a "Clients" entry too (AIV-P1-165).
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Clients' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Clients' })).toBeInViewport();
 
   // Scenario: Add a client.
   await addClient(page, 'Falcon Pay');
@@ -67,7 +67,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
 
   // AIV-P1-165 "Agencies have a Clients entry": the sidebar lists each client, linking to Jobs filtered to it.
   const sidebar = page.getByRole('navigation', { name: 'Primary' });
-  await expect(sidebar.getByRole('link', { name: 'Clients' })).toHaveAttribute('href', '/app/settings/clients');
+  await expect(sidebar.getByRole('link', { name: 'Clients' })).toHaveAttribute('href', '/app/settings#clients');
   await expect(sidebar.getByRole('link', { name: 'Dune Logistics' })).toBeVisible();
   await sidebar.getByRole('link', { name: 'Falcon Pay' }).focus();
   await page.keyboard.press('Enter');
@@ -107,7 +107,7 @@ for (const theme of themes)
     await signIn(page, { email: ZAID });
     await page.goto('/app/settings/clients');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Clients' })).toBeVisible();
     await expectAccessible(page);
     await page.goto('/app/jobs/new');
     await expect(page.getByLabel('Team or client')).toBeVisible();
@@ -126,10 +126,13 @@ test('Scenario: In-house workspaces have no clients', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: /^Team/ })).toBeVisible();
   await expect(page.getByLabel('Team or client')).toHaveCount(0);
   await page.goto('/app/settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  // Neither the settings link nor, AIV-P1-165, a sidebar "Clients" entry.
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspace settings' })).toBeVisible();
+  // Neither a settings section nor, AIV-P1-165, a sidebar "Clients" entry.
   await expect(page.getByRole('link', { name: 'Clients' })).toHaveCount(0);
-  // The settings loading boundary streams the page, so the not-found page arrives with status 200.
+  await expect(page.getByRole('heading', { name: 'Clients' })).toHaveCount(0);
+  // The old address lands on Settings, which has no Clients section here (AIV-P1-108).
   await page.goto('/app/settings/clients');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/settings#clients$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspace settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Clients' })).toHaveCount(0);
 });

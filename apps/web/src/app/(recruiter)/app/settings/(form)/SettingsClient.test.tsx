@@ -1,19 +1,22 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { editableSettingsSchema } from '@credalent/workspaces';
+import { HiringDefaults } from '@/features/settings/components/HiringDefaults.tsx';
+import { SignInTimings } from '@/features/settings/components/SignInTimings.tsx';
 import {
   DEFAULT_SETTINGS,
-  type EditableSettings,
+  DEFAULTS_KEYS,
+  SIGN_IN_KEYS,
+  type SettingsPatch,
   type WorkspaceSettings,
 } from '@/features/settings/domain/settings.ts';
 import { useSettingsController } from '@/features/settings/hooks/useSettingsController.ts';
-import { SettingsForm } from '@/features/settings/components/SettingsForm.tsx';
 
-// AIV-P1-052: the settings form with its controller; the server action is replaced by `save`.
+// AIV-P1-052, AIV-P1-108: the Hiring defaults and "Invitations and sign-in" forms with their controller; the server
+// action is replaced by `save`.
 vi.mock('@/features/settings/services/saveSettings.ts', () => ({ saveSettings: vi.fn() }));
 afterEach(cleanup);
 
@@ -22,110 +25,163 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-// The form saves every setting but the connector switch, which has its own page (AIV-P1-227).
-const EDITABLE = editableSettingsSchema.parse(DEFAULT_SETTINGS);
-const echo = async (s: EditableSettings): Promise<WorkspaceSettings> => ({ ...DEFAULT_SETTINGS, ...s });
-
+const echo = async (s: SettingsPatch): Promise<WorkspaceSettings> =>
+  ({ ...DEFAULT_SETTINGS, ...s }) as WorkspaceSettings;
+const pick = (keys: readonly string[], s: WorkspaceSettings = DEFAULT_SETTINGS) =>
+  Object.fromEntries(keys.map((k) => [k, s[k as keyof WorkspaceSettings]]));
 const SAVED = 'Settings saved. New links, invitations and sessions use them. Existing ones keep their expiry.';
 
-function Settings(props: {
-  saved?: WorkspaceSettings;
-  canEdit?: boolean;
-  save?: (s: EditableSettings) => Promise<WorkspaceSettings>;
-}) {
-  const view = useSettingsController(props.saved ?? DEFAULT_SETTINGS, props.save ?? echo);
+type Props = { saved?: WorkspaceSettings; canEdit?: boolean; save?: (s: SettingsPatch) => Promise<WorkspaceSettings> };
+
+function Defaults(props: Props) {
+  const view = useSettingsController(props.saved ?? DEFAULT_SETTINGS, DEFAULTS_KEYS, props.save ?? echo);
   return (
     <IntlProvider {...intl}>
-      <SettingsForm view={view} canEdit={props.canEdit ?? true} />
+      <HiringDefaults view={view} canEdit={props.canEdit ?? true} />
     </IntlProvider>
   );
 }
 
-const shortlist = () => screen.getByLabelText('Client shortlist link lasts');
+function SignIn(props: Props) {
+  const view = useSettingsController(props.saved ?? DEFAULT_SETTINGS, SIGN_IN_KEYS, props.save ?? echo);
+  return (
+    <IntlProvider {...intl}>
+      <SignInTimings view={view} canEdit={props.canEdit ?? true} />
+    </IntlProvider>
+  );
+}
 
-describe('Settings screen: SettingsForm with its controller', () => {
-  it('Scenario: An admin sees every setting with its current value and range', () => {
-    render(<Settings />);
-    for (const group of [
-      'Sharing and invitations',
-      'Sign-in',
-      'Candidates and evidence',
-      'Interviews',
-      'Value dashboard',
-      'Candidate feedback',
-    ])
-      expect(screen.getByRole('group', { name: group })).toBeTruthy();
-    expect(shortlist()).toHaveProperty('value', '14');
-    expect(shortlist().getAttribute('aria-describedby')).toContain('setting-clientShareLinkDays-hint');
-    expect(document.getElementById('setting-clientShareLinkDays-hint')?.textContent).toBe('1 to 30 days');
-    expect(screen.queryByText(/^Default:/)).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Save settings' })).toHaveLength(1);
+const reminders = () => screen.getByLabelText<HTMLSelectElement>('Evidence request reminders');
+const feedback = () => screen.getByLabelText<HTMLSelectElement>('Feedback to candidates not taken forward');
+const shortlist = () => screen.getByLabelText<HTMLInputElement>('Client shortlist link lasts');
+const saveDefaults = () => screen.getByRole('button', { name: 'Save defaults' });
+const selected = (select: HTMLSelectElement) => select.selectedOptions[0]?.textContent;
+
+describe('Hiring defaults', () => {
+  it('Scenario: the drawn rows, the guardrails with no control, and one primary button', () => {
+    render(<Defaults />);
+    expect(selected(reminders())).toBe('After 2 days, at most twice');
+    expect(selected(feedback())).toBe('Never');
+    for (const name of ['No automatic rejection', 'Human decision']) {
+      const row = screen.getByText(name).parentElement?.parentElement as HTMLElement;
+      expect(within(row).getByText('Always on')).toBeTruthy();
+      expect(within(row).queryByRole('combobox')).toBeNull();
+      expect(within(row).queryByRole('checkbox')).toBeNull();
+      expect(within(row).queryByRole('button')).toBeNull();
+    }
+    expect(screen.getAllByRole('button', { name: 'Save defaults' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Edit rounds' }).getAttribute('href')).toBe('/app/settings/rounds');
+    expect(screen.getByText('Links and reminders').closest('details')?.open).toBe(false);
   });
 
-  it('Scenario: Saving a change', async () => {
+  it('Scenario: Reminder presets save the stored timings, and only the defaults', async () => {
     const save = vi.fn(echo);
-    render(<Settings save={save} />);
-    await userEvent.clear(shortlist());
-    await userEvent.type(shortlist(), '7');
-    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-    expect(save).toHaveBeenCalledWith({ ...EDITABLE, clientShareLinkDays: 7 });
+    render(<Defaults save={save} />);
+    await userEvent.selectOptions(reminders(), 'After 3 days, once');
+    await userEvent.click(saveDefaults());
+    expect(save).toHaveBeenCalledWith({
+      ...pick(DEFAULTS_KEYS),
+      evidenceFollowUpAfterDays: 3,
+      evidenceFollowUpMax: 1,
+    });
     expect(await screen.findByText(SAVED)).toBeTruthy();
-    expect(shortlist()).toHaveProperty('value', '7');
-    expect(screen.getByText('Default: 14')).toBeTruthy();
-    // The next edit clears the message: it described the values as saved.
-    await userEvent.type(shortlist(), '0');
-    expect(screen.queryByText(SAVED)).toBeNull();
+    expect(selected(reminders())).toBe('After 3 days, once');
+  });
+
+  it('Scenario: "Never" sends no reminder and "Decided per job" turns feedback on', async () => {
+    const save = vi.fn(echo);
+    render(<Defaults save={save} />);
+    await userEvent.selectOptions(reminders(), 'Never');
+    await userEvent.selectOptions(feedback(), 'Decided per job');
+    await userEvent.click(saveDefaults());
+    expect(save).toHaveBeenCalledWith({
+      ...pick(DEFAULTS_KEYS),
+      evidenceFollowUpMax: 0,
+      candidateFeedbackEnabled: true,
+    });
+  });
+
+  it('Scenario: A stored value outside the presets', () => {
+    render(<Defaults saved={{ ...DEFAULT_SETTINGS, evidenceFollowUpAfterDays: 4, evidenceFollowUpMax: 2 }} />);
+    const custom = reminders().selectedOptions[0];
+    expect(custom?.textContent).toBe('Custom: after 4 days, at most 2 times');
+    expect(custom?.disabled).toBe(true);
   });
 
   // SAFETY: mutation check: parseForm accepted any number (no bounds check) -> this test failed (save was called)
-  it('Scenario: A value out of range is explained, not saved', async () => {
+  it('Scenario: A value out of range opens its folded timings, is explained, and is not saved', async () => {
     const save = vi.fn(echo);
-    render(<Settings save={save} />);
-    const idle = screen.getByLabelText('Sign out after inactivity');
-    await userEvent.clear(idle);
-    await userEvent.type(idle, '24');
-    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-    const error = screen.getByText('Enter a number from 1 to 12');
-    expect(idle.getAttribute('aria-describedby')).toContain(error.id);
-    expect(idle.getAttribute('aria-invalid')).toBe('true');
+    render(<Defaults save={save} />);
+    await userEvent.clear(shortlist());
+    await userEvent.type(shortlist(), '45');
+    await userEvent.click(saveDefaults());
+    const error = screen.getByText('Enter a number from 1 to 30');
+    expect(shortlist().getAttribute('aria-describedby')).toContain(error.id);
+    expect(shortlist().getAttribute('aria-invalid')).toBe('true');
+    expect(shortlist().closest('details')?.open).toBe(true);
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('Scenario: Other roles can read but not change', () => {
-    render(<Settings canEdit={false} saved={{ ...DEFAULT_SETTINGS, clientShareLinkDays: 7 }} />);
-    expect(screen.getByText('Only an admin can change these settings')).toBeTruthy();
-    expect(shortlist()).toHaveProperty('readOnly', true);
-    expect(screen.getByRole('checkbox')).toHaveProperty('disabled', true);
-    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Use default/ })).toBeNull();
-  });
-
-  it('Scenario: Restore a default', async () => {
+  it('Scenario: Saving a timing, then restoring its default', async () => {
     const save = vi.fn(echo);
-    render(<Settings save={save} saved={{ ...DEFAULT_SETTINGS, clientShareLinkDays: 7 }} />);
-    expect(screen.getByText('Default: 14')).toBeTruthy();
+    render(<Defaults save={save} />);
+    await userEvent.clear(shortlist());
+    await userEvent.type(shortlist(), '7');
+    await userEvent.click(saveDefaults());
+    expect(save).toHaveBeenLastCalledWith({ ...pick(DEFAULTS_KEYS), clientShareLinkDays: 7 });
+    expect(await screen.findByText('Default: 14')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Use default for Client shortlist link lasts' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-    expect(save).toHaveBeenCalledWith(EDITABLE);
-    expect(shortlist()).toHaveProperty('value', '14');
+    await userEvent.click(saveDefaults());
+    expect(save).toHaveBeenLastCalledWith(pick(DEFAULTS_KEYS));
     expect(screen.queryByText(/^Default:/)).toBeNull();
   });
 
-  it('Scenario: Loading and error states', async () => {
-    const { unmount } = render(
-      <IntlProvider {...intl}>
-        <SettingsForm view="loading" canEdit />
-      </IntlProvider>,
-    );
-    expect(screen.getByRole('button', { name: 'Save settings' })).toHaveProperty('disabled', true);
-    expect(screen.getByText('Loading settings…')).toBeTruthy();
-    unmount();
+  it('Scenario: Other roles read only', () => {
+    render(<Defaults canEdit={false} />);
+    expect(reminders().disabled).toBe(true);
+    expect(feedback().disabled).toBe(true);
+    expect(shortlist().readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save defaults' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Edit rounds' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Use default/ })).toBeNull();
+  });
 
-    render(<Settings save={() => Promise.reject(new Error('down'))} />);
-    await userEvent.clear(shortlist());
-    await userEvent.type(shortlist(), '9');
-    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  it('Scenario: A failed save keeps the edits', async () => {
+    render(<Defaults save={() => Promise.reject(new Error('down'))} />);
+    await userEvent.selectOptions(reminders(), 'After 3 days, once');
+    await userEvent.click(saveDefaults());
     expect((await screen.findByRole('alert')).textContent).toBe('Settings were not saved. Try again.');
-    expect(shortlist()).toHaveProperty('value', '9');
+    expect(selected(reminders())).toBe('After 3 days, once');
+  });
+});
+
+describe('Members and roles > Invitations and sign-in', () => {
+  it('saves only its own timings, with a secondary button', async () => {
+    const save = vi.fn(echo);
+    render(<SignIn save={save} />);
+    const invitations = screen.getByLabelText('Team invitations last');
+    await userEvent.clear(invitations);
+    await userEvent.type(invitations, '10');
+    const button = screen.getByRole('button', { name: 'Save timings' });
+    expect(button.className).not.toContain('bg-action');
+    await userEvent.click(button);
+    expect(save).toHaveBeenCalledWith({ invitationDays: 10, sessionIdleHours: 12, sessionMaxDays: 30 });
+  });
+
+  it('explains a value out of range and saves nothing', async () => {
+    const save = vi.fn(echo);
+    render(<SignIn save={save} />);
+    const idle = screen.getByLabelText('Sign out after inactivity');
+    await userEvent.clear(idle);
+    await userEvent.type(idle, '24');
+    await userEvent.click(screen.getByRole('button', { name: 'Save timings' }));
+    expect(screen.getByText('Enter a number from 1 to 12')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('is read-only for other roles', () => {
+    render(<SignIn canEdit={false} />);
+    expect(screen.getByLabelText<HTMLInputElement>('Team invitations last').readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save timings' })).toBeNull();
   });
 });

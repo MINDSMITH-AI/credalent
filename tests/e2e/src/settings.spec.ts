@@ -1,116 +1,240 @@
+import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
+import { createDb } from '@credalent/db/client';
+import { createJobs } from '@credalent/jobs/composition';
+import type { SettingsPatch } from '@credalent/workspaces';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
+import { expectRefused } from './refused.ts';
+import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
-// AIV-P1-052 J1: the workspace settings screen. seed.ts: Alex is the admin of Demo Hiring Co (all defaults); Zaid is a
-// recruiter in Oasis Talent.
+// AIV-P1-108, J1: Workspace settings in the Settings artboard's sections. A workspace of its own, so the timings other
+// specs read never change: its admin, a Head of Engineering who owns two jobs, and an open invitation for the CPO,
+// Payments. Zaid is a recruiter in Oasis Talent (seed.ts).
 
 const SAVED = 'Settings saved. New links, invitations and sessions use them. Existing ones keep their expiry.';
-const shortlist = (page: Page) => page.getByRole('textbox', { name: 'Client shortlist link lasts', exact: true });
-const save = (page: Page) => page.getByRole('button', { name: 'Save settings' });
+const stamp = Date.now();
+const admin = `settings.admin.${stamp}@example.com`;
+const name = `Settings Partners ${stamp}`;
+let workspaceId = '';
+let adminId = '';
 
-/**
- * Edits and saves until the form answers. The server renders the form with its values, so a field can be typed into
- * before React hydrates; hydration then keeps the loaded value in state and the save sends that (CI run 45877523565:
- * the out-of-range save sent "12", passing on retry). Each try edits again, so the first one after hydration counts.
- * Saving the same values again changes nothing.
- */
-const editAndSave = (page: Page, edit: () => Promise<void>, answered: () => Promise<void>) =>
-  expect(async () => {
-    await edit();
-    await save(page).click();
-    await answered();
-  }).toPass();
+async function inWorkspace<T>(run: (db: ReturnType<typeof createDb>) => Promise<T>) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    return await run(db);
+  } finally {
+    await db.$client.end();
+  }
+}
+
+/** Sets the workspace's settings through the module, as an admin would. */
+const setSettings = (patch: SettingsPatch) =>
+  inWorkspace((db) => {
+    const workspaces = createWorkspaces(db, createAudit(db));
+    return workspaces.withWorkspace({ userId: adminId }, workspaceId, (ctx) => workspaces.updateSettings(ctx, patch));
+  });
+
+test.beforeAll(async () => {
+  ({ workspaceId, creatorUserId: adminId } = await approvedWorkspace(admin, name));
+  await inWorkspace(async (db) => {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const jobs = createJobs(workspaces, audit);
+    const head = await syntheticUser(db, `settings.head.${stamp}@example.com`);
+    await withWorkspace(db, workspaceId, (tx) =>
+      tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, title)
+        values (${workspaceId}, ${head}, 'hiring_owner', 'active', 'Head of Engineering')`),
+    );
+    await workspaces.withWorkspace({ userId: adminId }, workspaceId, async (ctx) => {
+      for (const title of ['Senior AI Engineer', 'Staff Backend Engineer'])
+        await jobs.createJob(ctx, {
+          title,
+          jobType: 'ai_llm_engineering',
+          description: `${title}, synthetic settings job.`,
+          hiringOwnerUserId: head,
+          synthetic: true,
+        });
+      const payments = await jobs.createJob(ctx, {
+        title: 'Senior Product Manager, Payments',
+        jobType: 'ai_llm_engineering',
+        description: 'Senior Product Manager, Payments, synthetic settings job.',
+        synthetic: true,
+      });
+      // Emailed (a sender is given), so the row reads "invited", not "link copied".
+      await workspaces.inviteMember(
+        ctx,
+        {
+          email: `settings.cpo.${stamp}@example.com`,
+          role: 'hiring_owner',
+          title: 'CPO, Payments',
+          jobIds: [payments.id],
+          clientIds: [],
+        },
+        async () => {},
+      );
+    });
+  });
+});
 
 async function openFromSidebar(page: Page, email: string) {
   await signIn(page, { email });
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workspace settings' })).toBeVisible();
 }
+const sectionsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
+const section = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
+const reminders = (page: Page) => page.getByLabel('Evidence request reminders');
+const saveDefaults = (page: Page) => page.getByRole('button', { name: 'Save defaults' });
 
 for (const theme of themes)
-  test(`Scenario: An admin sees every setting with its current value and range, by keyboard (${theme})`, async ({
+  test(`Scenarios: The page and its sections, the guardrails, by keyboard and axe clean (${theme})`, async ({
     page,
     context,
     baseURL,
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await openFromSidebar(page, 'alex@example.com');
+    await openFromSidebar(page, admin);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    for (const group of [
-      'Sharing and invitations',
-      'Sign-in',
-      'Candidates and evidence',
-      'Interviews',
-      'Value dashboard',
-      'Candidate feedback',
-    ])
-      await expect(page.getByRole('group', { name: group })).toBeVisible();
-    await expect(shortlist(page)).toHaveValue('14');
-    await expect(shortlist(page)).toHaveAccessibleDescription(/1 to 30 days/);
-    await expect(page.getByRole('button', { name: /^Save settings$/ })).toHaveCount(1);
+    await expect(page.getByText(`${name}. Only workspace admins can change these.`)).toBeVisible();
+    // The built sections, in the artboard's order; the unbuilt ones are not offered.
+    await expect(sectionsNav(page).getByRole('link')).toHaveText([
+      'Branding',
+      'Members and roles',
+      'Hiring defaults',
+      'Integrations',
+    ]);
+    for (const title of ['Emails', 'Privacy and data', 'Plan and billing'])
+      await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
+    // Each section has at most one primary button.
+    for (const title of ['Branding', 'Members and roles', 'Hiring defaults', 'Integrations'])
+      expect(await section(page, title).locator(':is(a, button).bg-action').count()).toBeLessThanOrEqual(1);
+    await expect(section(page, 'Members and roles').locator(':is(a, button).bg-action')).toHaveText(['Invite member']);
+    await expect(section(page, 'Hiring defaults').locator(':is(a, button).bg-action')).toHaveText(['Save defaults']);
+    // The guardrails: "Always on" with a lock, and no control.
+    for (const guardrail of ['No automatic rejection', 'Human decision']) {
+      const row = section(page, 'Hiring defaults').locator('div.border-t').filter({ hasText: guardrail });
+      await expect(row).toContainText('Always on');
+      await expect(row.locator('svg')).toHaveCount(1);
+      await expect(row.locator('select, input, button')).toHaveCount(0);
+    }
     await expectAccessible(page);
 
-    // Keyboard: from the first field, Tab reaches the next field and, at the end, the one primary button.
-    await shortlist(page).focus();
+    // Keyboard: a section link takes the page to its section and is marked; Tab walks the section's controls.
+    const link = sectionsNav(page).getByRole('link', { name: 'Hiring defaults' });
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/app\/settings#defaults$/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Hiring defaults' })).toBeInViewport();
+    await expect(link).toHaveAttribute('aria-current', 'true');
+    await reminders(page).focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('textbox', { name: 'Team invitations last', exact: true })).toBeFocused();
-    await page.getByLabel('Tell candidates which competencies fell short', { exact: false }).focus();
+    await expect(page.getByLabel('Feedback to candidates not taken forward')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(save(page)).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Edit rounds' })).toBeFocused();
   });
 
-test('Scenarios: Saving a change, a value out of range, restore a default', async ({ page }) => {
-  await openFromSidebar(page, 'alex@example.com');
-
-  // A value out of range is explained, not saved.
-  const idle = page.getByRole('textbox', { name: 'Sign out after inactivity', exact: true });
-  await editAndSave(
-    page,
-    () => idle.fill('24'),
-    () => expect(idle).toHaveAccessibleDescription(/Enter a number from 1 to 12/, { timeout: 1000 }),
-  );
-  await expect(idle).toHaveAttribute('aria-invalid', 'true');
-  await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Sign out after inactivity', exact: true })).toHaveValue('12');
-
-  // Saving a change.
-  await editAndSave(
-    page,
-    () => shortlist(page).fill('7'),
-    async () => {
-      await expect(page.getByText(SAVED)).toBeVisible();
-      await expect(shortlist(page)).toHaveValue('7');
-    },
-  );
-  await page.reload();
-  await expect(shortlist(page)).toHaveValue('7');
-  await expect(page.getByText('Default: 14')).toBeVisible();
-  await expectAccessible(page);
-
-  // Restore a default.
-  await editAndSave(
-    page,
-    // The button shows only while the value differs from the default: a try after one that took leaves it alone.
-    async () => {
-      const useDefault = page.getByRole('button', { name: 'Use default for Client shortlist link lasts' });
-      if (await useDefault.isVisible()) await useDefault.click();
-    },
-    async () => {
-      await expect(page.getByText(SAVED)).toBeVisible();
-      await expect(shortlist(page)).toHaveValue('14');
-    },
-  );
-  await page.reload();
-  await expect(shortlist(page)).toHaveValue('14');
-  await expect(page.getByText(/^Default:/)).toHaveCount(0);
+test('Scenario: Members and roles', async ({ page }) => {
+  await openFromSidebar(page, admin);
+  const members = section(page, 'Members and roles');
+  await expect(
+    members.getByText('3 members. Hiring owners and interviewers see only the jobs they are given.'),
+  ).toBeVisible();
+  const table = members.getByRole('table', { name: 'Members and open invitations' });
+  await expect(table.getByRole('columnheader')).toHaveText(['Member', 'Role', 'Jobs they can see', 'Edit']);
+  const head = table.getByRole('row').filter({ hasText: 'Head of Engineering' });
+  await expect(head.getByRole('cell').nth(1)).toHaveText('Hiring owner');
+  await expect(head.getByRole('cell').nth(2)).toContainText('Senior AI Engineer');
+  await expect(head.getByRole('cell').nth(2)).toContainText('Staff Backend Engineer');
+  const cpo = table.getByRole('row').filter({ hasText: 'CPO, Payments' });
+  await expect(cpo.getByRole('cell').nth(1)).toHaveText('Hiring owner · invited');
+  await expect(cpo.getByRole('cell').nth(2)).toHaveText('Senior Product Manager, Payments');
+  await expect(page.getByRole('heading', { level: 2, name: 'What each role can do' })).toBeVisible();
+  await expect(
+    page.getByText(
+      'Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.',
+    ),
+  ).toBeVisible();
 });
 
-test('Scenario: Other roles can read but not change', async ({ page }) => {
+test('Scenario: Reminder presets save the stored timings, and the change is audited', async ({ page }) => {
+  await setSettings({ evidenceFollowUpAfterDays: 2, evidenceFollowUpMax: 2 });
+  await openFromSidebar(page, admin);
+  await expect(reminders(page).locator('option:checked')).toHaveText('After 2 days, at most twice');
+  // Retried until React has hydrated: a choice made before it is lost (the server-rendered select keeps its value).
+  await expect(async () => {
+    await reminders(page).selectOption({ label: 'After 3 days, once' });
+    await saveDefaults(page).click();
+    await expect(page.getByText(SAVED)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const stored = await inWorkspace((db) =>
+    withWorkspace(db, workspaceId, async (tx) => ({
+      value: (await tx.execute<{ value: Record<string, unknown> }>(sql`select value from workspaces.settings`))[0]
+        ?.value,
+      audited: [
+        ...(await tx.execute<{ after: Record<string, unknown> }>(
+          sql`select after from audit.entry where action = 'workspace.settings_changed' order by occurred_at desc, seq desc limit 1`,
+        )),
+      ],
+    })),
+  );
+  expect(stored.value).toMatchObject({ evidenceFollowUpAfterDays: 3, evidenceFollowUpMax: 1 });
+  expect(stored.audited).toEqual([{ after: { evidenceFollowUpAfterDays: 3, evidenceFollowUpMax: 1 } }]);
+  await page.reload();
+  await expect(reminders(page).locator('option:checked')).toHaveText('After 3 days, once');
+});
+
+test('Scenario: A stored value outside the presets', async ({ page }) => {
+  await setSettings({ evidenceFollowUpAfterDays: 4, evidenceFollowUpMax: 2 });
+  await openFromSidebar(page, admin);
+  const custom = reminders(page).locator('option:checked');
+  await expect(custom).toHaveText('Custom: after 4 days, at most 2 times');
+  await expect(custom).toBeDisabled();
+});
+
+test('Scenario: Old addresses still work', async ({ page }) => {
+  await signIn(page, { email: admin });
+  for (const [path, id, title] of [
+    ['members', 'members', 'Members and roles'],
+    ['branding', 'branding', 'Branding'],
+    ['integrations', 'integrations', 'Integrations'],
+  ] as const) {
+    await page.goto(`/app/settings/${path}`);
+    await expect(page).toHaveURL(new RegExp(`/app/settings#${id}$`));
+    await expect(page.getByRole('heading', { level: 2, name: title })).toBeInViewport();
+  }
+});
+
+test('Scenario: Other roles read only', async ({ page }) => {
   await openFromSidebar(page, 'zaid@example.com');
   await expect(page.getByText('Only an admin can change these settings')).toBeVisible();
-  await expect(shortlist(page)).toHaveValue('14');
-  await expect(shortlist(page)).toHaveAttribute('readonly', '');
-  await expect(save(page)).toHaveCount(0);
+  for (const button of ['Save defaults', 'Save timings', 'Save branding', 'Invite member', 'Turn on', 'Turn off'])
+    await expect(page.getByRole('button', { name: button })).toHaveCount(0);
+  await expect(reminders(page)).toBeDisabled();
+  // Inside the closed "Links and reminders", so by its label: the role engine skips folded content.
+  await expect(page.getByLabel('Client shortlist link lasts')).toHaveAttribute('readonly', '');
+  // Only an admin lists members; the role guide is for everyone.
+  await expect(page.getByRole('table', { name: 'Members and open invitations' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'What each role can do' })).toBeVisible();
   await expectAccessible(page);
+});
+
+// The admin check itself is mutation-checked in tests/integration/src/workspaces.test.ts (updateSettings without
+// authorize). This proves the refused save reaches the 403 page and stores nothing.
+test('Scenario: A save by someone no longer an admin is refused with the 403 page and changes nothing', async ({
+  page,
+}) => {
+  await setSettings({ evidenceFollowUpAfterDays: 2, evidenceFollowUpMax: 2 });
+  await openFromSidebar(page, admin);
+  await expect(async () => {
+    await reminders(page).selectOption({ label: 'Never' });
+    await expect(reminders(page).locator('option:checked')).toHaveText('Never', { timeout: 1000 });
+  }).toPass();
+  await expectRefused(page, admin, sql`select value from workspaces.settings where workspace_id = ${workspaceId}`, () =>
+    saveDefaults(page).click(),
+  );
 });

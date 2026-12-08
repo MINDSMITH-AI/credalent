@@ -5,8 +5,8 @@ import { Button } from '@credalent/ui';
 import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 
 // The error itself is not shown or logged here: its message may carry data; the server log has it by digest.
-export default function MembersError({ retry }: { error: unknown; retry: () => void }) {
-  const t = useTranslations('members');
+export default function SettingsError({ retry }: { error: unknown; retry: () => void }) {
+  const t = useTranslations('settings');
   return (
     <>
       <PageHeader title={t('title')} />

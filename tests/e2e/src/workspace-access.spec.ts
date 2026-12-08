@@ -7,9 +7,10 @@ import { expectAccessible, themes } from './gallery.ts';
 const noAccess = 'You do not have access to this. Ask your workspace admin.';
 const noWorkspace = 'Create your workspace';
 
-// A removed member lands on their other workspace or the no-workspace page (AIV-P2-060): invite-members.spec.ts. The
-// 403 page is reached by a role the page does not allow: Rami is an interviewer (seed.ts).
-const MEMBERS = '/app/settings/members';
+// A removed member lands on their other workspace or the no-workspace page (AIV-P2-060): invite-members.spec.ts. A
+// refused server action sends a member to the 403 page, which answers 403 to everyone (refused.ts). Members became a
+// section of Settings (AIV-P1-108), which an interviewer does not find, so the page is opened directly.
+const NO_ACCESS = '/no-access';
 
 // SAFETY: mutation check: made the /app no-workspace redirect to /ops unconditional (dropped isPlatformOperator,
 // AIV-P2-058) -> this test failed (Huda, not an operator, landed on /ops)
@@ -30,7 +31,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'rami@example.com' });
-    expect((await page.goto(MEMBERS))?.status()).toBe(403);
+    expect((await page.goto(NO_ACCESS))?.status()).toBe(403);
     await expect(page.getByText(noAccess)).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
