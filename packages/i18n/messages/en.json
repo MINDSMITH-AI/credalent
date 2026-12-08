@@ -975,7 +975,49 @@
     "addJob": "Add a job",
     "loading": "Loading candidates…",
     "error": "We could not load your candidates. Try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "view": {
+      "legend": "Show",
+      "live": "In a live process",
+      "all": "All people"
+    },
+    "all": {
+      "intro": "Everyone you have uploaded or received, whatever their stage, newest first. No score or rank here: a score belongs to one job's scoring guide.",
+      "caption": "All people in the workspace",
+      "searchLabel": "Search by name or email",
+      "columns": {
+        "person": "Person",
+        "where": "Where they are",
+        "firstArrived": "First arrived",
+        "latestArrival": "Latest arrival"
+      },
+      "stages": {
+        "new": "In the Inbox",
+        "first_pass_done": "In the Inbox",
+        "assessing": "Being assessed",
+        "interview": "Interview",
+        "in_process": "In process",
+        "in_pool": "In talent pool",
+        "withdrawn": "Withdrawn",
+        "round2_shortlist": "Round 2 shortlist",
+        "not_advanced": "Not advanced"
+      },
+      "place": "{job} · {stage}",
+      "pool": "Talent pool, from {job}",
+      "closed": "{job} · Job closed",
+      "unnamed": "Name not read yet",
+      "noJob": "Not on a job",
+      "inJobs": "In {count} jobs",
+      "date": "{at, date, ::dMMMy}",
+      "total": "{count, plural, one {# person} other {# people}}",
+      "observed": "Observed",
+      "pageLabel": "Pages of people",
+      "range": "Page {page} of {pages}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "empty": "Nobody here yet. Add CVs to a job to start.",
+      "noMatch": "No one matches that search."
+    }
   },
   "inbox": {
     "intro": "New applications that have not been assessed yet.",
