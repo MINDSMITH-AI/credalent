@@ -53,7 +53,7 @@ export type EmailBranding = { name: string; accent: Accent; logoUrl: string | nu
  * them: the application receipt names no workspace (AIV-P3-009), and an operator's decision on a workspace is
  * Credalent's (AIV-P2-039).
  */
-export const CREDALENT_OWN: ReadonlySet<string> = new Set([
+export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'application-received',
   'workspace-approved',
   'workspace-rejected',

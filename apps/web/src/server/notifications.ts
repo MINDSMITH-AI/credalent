@@ -49,12 +49,13 @@ async function readEmailBranding(ctx: Scope) {
   return { name, accent, logoFileId: png ? logoFileId : null };
 }
 // One read per transaction: a bulk send (evidence requests, shortlists) queues many emails in one.
-const brandingOf = new WeakMap<Scope['tx'], ReturnType<typeof readEmailBranding>>();
+// Kept with its workspace: another workspace's id in the same transaction reads again (and RLS refuses it).
+const brandingOf = new WeakMap<Scope['tx'], { workspaceId: string; read: ReturnType<typeof readEmailBranding> }>();
 function emailBranding(ctx: Scope) {
   const known = brandingOf.get(ctx.tx);
-  if (known) return known;
+  if (known?.workspaceId === ctx.workspaceId) return known.read;
   const read = readEmailBranding(ctx);
-  brandingOf.set(ctx.tx, read);
+  brandingOf.set(ctx.tx, { workspaceId: ctx.workspaceId, read });
   return read;
 }
 

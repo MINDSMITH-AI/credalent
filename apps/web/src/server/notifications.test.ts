@@ -74,10 +74,10 @@ describe('Where sending is off, the web app queues no email', () => {
 });
 
 // AIV-P2-078: the branding an email is rendered with, read in the queueing workspace's transaction.
-const branding = (tx: object = {}) => {
+const branding = (tx: object = {}, workspaceId = 'w1') => {
   outbound = 'on';
   getNotifications();
-  return built.config?.branding({ tx, workspaceId: 'w1' });
+  return built.config?.branding({ tx, workspaceId });
 };
 const GTP = { name: 'Gulf Talent Partners', accent: 'teal' };
 
@@ -109,5 +109,8 @@ describe('The email branding the app wires into the notifications module', () =>
     await branding(tx);
     await branding(tx);
     expect(reader).toHaveBeenCalledOnce();
+    // Another workspace's id in the same transaction is never answered from the cache: it reads again.
+    await branding(tx, 'w2');
+    expect(reader).toHaveBeenLastCalledWith(tx, 'w2', LOGO);
   });
 });
