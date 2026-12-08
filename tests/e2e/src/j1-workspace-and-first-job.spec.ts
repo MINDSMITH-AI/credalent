@@ -142,7 +142,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await expect(r.getByText('Published', { exact: true })).toBeVisible();
   await expectAccessibleInBothThemes(r);
 
-  // shortcut: a failure before Unpublish leaves the job listed in a reused local database; reset it by hand then.
+  // shortcut: a failure before Unpublish leaves the job listed in a reused local database; reset it by hand then, or unpublish in a finally when the publish project shares a database.
   // Taken off again, so the candidate site lists nothing this run added.
   await r.getByRole('button', { name: 'Unpublish' }).click();
   await expect(r.getByRole('button', { name: 'Publish this job' })).toBeVisible();

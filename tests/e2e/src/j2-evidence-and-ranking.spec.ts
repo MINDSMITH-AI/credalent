@@ -72,8 +72,10 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   // The job's pages, with the seven-stage header on each.
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
+  const jobLink = page.getByRole('link', { name: 'Senior AI Engineer', exact: true });
+  await expect(jobLink).toBeVisible();
   await expectAccessibleInBothThemes(page);
+  await jobLink.click();
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
   const jobId = new URL(page.url()).pathname.split('/')[3] ?? '';
   expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
@@ -151,6 +153,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 // Part 2: a workspace of its own. Priya Nair, Omar Al Suwaidi and Maria Santos each rest on a repository for Python and
 // carry a CV claim on Cost and reliability, with an email on record. Priya and Omar have a request in "Draft ready";
 // Maria's is sent through the module, so her upload-page link can be opened.
+// shortcut: this setup is copied from evidence-page-request.spec.ts; extract a shared fixture when a third spec needs it.
 const PEOPLE = ['Priya Nair', 'Omar Al Suwaidi', 'Maria Santos'] as const;
 const CLAIM = 'cut inference cost by 40%';
 
@@ -358,7 +361,6 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   expect(answered?.status).toBe('answered');
 
   // shortcut: the worker's step is written here, not produced from her answer, because the harness runs no worker; upgrade when e2e starts one.
-  // The worker's step, which this harness does not run: her answer becomes evidence, then she is re-assessed.
   await asCreator(creatorUserId, workspaceId, async ({ evidence, assessment }, ctx) => {
     await evidence.recordEvidence(ctx, recordFor(jobId, mariaId, cost, 'submitted'));
     await assessment.assessCandidate(ctx, {
