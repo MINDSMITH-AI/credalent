@@ -74,6 +74,19 @@ describe('loadPeople', () => {
     expect(data?.people[0]?.others.map((j) => j.jobTitle)).toEqual(['Staff Backend Engineer']);
   });
 
+  // SAFETY: mutation check: dropped .filter(inLiveView) in loadPeople -> this test failed (Sara listed)
+  it('leaves out an archived person (AIV-P2-140)', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-ai', title: 'Senior AI Engineer', stage: 'round_1' }]);
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: 'v1', rows: [ranked(68)] });
+    fake.list.mockResolvedValue([{ ...applicant('j-ai'), archivedAt: at }]);
+    fake.packs.mockResolvedValue([]);
+    expect((await loadPeople())?.people).toEqual([]);
+    // Packed since: in a live process again, so shown.
+    fake.packs.mockResolvedValue([{ id: 'k1', name: 'Round 2', status: 'ready', candidateIds: ['p-sara'] }]);
+    expect((await loadPeople())?.people).toHaveLength(1);
+  });
+
   it('is null with no active workspace', async () => {
     fake.workspace.mockResolvedValue(null);
     expect(await loadPeople()).toBeNull();

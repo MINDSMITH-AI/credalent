@@ -36,11 +36,22 @@ export type CandidateStore = {
   nameUnnamed(workspaceId: string, personId: string, name: string): Promise<boolean>;
   /** Sets the name of a person not merged into another; false, with nothing written, when there is no such person. */
   rename(workspaceId: string, personId: string, name: string): Promise<boolean>;
-  /** Each listed person's id, display name and emails; ids the workspace does not have are left out. */
+  /**
+   * Each listed person's id, display name and emails, and their archive times (AIV-P2-140); ids the workspace does not
+   * have are left out.
+   */
   displayNames(
     workspaceId: string,
     personIds: string[],
-  ): Promise<{ id: string; displayName: string; emails: string[] }[]>;
+  ): Promise<
+    { id: string; displayName: string; emails: string[]; archivedAt: Date | null; wasArchivedAt: Date | null }[]
+  >;
+  /** Archives the listed people not merged away nor archived yet; the ids it archived (AIV-P2-140). */
+  archive(workspaceId: string, personIds: string[], by: { at: Date; by: string; reason: string }): Promise<string[]>;
+  /** Restores the listed archived people not merged away; the ids it restored. */
+  restore(workspaceId: string, personIds: string[]): Promise<string[]>;
+  /** Restores an archived person a new application reached, keeping when the archive began; false when not archived. */
+  restoreOnArrival(workspaceId: string, personId: string): Promise<boolean>;
   /** Deletes every merge, person and identifier in the workspace; false, with nothing deleted, if any person is not synthetic. */
   deleteSyntheticPeople(workspaceId: string): Promise<boolean>;
   /** Records the candidate's deletion request (AIV-P2-090); false when one is already recorded. */
@@ -67,6 +78,11 @@ export type Ports = {
    * that never merge (the seed) leave it out: the earliest exact match is then used and the others stay as they are.
    */
   autoMerge?: (ctx: WorkspaceContext, survivorId: string, mergedId: string, reason: string) => Promise<unknown>;
+  /**
+   * Appends `candidate.restored` as the system, noted "New application received", in `ctx.tx` (AIV-P2-140). Apps that
+   * never archive (the seed) leave it out: none of their people is archived, so it is never called.
+   */
+  auditRestoredOnArrival?: (ctx: WorkspaceContext, personId: string) => Promise<void>;
 };
 
 /** What an application or import knows about the person. Its caller (a server action, route handler or job) validates the shape with zod (AGENTS.md 3.7). */
@@ -78,10 +94,24 @@ export type FindOrCreatePersonInput = {
   synthetic: boolean;
 };
 
-/** A page of people (AIV-P2-139). `query` is personal data: matched only, never logged. */
-export type PeoplePage = { query: string; offset: number; limit: number };
-/** A person as the all-people list shows them: no contact details. */
-export type PersonListItem = { id: string; displayName: string; createdAt: Date };
+/**
+ * A page of people (AIV-P2-139). `query` is personal data: matched only, never logged. `archived` lists the archived
+ * people instead of the others (AIV-P2-140).
+ */
+export type PeoplePage = { query: string; offset: number; limit: number; archived?: boolean };
+/**
+ * A person as the all-people list shows them: no contact details. Archived: when, by which member and why (the reason is
+ * a person's free text: never log it); `wasArchivedAt` when a new application ended an archive.
+ */
+export type PersonListItem = {
+  id: string;
+  displayName: string;
+  createdAt: Date;
+  archivedAt: Date | null;
+  archivedBy: string | null;
+  archiveReason: string | null;
+  wasArchivedAt: Date | null;
+};
 export const PEOPLE_PAGE_MAX = 100;
 
 export type FindOrCreatePersonResult = { personId: string; created: boolean };
@@ -94,6 +124,7 @@ export function peopleUseCases({
   newId,
   now,
   autoMerge,
+  auditRestoredOnArrival,
 }: Ports) {
   /**
    * The earliest person the arrival exactly duplicates (domain/duplicates.ts), or the earliest match when it exactly
@@ -115,7 +146,15 @@ export function peopleUseCases({
     });
     const target = exact[0] ?? matches[0];
     if (!target) return null;
-    await storeFor(ctx.tx).attachIdentifiers(ctx.workspaceId, target.person.id, identifiers);
+    const store = storeFor(ctx.tx);
+    await store.attachIdentifiers(ctx.workspaceId, target.person.id, identifiers);
+    // A new application brings an archived person back, so a live applicant is never hidden (AIV-P2-140). Not the last
+    // statement: the caller files the application after it, in this transaction (AGENTS.md 3.6's exceptions).
+    // SAFETY: mutation check: skipped restoreOnArrival -> archive-restore.test.ts "brings the person back" failed
+    if (await store.restoreOnArrival(ctx.workspaceId, target.person.id)) {
+      if (!auditRestoredOnArrival) throw new Error('restoring an archived person needs the audit log');
+      await auditRestoredOnArrival(ctx, target.person.id);
+    }
     if (autoMerge)
       for (const other of exact.slice(1))
         await autoMerge(ctx, target.person.id, other.person.id, AUTO_MERGE_NOTES[other.reason]);
@@ -211,6 +250,7 @@ export function peopleUseCases({
         query: page.query.trim(),
         offset: Math.max(Math.trunc(page.offset), 0),
         limit,
+        archived: page.archived === true,
       });
     },
 

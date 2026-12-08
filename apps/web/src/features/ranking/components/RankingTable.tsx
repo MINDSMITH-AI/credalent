@@ -13,9 +13,11 @@ import type { Messages } from '@credalent/i18n';
 import type { Stage } from '@credalent/intake';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
+  ArchiveIcon,
   BulkActionBar,
   Button,
   Checkbox,
+  Chip,
   DataTable,
   FilterTabs,
   Input,
@@ -59,6 +61,7 @@ import { StageLine } from './StageLine.tsx';
 
 // AIV-P1-034: the ranked candidates table, from the Candidates artboard (docs/01-design/artboards/Candidates.dc.html).
 // Deviations, each for a later ticket or a rule:
+// - AIV-P2-140: an archived person's name carries the shared Archived chip (icon and word); no artboard draws it;
 // - AIV-P1-256 (owner's word, 4 Dec 2026): the candidate cell shows one status line under the stage line (the shared
 //   StatusBadge: icon, words and colour), the same as on the profile's Fit card; the artboard draws none. When it says
 //   "nothing inspected yet", the reason line drops its repeated lead and reads "Largest claim: …, claimed at N of 5. A
@@ -596,6 +599,12 @@ function NameCell({
         </Link>
       ) : (
         <span className="font-semibold">{name}</span>
+      )}
+      {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
+      {row.archived && (
+        <Chip icon={<ArchiveIcon />} className="ms-2">
+          {t('archived')}
+        </Chip>
       )}
       {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
       <span className="block text-meta text-text-2">

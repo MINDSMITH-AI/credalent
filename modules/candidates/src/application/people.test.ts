@@ -25,6 +25,7 @@ async function arrive(matches: [Person, IdentifierType[]][]) {
       ({
         findPeople: async () => matches.map(([p, types]) => ({ person: p, types })),
         attachIdentifiers: async () => {},
+        restoreOnArrival: async () => false,
       }) as never,
     authorize: async () => {},
     autoMerge,

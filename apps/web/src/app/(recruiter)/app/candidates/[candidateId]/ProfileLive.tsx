@@ -24,6 +24,7 @@ import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { AddToPack } from '@/features/ranking/components/AddToPack.tsx';
 import { ChooseForInterview } from '@/features/ranking/components/ChooseForInterview.tsx';
+import { ArchiveDialog, useArchiveController } from '@/features/people';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { CandidateRow, PackChoice } from '@/features/ranking/domain/ranking.ts';
 import { useChooseController } from '@/features/ranking/hooks/useChooseController.ts';
@@ -109,6 +110,8 @@ export function ProfileLive({
     canSend: canSendEvidence,
     policy: followUpPolicy,
   });
+  // The action's revalidatePath brings the new page, badge and all (AIV-P2-140).
+  const archive = useArchiveController(nothing);
   const { row, interview } = next;
   return (
     <CandidateProfile
@@ -122,6 +125,14 @@ export function ProfileLive({
       feedback={profile.canRateAi ? feedback : undefined}
       retry={retry}
       rename={profile.canRename ? rename : undefined}
+      onArchive={
+        profile.canArchive
+          ? () =>
+              void archive.onPreview(profile.archived ? 'restore' : 'archive', [
+                { id: candidateId, name: profile.name },
+              ])
+          : undefined
+      }
       resolve={resolve}
       target={target}
       onTargetClosed={clearHashTarget}
@@ -159,6 +170,7 @@ export function ProfileLive({
           {requestStatus?.notDelivered && <NotDelivered failure={requestStatus.notDelivered} />}
           {requestStatus?.confirmedLogin && <ConfirmedLogin login={requestStatus.confirmedLogin} />}
           <EvidenceRequestPreview view={request} />
+          <ArchiveDialog view={archive} />
         </>
       }
     >

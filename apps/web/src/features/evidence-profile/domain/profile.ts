@@ -47,6 +47,10 @@ export type ProfileData = {
   /** Null only if the person record is gone. */
   name: string | null;
   stage: Stage;
+  /** Archived (AIV-P2-140): the "Archived" badge; the profile and its history stay as they are. */
+  archived: boolean;
+  /** Whether this member may archive or restore the person (admins and recruiters); the server decides and checks again. */
+  canArchive: boolean;
   fit: Fit;
   /** The snapshot the fit and "Why" come from, which their AI feedback names (AIV-P1-126); null when not scored. */
   resultId: string | null;

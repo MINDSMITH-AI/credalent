@@ -449,6 +449,13 @@
       "when": 1796676864793,
       "tag": "0063_invitation_link_created_action",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796719977747,
+      "tag": "0064_candidate_archived_actions",
+      "breakpoints": true
     }
   ]
 }

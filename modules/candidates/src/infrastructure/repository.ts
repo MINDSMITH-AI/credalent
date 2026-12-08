@@ -1,5 +1,5 @@
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
 import type { NoteStore } from '../application/notes.ts';
 import type { CandidateStore } from '../application/people.ts';
@@ -9,6 +9,15 @@ import { deletionRequest, merge, note, person, personIdentifier } from './schema
 
 // Thrown inside a locking round's savepoint to roll it back and lock a larger set (findPeople).
 const relock = new Error('relock');
+
+// A Person as the contract gives it: the archive state (AIV-P2-140) is read only where a list shows it, never with a person.
+const {
+  archivedAt: _a,
+  archivedBy: _b,
+  archiveReason: _r,
+  wasArchivedAt: _w,
+  ...personColumns
+} = getTableColumns(person);
 
 /**
  * The candidates store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -120,7 +129,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     async getPerson(workspaceId, personId) {
       const [row] = await tx
-        .select()
+        .select(personColumns)
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)));
       return row ?? null;
@@ -187,18 +196,19 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     listPeople(workspaceId) {
       return tx
-        .select()
+        .select(personColumns)
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), isNull(person.mergedIntoId)))
         .orderBy(asc(person.createdAt), asc(person.id));
     },
-    async searchPeople(workspaceId, { query, offset, limit }) {
+    async searchPeople(workspaceId, { query, offset, limit, archived }) {
       // shortcut: unindexed ilike and a count per search; add a pg_trgm index when a workspace passes ~10,000 people.
       // A fragment of a name or of any email, wildcards in the text taken literally; blank matches everyone.
       const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
       const matches = and(
         eq(person.workspaceId, workspaceId),
         isNull(person.mergedIntoId),
+        archived ? isNotNull(person.archivedAt) : isNull(person.archivedAt),
         query
           ? or(
               sql`${person.displayName} ilike ${like}`,
@@ -215,7 +225,15 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .from(person)
         .where(matches);
       const people = await tx
-        .select({ id: person.id, displayName: person.displayName, createdAt: person.createdAt })
+        .select({
+          id: person.id,
+          displayName: person.displayName,
+          createdAt: person.createdAt,
+          archivedAt: person.archivedAt,
+          archivedBy: person.archivedBy,
+          archiveReason: person.archiveReason,
+          wasArchivedAt: person.wasArchivedAt,
+        })
         .from(person)
         .where(matches)
         .orderBy(desc(person.createdAt), desc(person.id))
@@ -225,9 +243,54 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     displayNames(workspaceId, personIds) {
       return tx
-        .select({ id: person.id, displayName: person.displayName, emails: person.emails })
+        .select({
+          id: person.id,
+          displayName: person.displayName,
+          emails: person.emails,
+          archivedAt: person.archivedAt,
+          wasArchivedAt: person.wasArchivedAt,
+        })
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, personIds)));
+    },
+    async archive(workspaceId, personIds, { at, by, reason }) {
+      // Under the row lock a second confirm sees the first one's archive and writes nothing.
+      const rows = await tx
+        .update(person)
+        .set({ archivedAt: at, archivedBy: by, archiveReason: reason, wasArchivedAt: null })
+        .where(
+          and(
+            eq(person.workspaceId, workspaceId),
+            inArray(person.id, personIds),
+            isNull(person.mergedIntoId),
+            isNull(person.archivedAt),
+          ),
+        )
+        .returning({ id: person.id });
+      return rows.map((r) => r.id);
+    },
+    async restore(workspaceId, personIds) {
+      const rows = await tx
+        .update(person)
+        .set({ archivedAt: null, archivedBy: null, archiveReason: null, wasArchivedAt: null })
+        .where(
+          and(
+            eq(person.workspaceId, workspaceId),
+            inArray(person.id, personIds),
+            isNull(person.mergedIntoId),
+            isNotNull(person.archivedAt),
+          ),
+        )
+        .returning({ id: person.id });
+      return rows.map((r) => r.id);
+    },
+    async restoreOnArrival(workspaceId, personId) {
+      const rows = await tx
+        .update(person)
+        .set({ wasArchivedAt: sql`${person.archivedAt}`, archivedAt: null, archivedBy: null, archiveReason: null })
+        .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId), isNotNull(person.archivedAt)))
+        .returning({ id: person.id });
+      return rows.length > 0;
     },
     async splitSince(workspaceId, personId, at) {
       // The minute covers a link committed while the undo, its time already taken, waited for that link's locks.
@@ -246,7 +309,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     lockPeople(workspaceId, personIds) {
       return tx
-        .select()
+        .select(personColumns)
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, personIds)))
         .orderBy(asc(person.id))

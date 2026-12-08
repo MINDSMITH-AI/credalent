@@ -43,6 +43,8 @@ export type InboxRow = {
    * answer" instead of asking for evidence again.
    */
   answered: boolean;
+  /** A new application brought them back from the archive (AIV-P2-140): "Was archived on 3 Dec 2026". */
+  wasArchivedAt?: Date;
 };
 
 export type InboxData = {
@@ -127,6 +129,7 @@ export function toInbox(
         latest: new Date(Math.max(...application.arrivals.map((a) => a.receivedAt.getTime()))),
         needsLook: job.needsLook?.has(application.personId) ?? false,
         answered: job.answered?.has(application.personId) ?? false,
+        ...(application.wasArchivedAt && { wasArchivedAt: application.wasArchivedAt }),
       };
       byPerson.set(application.personId, [...(byPerson.get(application.personId) ?? []), { row, application }]);
     }

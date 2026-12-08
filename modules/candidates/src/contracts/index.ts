@@ -2,6 +2,8 @@
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+import type { ArchiveInput, ArchiveResult } from '../application/archive.ts';
+import type { ArchiveBlock } from '../domain/archive.ts';
 import type { DuplicateReport, MergePreview } from '../application/merge.ts';
 import type { AddNoteInput } from '../application/notes.ts';
 import type {
@@ -25,6 +27,9 @@ export {
 export type { CandidateErrorCode, Identifier, IdentifierType, Person } from '../domain/person.ts';
 export type { LikelyReason } from '../domain/duplicates.ts';
 export { NOTE_MAX } from '../domain/note.ts';
+export { ARCHIVE_MAX, ARCHIVE_REASON_MAX } from '../domain/archive.ts';
+export type { ArchiveBlock } from '../domain/archive.ts';
+export type { ArchiveInput, ArchiveResult, LiveProcessReads } from '../application/archive.ts';
 export type { Note } from '../domain/note.ts';
 export type { AddNoteInput } from '../application/notes.ts';
 export type {
@@ -79,7 +84,8 @@ export interface CandidatesContract {
   /**
    * One page (at most 100) of every person not merged into another, newest first (first arrival, then
    * id), whatever job or stage, with how many match `query` (a name or email fragment, blank for everyone) in total
-   * (AIV-P2-139). Id and name only. Admins and recruiters (`candidate.view` with no job): hiring owners and
+   * (AIV-P2-139). Id and name only, and the archive state. Archived people are left out unless `archived` is set, which
+   * lists only them (AIV-P2-140). Admins and recruiters (`candidate.view` with no job): hiring owners and
    * interviewers get `ForbiddenError`. Another workspace's people never appear.
    */
   searchPeople(ctx: WorkspaceContext, page: PeoplePage): Promise<{ total: number; people: PersonListItem[] }>;
@@ -141,4 +147,20 @@ export interface CandidatesContract {
    * `candidate_note.deleted`.
    */
   deleteNote(ctx: WorkspaceContext, noteId: string): Promise<void>;
+  /**
+   * Who of the listed people (at most `ARCHIVE_MAX`) cannot be archived now, and why (AIV-P2-140): a live process on an
+   * open job (chosen for interview or shortlisted, an interview not finished, or a pack with no recorded decision; a
+   * recorded "Do not advance" ends it for that job), named by the job's title, or an evidence request not closed.
+   * Writes nothing. Admins and recruiters (`candidate.archive`; `ForbiddenError` otherwise).
+   */
+  previewArchive(ctx: WorkspaceContext, personIds: string[]): Promise<{ personId: string; block: ArchiveBlock }[]>;
+  /**
+   * Archives each listed person the check above lets through, checked again now: they leave the working lists and
+   * nothing else changes (no score, rank, stage, file or message). Merged-away and already archived people are skipped,
+   * so two confirms archive each person once. `candidate.archived` is audited last per person, as the member, with the
+   * reason (1 to 500 characters, `CandidateError('archive_reason')` otherwise). Admins and recruiters.
+   */
+  archivePeople(ctx: WorkspaceContext, input: ArchiveInput): Promise<ArchiveResult>;
+  /** Restores each listed archived person, audited last as `candidate.restored` with the reason. Admins and recruiters. */
+  restorePeople(ctx: WorkspaceContext, input: ArchiveInput): Promise<{ restored: string[] }>;
 }

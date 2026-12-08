@@ -1,6 +1,7 @@
 'use server';
 
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
+import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
@@ -19,11 +20,12 @@ import {
 // SAFETY: mutation check: replaced workspaceAction's authorize with a no-op -> searchPeople.test.ts "403" failed
 export const searchPeople = workspaceAction(
   'candidate.view',
-  async (ctx, { query, page }: SearchPeopleInput): Promise<AllPeoplePage> => {
+  async (ctx, { query, page, archived }: SearchPeopleInput): Promise<AllPeoplePage> => {
     const { total, people } = await getCandidates().searchPeople(ctx, {
       query,
       offset: page * PAGE_SIZE,
       limit: PAGE_SIZE,
+      archived,
     });
     const applications = await getIntake().listApplicationsOfPeople(
       ctx,
@@ -34,10 +36,20 @@ export const searchPeople = workspaceAction(
       title: j.title,
       closed: j.stage === 'closed',
     }));
+    // Who archived them, by display name (AIV-P2-140), never their email. shortcut: one identity read per distinct member
+    // named on the page (a handful in a pilot team); batch it through identity if a page names dozens.
+    const members = new Map<string, string | null>();
+    for (const id of new Set(people.flatMap((p) => (p.archivedBy ? [p.archivedBy] : []))))
+      members.set(id, (await getIdentity().getUser(id, ctx))?.displayName ?? null);
     const named = people.map((p) => ({
       id: p.id,
       name: p.displayName === UNNAMED_APPLICANT ? null : p.displayName,
       createdAt: p.createdAt,
+      archived:
+        p.archivedAt && p.archiveReason
+          ? { at: p.archivedAt, by: (p.archivedBy && members.get(p.archivedBy)) ?? null, reason: p.archiveReason }
+          : null,
+      wasArchivedAt: p.wasArchivedAt,
     }));
     return { total, rows: toAllPeopleRows(named, applications, jobs) };
   },

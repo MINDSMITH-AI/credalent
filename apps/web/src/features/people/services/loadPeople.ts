@@ -7,7 +7,7 @@ import { defaultTimeZone } from '@credalent/i18n';
 import { sameDay } from '@/features/interviews/domain/interviews.ts';
 import { currentInterviews, toCandidateRows, withInterview } from '@/features/ranking/domain/ranking.ts';
 import { getInterviews } from '@/server/interviews';
-import { toPeople, type PeopleData } from '../domain/people.ts';
+import { inLiveView, toPeople, type PeopleData } from '../domain/people.ts';
 
 /**
  * Candidates (all jobs), AIV-P1-048: each open job's assessed applicants, as its ranking lists them, folded into one row
@@ -40,9 +40,9 @@ export async function loadPeople(): Promise<PeopleData | null> {
           .flatMap((pack) => pack.candidateIds),
       );
       // Competency names are not shown here, so none are resolved.
-      const rows = toCandidateRows(applicants, ranking.rows, () => undefined).map((row) =>
-        withInterview(inPack.has(row.personId) ? { ...row, inPack: true as const } : row, interviews),
-      );
+      const rows = toCandidateRows(applicants, ranking.rows, () => undefined)
+        .map((row) => withInterview(inPack.has(row.personId) ? { ...row, inPack: true as const } : row, interviews))
+        .filter(inLiveView);
       lists.push({ id: job.id, title: job.title, rows });
     }
     return lists;

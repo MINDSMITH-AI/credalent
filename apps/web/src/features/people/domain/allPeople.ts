@@ -10,6 +10,8 @@ export const PAGE_SIZE = 50;
 export const searchPeopleSchema = z.strictObject({
   query: z.string().max(200),
   page: z.number().int().min(0).max(10_000),
+  /** The "Archived" filter (AIV-P2-140): the archived people instead of the others. */
+  archived: z.boolean(),
 });
 export type SearchPeopleInput = z.infer<typeof searchPeopleSchema>;
 
@@ -28,6 +30,10 @@ export type AllPeopleRow = {
   latestArrival: Date | null;
   /** One per job, newest arrival first; empty for a person on no job. */
   places: Place[];
+  /** Under "Archived" (AIV-P2-140): when, by whom (null for a member no longer known) and why. */
+  archived: { at: Date; by: string | null; reason: string } | null;
+  /** When a new application ended an archive: "Was archived on 3 Dec 2026". */
+  wasArchivedAt: Date | null;
 };
 
 export type AllPeoplePage = { total: number; rows: AllPeopleRow[] };
@@ -36,17 +42,25 @@ type Job = { id: string; title: string; closed: boolean };
 
 /** The page's people, in the order given (newest first), each with their applications as places. */
 export function toAllPeopleRows(
-  people: { id: string; name: string | null; createdAt: Date }[],
+  people: {
+    id: string;
+    name: string | null;
+    createdAt: Date;
+    archived?: AllPeopleRow['archived'];
+    wasArchivedAt?: Date | null;
+  }[],
   applications: { personId: string; jobId: string; stage: Stage; receivedAt: Date }[],
   jobs: Job[],
 ): AllPeopleRow[] {
   const byId = new Map(jobs.map((job) => [job.id, job]));
-  return people.map(({ id, name, createdAt }) => {
+  return people.map(({ id, name, createdAt, archived = null, wasArchivedAt = null }) => {
     // Applications arrive newest first, so places and latestArrival follow without sorting.
     const own = applications.filter((a) => a.personId === id && byId.has(a.jobId));
     return {
       personId: id,
       name,
+      archived,
+      wasArchivedAt,
       firstArrived: createdAt,
       latestArrival: own[0]?.receivedAt ?? null,
       places: own.map(({ jobId, stage }) => {
@@ -65,6 +79,12 @@ export const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_S
 export type AllPeopleView = {
   status: 'loading' | 'ready' | 'error';
   data: AllPeoplePage;
+  /** The "Archived" filter is on. */
+  archived: boolean;
+  onArchivedChange: (archived: boolean) => void;
+  /** Ticked rows, for Archive or Restore on several at once; cleared when the list changes. */
+  selectedIds: readonly string[];
+  onSelectedIdsChange: (ids: readonly string[]) => void;
   query: string;
   /** The text the shown rows were searched with. */
   searched: string;

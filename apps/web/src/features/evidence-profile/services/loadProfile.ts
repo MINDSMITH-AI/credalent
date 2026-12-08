@@ -104,6 +104,8 @@ export async function loadProfile(
       client: await clientName(ctx, found.clientId),
       name: applicant.displayName,
       stage: applicant.stage,
+      archived: Boolean(applicant.archivedAt),
+      canArchive: seesFiles,
       fileName,
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3); the candidates module checks it again.
       canRename: seesFiles,

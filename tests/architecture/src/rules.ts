@@ -135,6 +135,8 @@ const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|qua
 // (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
 const GUIDELINES_TICK =
   /\bcandidateLinks?\b|candidate_links|\bguidelinesRead|guidelines_read|\bGUIDELINES_VERSION\b|\bguidelinesVersion\b|guidelines_version/;
+// AIV-P2-140: archiving is tidying, never a signal: nothing that scores or ranks names a person's archive state.
+const ARCHIVE_STATE = /\barchivedAt\b|archived_at|\barchiveReason\b|archive_reason|\bwasArchivedAt\b|was_archived_at/;
 // AIV-P1-200: the candidate's consent answers (a transcript, live tasks, extra time) are a request, never a signal, so
 // they are read only by the files listed here (an allow-list, not a deny-list: a new reader must be added by name, in a
 // reviewed change). Anything else naming the table, its reads or their types is a violation. The bare type name
@@ -332,6 +334,12 @@ export function findViolations(root: string): Violation[] {
             rule: 'guidelines-not-assessed',
             file: rel,
             detail: 'assessment, ranking and the AI package never read the candidate guidelines tick (AIV-P1-199)',
+          });
+        if ((unit === 'modules/assessment' || unit === 'packages/ai') && ARCHIVE_STATE.test(text))
+          violations.push({
+            rule: 'archive-not-ranking',
+            file: rel,
+            detail: 'assessment, ranking and the AI package never read whether a person is archived (AIV-P2-140)',
           });
         if (
           CONSENT_SOURCE.test(file) &&

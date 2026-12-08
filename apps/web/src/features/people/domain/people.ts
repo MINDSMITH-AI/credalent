@@ -32,6 +32,13 @@ export type PeopleData = { jobs: JobTab[]; people: PersonRow[] };
 /** "All jobs", the tab value when no job is chosen. */
 export const ALL_JOBS = 'all';
 
+/**
+ * An archived person is out of "In a live process" (AIV-P2-140), unless someone chose or packed them since: then they are
+ * in a live process again and shown. The job's own ranking keeps them either way, badged.
+ */
+export const inLiveView = (row: CandidateRow) =>
+  !row.archived || row.inPack === true || row.stage === 'interview' || row.stage === 'round2_shortlist';
+
 // An undecided shortlist pack is past Round 1 interviews (the Gherkin "Sorted furthest along first") but not past a
 // recorded Round 2 shortlist, which a decided pack leads to; then the higher backed score.
 const IN_PACK = PROGRESS.indexOf('interview') + 0.5;

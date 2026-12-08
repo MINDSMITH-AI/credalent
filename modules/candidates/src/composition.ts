@@ -4,6 +4,7 @@ import type { Tx } from '@credalent/db';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { WorkspacesContract } from '@credalent/workspaces';
+import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
 import { notesUseCases, type NotePorts } from './application/notes.ts';
 import { correctNameUseCase, peopleUseCases, recordCvContact } from './application/people.ts';
@@ -16,13 +17,16 @@ import { outbox } from './infrastructure/schema.ts';
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name
  * correction writes to as well, AIV-P1-165), and intake's and evidence's records about a person (their compositions'
  * `applicationRecords` and `evidenceRecords`). Team notes (AIV-P1-208) need the audit log and `candidateJob`, intake's
- * `createCandidateJobResolver(jobs)`; without it the notes calls throw.
+ * `createCandidateJobResolver(jobs)`; without it the notes calls throw. Archiving (AIV-P2-140) needs the audit log and
+ * `liveProcess`; a new application's restore needs the audit log.
  */
 type MergeWiring = {
   audit: Pick<AuditContract, 'record'>;
   applications: MergePorts['applications'];
   evidence: MergePorts['evidence'];
   candidateJob?: NotePorts['candidateJob'];
+  /** What archiving reads to refuse a person in a live process (AIV-P2-140); without it the archive calls throw. */
+  liveProcess?: LiveProcessReads;
 };
 
 const notWired = async (): Promise<never> => {
@@ -78,7 +82,32 @@ export function createCandidates(
         autoMerge: (ctx, survivorId, mergedId, reason) =>
           merges.merge(ctx, survivorId, mergedId, { reason, automatic: true }),
       }),
+      ...(merging && {
+        auditRestoredOnArrival: (ctx, personId) =>
+          merging.audit.record(
+            { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'system' } },
+            {
+              action: 'candidate.restored',
+              subject: { type: 'candidate', id: personId },
+              note: 'New application received',
+            },
+          ),
+      }),
     }),
+    ...(merging?.liveProcess
+      ? archiveUseCases({
+          storeFor: candidateStore,
+          authorize,
+          reads: merging.liveProcess,
+          // The reason is the note; never a name (AGENTS.md 1.2).
+          audit: (ctx, action, personId, reason) =>
+            merging.audit.record(
+              { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+              { action, subject: { type: 'candidate', id: personId }, note: reason },
+            ),
+          now,
+        })
+      : { previewArchive: notWired, archivePeople: notWired, restorePeople: notWired }),
     detectDuplicates: merges?.detectDuplicates ?? notWired,
     previewMerge: merges?.previewMerge ?? notWired,
     mergePeople: merges?.mergePeople ?? notWired,

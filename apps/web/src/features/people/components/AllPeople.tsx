@@ -2,6 +2,8 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ArchiveIcon,
+  BulkActionBar,
   Button,
   buttonClassName,
   Chip,
@@ -9,6 +11,7 @@ import {
   Input,
   Label,
   PeopleIcon,
+  SegmentedControl,
   ValueBasis,
   type DataTableColumn,
 } from '@credalent/ui';
@@ -16,6 +19,8 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import type { AllPeopleRow, AllPeopleView, Place } from '../domain/allPeople.ts';
+import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
+import { ArchiveDialog } from './ArchiveDialog.tsx';
 
 // AIV-P2-139: Candidates, "All people". It has no artboard; it keeps the People artboard's table and header
 // (docs/01-design/artboards/People.dc.html). Deviations, each for a rule or a later ticket:
@@ -24,7 +29,9 @@ import type { AllPeopleRow, AllPeopleView, Place } from '../domain/allPeople.ts'
 //   modules, so a page cannot be ordered by a figure of the other; the latest arrival is shown beside it;
 // - with more than two jobs, two show and "In N jobs" opens the rest (a native disclosure, as in the live view);
 // - the name opens the profile of the person's newest job; a person on no job has no profile to open, so no link;
-// - no "Archived" filter: AIV-P2-140.
+// AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
+// bulk bar (a page is 50, the most one confirm takes), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
+// and "Was archived on …" once a new application brought them back.
 
 const cells: (Omit<DataTableColumn<AllPeopleRow>, 'header'> & {
   id: 'person' | 'where' | 'firstArrived' | 'latestArrival';
@@ -35,32 +42,103 @@ const cells: (Omit<DataTableColumn<AllPeopleRow>, 'header'> & {
   { id: 'latestArrival', cell: (row) => <DateCell at={row.latestArrival} /> },
 ];
 
-/** Everyone in the workspace, one row per person, a page of 50 at a time. */
-export function AllPeople({ view }: { view: AllPeopleView }) {
+const target = (row: AllPeopleRow) => ({ id: row.personId, name: row.name });
+
+const actionCell = (mode: ArchiveMode, onPreview: ArchiveView['onPreview']) => (row: AllPeopleRow) => (
+  <ActionCell row={row} mode={mode} onPreview={onPreview} />
+);
+
+function ActionCell({
+  row,
+  mode,
+  onPreview,
+}: {
+  row: AllPeopleRow;
+  mode: ArchiveMode;
+  onPreview: ArchiveView['onPreview'];
+}) {
   const t = useTranslations('people');
-  const columns = cells.map((column) => ({ ...column, header: t(`all.columns.${column.id}`) }));
-  const ready = view.status === 'ready';
+  return (
+    <Button
+      size="compact"
+      aria-label={t(`archive.${mode}Name`, { name: row.name ?? t('all.unnamed') })}
+      onClick={() => void onPreview(mode, [target(row)])}
+    >
+      {t(`archive.${mode}`)}
+    </Button>
+  );
+}
+
+/** Everyone in the workspace, one row per person, a page of 50 at a time; archived people under their own filter. */
+export function AllPeople({ view, archive }: { view: AllPeopleView; archive: ArchiveView }) {
+  const t = useTranslations('people');
+  const mode: ArchiveMode = view.archived ? 'restore' : 'archive';
+  const rows = view.status === 'ready' ? view.data.rows : [];
+  const columns = [
+    ...cells.map((column) => ({ ...column, header: t(`all.columns.${column.id}`) })),
+    {
+      id: 'action',
+      header: t(`archive.${mode}`),
+      cell: actionCell(mode, archive.onPreview),
+    },
+  ];
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-prose text-body text-text-2">{t('all.intro')}</p>
-      <div className="flex max-w-sm flex-col gap-1.5">
-        <Label htmlFor="people-search">{t('all.searchLabel')}</Label>
-        <Input
-          id="people-search"
-          type="search"
-          autoComplete="off"
-          value={view.query}
-          onChange={(event) => view.onQueryChange(event.target.value)}
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex w-full max-w-sm flex-col gap-1.5">
+          <Label htmlFor="people-search">{t('all.searchLabel')}</Label>
+          <Input
+            id="people-search"
+            type="search"
+            autoComplete="off"
+            value={view.query}
+            onChange={(event) => view.onQueryChange(event.target.value)}
+          />
+        </div>
+        <SegmentedControl
+          legend={t('archive.show.legend')}
+          value={view.archived ? 'archived' : 'active'}
+          onValueChange={(next) => view.onArchivedChange(next === 'archived')}
+          options={[
+            { value: 'active', label: t('archive.show.active') },
+            { value: 'archived', label: t('archive.show.archived') },
+          ]}
         />
       </div>
+      <ArchiveDialog view={archive} />
+      <BulkActionBar<{ ids: readonly string[] }>
+        label={t('archive.bulkLabel')}
+        selectedIds={view.selectedIds}
+        selectedLabel={t('archive.selected', { count: view.selectedIds.length })}
+        previewNote={t('archive.previewNote')}
+        actions={[
+          {
+            id: mode,
+            label: t(`archive.${mode}`),
+            preview: (ids: readonly string[]) => ({ ids }),
+          },
+        ]}
+        onPreview={({ ids }) =>
+          void archive.onPreview(mode, rows.filter((row) => ids.includes(row.personId)).map(target))
+        }
+      />
       <DataTable
         caption={t('all.caption')}
         columns={columns}
-        rows={ready ? view.data.rows : []}
+        rows={rows}
         getRowId={(row) => row.personId}
+        selection={{
+          selectedIds: view.selectedIds,
+          onSelectedIdsChange: view.onSelectedIdsChange,
+          allLabel: t('archive.selectAll', { count: rows.length }),
+          rowLabel: (row) => t('archive.selectRow', { name: row.name ?? t('all.unnamed') }),
+        }}
         emptyMessage={
           view.searched ? (
             t('all.noMatch')
+          ) : view.archived ? (
+            t('archive.none')
           ) : (
             <span className="flex flex-col items-start gap-3">
               {t('all.empty')}
@@ -75,7 +153,7 @@ export function AllPeople({ view }: { view: AllPeopleView }) {
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
-        {...(ready && view.data.total > 0 && { footer: <Footer view={view} /> })}
+        {...(view.status === 'ready' && view.data.total > 0 && { footer: <Footer view={view} /> })}
       />
     </div>
   );
@@ -101,19 +179,40 @@ function Footer({ view }: { view: AllPeopleView }) {
 }
 
 function PersonCell({ row }: { row: AllPeopleRow }) {
-  const t = useTranslations('people.all');
-  const name = row.name ?? t('unnamed');
+  const t = useTranslations('people');
+  const name = row.name ?? t('all.unnamed');
   const [newest] = row.places;
-  // profileHref builds the path from opaque ids, which typed routes cannot check.
-  return newest ? (
-    <Link
-      href={profileHref(row.personId, newest.jobId) as Route}
-      className="font-semibold text-text underline-offset-2 hover:underline"
-    >
-      {name}
-    </Link>
-  ) : (
-    <span className="font-semibold">{name}</span>
+  return (
+    <>
+      {newest ? (
+        // profileHref builds the path from opaque ids, which typed routes cannot check.
+        <Link
+          href={profileHref(row.personId, newest.jobId) as Route}
+          className="font-semibold text-text underline-offset-2 hover:underline"
+        >
+          {name}
+        </Link>
+      ) : (
+        <span className="font-semibold">{name}</span>
+      )}
+      {row.archived && (
+        <>
+          <Chip icon={<ArchiveIcon />} className="ms-2">
+            {t('archive.badge')}
+          </Chip>
+          <span className="block text-meta text-text-2">
+            {t('archive.archivedLine', {
+              by: row.archived.by ?? t('archive.someone'),
+              at: row.archived.at,
+              reason: row.archived.reason,
+            })}
+          </span>
+        </>
+      )}
+      {row.wasArchivedAt && (
+        <span className="block text-meta text-text-2">{t('archive.wasArchived', { at: row.wasArchivedAt })}</span>
+      )}
+    </>
   );
 }
 

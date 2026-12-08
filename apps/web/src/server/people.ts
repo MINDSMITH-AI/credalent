@@ -5,6 +5,10 @@ import { withWorkspace } from '@credalent/db/with-workspace';
 import { createEvidenceRecords } from '@credalent/evidence/composition';
 import { applicationRecords, createCandidateJobResolver } from '@credalent/intake/composition';
 import { getDb } from './db';
+import { getDecisions } from './decisions';
+import { getEvidence } from './evidence';
+import { getIntake } from './intake';
+import { getInterviews } from './interviews';
 import { getJobs } from './jobs';
 import { getAudit } from './operator';
 import { getWorkspaces } from './workspace';
@@ -12,7 +16,9 @@ import { getWorkspaces } from './workspace';
 let candidates: CandidatesContract | undefined;
 /**
  * The app's one candidates module instance, with duplicate merge wired (AIV-P1-018): applications and evidence move by
- * intake's and evidence's own calls; team notes are authorised against the candidate's application (AIV-P1-208). Every call takes the request context from `inActiveWorkspace`.
+ * intake's and evidence's own calls; team notes are authorised against the candidate's application (AIV-P1-208); archiving
+ * reads each module's live process through its contract, as the member (AIV-P2-140). Every call takes the request context
+ * from `inActiveWorkspace`.
  */
 export const getCandidates = (): CandidatesContract =>
   (candidates ??= createCandidates(getWorkspaces(), undefined, {
@@ -20,6 +26,15 @@ export const getCandidates = (): CandidatesContract =>
     applications: applicationRecords,
     evidence: createEvidenceRecords(),
     candidateJob: createCandidateJobResolver(getJobs()),
+    liveProcess: {
+      applications: (ctx, personIds) => getIntake().listApplicationsOfPeople(ctx, personIds),
+      jobs: async (ctx) =>
+        (await getJobs().listJobs(ctx)).map((j) => ({ id: j.id, title: j.title, closed: j.stage === 'closed' })),
+      ongoingInterviews: (ctx) => getInterviews().listInterviews(ctx, 'ongoing'),
+      undecidedInPacks: async (ctx, jobId) =>
+        (await getDecisions().listPacks(ctx, jobId)).filter((p) => p.status === 'ready').flatMap((p) => p.candidateIds),
+      openRequests: async (ctx, jobId) => (await getEvidence().listOpenRequests(ctx, jobId)).map((r) => r.candidateId),
+    },
   }));
 
 /**
