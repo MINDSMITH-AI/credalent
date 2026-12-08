@@ -1,6 +1,16 @@
 import { AiUnavailable, type AiClient } from '@credalent/ai';
-import { describe, expect, it } from 'vitest';
-import { aiOrUnavailable } from './ai';
+import { describe, expect, it, vi } from 'vitest';
+import { aiOrUnavailable, getAi } from './ai';
+
+// getAi's wiring only: the client echoes its options, the budget store names the pool it was given.
+vi.mock('@credalent/ai', async (original) => ({
+  ...(await original<typeof import('@credalent/ai')>()),
+  providerFromEnv: () => ({}),
+  aiServiceFromEnv: () => undefined,
+  createAiClient: (options: unknown) => options,
+}));
+vi.mock('@credalent/workspaces/composition', () => ({ createAiTokenBudget: (db: unknown) => ({ db }) }));
+vi.mock('./db', () => ({ getDb: () => 'main pool', getBudgetDb: () => 'budget pool' }));
 
 // AIV-P1-033: an app with no AI configured must reach the explanation's template, not an error page.
 describe('aiOrUnavailable', () => {
@@ -21,5 +31,13 @@ describe('aiOrUnavailable', () => {
   it('calls the client when it builds', async () => {
     const ai = aiOrUnavailable('assessment.explainRanking', () => ({ generateStructured: async () => 'ok' }) as never);
     expect(await ai.generateStructured(input)).toBe('ok');
+  });
+});
+
+// AIV-P1-421: charging the budget never waits on the request's pool, which may be the one the request holds.
+describe('getAi', () => {
+  // SAFETY: mutation check: createAiTokenBudget(getDb()) again -> this test failed ('main pool')
+  it('charges the token budget on its own pool', () => {
+    expect((getAi() as unknown as { budget: { db: string } }).budget.db).toBe('budget pool');
   });
 });
