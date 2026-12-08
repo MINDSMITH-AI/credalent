@@ -25,11 +25,17 @@ export const getWorkspaces = (): WorkspacesContract => (workspaces ??= createWor
 // AIV-P1-396: where an admin goes for a second factor; signing in again meets the tenant's MFA policy, then settings open.
 const SECOND_FACTOR = '/sign-in?next=%2Fapp%2Fsettings&error=mfa_required';
 
-/** The request's session for the workspace context: who, and whether they proved a second factor (AIV-P1-396). */
-const sessionOf = async (userId: string) => ({
-  userId,
-  secondFactor: ((await sessionProof())?.mfaAt ?? null) !== null,
-});
+// A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.
+const SECOND_FACTOR_HOURS = 12;
+
+/** Whether a second factor proven at `mfaAt` (seconds) is still fresh at `now`. Exported for its test. */
+export const freshSecondFactor = (mfaAt: number | null | undefined, now: number): boolean =>
+  typeof mfaAt === 'number' && now - mfaAt <= SECOND_FACTOR_HOURS * 60 * 60;
+
+const proofFresh = async () => freshSecondFactor((await sessionProof())?.mfaAt, Math.floor(Date.now() / 1000));
+
+/** The request's session for the workspace context: who, and whether a fresh second factor is proven (AIV-P1-396). */
+const sessionOf = async (userId: string) => ({ userId, secondFactor: await proofFresh() });
 
 /** A refusal from the context: an admin-only action without a second factor signs in again, anything else is 403. */
 function refused(error: unknown): void {
@@ -37,12 +43,12 @@ function refused(error: unknown): void {
   if (error instanceof ForbiddenError) forbidden();
 }
 
-// shortcut: any second factor proven at sign-in counts, however old (a kept session lasts 30 days); add a maximum age
-// for admin actions if the owner wants step-up within a session. Refusals land on settings whatever page refused.
+// shortcut: refusals land on settings whatever page refused; carry the page's path when an admin action off settings
+// needs it.
 /** Admins open settings only with a second factor in the session (AIV-P1-396); others pass, the page checks the rest. */
 export async function requireAdminSecondFactor(): Promise<void> {
   if ((await currentMembership())?.role !== 'admin') return;
-  if (((await sessionProof())?.mfaAt ?? null) === null) redirect(SECOND_FACTOR);
+  if (!(await proofFresh())) redirect(SECOND_FACTOR);
 }
 
 /**
