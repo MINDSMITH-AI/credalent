@@ -31,7 +31,7 @@
       "competency": "Test automation design",
       "weight": "· weight {weight}%",
       "strength": "Strong",
-      "provenance": "Independently corroborated",
+      "provenance": "Confirmed by a second source",
       "evidence": "In the repository checkout-e2e she wrote 148 of 171 test cases. The CI history shows the suite caught 23 regressions before release.",
       "cited": "wrote 148 of 171 test cases",
       "markLabel": "cited evidence",
@@ -87,7 +87,7 @@
         },
         "claims": {
           "title": "Claims are labelled as claims",
-          "body": "Nothing is called verified unless a second source confirms it. Candidate-submitted, corroborated and contradictory evidence look different."
+          "body": "Nothing is called verified unless a second source confirms it. Evidence confirmed by a second source, sent by the candidate, or in disagreement looks different."
         },
         "human": {
           "title": "Nobody is rejected automatically",
@@ -366,6 +366,13 @@
         "same_template": "Same template, different work",
         "needs_follow_up": "Needs follow-up"
       }
+    },
+    "strength": {
+      "strong": "Strong",
+      "medium": "Medium",
+      "supporting": "Supporting",
+      "claim": "Claim only",
+      "none": "No evidence yet"
     },
     "provenance": {
       "corroborated": "Confirmed by a second source",
@@ -2294,12 +2301,6 @@
     "showScoring": "Show scoring definitions",
     "codeAnchors": "What each level looks like in code",
     "codeAnchorLevel": "Level {level}",
-    "strength": {
-      "strong": "Strong",
-      "medium": "Medium",
-      "supporting": "Supporting",
-      "claim": "Claim only"
-    },
     "strengthMeaning": {
       "strong": "Real work, authorship clear, checked by a second source.",
       "medium": "Real work, but authorship or scale is unclear.",
@@ -2976,7 +2977,7 @@
       "ready": "Ready to interview",
       "readyDetail": "Strong match, enough of it verified",
       "verifyFirst": "To verify first",
-      "verifyFirstDetail": "Strong match, little of it independently checked",
+      "verifyFirstDetail": "Strong match, little of it verified",
       "best": "Best match",
       "noBest": "No single best match yet",
       "observed": "Observed",
@@ -3612,7 +3613,7 @@
       "ready": "Ready to interview",
       "readyDetail": "Strong match, enough verified",
       "verifyFirst": "Verify first",
-      "verifyFirstDetail": "Strong match, little of it independently checked",
+      "verifyFirstDetail": "Strong match, little of it verified",
       "best": "Best match",
       "noBest": "No single best match yet",
       "topThree": "Your top 3",
@@ -3626,7 +3627,7 @@
       "meets": "Meets the need on {meets} of {count} skills",
       "verifiedShare": "{percent}% of this match is verified",
       "verifiedUnavailable": "Verified share not yet available",
-      "strengthProven": "{name} · proven",
+      "strengthProven": "{name} · inspected",
       "strengthCv": "{name} · from the CV, not yet checked",
       "gap": "{name} below need",
       "invite": "Invite to interview",
@@ -3796,11 +3797,11 @@
       "summary": "At a glance",
       "rankOf": "#{rank} of {total}",
       "line": {
-        "interviewTop": "Interview {name}. Strongest match, and most of it is proven.",
-        "interview": "Interview {name}. A strong match, and most of it is proven.",
-        "verifyFirst": "Ask {name} for proof first. A strong match, little of it independently checked.",
+        "interviewTop": "Interview {name}. Strongest match, and most of it is verified.",
+        "interview": "Interview {name}. A strong match, and most of it is verified.",
+        "verifyFirst": "Ask {name} for proof first. A strong match, little of it verified.",
         "maybe": "{name} could fit. Look at the gaps before deciding.",
-        "moreEvidence": "Too little is proven to tell yet. Ask {name} for evidence."
+        "moreEvidence": "Too little is inspected to tell yet. Ask {name} for evidence."
       },
       "notReady": "The assessment is not ready yet. A match and a suggestion follow once it is.",
       "invite": "Invite to interview",
@@ -3809,10 +3810,10 @@
       "atNeed": "{meets}/{count}",
       "atNeedLabel": "skills at need",
       "why": "Why",
-      "strengthProven": "{name}, proven",
+      "strengthProven": "{name}, inspected",
       "strengthCv": "{name}, from the CV, not yet checked",
       "gap": "{name} below what the job needs",
-      "nothingYet": "Nothing proven stands out yet.",
+      "nothingYet": "Nothing inspected stands out yet.",
       "where": "Where {name} stands",
       "whereIntro": "Every assessed candidate for this job by match. {name} is the filled, named dot.",
       "whereLabel": "{count, plural, one {# candidate} other {# candidates}} by match, from {low}% to 100%",
@@ -3938,7 +3939,6 @@
       "unchanged": "Evidence score unchanged at {to} of 100.",
       "change": "{name}: {from} to {to}.",
       "noChange": "{name}: no change.",
-      "noStrength": "No evidence",
       "unknownCompetency": "A competency no longer in the scoring guide",
       "cause": {
         "evidence": "Why: new evidence was mapped to the scoring guide.",
@@ -4571,7 +4571,7 @@
     },
     "scale": {
       "title": "What each answer does",
-      "intro": "Strength runs Strong, Medium, Supporting, then Claim only. Your interview is one person's word, so it never counts as checked.",
+      "intro": "Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited. Your interview is one person's word, so it never counts as checked.",
       "ratings": "Your assessment of a competency",
       "marks": "A question's mark"
     },
@@ -4710,7 +4710,6 @@
     "refused": "The summary could not be analysed: the AI declined to read it. Rate on the scorecard instead.",
     "unusual": "Unusual content in this summary",
     "effect": "Effect on the assessment",
-    "noEvidence": "No evidence",
     "before": "Before: Observed",
     "after": "After: Projection",
     "fillTitle": "Fill the scorecard from the summary",
@@ -4746,20 +4745,13 @@
   },
   "jobEvidence": {
     "title": "Evidence by competency",
-    "intro": "What each candidate's work proves, competency by competency. A gap is something to ask for, not a reason to reject. Strength words: Strong, Medium, Supporting, Claim.",
+    "intro": "What each candidate's work proves, competency by competency. A gap is something to ask for, not a reason to reject. Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited.",
     "caption": "Evidence by competency, in ranking order",
     "candidate": "Candidate",
     "column": "{name} needs {needed}",
     "request": "Evidence request",
     "unnamed": "Unnamed applicant",
     "cell": "{name}, {competency}: {strength}",
-    "strength": {
-      "strong": "Strong",
-      "medium": "Medium",
-      "supporting": "Supporting",
-      "claim": "Claim",
-      "none": "No evidence"
-    },
     "requestStatus": {
       "notRequested": "Not sent",
       "notNeeded": "Not needed",
@@ -5179,7 +5171,7 @@
       "verifiedShare": "{percent}% verified",
       "verifiedNone": "Verified share not yet available",
       "atLevel": "{met} of {of} skills at your level",
-      "proven": "{name}, proven",
+      "proven": "{name}, inspected",
       "fromCv": "{name}, from the CV",
       "gap": "{name} below what the job needs",
       "legend": "Your answer for {name}",

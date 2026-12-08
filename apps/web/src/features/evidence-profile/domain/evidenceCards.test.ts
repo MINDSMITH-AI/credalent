@@ -1,8 +1,10 @@
 import type { CompetencyResult } from '@credalent/assessment';
-import type { EvidenceItemView, Provenance, SourceKind, Strength } from '@credalent/evidence';
+import { STRENGTHS, type EvidenceItemView, type Provenance, type SourceKind, type Strength } from '@credalent/evidence';
 
 type RepositoryVia = NonNullable<EvidenceItemView['source']['via']>;
 import { describe, expect, it } from 'vitest';
+import { assess, verifiedScore } from '@credalent/assessment';
+import { PROVENANCES } from '@credalent/evidence';
 import { evidenceCards, sourceNotes } from './evidenceCards.ts';
 
 // AIV-P1-045: the cards' shaping. Synthetic cast only (docs/00-product/personas.md): Sara Al Qahtani's evidence.
@@ -75,6 +77,7 @@ const result = (competencyId: string, weightPercent: number, proven: string[], c
     weightPercent,
     proven: { level: proven.length ? 4 : 0, itemIds: proven },
     claimItemIds: claims,
+    verifiedLevel: proven.some((id) => evidence.find((e) => e.id === id)?.provenance === 'corroborated') ? 4 : 0,
   }) as CompetencyResult;
 const names = new Map([
   ['llm', 'LLM systems in production'],
@@ -399,4 +402,39 @@ describe('how a source is cited', () => {
     ]);
     expect(sourceNotes(source, [], 0)).toEqual([]);
   });
+});
+
+describe('AIV-P1-323: the verified figure and the "Confirmed by a second source" tag agree', () => {
+  const rubric = {
+    versionId: 'v',
+    competencies: [{ id: 'c', weightPercent: 100, levelNeeded: 3, type: 'mandatory' as const }],
+  };
+  const pairs = STRENGTHS.flatMap((strength) =>
+    PROVENANCES.flatMap((provenance) =>
+      PROVENANCES.flatMap((other) => [1, 3, 5].map((level) => ({ strength, provenance, other, level }))),
+    ),
+  );
+
+  // SAFETY: mutation check: `shown` returned the stored provenance for a corroborated item (no `verified`/`backs`
+  // gate) -> this test failed (a claim-strength corroborated item showed the tag at 0% verified)
+  it.each(pairs)(
+    '%j: verified above 0 exactly when a confirmed tag is shown',
+    ({ strength, provenance, other, level }) => {
+      const a = item('a', 'x', strength, provenance, { label: 'repo' });
+      const b = item('b', 'y', 'medium', other, { label: 'repo2' });
+      const links = [a, b].map((i) => ({
+        itemId: i.id,
+        competencyId: 'c',
+        level,
+        strength: i.strength,
+        provenance: i.provenance,
+      }));
+      const assessment = assess(rubric, links);
+      const cards = evidenceCards(assessment.competencies, new Map([['c', 'C']]), [a, b], true);
+      const tagged = cards.some(
+        (c) => c.lead?.provenance === 'corroborated' || c.items.some((i) => i.own?.provenance === 'corroborated'),
+      );
+      expect((verifiedScore(assessment) ?? 0) > 0).toBe(tagged);
+    },
+  );
 });

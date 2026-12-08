@@ -729,15 +729,15 @@ for (const theme of themes) {
     await expect(summary).toContainText('#1 of 8');
     await expect(summary.getByText('Verify first', { exact: true })).toBeVisible();
     await expect(
-      summary.getByText('Ask Sara Al Qahtani for proof first. A strong match, little of it independently checked.'),
+      summary.getByText('Ask Sara Al Qahtani for proof first. A strong match, little of it verified.'),
     ).toBeVisible();
     await expect(summary).toContainText('0% verified');
     await expect(summary).toContainText('4/6 skills at need');
 
     const why = page.getByRole('region', { name: 'Why' });
     await expect(why.getByRole('listitem')).toHaveText([
-      'LLM systems in production, proven',
-      'Retrieval and evaluation, proven',
+      'LLM systems in production, inspected',
+      'Retrieval and evaluation, inspected',
       /below what the job needs$/,
     ]);
 

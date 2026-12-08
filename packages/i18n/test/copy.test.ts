@@ -71,6 +71,24 @@ describe('the message catalogue', () => {
     expect(matching((text) => /\b20\d\d\b/.test(text))).toEqual([]);
   });
 
+  // AIV-P1-323: two trust words, "Inspected" and "Verified", and the DESIGN.md provenance labels in the app and on the site.
+  it('uses the provenance labels and trust words of DESIGN.md: never "Independently corroborated" or "Candidate-submitted"', () => {
+    expect(matching((text) => /independently|corroborated|candidate-submitted/i.test(text))).toEqual([]);
+  });
+
+  // AIV-P1-324: one strength vocabulary, defined once under evidence.strength.
+  it('names a strength in one place: evidence.strength', () => {
+    expect(
+      messages.filter(([key]) => /(^|\.)strength\.(strong|medium|supporting|claim|none)$/.test(key)).map(([k]) => k),
+    ).toEqual([
+      'evidence.strength.strong',
+      'evidence.strength.medium',
+      'evidence.strength.supporting',
+      'evidence.strength.claim',
+      'evidence.strength.none',
+    ]);
+  });
+
   it('uses no semicolons, as the design canvas does: a full stop or a comma instead', () => {
     expect(matching((text) => text.includes(';'))).toEqual([]);
   });

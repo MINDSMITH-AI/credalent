@@ -12,7 +12,7 @@ import { syntheticUser } from './workspaces.ts';
 
 // AIV-P1-105, a step of J2: Evidence by competency for Senior AI Engineer in AP's workspace "Demo" (seed.ts). The seed's
 // eight ranked candidates, not the artboard's 64: Sara's cells follow her seeded evidence (Strong, Strong, Medium,
-// Medium, Medium, Claim), Omar's result cites nothing yet ("No evidence" throughout) and his request went quiet. Other
+// Medium, Medium, Claim only), Omar's result cites nothing yet ("No evidence yet" throughout) and his request went quiet. Other
 // specs on this database draft or send requests and assess people, so those lines and counts take any value. An
 // interviewer and a hiring owner granted the job are added here, in AP's workspace: signing in as a seeded member would
 // rename them to the mocked tenant's name, which other specs read.
@@ -84,7 +84,7 @@ test('Scenario: The matrix for Senior AI Engineer', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Evidence by competency' })).toBeVisible();
   await expect(matrix(page).getByRole('columnheader')).toHaveText(COLUMNS);
   const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara.getByRole('link')).toHaveText(['Strong', 'Strong', 'Medium', 'Medium', 'Medium', 'Claim']);
+  await expect(sara.getByRole('link')).toHaveText(['Strong', 'Strong', 'Medium', 'Medium', 'Medium', 'Claim only']);
   await expect(sara.getByRole('link').first()).toHaveAccessibleName(
     'Sara Al Qahtani, LLM systems in production: Strong',
   );
@@ -97,17 +97,30 @@ test('Scenario: The matrix for Senior AI Engineer', async ({ page }) => {
   ).toBeVisible();
   await page.getByRole('button', { name: /^Show all \d+$/ }).click();
   const omar = row(page, 'Omar Al Suwaidi');
-  await expect(omar.getByRole('link')).toHaveText(Array.from({ length: 6 }, () => 'No evidence'));
+  await expect(omar.getByRole('link')).toHaveText(Array.from({ length: 6 }, () => 'No evidence yet'));
   await expect(omar.getByRole('cell').last()).toHaveText('Sent 10 Nov · no reply');
 });
 
 test('Scenario: A claim is a gap, not a failure', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page);
-  const gaps = matrix(page).getByRole('link', { name: /: (Claim|No evidence)$/ });
+  const gaps = matrix(page).getByRole('link', { name: /: (Claim only|No evidence yet)$/ });
   await expect(gaps.first()).toBeVisible();
   // No segment of a gap's meter is filled, and nothing in the matrix reads as a failure.
   await expect(gaps.locator('.bg-text')).toHaveCount(0);
+  // AIV-P1-324: a claim is hatched, nothing cited is an empty meter with a dash.
+  await expect(
+    matrix(page)
+      .getByRole('link', { name: /: Claim only$/ })
+      .first()
+      .locator('.score-hatch'),
+  ).toHaveCount(1);
+  await expect(
+    matrix(page)
+      .getByRole('link', { name: /: Claim only$/ })
+      .first()
+      .locator('[data-dash]'),
+  ).toHaveCount(0);
   await expect(matrix(page)).not.toContainText(/fail/i);
   await expect(matrix(page).locator('[class*="err"]')).toHaveCount(0);
 });

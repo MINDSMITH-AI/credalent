@@ -6,7 +6,7 @@
 // - the lead says how many CVs were read, not "in 3 minutes" or the job's department and city: the page has no reading
 //   time and the job header above it already names the job;
 // - the counts are the shared StatTile, label above the figure, each with its "Observed" marker (AGENTS.md 1.7);
-// - "Verify first" reads "Strong match, little of it independently checked": "on paper" is reserved for claims-only
+// - "Verify first" reads "Strong match, little of it verified": "on paper" is reserved for claims-only
 //   candidates (AIV-P1-165), and its one-click "ask for proof" is the table's Request evidence;
 // - a strength resting only on a claim reads "· from the CV, not yet checked", not "· claimed"; the gap is the first
 //   competency the Round 1 interview should investigate, which is never a reason to reject (AGENTS.md 1.5);

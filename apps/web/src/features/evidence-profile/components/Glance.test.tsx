@@ -97,7 +97,7 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     ).toBe('82%match');
     summary.getByText('#1 of 21');
     summary.getByText('Interview');
-    summary.getByText('Interview Priya Nair. Strongest match, and most of it is proven.');
+    summary.getByText('Interview Priya Nair. Strongest match, and most of it is verified.');
     summary.getByText('72%');
     expect(summary.getByText('72%').parentElement?.textContent).toBe('72% verified');
     expect(summary.getByText('7/11').parentElement?.textContent).toBe('7/11 skills at need');
@@ -107,8 +107,8 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     show(<GlanceWhy skills={priyaSkills} />);
     const why = within(screen.getByRole('region', { name: 'Why' }));
     expect(why.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Automated test suites, proven',
-      'CI test runs, proven',
+      'Automated test suites, inspected',
+      'CI test runs, inspected',
       'Test data below what the job needs',
     ]);
   });
@@ -189,7 +189,7 @@ describe('Scenario Outline: Empty, loading, error and not-allowed states', () =>
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
     expect(summary.getByRole('img', { name: /^0 of 100 backed by evidence/ }).textContent).toBe('0%match');
     summary.getByText('Needs more evidence');
-    summary.getByText('Too little is proven to tell yet. Ask Priya Nair for evidence.');
+    summary.getByText('Too little is inspected to tell yet. Ask Priya Nair for evidence.');
     expect(summary.getByText('Not yet available').closest('p')?.textContent).toBe('Not yet available verified');
   });
 });

@@ -120,6 +120,7 @@ export function EvidenceSections() {
             label={sample.strength.claim}
             countsAsZeroLabel={sample.strength.countsAsZero}
           />
+          <StrengthMeter strength="none" label={sample.strength.none} />
         </div>
       </Section>
 

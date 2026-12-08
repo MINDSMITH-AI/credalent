@@ -41,7 +41,7 @@ const card = {
     competency: 'Test automation design',
     weight: '· weight 35%',
     strength: 'Strong',
-    provenance: 'Independently corroborated',
+    provenance: 'Confirmed by a second source',
     markLabel: 'cited evidence',
     sources: 'Sources',
     sourceRepo: 'hessa.credalent.example/checkout-e2e',

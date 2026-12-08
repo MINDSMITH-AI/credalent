@@ -1655,7 +1655,7 @@ describe('Feature: Results in Simple mode (AIV-P1-263)', () => {
     expect(cards[0]?.textContent).toContain('#1 · Top pick');
     expect(cards[0]?.textContent).toContain('Meets the need on 4 of 6 skills');
     expect(cards[0]?.textContent).toContain('72% of this match is verified');
-    expect(cards[0]?.textContent).toContain('Automated test suites · proven');
+    expect(cards[0]?.textContent).toContain('Automated test suites · inspected');
     // The gap is a skill proven below the need: Priya meets both, so her card names none; Daniel's API and SQL is 2 of 3.
     expect(cards[0]?.textContent).not.toContain('below need');
     expect(cards[1]?.textContent).toContain('API and SQL below need');

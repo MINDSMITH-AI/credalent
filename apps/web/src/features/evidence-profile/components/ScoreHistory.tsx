@@ -51,9 +51,9 @@ export function ScoreHistory({
   const score = (from: number | null, to: number) =>
     from === null ? t('first', { to }) : from === to ? t('unchanged', { to }) : t('moved', { from, to });
   const timeZone = useTimeZone();
-  const tRubric = useTranslations('rubric');
+  const tEvidence = useTranslations('evidence');
   const tInterviews = useTranslations('interviews');
-  const strength = (value: Strength | null) => (value ? tRubric(`strength.${value}`) : t('noStrength'));
+  const strength = (value: Strength | null) => tEvidence(`strength.${value ?? 'none'}`);
   return (
     <Card>
       <section aria-labelledby={headingId} className="flex flex-col gap-3.5">

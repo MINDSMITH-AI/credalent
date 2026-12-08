@@ -1,4 +1,4 @@
-import type { CompetencyResult } from '@credalent/assessment';
+import { verification, type CompetencyResult } from '@credalent/assessment';
 import {
   STRENGTHS,
   type EvidenceItemView,
@@ -113,10 +113,15 @@ const stronger = (a: EvidenceItemView, b: EvidenceItemView) =>
 
 // SAFETY: an interviewer's word is stored as submitted work but is neither the candidate's nor checked: it never reads
 // "Sent by the candidate" or "Confirmed by a second source" (AGENTS.md 1.6).
-const shown = (i: EvidenceItemView): ShownProvenance =>
-  i.source.kind === 'interview_note' && (i.provenance === 'submitted' || i.provenance === 'corroborated')
-    ? 'interviewer'
-    : i.provenance;
+// SAFETY: "Confirmed by a second source" is shown only when the competency's `verification` says verified, the field
+// the verified figure counts (AIV-P1-323); an item the proven level does not rest on shows as a claim, never confirmed.
+const shown = (i: EvidenceItemView, verified: boolean, backs: boolean): ShownProvenance => {
+  if (i.source.kind === 'interview_note' && (i.provenance === 'submitted' || i.provenance === 'corroborated'))
+    return 'interviewer';
+  if (i.provenance !== 'corroborated') return i.provenance;
+  if (!backs) return 'claim';
+  return verified ? 'corroborated' : 'submitted';
+};
 
 function chips(items: readonly EvidenceItemView[], canOpenFiles: boolean): SourceChip[] {
   const found = new Map<string, SourceChip>();
@@ -171,6 +176,7 @@ export function evidenceCards(
       // AIV-P1-285: a CV line that widens "up to" on another competency is still cited here, labelled counted once.
       const countedFor = new Map((result.sameLine ?? []).map((s) => [s.itemId, names.get(s.countedFor)]));
       const items = [...proven, ...claims];
+      const verified = verification(result) === 'verified';
       const flagged = [...new Set(items.map((i) => i.source.id))].flatMap((id) => duplicates.get(id) ?? []);
       const [lead] = (proven.length ? proven : claims).toSorted(stronger);
       const view = (i: EvidenceItemView, backs: boolean) => ({
@@ -181,15 +187,16 @@ export function evidenceCards(
         // its strength (a CV line is stored as Supporting, "Claim, not yet shown in work").
         highlighted: backs && i.provenance !== 'claim',
         own:
-          lead && (i.strength !== lead.strength || shown(i) !== shown(lead))
-            ? { strength: i.strength, provenance: shown(i) }
+          lead &&
+          (i.strength !== lead.strength || shown(i, verified, backs) !== shown(lead, verified, proven.length > 0))
+            ? { strength: i.strength, provenance: shown(i, verified, backs) }
             : null,
       });
       return {
         competencyId: result.competencyId,
         name,
         weightPercent: result.weightPercent,
-        lead: lead ? { strength: lead.strength, provenance: shown(lead) } : null,
+        lead: lead ? { strength: lead.strength, provenance: shown(lead, verified, proven.length > 0) } : null,
         items: [
           ...proven.map((i) => view(i, true)),
           ...claims.map((i) => {

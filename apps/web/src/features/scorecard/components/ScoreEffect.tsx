@@ -29,8 +29,7 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 // `live` is off in the confirm card: the panel beside the form already announces the score, once.
 export function EffectLines({ state, live = true }: { state: EffectState; live?: boolean }) {
   const t = useTranslations();
-  const strength = (value: EffectLine['to']) =>
-    value ? t(`rubric.strength.${value}`) : t('interviewSummary.noEvidence');
+  const strength = (value: EffectLine['to']) => (value ? t(`evidence.strength.${value}`) : t('evidence.strength.none'));
   return (
     <>
       {state.status === 'ready' &&

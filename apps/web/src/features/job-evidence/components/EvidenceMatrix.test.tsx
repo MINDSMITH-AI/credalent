@@ -95,13 +95,15 @@ describe('EvidenceMatrix', () => {
   it("opens a cell's competency on the candidate's evidence profile for this job", () => {
     show(view());
     expect(
-      screen.getByRole('link', { name: 'Omar Al Suwaidi, Arabic and bilingual NLP: No evidence' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Omar Al Suwaidi, Arabic and bilingual NLP: No evidence yet' })
+        .getAttribute('href'),
     ).toBe(`/app/candidates/omar?job=${JOB}#competency-arabic`);
   });
 
   it('draws a claim and nothing cited as a gap in neutral ink, never an error colour or "fail"', () => {
     const { container } = show(view());
-    const claim = screen.getByRole('link', { name: 'Sara Al Qahtani, Arabic and bilingual NLP: Claim' });
+    const claim = screen.getByRole('link', { name: 'Sara Al Qahtani, Arabic and bilingual NLP: Claim only' });
     expect(claim.querySelectorAll('.bg-text')).toHaveLength(0);
     expect(container.innerHTML).not.toMatch(/\b(err|danger|destructive|red)-|fail/i);
   });

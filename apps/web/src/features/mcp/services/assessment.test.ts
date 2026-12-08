@@ -1,4 +1,4 @@
-import type { RankingRow, StoredAssessment } from '@credalent/assessment';
+import type { CompetencyResult, RankingRow, StoredAssessment } from '@credalent/assessment';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { ForbiddenError, type Role } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -495,9 +495,21 @@ describe('get_candidate_evidence', () => {
     seedSara();
     const [repo] = (await h.evidence.listEvidenceForCandidate()) as EvidenceItemView[];
     if (repo) repo.provenance = 'corroborated';
+    const provenanceShown = async () => {
+      const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
+      const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
+      return out.competencies[0]?.evidence[0]?.provenance;
+    };
+    // AIV-P1-323: the tag follows the assessment's verified level, so a result that counts nothing verified never shows it.
+    expect(await provenanceShown()).toBe('Sent by the candidate');
+    const stored = await h.assessment.getLatestAssessment();
+    h.assessment.getLatestAssessment.mockResolvedValue({
+      ...stored,
+      competencies: stored.competencies.map((c: CompetencyResult) => ({ ...c, verifiedLevel: c.proven.level })),
+    });
+    expect(await provenanceShown()).toBe('Confirmed by a second source');
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
-    expect(out.competencies[0]?.evidence[0]?.provenance).toBe('Confirmed by a second source');
     expect(JSON.stringify(out.competencies[1])).not.toContain('Confirmed');
   });
 

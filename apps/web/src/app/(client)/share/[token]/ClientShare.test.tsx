@@ -110,7 +110,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     const priya = card('Priya Nair');
     expect(priya.textContent).toContain('Recommended');
     expect(within(priya).getByRole('img', { name: '82% match' })).toBeTruthy();
-    for (const text of ['72% verified', '7 of 11 skills at your level', 'Automated test suites, proven'])
+    for (const text of ['72% verified', '7 of 11 skills at your level', 'Automated test suites, inspected'])
       expect(priya.textContent).toContain(text);
     expect(priya.textContent).toContain('CI test runs, from the CV');
     expect(priya.textContent).toContain('Test data below what the job needs');
