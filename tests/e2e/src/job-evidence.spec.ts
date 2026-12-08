@@ -22,8 +22,8 @@ const COLUMNS = [
   'LLM systems in production needs 4',
   'Retrieval and evaluation needs 4',
   'Python service engineering needs 3',
-  'Product judgement needs 3',
   'Cost and reliability needs 2',
+  'Product judgement needs 3',
   'Arabic and bilingual NLP needs 2',
   'Evidence request',
 ];

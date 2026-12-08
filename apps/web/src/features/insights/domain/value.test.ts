@@ -12,9 +12,19 @@ describe('splitEmpty (AIV-P1-327)', () => {
       row('time_to_decision', { basis: 'observed', value: 6, sample: { n: 4, of: 4 } }),
       row('hiring_manager_hours_per_hire', NYA, { basis: 'projection', value: 7, sample: { n: 1, of: 1 } }),
       row('evidence_coverage', NYA),
+      {
+        reading: {
+          ...row('shortlist_acceptance_rate', NYA).reading,
+          baseline: { basis: 'baseline', value: 24 },
+        } as never,
+      },
     ];
     const { filled, empty } = splitEmpty(rows);
-    expect(filled.map((r) => r.reading.key)).toEqual(['time_to_decision', 'hiring_manager_hours_per_hire']);
+    expect(filled.map((r) => r.reading.key)).toEqual([
+      'time_to_decision',
+      'hiring_manager_hours_per_hire',
+      'shortlist_acceptance_rate',
+    ]);
     expect(empty.map((r) => r.reading.key)).toEqual(['evidence_coverage']);
   });
 });

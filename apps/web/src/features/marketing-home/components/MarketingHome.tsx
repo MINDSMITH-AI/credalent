@@ -66,7 +66,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
   return (
     <div className="mk-page flex min-h-screen flex-col bg-bg text-text">
       <header className="sticky top-0 z-10 border-b border-border bg-bg">
-        <div className={`${column} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5`}>
+        <div className={`${column} flex flex-wrap items-center justify-between gap-x-2 gap-y-2 py-3.5 md:gap-x-6`}>
           <Link
             href="/"
             aria-label={l.homeLabel}
@@ -98,7 +98,10 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
             <a className={`${buttonClassName('ghost')} max-md:hidden`} href={links.signIn}>
               {l.signIn}
             </a>
-            <a className={buttonClassName('secondary')} href={links.signUp}>
+            <a
+              className={`${buttonClassName('secondary', 'compact')} md:h-10 md:px-3.5 md:text-body`}
+              href={links.signUp}
+            >
               {l.createWorkspaceShort}
             </a>
           </div>
