@@ -30,6 +30,8 @@ export type CandidateStore = {
   /** Adds emails and phones the record does not list yet to the person's record only: no identifier, no matching. */
   appendContact(workspaceId: string, personId: string, contact: { emails: string[]; phones: string[] }): Promise<void>;
   listPeople(workspaceId: string): Promise<Person[]>;
+  /** One page of people not merged into another, newest first, with the total that match `query` (name or email). */
+  searchPeople(workspaceId: string, page: PeoplePage): Promise<{ total: number; people: PersonListItem[] }>;
   /** Sets the name only while it is still `UNNAMED_APPLICANT`; false when the person is named, merged away or missing. */
   nameUnnamed(workspaceId: string, personId: string, name: string): Promise<boolean>;
   /** Sets the name of a person not merged into another; false, with nothing written, when there is no such person. */
@@ -75,6 +77,12 @@ export type FindOrCreatePersonInput = {
   /** Required, so no seed or import can forget it (AGENTS.md 1.1). */
   synthetic: boolean;
 };
+
+/** A page of people (AIV-P2-139). `query` is personal data: matched only, never logged. */
+export type PeoplePage = { query: string; offset: number; limit: number };
+/** A person as the all-people list shows them: no contact details. */
+export type PersonListItem = { id: string; displayName: string; createdAt: Date };
+export const PEOPLE_PAGE_MAX = 100;
 
 export type FindOrCreatePersonResult = { personId: string; created: boolean };
 
@@ -195,7 +203,18 @@ export function peopleUseCases({
       if (!(await storeFor(ctx.tx).deleteSyntheticPeople(ctx.workspaceId))) throw new CandidateError('not_synthetic');
     },
 
-    // shortcut: no paging; add it when a page lists a workspace's people from here (Candidates reads the rankings).
+    /** AIV-P2-139: one page of the workspace's people, whatever their stage, for the all-people list. */
+    async searchPeople(ctx: WorkspaceContext, page: PeoplePage) {
+      await authorize(ctx, 'candidate.view');
+      const limit = Math.min(Math.max(Math.trunc(page.limit), 1), PEOPLE_PAGE_MAX);
+      return storeFor(ctx.tx).searchPeople(ctx.workspaceId, {
+        query: page.query.trim(),
+        offset: Math.max(Math.trunc(page.offset), 0),
+        limit,
+      });
+    },
+
+    // shortcut: no paging; the Candidates page pages through searchPeople. Add it here when something else lists all.
     async listPeople(ctx: WorkspaceContext): Promise<Person[]> {
       await authorize(ctx, 'candidate.view');
       return storeFor(ctx.tx).listPeople(ctx.workspaceId);

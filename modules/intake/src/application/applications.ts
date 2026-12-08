@@ -67,6 +67,8 @@ export type IntakeStore = {
   ): Promise<{ applicationId: string; personId: string; stage: Stage; receivedAt: Date; source: Source }[]>;
   /** The job's applications not yet assessed (`NOT_YET_ASSESSED`), each with every arrival, oldest first. */
   listNewForJob(workspaceId: string, jobId: string): Promise<Omit<NewApplication, 'displayName'>[]>;
+  /** Every application of the listed people, in any job and stage, newest first. */
+  listAnyJobForPeople(workspaceId: string, personIds: string[]): Promise<PersonApplication[]>;
   /** How many applications the job has, from every source. */
   countForJob(workspaceId: string, jobId: string): Promise<number>;
   /** The job's newest confirmed batch: its CV count and the people its CVs were filed under; null with none. */
@@ -251,6 +253,9 @@ export type ApplicationListItem = {
   receivedAt: Date;
   source: Source;
 };
+
+/** One application of a person, in any job (AIV-P2-139). No source, no name: where they stand and when it arrived. */
+export type PersonApplication = { personId: string; jobId: string; stage: Stage; receivedAt: Date };
 
 /**
  * One application not yet assessed, for the Inbox (AIV-P1-021): every arrival oldest first, and when it was submitted
@@ -491,6 +496,12 @@ export function applicationUseCases({
       const people = await displayNames(ctx.tx, ctx.workspaceId, [...new Set(rows.map((r) => r.personId))]);
       const names = new Map(people.map((p) => [p.id, p.displayName]));
       return rows.map((r) => ({ ...r, displayName: names.get(r.personId) ?? null }));
+    },
+
+    async listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]> {
+      // No job named: hiring owners and interviewers, who are job-scoped, are refused (AGENTS.md 1.3).
+      await authorize(ctx, 'candidate.view');
+      return personIds.length ? storeFor(ctx.tx).listAnyJobForPeople(ctx.workspaceId, personIds) : [];
     },
 
     async listNewApplications(ctx: WorkspaceContext, jobId: string): Promise<NewApplication[]> {

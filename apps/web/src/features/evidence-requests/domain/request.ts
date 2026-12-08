@@ -65,10 +65,14 @@ export type Linked = {
 export type LinkReason = 'off' | 'noEmail';
 /**
  * Sent, all of them; or, with sending off, one request created and its link to copy; or none, with why: one was sent
- * already, still the unedited template, or has no email.
+ * already, still the unedited template, or has no email. `noEmail` carries that person's opaque request id only, so
+ * the preview names them from what it already shows (AIV-P1-213); never a name (AGENTS.md 1.2).
  */
 export type SendOutcome =
-  { status: 'sent'; count: number } | Linked | { status: 'alreadySent' | 'unedited' | 'noEmail' | 'failed' };
+  | { status: 'sent'; count: number }
+  | Linked
+  | { status: 'alreadySent' | 'unedited' | 'failed' }
+  | { status: 'noEmail'; requestId: string };
 
 /** "Make a new link" for a request sent by a copied link (AIV-P1-204). */
 export const reissueInput = z.object({ requestId: z.uuid() });
@@ -119,6 +123,8 @@ export type RequestPreviewView = {
   policy: FollowUpPolicy;
   /** Why nothing was sent on the last try; null before one. */
   sendError: Exclude<SendOutcome['status'], 'sent' | 'linked'> | null;
+  /** Who the last send was refused for (`noEmail`, AIV-P1-213), from the people shown; null when unknown. */
+  refusedName: string | null;
   /** Whether the last edit was saved on its draft; null before any. */
   saved: boolean | null;
   /** Bumped on each opening, so the card starts fresh. */
