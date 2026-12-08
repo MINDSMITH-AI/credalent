@@ -33,6 +33,7 @@ export const workspace = workspaces
       name: text().notNull(),
       company: text().notNull(),
       hiringFocus: text('hiring_focus').notNull(),
+      hiringFocusOther: text('hiring_focus_other'),
       synthetic: boolean().notNull().default(false),
       // Set at sign-up (AIV-P2-039), then changed only by an operator (AIV-P2-037); request contexts refuse new work
       // unless it is active.
@@ -48,6 +49,7 @@ export const workspace = workspaces
         'workspace_ai_daily_token_budget_check',
         sql`${t.aiDailyTokenBudget} is null or ${t.aiDailyTokenBudget} between 100000 and 10000000`,
       ),
+      check('workspace_hiring_focus_other_check', sql`char_length(${t.hiringFocusOther}) <= 200`),
       // Must list exactly WORKSPACE_STATUSES (domain/workspace.ts); changing it needs a new migration.
       check('workspace_status_check', sql`${t.status} in ('active', 'suspended', 'pending_approval', 'rejected')`),
       tenantPolicy('workspace_tenant_isolation', t.id),

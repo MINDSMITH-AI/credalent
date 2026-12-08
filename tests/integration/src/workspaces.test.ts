@@ -90,9 +90,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(23);
+    expect(await applied()).toBe(24);
     dbMigrate();
-    expect(await applied()).toBe(23);
+    expect(await applied()).toBe(24);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -115,6 +115,38 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
       { name: 'settings', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'workspace', owner: 'aivera_migrator', rls: true, forced: true },
     ]);
+  });
+});
+
+const storedOther = (id: string) =>
+  withWorkspace(app, id, (tx) =>
+    tx.execute<{ other: string | null }>(sql`select hiring_focus_other as other from workspaces.workspace`),
+  );
+
+// AIV-P1-060. The column sits on the existing RLS-protected workspaces.workspace table, so no new policy is needed.
+describe('Scenario: What I hire for, when it is "Something else", is stored with the workspace', () => {
+  it('stores the text, stores null when there is none, and refuses more than 200 characters', async () => {
+    const text = 'Clinical research coordinators';
+    const withText = await workspaces.createWorkspace({
+      name: 'Other Co',
+      company: '',
+      hiringFocus: 'other',
+      hiringFocusOther: text,
+      synthetic: true,
+      creatorUserId: ALEX,
+    });
+    expect([...(await storedOther(withText.id))]).toEqual([{ other: text }]);
+    expect((await newWorkspace('No Text Co')).hiringFocusOther).toBeNull();
+    await expect(
+      workspaces.createWorkspace({
+        name: 'Long Co',
+        company: '',
+        hiringFocus: 'other',
+        hiringFocusOther: 'x'.repeat(201),
+        synthetic: true,
+        creatorUserId: ALEX,
+      }),
+    ).rejects.toThrow();
   });
 });
 

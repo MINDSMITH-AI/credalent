@@ -1,5 +1,5 @@
-import { useActionState } from 'react';
-import { initialCreateWorkspaceState } from '../domain/signup.ts';
+import { useActionState, useState, type FormEvent } from 'react';
+import { HIRING_FOCUS_OTHER_MAX, initialCreateWorkspaceState } from '../domain/signup.ts';
 import { createWorkspace } from '../services/createWorkspace.ts';
 
 /**
@@ -11,5 +11,13 @@ export function useCreateWorkspaceController(company = '') {
     ...initialCreateWorkspaceState,
     values: { company, hiringFocus: '' },
   });
-  return { state, action, pending };
+  // Held here, not in the form's fields, so a failed submit (which remounts the form) keeps the choice and the text.
+  const [focus, setFocus] = useState('');
+  const [other, setOther] = useState('');
+  const otherTooLong = other.trim().length > HIRING_FOCUS_OTHER_MAX;
+  // Too long: stay on the form with the error; nothing is sent (the server checks again).
+  const onSubmit = (event: FormEvent) => {
+    if (focus === 'other' && otherTooLong) event.preventDefault();
+  };
+  return { state, action, pending, focus, setFocus, other, setOther, otherTooLong, onSubmit };
 }

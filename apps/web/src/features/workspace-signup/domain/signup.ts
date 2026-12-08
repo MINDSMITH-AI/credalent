@@ -16,17 +16,29 @@ export const hiringFocusKeys = (catalogue: CatalogueVersion): string[] => [
   ...CATCH_ALL_FOCUS,
 ];
 
-export type CreateWorkspaceForm = { company: string; hiringFocus: string };
+export const HIRING_FOCUS_OTHER_MAX = 200;
+
+export type CreateWorkspaceForm = { company: string; hiringFocus: string; hiringFocusOther?: string };
 
 /** The posted form, validated against the published catalogue (AGENTS.md 3.7); null when it is not one we would send. */
-export const parseCreateWorkspaceForm = (form: FormData, catalogue: CatalogueVersion): CreateWorkspaceForm | null =>
-  z
+export const parseCreateWorkspaceForm = (form: FormData, catalogue: CatalogueVersion): CreateWorkspaceForm | null => {
+  const parsed = z
     .object({
       company: z.string().trim().max(200),
       // Optional (AIV-P1-165): left blank, the workspace has no focus and Add a job preselects no job type.
       hiringFocus: z.string().refine((key) => key === '' || hiringFocusKeys(catalogue).includes(key)),
+      hiringFocusOther: z.string().trim().max(HIRING_FOCUS_OTHER_MAX),
     })
-    .safeParse({ company: form.get('company') ?? '', hiringFocus: form.get('hiringFocus') ?? '' }).data ?? null;
+    .safeParse({
+      company: form.get('company') ?? '',
+      hiringFocus: form.get('hiringFocus') ?? '',
+      hiringFocusOther: form.get('hiringFocusOther') ?? '',
+    });
+  if (!parsed.success) return null;
+  const { hiringFocusOther, ...rest } = parsed.data;
+  // The text belongs to "Something else" alone (AIV-P1-060): any other choice drops it, and blank stores nothing.
+  return rest.hiringFocus === 'other' && hiringFocusOther ? { ...rest, hiringFocusOther } : rest;
+};
 
 // shortcut: a short list of the commonest personal mail hosts; a host missing from it pre-fills its own name, which the
 // person can clear. Use a maintained list if pilot sign-ups show wrong pre-fills.

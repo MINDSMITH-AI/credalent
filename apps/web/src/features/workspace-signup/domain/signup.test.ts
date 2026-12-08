@@ -40,12 +40,34 @@ describe('parseCreateWorkspaceForm', () => {
     expect(parseCreateWorkspaceForm(form({}), CATALOGUE_V1)).toEqual({ company: '', hiringFocus: '' });
   });
 
-  it.each([{ hiringFocus: 'astrology' }, { hiringFocus: 'sales', company: 'x'.repeat(201) }])(
-    'refuses %o',
-    (fields) => {
-      expect(parseCreateWorkspaceForm(form(fields), CATALOGUE_V1)).toBeNull();
-    },
-  );
+  // AIV-P1-060 "Say what else I hire for".
+  it('keeps the trimmed "Something else" text only for the focus "other", and nothing when it is blank', () => {
+    expect(
+      parseCreateWorkspaceForm(form({ hiringFocus: 'other', hiringFocusOther: '  Clinical research  ' }), CATALOGUE_V1),
+    ).toEqual({
+      company: '',
+      hiringFocus: 'other',
+      hiringFocusOther: 'Clinical research',
+    });
+    expect(parseCreateWorkspaceForm(form({ hiringFocus: 'other', hiringFocusOther: '  ' }), CATALOGUE_V1)).toEqual({
+      company: '',
+      hiringFocus: 'other',
+    });
+    expect(
+      parseCreateWorkspaceForm(form({ hiringFocus: 'sales', hiringFocusOther: 'Clinical research' }), CATALOGUE_V1),
+    ).toEqual({
+      company: '',
+      hiringFocus: 'sales',
+    });
+  });
+
+  it.each([
+    { hiringFocus: 'astrology' },
+    { hiringFocus: 'other', hiringFocusOther: 'x'.repeat(201) },
+    { hiringFocus: 'sales', company: 'x'.repeat(201) },
+  ])('refuses %o', (fields) => {
+    expect(parseCreateWorkspaceForm(form(fields), CATALOGUE_V1)).toBeNull();
+  });
 });
 
 describe('companyFromEmail (AIV-P1-165: pre-filled only from a work email)', () => {

@@ -39,6 +39,8 @@ export type Workspace = {
   name: string;
   company: string;
   hiringFocus: string;
+  /** What "Something else" means, in the creator's words (AIV-P1-060); null for any other focus. Informs which job families to add; read by no assessment. */
+  hiringFocusOther: string | null;
   /** Demo and test workspaces hold only synthetic people (AGENTS.md 1.1). */
   synthetic: boolean;
   status: WorkspaceStatus;

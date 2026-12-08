@@ -162,6 +162,13 @@
       "when": 1796509550240,
       "tag": "0022_spicy_spiral",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796700001464,
+      "tag": "0023_rare_joystick",
+      "breakpoints": true
     }
   ]
 }

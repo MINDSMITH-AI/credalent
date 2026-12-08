@@ -787,6 +787,8 @@
     "companyHint": "Your workspace is your company’s private space in Credalent: its jobs, candidates and team. Leave Company empty if you hire for yourself: the workspace is then named after you.",
     "hiringFocus": "What do you hire for most?",
     "choose": "Not chosen",
+    "hiringFocusOther": "Tell us what you hire for",
+    "hiringFocusOtherTooLong": "At most 200 characters.",
     "submit": "Create your workspace",
     "errors": {
       "failed": "We could not create your workspace. Try again."
