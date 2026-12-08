@@ -60,7 +60,7 @@ test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async
   }
   const names = (await context.cookies()).map((c) => c.name);
   expect(names).toEqual(
-    expect.arrayContaining(['__Secure-credalent-recruiter.state', '__Secure-credalent-candidate.state']),
+    expect.arrayContaining(['__Secure-credalent-flow-recruiter.state', '__Secure-credalent-flow-candidate.state']),
   );
   for (const [page, email] of [
     [candidate, 'sara@example.com'],

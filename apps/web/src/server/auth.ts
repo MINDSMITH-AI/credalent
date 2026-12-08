@@ -238,7 +238,7 @@ export type SignInSide = {
 
 const RECRUITER: SignInSide = {
   cookie: '__Host-credalent-session',
-  flowCookies: 'credalent-recruiter',
+  flowCookies: 'credalent-flow-recruiter',
   basePath: '/api/auth',
   signInPage: '/sign-in',
   workspaceLimits: true,
