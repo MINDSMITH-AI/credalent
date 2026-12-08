@@ -141,7 +141,7 @@ test('Scenario: The rubric page of a job with a public listing has no "View publ
 });
 
 test('Scenario: Workspace sign-up and invitations stay open', async ({ page }) => {
-  await page.goto('/signup');
+  await page.goto('/signup/start');
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
   expect((await page.goto('/invite'))?.status()).toBeLessThan(400);
   expect((await page.goto('/sign-in'))?.status()).toBe(200);

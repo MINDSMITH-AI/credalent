@@ -36,7 +36,7 @@ export const RECRUITER_SIDE_MODULES = new Set([
 // shortcut: catches named imports of Db or createDb only, not `import * as` or a direct postgres/drizzle client; widen it
 // if a module ever needs another way to reach the database.
 const RAW_POOL_IMPORT = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]@credalent\/db(?:\/client)?['"]/g;
-const CANDIDATE_SITE = /[/\\]src[/\\](?:app[/\\]\(candidate\)|features[/\\]candidate-[^/\\]+)[/\\]/;
+const CANDIDATE_SITE = /[/\\]src[/\\](?:app[/\\]\(candidate(?:-auth)?\)|features[/\\]candidate-[^/\\]+)[/\\]/;
 // `@/…` or a relative path resolved to src/: the session readers (server/auth, server/workspace) and the recruiter shell.
 const RECRUITER_SESSION =
   /^(?:next-auth|@auth\/)|(?:^@|[/\\]src)[/\\](?:server[/\\](?:auth|workspace)\b|features[/\\]shell(?:[/\\]|$))/;
@@ -44,7 +44,7 @@ const RECRUITER_SESSION =
 // (src/server/candidate*), and the roots that wire them (the proxy, instrumentation, the candidate Auth.js route).
 const CANDIDATE_DATA = /^@credalent\/candidate-accounts(?:\/|$)|(?:^@|[/\\]src)[/\\]server[/\\]candidate[^/\\.]*/;
 const CANDIDATE_DATA_READERS =
-  /[/\\]src[/\\](?:app[/\\]\(candidate\)[/\\]|features[/\\]candidate-[^/\\]+[/\\]|server[/\\]candidate[^/\\]*$|app[/\\]api[/\\]candidate-auth[/\\]|proxy\.ts$|instrumentation\.ts$)/;
+  /[/\\]src[/\\](?:app[/\\]\(candidate(?:-auth)?\)[/\\]|features[/\\]candidate-[^/\\]+[/\\]|server[/\\]candidate[^/\\]*$|app[/\\]api[/\\]candidate-auth[/\\]|proxy\.ts$|instrumentation\.ts$)/;
 // AIV-P3-002: the public API reaches the jobs contract and the public reads, nothing else of the app or the modules.
 const PUBLIC_API = /[/\\]src[/\\]app[/\\]api[/\\]public[/\\]/;
 const PUBLIC_API_ALLOWED = new Set([
@@ -56,7 +56,7 @@ const PUBLIC_API_ALLOWED = new Set([
 // AIV-P2-094: the candidate site, its Auth.js endpoints, the public API and the candidate server actions answer 404
 // while the recruiter pilot runs; each exported entry point calls candidateSite() (server/flags.ts).
 const CANDIDATE_ENTRY_AREA =
-  /[/\\]src[/\\](?:app[/\\](?:\(candidate\)|api[/\\]candidate-auth|api[/\\]public)[/\\]|features[/\\]candidate-[^/\\]+[/\\]services[/\\])/;
+  /[/\\]src[/\\](?:app[/\\](?:\(candidate(?:-auth)?\)|api[/\\]candidate-auth|api[/\\]public)[/\\]|features[/\\]candidate-[^/\\]+[/\\]services[/\\])/;
 // shortcut: a text check per export (a commented-out call or `export { x as GET }` slips past), like the ops rule; parse
 // the file if a candidate entry point is ever exported another way.
 // First: before anything is awaited or redirected (AIV-P3-016), so a closed page never answers with an address. An earlier
@@ -101,7 +101,7 @@ const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // candidate site (its server wiring, features and pages) may get or build it.
 const CANDIDATE_SITE_CONTEXT = /\b(?:createCandidateSite|getCandidateSite)\b/;
 const CANDIDATE_SITE_CONTEXT_USERS =
-  /[/\\]src[/\\](?:server[/\\]apply\.ts$|app[/\\]\(candidate\)[/\\]|features[/\\]candidate-[^/\\]+[/\\])/;
+  /[/\\]src[/\\](?:server[/\\]apply\.ts$|app[/\\]\(candidate(?:-auth)?\)[/\\]|features[/\\]candidate-[^/\\]+[/\\])/;
 // AIV-P2-053 (ADR-012 point 8): the platform audit log is read only by console code (and server/operator.ts, which
 // wires the console's reads).
 const PLATFORM_AUDIT_READ = /\.listPlatformEntries\(/;

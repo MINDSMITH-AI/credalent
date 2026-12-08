@@ -101,7 +101,7 @@ test('Scenario Outline: Everyone else is refused: a candidate session alone neve
   page,
 }) => {
   await page.goto('/candidates/sign-in');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
   await page.getByLabel('Email', { exact: true }).fill('sara@example.com');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/candidates\/me$/);

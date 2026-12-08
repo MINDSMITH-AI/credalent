@@ -13,7 +13,7 @@ api="https://graph.microsoft.com/v1.0/organization/$tenant/branding"
 # SignIn_Description replaces "Sign in to access <app name>" under the title with the SignIn artboard's lead line.
 strings_ours='{
   "SignIn_InvalidEmailOrPassword_Error": "That email and password do not match.",
-  "SignIn_Description": "Welcome back. Pick up where your roles left off."
+  "SignIn_Description": "Welcome back. Sign in to open your workspace."
 }'
 
 # Tools and Entra's limits (Graph organizationalBranding): check before touching the tenant.

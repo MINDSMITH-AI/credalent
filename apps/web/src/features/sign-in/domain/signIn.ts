@@ -114,6 +114,13 @@ export function signUpRedirect(configured: boolean, signedIn: boolean, next: str
 /** `/signup`, carrying any return but the desk, so a ChatGPT or Claude consent survives a sign-up on the way. */
 export const signUpPath = (next: string) => (next === DESK ? '/signup' : `/signup?${new URLSearchParams({ next })}`);
 
+/** The route that starts the sign-up flow (the `/signup` page's button), carrying any return but the desk. */
+export const signUpStartPath = (next: string) =>
+  next === DESK ? '/signup/start' : `/signup/start?${new URLSearchParams({ next })}`;
+
+/** `/sign-in`, carrying any return but the desk. */
+export const signInHref = (next: string) => (next === DESK ? '/sign-in' : signInPath(next, ''));
+
 // External ID opens its sign-up page for `prompt=create`; a tenant that ignores it shows the same user flow, which
 // offers "Sign up". No login_hint: no URL in sign-up carries personal data.
 export const SIGN_UP_PARAMS = { prompt: 'create' } as const;

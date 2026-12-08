@@ -160,7 +160,7 @@ const table = (page: Page) => page.getByRole('table', { name: t('ranking.caption
 
 test('Sign in', async ({ page }) => {
   await page.goto('/sign-in');
-  await expect(page.getByRole('button', { name: t('signIn.signIn'), exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: t('signIn.continue'), exact: true })).toBeVisible();
   await expectScreenAccessible(page);
 });
 

@@ -1,22 +1,30 @@
-// Deviation (AIV-P1-165 §15): the sign-in points explain a claim in plain words, which the artboard does not.
-import { Button, Checkbox, Input, Label } from '@credalent/ui';
+// Deviations from the SignIn artboard (docs/01-design/artboards/SignIn.dc.html): the primary button reads "Continue
+// with email", not the white "Sign in with Microsoft" button, until the tenant federates Microsoft accounts (AIV-P1-058);
+// no "Last used" tag, invite banner, trust row, glows, rise or float motion, or the other card states (Microsoft
+// explainer, no account, choose a workspace); no "Email me a sign-in code" or company single sign-on (AIV-P1-057); the
+// email field and "Forgot password?" are gone because the tenant's page owns both; no environment pill, language
+// switch or footer links (Arabic and the legal pages are not shipped); "Keep me signed in" stays, since it sets the
+// session length (auth.ts); the proof card is a plain decorative sample without the hatched claim range or competency
+// rows; title 32/40 and card 472 px are the shared AuthPage sizes; the points explain a claim in plain words
+// (AIV-P1-165 §15).
+import { Button, Checkbox } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { signUpPath } from '../domain/signIn.ts';
-import { AuthPage } from './AuthPage.tsx';
+import { AuthPage, type ProofLabels } from './AuthPage.tsx';
 
 type SignInFormLabels = {
   wordmark: string;
   headline: ReactNode;
+  panelLead: string;
+  proof: ProofLabels;
   points: readonly string[];
   title: string;
   lead: string;
-  email: string;
   passwordNote: string;
   remember: string;
   signIn: string;
-  forgotPassword: string;
   or: string;
   google: string;
   newHere: string;
@@ -35,14 +43,17 @@ type SignInFormProps = {
   google: boolean;
 };
 
-const RESET_FORM = 'sign-in-reset';
-
-// The SignIn artboard (docs/01-design/artboards/SignIn.dc.html). Deviations: the password is typed on the tenant's
-// hosted page, so a note replaces the password field; no company single sign-on button until AIV-P1-057; no
-// "you@company.com" placeholder (no real domains, and messages ship in every page: ops-workspaces.spec.ts).
 export function SignInForm({ action, next, error, labels: l, google }: SignInFormProps) {
   return (
-    <AuthPage wordmark={l.wordmark} headline={l.headline} points={l.points} title={l.title} lead={l.lead}>
+    <AuthPage
+      wordmark={l.wordmark}
+      headline={l.headline}
+      panelLead={l.panelLead}
+      proof={l.proof}
+      points={l.points}
+      title={l.title}
+      lead={l.lead}
+    >
       {error && (
         <p role="alert" className="text-body text-text">
           {error}
@@ -50,34 +61,7 @@ export function SignInForm({ action, next, error, labels: l, google }: SignInFor
       )}
       <form action={action} className="flex flex-col gap-4">
         <input type="hidden" name="next" value={next} />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sign-in-email">{l.email}</Label>
-          <Input
-            id="sign-in-email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            className="min-h-11"
-            aria-describedby="sign-in-password-note"
-          />
-          <p id="sign-in-password-note" className="text-meta text-text-2">
-            {l.passwordNote}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Checkbox name="remember" label={l.remember} className="min-h-11" />
-          {/* Owned by its own form below, so Enter in the email field still presses "Sign in". It opens the tenant's
-              user flow, whose own "Forgot password?" runs the reset; the email is not sent. */}
-          <button
-            type="submit"
-            form={RESET_FORM}
-            name="method"
-            value="reset"
-            className="inline-flex min-h-11 cursor-pointer items-center text-body text-text underline decoration-1 underline-offset-3 hover:text-brand-hover"
-          >
-            {l.forgotPassword}
-          </button>
-        </div>
+        <Checkbox name="remember" label={l.remember} className="min-h-11" />
         <Button type="submit" name="method" value="password" variant="primary" size="large">
           {l.signIn}
         </Button>
@@ -89,9 +73,7 @@ export function SignInForm({ action, next, error, labels: l, google }: SignInFor
             </Button>
           </>
         )}
-      </form>
-      <form id={RESET_FORM} action={action} hidden>
-        <input type="hidden" name="next" value={next} />
+        <p className="rounded-[10px] bg-surface-subtle p-3.5 text-meta text-text-2">{l.passwordNote}</p>
       </form>
       <p className="text-body text-text-2">
         {l.newHere}{' '}
