@@ -70,6 +70,9 @@ export const PERMISSIONS = {
   // Downloading a job's audit trail as CSV (AIV-P2-133): names, reasons and scores of every candidate on the job, so not
   // the job-scoped roles. A read: a paused workspace can still take its trail out.
   'audit.export': { reads: true, scope: 'job', roles: ['admin', 'recruiter'] },
+  // Downloading a job's ranking as CSV (AIV-P1-209): every candidate's name, stage and scores, so not the job-scoped
+  // roles. A read, like the trail.
+  'ranking.export': { reads: true, scope: 'job', roles: ['admin', 'recruiter'] },
   // Workspace metrics on Main and Desk (AIV-P2-024): they count across every job, so not job-scoped roles.
   'insights.view': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter'] },
   // A workspace's own baseline on the value dashboard (AIV-P2-025): the people who read the metrics.

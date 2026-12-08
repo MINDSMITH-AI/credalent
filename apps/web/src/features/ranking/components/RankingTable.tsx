@@ -141,6 +141,8 @@ export type RankingTableView =
       status: 'ready';
       jobId: string;
       awaitingRubric: boolean;
+      /** "Export CSV" is offered (admins and recruiters, AIV-P1-209). */
+      canExport?: boolean | undefined;
       /** Every applicant, assessed or not, before filters. */
       total: number;
       /** The rule that really ordered the rows: 'claims' when every backed score is 0 (AIV-P1-165 §9). */
@@ -573,30 +575,45 @@ function Toolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }
           </Select>
         </span>
         {/* "Compare top 3" moved to the page's header with Simple mode (AIV-P1-263, board S.3). */}
-        {/* shortcut: a native disclosure, so a click outside does not close it; use a menu component once
-            @credalent/ui has one. */}
-        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the
-            summary and the checkboxes inside; the disclosure itself takes no other input */}
-        <details className="relative ms-auto" onKeyDown={closeOnEscape}>
-          <summary className={buttonClassName('secondary')}>
-            <svg {...icon} className="size-4">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M9 4v16M15 4v16" />
-            </svg>
-            {t('columnsMenu')}
-          </summary>
-          <fieldset className="absolute end-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border border-border bg-surface-raised px-3 py-2 shadow-pop">
-            <legend className="sr-only">{t('columnsLegend')}</legend>
-            {HIDEABLE_COLUMNS.map((column) => (
-              <Checkbox
-                key={column}
-                checked={!view.hidden.includes(column)}
-                onChange={() => view.onToggleColumn(column)}
-                label={t(`columns.${column}`)}
-              />
-            ))}
-          </fieldset>
-        </details>
+        <div className="ms-auto flex items-center gap-2">
+          {/* Deviation (AIV-P1-209): the Candidates artboard draws no export; it is a secondary action beside Columns.
+            A plain link, not a Next Link: a prefetch would write an export to the audit log. It always holds the
+            whole ranking, whatever the filters above show, so nobody is dropped silently. */}
+          {view.canExport && view.total > 0 && (
+            <a
+              href={`/app/jobs/${view.jobId}/ranking/export`}
+              download
+              title={t('export.hint')}
+              className={buttonClassName('secondary')}
+            >
+              {t('export.button')}
+            </a>
+          )}
+          {/* shortcut: a native disclosure, so a click outside does not close it; use a menu component once
+              @credalent/ui has one. */}
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the
+              summary and the checkboxes inside; the disclosure itself takes no other input */}
+          <details className="relative" onKeyDown={closeOnEscape}>
+            <summary className={buttonClassName('secondary')}>
+              <svg {...icon} className="size-4">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16M15 4v16" />
+              </svg>
+              {t('columnsMenu')}
+            </summary>
+            <fieldset className="absolute end-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border border-border bg-surface-raised px-3 py-2 shadow-pop">
+              <legend className="sr-only">{t('columnsLegend')}</legend>
+              {HIDEABLE_COLUMNS.map((column) => (
+                <Checkbox
+                  key={column}
+                  checked={!view.hidden.includes(column)}
+                  onChange={() => view.onToggleColumn(column)}
+                  label={t(`columns.${column}`)}
+                />
+              ))}
+            </fieldset>
+          </details>
+        </div>
       </div>
     </div>
   );

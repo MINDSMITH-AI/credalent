@@ -77,6 +77,22 @@ const trailOf = (id: string, userId = ZAID, workspaceId = w1): Promise<JobTrailE
     return audit.listForJob(workspaceId, { jobId: id, resultIds }, ctx);
   });
 const trail = () => trailOf(jobId);
+
+/** The ranking export as exportRanking.ts runs it (AIV-P1-209): authorised on the job, then audited. */
+const exportRanking = (userId: string) =>
+  as(userId, w1, async (ctx) => {
+    const job = await jobs.getJob(ctx, jobId);
+    await workspaces.authorize(ctx, 'ranking.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
+    await audit.record(
+      { tx: ctx.tx, workspaceId: w1, actor: { type: 'user', id: userId } },
+      { action: 'ranking.exported', subject: { type: 'job', id: jobId }, after: { rows: 3 } },
+    );
+  });
+/** The export entries stored. */
+const exported = () =>
+  admin.execute<{ actor_id: string; subject_id: string; after: unknown }>(
+    sql`select actor_id, subject_id, after from audit.entry where workspace_id = ${w1} and action = 'ranking.exported'`,
+  );
 const ofAction = (rows: JobTrailEntry[], ...actions: string[]) => rows.filter((r) => actions.includes(r.action));
 const named = (r: JobTrailEntry) => r.actor.type === 'user' && !!r.actor.id && !!r.occurredAt;
 const reasoned = (r: JobTrailEntry) => !!r.note?.trim();
@@ -438,6 +454,16 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     });
     expect(await as(ALEX, w2, (ctx) => jobs.getJob(ctx, jobId))).toBeNull();
     expect(await trailOf(jobId, ALEX, w2)).toEqual([]);
+  });
+
+  // AIV-P1-209: the ranking export's refusals and its audit entry.
+  // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this test failed (they were let through)
+  it("the ranking export is refused to the job's hiring owner and an interviewer, and audits its row count only", async () => {
+    for (const userId of [HASSAN, RAMI]) await expect(exportRanking(userId)).rejects.toThrow(ForbiddenError);
+    expect(await exported()).toHaveLength(0);
+    await exportRanking(ZAID);
+    // The job id and the row count only: no name, no score.
+    expect(await exported()).toEqual([{ actor_id: ZAID, subject_id: jobId, after: { rows: 3 } }]);
   });
 
   // Last: it merges the two candidates' applications.

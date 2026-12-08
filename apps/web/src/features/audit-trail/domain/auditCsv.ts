@@ -24,7 +24,7 @@ export const auditFileName = (jobId: string, at: Date) => `audit-${jobId}-${at.t
 // SAFETY: a spreadsheet runs a cell that starts with one of these as a formula; the apostrophe makes it text.
 // shortcut: where a spreadsheet's list separator is ";", a cell holding ";=" can split into a new cell that starts a
 // formula; write .xlsx, or the reader's separator, if the pilot opens the file that way.
-const cell = (text: string) => `"${(/^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+export const cell = (text: string) => `"${(/^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 
 /** An enum value's message, or the stored value itself when the app has no word for it: never an empty cell. */
 const word = (
