@@ -36,7 +36,8 @@ export const searchPeople = workspaceAction(
       title: j.title,
       closed: j.stage === 'closed',
     }));
-    // Who archived them, by display name (AIV-P2-140): one read per member on the page, never their email.
+    // Who archived them, by display name (AIV-P2-140), never their email. shortcut: one identity read per distinct member
+    // named on the page (a handful in a pilot team); batch it through identity if a page names dozens.
     const members = new Map<string, string | null>();
     for (const id of new Set(people.flatMap((p) => (p.archivedBy ? [p.archivedBy] : []))))
       members.set(id, (await getIdentity().getUser(id, ctx))?.displayName ?? null);
