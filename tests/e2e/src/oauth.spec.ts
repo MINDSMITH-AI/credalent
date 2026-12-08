@@ -129,6 +129,23 @@ test('Scenario: Signing in goes through Entra External ID first, then the person
   expect((await request.post('/oauth/revoke', { form: { token: next.refresh_token } })).status()).toBe(200);
 });
 
+// AIV-P1-417: Scenario: The consent page shows scope, workspace and a warning.
+test('Scenario: The consent page shows scope, workspace and a warning', async ({ recruiter: page, baseURL }) => {
+  await page.goto(authorizeUrl(baseURL ?? ''));
+  await expect(page.getByRole('heading', { level: 1, name: CONSENT_HEADING })).toBeVisible();
+  await expect(page.getByText('Only continue if you just started this in Test client.')).toBeVisible();
+  // The stand-in client is named by its own metadata document: its host is shown.
+  await expect(page.getByText('It identifies itself as client.credalent.example.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Read only\./ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^Read, and prepare changes/ })).not.toBeChecked();
+  // Her active workspace is preselected (one of hers checked, with "Read only"); she may choose another of her own.
+  await expect(page.getByText('Which workspace it can use')).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(2);
+  // The start is stamped into the request the page posts back.
+  await expect(page.locator('input[type="hidden"][name="started"]').first()).toHaveValue(/^\d+\.[\w-]+$/);
+  await expectAccessibleInBothThemes(page);
+});
+
 // AIV-P1-398: approving needs a sign-in in the last 10 minutes, so a copied cookie cannot mint a connector grant.
 test('Scenario: Consent needs a recent sign-in, and a fresh one issues the code', async ({
   recruiter: page,
@@ -290,8 +307,10 @@ test('Scenario: A person already signed in who opens sign-up from a consent next
   recruiter: page,
   baseURL,
 }) => {
-  const consent = authorizeUrl(baseURL ?? '').replace('/oauth/authorize', '/oauth/consent');
-  await page.goto(`/signup?next=${encodeURIComponent(consent)}`);
+  // The consent address as the authorize endpoint gives it, stamped with its start (AIV-P1-417).
+  const started = await page.request.get(authorizeUrl(baseURL ?? ''), { maxRedirects: 0 });
+  const consent = new URL(started.headers()['location'] ?? '');
+  await page.goto(`/signup?next=${encodeURIComponent(`${consent.pathname}${consent.search}`)}`);
   await expect(page.getByRole('heading', { level: 1, name: CONSENT_HEADING })).toBeVisible();
   await expect(page.getByText('Signed in as ap@example.com')).toBeVisible();
 });

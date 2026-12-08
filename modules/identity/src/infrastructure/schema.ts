@@ -57,10 +57,16 @@ export const oauthGrant = identity.table(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     // When the user answered "which workspace?" on this grant (AIV-P1-245); a new grant (a reconnect) asks again.
     workspaceChosenAt: timestamp('workspace_chosen_at', { withTimezone: true }),
+    // AIV-P1-417: the one workspace the grant reaches, chosen at consent (or at the first run when the person had none
+    // then), an opaque id with no foreign key (another module's table); and what it may do: read, or also prepare
+    // changes the person confirms. A requested scope is never taken from the client.
+    workspaceId: uuid('workspace_id'),
+    scope: text().notNull().default('read'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     // A token exists only for a code already presented, and always with its expiry.
+    check('oauth_grant_scope', sql`${t.scope} in ('read', 'write')`),
     check(
       'oauth_grant_token_after_code',
       sql`${t.accessTokenHash} is null or (${t.codeUsedAt} is not null and ${t.accessTokenExpiresAt} is not null)`,

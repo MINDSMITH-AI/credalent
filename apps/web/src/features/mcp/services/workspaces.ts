@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError } from '@credalent/workspaces';
-import { FirstRunStop, mcpOrigin, mcpSessionTool } from '@/server/mcp';
+import { FirstRunStop, McpRefusal, mcpOrigin, mcpSessionTool } from '@/server/mcp';
 import { getOAuth } from '@/server/oauth';
 import { getWorkspaces } from '@/server/workspace';
 import {
@@ -42,15 +42,18 @@ export const listWorkspaces = mcpSessionTool(
  * 3); one the member is not in is refused and nothing changes.
  */
 export const switchWorkspace = mcpSessionTool(
-  async ({ userId, grantId }, { workspaceId }) => {
+  async ({ userId, grantId, workspaceId: bound }, { workspaceId }) => {
     const mine = await getWorkspaces().listMyWorkspaces(userId);
     if (mine.length === 0) throw new FirstRunStop('no_workspace');
     const target = mine.find((w) => w.id === workspaceId);
     if (!target) throw new ForbiddenError();
+    // SAFETY: AIV-P1-417, a grant bound to one workspace never moves to another, so nothing switches.
+    if (bound && bound !== workspaceId)
+      throw new McpRefusal('mcp.workspaceBound', { workspace: mine.find((w) => w.id === bound)?.name ?? '' });
     // The module re-checks the membership and keeps the active workspace when it refuses.
     await getWorkspaces().switchWorkspace({ userId }, workspaceId, 'connector');
     // Its own transaction, after the audited switch: if it fails, the chat is asked again and a retry is harmless.
-    await getOAuth().markWorkspaceChosen(grantId);
+    await getOAuth().bindWorkspace(grantId, workspaceId);
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     return {
       workspace: { id: target.id, name: target.name },

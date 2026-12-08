@@ -18,7 +18,14 @@ const REFUSED = 'You do not have access to this. Ask your workspace admin.';
 const EMAIL_OFF = "Email is off for this workspace. Open the request in Credalent to copy the candidate's link:";
 
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'recruiter' as string, tx: {} };
-const caller = { userId: AYESHA, grantId: 'grant-1', workspaceChosen: false, client: 'Claude' as const };
+const caller = {
+  userId: AYESHA,
+  grantId: 'grant-1',
+  workspaceChosen: false,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'Claude' as const,
+};
 
 const confirmations = vi.hoisted(
   () => new Map<string, { userId: string; tool: string; input: string; used: boolean }>(),
@@ -65,7 +72,10 @@ vi.mock('@/server/notifications', () => ({
       : null,
   senderFor: async () => ({ name: 'Ayesha Perera', shortName: 'Ayesha', email: 'ayesha@example.com', workspace: 'M' }),
 }));
-vi.mock('@/server/oauth', () => ({ oauthServer: () => ({ issuer: 'https://app.credalent.example' }) }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({ bindWorkspace: async () => true }),
+  oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
+}));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
 
 const input = { candidateId: SARA, jobId: JOB };

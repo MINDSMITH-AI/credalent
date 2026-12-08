@@ -555,10 +555,19 @@
     "pageTitle": "Connect an app",
     "title": "Allow {client} to use Credalent as you?",
     "lead": "{client} acts with your account and your access, only in workspaces where an admin has turned it on.",
+    "warning": "Only continue if you just started this in {client}.",
+    "clientHost": "It identifies itself as {host}.",
+    "workspace": "Which workspace it can use",
+    "scope": {
+      "legend": "What {client} may do",
+      "read": "Read only. Drafting a job, requesting evidence and scheduling interviews are not allowed for this connector.",
+      "write": "Read, and prepare changes: draft a job, request missing evidence and schedule interviews, each only after you confirm its preview."
+    },
+    "expiredTitle": "This request expired",
+    "expired": "This request expired. Start again from the connector.",
     "canTitle": "{client} can",
     "can": {
-      "read": "Read your jobs, rankings and evidence summaries, with the evidence each score cites",
-      "act": "Draft a job, request missing evidence and schedule interviews, each only after you confirm its preview"
+      "read": "Read your jobs, rankings and evidence summaries, with the evidence each score cites"
     },
     "cannotTitle": "{client} cannot",
     "cannot": {
@@ -574,6 +583,8 @@
   },
   "mcp": {
     "rateLimited": "Too many requests. Try again in a minute.",
+    "readOnly": "This connector is read only. To let it prepare changes, connect it again and choose that.",
+    "workspaceBound": "This connection is for {workspace} only. To use another workspace, connect again and choose it.",
     "failed": "Credalent could not finish this. Try again.",
     "connectorOff": "ChatGPT and Claude are off for {workspace}. Ask your workspace admin to turn them on in Settings.",
     "instructions": "Credalent ranks job candidates on the evidence of their work. Refer to each tool by what it does, in plain words, never by its id. Show only what a Credalent tool returned: never invent example candidates, scores, jobs or any other data, and never fill a gap with a guess. When a tool returns nothing, say so. Every change is shown as a preview and happens only when the person confirms it. Nobody is rejected automatically.",

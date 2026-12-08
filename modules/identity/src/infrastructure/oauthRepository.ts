@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db';
-import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import type { Scope } from '../domain/oauth.ts';
 import type { OAuthStore } from '../application/oauth.ts';
 import { oauthClient, oauthGrant, oauthRefreshToken } from './schema.ts';
 
@@ -14,6 +15,10 @@ const grantColumns = {
   codeUsedAt: oauthGrant.codeUsedAt,
   endsAt: oauthGrant.endsAt,
   revokedAt: oauthGrant.revokedAt,
+  accessTokenExpiresAt: oauthGrant.accessTokenExpiresAt,
+  workspaceId: oauthGrant.workspaceId,
+  // The check constraint `oauth_grant_scope` holds it to the two values.
+  scope: sql<Scope>`${oauthGrant.scope}`,
 };
 
 // A grant's last moment: its 30-day end once exchanged, its code's expiry before. Compared with ISO strings: an untyped
@@ -105,14 +110,22 @@ export function oauthStore(tx: Tx): OAuthStore {
           expiresAt: oauthGrant.accessTokenExpiresAt,
           revokedAt: oauthGrant.revokedAt,
           workspaceChosenAt: oauthGrant.workspaceChosenAt,
+          workspaceId: oauthGrant.workspaceId,
+          scope: grantColumns.scope,
         })
         .from(oauthGrant)
         .where(eq(oauthGrant.accessTokenHash, tokenHash));
       // The check constraint gives every row with a token its expiry.
       return row?.expiresAt ? { ...row, expiresAt: row.expiresAt } : null;
     },
-    async markWorkspaceChosen(id, at) {
-      await tx.update(oauthGrant).set({ workspaceChosenAt: at }).where(eq(oauthGrant.id, id));
+    async bindWorkspace(id, workspaceId, at) {
+      const rows = await tx
+        .update(oauthGrant)
+        .set({ workspaceChosenAt: at, workspaceId })
+        // SAFETY: a bound grant never moves to another workspace (AIV-P1-417).
+        .where(and(eq(oauthGrant.id, id), or(isNull(oauthGrant.workspaceId), eq(oauthGrant.workspaceId, workspaceId))))
+        .returning({ id: oauthGrant.id });
+      return rows.length === 1;
     },
     async findGrantIdByToken(tokenHash) {
       const [access] = await tx

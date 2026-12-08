@@ -14,7 +14,14 @@ const MERIDIAN = '0190d4a2-0000-7000-8000-00000000c231';
 const JOB = '0190d4a2-0000-7000-9000-000000002311';
 const TOKEN = 'synthetic_upload_token_0000000000000000000000';
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'admin' as string };
-const caller = { userId: AYESHA, grantId: 'grant-1', workspaceChosen: false, client: 'ChatGPT' as const };
+const caller = {
+  userId: AYESHA,
+  grantId: 'grant-1',
+  workspaceChosen: false,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'ChatGPT' as const,
+};
 
 const h = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -62,7 +69,10 @@ vi.mock('@/server/files', () => ({
 vi.mock('@/features/add-applicants/domain/linkCleanCvs', () => ({ linkCleanCvs: h.linkCleanCvs }));
 vi.mock('next/server', () => ({ after: h.after }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: h.record }) }));
-vi.mock('@/server/oauth', () => ({ oauthServer: () => ({ issuer: 'https://app.credalent.example' }) }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({ bindWorkspace: async () => true }),
+  oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
+}));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
 
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;

@@ -143,6 +143,9 @@ export const ACTIONS = [
   // note; a restore on a new application is the system's, noted "New application received". Never a name.
   'candidate.archived',
   'candidate.restored',
+  // AIV-P1-417: a member allowed ChatGPT or Claude on this workspace at the consent page: the grant id, the client's
+  // name and the scope (read, or prepare changes they confirm). Never a token or a code.
+  'connector.grant_created',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

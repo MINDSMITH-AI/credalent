@@ -32,7 +32,14 @@ const REFUSED = 'You do not have access to this. Ask your workspace admin.';
 const CLASH = 'Rami Panel has another interview at 10:30. Schedule anyway?';
 
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'recruiter' as string, tx: {} };
-const caller = { userId: AYESHA, grantId: 'grant-1', workspaceChosen: false, client: 'Claude' as const };
+const caller = {
+  userId: AYESHA,
+  grantId: 'grant-1',
+  workspaceChosen: false,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'Claude' as const,
+};
 const schedule = (args: object) => scheduleInterview.call(caller, args);
 const links = () => getInterviewLinks.call(caller, { jobId: JOB });
 const choose = (args: object) => chooseForInterview.call(caller, args);
@@ -100,7 +107,10 @@ vi.mock('@/server/notifications', () => ({
       : null,
   senderFor: async () => ({ name: 'Ayesha Perera', shortName: 'Ayesha', email: 'ayesha@example.com', workspace: 'M' }),
 }));
-vi.mock('@/server/oauth', () => ({ oauthServer: () => ({ issuer: 'https://app.credalent.example' }) }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({ bindWorkspace: async () => true }),
+  oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
+}));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
 // What the calls put on spans and in logs (AIV-P1-248 "Nothing personal in telemetry").
 const telemetry = vi.hoisted(() => ({

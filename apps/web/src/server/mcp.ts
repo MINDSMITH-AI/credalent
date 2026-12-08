@@ -9,6 +9,7 @@ import {
   type MyWorkspace,
   type WorkspaceContext,
 } from '@credalent/workspaces';
+import type { Scope } from '@credalent/identity';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
@@ -28,8 +29,18 @@ import { getWorkspaces } from './workspace';
 // opens none: it is keyed on the token's user only.
 
 type ToolName = ListedValue<'credalent.mcp.tool'>;
-/** The token's user and grant, never ids from the chat; `workspaceChosen` once they said which workspace on it. */
-type Caller = { userId: string; grantId: string; workspaceChosen: boolean; client: McpClient };
+/**
+ * The token's user and grant, never ids from the chat; `workspaceChosen` once they said which workspace on it; the one
+ * workspace the grant is bound to (null until it is) and what it may do (AIV-P1-417).
+ */
+type Caller = {
+  userId: string;
+  grantId: string;
+  workspaceChosen: boolean;
+  workspaceId: string | null;
+  scope: Scope;
+  client: McpClient;
+};
 type ToolConfig = {
   description: string;
   inputSchema: z.ZodObject;
@@ -73,6 +84,7 @@ const refusal = async (
     | 'mcp.rateLimited'
     | 'mcp.failed'
     | 'mcp.connectorOff'
+    | 'mcp.readOnly'
     | 'mcp.firstRun.paused'
     | 'mcp.confirm.unconfirmed'
     | McpRefusal['key'],
@@ -221,35 +233,46 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
   },
 ): Tool {
   const { name, input, output, annotations, meta, resource, audit } = options;
-  const call = toolCall(name, input, async ({ userId, workspaceChosen, client }, parsed) => {
-    // The workspace is the user's active one, never one from the input (input schemas are strict, AIV-P1-245).
-    const workspaceId = await getWorkspaces().activeWorkspace(userId);
-    // shortcut: lists every membership on every call (one short transaction each), for the count and the active one's
-    // status; read the status from `ctx.status` and list only while not chosen if members come to hold many workspaces.
-    const mine = await getWorkspaces().listMyWorkspaces(userId);
-    // SAFETY: see "Scenario: A user with no workspace is sent to create one" and "Several workspaces are asked about
-    // once per grant" in mcp.test.ts (AIV-P1-245).
-    const why = firstRun(workspaceId, mine, workspaceChosen);
-    // `run` always has an active workspace (firstRun); `!workspaceId` only narrows the type.
-    if (why !== 'run' || !workspaceId) throw new FirstRunStop(why === 'run' ? 'no_workspace' : why, workspaceId, mine);
-    annotateSpan({ 'workspace.id': workspaceId });
-    return getWorkspaces().withWorkspace({ userId }, workspaceId, async (ctx) => {
-      // SAFETY: see "Scenario: A new workspace starts with the connector off" in mcp.test.ts (AIV-P1-227).
-      if (!(await getWorkspaces().getSettings(ctx)).connectorEnabled)
-        throw new ConnectorOff((await getWorkspaces().getWorkspace(ctx))?.name ?? '');
-      await getWorkspaces().authorize(ctx, action, await resource?.(ctx, parsed));
-      const result = output.parse(await handler(ctx, parsed, client));
-      if (audit) {
-        const { subject, after } = audit(parsed, result);
-        // SAFETY: see "The call is audited, last" in mcp.test.ts: a failed entry fails the call, which returns nothing.
-        await getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          { action: 'connector.tool_called', subject, after: { ...after, tool: name, client } },
-        );
-      }
-      return result;
-    });
-  });
+  const call = toolCall(
+    name,
+    input,
+    async ({ userId, grantId, workspaceChosen, workspaceId: bound, scope, client }, parsed) => {
+      // SAFETY: AIV-P1-417, a read-only grant never runs a tool that changes state (see "A read-only grant refuses a write
+      // tool" in mcp.test.ts).
+      if (scope !== 'write' && annotations.readOnlyHint !== true) throw new McpRefusal('mcp.readOnly');
+      // SAFETY: AIV-P1-417, the grant's own workspace once bound, whatever the member's active one; never one from the
+      // input (input schemas are strict, AIV-P1-245). See "A grant is bound to one workspace" in mcp.test.ts.
+      const workspaceId = bound ?? (await getWorkspaces().activeWorkspace(userId));
+      // shortcut: lists every membership on every call (one short transaction each), for the count and the active one's
+      // status; read the status from `ctx.status` and list only while not chosen if members come to hold many workspaces.
+      const mine = await getWorkspaces().listMyWorkspaces(userId);
+      // SAFETY: see "Scenario: A user with no workspace is sent to create one" and "Several workspaces are asked about
+      // once per grant" in mcp.test.ts (AIV-P1-245).
+      const why = firstRun(workspaceId, mine, bound !== null || workspaceChosen);
+      // `run` always has an active workspace (firstRun); `!workspaceId` only narrows the type.
+      if (why !== 'run' || !workspaceId)
+        throw new FirstRunStop(why === 'run' ? 'no_workspace' : why, workspaceId, mine);
+      // A grant approved before its person had a workspace is bound by its first run (AIV-P1-417).
+      if (!bound) await getOAuth().bindWorkspace(grantId, workspaceId);
+      annotateSpan({ 'workspace.id': workspaceId });
+      return getWorkspaces().withWorkspace({ userId }, workspaceId, async (ctx) => {
+        // SAFETY: see "Scenario: A new workspace starts with the connector off" in mcp.test.ts (AIV-P1-227).
+        if (!(await getWorkspaces().getSettings(ctx)).connectorEnabled)
+          throw new ConnectorOff((await getWorkspaces().getWorkspace(ctx))?.name ?? '');
+        await getWorkspaces().authorize(ctx, action, await resource?.(ctx, parsed));
+        const result = output.parse(await handler(ctx, parsed, client));
+        if (audit) {
+          const { subject, after } = audit(parsed, result);
+          // SAFETY: see "The call is audited, last" in mcp.test.ts: a failed entry fails the call, which returns nothing.
+          await getAudit().record(
+            { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+            { action: 'connector.tool_called', subject, after: { ...after, tool: name, client } },
+          );
+        }
+        return result;
+      });
+    },
+  );
   return new Tool(name, { inputSchema: input, outputSchema: output, annotations, ...(meta && { _meta: meta }) }, call);
 }
 
@@ -329,7 +352,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
  * connector switch applies (ADR-021 point 2). Input, rate limit, tracing and refusals are `mcpTool`'s.
  */
 export function mcpSessionTool<I extends z.ZodObject, O extends z.ZodObject>(
-  handler: (caller: Pick<Caller, 'userId' | 'grantId'>, input: z.output<I>) => Promise<z.input<O>>,
+  handler: (caller: Pick<Caller, 'userId' | 'grantId' | 'workspaceId'>, input: z.output<I>) => Promise<z.input<O>>,
   // Only these: a session tool skips the connector switch and `authorize`, so a new one needs a deliberate change here.
   options: {
     name: Extract<ToolName, 'whoami' | 'list_workspaces' | 'switch_workspace'>;
@@ -379,6 +402,8 @@ export function mcpEndpoint(
       userId: grant.userId,
       grantId: grant.grantId,
       workspaceChosen: grant.workspaceChosen,
+      workspaceId: grant.workspaceId,
+      scope: grant.scope,
       client: clientOf(grant.clientId),
     };
     const t = await getTranslations(defaultLocale, defaultTimeZone);

@@ -1,6 +1,6 @@
 // The only public surface of @credalent/identity (ADR-002).
 import type { Tx } from '@credalent/db/client';
-import type { ConnectedGrant, TokenHolder, Tokens } from '../application/oauth.ts';
+import type { ConnectedGrant, GrantChoice, TokenHolder, Tokens } from '../application/oauth.ts';
 import type { AuthorizeRequest, RefreshRequest, TokenRequest } from '../domain/oauth.ts';
 import type { IdTokenIdentity, User } from '../domain/user.ts';
 
@@ -9,20 +9,32 @@ export type { IdTokenIdentity, User } from '../domain/user.ts';
 export {
   checkAuthorizeRequest,
   checkClientMetadata,
+  clientHost,
   HOST_REDIRECTS,
   isLoopbackRedirect,
   OAuthError,
   parseRegistration,
   parseRevokeRequest,
   parseTokenRequest,
+  SCOPES,
+  stampAuthorize,
+  stampFresh,
 } from '../domain/oauth.ts';
-export type { AuthorizeRequest, OAuthServer, RefreshRequest, TokenRequest } from '../domain/oauth.ts';
-export type { ConnectedGrant, TokenHolder, Tokens } from '../application/oauth.ts';
+export type { AuthorizeRequest, OAuthServer, RefreshRequest, Scope, TokenRequest } from '../domain/oauth.ts';
+export type { ConnectedGrant, GrantChoice, TokenHolder, Tokens } from '../application/oauth.ts';
 
 /** Credalent's OAuth authorization server for MCP clients (AIV-P1-224, ADR-021 point 9). */
 export interface OAuthContract {
-  /** Stores a grant for the signed-in user who allowed the client and returns its single-use code. */
-  issueCode(userId: string, request: AuthorizeRequest): Promise<string>;
+  /**
+   * Stores a grant for the signed-in user who allowed the client, bound to the workspace and scope they chose
+   * (AIV-P1-417), and returns its id and single-use code; in the caller's transaction when given, for its audit entry.
+   */
+  issueCode(
+    userId: string,
+    request: AuthorizeRequest,
+    choice: GrantChoice,
+    within?: { tx: Tx },
+  ): Promise<{ grantId: string; code: string }>;
   /**
    * The code exchanged once for a 10-minute access token and a refresh token. Refusals are
    * `OAuthError('invalid_target')` for another resource and `OAuthError('invalid_grant')` for anything else.
@@ -30,7 +42,8 @@ export interface OAuthContract {
   exchangeCode(request: TokenRequest): Promise<Tokens>;
   /**
    * Rotates a refresh token: new tokens, and the presented one stops working. A used one presented again revokes the
-   * grant. Refusals as for `exchangeCode`; `invalid_grant` also 30 days after the code's exchange (AIV-P1-225).
+   * grant. Refusals as for `exchangeCode`; `invalid_grant` also 30 days after the code's exchange (AIV-P1-225), and
+   * once the grant was unused for 7 days (AIV-P1-417).
    */
   refresh(request: RefreshRequest): Promise<Tokens>;
   /** Revokes the grant an access or refresh token belongs to (RFC 7009); an unknown token changes nothing. */
@@ -57,8 +70,11 @@ export interface OAuthContract {
   findClient(id: string): Promise<{ client_id: string; redirect_uris: string[] } | null>;
   /** Who a live access token acts for, on which grant, when its audience is `resource`; otherwise null. */
   findAccessToken(token: string, resource: string): Promise<TokenHolder | null>;
-  /** Records that the grant's user chose a workspace on it, so the MCP guard stops asking on this grant (AIV-P1-245). */
-  markWorkspaceChosen(grantId: string): Promise<void>;
+  /**
+   * Records that the grant's user chose a workspace on it, so the MCP guard stops asking on this grant (AIV-P1-245),
+   * and binds the grant to it (AIV-P1-417); false, changing nothing, when the grant is bound to another workspace.
+   */
+  bindWorkspace(grantId: string, workspaceId: string): Promise<boolean>;
 }
 
 export interface IdentityContract {

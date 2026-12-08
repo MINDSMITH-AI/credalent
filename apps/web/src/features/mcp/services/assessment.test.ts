@@ -22,7 +22,14 @@ const RUBRIC = '0190d4a2-0000-7000-8000-00000000a001';
 const EVAL = '0190d4a2-0000-7000-8000-00000000a011';
 const LLM = '0190d4a2-0000-7000-8000-00000000a012';
 const ORIGIN = 'https://app.credalent.example';
-const caller = { userId: AYESHA, grantId: 'grant-ayesha', workspaceChosen: true, client: 'Claude' as const };
+const caller = {
+  userId: AYESHA,
+  grantId: 'grant-ayesha',
+  workspaceChosen: true,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'Claude' as const,
+};
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'admin' as Role, tx: {} };
 const person = (n: number) => `0190d4a2-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -52,7 +59,10 @@ vi.mock('@/server/intake', () => ({ getIntake: () => h.intake }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => h.assessment }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => h.evidence }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: h.record }) }));
-vi.mock('@/server/oauth', () => ({ oauthServer: () => ({ issuer: ORIGIN }) }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({ bindWorkspace: async () => true }),
+  oauthServer: () => ({ issuer: ORIGIN }),
+}));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
 
 const REFUSED = {
