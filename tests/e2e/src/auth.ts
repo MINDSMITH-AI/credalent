@@ -59,7 +59,10 @@ export async function resealSession(
 ) {
   const token = { ...(await readSession(context)), ...changes };
   const value = await encode({ token, secret: e2eAuthSecret, salt: SESSION, maxAge: 30 * 24 * 60 * 60 });
-  await context.addCookies([{ name: SESSION, value, url: baseURL, httpOnly: true, secure: true, sameSite: 'Lax' }]);
+  // The cookie as the app set it, with the new value: a __Host- cookie takes no Domain, so it is not rebuilt from a URL.
+  const current = (await context.cookies(baseURL)).find((c) => c.name === SESSION);
+  if (!current) throw new Error('no session cookie');
+  await context.addCookies([{ ...current, value }]);
 }
 
 /** A synthetic address no run has used, so a reused database starts it with no account and no application. */
