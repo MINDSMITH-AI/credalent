@@ -55,10 +55,13 @@ for (const theme of themes) {
       page,
     }) => {
       const button = page.locator('section#buttons').getByRole('button', { name: 'Schedule', exact: true });
-      // Focused before React listens, the tooltip never opens.
+      // Focused before React listens, or before the theme switch settles and takes focus away, it never opens: refocus.
       await hydrated(button);
-      await button.focus();
-      await expect(page.getByRole('tooltip')).toHaveText('Schedule');
+      await expect(async () => {
+        await button.blur();
+        await button.focus();
+        await expect(page.getByRole('tooltip')).toHaveText('Schedule', { timeout: 1000 });
+      }).toPass();
       await expectAccessible(page);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('tooltip')).toHaveCount(0);
