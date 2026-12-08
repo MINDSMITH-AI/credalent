@@ -630,7 +630,7 @@ const standIn = mcpEndpoint([
   }),
 ]);
 const NO_WORKSPACE =
-  'You are signed in and not in a workspace yet. Create workspace in Credalent: https://app.credalent.example/app\n' +
+  'You are signed in and not in a workspace yet. Create your workspace in Credalent: https://app.credalent.example/app\n' +
   'Joining a team instead? Ask your workspace admin to add you to their workspace.';
 const outcome = () =>
   Object.assign({}, ...h.telemetry.annotateSpan.mock.calls.map(([a]) => a))['credalent.mcp.outcome'] as string;
