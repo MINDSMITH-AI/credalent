@@ -55,11 +55,45 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
         name: 'Suggestions across 21 candidates: Interview 3, Verify first 2, Maybe 6, Needs more evidence 10',
       }),
     ).toBeTruthy();
+    // AIV-P1-379: each card's own legend, with icon, word and count.
+    const items = within(screen.getByRole('list', { name: 'Suggestions' })).getAllByRole('listitem');
+    expect(items.map((l) => l.textContent)).toEqual([
+      'Interview 3',
+      'Verify first 2',
+      'Maybe 6',
+      'Needs more evidence 10',
+    ]);
+    expect(items.every((l) => l.querySelector('svg[aria-hidden="true"]'))).toBe(true);
     expect(
-      within(screen.getByRole('list', { name: 'Suggestions' }))
-        .getAllByRole('listitem')
-        .map((l) => l.textContent),
-    ).toEqual(['Interview', 'Verify first', 'Maybe', 'Needs more evidence']);
+      within(screen.getByRole('heading', { level: 3 }).closest('li') as HTMLElement).getByText('Observed'),
+    ).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: the legend listed buckets at 0 -> this test failed ("Interview 0" shown).
+  it.each([
+    [0, ['Verify first 2']],
+    [4, ['Interview 4', 'Verify first 2']],
+  ])('lists "Interview" only above 0 (%i)', (interview, expected) => {
+    show([{ ...QA, counts: { interview, verifyFirst: 2, maybe: 0, moreEvidence: 0 } }]);
+    const items = within(screen.getByRole('list', { name: 'Suggestions' })).getAllByRole('listitem');
+    expect(items.map((l) => l.textContent)).toEqual(expected);
+  });
+
+  it('a job nobody is assessed on is a compact card: title, one line, one action, no ring, bar or legend', () => {
+    show([
+      {
+        ...QA,
+        best: null,
+        cvs: 0,
+        assessed: 0,
+        counts: { interview: 0, verifyFirst: 0, maybe: 0, moreEvidence: 0 },
+        next: { kind: 'addCvs' },
+      },
+    ]);
+    const card = screen.getByRole('heading', { level: 3 }).closest('li') as HTMLElement;
+    expect(card.textContent).toBe('QA Automation EngineerNo one assessed yetAdd CVs');
+    expect(within(card).queryByRole('img')).toBeNull();
+    expect(within(card).queryByRole('list')).toBeNull();
   });
 
   it('each next action names its job and opens the right page', () => {
@@ -74,6 +108,7 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
         best: null,
         cvs: 0,
         assessed: 0,
+        counts: { interview: 0, verifyFirst: 0, maybe: 0, moreEvidence: 0 },
         next: { kind: 'addCvs' },
       },
     ]);

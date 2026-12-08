@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
-import { Chip, StatusBadge, type StatusBadgeStatus } from './Chip.tsx';
+import { Chip, ReviewBadge, StatusBadge, type ReviewStatus, type StatusBadgeStatus } from './Chip.tsx';
 
 const cases: [StatusBadgeStatus, string, string][] = [
   ['supported', 'Supported', 'ok'],
@@ -64,5 +64,28 @@ describe('StatusBadge tokens', () => {
     expect(
       contrast(resolveColour('text-text-2', theme) ?? '', resolveColour('bg-surface-subtle', theme) ?? ''),
     ).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('ReviewBadge', () => {
+  const reviews: [ReviewStatus, string][] = [
+    ['interview', 'Interview'],
+    ['verifyFirst', 'Verify first'],
+    ['maybe', 'Maybe'],
+    ['moreEvidence', 'Needs more evidence'],
+  ];
+
+  // SAFETY: mutation check: gave Verify first and Maybe one shared glyph -> this test failed (3 distinct paths, not 4)
+  it('shows its own icon and its word for each of the four review states', () => {
+    render(
+      <>
+        {reviews.map(([review, word]) => (
+          <ReviewBadge key={review} review={review} label={word} />
+        ))}
+      </>,
+    );
+    const paths = reviews.map(([, word]) => screen.getByText(word).querySelector('path')?.getAttribute('d'));
+    expect(new Set(paths).size).toBe(4);
+    expect(paths.every(Boolean)).toBe(true);
   });
 });

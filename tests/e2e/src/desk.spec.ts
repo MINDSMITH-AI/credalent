@@ -209,11 +209,10 @@ for (const theme of themes)
     await expect(qa.getByRole('link', { name: 'Send shortlist: QA Automation Engineer' })).toBeVisible();
     const backend = jobCard(page, 'Staff Backend Engineer');
     await expect(backend).toContainText('No one assessed yet');
-    await expect(backend).toContainText('Dune Logistics · 0 CVs');
     await expect(backend.getByRole('link', { name: 'Add CVs: Staff Backend Engineer' })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Suggestions' })).toHaveText(
-      /Interview.*Verify first.*Maybe.*Needs more evidence/,
-    );
+    // AIV-P1-379: each card's legend has icon, word and count; a bucket at 0 is left out, and the empty card has none.
+    await expect(qa.getByRole('list', { name: 'Suggestions' })).toHaveText('Interview 3Verify first 2Maybe 1');
+    await expect(backend.getByRole('list')).toHaveCount(0);
     await expect(primaryButtons(page)).toHaveText(['Add CVs']);
     await expectAccessible(page);
   });
