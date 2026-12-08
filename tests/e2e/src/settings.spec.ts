@@ -223,8 +223,8 @@ test('Scenario: Other roles read only', async ({ page }) => {
   await expectAccessible(page);
 });
 
-// SAFETY: mutation check: removed authorize(ctx, 'workspace.settings') from the module's updateSettings -> this test
-// failed (the settings changed and no 403 page)
+// The admin check itself is mutation-checked in tests/integration/src/workspaces.test.ts (updateSettings without
+// authorize). This proves the refused save reaches the 403 page and stores nothing.
 test('Scenario: A save by someone no longer an admin is refused with the 403 page and changes nothing', async ({
   page,
 }) => {
