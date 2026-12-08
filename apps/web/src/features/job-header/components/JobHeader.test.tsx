@@ -2,7 +2,7 @@
 import type { JobHeader as Header, RubricVersion } from '@credalent/jobs';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { jobHeaderView, type JobFacts, type JobPage } from '../domain/jobHeader.ts';
 import { JobHeader } from './JobHeader.tsx';
@@ -43,36 +43,23 @@ const show = (
     </IntlProvider>,
   );
 const steps = () => within(screen.getByRole('navigation', { name: 'Stages of this job' })).getAllByRole('link');
-/** What is drawn: the link's text without its visually hidden state. */
-const drawn = (link: HTMLElement) =>
-  [...link.childNodes]
-    .filter((n) => !(n instanceof HTMLElement && n.className === 'sr-only'))
-    .map((n) => n.textContent);
+/** The meta line under the title, its separators drawn as dots. */
+const meta = () => screen.getByText('Engineering').parentElement?.textContent?.replace(/\s+/g, ' ');
 
-describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
-  it('QA Automation Engineer: six steps in order, one line each, Ranking current with its number 4', () => {
+describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
+  it('QA Automation Engineer: six numbered steps in order, each with a state word, Ranking current', () => {
     show(null);
     const links = steps();
-    // textContent is the accessible name here: the number and the tick are aria-hidden.
     expect(links.map((l) => l.textContent)).toEqual([
-      'Scoring guide Done',
-      'Candidates · 11 Done',
-      'Evidence · 10 assessed Done',
-      '4Ranking Done',
-      'Interviews Current',
-      'Decision Not started',
+      '1. Scoring guide Done',
+      '2. Add CVs · 11 Done',
+      '3. Evidence · 10 assessed Done',
+      '4. Ranking Done',
+      '5. Interviews Current',
+      '6. Decision Not started',
     ]);
-    expect(links.map(drawn)).toEqual([
-      ['', 'Scoring guide'],
-      ['', 'Candidates · 11'],
-      ['', 'Evidence · 10 assessed'],
-      ['4', 'Ranking'],
-      ['', 'Interviews'],
-      ['', 'Decision'],
-    ]);
-    // A done step that is not the current one draws a tick; the others a number or an empty ring.
-    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 0, 0, 0]);
-    expect(links.every((l) => l.querySelector('[aria-hidden="true"]'))).toBe(true);
+    // A done step draws a tick; the others a dot or an empty ring, never the icon alone.
+    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 1, 0, 0]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual(
       ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
     );
@@ -82,28 +69,58 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
     expect(screen.getByText('Approved')).toBeTruthy();
   });
 
+  it("one name per step: the breadcrumb and the heading say the current step's name", () => {
+    show(null);
+    expect(screen.getByRole('heading', { level: 2, name: 'Ranking' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Ranking')).toBeTruthy();
+  });
+
+  it('the job description page has its own heading and an Edit button, and no step is current', () => {
+    let edits = 0;
+    render(
+      <IntlProvider {...intl}>
+        <JobHeader
+          view={jobHeaderView(qa, 'Head of Engineering', null, null, {
+            imported: 11,
+            assessed: 10,
+            round: null,
+            packReady: false,
+            decided: false,
+          })}
+          current="rubric"
+          onDescription
+          onEditDescription={() => edits++}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'Job description' })).toBeTruthy();
+    expect(steps().filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(edits).toBe(1);
+  });
+
   it("AIV-P1-279: the job's current step draws an ink dot, with its word", () => {
     show(null);
     const interviews = steps()[4];
     expect(interviews?.querySelector('[data-state="current"] > span')).toBeTruthy();
   });
 
-  it('AIV-P1-279: Interviews is named after the latest round; its only scorecard in, Round 1 is done and Decision current', () => {
+  it('AIV-P1-279: Interviews reads "Interviews · Round 1"; its only scorecard in, Round 1 is done and Decision current', () => {
     show(null, { round: { n: 1, name: null, submitted: 1, done: true } });
-    expect(steps()[4]?.textContent).toBe('Round 1 · 1 submitted Done');
-    expect(steps()[5]?.textContent).toBe('Decision Current');
+    expect(steps()[4]?.textContent).toBe('5. Interviews · Round 1 Done');
+    expect(steps()[5]?.textContent).toBe('6. Decision Current');
   });
 
-  it('a draft scoring guide: no "Draft, version 1" line, and later steps say why they wait, in words', () => {
+  it('a draft scoring guide: later steps are Not started', () => {
     const draft = header('Senior Product Designer', null, version(1, 'draft'));
     show(null, { h: draft, imported: 0, assessed: 0, current: 'rubric' });
     expect(steps().map((l) => l.textContent)).toEqual([
-      '1Scoring guide Current',
-      'Candidates Not started',
-      'Evidence Starts after scoring guide approval',
-      'Ranking Starts after scoring guide approval',
-      'Interviews Not started',
-      'Decision Not started',
+      '1. Scoring guide Current',
+      '2. Add CVs Not started',
+      '3. Evidence Not started',
+      '4. Ranking Not started',
+      '5. Interviews Not started',
+      '6. Decision Not started',
     ]);
     expect(screen.getByRole('navigation', { name: 'Stages of this job' }).textContent).not.toMatch(/version/i);
     expect(screen.getByText('Draft, needs approval')).toBeTruthy();
@@ -111,14 +128,10 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
 
   it('an in-house job ends its subtitle on the assessed count, an agency job on its client', () => {
     show(null);
-    expect(
-      screen.getByText('Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · 10 candidates assessed'),
-    ).toBeTruthy();
+    expect(meta()).toBe('Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · 10 candidates assessed');
     cleanup();
     show('Falcon Pay');
-    expect(
-      screen.getByText('Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · Client: Falcon Pay'),
-    ).toBeTruthy();
+    expect(meta()).toBe('Engineering · DIFC, Dubai · Hiring owner: Head of Engineering · Client: Falcon Pay');
   });
 
   it('a job with no hiring owner and an open invitation reads "invited …, not yet accepted" (AIV-P1-280)', () => {
@@ -134,11 +147,9 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255)', () => {
         <JobHeader view={view} current="rubric" invitedOwner="Huda Client" />
       </IntlProvider>,
     );
-    expect(
-      screen.getByText(
-        'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed',
-      ),
-    ).toBeTruthy();
+    expect(meta()).toBe(
+      'Engineering · DIFC, Dubai · Hiring owner: invited Huda Client, not yet accepted · 10 candidates assessed',
+    );
   });
 });
 

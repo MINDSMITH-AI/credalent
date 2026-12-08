@@ -107,7 +107,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await expect(row).toContainText('Scoring guide approval pending');
   await expectAccessibleInBothThemes(r);
   await row.getByRole('link', { name: title }).click();
-  await expect(r).toHaveTitle(`${title}: Job and scoring guide · Credalent`);
+  await expect(r).toHaveTitle(`${title}: Scoring guide · Credalent`);
   const rubricUrl = r.url();
 
   // The hiring owner opens it and approves version 1, after the preview, with a reason.

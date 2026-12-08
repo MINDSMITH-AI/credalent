@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Label, PreviewConfirmCard, Select, SuccessBanner, Textarea } from '@credalent/ui';
+import { Label, PreviewConfirmCard, Select, SuccessBanner, Textarea } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -12,10 +12,10 @@ const MEMBERS = '/app/settings#members' as Route;
 /**
  * The admin's control in the job header's meta line (AIV-P1-097): "Assign one", an inline link, while the job has no
  * hiring owner, and nothing when the workspace has no hiring owner to assign, so a solo recruiter is not nagged
- * (AIV-P1-165); "Change hiring owner" otherwise. It opens the shared preview-confirm card with the active hiring-owner
+ * (AIV-P1-165); "Change", an inline link after the owner's name, otherwise (AIV-P1-337). It opens the shared preview-confirm card with the active hiring-owner
  * members, a required reason, and the access that will be granted and revoked.
  * Deviations: no loading state (the members arrive with the page); no artboard draws this control, so it sits under the
- * meta line ("Change hiring owner" as a secondary button); the dialog assigns or changes but cannot clear an owner; the
+ * meta line; the dialog assigns or changes but cannot clear an owner; the
  * 22 Nov "client: …" line is not in the header yet.
  */
 export function ChangeHiringOwner({
@@ -39,7 +39,13 @@ export function ChangeHiringOwner({
         title={t(hasOwner ? 'changeTitle' : 'assignTitle')}
         trigger={
           hasOwner ? (
-            <Button variant="secondary">{t('change')}</Button>
+            <button
+              type="button"
+              aria-label={t('changeTitle')}
+              className="cursor-pointer text-body font-semibold text-text underline underline-offset-2"
+            >
+              {t('change')}
+            </button>
           ) : (
             <button
               type="button"

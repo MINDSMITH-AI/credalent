@@ -2080,7 +2080,7 @@
     "owner": {
       "assignOne": "Assign one",
       "assignTitle": "Assign hiring owner",
-      "change": "Change hiring owner",
+      "change": "Change",
       "changeTitle": "Change hiring owner",
       "pick": "Hiring owner",
       "pickPlaceholder": "Choose a hiring owner",
@@ -2147,24 +2147,21 @@
     "exportAudit": "Export audit trail (CSV)",
     "done": "Done",
     "stages": {
-      "rubric": "Job and scoring guide",
+      "rubric": "Scoring guide",
       "import": "Add CVs",
       "evidence": "Evidence",
       "candidates": "Ranking",
       "interviews": "Interviews",
       "pack": "Decision"
     },
-    "compact": {
-      "rubric": "Scoring guide",
-      "import": "{count, plural, =0 {Candidates} other {Candidates · #}}",
-      "evidence": "{count, plural, =0 {Evidence} other {Evidence · # assessed}}",
-      "candidates": "Ranking",
-      "interviews": "{count, plural, =0 {Interviews} other {Interviews · # submitted}}",
-      "round": "{round}{count, plural, =0 {} other { · # submitted}}",
-      "pack": "Decision"
+    "withDetail": "{name} · {detail}",
+    "numbered": "{n}. {label}",
+    "detail": {
+      "import": "{count}",
+      "evidence": "{count} assessed",
+      "interviews": "{count} submitted"
     },
     "status": {
-      "afterApproval": "Starts after scoring guide approval",
       "notStarted": "Not started",
       "current": "Current"
     },
@@ -2173,6 +2170,7 @@
       "pack": "No decision pack yet. It is built from the ranking and the Round 1 scorecards."
     },
     "descriptionPage": "Job description",
+    "descriptionEdit": "Edit",
     "notFoundTitle": "Job not found",
     "notFound": "This job does not exist or you do not have access.",
     "error": "We could not load this job. Try again.",

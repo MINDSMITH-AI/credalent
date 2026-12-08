@@ -68,7 +68,7 @@ async function openEvidence(page: Page, title = 'Senior AI Engineer') {
   await page.getByRole('link', { name: title }).click();
   await page
     .getByRole('navigation', { name: 'Stages of this job' })
-    .getByRole('link', { name: /^\d?Evidence/ })
+    .getByRole('link', { name: /^\d\. Evidence/ })
     .click();
   await expect(page).toHaveURL(/\/evidence$/);
   return /\/app\/jobs\/([0-9a-f-]+)\//.exec(page.url())?.[1] ?? '';

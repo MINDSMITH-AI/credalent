@@ -374,42 +374,38 @@ test('Scenario: The band width states its basis, behind "How this is ordered"', 
   );
 });
 
-test('Scenario: Each step is one line with its short label and count, all six on one row', async ({ page }) => {
+test('Scenario: Each step is numbered, with its icon, name, count and state word, all six on one row', async ({
+  page,
+}) => {
   await openRanking(page);
   // This job has 8 applicants, all assessed (the ticket's example has 11 and 10; JobHeader.test.tsx draws those).
   await expect(stages(page)).toHaveText([
-    'Scoring guide Done',
-    'Candidates · 8 Done',
-    'Evidence · 8 assessed Done',
-    '4Ranking Done',
-    'Interviews Current',
-    'Decision Not started',
+    '1. Scoring guide Done',
+    '2. Add CVs · 8 Done',
+    '3. Evidence · 8 assessed Done',
+    '4. Ranking Done',
+    '5. Interviews Current',
+    '6. Decision Not started',
   ]);
   // A state is an icon and words, never colour alone: the name ends on the state, and only Ranking is the current page.
   for (const [i, name, icon] of [
-    [0, 'Scoring guide Done', 'tick'],
-    [1, 'Candidates · 8 Done', 'tick'],
-    [3, 'Ranking Done', '4'],
-    [5, 'Decision Not started', ''],
+    [0, '1. Scoring guide Done', 'tick'],
+    [1, '2. Add CVs · 8 Done', 'tick'],
+    [3, '4. Ranking Done', 'tick'],
+    [5, '6. Decision Not started', ''],
   ] as const) {
     await expect(stages(page).nth(i)).toHaveAccessibleName(name);
     const mark = stages(page).nth(i).locator('[aria-hidden="true"]').first();
     await expect(mark.locator('svg')).toHaveCount(icon === 'tick' ? 1 : 0);
     if (icon !== 'tick') await expect(mark).toHaveText(icon);
   }
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText('4Ranking Done');
-  // One row at 1280 by 800, each step 40 px tall with room to spare for the ticket's longer counts.
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText('4. Ranking Done');
+  // One row: the bar scrolls sideways rather than wrapping, each step 48 px tall (number, icon and state word).
   const steps = await stages(page).evaluateAll((els) =>
     els.map((el) => ({ top: el.getBoundingClientRect().top, height: el.getBoundingClientRect().height })),
   );
   expect(new Set(steps.map((step) => step.top)).size).toBe(1);
-  expect(steps.every((step) => step.height === 40)).toBe(true);
-  const spare = await stages(page)
-    .last()
-    .evaluate((el) => (el.closest('ol')?.getBoundingClientRect().right ?? 0) - el.getBoundingClientRect().right);
-  // Room left for the ticket's "Candidates · 11" and "Evidence · 10 assessed" (two more digits) and for
-  // "Interviews · 1 submitted" once a scorecard is in.
-  expect(spare).toBeGreaterThan(100);
+  expect(steps.every((step) => step.height === 48)).toBe(true);
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
   await expect(page.getByText('Approved', { exact: true })).toBeVisible();
 });

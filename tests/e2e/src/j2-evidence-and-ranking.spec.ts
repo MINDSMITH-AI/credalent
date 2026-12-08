@@ -83,12 +83,12 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   await page.goto(`/app/jobs/${jobId}/import`);
   await expect(page).toHaveTitle('Senior AI Engineer: Add CVs · Credalent');
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dCandidates/);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\d\. Add CVs/);
   await expectAccessibleInBothThemes(page);
 
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent');
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dEvidence/);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\d\. Evidence/);
   await expectAccessibleInBothThemes(page);
 
   // Ranking: Sara first, 68 backed, up to 84 if her claims hold.
@@ -98,7 +98,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(first).toContainText('Sara Al Qahtani');
   await expect(first).toContainText('68');
   await expect(first).toContainText('up to 84 if claims hold');
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^4Ranking/);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^4\. Ranking/);
   await expectAccessibleInBothThemes(page);
 
   // A bulk evidence request opens its preview and Cancel sends nothing: no email is queued.
