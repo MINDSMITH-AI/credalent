@@ -17,9 +17,10 @@ import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import { packHref } from '@/features/ranking/domain/pack.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { NOTE_MAX } from '../domain/pack.ts';
-import type { SendPage, SendView, ShortlistRow } from '../domain/send.ts';
+import { defaultTicks, sendReason, type SendPage, type SendView, type ShortlistRow } from '../domain/send.ts';
 import { ClientGlance } from './ClientGlance.tsx';
 import { ClientPage } from './ClientPage.tsx';
 import { PackList } from './PackList.tsx';
@@ -41,6 +42,10 @@ import { SentShortlist } from './SentShortlist.tsx';
 // - the assistant panel and its "Write the note for me" are not drawn: the assistant has no note-writing action yet;
 // - after sending, the steps give way to the sent card, with "Send another shortlist" to start a new draft; the board
 //   keeps the steps above it. "Earlier shortlists" lists the job's packs, each opening its page to record decisions;
+// - AIV-P1-329: the step's own "Decision" heading and its state (none, or who recorded and when) head the page; "Record
+//   decision" opens the pack's page, where the preview-confirm card with each person's reason already is, as a decision
+//   is recorded on a pack (none exists before one is made from the ranking); with no one at Interview or no approved
+//   guide it says why and hides the steps it cannot complete. No artboard draws this block;
 // - "Preview as Huda" opens the client's page (ClientPage.tsx, board S.7) in a dialog drawn from the draft, its answers
 //   disabled, not the stored pack's preview page: nothing, not even a pack, exists before "Send".
 
@@ -58,74 +63,96 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
     members: chosen,
     branding,
   };
+  const reason = page.guide
+    ? view.ticked.size === 0 && !view.showSent
+      ? sendReason(true, page.rows)
+      : null
+    : 'noGuide';
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5">
-        <h2 className="font-display text-title tracking-tight text-text">
-          {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
-        </h2>
-        <p className="max-w-[72ch] text-body text-text-2">{name ? t('lead', { name }) : t('leadNoName')}</p>
-      </div>
-      {view.undo === 'undone' && (
-        <output className="block rounded-card border border-border bg-surface-subtle p-4 text-body text-text">
-          {t('undone')}
-        </output>
+      <DecisionState page={page} reason={reason} />
+      {reason !== 'noGuide' && (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-display text-title tracking-tight text-text">
+              {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
+            </h2>
+            <p className="max-w-[72ch] text-body text-text-2">{name ? t('lead', { name }) : t('leadNoName')}</p>
+          </div>
+          {view.undo === 'undone' && (
+            <output className="block rounded-card border border-border bg-surface-subtle p-4 text-body text-text">
+              {t('undone')}
+            </output>
+          )}
+          <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="flex flex-col gap-4">
+              {view.showSent && page.sent ? (
+                <SentShortlist page={page} sent={page.sent} view={view} />
+              ) : (
+                <>
+                  <Step n={1} title={t('who')}>
+                    <Candidates rows={page.rows} view={view} jobId={page.jobId} />
+                  </Step>
+                  {!reason && (
+                    <>
+                      <Step n={2} title={t('recipients')}>
+                        <Recipients page={page} view={view} name={name} />
+                      </Step>
+                      <Step n={3} title={t('line')}>
+                        <Note view={view} />
+                      </Step>
+                    </>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      variant="primary"
+                      size="large"
+                      disabled={!view.canSend}
+                      aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
+                      onClick={view.onSend}
+                    >
+                      {view.pending ? t('sending') : name ? t('send', { name }) : t('sendNoName')}
+                    </Button>
+                    <Button size="large" onClick={() => view.onPreview(true)}>
+                      {preview}
+                    </Button>
+                    {view.ticked.size === 0 && (
+                      <p id="send-off" className="text-meta text-text-2">
+                        {t('tickSomeone')}
+                      </p>
+                    )}
+                  </div>
+                  {view.error && (
+                    <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-err-text">
+                      {view.error === 'rawData' ? t('rawData') : t('failed')}
+                      <Button size="compact" onClick={view.onSend} disabled={!view.canSend}>
+                        {t('tryAgain')}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+              {page.earlier.length > 0 && (
+                <section aria-labelledby="earlier-shortlists" className="flex flex-col gap-2 pt-2">
+                  <h2 id="earlier-shortlists" className="text-section text-text">
+                    {t('earlier')}
+                  </h2>
+                  <PackList jobId={page.jobId} packs={page.earlier} />
+                </section>
+              )}
+            </div>
+            <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-labelledby="client-sees">
+              <span id="client-sees" className="text-meta font-semibold text-text-2">
+                {name ? t('sees', { name }) : t('seesNoName')}
+              </span>
+              <ClientGlance {...glance} />
+              <Button size="compact" className="self-start" onClick={() => view.onPreview(true)}>
+                {t('openPreview')}
+              </Button>
+            </aside>
+          </div>
+        </>
       )}
-      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex flex-col gap-4">
-          {view.showSent && page.sent ? (
-            <SentShortlist page={page} sent={page.sent} view={view} />
-          ) : (
-            <>
-              <Step n={1} title={t('who')}>
-                <Candidates rows={page.rows} view={view} jobId={page.jobId} />
-              </Step>
-              <Step n={2} title={t('recipients')}>
-                <Recipients page={page} view={view} name={name} />
-              </Step>
-              <Step n={3} title={t('line')}>
-                <Note view={view} />
-              </Step>
-              <div className="flex flex-wrap gap-2.5">
-                <Button variant="primary" size="large" disabled={!view.canSend} onClick={view.onSend}>
-                  {view.pending ? t('sending') : name ? t('send', { name }) : t('sendNoName')}
-                </Button>
-                <Button size="large" onClick={() => view.onPreview(true)}>
-                  {preview}
-                </Button>
-              </div>
-              {view.ticked.size === 0 && page.rows.length > 0 && (
-                <p className="text-meta text-text-2">{t('tickSomeone')}</p>
-              )}
-              {view.error && (
-                <div role="alert" className="flex flex-wrap items-center gap-3 text-body text-err-text">
-                  {view.error === 'rawData' ? t('rawData') : t('failed')}
-                  <Button size="compact" onClick={view.onSend} disabled={!view.canSend}>
-                    {t('tryAgain')}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-          {page.earlier.length > 0 && (
-            <section aria-labelledby="earlier-shortlists" className="flex flex-col gap-2 pt-2">
-              <h2 id="earlier-shortlists" className="text-section text-text">
-                {t('earlier')}
-              </h2>
-              <PackList jobId={page.jobId} packs={page.earlier} />
-            </section>
-          )}
-        </div>
-        <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-labelledby="client-sees">
-          <span id="client-sees" className="text-meta font-semibold text-text-2">
-            {name ? t('sees', { name }) : t('seesNoName')}
-          </span>
-          <ClientGlance {...glance} />
-          <Button size="compact" className="self-start" onClick={() => view.onPreview(true)}>
-            {t('openPreview')}
-          </Button>
-        </aside>
-      </div>
       <Dialog
         open={view.previewing}
         onOpenChange={view.onPreview}
@@ -153,6 +180,46 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
         />
       </Dialog>
     </div>
+  );
+}
+
+/** The step's heading and where the decision stands, with why Send is off when it is (AIV-P1-329). */
+function DecisionState({ page, reason }: { page: SendPage; reason: ReturnType<typeof sendReason> }) {
+  const t = useTranslations('decisionPack.send');
+  const tRecord = useTranslations('decisionPack.record');
+  const { decision } = page;
+  return (
+    <section aria-labelledby="decision-state" className="flex flex-col items-start gap-2.5">
+      <h2 id="decision-state" className="font-display text-title tracking-tight text-text">
+        {t('decisionTitle')}
+      </h2>
+      <p className="text-body text-text">
+        {decision.state === 'recorded'
+          ? decision.by
+            ? tRecord('recorded', { name: decision.by, date: decision.at })
+            : tRecord('recordedUnknown', { date: decision.at })
+          : t('decisionNone')}
+      </p>
+      {decision.state === 'none' &&
+        (decision.packId ? (
+          // packHref builds the path from opaque ids, which typed routes cannot check.
+          <Link href={packHref(page.jobId, decision.packId) as Route} className={buttonClassName('secondary')}>
+            {t(decision.mayDecide ? 'recordDecision' : 'openDecisionPack')}
+          </Link>
+        ) : (
+          <p className="max-w-[72ch] text-body text-text-2">{t('noPack')}</p>
+        ))}
+      {reason && (
+        <output className="block max-w-[72ch] text-body text-text">
+          {t(reason)}{' '}
+          {reason === 'noGuide' && (
+            <Link href={jobPageHref(page.jobId, 'rubric') as Route} className="underline underline-offset-2">
+              {t('toGuide')}
+            </Link>
+          )}
+        </output>
+      )}
+    </section>
   );
 }
 
@@ -231,7 +298,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
             : t('decisionPack.send.showEveryone', { count: rows.length })}
         </Button>
       )}
-      <p className="text-meta text-text-2">{t('decisionPack.send.ticked')}</p>
+      {defaultTicks(rows).length > 0 && <p className="text-meta text-text-2">{t('decisionPack.send.ticked')}</p>}
     </>
   );
 }
