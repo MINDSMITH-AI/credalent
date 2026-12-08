@@ -1,0 +1,2 @@
+ALTER TABLE "workspaces"."workspace" ADD COLUMN "hiring_focus_other" text;--> statement-breakpoint
+ALTER TABLE "workspaces"."workspace" ADD CONSTRAINT "workspace_hiring_focus_other_check" CHECK (char_length("workspaces"."workspace"."hiring_focus_other") <= 200);

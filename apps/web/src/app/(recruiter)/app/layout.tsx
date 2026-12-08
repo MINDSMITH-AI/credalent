@@ -68,6 +68,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
             companyHint: t('signup.companyHint'),
             hiringFocus: t('signup.hiringFocus'),
             choose: t('signup.choose'),
+            hiringFocusOther: t('signup.hiringFocusOther'),
+            hiringFocusOtherTooLong: t('signup.hiringFocusOtherTooLong'),
             submit: t('signup.submit'),
             failed: t('signup.errors.failed'),
           }}

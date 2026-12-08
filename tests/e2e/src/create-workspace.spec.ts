@@ -88,6 +88,71 @@ test('Scenario: A failed create keeps what I typed', async ({ page }) => {
   await expect(page.getByLabel('What do you hire for most?')).toHaveValue('sales');
 });
 
+// AIV-P1-060 "Say what else I hire for": the field shows only for "Something else", is optional, refuses over 200
+// characters before submitting, and its text is stored with the workspace.
+for (const theme of themes) {
+  test(`Scenario: "Something else" asks what I hire for, and the text is stored (${theme})`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    const email = `nadia+other-${theme}-${Date.now()}@example.com`;
+    await signIn(page, { email });
+    const focus = page.getByLabel('What do you hire for most?');
+    const other = page.getByLabel('Tell us what you hire for');
+    await expect(other).toHaveCount(0);
+    await focus.selectOption({ label: 'Something else' });
+    await expect(other).toBeVisible();
+    await expect(page.getByText('Optional', { exact: true })).toHaveCount(3);
+    await expectAccessible(page);
+    await focus.selectOption({ label: 'Sales' });
+    await expect(other).toHaveCount(0);
+    await focus.selectOption({ label: 'Something else' });
+
+    // Over 200 characters: refused on the field, nothing is sent.
+    await other.fill('x'.repeat(201));
+    await expect(page.getByRole('alert').filter({ hasText: 'At most 200 characters.' })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Create your workspace' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+
+    await other.fill('Clinical research coordinators');
+    await page.getByRole('button', { name: 'Create your workspace' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
+
+    const db = createDb(databaseUrl, { max: 1 });
+    try {
+      const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${email}`);
+      const [mine] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
+      const rows = await withWorkspace(db, mine?.id ?? '', (tx) =>
+        tx.execute(sql`select hiring_focus as focus, hiring_focus_other as other from workspaces.workspace`),
+      );
+      expect([...rows]).toEqual([{ focus: 'other', other: 'Clinical research coordinators' }]);
+    } finally {
+      await db.$client.end();
+    }
+  });
+}
+
+test('Scenario: "Something else" can be left without text, and a failed create keeps the text', async ({ page }) => {
+  await signIn(page, { email: `nadia+othertext-${Date.now()}@example.com` });
+  const company = page.getByLabel('Company');
+  await company.evaluate((input) => input.removeAttribute('maxlength'));
+  await company.fill('x'.repeat(201));
+  await page.getByLabel('What do you hire for most?').selectOption({ label: 'Something else' });
+  await page.getByLabel('Tell us what you hire for').fill('Clinical research coordinators');
+  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'We could not create your workspace. Try again.' }),
+  ).toBeVisible();
+  await expect(page.getByLabel('What do you hire for most?')).toHaveValue('other');
+  await expect(page.getByLabel('Tell us what you hire for')).toHaveValue('Clinical research coordinators');
+  await company.fill('');
+  await page.getByLabel('Tell us what you hire for').fill('');
+  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
+});
+
 // AIV-P1-068: the SignUp artboard's ink panel (logo, highlighted headline, three promises) in either theme, its 44 px
 // fields and 48 px button, and no sideways scroll at phone width.
 for (const theme of themes) {

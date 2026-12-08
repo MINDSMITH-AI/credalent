@@ -141,6 +141,8 @@ export type CreateWorkspaceInput = {
   company: string;
   // shortcut: unchecked here, the web form validates it; the job-types catalogue (AIV-P1-004) owns the values.
   hiringFocus: string;
+  /** Only with focus `other`, at most 200 characters (the table refuses more); the web form drops it for any other focus. */
+  hiringFocusOther?: string | null;
   synthetic?: boolean;
   /**
    * A sign-up while the pilot needs approval (AIV-P2-039): the workspace starts `pending_approval` and takes no new
@@ -161,7 +163,14 @@ export function workspacesUseCases({ inWorkspace, newId }: Ports) {
         const { creatorUserId, synthetic = false, needsApproval = false, ...fields } = input;
         const status = needsApproval ? 'pending_approval' : 'active';
         // Every workspace starts as an in-house team; an admin makes it an agency with setWorkspaceType.
-        const workspace = await store.insertWorkspace({ id, type: 'in_house', ...fields, synthetic, status });
+        const workspace = await store.insertWorkspace({
+          id,
+          type: 'in_house',
+          hiringFocusOther: null,
+          ...fields,
+          synthetic,
+          status,
+        });
         await store.insertMember({ workspaceId: id, userId: creatorUserId, role: 'admin', status: 'active' });
         // The creator lands in the new workspace (AIV-P0-010).
         await store.setActiveWorkspace(creatorUserId, id);

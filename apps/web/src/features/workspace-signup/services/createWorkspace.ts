@@ -39,6 +39,7 @@ export const createWorkspace = sessionEntry(
         name: workspaceName(input.company, user.displayName ?? user.email),
         company: input.company,
         hiringFocus: input.hiringFocus,
+        hiringFocusOther: input.hiringFocusOther ?? null,
         creatorUserId: userId,
         // While the pilot needs approval (AIV-P2-039) the workspace waits for an operator; read on every sign-up.
         needsApproval: await getPlatformSettings().approvalRequired(),

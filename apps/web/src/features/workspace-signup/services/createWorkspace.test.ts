@@ -50,9 +50,23 @@ describe('createWorkspace (server action)', () => {
       name: 'Nadia Freelance',
       company: '',
       hiringFocus: 'sales',
+      hiringFocusOther: null,
       creatorUserId: 'u1',
       needsApproval: true,
     });
+  });
+
+  it('passes the "Something else" text to the workspace only for that focus (AIV-P1-060)', async () => {
+    await expect(submit({ hiringFocus: 'other', hiringFocusOther: 'Clinical research' })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    expect(workspaces.createWorkspace).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hiringFocus: 'other', hiringFocusOther: 'Clinical research' }),
+    );
+    await expect(submit({ hiringFocus: 'sales', hiringFocusOther: 'Clinical research' })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    expect(workspaces.createWorkspace).toHaveBeenLastCalledWith(expect.objectContaining({ hiringFocusOther: null }));
   });
 
   // SAFETY: mutation check: passed `needsApproval: false` in createWorkspace -> this test failed
