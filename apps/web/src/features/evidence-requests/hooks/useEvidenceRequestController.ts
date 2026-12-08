@@ -56,6 +56,7 @@ export function useEvidenceRequestController(
   const [opened, setOpened] = useState(0);
   const [followUp, setFollowUp] = useState(true);
   const [sendError, setSendError] = useState<RequestPreviewView['sendError']>(null);
+  const [refusedName, setRefusedName] = useState<string | null>(null);
   const [link, setLink] = useState<RequestPreviewView['link']>(null);
   const [copied, setCopied] = useState<RequestPreviewView['copied']>(null);
   // One candidate with no email on file (AIV-P1-286): the preview offers the copied link, as the send then makes.
@@ -102,6 +103,7 @@ export function useEvidenceRequestController(
     followUp,
     policy,
     sendError,
+    refusedName,
     link,
     copied,
     async onOpen(candidates) {
@@ -182,6 +184,7 @@ export function useEvidenceRequestController(
       setPeople((all) => all.map((p) => (p.requestId === requestId ? { ...p, listedProfile: included } : p))),
     async onSend() {
       setSendError(null);
+      setRefusedName(null);
       const requests = people.map(({ requestId, message, listedProfile }) => ({
         requestId,
         message,
@@ -195,6 +198,9 @@ export function useEvidenceRequestController(
         return setStatus('sent');
       }
       if (outcome.status === 'linked') return showLink(outcome);
+      // The name is joined here from the people shown: the server returns the opaque request id only (AGENTS.md 1.2).
+      if (outcome.status === 'noEmail')
+        setRefusedName(people.find((p) => p.requestId === outcome.requestId)?.name ?? null);
       setSendError(outcome.status);
       // The preview shows why, and Send can be pressed again.
       throw new Error(outcome.status);

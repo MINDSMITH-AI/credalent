@@ -108,9 +108,12 @@ export async function saveEvidenceRequestMessage(input: unknown): Promise<SaveOu
 /** Thrown inside the send's transaction, so a refusal of any one request rolls back every request sent before it. */
 class Refused extends Error {
   readonly outcome: Exclude<SendOutcome['status'], 'sent' | 'linked'>;
-  constructor(outcome: Refused['outcome']) {
+  /** The refused request's opaque id (`noEmail`); the message stays the outcome alone, never a name (AGENTS.md 1.2). */
+  readonly requestId: string | undefined;
+  constructor(outcome: Refused['outcome'], requestId?: string) {
     super(outcome);
     this.outcome = outcome;
+    this.requestId = requestId;
   }
 }
 
@@ -150,7 +153,7 @@ const send = workspaceAction(
         sends.push({ requestId, message, followUp, withoutListedProfile, channel: 'link' });
         continue;
       }
-      if (!to) throw new Refused('noEmail');
+      if (!to) throw new Refused('noEmail', requestId);
       sends.push({
         requestId,
         message,
@@ -188,7 +191,10 @@ export async function sendEvidenceRequests(input: SendInput): Promise<SendOutcom
     return await send(input);
   } catch (error) {
     unstable_rethrow(error);
-    if (error instanceof Refused) return { status: error.outcome };
+    if (error instanceof Refused)
+      return error.outcome === 'noEmail' && error.requestId
+        ? { status: 'noEmail', requestId: error.requestId }
+        : { status: error.outcome };
     if (error instanceof ForbiddenError) forbidden();
     // Two sends racing for one draft: the second finds it sent and sends nothing.
     if (error instanceof EvidenceError && error.code === 'request_status') return { status: 'alreadySent' };

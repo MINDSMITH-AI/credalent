@@ -1,4 +1,5 @@
 import { EvidenceError } from '@credalent/evidence';
+import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -31,6 +32,7 @@ const evidence = vi.hoisted(() => ({
 const authorize = vi.hoisted(() => vi.fn());
 const queueEmail = vi.hoisted(() => vi.fn());
 const outbound = vi.hoisted(() => ({ on: true }));
+const thrown = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
@@ -45,7 +47,11 @@ vi.mock('@/server/workspace', () => ({
     async (raw: unknown) => {
       const parsed = input.parse(raw);
       await authorize(ctx, action);
-      return handler(ctx, parsed);
+      // What the handler throws is what the real transaction rolls back on: kept for the name check (AIV-P1-213).
+      return Promise.resolve(handler(ctx, parsed)).catch((error: unknown) => {
+        thrown.value = error;
+        throw error;
+      });
     },
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }) }));
@@ -55,7 +61,10 @@ const person = vi.hoisted(() => ({ value: { emails: ['sara.al.qahtani@example.co
 // SAFETY: mutation check: read `person.emails[0]` again in the send, the resend and the preview -> the send, resend and
 // open tests below failed (no email: copied link, `noEmail`).
 vi.mock('@/server/people', () => ({
-  getCandidates: () => ({ getPerson: async () => ({ emails: [] }), contactEmails: async () => person.value.emails }),
+  getCandidates: () => ({
+    getPerson: async () => ({ displayName: 'Arjun Menon', emails: [] }),
+    contactEmails: async () => person.value.emails,
+  }),
 }));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
@@ -277,11 +286,23 @@ describe('sendEvidenceRequests', () => {
     expect(queueEmail).not.toHaveBeenCalled();
   });
 
-  it('a bulk send with a candidate who has no email sends nothing; with sending off, a bulk send is refused', async () => {
+  // SAFETY: mutation check: put the name into the Refused message (`super(`${outcome} Arjun`)`), and logged
+  // `person.displayName` at the refusal -> this test failed each time
+  it('Scenario: The name stays on screen only: a bulk send with no email returns the outcome and opaque request id alone (AIV-P1-213)', async () => {
     person.value = { emails: [] };
+    const warn = vi.spyOn(log, 'warn');
     const requests = [REQUEST, OTHER].map((requestId) => ({ requestId, message }));
-    expect(await sendEvidenceRequests(input({ requests }))).toEqual({ status: 'noEmail' });
+    const outcome = await sendEvidenceRequests(input({ requests }));
+    expect(outcome).toEqual({ status: 'noEmail', requestId: REQUEST });
+    expect((thrown.value as Error).message).toBe('noEmail');
+    // All or none: refused before the module writes anything, so every draft stays a draft and nothing is queued.
     expect(evidence.sendRequests).not.toHaveBeenCalled();
+    expect(queueEmail).not.toHaveBeenCalled();
+    expect(JSON.stringify([outcome, warn.mock.calls])).not.toMatch(/Arjun|Menon/);
+  });
+
+  it('with sending off, a bulk send is refused', async () => {
+    const requests = [REQUEST, OTHER].map((requestId) => ({ requestId, message }));
     outbound.on = false;
     expect(await sendEvidenceRequests(input({ requests }))).toEqual({ status: 'failed' });
     expect(evidence.sendRequests).not.toHaveBeenCalled();
