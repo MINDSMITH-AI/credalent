@@ -19,7 +19,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import type { AllPeopleRow, AllPeopleView, Place } from '../domain/allPeople.ts';
-import { ARCHIVE_MAX, type ArchiveMode, type ArchiveView } from '../domain/archive.ts';
+import type { ArchiveMode, ArchiveView } from '../domain/archive.ts';
 import { ArchiveDialog } from './ArchiveDialog.tsx';
 
 // AIV-P2-139: Candidates, "All people". It has no artboard; it keeps the People artboard's table and header
@@ -30,7 +30,7 @@ import { ArchiveDialog } from './ArchiveDialog.tsx';
 // - with more than two jobs, two show and "In N jobs" opens the rest (a native disclosure, as in the live view);
 // - the name opens the profile of the person's newest job; a person on no job has no profile to open, so no link;
 // AIV-P2-140 adds, with no artboard: the "Active" / "Archived" filter beside the search, a tick per row with the shared
-// bulk bar (up to 50), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
+// bulk bar (a page is 50, the most one confirm takes), an "Archive" or "Restore" button per row, who archived a person, when and why under their name,
 // and "Was archived on …" once a new application brought them back.
 
 const cells: (Omit<DataTableColumn<AllPeopleRow>, 'header'> & {
@@ -78,11 +78,10 @@ export function AllPeople({ view, archive }: { view: AllPeopleView; archive: Arc
     ...cells.map((column) => ({ ...column, header: t(`all.columns.${column.id}`) })),
     {
       id: 'action',
-      header: t('archive.column'),
+      header: t(`archive.${mode}`),
       cell: actionCell(mode, archive.onPreview),
     },
   ];
-  const tooMany = view.selectedIds.length > ARCHIVE_MAX;
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-prose text-body text-text-2">{t('all.intro')}</p>
@@ -116,8 +115,7 @@ export function AllPeople({ view, archive }: { view: AllPeopleView; archive: Arc
         actions={[
           {
             id: mode,
-            label: tooMany ? t('archive.tooMany', { max: ARCHIVE_MAX }) : t(`archive.${mode}`),
-            disabled: tooMany,
+            label: t(`archive.${mode}`),
             preview: (ids: readonly string[]) => ({ ids }),
           },
         ]}

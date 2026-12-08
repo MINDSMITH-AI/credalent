@@ -599,7 +599,7 @@ function NameCell({
       ) : (
         <span className="font-semibold">{name}</span>
       )}
-      {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
+      {/* AIV-P2-140, a deviation (no artboard draws it): an archived person keeps their rank and score; the icon and the word say so. */}
       {row.archived && (
         <Chip icon={<ArchiveIcon />} className="ms-2">
           {t('archived')}

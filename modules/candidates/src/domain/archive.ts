@@ -24,13 +24,14 @@ export type ProcessFacts = {
 
 // Chosen for interview, or shortlisted for the next round by a recorded decision (intake's stages).
 const IN_PROCESS = new Set(['interview', 'round2_shortlist']);
-// A recorded "Do not advance", or a withdrawal, ends the process on that job whatever is still planned.
+// A recorded "Do not advance", or a withdrawal, ends the process on that job whatever interview is still planned; a
+// later pack with no decision starts it again ("Not advanced" can join a later pack, intake's domain).
 const ENDED = new Set(['not_advanced', 'withdrawn']);
 
 /** Why the person cannot be archived now, or null. A live process on an open job comes before an open request. */
 export function archiveBlock(applications: ProcessFacts[]): ArchiveBlock | null {
   const live = applications.find(
-    (a) => a.jobOpen && !ENDED.has(a.stage) && (IN_PROCESS.has(a.stage) || a.ongoingInterview || a.undecidedPack),
+    (a) => a.jobOpen && (a.undecidedPack || (!ENDED.has(a.stage) && (IN_PROCESS.has(a.stage) || a.ongoingInterview))),
   );
   if (live) return { kind: 'process', jobTitle: live.jobTitle };
   return applications.some((a) => a.openRequest) ? { kind: 'request' } : null;

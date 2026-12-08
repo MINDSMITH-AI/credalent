@@ -82,6 +82,9 @@ describe('loadPeople', () => {
     fake.list.mockResolvedValue([{ ...applicant('j-ai'), archivedAt: at }]);
     fake.packs.mockResolvedValue([]);
     expect((await loadPeople())?.people).toEqual([]);
+    // Packed since: in a live process again, so shown.
+    fake.packs.mockResolvedValue([{ id: 'k1', name: 'Round 2', status: 'ready', candidateIds: ['p-sara'] }]);
+    expect((await loadPeople())?.people).toHaveLength(1);
   });
 
   it('is null with no active workspace', async () => {

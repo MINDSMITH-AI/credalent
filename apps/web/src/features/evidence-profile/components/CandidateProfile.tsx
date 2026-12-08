@@ -16,6 +16,8 @@
 // Deviation (AIV-P1-202): "Correct name" sits after the job line in the shared header, not beside the name.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
+// Deviation (AIV-P2-140): no artboard draws Archive; the header carries the shared Archived chip (icon and word) and an
+// Archive or Restore button beside "Correct name", opening the shared preview-confirm card.
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -245,7 +247,7 @@ export function CandidateProfile({
             {/* AIV-P2-140: the profile still opens for an archived person; the icon and the word say so. */}
             {view.archived && <Chip icon={<ArchiveIcon />}>{t('candidateProfile.archived')}</Chip>}
             {onArchive && (
-              <Button size="compact" onClick={onArchive}>
+              <Button size="compact" aria-haspopup="dialog" onClick={onArchive}>
                 {t(view.archived ? 'people.archive.restore' : 'people.archive.archive')}
               </Button>
             )}

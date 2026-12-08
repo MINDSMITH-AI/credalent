@@ -1019,7 +1019,6 @@
       "noMatch": "No one matches that search."
     },
     "archive": {
-      "column": "Archive",
       "archive": "Archive",
       "restore": "Restore",
       "archiveName": "Archive {name}",
@@ -1039,7 +1038,6 @@
       "bulkLabel": "Bulk actions",
       "selected": "{count, plural, one {# selected} other {# selected}}",
       "previewNote": "Bulk actions always show a preview first.",
-      "tooMany": "Archive or restore up to {max} at a time",
       "title": {
         "archive": "{count, plural, =0 {Nobody here can be archived now} one {Archive # person} other {Archive # people}}",
         "restore": "{count, plural, one {Restore # person} other {Restore # people}}"

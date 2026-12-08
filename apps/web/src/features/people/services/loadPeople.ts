@@ -33,17 +33,18 @@ export async function loadPeople(): Promise<PeopleData | null> {
       const ranking = await getAssessment().listRanking(ctx, job.id);
       // Never ranked from a draft rubric: nobody on this job is assessed yet.
       if (ranking.status !== 'ranked') continue;
-      // An archived person is out of this view (AIV-P2-140); the job's own ranking keeps them, badged.
-      const applicants = (await getIntake().listApplicationsForJob(ctx, job.id)).filter((a) => !a.archivedAt);
+      const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
       const inPack = new Set(
         (await getDecisions().listPacks(ctx, job.id))
           .filter((pack) => pack.status === 'ready')
           .flatMap((pack) => pack.candidateIds),
       );
       // Competency names are not shown here, so none are resolved.
-      const rows = toCandidateRows(applicants, ranking.rows, () => undefined).map((row) =>
-        withInterview(inPack.has(row.personId) ? { ...row, inPack: true as const } : row, interviews),
-      );
+      const rows = toCandidateRows(applicants, ranking.rows, () => undefined)
+        .map((row) => withInterview(inPack.has(row.personId) ? { ...row, inPack: true as const } : row, interviews))
+        // An archived person is out of this view (AIV-P2-140), unless someone chose or packed them since: then they are
+        // in a live process and shown. The job's own ranking keeps them either way, badged.
+        .filter((row) => !row.archived || row.inPack || row.stage === 'interview' || row.stage === 'round2_shortlist');
       lists.push({ id: job.id, title: job.title, rows });
     }
     return lists;

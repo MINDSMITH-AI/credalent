@@ -17,7 +17,8 @@ import { outbox } from './infrastructure/schema.ts';
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name
  * correction writes to as well, AIV-P1-165), and intake's and evidence's records about a person (their compositions'
  * `applicationRecords` and `evidenceRecords`). Team notes (AIV-P1-208) need the audit log and `candidateJob`, intake's
- * `createCandidateJobResolver(jobs)`; without it the notes calls throw.
+ * `createCandidateJobResolver(jobs)`; without it the notes calls throw. Archiving (AIV-P2-140) needs the audit log and
+ * `liveProcess`; a new application's restore needs the audit log.
  */
 type MergeWiring = {
   audit: Pick<AuditContract, 'record'>;

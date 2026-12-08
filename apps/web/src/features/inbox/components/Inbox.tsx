@@ -169,7 +169,8 @@ function AppliedToCell({ row }: { row: InboxRow }) {
   );
 }
 
-// AIV-P1-022: each flag is an icon and a word, never colour alone (DESIGN.md).
+// AIV-P1-022: each flag is an icon and a word, never colour alone (DESIGN.md). Deviation (AIV-P2-140): the Inbox artboard
+// draws no "Was archived on 3 Dec 2026" flag; it is a neutral chip like the others, with the archive icon.
 function FlagsCell({ row }: { row: InboxRow }) {
   const t = useTranslations('inbox.flags');
   return (

@@ -34,6 +34,11 @@ describe('archiveBlock', () => {
     expect(archiveBlock([app({ stage: 'not_advanced', ongoingInterview: true })])).toBeNull();
   });
 
+  // SAFETY: mutation check: let the ended stage override the undecided pack in archiveBlock -> this test failed
+  it('refuses a person not advanced who joined a later pack with no decision', () => {
+    expect(archiveBlock([app({ stage: 'not_advanced', undecidedPack: true })])).toEqual(live);
+  });
+
   it('ignores a closed job', () => {
     expect(archiveBlock([app({ jobOpen: false, stage: 'interview', ongoingInterview: true })])).toBeNull();
   });

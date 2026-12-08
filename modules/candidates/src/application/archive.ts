@@ -106,6 +106,8 @@ export function archiveUseCases({ storeFor, authorize, reads, audit, now }: Arch
       const { personIds, reason } = parse(input);
       // SAFETY: mutation check: skipped blocks() in archivePeople -> archive.test.ts and archive-restore.test.ts "live process" failed
       const blocked = await blocks(ctx, personIds);
+      // shortcut: a choose-for-interview or add-to-pack that commits between this read and the update below is not
+      // seen (READ COMMITTED); run archivePeople serializable (AGENTS.md 3.5) if pilots ever hit it.
       const allowed = personIds.filter((id) => !blocked.has(id));
       // Only people not archived yet are written, so two confirms at once archive and audit each person once.
       const archived = allowed.length

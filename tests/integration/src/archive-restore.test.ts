@@ -173,7 +173,13 @@ describe('Scenario: Archive one person after a preview', () => {
     const before = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`select
         (select count(*) from notifications.outbox) as emails,
-        (select stage from intake.application where person_id = ${ids.hala}) as stage`),
+        (select stage from intake.application where person_id = ${ids.hala}) as stage,
+        (select md5(coalesce(jsonb_agg(to_jsonb(s) order by s.id)::text, '')) from evidence.source s
+          where s.candidate_id = ${ids.hala}) as sources,
+        (select md5(coalesce(jsonb_agg(to_jsonb(i) order by i.id)::text, '')) from evidence.item i
+          where i.candidate_id = ${ids.hala}) as items,
+        (select md5(coalesce(jsonb_agg(to_jsonb(r) order by r.id)::text, '')) from assessment.result r
+          where r.candidate_id = ${ids.hala}) as scores`),
     );
     expect(await as(AYESHA, w1, (ctx) => candidates.previewArchive(ctx, [ids.hala]))).toEqual([]);
     await expect(archive([ids.hala], '  ')).rejects.toMatchObject({ code: 'archive_reason' });
@@ -194,7 +200,13 @@ describe('Scenario: Archive one person after a preview', () => {
     const after = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`select
         (select count(*) from notifications.outbox) as emails,
-        (select stage from intake.application where person_id = ${ids.hala}) as stage`),
+        (select stage from intake.application where person_id = ${ids.hala}) as stage,
+        (select md5(coalesce(jsonb_agg(to_jsonb(s) order by s.id)::text, '')) from evidence.source s
+          where s.candidate_id = ${ids.hala}) as sources,
+        (select md5(coalesce(jsonb_agg(to_jsonb(i) order by i.id)::text, '')) from evidence.item i
+          where i.candidate_id = ${ids.hala}) as items,
+        (select md5(coalesce(jsonb_agg(to_jsonb(r) order by r.id)::text, '')) from assessment.result r
+          where r.candidate_id = ${ids.hala}) as scores`),
     );
     expect(after).toEqual(before);
   });
@@ -261,6 +273,26 @@ describe('Scenario: A new application brings the person back', () => {
     expect(
       (await trail(ids.hala)).find((e) => e.action === 'candidate.restored' && e.actor.type === 'system'),
     ).toMatchObject({ note: 'New application received' });
+  });
+});
+
+describe('Scenario: A new application brings the person back, by every arrival path', () => {
+  it('Fatima, archived, applies from the candidate site: restored by the system', async () => {
+    expect(await archivedIds()).toContain(ids.fatima);
+    await as(AYESHA, w1, (ctx) =>
+      intake.receiveCareersApplication(ctx, {
+        jobId: jobIds.ai,
+        applyKey: crypto.randomUUID(),
+        applicantConsented: true,
+        applicant: { displayName: 'Fatima Al Hammadi', email: 'fatima.hammadi@example.com', synthetic: true },
+      }),
+    );
+    expect(await archivedIds()).not.toContain(ids.fatima);
+    expect((await trail(ids.fatima)).at(-1)).toMatchObject({
+      action: 'candidate.restored',
+      actor: { type: 'system' },
+      note: 'New application received',
+    });
   });
 });
 
