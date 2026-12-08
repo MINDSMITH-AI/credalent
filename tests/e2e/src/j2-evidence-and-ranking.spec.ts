@@ -43,11 +43,11 @@ const tick = (page: Page, name: string) =>
       .getByRole('checkbox', { name: `Select ${name}` })
       .check({ timeout: 1000 }),
   ).toPass();
-/** Presses `target` until `then` holds, as a click before hydration is lost. */
-const clickUntil = (target: ReturnType<Page['getByRole']>, then: () => Promise<void>) =>
+/** Opens `preview` from `button`, clicking again only while it is closed: a click before hydration is lost. */
+const openPreview = (button: ReturnType<Page['getByRole']>, preview: ReturnType<Page['getByRole']>) =>
   expect(async () => {
-    if (await target.isVisible()) await target.click({ timeout: 1000 });
-    await then();
+    if ((await preview.count()) === 0) await button.click({ timeout: 1000 });
+    await expect(preview).toBeVisible({ timeout: 2000 });
   }).toPass();
 
 const messages = () =>
@@ -73,6 +73,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   // The job's pages, with the seven-stage header on each.
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
+  await expectAccessibleInBothThemes(page);
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
   const jobId = new URL(page.url()).pathname.split('/')[3] ?? '';
   expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
@@ -99,12 +100,16 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expectAccessibleInBothThemes(page);
 
   // A bulk evidence request opens its preview and Cancel sends nothing: no email is queued.
+  // Another spec may have sent their requests; a sent one is not drafted again, so those are closed first.
+  await inDemo((tx) =>
+    tx.execute(sql`update evidence.request r set status = 'closed' from candidates.person p
+      where p.id = r.candidate_id and p.display_name in ('Sara Al Qahtani', 'Daniel Novak')
+        and r.job_id = ${jobId} and r.status <> 'draft'`),
+  );
   const queued = await messages();
   for (const name of ['Sara Al Qahtani', 'Daniel Novak']) await tick(page, name);
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
-  await clickUntil(bar(page).getByRole('button', { name: 'Request evidence' }), () =>
-    expect(preview).toBeVisible({ timeout: 2000 }),
-  );
+  await openPreview(bar(page).getByRole('button', { name: 'Request evidence' }), preview);
   await expect(preview.getByText('Not sent yet')).toBeVisible();
   await expectAccessibleInBothThemes(page);
   await preview.getByRole('button', { name: 'Cancel' }).click();
@@ -304,10 +309,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent', { timeout: 15_000 });
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
-  const open = () =>
-    clickUntil(page.getByRole('button', { name: 'Request evidence from 2' }), () =>
-      expect(preview).toBeVisible({ timeout: 2000 }),
-    );
+  const open = () => openPreview(page.getByRole('button', { name: 'Request evidence from 2' }), preview);
   await open();
   await expectAccessibleInBothThemes(page);
   await preview.getByRole('button', { name: 'Cancel' }).click();
@@ -334,7 +336,8 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   const maria = () => table(page).getByRole('row').filter({ hasText: 'Maria Santos' });
   await ranking();
   await expect(maria()).toBeVisible();
-  const before = await maria().innerText();
+  // Her cost claim counts zero: 60 backed, up to 100 if it holds, third.
+  await expect(maria()).toContainText(/^Select Maria Santos3Maria Santos.*60%up to 100 if claims hold/s);
 
   const portal = await page.context().newPage();
   await portal.goto(portalPath(token));
@@ -347,7 +350,14 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
     portal.getByText('Thank you, Maria. Your evidence has gone to the hiring team for Senior AI Engineer.'),
   ).toBeVisible();
   await portal.close();
+  const [answered] = await asCreator(creatorUserId, workspaceId, (_modules, ctx) =>
+    ctx.tx.execute<{ status: string }>(
+      sql`select status from evidence.request where candidate_id = ${mariaId} and job_id = ${jobId}`,
+    ),
+  );
+  expect(answered?.status).toBe('answered');
 
+  // shortcut: the worker's step is written here, not produced from her answer, because the harness runs no worker; upgrade when e2e starts one.
   // The worker's step, which this harness does not run: her answer becomes evidence, then she is re-assessed.
   await asCreator(creatorUserId, workspaceId, async ({ evidence, assessment }, ctx) => {
     await evidence.recordEvidence(ctx, recordFor(jobId, mariaId, cost, 'submitted'));
@@ -361,7 +371,9 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
 
   // The ranking moved, and her profile shows the new evidence as sent by her.
   await ranking();
-  await expect(async () => expect(await maria().innerText()).not.toBe(before)).toPass();
+  // Her link is evidence of medium strength: 100 backed, no claim left, first.
+  await expect(maria()).toContainText(/^Select Maria Santos1Maria Santos.*100%Re-assess/s);
+  await expect(maria()).not.toContainText('up to');
   await expectAccessibleInBothThemes(page);
   await maria().getByRole('link', { name: 'Maria Santos' }).click();
   const card = await openCard(page, 'Cost and reliability');

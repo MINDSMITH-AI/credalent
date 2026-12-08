@@ -7,7 +7,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { pickJobTypeAndTitle } from './gallery.ts';
+import { hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { approvalRow, PIA, signUpWorkspace, syntheticUser, WAITING } from './workspaces.ts';
 
 // AIV-P1-050, journey J1 as one flow (docs/01-design/journeys.md): sign up, wait for the operator, add the Senior AI
@@ -64,6 +64,8 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await signIn(page, { email: PIA });
   await page.goto('/ops/approvals');
   const approve = approvalRow(page, company).getByRole('button', { name: `Approve ${company}`, exact: true });
+  await expectAccessibleInBothThemes(page);
+  await hydrated(approve);
   await approve.click();
   await page
     .getByRole('dialog', { name: `Approve ${company}?` })
@@ -73,8 +75,11 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await addHiringOwner(recruiterEmail, ownerEmail);
 
   // Add a job: the type and title, the description, the hiring owner, then the drafted competencies.
-  await r.goto('/app/jobs/new');
-  await expect(r.getByRole('heading', { level: 1, name: 'Add a job' })).toBeVisible();
+  // The row leaves the list before the decision is saved: reload until her workspace is open.
+  await expect(async () => {
+    await r.goto('/app/jobs/new');
+    await expect(r.getByRole('heading', { level: 1, name: 'Add a job' })).toBeVisible({ timeout: 2000 });
+  }).toPass();
   await pickJobTypeAndTitle(r, title);
   await r.getByLabel('Job description').fill(DESCRIPTION);
   await r.getByLabel('Hiring owner').selectOption({ index: 1 });
@@ -127,6 +132,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
 
   // Publish after the preview.
   await r.goto(rubricUrl);
+  await hydrated(r.getByRole('button', { name: 'Publish this job' }));
   await r.getByRole('button', { name: 'Publish this job' }).click();
   await expect(r.getByRole('region', { name: 'Preview: what candidates will see' })).toBeVisible();
   await expectAccessibleInBothThemes(r);
@@ -136,6 +142,7 @@ test('J1: sign up, add a job, approve its scoring guide, publish it', async ({ b
   await expect(r.getByText('Published', { exact: true })).toBeVisible();
   await expectAccessibleInBothThemes(r);
 
+  // shortcut: a failure before Unpublish leaves the job listed in a reused local database; reset it by hand then.
   // Taken off again, so the candidate site lists nothing this run added.
   await r.getByRole('button', { name: 'Unpublish' }).click();
   await expect(r.getByRole('button', { name: 'Publish this job' })).toBeVisible();
