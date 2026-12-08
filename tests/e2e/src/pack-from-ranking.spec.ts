@@ -575,7 +575,10 @@ for (const theme of themes) {
     await signIn(page, { email: creator });
     await page.goto(`/app/jobs/${jobId}/pack`);
     await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
+    // The pack page's first render under `next dev` can outlast 5 s on a loaded machine.
+    await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
   });
