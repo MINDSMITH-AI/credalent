@@ -2131,7 +2131,6 @@
       "import": "Bring in candidates",
       "evidence": "Evidence",
       "candidates": "Ranking",
-      "calibrate": "Calibrate",
       "interviews": "Interviews",
       "pack": "Decision"
     },
@@ -2140,7 +2139,6 @@
       "import": "{count, plural, =0 {Candidates} other {Candidates · #}}",
       "evidence": "{count, plural, =0 {Evidence} other {Evidence · # assessed}}",
       "candidates": "Ranking",
-      "calibrate": "Calibrate",
       "interviews": "{count, plural, =0 {Interviews} other {Interviews · # submitted}}",
       "round": "{round}{count, plural, =0 {} other { · # submitted}}",
       "pack": "Decision"
@@ -2148,13 +2146,7 @@
     "status": {
       "afterApproval": "Starts after scoring guide approval",
       "notStarted": "Not started",
-      "current": "Current",
-      "blocked": "Blocked: not available in the pilot"
-    },
-    "calibrate": {
-      "blocked": "Blocked",
-      "notAvailable": "Not available in the pilot: the ranking stands as assessed",
-      "goToInterviews": "Go to Interviews"
+      "current": "Current"
     },
     "empty": {
       "interviews": "No interviews yet. Round 1 is planned from the ranking.",

@@ -3,6 +3,8 @@ import { buttonClassName, UploadIcon } from '@credalent/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { navigation, canOpen } from '@/features/shell/domain/navigation.ts';
+import { enabledFlags } from '@/server/flags';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { InboxLead } from '@/features/inbox/components/Inbox.tsx';
@@ -18,6 +20,8 @@ export default async function InboxPage() {
   const data = await loadInbox({ needsLook: true });
   if (!data) notFound();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
+  // AIV-P1-330: the pool button shows only once the pool screen's flag is on.
+  const poolOpen = navigation.some((s) => s.id === 'pool' && canOpen(s, ['recruiter'], enabledFlags()));
   return (
     <>
       <PageHeader
@@ -30,9 +34,11 @@ export default async function InboxPage() {
               <UploadIcon />
               {t('inbox.import')}
             </Link>
-            <Link href="/app/pool" className={buttonClassName('secondary')}>
-              {t('inbox.pool')}
-            </Link>
+            {poolOpen && (
+              <Link href="/app/pool" className={buttonClassName('secondary')}>
+                {t('inbox.pool')}
+              </Link>
+            )}
           </>
         }
       />

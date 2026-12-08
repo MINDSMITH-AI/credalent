@@ -374,7 +374,7 @@ test('Scenario: The band width states its basis, behind "How this is ordered"', 
   );
 });
 
-test('Scenario: Each step is one line with its short label and count, all seven on one row', async ({ page }) => {
+test('Scenario: Each step is one line with its short label and count, all six on one row', async ({ page }) => {
   await openRanking(page);
   // This job has 8 applicants, all assessed (the ticket's example has 11 and 10; JobHeader.test.tsx draws those).
   await expect(stages(page)).toHaveText([
@@ -382,7 +382,6 @@ test('Scenario: Each step is one line with its short label and count, all seven 
     'Candidates · 8 Done',
     'Evidence · 8 assessed Done',
     '4Ranking Done',
-    'Calibrate Blocked: not available in the pilot',
     'Interviews Current',
     'Decision Not started',
   ]);
@@ -391,8 +390,7 @@ test('Scenario: Each step is one line with its short label and count, all seven 
     [0, 'Scoring guide Done', 'tick'],
     [1, 'Candidates · 8 Done', 'tick'],
     [3, 'Ranking Done', '4'],
-    [4, 'Calibrate Blocked: not available in the pilot', ''],
-    [6, 'Decision Not started', ''],
+    [5, 'Decision Not started', ''],
   ] as const) {
     await expect(stages(page).nth(i)).toHaveAccessibleName(name);
     const mark = stages(page).nth(i).locator('[aria-hidden="true"]').first();
@@ -671,7 +669,7 @@ for (const theme of themes) {
     // AIV-P1-255: every step and the disclosure are reached by Tab with a visible focus ring; axe reads the
     // explanation open.
     await stages(page).first().focus();
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {
       await expect(stages(page).nth(i)).toBeFocused();
       expect(
         await stages(page)

@@ -285,7 +285,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(
     page.getByRole('heading', { name: 'Next: request evidence from 3 candidates with nothing backed' }),
   ).toBeVisible();
-  // The card offers no Calibrate (the job's step bar still names the step).
+  // The card offers no Calibrate (the step is hidden until built, AIV-P1-330).
   const next = page.locator('section[aria-labelledby="evidence-next-step"]');
   await expect(next).not.toContainText('Calibrate');
   // Priya's preview drafted her request ("Draft ready"); Daniel and Maria are not requested yet, never "Not needed".

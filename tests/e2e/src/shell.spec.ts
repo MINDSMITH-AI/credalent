@@ -110,8 +110,6 @@ test("the shell shows the artboard's sections, the search, and Ask Credalent", a
     /^Jobs/,
     // AIV-P1-048: built, so no longer behind its flag.
     /^Candidates/,
-    // Shown before their screens, on the owner's word (30 Nov 2026); each page is a placeholder until its ticket.
-    'Talent pool',
     // AIV-P2-002; Demo Hiring Co has no ongoing interview, so no count.
     'Interviews',
     'Decision packs',
@@ -123,22 +121,20 @@ test("the shell shows the artboard's sections, the search, and Ask Credalent", a
   await expect(page.getByRole('button', { name: 'Ask Credalent' })).toBeVisible();
 });
 
-// Decision packs is built (AIV-P1-219, packs-list.spec.ts).
-test('Talent pool opens its placeholder page', async ({ page }) => {
-  expect((await page.goto('/app/pool'))?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1, name: 'Talent pool' })).toBeVisible();
-  await expect(page.getByText('This page is not available yet.')).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Talent pool' }),
-  ).toHaveAttribute('aria-current', 'page');
-  await expectAccessible(page);
-});
-
+// AIV-P1-330: Talent pool is hidden until built: no nav item, and its URL is the real 404 page.
 for (const theme of themes) {
-  test(`axe passes on a placeholder section (${theme})`, async ({ page, context }) => {
+  test(`Talent pool is hidden and its URL is a 404 (${theme})`, async ({ page, context }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
-    await page.goto('/app/pool');
+    expect((await page.goto('/app/pool'))?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Talent pool' }),
+    ).toHaveCount(0);
+    // The Inbox has no button to it either.
+    await page.goto('/app/inbox');
+    await expect(page.getByRole('link', { name: /talent pool/i })).toHaveCount(0);
     await expectAccessible(page);
   });
 }

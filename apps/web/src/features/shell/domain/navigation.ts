@@ -25,7 +25,8 @@ export const navigation = [
   { id: 'inbox', path: '/app/inbox', capability: 'recruiter', flag: null },
   { id: 'jobs', path: '/app/jobs', capability: 'member', flag: null },
   { id: 'candidates', path: '/app/candidates', capability: 'recruiter', flag: null },
-  { id: 'pool', path: '/app/pool', capability: 'recruiter', flag: null },
+  // AIV-P1-330: hidden (nav item, Inbox button, 404) until the pool page is built; its ticket removes the flag.
+  { id: 'pool', path: '/app/pool', capability: 'recruiter', flag: 'pool' },
   // AIV-P2-002: every role; the interviews contract lists only granted jobs and, to an interviewer, their own.
   { id: 'interviews', path: '/app/interviews', capability: 'member', flag: null },
   { id: 'packs', path: '/app/packs', capability: 'recruiter', flag: null },

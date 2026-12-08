@@ -44,11 +44,10 @@ describe('requireScreen', () => {
     }
   });
 
-  // AIV-P1-188, AIV-P1-021: with no flag left on these four, the recruiter capability is the only server-side control.
-  // SAFETY: mutation check: changed the pool entry's capability to member -> this test failed (pool opened for a hiring owner)
+  // AIV-P1-021: with no flag on these three, the recruiter capability is the only server-side control.
   // SAFETY: mutation check: changed the inbox entry's capability to member -> this test failed (inbox opened for a hiring owner)
-  it('Inbox, Talent pool, Decision packs and Value dashboard open for a recruiter and 404 for a member-only role', async () => {
-    for (const screen of ['inbox', 'pool', 'packs', 'value'] as const) {
+  it('Inbox, Decision packs and Value dashboard open for a recruiter and 404 for a member-only role', async () => {
+    for (const screen of ['inbox', 'packs', 'value'] as const) {
       membership.mockResolvedValueOnce({ name: 'Alex Recruiter', role: 'recruiter', synthetic: true });
       expect(await requireScreen(screen)).toMatchObject({ initials: 'AR' });
       for (const role of ['hiring_owner', 'interviewer'] as const) {
@@ -57,6 +56,12 @@ describe('requireScreen', () => {
       }
     }
   });
+});
+
+// SAFETY: mutation check: set the pool entry's flag to null -> this test failed (pool opened for a recruiter)
+it('Talent pool is a 404 even for a recruiter while its flag is off (AIV-P1-330)', async () => {
+  membership.mockResolvedValueOnce({ name: 'Alex Recruiter', role: 'recruiter', synthetic: true });
+  await expect(requireScreen('pool')).rejects.toThrow('NEXT_NOT_FOUND');
 });
 
 describe('mayOpen', () => {

@@ -51,7 +51,6 @@ test('Scenario Outline: each page has its own context and suggestions', async ({
       /^Context: Sara Al Qahtani, Senior AI Engineer$/,
       "Explain this candidate's ranking with citations",
     ],
-    ['/app/pool', /^Context: Talent pool$/, 'Which job is furthest from a decision, and why?'],
   ] as const) {
     await page.goto(path);
     const drawer = await openDrawer(page);
@@ -84,7 +83,6 @@ test('Scenario: every recruiter page has the drawer', async ({ page }) => {
     `/app/interviews/${ids.interview}`,
     `/app/jobs/${ids.job}/pack`,
     '/app/candidates',
-    '/app/pool',
     '/app/value',
   ]) {
     await page.goto(path);
