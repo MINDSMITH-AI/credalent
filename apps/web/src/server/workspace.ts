@@ -1,6 +1,7 @@
 import { createAudit } from '@credalent/audit/composition';
 import {
   ForbiddenError,
+  SecondFactorRequiredError,
   type Action,
   type InWorkspace,
   type JobResource,
@@ -9,10 +10,10 @@ import {
 } from '@credalent/workspaces';
 import { annotateSpan, withSpan } from '@credalent/observability';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import { forbidden, unauthorized } from 'next/navigation';
+import { forbidden, redirect, unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import type { z } from 'zod';
-import { getIdentity, getSessionUserId } from './auth';
+import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { getDb } from './db';
 
 // The request context (AIV-P0-010, ADR-005): every server action, route handler and recruiter page runs in the
@@ -20,6 +21,27 @@ import { getDb } from './db';
 
 let workspaces: WorkspacesContract | undefined;
 export const getWorkspaces = (): WorkspacesContract => (workspaces ??= createWorkspaces(getDb(), createAudit(getDb())));
+
+// AIV-P1-396: where an admin goes for a second factor; signing in again meets the tenant's MFA policy, then settings open.
+const SECOND_FACTOR = '/sign-in?next=%2Fapp%2Fsettings&error=mfa_required';
+
+/** The request's session for the workspace context: who, and whether they proved a second factor (AIV-P1-396). */
+const sessionOf = async (userId: string) => ({
+  userId,
+  secondFactor: ((await sessionProof())?.mfaAt ?? null) !== null,
+});
+
+/** A refusal from the context: an admin-only action without a second factor signs in again, anything else is 403. */
+function refused(error: unknown): void {
+  if (error instanceof SecondFactorRequiredError) redirect(SECOND_FACTOR);
+  if (error instanceof ForbiddenError) forbidden();
+}
+
+/** Admins open settings only with a second factor in the session (AIV-P1-396); others pass, the page checks the rest. */
+export async function requireAdminSecondFactor(): Promise<void> {
+  if ((await currentMembership())?.role !== 'admin') return;
+  if (((await sessionProof())?.mfaAt ?? null) === null) redirect(SECOND_FACTOR);
+}
 
 /**
  * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives
@@ -33,9 +55,9 @@ export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promis
   // Opaque ids only on telemetry (AGENTS.md 1.2): the workspace, never the user's email.
   annotateSpan({ 'workspace.id': workspaceId });
   try {
-    return { value: await getWorkspaces().withWorkspace({ userId }, workspaceId, fn) };
+    return { value: await getWorkspaces().withWorkspace(await sessionOf(userId), workspaceId, fn) };
   } catch (error) {
-    if (error instanceof ForbiddenError) forbidden();
+    refused(error);
     throw error;
   }
 }
@@ -55,9 +77,9 @@ export function workspaceSteps(workspaceId?: string): InWorkspace {
     if (!pinned) forbidden();
     annotateSpan({ 'workspace.id': pinned });
     try {
-      return await getWorkspaces().withWorkspace({ userId }, pinned, work);
+      return await getWorkspaces().withWorkspace(await sessionOf(userId), pinned, work);
     } catch (error) {
-      if (error instanceof ForbiddenError) forbidden();
+      refused(error);
       throw error;
     }
   };

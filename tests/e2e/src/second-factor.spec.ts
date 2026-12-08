@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './auth.ts';
+import { expectAccessible, themes } from './gallery.ts';
+
+// AIV-P1-396 (ADR-012 point 10): the console and admin settings need a second factor that the tenant's ID token proves
+// (`amr` lists "mfa"); the mocked tenant's "Second factor" box plays the tenant's MFA policy (tests/e2e/mock-oidc.ts).
+// Synthetic people only (docs/00-product/personas.md): Pia Platform is an operator, Alex is admin of "Demo Hiring Co".
+
+const PIA = 'pia.platform@example.com';
+const MFA_COPY = 'Sign in again with your password and a second factor, such as a code sent to your email.';
+
+async function expectStepUp(page: Page, next: string) {
+  await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(next)}&error=mfa_required`);
+  await expect(page.getByRole('alert').filter({ hasText: MFA_COPY })).toBeVisible();
+}
+
+test('Scenario: An operator without MFA is refused the console', async ({ page }) => {
+  await signIn(page, { email: PIA, from: '/sign-in?next=%2Fops', mfa: false });
+  await expectStepUp(page, '/ops');
+  // No /ops data in the response itself either.
+  const response = await page.request.get('/ops', { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  expect(await response.text()).not.toMatch(/Credalent operations|Signed in as a Credalent operator/);
+  // Signing in again with the second factor opens it.
+  await signIn(page, { email: PIA });
+  await expect(page).toHaveURL(/\/ops$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Credalent operations' })).toBeVisible();
+});
+
+test('Scenario: The browser cannot learn who is an operator', async ({ page }) => {
+  await signIn(page, { email: PIA });
+  await expect(page).toHaveURL(/\/ops$/);
+  const session = (await (await page.request.get('/api/auth/session')).json()) as Record<string, unknown>;
+  expect(session).toHaveProperty('user');
+  expect(session).not.toHaveProperty('operator');
+  expect(JSON.stringify(session)).not.toMatch(/mfa|google|operator/i);
+});
+
+for (const path of ['/app/settings', '/app/settings/members'])
+  test(`Scenario Outline: Admin actions need a fresh second factor (${path})`, async ({ page }) => {
+    await signIn(page, { email: 'alex@example.com', mfa: false });
+    await expect(page).toHaveURL(/\/app$/);
+    await page.goto(path);
+    await expectStepUp(page, '/app/settings');
+    await signIn(page, { email: 'alex@example.com' });
+    await expect(page).toHaveURL(/\/app\/settings$/);
+  });
+
+test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async ({ context }) => {
+  const recruiter = await context.newPage();
+  const candidate = await context.newPage();
+  // Both flows reach the mocked tenant before either comes back, so each one's state, PKCE and nonce cookies are set.
+  for (const [page, from] of [
+    [recruiter, '/sign-in'],
+    [candidate, '/candidates/sign-in'],
+  ] as const) {
+    await page.goto(from);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
+  }
+  const names = (await context.cookies()).map((c) => c.name);
+  expect(names).toEqual(
+    expect.arrayContaining(['__Secure-credalent-recruiter.state', '__Secure-credalent-candidate.state']),
+  );
+  for (const [page, email] of [
+    [candidate, 'sara@example.com'],
+    [recruiter, 'alex@example.com'],
+  ] as const) {
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Continue' }).click();
+  }
+  await expect(candidate).toHaveURL(/\/candidates\/me$/);
+  await expect(recruiter).toHaveURL(/\/app$/);
+});
+
+for (const theme of themes)
+  test(`axe passes on the second-factor prompt (${theme})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await page.goto('/sign-in?next=%2Fops&error=mfa_required');
+    await expect(page.getByRole('alert').filter({ hasText: MFA_COPY })).toBeVisible();
+    await expectAccessible(page);
+  });

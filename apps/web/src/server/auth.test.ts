@@ -1,7 +1,7 @@
 import { IdentityError } from '@credalent/identity';
 import { decode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authConfig, tokenMaxAge } from './auth';
+import { authConfig, secondFactorAt, tokenMaxAge } from './auth';
 
 // Scenario: A refused sign-in adds nothing (AIV-P0-009): the log line holds no email, name or token (AGENTS.md 1.2).
 
@@ -335,5 +335,77 @@ describe('session length follows "Keep me signed in"', () => {
   it('the token holds only the user id, the choice, the sign-in time and the operator flag: no email or name', async () => {
     const { payload } = await issue(true);
     expect(Object.keys(payload).toSorted()).toEqual(['exp', 'iat', 'jti', 'operator', 'remember', 'signedInAt', 'sub']);
+  });
+});
+
+const signInWith = async (provider: string, profileClaims: object) => {
+  const { callbacks } = authConfig(settings);
+  return callbacks?.jwt?.({
+    token: {},
+    user: { id: 'user-1', email: 'pia.platform@example.com' },
+    account: { provider } as never,
+    profile: { ...profile, ...profileClaims },
+  } as never);
+};
+const side = (flowCookies: string) =>
+  authConfig(settings, false, { cookie: 'c', flowCookies, basePath: '/b', signInPage: '/s' }).cookies;
+
+// AIV-P1-396: the second factor, proven by our tenant's ID token and stored as a time only.
+describe('second factor (AIV-P1-396)', () => {
+  const NOW = 1_765_000_000;
+  // Scenario: An operator without MFA is refused the console / An operator with MFA opens the console.
+  // SAFETY: mutation check: counted any amr value (`amr?.length`) as a second factor -> this test failed
+  it.each([
+    ['no amr', {}, null],
+    ['password only', { amr: ['pwd'] }, null],
+    ['an email code alone', { amr: ['otp'] }, null],
+    ['password and a second factor', { amr: ['pwd', 'mfa'], auth_time: NOW - 5 }, NOW - 5],
+    ['mfa without auth_time', { amr: ['mfa'] }, NOW],
+    ['a spoofed string, not a list', { amr: 'mfa' }, null],
+    ['a look-alike entry', { amr: ['pwd mfa', 'MFA'] }, null],
+    ['an acr when none is configured', { acr: 'possessionorinherence' }, null],
+  ])('%s: %s', (_case, claims, expected) => {
+    expect(secondFactorAt(claims, undefined, NOW)).toBe(expected);
+  });
+
+  it("the tenant's own acr counts when configured, and only that value", () => {
+    expect(secondFactorAt({ acr: 'possessionorinherence' }, 'possessionorinherence', NOW)).toBe(NOW);
+    expect(secondFactorAt({ acr: 'knowledge' }, 'possessionorinherence', NOW)).toBeNull();
+  });
+
+  // Scenario: An operator with MFA opens the console: the JWT holds only the time of the second factor, not the claims.
+  it('the token holds the time of the second factor and none of the claims', async () => {
+    const token = await signInWith('entra', { amr: ['pwd', 'mfa'], acr: 'x', auth_time: NOW });
+    expect(token).toMatchObject({ mfaAt: NOW });
+    expect(Object.keys(token ?? {}).toSorted()).toEqual(['mfaAt', 'operator', 'remember', 'signedInAt', 'sub']);
+  });
+
+  // Scenario: Google sign-in cannot open the console: a Google token never proves a second factor.
+  it('a Google sign-in is marked and proves no second factor, whatever its claims say', async () => {
+    const token = await signInWith('google', { amr: ['mfa'] });
+    expect(token).toMatchObject({ google: true });
+    expect(token).not.toHaveProperty('mfaAt');
+  });
+
+  // Scenario: The browser cannot learn who is an operator.
+  // SAFETY: mutation check: put `operator` back on the session object -> this test failed
+  it('the session object any script can read holds the user id only', async () => {
+    const { callbacks } = authConfig(settings);
+    const session = await callbacks?.session?.({
+      session: { expires: 'x' },
+      token: { sub: 'user-1', operator: true, mfaAt: NOW, google: true },
+    } as never);
+    expect(session).toEqual({ expires: 'x', user: { id: 'user-1' } });
+  });
+
+  // Scenario: Parallel recruiter and candidate sign-ins do not collide.
+  // SAFETY: mutation check: gave both sides the same flow-cookie prefix -> this test failed
+  it("each side's flow cookies have their own names", () => {
+    const recruiter = side('credalent-recruiter');
+    const candidate = side('credalent-candidate');
+    for (const name of ['state', 'pkceCodeVerifier', 'nonce', 'callbackUrl', 'csrfToken'] as const) {
+      expect(recruiter?.[name]?.name).toContain('credalent-recruiter');
+      expect(candidate?.[name]?.name).toContain('credalent-candidate');
+    }
   });
 });

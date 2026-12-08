@@ -1,5 +1,11 @@
 import type { IdentityContract, User } from '@credalent/identity';
-import { ForbiddenError, WorkspacePausedError, type Member, type WorkspaceContext } from '@credalent/workspaces';
+import {
+  ForbiddenError,
+  SecondFactorRequiredError,
+  WorkspacePausedError,
+  type Member,
+  type WorkspaceContext,
+} from '@credalent/workspaces';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
 import { currentMembership, workspaceAction } from './workspace.ts';
@@ -17,7 +23,8 @@ const telemetry = vi.hoisted(() => ({
   withSpan: vi.fn((_name: string, fn: () => Promise<unknown>) => fn()),
 }));
 vi.mock('@credalent/observability', () => telemetry);
-vi.mock('./auth', () => ({ getSessionUserId: () => session(), getIdentity: () => ({}) }));
+const proof = vi.fn(async () => ({ operator: false, mfaAt: 1 as number | null, google: false }));
+vi.mock('./auth', () => ({ getSessionUserId: () => session(), getIdentity: () => ({}), sessionProof: () => proof() }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({ createWorkspaces: () => fake }));
@@ -27,6 +34,9 @@ vi.mock('next/navigation', () => ({
   },
   unauthorized: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;401');
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT;${to}`);
   },
 }));
 
@@ -55,10 +65,29 @@ beforeEach(() => {
   fake.authorize.mockResolvedValue(undefined);
 });
 
+// Scenario Outline: Admin actions need a fresh second factor (AIV-P1-396).
+describe('the second factor in the workspace context', () => {
+  it.each([
+    [1, true],
+    [null, false],
+  ])('a session with mfaAt %s opens the context with secondFactor %s', async (mfaAt, secondFactor) => {
+    proof.mockResolvedValueOnce({ operator: false, mfaAt, google: false });
+    await viewCandidate({ candidateId: 'C1' });
+    expect(fake.withWorkspace).toHaveBeenCalledWith({ userId: 'u1', secondFactor }, W1, expect.any(Function));
+  });
+
+  it('an admin-only action refused for want of one sends the admin to sign in again with a second factor', async () => {
+    fake.authorize.mockRejectedValueOnce(new SecondFactorRequiredError());
+    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(
+      'NEXT_REDIRECT;/sign-in?next=%2Fapp%2Fsettings&error=mfa_required',
+    );
+  });
+});
+
 describe('workspaceAction', () => {
   it("runs the handler in the active workspace after authorising the action on the record's job", async () => {
     expect(await viewCandidate({ candidateId: 'C2' })).toBe('ok C2');
-    expect(fake.withWorkspace).toHaveBeenCalledWith({ userId: 'u1' }, W1, expect.any(Function));
+    expect(fake.withWorkspace).toHaveBeenCalledWith({ userId: 'u1', secondFactor: true }, W1, expect.any(Function));
     expect(jobOf).toHaveBeenCalledWith(ctx, { candidateId: 'C2' });
     expect(fake.authorize).toHaveBeenCalledWith(ctx, 'candidate.view', { jobId: 'J2' });
   });

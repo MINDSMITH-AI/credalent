@@ -2,10 +2,11 @@ import { IdentityError, type IdentityContract } from '@credalent/identity';
 import { createIdentity } from '@credalent/identity/composition';
 import { log } from '@credalent/observability';
 import NextAuth, { customFetch, type AuthError, type NextAuthConfig } from 'next-auth';
-import { encode } from 'next-auth/jwt';
+import { decode, encode, type JWT } from 'next-auth/jwt';
 import Google from 'next-auth/providers/google';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
+import { cache } from 'react';
 import { z } from 'zod';
 import { consoleOpenedCookie } from '@/features/ops/domain/ops.ts';
 import { REMEMBER_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
@@ -53,7 +54,25 @@ const idTokenClaims = z.object({
   hd: z.string().optional(),
   idp: z.string().optional(),
   oid: z.string().optional(),
+  // How the person signed in (AIV-P1-396): read once at sign-in for the second-factor proof, never stored. A malformed
+  // value (a string where a list belongs) counts as absent, so it proves nothing and does not fail the sign-in.
+  amr: z.array(z.string()).optional().catch(undefined),
+  acr: z.string().optional().catch(undefined),
+  auth_time: z.number().int().positive().optional().catch(undefined),
 });
+
+/**
+ * The time (seconds) the tenant's ID token proves a second factor: `amr` lists "mfa", or `acr` is the value the tenant
+ * sets for it (`AUTH_ENTRA_MFA_ACR`); otherwise null. "otp" alone is one factor (an email code instead of a password).
+ * Exported for its test.
+ */
+export function secondFactorAt(claims: unknown, mfaAcr: string | undefined, now: number): number | null {
+  const parsed = idTokenClaims.pick({ amr: true, acr: true, auth_time: true }).safeParse(claims);
+  if (!parsed.success) return null;
+  const { amr, acr, auth_time: authTime } = parsed.data;
+  const proven = amr?.includes('mfa') === true || (mfaAcr !== undefined && acr === mfaAcr);
+  return proven ? (authTime ?? now) : null;
+}
 
 const isDiscovery = (input: string | URL | Request) =>
   (input instanceof Request ? input.url : String(input)).endsWith('/.well-known/openid-configuration');
@@ -137,14 +156,31 @@ const authErrorCause = (error: Error): Record<string, string> => {
  */
 export type SignInSide = {
   cookie: string;
+  /** Prefix of the side's own flow cookies (state, PKCE, nonce, callback URL, CSRF), so two sign-ins never collide. */
+  flowCookies: string;
   basePath: string;
   signInPage: string;
 };
 
 const RECRUITER: SignInSide = {
   cookie: '__Host-credalent-session',
+  flowCookies: 'credalent-recruiter',
   basePath: '/api/auth',
   signInPage: '/sign-in',
+};
+
+// Auth.js's flow cookies under the side's own names (AIV-P1-396); options as its secure defaults (15 minutes for the
+// one-time checks). Secure on localhost too: browsers treat it as a secure origin, as for the session cookie.
+const flowCookies = (prefix: string) => {
+  const options = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: '/' };
+  const check = { ...options, maxAge: 15 * 60 };
+  return {
+    callbackUrl: { name: `__Secure-${prefix}.callback-url`, options },
+    csrfToken: { name: `__Host-${prefix}.csrf-token`, options },
+    pkceCodeVerifier: { name: `__Secure-${prefix}.pkce.code_verifier`, options: check },
+    state: { name: `__Secure-${prefix}.state`, options: check },
+    nonce: { name: `__Secure-${prefix}.nonce`, options: check },
+  };
 };
 
 /**
@@ -207,6 +243,7 @@ export function authConfig(
         name: side.cookie,
         options: { httpOnly: true, secure: true, sameSite: 'lax', path: '/' },
       },
+      ...flowCookies(side.flowCookies),
     },
     callbacks: {
       // The proxy's check (sessionProxy): no session goes to this side's sign-in, remembering where it was going.
@@ -239,26 +276,29 @@ export function authConfig(
           throw error;
         }
       },
-      // Only the identity user id, the "Keep me signed in" choice, the sign-in time and whether an operator signed in
-      // go into the cookie: no name, email or token. A token from before signedInAt existed is dropped (sign in again),
-      // or it would slide forever. The operator flag sets the session length only; operator.ts checks the list per request.
-      // A person added to PLATFORM_OPERATOR_EMAILS after signing in has no flag: platformOperator() sends them to sign in.
-      jwt: ({ token, user }) =>
-        user?.id
-          ? {
-              sub: user.id,
-              remember,
-              signedInAt: nowSeconds(),
-              operator: env().platformOperators.has(user.email ?? ''),
-            }
-          : typeof token.signedInAt === 'number'
-            ? token
-            : null,
-      session: ({ session, token }) => ({
-        expires: session.expires,
-        user: { id: token.sub ?? '' },
-        operator: token['operator'] === true,
-      }),
+      // Only the identity user id, the "Keep me signed in" choice, the sign-in time, whether an operator signed in, the
+      // time a second factor was proven and whether it was Google go into the cookie: no name, email, claim or token. A
+      // token from before signedInAt existed is dropped (sign in again), or it would slide forever. The operator flag
+      // sets the session length only; operator.ts checks the list per request. A person added to
+      // PLATFORM_OPERATOR_EMAILS after signing in has no flag: platformOperator() sends them to sign in.
+      jwt: ({ token, user, account, profile }) => {
+        if (!user?.id) return typeof token.signedInAt === 'number' ? token : null;
+        const now = nowSeconds();
+        const google = account?.provider === 'google';
+        // Only our tenant's token can prove a second factor (AIV-P1-396); Google's never counts for the console.
+        const mfaAt = google ? null : secondFactorAt(profile, auth.mfaAcr, now);
+        return {
+          sub: user.id,
+          remember,
+          signedInAt: now,
+          operator: env().platformOperators.has(user.email ?? ''),
+          ...(mfaAt !== null && { mfaAt }),
+          ...(google && { google: true }),
+        };
+      },
+      // What /api/auth/session returns to any script: the user id only. Everything else stays in the encrypted token and
+      // is read on the server (sessionProof).
+      session: ({ session, token }) => ({ expires: session.expires, user: { id: token.sub ?? '' } }),
     },
   };
 }
@@ -289,11 +329,31 @@ export async function endOwnSession(redirectTo: string): Promise<void> {
 // next-auth's overloads do not type the (request, event) middleware call it supports at runtime.
 export const sessionProxy = auth as unknown as (request: NextRequest, event: NextFetchEvent) => Promise<Response>;
 
-/** Whether the session was signed in as a platform operator (its length, tokenMaxAge); the list is checked apart. */
-export async function sessionSignedInAsOperator(): Promise<boolean> {
-  if (!authConfigured()) return false;
-  return ((await auth()) as { operator?: unknown } | null)?.operator === true;
-}
+/**
+ * What the signed-in session proves, read from its encrypted token on the server only (the browser's session object has
+ * none of it): signed in as an operator (its length, tokenMaxAge; the list is checked apart), the time a second factor
+ * was proven (or null), and whether it was Google. Null with no live session. Once per request.
+ */
+export const sessionProof = cache(
+  async (): Promise<{ operator: boolean; mfaAt: number | null; google: boolean } | null> => {
+    const settings = env().auth;
+    const userId = await getSessionUserId();
+    if (!settings || !userId) return null;
+    const value = (await cookies()).get(RECRUITER.cookie)?.value;
+    const token: JWT | null = await decode({
+      token: value ?? '',
+      secret: settings.secret,
+      salt: RECRUITER.cookie,
+    }).catch(() => null);
+    // The same session getSessionUserId() accepted, or nothing.
+    if (token?.sub !== userId) return null;
+    return {
+      operator: token['operator'] === true,
+      mfaAt: typeof token['mfaAt'] === 'number' ? token['mfaAt'] : null,
+      google: token['google'] === true,
+    };
+  },
+);
 
 /** The signed-in user's identity id, or null. The one way server code learns who is signed in (AIV-P0-010 builds on it). */
 export async function getSessionUserId(): Promise<string | null> {

@@ -546,6 +546,7 @@
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
       "unavailable": "Sign-in is not available here.",
+      "mfaRequired": "Sign in again with your password and a second factor, such as a code sent to your email.",
       "failed": "Sign-in did not finish. Try again."
     }
   },
@@ -774,6 +775,7 @@
     "forbiddenTitle": "You do not have access to this",
     "forbidden": "You do not have access to this. Ask your workspace admin.",
     "forbiddenGuest": "Sign in with an account that has access.",
+    "consoleNeedsMfa": "Use your work sign-in with a second factor to open the console.",
     "unauthorizedTitle": "Sign in to continue",
     "unauthorizedBody": "You need to be signed in to open this page.",
     "linkTitle": "This link does not work",

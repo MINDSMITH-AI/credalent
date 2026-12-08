@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grantsCover, ownerGrantChange } from './permissions.ts';
+import { adminOnly, grantsCover, ownerGrantChange } from './permissions.ts';
 
 const DUNE = 'client-dune';
 const FALCON = 'client-falcon';
@@ -30,4 +30,14 @@ describe('ownerGrantChange: the grant change when the hiring owner changes (AIV-
   ])('%s', (_label, previous, next, change) => {
     expect(ownerGrantChange(previous, next)).toEqual(change);
   });
+});
+
+// AIV-P1-396: the actions only admins may take, which also need a second factor in the session.
+describe('adminOnly', () => {
+  it.each([
+    ['workspace.settings', true],
+    ['member.invite', true],
+    ['job.create', false],
+    ['candidate.view', false],
+  ] as const)('%s: %s', (action, expected) => expect(adminOnly(action)).toBe(expected));
 });

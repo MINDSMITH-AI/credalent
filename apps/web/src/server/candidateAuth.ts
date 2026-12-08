@@ -9,10 +9,11 @@ import { env } from './env';
 // registration and user flow, on a separate session. The same identity user (one per verified email) signs in on both
 // sides, but neither side ever reads the other's cookie, and nothing here is exposed to recruiter-side code.
 
-// shortcut: Auth.js's flow cookies (state, PKCE, nonce, callback URL) keep their default names on both sides, so two
-// sign-ins started at once in one browser (one per side) make the first fail; prefix them per side if that is reported.
+// Each side's flow cookies (state, PKCE, nonce, callback URL) carry its own prefix (AIV-P1-396), so a recruiter and a
+// candidate sign-in started at once in one browser both complete.
 const CANDIDATE: SignInSide = {
   cookie: '__Host-credalent-candidate',
+  flowCookies: 'credalent-candidate',
   basePath: '/api/candidate-auth',
   signInPage: CANDIDATE_SIGN_IN,
 };
@@ -46,6 +47,6 @@ export async function getCandidateSessionUserId(): Promise<string | null> {
  */
 export async function failedSignInNext(): Promise<string> {
   const jar = await cookies();
-  const url = URL.parse((jar.get('__Secure-authjs.callback-url') ?? jar.get('authjs.callback-url'))?.value ?? '');
+  const url = URL.parse(jar.get(`__Secure-${CANDIDATE.flowCookies}.callback-url`)?.value ?? '');
   return candidateSafeNext(url && `${url.pathname}${url.search}`);
 }

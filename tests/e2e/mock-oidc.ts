@@ -21,6 +21,7 @@ type Grant = {
   hosted: boolean;
   idp: string;
   name: string;
+  mfa: boolean;
 };
 const grants = new Map<string, Grant>();
 
@@ -44,6 +45,8 @@ function idToken(grant: Grant): string {
     name: grant.name || grant.email.split('@')[0],
     // Like the tenant: a local account has no `idp`; a federated one names its IdP.
     ...(grant.idp !== 'email' && { idp: grant.idp }),
+    // Like the tenant under its MFA policy (AIV-P1-396): how the person signed in and when. Google sends no `amr` here.
+    ...(!sendsEmailVerified && { amr: grant.mfa ? ['pwd', 'mfa'] : ['pwd'], auth_time: now }),
     // Like Google: a Workspace account names its domain; a gmail.com account has none.
     ...(sendsEmailVerified && grant.hosted && !grant.email.endsWith('@gmail.com') && { hd: grant.email.split('@')[1] }),
   };
@@ -64,6 +67,7 @@ const signInPage = (query: URLSearchParams) => `<!doctype html>
   <label>Name <input name="name"></label>
   <label><input name="verified" type="checkbox" checked> Email verified</label>
   <label><input name="hosted" type="checkbox" checked> Google sends hd</label>
+  <label><input name="mfa" type="checkbox" checked> Second factor</label>
   <button type="submit">Continue</button>
   <button type="submit" name="idp" value="google">Sign in with Google</button>
 </form></body></html>`;
@@ -117,6 +121,7 @@ createServer(async (request, response) => {
       hosted: form.has('hosted'),
       idp: form.get('idp') || 'email',
       name: form.get('name') ?? '',
+      mfa: form.has('mfa'),
     });
     const back = new URL(form.get('redirect_uri') ?? '');
     back.searchParams.set('code', code);

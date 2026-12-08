@@ -54,6 +54,9 @@ const webEnvSchema = z
     AUTH_ENTRA_CLIENT_SECRET: z.string().min(1).optional(),
     // Local only: the mocked provider of the end-to-end tests, in place of the tenant subdomain and id.
     AUTH_ENTRA_ISSUER: z.url({ protocol: /^https?$/ }).optional(),
+    // AIV-P1-396: the `acr` value the tenant's Conditional Access sets after a second factor, when its ID token does not
+    // list "mfa" in `amr` (docs/runbooks/operator-console.md). Unset, only `amr` counts.
+    AUTH_ENTRA_MFA_ACR: z.string().min(1).optional(),
     // Candidate sign-in (AIV-P0-011, docs/runbooks/candidate-sign-in.md): the same tenant and session secret, the
     // candidate app registration. Needs the recruiter settings too; optional everywhere until the candidate site ships.
     AUTH_ENTRA_CANDIDATE_CLIENT_ID: z.string().min(1).optional(),
@@ -134,6 +137,7 @@ const webEnvSchema = z
         AUTH_ENTRA_TENANT_SUBDOMAIN: subdomain,
         AUTH_ENTRA_TENANT_ID: tenantId,
         AUTH_ENTRA_ISSUER: mock,
+        AUTH_ENTRA_MFA_ACR: mfaAcr,
         AUTH_ENTRA_CANDIDATE_CLIENT_ID: candidateClientId,
         AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: candidateClientSecret,
         AUTH_GOOGLE_CLIENT_ID: googleClientId,
@@ -152,6 +156,7 @@ const webEnvSchema = z
               clientSecret,
               issuer: mock ?? `https://${tenantId}.ciamlogin.com/${tenantId}/v2.0`,
               discovery: `${discoveryBase}/.well-known/openid-configuration`,
+              ...(mfaAcr && { mfaAcr }),
               google:
                 googleClientId && googleClientSecret
                   ? { clientId: googleClientId, clientSecret: googleClientSecret, issuer: googleIssuer }

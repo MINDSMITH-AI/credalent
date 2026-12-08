@@ -78,7 +78,7 @@ export function authorizationParams(email: string | undefined): Record<string, s
   return email ? { prompt: 'login', login_hint: email } : { prompt: 'login' };
 }
 
-type SignInError = 'unverifiedEmail' | 'emailNotConfirmed' | 'unavailable' | 'failed';
+type SignInError = 'unverifiedEmail' | 'emailNotConfirmed' | 'unavailable' | 'mfaRequired' | 'failed';
 
 /** The message key for `?error=`: ours by name, anything else from Auth.js or the tenant is a generic failure. */
 export function signInError(value: string | string[] | undefined): SignInError | null {
@@ -86,6 +86,8 @@ export function signInError(value: string | string[] | undefined): SignInError |
   if (value === 'unverified_email') return 'unverifiedEmail';
   if (value === 'email_not_confirmed') return 'emailNotConfirmed';
   if (value === 'unavailable') return 'unavailable';
+  // The console and admin settings need a second factor (AIV-P1-396): signing in again meets the tenant's MFA policy.
+  if (value === 'mfa_required') return 'mfaRequired';
   return 'failed';
 }
 
