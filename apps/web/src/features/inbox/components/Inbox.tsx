@@ -29,6 +29,8 @@ import { InboxBulk } from './InboxBulk.tsx';
 // - the views are the shared FilterTabs, as the ticket asks, not the artboard's pressed pill buttons; "CV needs a look"
 //   (AIV-P1-267) is added: the CVs a person must read, linked from Add CVs;
 // - the Select column, bulk bar and previews are AIV-P1-023 (InboxBulk.tsx lists its deviations);
+// - AIV-P2-140: a "Was archived on 3 Dec 2026" flag, a neutral chip with the archive icon, for a person a new
+//   application brought back from the archive; no artboard draws it;
 // - flags (AIV-P1-022): "Applied to N jobs" is always the info chip (the artboard's warn for five roles has no rule
 //   behind it); no "2 duplicates merged" flag (merging is AIV-P1-018, shown on the job's ranking); "The same CV sent to
 //   all five jobs. Nothing to inspect yet." replaces the CV-only line only: beside a cited line it would be untrue;
@@ -169,8 +171,7 @@ function AppliedToCell({ row }: { row: InboxRow }) {
   );
 }
 
-// AIV-P1-022: each flag is an icon and a word, never colour alone (DESIGN.md). Deviation (AIV-P2-140): the Inbox artboard
-// draws no "Was archived on 3 Dec 2026" flag; it is a neutral chip like the others, with the archive icon.
+// AIV-P1-022: each flag is an icon and a word, never colour alone (DESIGN.md).
 function FlagsCell({ row }: { row: InboxRow }) {
   const t = useTranslations('inbox.flags');
   return (

@@ -146,6 +146,9 @@ beforeAll(async () => {
   ids.maria = maria.personId;
   await sql1(sql`update intake.application set stage = 'in_pool' where id = ${hala.applicationId}`);
   await sql1(sql`update intake.application set stage = 'not_advanced' where id = ${maria.applicationId}`);
+  // One evidence source of Hala's, so "her evidence is unchanged" compares a real row.
+  await sql1(sql`insert into evidence.source (id, workspace_id, candidate_id, kind, label, captured_at, synthetic, created_at)
+    values (${crypto.randomUUID()}, ${w1}, ${ids.hala}, 'cv', 'Synthetic CV', now(), true, now())`);
   live.interviews.push({ candidateId: ids.sara, jobId: jobIds.ai });
   live.packs.set(jobIds.ai, [ids.arjun]);
   live.requests.set(jobIds.qa, [ids.omar]);
@@ -197,6 +200,7 @@ describe('Scenario: Archive one person after a preview', () => {
     const [entry] = (await trail(ids.hala)).filter((e) => e.action === 'candidate.archived');
     expect(entry).toMatchObject({ actor: { type: 'user', id: AYESHA }, note: 'Moved abroad' });
     // SAFETY: mutation check: set stage = 'withdrawn' in the store's archive update -> this test failed (stage changed)
+    // SAFETY: mutation check: relabelled Hala's evidence.source in the store's archive update -> this test failed
     const after = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`select
         (select count(*) from notifications.outbox) as emails,
@@ -209,6 +213,8 @@ describe('Scenario: Archive one person after a preview', () => {
           where r.candidate_id = ${ids.hala}) as scores`),
     );
     expect(after).toEqual(before);
+    // The evidence hash covers a real row, not an empty set.
+    expect((before[0] as { sources: string }).sources).not.toBe('d41d8cd98f00b204e9800998ecf8427e');
   });
 });
 

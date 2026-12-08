@@ -74,7 +74,7 @@ describe('loadPeople', () => {
     expect(data?.people[0]?.others.map((j) => j.jobTitle)).toEqual(['Staff Backend Engineer']);
   });
 
-  // SAFETY: mutation check: dropped the archivedAt filter in loadPeople -> this test failed (Sara listed)
+  // SAFETY: mutation check: dropped .filter(inLiveView) in loadPeople -> this test failed (Sara listed)
   it('leaves out an archived person (AIV-P2-140)', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.jobs.mockResolvedValue([{ id: 'j-ai', title: 'Senior AI Engineer', stage: 'round_1' }]);
