@@ -8,7 +8,7 @@ import { dashboardReads, platformOperator } from '@/server/operator';
 export async function generateMetadata(): Promise<Metadata> {
   await platformOperator();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return { title: t('ops.title') };
+  return { title: { absolute: t('ops.title') } };
 }
 
 // The console home (AIV-P2-051): platform counts with links to act. Each tile handles its own failed read.

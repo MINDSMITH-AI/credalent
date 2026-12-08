@@ -33,7 +33,7 @@ async function openMasterData(page: Page, path = '') {
 
 test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
   await openMasterData(page);
-  await expect(page).toHaveTitle('Master data');
+  await expect(page).toHaveTitle('Master data · Credalent operations');
   await expect(
     page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
   ).toBeVisible();

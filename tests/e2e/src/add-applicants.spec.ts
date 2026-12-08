@@ -13,7 +13,7 @@ async function openDialog(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   // The title streams in after the page commits: waiting for it means axe never reads a page mid-navigation.
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   await page.getByRole('button', { name: 'Add CVs' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
   await expect(dialog).toBeVisible();
@@ -140,7 +140,7 @@ test('Scenario: The add button waits for the confirmation: an unticked box, with
 async function openCandidates(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
 const bodyRows = (table: Locator) => table.getByRole('row').filter({ has: table.page().getByRole('cell') });
@@ -236,7 +236,7 @@ test('Scenario: Job without an approved scoring guide, and no applicants', async
   // Senior Product Designer has no applicants (seed.ts); its scoring guide is a draft, so it opens on the scoring guide.
   await page.getByRole('link', { name: 'Senior Product Designer' }).click();
   await page.getByRole('link', { name: /^Ranking/ }).click();
-  await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior Product Designer · Credalent');
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toContainText(
     'No ranking yet. Candidates are ranked once the scoring guide is approved and their evidence is assessed.',
   );
@@ -325,7 +325,7 @@ for (const theme of themes) {
     await page.goto('/app/jobs');
     await page.getByRole('link', { name: 'Senior Product Designer' }).click();
     await page.getByRole('link', { name: /^Ranking/ }).click();
-    await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior Product Designer · Credalent');
     await expect(page.getByRole('link', { name: 'Send scoring guide for approval' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);

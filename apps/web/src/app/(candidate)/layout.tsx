@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // Closed while the pilot runs (AIV-P2-094): the 404 page's own title. Not candidateSite(): a notFound() thrown here
   // leaves that page untitled.
   if (pilotMode()) return { title: t('app.title') };
-  return { title: { template: t('candidate.shell.titleTemplate'), default: t('candidate.shell.siteTitle') } };
+  return { title: t('candidate.shell.siteTitle') };
 }
 
 // The candidate site reads only `__Host-credalent-candidate`, never the recruiter session (ADR-009, AIV-P0-011).

@@ -176,7 +176,7 @@ const row = (page: Page, name: string) => table(page).getByRole('row').filter({ 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   // The list opens on its first seven rows; this spec checks all eight.
   await page.getByRole('button', { name: 'Show all 8' }).click();
 }

@@ -171,7 +171,7 @@ const BANNER = 'No one has evidence backing a skill yet. They are grouped by wha
 async function openRanking(page: Page) {
   await signIn(page, { email: admin });
   await page.goto(rankingPath);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   await expect(table.getByRole('checkbox', { name: /^Select [A-Z]/ })).toHaveCount(CAST.length);
   return table;
@@ -199,7 +199,7 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   // The page contacts, moves and rejects nobody: its one action is to add more CVs.
   await expect(page.getByRole('main').getByRole('button', { name: 'Add more CVs' })).toBeVisible();
   await page.getByRole('link', { name: 'See the results' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   // Nobody's stage changed: all three are still new applications.
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   for (const name of ['Priya Nair', 'Daniel Novak', 'Maria Santos'])

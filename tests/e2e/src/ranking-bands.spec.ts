@@ -277,7 +277,7 @@ const named = (checkboxes: Locator) =>
 async function openRanking(page: Page, signedIn = false) {
   if (!signedIn) await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(page).toHaveTitle('QA Automation Engineer: Ranking · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Ranking · QA Automation Engineer · Credalent', { timeout: 15_000 });
   await expect(boxes(page)).toHaveCount(7);
 }
 

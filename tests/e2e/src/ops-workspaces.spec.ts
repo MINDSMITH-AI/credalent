@@ -34,7 +34,7 @@ async function search(page: Page, name: string) {
 
 test('Scenario: Listing workspaces', async ({ page }) => {
   await openList(page);
-  await expect(page).toHaveTitle('Workspaces');
+  await expect(page).toHaveTitle('Workspaces · Credalent operations');
   await expect(table(page).getByRole('columnheader')).toHaveText([
     'Workspace',
     'Type',

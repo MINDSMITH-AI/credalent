@@ -3,6 +3,11 @@
     "title": "Credalent",
     "description": "Hire on evidence, not claims."
   },
+  "pageTitles": {
+    "opsTemplate": "%s · Credalent operations",
+    "notFound": "Page not found",
+    "noAccess": "No access"
+  },
   "home": {
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
@@ -110,7 +115,6 @@
   },
   "candidate": {
     "shell": {
-      "titleTemplate": "%s · Credalent for candidates",
       "wordmark": "Credalent",
       "audience": "for candidates",
       "siteTitle": "Credalent for candidates",

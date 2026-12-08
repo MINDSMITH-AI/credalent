@@ -186,7 +186,7 @@ test('Scenario: A refused send for approval shows the No access page and sends n
   await page.goto('/app/jobs');
   // A job with a draft opens on its scoring guide; loaded once, so no request is left to render Tariq's lost access.
   await page.getByRole('link', { name: title, exact: true }).click();
-  await expect(page).toHaveTitle(`${title}: Job and scoring guide · Credalent`);
+  await expect(page).toHaveTitle(`Job and scoring guide · ${title} · Credalent`);
   const send = page.getByRole('button', { name: 'Send to the hiring owner' });
   await expect(send).toBeVisible();
   await expectRefused(page, 'tariq@example.com', version, () => send.click());

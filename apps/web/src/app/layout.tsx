@@ -25,7 +25,8 @@ const locale = defaultLocale;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(locale, defaultTimeZone);
-  return { title: t('app.title'), description: t('app.description') };
+  // Every route family inherits the template (AIV-P1-336); the operator console and the page's own entity add to it.
+  return { title: { template: t('shell.titleTemplate'), default: t('app.title') }, description: t('app.description') };
 }
 
 // The theme comes from the cookie on the server, so the first paint already has it (no flash).

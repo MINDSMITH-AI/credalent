@@ -150,7 +150,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/jobs/${jobId}/candidates`);
-    await expect(page).toHaveTitle('Staff Backend Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Staff Backend Engineer · Credalent');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const table = page.getByRole('table', { name: 'Ranked candidates' });
     const omar = row(table, 'Omar Alsuwaidi');
@@ -218,7 +218,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/jobs/${seniorQaId}/import`);
-    await expect(page).toHaveTitle('Senior QA Automation Engineer: Add CVs · Credalent');
+    await expect(page).toHaveTitle('Add CVs · Senior QA Automation Engineer · Credalent');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByText(
@@ -229,7 +229,7 @@ for (const theme of themes) {
     // By keyboard: the link is a real link to the job's results.
     await page.getByRole('link', { name: 'check on the results page' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveTitle('Senior QA Automation Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior QA Automation Engineer · Credalent');
     const table = page.getByRole('table', { name: 'Ranked candidates' });
     const lukas = row(table, 'Lukas Schmidt');
     await expect(lukas).toContainText('Possible duplicate of Lukas Schmidt from “QA Automation Engineer”.');

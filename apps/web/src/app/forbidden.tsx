@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { buttonClassName } from '@credalent/ui';
 import Link from 'next/link';
@@ -9,6 +10,10 @@ import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { getSessionUserId } from '@/server/auth';
 import { currentMembership, getWorkspaces } from '@/server/workspace';
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('pageTitles.noAccess') };
+}
 
 // What `forbidden()` renders, with HTTP 403: the request context refused the workspace, role or job (AIV-P0-010), or
 // the workspace takes no new work: suspended (AIV-P2-037), waiting for approval or not approved (AIV-P2-039).

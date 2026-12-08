@@ -192,7 +192,7 @@ for (const theme of themes) {
     await signIn(page, { email: creator });
     await page.goto(interviewsTab());
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page).toHaveTitle('Senior AI Engineer: Interviews · Credalent');
+    await expect(page).toHaveTitle('Interviews · Senior AI Engineer · Credalent');
     await expect(
       page.getByText(
         'No candidate is chosen for interview yet. On the ranking, tick the candidates to interview and choose “Choose for interview”. Nobody is contacted.',
@@ -202,7 +202,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     await page.getByRole('link', { name: 'Go to ranking' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
     await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
   });
 

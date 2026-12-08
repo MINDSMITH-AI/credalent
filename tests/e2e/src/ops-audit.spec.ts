@@ -60,7 +60,7 @@ for (const theme of themes) {
     await nav.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
-    await expect(page).toHaveTitle('Audit log');
+    await expect(page).toHaveTitle('Audit log · Credalent operations');
     await expect(nav).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);

@@ -18,7 +18,7 @@ async function openRubric(page: Page, title: string) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: title, exact: true }).click();
   await page.getByRole('link', { name: /^Scoring guide/ }).click();
-  await expect(page).toHaveTitle(`${title}: Job and scoring guide · Credalent`);
+  await expect(page).toHaveTitle(`Job and scoring guide · ${title} · Credalent`);
 }
 
 const publishThis = (page: Page) => page.getByRole('button', { name: 'Publish this job' });

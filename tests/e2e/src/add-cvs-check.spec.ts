@@ -96,7 +96,7 @@ async function tabTo(page: Page, target: Locator) {
 
 async function openDialog(page: Page, jobId: string) {
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   await page.getByRole('button', { name: 'Add CVs' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
   await expect(dialog).toBeVisible();

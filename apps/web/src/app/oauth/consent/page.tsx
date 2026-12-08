@@ -12,7 +12,7 @@ import { checkAuthorize, oauthServer } from '@/server/oauth';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return { title: `${t('oauthConsent.pageTitle')} · ${t('app.title')}` };
+  return { title: t('oauthConsent.pageTitle') };
 }
 
 // The consent step of Credalent's authorization server (AIV-P1-224): the authorize request is checked again here,

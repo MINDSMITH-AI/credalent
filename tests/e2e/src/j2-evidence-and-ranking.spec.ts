@@ -76,18 +76,18 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(jobLink).toBeVisible();
   await expectAccessibleInBothThemes(page);
   await jobLink.click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const jobId = new URL(page.url()).pathname.split('/')[3] ?? '';
   expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
   await expect(stages(page)).toHaveCount(6);
 
   await page.goto(`/app/jobs/${jobId}/import`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Add CVs · Credalent');
+  await expect(page).toHaveTitle('Add CVs · Senior AI Engineer · Credalent');
   await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dCandidates/);
   await expectAccessibleInBothThemes(page);
 
   await page.goto(`/app/jobs/${jobId}/evidence`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent');
+  await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
   await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dEvidence/);
   await expectAccessibleInBothThemes(page);
 
@@ -305,7 +305,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   // Evidence page: the bulk request previews first; Cancel sends nothing, then "Send 2 requests" sends both.
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/evidence`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
   const preview = page.getByRole('region', { name: 'Preview: evidence requests to 2 people' });
   const open = () => openPreview(page.getByRole('button', { name: 'Request evidence from 2' }), preview);
   await open();

@@ -105,7 +105,7 @@ test('Scenario: The job description sits under the first stage', async ({ page }
   await stages(page).first().click();
   await page.getByRole('link', { name: 'Job description', exact: true }).click();
   await expect(page).toHaveURL(`/app/jobs/${id}/description`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Job description · Credalent');
+  await expect(page).toHaveTitle('Job description · Senior AI Engineer · Credalent');
   await expect(stages(page).first()).toHaveAttribute('aria-current', 'page');
 });
 
@@ -170,7 +170,7 @@ for (const theme of themes) {
     await openJob(page, 'Senior AI Engineer');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     // The title streams in after the heading; axe reads it (document-title), as in add-applicants.spec.ts.
-    await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
     await expectAccessible(page);
   });
 }
@@ -288,7 +288,7 @@ test('Scenario: Every step is one line, 40 px tall, and whole steps wrap at 200%
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior AI Engineer');
   await page.goto(`/app/jobs/${id}/candidates`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const rects = (target = stages(page)) =>
     target.evaluateAll((els) =>
       els.map((el) => {

@@ -156,7 +156,7 @@ async function openEvidence(page: Page, theme: 'light' | 'dark') {
   await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/evidence`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evidence requests to 3 people' });

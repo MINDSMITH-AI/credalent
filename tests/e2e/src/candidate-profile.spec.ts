@@ -116,7 +116,7 @@ const profileAnswer = (requestId: string) =>
 async function openRanking(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
 }
 
 /** Opens Sara's profile from the ranking by keyboard and returns its path with the query. */
@@ -198,7 +198,7 @@ for (const theme of themes) {
     // Keyboard path back: the breadcrumb's link returns to the ranking.
     await page.getByRole('link', { name: 'Back to the Senior AI Engineer ranking' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   });
 
   test(`Scenario: Candidate not assessed for this job: no approved rubric, axe passes (${theme})`, async ({

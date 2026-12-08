@@ -8,8 +8,14 @@ import { ConsoleOpened } from './ConsoleOpened.tsx';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 import { OpsShellClient } from './OpsShellClient.tsx';
 
-// The console is never indexed; its title is set by each page after the policy, so a 403 does not name it.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+// The console is never indexed; its pages add their title to "· Credalent operations" (AIV-P1-336).
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return {
+    title: { template: t('pageTitles.opsTemplate'), default: t('ops.title') },
+    robots: { index: false, follow: false },
+  };
+}
 
 // The operator console (AIV-P2-035, ADR-012). The layout and every page await the policy: Next.js renders them in
 // parallel, so the layout's check alone would not stop a page.

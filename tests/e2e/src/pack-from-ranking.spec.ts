@@ -297,7 +297,7 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   // The ranking's first server render after sign-in took over 5 s on a CI runner with two workers (run 45877523565,
   // passed on retry); its title comes with that render.
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.
   await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(6);
@@ -441,7 +441,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to ranking' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
 });
 
 // SAFETY: mutation check: DecisionPack passed hrefFor={undefined} -> this test failed (no "Source: rag-service" link)
@@ -1093,7 +1093,7 @@ for (const theme of themes) {
       await expect(sara).toBeChecked();
       released.resolve();
       // The refresh has arrived: the page shows the title it was rendered with.
-      await expect(page).toHaveTitle('Senior AI Engineer, refreshed: Ranking · Credalent');
+      await expect(page).toHaveTitle('Ranking · Senior AI Engineer, refreshed · Credalent');
       await expect(sara).toBeChecked();
       await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(1);
       await expect(bar(page).getByRole('status')).toHaveText('1 selected');

@@ -1,8 +1,13 @@
+import type { Metadata } from 'next';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { buttonClassName } from '@credalent/ui';
 import Link from 'next/link';
 import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 import { getSessionUserId } from '@/server/auth';
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('pageTitles.notFound') };
+}
 
 // Any address no route owns, and any notFound() with no closer not-found page: no id or path echoed. A signed-in
 // recruiter goes back to the desk, a signed-out visitor to sign in; the candidate site, the portal, the client link and
