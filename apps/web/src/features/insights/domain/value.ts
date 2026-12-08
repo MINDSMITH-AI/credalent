@@ -72,9 +72,10 @@ export function projectionFraction(projection: MetricValue, baseline: MetricValu
   return 'more';
 }
 
-/** Rows with no figure at all (no actual, projection or baseline) leave the table for one shared group; the rest keep their rows. */
-export function splitEmpty<T extends { reading: MetricReading }>(rows: readonly T[]) {
+/** Rows with no figure and nothing to act on leave the table for one shared group; a row with a next step keeps its row. */
+export function splitEmpty<T extends { reading: MetricReading; next?: { key: string } }>(rows: readonly T[]) {
   const empty = (r: T) =>
+    (r.next === undefined || r.next.key === 'none') &&
     r.reading.actual.basis === 'not_yet_available' &&
     r.reading.projection.basis === 'not_yet_available' &&
     r.reading.baseline.basis === 'not_yet_available';

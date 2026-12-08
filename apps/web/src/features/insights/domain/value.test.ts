@@ -27,4 +27,14 @@ describe('splitEmpty (AIV-P1-327)', () => {
     ]);
     expect(empty.map((r) => r.reading.key)).toEqual(['evidence_coverage']);
   });
+
+  it('keeps a figureless row that has a next step ("1 decision pack is waiting")', () => {
+    const rows = [
+      { ...row('time_to_decision', NYA), next: { key: 'openPack', count: 1 } },
+      { ...row('evidence_coverage', NYA), next: { key: 'none' } },
+    ];
+    const { filled, empty } = splitEmpty(rows);
+    expect(filled.map((r) => r.reading.key)).toEqual(['time_to_decision']);
+    expect(empty.map((r) => r.reading.key)).toEqual(['evidence_coverage']);
+  });
 });
