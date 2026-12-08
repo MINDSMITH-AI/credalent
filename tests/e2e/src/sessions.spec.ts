@@ -17,10 +17,10 @@ const now = () => Math.floor(Date.now() / 1000);
 test('Scenario: Idle timeout is enforced', async ({ page, context, baseURL }) => {
   await signIn(page, { email: LEILA });
   await expect(page).toHaveURL(/\/app$/);
-  // Signed in 14 hours ago with "Keep me signed in"; her last request was 13 hours ago, past the 12-hour limit.
+  // With "Keep me signed in", her last request 13 hours ago, past the 12-hour limit. The sign-in time stays real: a
+  // reused database keeps an earlier run's "Sign out everywhere", which refuses any session signed in before it.
   await resealSession(context, baseURL ?? '', {
     remember: true,
-    signedInAt: now() - 14 * HOUR,
     lastSeen: now() - 13 * HOUR,
     checkedAt: now() - 13 * HOUR,
   });
@@ -34,7 +34,6 @@ test('Scenario: Activity keeps the session alive', async ({ page, context, baseU
   // Her last request was 20 minutes ago; the workspace's limit is read again (more than an hour since the last read).
   await resealSession(context, baseURL ?? '', {
     remember: true,
-    signedInAt: now() - 3 * HOUR,
     lastSeen: now() - 20 * 60,
     checkedAt: now() - 2 * HOUR,
   });
