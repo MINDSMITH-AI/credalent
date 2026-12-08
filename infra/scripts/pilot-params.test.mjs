@@ -72,6 +72,12 @@ test('dev and test turn outbound on', () => {
   for (const file of ['dev.bicepparam', 'test.bicepparam']) assert.match(read(file), /^param outbound = true$/m, file);
 });
 
+// AIV-P2-094 (owner, 8 Dec 2026): pilot mode on test, off on dev.
+test('pilot mode is on for test and off for dev', () => {
+  assert.match(read('dev.bicepparam'), /^param pilotMode = false$/m);
+  assert.match(read('test.bicepparam'), /^param pilotMode = true$/m);
+});
+
 // Every environment is named after the product (ADR-017); only the database group roles keep their names, because
 // applied migrations name them (aivera_app, aivera_migrator, aivera_relay, aivera_public).
 // SAFETY: mutation check: wrote 'id-aivera-cicd-${env}' into foundation.bicep -> this test failed

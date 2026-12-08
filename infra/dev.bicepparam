@@ -10,6 +10,8 @@ param postgresSku = 'Standard_B2ats_v2'
 param backupRetentionDays = 7
 // Synthetic data only, so email, invitations and public listings go out (owner, 1 Dec 2026; AIV-P1-212).
 param outbound = true
+// AIV-P2-094 (owner, 8 Dec 2026): the candidate site is open on dev.
+param pilotMode = false
 
 param imageTag = readEnvironmentVariable('IMAGE_TAG')
 param alertEmail = readEnvironmentVariable('ALERT_EMAIL')
