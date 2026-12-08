@@ -22,14 +22,16 @@
 // - Hiring defaults: the lead reads "Starting points for every job in this workspace." and drops "Each job can change
 //   them" (no job overrides these); "Level needed on each competency" and "Suggest missing competencies" (no stored
 //   setting), "Calibration before interviews" (AIV-P2-071) and the feedback choice "Always offered" (AIV-P4-019) are not
-//   built; "Decided per job" is the ticket's word for candidateFeedbackEnabled, which nothing reads yet (shortcut: no
-//   per-job feedback choice exists, upgrade when AIV-P4-019 builds it); the reminders row says only emailed requests
+//   built; "Decided per job" is the ticket's word for candidateFeedbackEnabled, which nothing reads yet (see the
+//   shortcut in HiringDefaults); the reminders row says only emailed requests
 //   are followed up (AIV-P1-286); an "Interview rounds" row links the default rounds (AIV-P2-096), admins only; the
 //   guardrails read "No automatic rejection" and "Human decision: A person records every hiring decision" (the
 //   artboard's "Only a hiring owner can record" is not the rule), with a lock icon where the artboard draws an info one;
 // - Integrations: only the ChatGPT and Claude row is built (IntegrationsSection's own list);
 // - anyone but an admin reads every section, with "Only an admin can change these settings" under the intro (Branding
 //   and Integrations keep their own line) and no save buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients;
+// - each section has its one primary button, so the page shows several at once (the artboard shows one section at a
+//   time);
 // - cards use the shared Card's padding (16 px) where the artboard draws 24 px; the assistant's suggestions are hidden
 //   (AIV-P1-095).
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';

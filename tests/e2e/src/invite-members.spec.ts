@@ -129,7 +129,8 @@ const refused = (title: string, act: (page: Page) => Promise<void>, audited: str
     const [user] = await db.execute<{ id: string }>(
       sql`select id from identity."user" where email = 'tariq.agency@example.com'`,
     );
-    const [harbour] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
+    // His active workspace, the one the actions run in: a reused local database holds a Harbour Talent per seed run.
+    const harbour = { id: (await createWorkspaces(db, createAudit(db)).activeWorkspace(user?.id ?? '')) ?? '' };
     const inHarbour = <T>(fn: (tx: Parameters<Parameters<typeof withWorkspace>[2]>[0]) => Promise<T>) =>
       withWorkspace(db, harbour?.id ?? '', fn);
     const setRole = (role: string) =>
@@ -148,10 +149,10 @@ const refused = (title: string, act: (page: Page) => Promise<void>, audited: str
     try {
       await setRole('recruiter');
       const action = page.waitForResponse(
-        (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === MEMBERS,
+        (r) => 'next-action' in r.request().headers() && new URL(r.url()).pathname === MEMBERS,
       );
       await act(page);
-      expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
+      expect((await (await action).allHeaders())['x-action-redirect']).toBe('/no-access;push');
       await expect(page).toHaveURL(/\/no-access$/);
       await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
       expect((await page.reload())?.status()).toBe(403);

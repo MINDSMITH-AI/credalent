@@ -100,6 +100,8 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
         <Select
           id="setting-feedback"
           className="min-w-50"
+          // shortcut: "Decided per job" is the ticket's word for candidateFeedbackEnabled, which nothing reads yet
+          // and no job overrides; upgrade when AIV-P4-019 builds the per-decision feedback choice.
           value={view.form.candidateFeedbackEnabled ? 'perJob' : 'never'}
           disabled={!canEdit}
           aria-describedby="setting-feedback-help"
