@@ -1,10 +1,12 @@
 import { IdentityError, type IdentityContract } from '@credalent/identity';
 import { createIdentity } from '@credalent/identity/composition';
 import { log } from '@credalent/observability';
+import type { Route } from 'next';
 import NextAuth, { customFetch, type AuthError, type NextAuthConfig } from 'next-auth';
 import { decode, encode, type JWT } from 'next-auth/jwt';
 import Google from 'next-auth/providers/google';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 import { cache } from 'react';
 import { z } from 'zod';
@@ -175,6 +177,50 @@ const authErrorCause = (error: Error): Record<string, string> => {
   };
 };
 
+// How old Google's `auth_time` may be after `max_age=0` (AIV-P1-399): the round trip and clock skew, nothing more.
+const GOOGLE_AUTH_MAX_AGE = 5 * 60;
+
+/**
+ * Whether Google's sign-in is fresh enough (AIV-P1-399): an `auth_time` older than five minutes is refused. A token
+ * without one passes: Google does not document `auth_time`, so refusing it would refuse every Google sign-in.
+ * shortcut: Google may ignore max_age and omit auth_time; then select_account is the only guard, upgrade if Google
+ * documents both. Exported for its test.
+ */
+export const freshGoogleSignIn = (authTime: number | undefined, now: number): boolean =>
+  authTime === undefined || now - authTime <= GOOGLE_AUTH_MAX_AGE;
+
+/**
+ * Drops `Expires` and `Max-Age` from the session cookie a response sets when its token was signed in without "Keep me
+ * signed in" (AIV-P1-399), so the browser ends the session when it closes. Auth.js always dates the cookie; only its
+ * route handlers and the proxy set it (`auth()` in a page or action never does). Exported for its test.
+ */
+export async function browserSessionCookie(
+  response: Response,
+  side: Pick<SignInSide, 'cookie'>,
+  secret: string | string[],
+): Promise<Response> {
+  const before = response.headers.getSetCookie();
+  const after = await Promise.all(
+    before.map(async (header) => {
+      const [pair = ''] = header.split(';');
+      const split = pair.indexOf('=');
+      const value = pair.slice(split + 1);
+      if (pair.slice(0, split) !== side.cookie || !value) return header;
+      const token = await decode({ token: value, secret, salt: side.cookie }).catch(() => null);
+      if (!token || token['remember'] === true) return header;
+      return header
+        .split(/;\s*/)
+        .filter((part) => !/^(?:expires|max-age)=/i.test(part))
+        .join('; ');
+    }),
+  );
+  if (after.every((header, i) => header === before[i])) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('set-cookie');
+  for (const header of after) headers.append('set-cookie', header);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 /**
  * One side of the sign-in: recruiters, or candidates (candidateAuth.ts, AIV-P0-011). Each side has its own session
  * cookie, its own Auth.js endpoints and its own sign-in page; Auth.js also salts the session encryption with the cookie
@@ -250,8 +296,9 @@ export function authConfig(
               // The mocked provider of the end-to-end tests; Google's own issuer otherwise.
               ...(auth.google.issuer && { issuer: auth.google.issuer }),
               // `select_account`: Google always asks which account, so the next person at a shared computer does not
-              // land in the previous recruiter's account (Sign out ends only our session).
-              authorization: { params: { scope: 'openid profile email', prompt: 'select_account' } },
+              // land in the previous recruiter's account (Sign out ends only our session). `max_age=0` asks Google to
+              // sign the person in again (AIV-P1-399); signIn refuses a token whose `auth_time` is older.
+              authorization: { params: { scope: 'openid profile email', prompt: 'select_account', max_age: '0' } },
               checks: ['pkce', 'state', 'nonce'],
             }),
           ]
@@ -283,9 +330,11 @@ export function authConfig(
         NextResponse.redirect(
           new URL(signInPath(request.nextUrl.pathname, request.nextUrl.search, side.signInPage), request.url),
         ),
-      async signIn({ user, profile }) {
+      async signIn({ user, account, profile }) {
         const claims = idTokenClaims.safeParse(profile);
         if (!claims.success) return false;
+        // AIV-P1-399: Google was asked for a fresh sign-in (max_age=0); an older one is someone's open Google session.
+        if (account?.provider === 'google' && !freshGoogleSignIn(claims.data.auth_time, nowSeconds())) return false;
         try {
           const found = await getIdentity().upsertUserFromIdToken({
             issuer: claims.data.iss,
@@ -352,7 +401,7 @@ export function authConfig(
   };
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
+const recruiterAuth = NextAuth((request) => {
   const settings = env().auth;
   // Callers check authConfigured() first; reaching here without settings is a bug, not a user error.
   if (!settings) throw new Error('Recruiter sign-in is not configured.');
@@ -365,23 +414,74 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
   );
 });
 
+export const { auth, signIn, signOut } = recruiterAuth;
+
+const recruiterSecret = () => env().auth?.secret ?? [];
+
+/** The Auth.js endpoints, with the session cookie undated when "Keep me signed in" was not ticked (AIV-P1-399). */
+export const handlers = {
+  GET: async (request: NextRequest) =>
+    browserSessionCookie(await recruiterAuth.handlers.GET(request), RECRUITER, recruiterSecret()),
+  POST: async (request: NextRequest) =>
+    browserSessionCookie(await recruiterAuth.handlers.POST(request), RECRUITER, recruiterSecret()),
+};
+
+const endSessionMetadata = z.object({ end_session_endpoint: z.url({ protocol: /^https?$/ }) });
+
 /**
- * Ends only the caller's own session (clears `__Host-credalent-session`), then redirects. Also clears the console's
- * once-per-session marker, so the next operator session records "ops.console_opened" again (ADR-012). Sign out and
- * the consent page's "Use another account" (AIV-P1-262) both end a session this way.
+ * The tenant's sign-out address (RP-initiated logout, AIV-P1-399), returning to `returnTo` on this app's public origin;
+ * null without one (no AUTH_URL, or the tenant names no end_session_endpoint), and then only our session ends. It
+ * names the app by `client_id`, never the ID token: the session keeps no token (AIV-P1-396), so nothing personal is in
+ * the URL. The post-logout address must be registered on the app registration (owner step).
  */
-export async function endOwnSession(redirectTo: string): Promise<void> {
+async function tenantSignOutUrl(returnTo: string): Promise<string | null> {
+  const { auth: settings, AUTH_URL: origin } = env();
+  if (!settings || !origin) return null;
+  try {
+    const metadata = endSessionMetadata.safeParse(
+      await (await fetch(settings.discovery, { signal: AbortSignal.timeout(3000) })).json(),
+    );
+    if (!metadata.success) return null;
+    const url = new URL(metadata.data.end_session_endpoint);
+    url.searchParams.set('client_id', settings.clientId);
+    url.searchParams.set('post_logout_redirect_uri', new URL(returnTo, origin).href);
+    return url.href;
+  } catch (error) {
+    log.warn(
+      { area: 'auth', 'error.type': error instanceof Error ? error.name : 'unknown' },
+      'end session unavailable',
+    );
+    return null;
+  }
+}
+
+/**
+ * Ends the caller's own session (clears `__Host-credalent-session`), then redirects. Also clears the console's
+ * once-per-session marker, so the next operator session records "ops.console_opened" again (ADR-012). Sign out and
+ * "Sign out everywhere" pass `endTenant`: a session signed in through the tenant then goes through the tenant's
+ * sign-out on its way to `redirectTo` (AIV-P1-399); Google has none. The consent page's "Use another account"
+ * (AIV-P1-262) ends ours only.
+ */
+export async function endOwnSession(redirectTo: string, endTenant = false): Promise<void> {
+  const viaTenant = endTenant && (await sessionProof())?.google === false;
   // Expired with the same attributes: a __Host- cookie is only replaced by a Secure, path=/ one.
   (await cookies()).set({ ...consoleOpenedCookie(''), maxAge: 0 });
-  await signOut({ redirectTo });
+  await signOut({ redirect: false });
+  redirect(((viaTenant && (await tenantSignOutUrl(redirectTo))) || redirectTo) as Route);
 }
 
 /**
  * The proxy form of `auth`: runs the `authorized` callback above and re-issues the session cookie, which ends 8 hours
- * (or 30 days with "Keep me signed in") after sign-in, and an operator's after one idle hour (tokenMaxAge).
+ * (or 30 days with "Keep me signed in") after sign-in, and an operator's after one idle hour (tokenMaxAge); undated
+ * without "Keep me signed in" (browserSessionCookie).
  */
-// next-auth's overloads do not type the (request, event) middleware call it supports at runtime.
-export const sessionProxy = auth as unknown as (request: NextRequest, event: NextFetchEvent) => Promise<Response>;
+export const sessionProxy = async (request: NextRequest, event: NextFetchEvent): Promise<Response> =>
+  browserSessionCookie(
+    // next-auth's overloads do not type the (request, event) middleware call it supports at runtime.
+    await (auth as unknown as (request: NextRequest, event: NextFetchEvent) => Promise<Response>)(request, event),
+    RECRUITER,
+    recruiterSecret(),
+  );
 
 /**
  * What the signed-in session proves, read from its encrypted token on the server only (the browser's session object has

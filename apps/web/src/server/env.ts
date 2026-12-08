@@ -19,6 +19,13 @@ const AUTH_KEYS = [
 const CANDIDATE_KEYS = ['AUTH_ENTRA_CANDIDATE_CLIENT_ID', 'AUTH_ENTRA_CANDIDATE_CLIENT_SECRET'] as const;
 const GOOGLE_KEYS = ['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET'] as const;
 
+// AIV-P1-399: a session secret is a comma-separated list, the newest first: sessions are sealed with the first and opened
+// with any, so a new secret can go in front of the old one and no one is signed out. Each at least 32 characters.
+const secretList = z
+  .string()
+  .transform((value) => value.split(',').map((secret) => secret.trim()))
+  .pipe(z.array(z.string().min(32)).min(1));
+
 // Credalent operators (AIV-P2-035, ADR-012): comma-separated emails, compared lower-case with the identity user's email.
 const operatorList = z
   .string()
@@ -44,7 +51,10 @@ const webEnvSchema = z
     COMMIT_SHA: z.string().min(1).optional(),
     APPLICATIONINSIGHTS_CONNECTION_STRING: z.string().min(1).optional(),
     // Recruiter sign-in on the Entra External ID tenant (AIV-P0-009, docs/runbooks/recruiter-sign-in.md).
-    AUTH_SECRET: z.string().min(32).optional(),
+    AUTH_SECRET: secretList.optional(),
+    // AIV-P1-399: the candidate side's own session secret list, so one leaked secret opens one side only. Required in the
+    // pilot and production when candidate sign-in is configured; elsewhere the candidate side falls back to AUTH_SECRET.
+    CANDIDATE_AUTH_SECRET: secretList.optional(),
     AUTH_ENTRA_TENANT_SUBDOMAIN: z
       .string()
       .regex(/^[a-z0-9-]+$/i)
@@ -128,6 +138,10 @@ const webEnvSchema = z
     const tenant = ['AUTH_ENTRA_TENANT_SUBDOMAIN', 'AUTH_ENTRA_TENANT_ID'] as const;
     for (const key of e.AUTH_ENTRA_ISSUER ? needed : [...needed, ...tenant]) if (!e[key]) missing(key);
     if (CANDIDATE_KEYS.some((key) => e[key])) for (const key of CANDIDATE_KEYS) if (!e[key]) missing(key);
+    // shortcut: dev and test fall back to AUTH_SECRET for candidates (salted apart by the cookie name) until the owner
+    // writes candidate-auth-secret; the pilot and production never share it.
+    if (e.AUTH_ENTRA_CANDIDATE_CLIENT_ID && !e.CANDIDATE_AUTH_SECRET && (e.APP_ENV === 'pilot' || e.APP_ENV === 'prod'))
+      ctx.addIssue({ code: 'custom', path: ['CANDIDATE_AUTH_SECRET'], message: '' });
     if (GOOGLE_KEYS.some((key) => e[key]) || e.AUTH_GOOGLE_ISSUER)
       for (const key of GOOGLE_KEYS) if (!e[key]) missing(key);
   })
@@ -140,6 +154,7 @@ const webEnvSchema = z
         AUTH_ENTRA_MFA_ACR: mfaAcr,
         AUTH_ENTRA_CANDIDATE_CLIENT_ID: candidateClientId,
         AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: candidateClientSecret,
+        CANDIDATE_AUTH_SECRET: candidateSecret,
         AUTH_GOOGLE_CLIENT_ID: googleClientId,
         AUTH_GOOGLE_CLIENT_SECRET: googleClientSecret,
         AUTH_GOOGLE_ISSUER: googleIssuer,
@@ -170,7 +185,13 @@ const webEnvSchema = z
         candidateAuth:
           auth && candidateClientId && candidateClientSecret
             ? // No Google on the candidate side: its redirect URI is not registered (AIV-P0-928 is recruiter only).
-              { ...auth, clientId: candidateClientId, clientSecret: candidateClientSecret, google: null }
+              {
+                ...auth,
+                secret: candidateSecret ?? auth.secret,
+                clientId: candidateClientId,
+                clientSecret: candidateClientSecret,
+                google: null,
+              }
             : null,
         platformOperators: parseOperatorEmails(operatorEmails),
       };

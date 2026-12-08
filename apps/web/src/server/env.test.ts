@@ -139,7 +139,7 @@ const mock = { ...auth, AUTH_ENTRA_TENANT_SUBDOMAIN: undefined, AUTH_ENTRA_TENAN
 describe('parseWebEnv sign-in settings (AIV-P0-009)', () => {
   it('derives the External ID issuer and metadata address from the tenant subdomain and id', () => {
     expect(parseWebEnv({ ...valid, ...auth }).auth).toEqual({
-      secret: auth.AUTH_SECRET,
+      secret: [auth.AUTH_SECRET],
       clientId: 'client-id',
       clientSecret: 'client-secret-value',
       issuer: `https://${TENANT}.ciamlogin.com/${TENANT}/v2.0`,
@@ -248,6 +248,19 @@ describe('parseWebEnv candidate sign-in settings (AIV-P0-011)', () => {
     expect(half).not.toThrow(/candidate-secret/);
   });
 
+  // Scenario: Recruiter and candidate secrets differ (AIV-P1-399).
+  // SAFETY: mutation check: candidate secret reused for recruiter side -> cross-side-session-rejected test failed
+  it('cross-side-session-rejected: the candidate side has its own secret list, needed in the pilot and production', () => {
+    const own = 'c'.repeat(32);
+    expect(parseWebEnv({ ...valid, ...auth, ...candidate, CANDIDATE_AUTH_SECRET: own }).candidateAuth?.secret).toEqual([
+      own,
+    ]);
+    for (const APP_ENV of ['pilot', 'prod'])
+      expect(() =>
+        parseWebEnv({ ...valid, ...auth, ...candidate, APP_ENV, AUTH_URL: 'https://app.credalent.example' }),
+      ).toThrow(/CANDIDATE_AUTH_SECRET/);
+  });
+
   it('needs the tenant and session secret it shares with the recruiter side', () => {
     expect(() => parseWebEnv({ ...valid, ...candidate })).toThrow(/AUTH_SECRET.*AUTH_ENTRA_TENANT_ID$/);
   });
@@ -284,5 +297,19 @@ describe('PLATFORM_OPERATOR_EMAILS', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).toContain('platform operator config invalid');
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/pia|theo/);
+  });
+});
+
+// Scenario: Secret rotation keeps sessions alive (AIV-P1-399): AUTH_SECRET is "new,old".
+const [fresh, old] = ['n'.repeat(32), 'o'.repeat(32)];
+const shortEntry = () => parseWebEnv({ ...valid, ...auth, AUTH_SECRET: `${fresh},short` });
+describe('session secret lists', () => {
+  it('keeps every secret in order, the newest first', () => {
+    expect(parseWebEnv({ ...valid, ...auth, AUTH_SECRET: `${fresh}, ${old}` }).auth?.secret).toEqual([fresh, old]);
+  });
+
+  it('refuses a short entry, naming the variable and never the value', () => {
+    expect(shortEntry).toThrow(/AUTH_SECRET/);
+    expect(shortEntry).not.toThrow(/nnnn|short/);
   });
 });

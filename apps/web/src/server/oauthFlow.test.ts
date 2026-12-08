@@ -51,7 +51,7 @@ const h = vi.hoisted(() => {
   };
 });
 vi.mock('./env', () => ({ env: () => ({ AUTH_URL: 'https://app.credalent.example', OAUTH_TEST_CLIENT: 'on' }) }));
-vi.mock('./auth', () => ({ getSessionUserId: async () => 'user-ayesha' }));
+vi.mock('./auth', () => ({ getSessionUserId: async () => 'user-ayesha', signedInRecently: async () => true }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({

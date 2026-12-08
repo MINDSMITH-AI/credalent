@@ -131,6 +131,8 @@ export default defineConfig({
         // The candidate app registration on the same mocked tenant (AIV-P0-011).
         AUTH_ENTRA_CANDIDATE_CLIENT_ID: 'credalent-e2e-candidate',
         AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'e2e-only',
+        // AIV-P1-399: the candidate side's own test-only session secret, so the sides never share one.
+        CANDIDATE_AUTH_SECRET: 'e2e-only-candidate-not-a-secret-e2e-only',
         // "Continue with Google" straight to Google (AIV-P0-928), played by the second mocked provider; the unconfigured
         // app below has no Google settings, so it shows no Google button.
         AUTH_GOOGLE_ISSUER: google,

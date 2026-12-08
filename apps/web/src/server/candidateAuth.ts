@@ -2,7 +2,7 @@ import NextAuth from 'next-auth';
 import { cookies } from 'next/headers';
 import type { NextFetchEvent, NextRequest } from 'next/server';
 import { CANDIDATE_SIGN_IN, candidateSafeNext } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
-import { authConfig, type SignInSide } from './auth';
+import { authConfig, browserSessionCookie, type SignInSide } from './auth';
 import { env } from './env';
 
 // Candidate sign-in (AIV-P0-011, ADR-009): the same External ID tenant as recruiters, through the candidate app
@@ -20,7 +20,7 @@ const CANDIDATE: SignInSide = {
 
 export const candidateAuthConfigured = (): boolean => env().candidateAuth !== null;
 
-export const { handlers, auth, signIn, signOut } = NextAuth(() => {
+const candidateAuth = NextAuth(() => {
   const settings = env().candidateAuth;
   // Callers check candidateAuthConfigured() first; reaching here without settings is a bug, not a user error.
   if (!settings) throw new Error('Candidate sign-in is not configured.');
@@ -28,12 +28,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
   return authConfig(settings, false, CANDIDATE);
 });
 
+export const { auth, signIn, signOut } = candidateAuth;
+
+const candidateSecret = () => env().candidateAuth?.secret ?? [];
+
+/** The Auth.js endpoints; a candidate never ticks "Keep me signed in", so the session cookie is undated (AIV-P1-399). */
+export const handlers = {
+  GET: async (request: NextRequest) =>
+    browserSessionCookie(await candidateAuth.handlers.GET(request), CANDIDATE, candidateSecret()),
+  POST: async (request: NextRequest) =>
+    browserSessionCookie(await candidateAuth.handlers.POST(request), CANDIDATE, candidateSecret()),
+};
+
 /** The proxy form of `auth` for `/candidates/me`: no candidate session goes to the candidate sign-in (8 hours from sign-in). */
-// next-auth's overloads do not type the (request, event) middleware call it supports at runtime.
-export const candidateSessionProxy = auth as unknown as (
-  request: NextRequest,
-  event: NextFetchEvent,
-) => Promise<Response>;
+export const candidateSessionProxy = async (request: NextRequest, event: NextFetchEvent): Promise<Response> =>
+  browserSessionCookie(
+    // next-auth's overloads do not type the (request, event) middleware call it supports at runtime.
+    await (auth as unknown as (request: NextRequest, event: NextFetchEvent) => Promise<Response>)(request, event),
+    CANDIDATE,
+    candidateSecret(),
+  );
 
 /** The signed-in candidate's identity user id, or null. Read only by candidate pages, never by recruiter code. */
 export async function getCandidateSessionUserId(): Promise<string | null> {

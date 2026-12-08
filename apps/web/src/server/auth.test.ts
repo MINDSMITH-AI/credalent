@@ -1,7 +1,7 @@
 import { IdentityError } from '@credalent/identity';
-import { decode } from 'next-auth/jwt';
+import { decode, encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authConfig, secondFactorAt, sessionAlive, tokenMaxAge } from './auth';
+import { authConfig, browserSessionCookie, freshGoogleSignIn, secondFactorAt, sessionAlive, tokenMaxAge } from './auth';
 
 // Scenario: A refused sign-in adds nothing (AIV-P0-009): the log line holds no email, name or token (AGENTS.md 1.2).
 
@@ -29,7 +29,7 @@ vi.mock('./env', () => ({
 }));
 
 const settings = {
-  secret: 'x'.repeat(32),
+  secret: ['x'.repeat(32)],
   clientId: 'client',
   clientSecret: 'secret',
   issuer: 'https://tenant.credalent.example/v2.0',
@@ -255,7 +255,10 @@ describe('Continue with Google (AIV-P0-928)', () => {
     expect(provider).toMatchObject({
       id: 'google',
       issuer: 'https://accounts.google.com',
-      options: { authorization: { params: { prompt: 'select_account' } }, checks: ['pkce', 'state', 'nonce'] },
+      options: {
+        authorization: { params: { prompt: 'select_account', max_age: '0' } },
+        checks: ['pkce', 'state', 'nonce'],
+      },
     });
   });
 
@@ -507,5 +510,89 @@ describe('session idle limit and revocation (AIV-P1-398)', () => {
     upsert.mockResolvedValueOnce({ id: 'user-1', email: 'nadia@example.com' });
     await authConfig(settings).callbacks?.signIn?.({ user: {}, profile, account: null } as never);
     expect(revokeSessions).not.toHaveBeenCalled();
+  });
+});
+
+const respond = (...cookies: string[]) => {
+  const headers = new Headers({ location: '/app' });
+  for (const cookie of cookies) headers.append('set-cookie', cookie);
+  return new Response(null, { status: 302, headers });
+};
+
+// AIV-P1-399: sign-out and secrets.
+describe('session cookie, Google freshness and secret rotation (AIV-P1-399)', () => {
+  const SALT = '__Host-credalent-session';
+  const RECRUITER = { cookie: SALT };
+  const sealed = (token: object, secret: string | string[] = settings.secret, salt = SALT) =>
+    encode({ token, secret, salt, maxAge: 3600 });
+  const setCookie = (value: string, name = SALT) =>
+    `${name}=${value}; Path=/; Expires=Wed, 07 Jan 2027 10:00:00 GMT; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
+
+  // Scenario: Given the issue is reproduced, unticked Keep me signed in gives a session cookie.
+  // SAFETY: mutation check: returned the response unchanged from browserSessionCookie -> this test failed
+  it('unticked: the session cookie has no Expires or Max-Age; the rest of the response is kept', async () => {
+    const other = 'theme=dark; Path=/; Max-Age=100';
+    const out = await browserSessionCookie(
+      respond(setCookie(await sealed({ sub: 'u', remember: false })), other),
+      RECRUITER,
+      settings.secret,
+    );
+    const [session, theme] = out.headers.getSetCookie();
+    expect(session).not.toMatch(/expires|max-age/i);
+    expect(session).toMatch(/HttpOnly; Secure; SameSite=Lax/);
+    expect(theme).toBe(other);
+    expect(out.status).toBe(302);
+    expect(out.headers.get('location')).toBe('/app');
+  });
+
+  // Scenario: Ticked Keep me signed in lasts 30 days.
+  it('ticked: the cookie keeps its 30 days; a cleared cookie stays cleared', async () => {
+    const kept = setCookie(await sealed({ sub: 'u', remember: true }));
+    const cleared = `${SALT}=; Path=/; Max-Age=0`;
+    const out = await browserSessionCookie(respond(kept, cleared), RECRUITER, settings.secret);
+    expect(out.headers.getSetCookie()).toEqual([kept, cleared]);
+  });
+
+  // Scenario: Google asks for a fresh sign-in: a token with an old auth_time is refused.
+  // SAFETY: mutation check: removed the freshGoogleSignIn check from signIn -> this test failed
+  it('a Google token signed in long ago is refused; a fresh one, or one without auth_time, passes', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(freshGoogleSignIn(now - 60, now)).toBe(true);
+    expect(freshGoogleSignIn(undefined, now)).toBe(true);
+    expect(freshGoogleSignIn(now - 3600, now)).toBe(false);
+    upsert.mockClear();
+    const google = { ...profile, iss: 'https://accounts.google.com', email_verified: true, auth_time: now - 3600 };
+    const result = await config.callbacks?.signIn?.({
+      user: {},
+      profile: google,
+      account: { provider: 'google' },
+    } as never);
+    expect(result).toBe(false);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  // Scenario: Secret rotation keeps sessions alive: AUTH_SECRET is "new,old".
+  // SAFETY: mutation check: passed only the first secret to Auth.js (`secret: auth.secret[0]`) -> this test failed
+  it('a session sealed with the old secret is opened with "new,old" and re-sealed with the new one', async () => {
+    const [fresh, old] = ['n'.repeat(32), 'o'.repeat(32)];
+    const rotated = authConfig({ ...settings, secret: [fresh, old] });
+    const token = await sealed({ sub: 'user-1', remember: false, signedInAt: Math.floor(Date.now() / 1000) }, old);
+    const opened = await decode({ token, secret: rotated.secret ?? '', salt: SALT });
+    if (!opened) throw new Error('not opened');
+    expect(opened).toMatchObject({ sub: 'user-1' });
+    const resealed = await rotated.jwt?.encode?.({
+      token: opened,
+      secret: rotated.secret ?? '',
+      salt: SALT,
+      maxAge: 1,
+    });
+    expect(await decode({ token: resealed ?? '', secret: fresh, salt: SALT })).toMatchObject({ sub: 'user-1' });
+    await expect(decode({ token: resealed ?? '', secret: old, salt: SALT })).rejects.toThrow();
+  });
+
+  // Scenario: Recruiter and candidate secrets differ: a candidate session presented to the recruiter side is rejected.
+  it('a candidate session copied into the recruiter cookie does not open', async () => {
+    const candidate = await sealed({ sub: 'user-1' }, 'c'.repeat(32), '__Host-credalent-candidate');
+    await expect(decode({ token: candidate, secret: settings.secret, salt: SALT })).rejects.toThrow();
   });
 });
