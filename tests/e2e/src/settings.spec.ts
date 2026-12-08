@@ -119,6 +119,7 @@ for (const theme of themes)
     for (const guardrail of ['No automatic rejection', 'Human decision']) {
       const row = section(page, 'Hiring defaults').locator('div.border-t').filter({ hasText: guardrail });
       await expect(row).toContainText('Always on');
+      await expect(row.locator('svg')).toHaveCount(1);
       await expect(row.locator('select, input, button')).toHaveCount(0);
     }
     await expectAccessible(page);
@@ -214,7 +215,8 @@ test('Scenario: Other roles read only', async ({ page }) => {
   for (const button of ['Save defaults', 'Save timings', 'Save branding', 'Invite member', 'Turn on', 'Turn off'])
     await expect(page.getByRole('button', { name: button })).toHaveCount(0);
   await expect(reminders(page)).toBeDisabled();
-  await expect(page.getByRole('textbox', { name: 'Client shortlist link lasts' })).toHaveAttribute('readonly', '');
+  // Inside the closed "Links and reminders", so by its label: the role engine skips folded content.
+  await expect(page.getByLabel('Client shortlist link lasts')).toHaveAttribute('readonly', '');
   // Only an admin lists members; the role guide is for everyone.
   await expect(page.getByRole('table', { name: 'Members and open invitations' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'What each role can do' })).toBeVisible();

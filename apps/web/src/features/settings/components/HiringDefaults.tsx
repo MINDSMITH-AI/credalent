@@ -1,5 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Chip, Label, Select } from '@credalent/ui';
+import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -35,7 +36,7 @@ function Locked({ name }: { name: 'noRejection' | 'humanDecision' }) {
       title={<span className="font-semibold text-text">{t(`${name}.label`)}</span>}
       help={<p className={note}>{t(`${name}.help`)}</p>}
     >
-      <Chip icon={<LockIcon />}>{t('alwaysOn')}</Chip>
+      <Chip icon={<Lock aria-hidden="true" className="size-3.5 shrink-0" />}>{t('alwaysOn')}</Chip>
     </Row>
   );
 }
@@ -124,23 +125,5 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
       <FoldedTimings title={t('links.title')} help={t('links.help')} keys={LINK_KEYS} view={view} canEdit={canEdit} />
       {canEdit && <SaveArea view={view} label={t('save')} variant="primary" />}
     </form>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="5" y="11" width="14" height="9" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
   );
 }

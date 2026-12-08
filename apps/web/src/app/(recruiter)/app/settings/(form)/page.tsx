@@ -3,30 +3,33 @@
 // - every built section is on the page at once, reached by the "Settings sections" links (the one in view marked
 //   `aria-current`), where the artboard shows one section at a time behind pressed buttons: the ticket asks for links to
 //   in-page sections, so the old addresses (/app/settings/members, /clients, /branding, /integrations) land on theirs.
-//   The nav stays in view on wide screens;
+//   The nav stays in view on screens wide enough to hold it beside the sections;
 // - Emails, Privacy and data, and Plan and billing are not shown: nothing in them is built (AIV-P2-078, AIV-P5-020,
 //   AIV-P5-021, AIV-P3-014, AIV-P5-013, and the owner's decision on a KSA data location);
 // - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list);
 // - Members and roles: "Edit" opens the row's changes in a dialog (role, jobs, remove; or new link, revoke) and "Invite
 //   member" opens the invite form in one; the Edit column's header is visible (the shared table's headers are text); an
-//   invitation reads "· link copied, not emailed" or "· expired" as well as "· invited" (AIV-P1-205). Only an admin
-//   lists members (`member.invite`), so anyone else sees the section without the table;
-// - "What each role can do" follows the permissions, not the artboard: a recruiter approves rubrics (ADR-014) and records
-//   decisions (AIV-P1-217, the owner's decision on #677); a hiring owner's line drops "calibrate" (AIV-P2-071) and the
-//   admin's drops "billing" (not built);
+//   invitation reads "· link copied, not emailed" or "· invitation expired" as well as "· invited" (AIV-P1-205). Only
+//   an admin lists members (`member.invite`), so anyone else sees the section without the table;
+// - "What each role can do" follows the permissions, not the artboard: a recruiter approves scoring guides (ADR-014) and
+//   records decisions (AIV-P1-217, the owner's decision on #677); a hiring owner approves the scoring guides sent to
+//   them, interviews and reviews decision packs, with no "calibrate" (AIV-P2-071) or "decide"; the admin's line drops
+//   "billing" (not built);
 // - Clients (agencies only, AIV-P1-056) follows Members and roles: the artboard does not draw it;
 // - the timings the artboard has no row for keep a place, folded so the drawn rows lead (6 Dec dev-run finding):
 //   "Invitations and sign-in" under Members and roles, with its own secondary save; "Links and reminders" under Hiring
 //   defaults, saved with them;
-// - Hiring defaults: the lead drops "Each job can change them" (no job overrides these); "Level needed on each
-//   competency" and "Suggest missing competencies" (no stored setting), "Calibration before interviews" (AIV-P2-071)
-//   and the feedback choice "Always offered" (AIV-P4-019) are not built; the reminders row says only emailed requests
+// - Hiring defaults: the lead reads "Starting points for every job in this workspace." and drops "Each job can change
+//   them" (no job overrides these); "Level needed on each competency" and "Suggest missing competencies" (no stored
+//   setting), "Calibration before interviews" (AIV-P2-071) and the feedback choice "Always offered" (AIV-P4-019) are not
+//   built; "Decided per job" is the ticket's word for candidateFeedbackEnabled, which nothing reads yet (shortcut: no
+//   per-job feedback choice exists, upgrade when AIV-P4-019 builds it); the reminders row says only emailed requests
 //   are followed up (AIV-P1-286); an "Interview rounds" row links the default rounds (AIV-P2-096), admins only; the
 //   guardrails read "No automatic rejection" and "Human decision: A person records every hiring decision" (the
 //   artboard's "Only a hiring owner can record" is not the rule), with a lock icon where the artboard draws an info one;
 // - Integrations: only the ChatGPT and Claude row is built (IntegrationsSection's own list);
-// - anyone but an admin reads every section, with "Only an admin can change these settings" under the intro and no
-//   save buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients;
+// - anyone but an admin reads every section, with "Only an admin can change these settings" under the intro (Branding
+//   and Integrations keep their own line) and no save buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients;
 // - cards use the shared Card's padding (16 px) where the artboard draws 24 px; the assistant's suggestions are hidden
 //   (AIV-P1-095).
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';

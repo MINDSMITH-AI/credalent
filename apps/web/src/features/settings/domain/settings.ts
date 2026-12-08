@@ -12,7 +12,7 @@ import {
 } from '@credalent/workspaces';
 
 export { DEFAULT_SETTINGS, SETTING_BOUNDS };
-export type { EditableSettings, NumberSetting, SettingsPatch, WorkspaceSettings };
+export type { NumberSetting, SettingsPatch, WorkspaceSettings };
 
 /**
  * The page's built sections, in the artboard's order. Clients (agencies only) is not drawn and follows Members and

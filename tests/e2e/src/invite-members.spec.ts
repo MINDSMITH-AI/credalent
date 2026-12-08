@@ -210,11 +210,14 @@ test('Settings leads an admin to Members and roles', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeInViewport();
 });
 
-test('only an admin opens Members: an interviewer gets the 403 page', async ({ page }) => {
+// AIV-P1-108: Settings is not a screen of an interviewer's, so its old Members address is not found for them, as
+// /app/settings is; a recruiter lands on the section without the table (settings.spec.ts).
+test('only an admin opens Members: an interviewer does not find it', async ({ page }) => {
   await signIn(page, { email: 'rami@example.com' });
-  expect((await page.goto('/app/settings/members'))?.status()).toBe(403);
+  await page.goto('/app/settings/members');
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members and roles' })).toHaveCount(0);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Members and open invitations' })).toHaveCount(0);
 });
 
 test("Scenario: Accepting joins the workspace with the invited role and only that client's jobs", async ({
@@ -333,6 +336,8 @@ for (const theme of themes) {
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // Focus goes back to the row's Edit button, though the Jobs dialog took over from the Edit dialog.
+    await expect(page.getByRole('button', { name: 'Edit rami@example.com' })).toBeFocused();
     await (await edit(page, 'rami@example.com')).getByRole('button', { name: 'Remove rami@example.com' }).click();
     await expect(page.getByRole('dialog', { name: 'Remove rami@example.com?' })).toBeVisible();
     await expectAccessible(page);

@@ -10,7 +10,7 @@ const link =
 export function SettingsNav({ sections, current }: { sections: readonly SettingsSectionId[]; current: string }) {
   const t = useTranslations('settings');
   return (
-    <nav aria-label={t('sections')} className="flex min-w-45 flex-[0_1_220px] flex-col gap-0.5 md:sticky md:top-6">
+    <nav aria-label={t('sections')} className="flex min-w-45 flex-[0_1_220px] flex-col gap-0.5 xl:sticky xl:top-6">
       {sections.map((id) => (
         <a key={id} href={`#${id}`} aria-current={id === current || undefined} className={link}>
           {t(`nav.${id}`)}

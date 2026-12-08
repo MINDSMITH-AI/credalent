@@ -1748,6 +1748,8 @@
     "intro": "{workspace}. Only workspace admins can change these.",
     "readOnly": "Only an admin can change these settings",
     "loading": "Loading settings…",
+    "error": "We could not load the settings. Try again.",
+    "retry": "Try again",
     "sections": "Settings sections",
     "nav": {
       "branding": "Branding",

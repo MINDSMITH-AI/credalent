@@ -10,7 +10,7 @@ import {
   type MemberRow,
   type Option,
 } from '../domain/members.ts';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
@@ -149,6 +149,14 @@ export function MembersTable(props: MembersTableProps) {
   const { rows, jobs, clients, action, state, pending, dialog, onOpenDialog, onCloseDialog, link } = props;
   const t = useTranslations('members');
   const open = dialog && rows.find((r) => r.id === dialog.id);
+  // Edit can hand over to the Jobs or Remove dialog, which has no trigger: focus goes back to the row's Edit button, or
+  // stays put if the row is gone.
+  const opener = useRef<HTMLElement | null>(null);
+  const returnFocus = (event: Event) => {
+    if (!opener.current?.isConnected) return;
+    event.preventDefault();
+    opener.current.focus();
+  };
   const columns = cells.map((column) => ({ ...column, header: t(`table.${column.id}`) }));
   const withEdit = rows.map((row) => ({
     ...row,
@@ -157,7 +165,10 @@ export function MembersTable(props: MembersTableProps) {
         variant="ghost"
         size="compact"
         aria-label={t('actions.editFor', { email: row.email })}
-        onClick={() => onOpenDialog({ kind: 'edit', id: row.id })}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          onOpenDialog({ kind: 'edit', id: row.id });
+        }}
       >
         {t('actions.edit')}
       </Button>
@@ -183,6 +194,7 @@ export function MembersTable(props: MembersTableProps) {
         <Dialog
           open
           onOpenChange={(next) => !next && onCloseDialog()}
+          onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
           title={t('editDialog.title', { email: open.email })}
         >
@@ -196,6 +208,7 @@ export function MembersTable(props: MembersTableProps) {
         <Dialog
           open
           onOpenChange={(next) => !next && onCloseDialog()}
+          onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
           title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { email: open.email })}
           description={dialog.kind === 'remove' ? t('removeDialog.body') : undefined}
