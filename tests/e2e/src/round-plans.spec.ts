@@ -68,8 +68,8 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     // AIV-P1-292 Scenario: Interviews list first; the rounds read as one line with "Edit rounds". The job's one interview
-    // is held, so it is on the Completed tab.
-    await showTab(page, 'Completed');
+    // is held, so it is on the Completed tab, which the list opens on with nothing ongoing (AIV-P1-321).
+    await expect(page.getByRole('radio', { name: /^Completed/ })).toBeChecked();
     const list = page.getByRole('row').filter({ hasText: `Priya Nair ${theme}` });
     await expect(list).toBeVisible();
     const summary = page.getByText('3 rounds: Round 1, Round 2, Round 3', { exact: true });
@@ -141,8 +141,9 @@ for (const theme of themes) {
     await expect(round(page, 2).getByRole('checkbox', { name: 'System design' })).toBeChecked();
     await expect(round(page, 2).getByRole('checkbox', { name: 'Debugging' })).not.toBeChecked();
 
-    // Scenario: Plan the next round of a held interview, from the job's plan; nobody is contacted.
-    await showTab(page, 'Completed');
+    // Scenario: Plan the next round of a held interview, from the job's plan; nobody is contacted. Still nothing
+    // ongoing, so the reloaded list is on Completed.
+    await expect(page.getByRole('radio', { name: /^Completed/ })).toBeChecked();
     const plan = page.getByRole('button', { name: `Plan Technical for Priya Nair ${theme}` });
     await plan.click();
     await showTab(page, 'Ongoing');

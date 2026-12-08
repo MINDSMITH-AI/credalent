@@ -1,7 +1,7 @@
 import type { FirstPass, JobFirstPasses, NextStep, RestsOn } from '@credalent/assessment';
 import type { NewApplication, Source } from '@credalent/intake';
 
-// AIV-P1-021: the Inbox. New applications not yet assessed, one row per person, strongest first pass first. The first
+// AIV-P1-021: the Inbox. New applications (intake stage new or first pass done), one row per person, strongest first pass first. The first
 // pass orders attention; nobody is rejected or hidden (AGENTS.md 1.5).
 
 export const VIEWS = ['worth', 'needsEvidence', 'needsLook', 'severalJobs', 'submitted', 'everyone'] as const;

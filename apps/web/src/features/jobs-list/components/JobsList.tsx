@@ -221,8 +221,10 @@ function NextActionButton({ row }: { row: JobRow }) {
   );
 }
 
-function NextActionCell({ row: { nextAction } }: { row: JobRow }) {
+function NextActionCell({ row: { nextAction, next } }: { row: JobRow }) {
   const t = useTranslations('jobsList');
+  const desk = useTranslations('desk.simple');
+  if (next) return 'count' in next ? desk(next.kind, { count: next.count }) : desk(next.kind);
   if (!nextAction) return <ValueBasis basis="not-available" label={t('notYetAvailable')} />;
   return nextAction.kind === 'chase_evidence'
     ? t('nextAction.chase_evidence', { count: nextAction.count })
