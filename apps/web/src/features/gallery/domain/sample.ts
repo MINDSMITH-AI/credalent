@@ -114,6 +114,7 @@ export const sample = {
     touch: 'Touch',
     large: 'Large',
     wrap: 'Wraps to fit a longer question',
+    icon: 'Schedule',
   },
   controls: {
     name: 'Job title',

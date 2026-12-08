@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { css, expectAccessible, focusInView, openGallery, themes } from './gallery.ts';
+import { css, expectAccessible, focusInView, hydrated, openGallery, themes } from './gallery.ts';
 
 /** Whether the focused control, with its 4 px focus ring, is wholly between a dialog's pinned title and action row. */
 const clearOfPinnedRows = (dialog: Locator) =>
@@ -50,6 +50,23 @@ test('Scenario: The colour table matches the tokens', async ({ page }) => {
 for (const theme of themes) {
   test.describe(`${theme} theme`, () => {
     test.beforeEach(({ page }) => openGallery(page, theme));
+
+    test('An icon button shows its words in a tooltip on keyboard focus; Escape hides it (AIV-P1-319)', async ({
+      page,
+    }) => {
+      const button = page.locator('section#buttons').getByRole('button', { name: 'Schedule', exact: true });
+      // Focused before React listens, or before the theme switch settles and takes focus away, it never opens: refocus.
+      await hydrated(button);
+      await expect(async () => {
+        await button.blur();
+        await button.focus();
+        await expect(page.getByRole('tooltip')).toHaveText('Schedule', { timeout: 1000 });
+      }).toPass();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+      // As pack-from-ranking: axe runs on the page itself, not on the tooltip's portal at the body's end.
+      await expectAccessible(page);
+    });
 
     test('Scenario: Every component appears', async ({ page }) => {
       for (const id of sections) await expect(page.locator(`section#${id}`)).toBeVisible();

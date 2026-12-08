@@ -182,17 +182,15 @@ test('Scenario Outline: an image is refused with the existing message, the other
   await expect(dialog.getByRole('checkbox')).not.toBeChecked();
   const files = dialog.getByRole('list', { name: '3 files' }).getByRole('listitem');
   await expect(files).toHaveText([
-    'cv-sample-1.pdf · not added: The upload did not finish. Try again.Try againRemove',
-    'photo-sample.png · not added: PDF or Word, up to 10 MB.Remove',
-    'cv-sample-2.pdf · not added: The upload did not finish. Try again.Try againRemove',
+    'cv-sample-1.pdf · not added: The upload did not finish. Try again.',
+    'photo-sample.png · not added: PDF or Word, up to 10 MB.',
+    'cv-sample-2.pdf · not added: The upload did not finish. Try again.',
   ]);
   // "Try again" sends that file again; the others stay listed as they were.
   await dialog.getByRole('button', { name: 'Try again cv-sample-1.pdf' }).click();
   await expect(files).toHaveCount(3);
-  await expect(files.nth(1)).toHaveText('photo-sample.png · not added: PDF or Word, up to 10 MB.Remove');
-  await expect(files.nth(0)).toHaveText(
-    'cv-sample-1.pdf · not added: The upload did not finish. Try again.Try againRemove',
-  );
+  await expect(files.nth(1)).toHaveText('photo-sample.png · not added: PDF or Word, up to 10 MB.');
+  await expect(files.nth(0)).toHaveText('cv-sample-1.pdf · not added: The upload did not finish. Try again.');
   expect(page.url()).toBe(url);
 });
 
