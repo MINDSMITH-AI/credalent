@@ -1,5 +1,5 @@
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { MergeStore } from '../application/merge.ts';
 import type { NoteStore } from '../application/notes.ts';
 import type { CandidateStore } from '../application/people.ts';
@@ -9,6 +9,15 @@ import { deletionRequest, merge, note, person, personIdentifier } from './schema
 
 // Thrown inside a locking round's savepoint to roll it back and lock a larger set (findPeople).
 const relock = new Error('relock');
+
+// A Person as the contract gives it: the archive state (AIV-P2-140) is read only where a list shows it, never with a person.
+const {
+  archivedAt: _a,
+  archivedBy: _b,
+  archiveReason: _r,
+  wasArchivedAt: _w,
+  ...personColumns
+} = getTableColumns(person);
 
 /**
  * The candidates store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -120,7 +129,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     async getPerson(workspaceId, personId) {
       const [row] = await tx
-        .select()
+        .select(personColumns)
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), eq(person.id, personId)));
       return row ?? null;
@@ -187,7 +196,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     listPeople(workspaceId) {
       return tx
-        .select()
+        .select(personColumns)
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), isNull(person.mergedIntoId)))
         .orderBy(asc(person.createdAt), asc(person.id));
@@ -300,7 +309,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
     },
     lockPeople(workspaceId, personIds) {
       return tx
-        .select()
+        .select(personColumns)
         .from(person)
         .where(and(eq(person.workspaceId, workspaceId), inArray(person.id, personIds)))
         .orderBy(asc(person.id))

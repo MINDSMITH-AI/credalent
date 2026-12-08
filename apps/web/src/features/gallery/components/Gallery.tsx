@@ -2,7 +2,6 @@
 
 import tokens from '@credalent/tokens/tokens.json' with { type: 'json' };
 import {
-  ArchiveIcon,
   Button,
   Card,
   Checkbox,
@@ -233,7 +232,6 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
                 {sample.status.chips[tone]}
               </Chip>
             ))}
-            <Chip icon={<ArchiveIcon />}>{sample.status.archived}</Chip>
           </div>
         </Section>
 
