@@ -64,3 +64,12 @@ describe('detectUnusualContent', () => {
       expect(detectUnusualContent(cv(line)), line).toEqual([]);
   });
 });
+
+describe('CodeQL js/polynomial-redos: a hostile tag does not stall the scan (AIV-P1-419)', () => {
+  // SAFETY: mutation check: `<\s*\/?\s*` restored in the tool_call pattern (ambiguous whitespace) -> this test failed (7 s)
+  it('scans 100,000 characters of "<" and spaces in under 50 ms', () => {
+    const started = performance.now();
+    detectUnusualContent(`<${' '.repeat(100_000)}`);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+});
