@@ -27,6 +27,8 @@ export async function expectAccessible(page: Page) {
       document
         .getAnimations()
         .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        // Not rendered (a closed <details>): it never runs, and axe does not read it.
+        .filter((a) => (a.effect as KeyframeEffect | null)?.target?.checkVisibility() !== false)
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
