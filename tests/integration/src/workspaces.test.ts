@@ -136,6 +136,10 @@ describe('Scenario: What I hire for, when it is "Something else", is stored with
       creatorUserId: ALEX,
     });
     expect([...(await storedOther(withText.id))]).toEqual([{ other: text }]);
+    // The audit entry holds no copy of the text (AIV-P1-060 "no audit reason contains the text").
+    const entries = await audit.listFor(withText.id, { type: 'workspace', id: withText.id });
+    expect(entries.length).toBeGreaterThan(0);
+    expect(JSON.stringify(entries)).not.toMatch(/Clinical research/);
     expect((await newWorkspace('No Text Co')).hiringFocusOther).toBeNull();
     await expect(
       workspaces.createWorkspace({
