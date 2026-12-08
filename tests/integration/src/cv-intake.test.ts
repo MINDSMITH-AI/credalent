@@ -13,7 +13,7 @@ import {
   displayNamesInWorkspace,
 } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createConsumer, handleIn, type Delivery, type Handler } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import {
@@ -25,6 +25,7 @@ import {
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
 import {
   createCleanFileReader,
+  createStepsCleanFileReader,
   createFiles,
   readFilePurposeAsSystem,
   type BlobStore,
@@ -212,7 +213,7 @@ async function drain(): Promise<Envelope[]> {
 const handleDirectly = (envelope: Envelope) => {
   const handler = handlers.find((h) => h.event.type === ApplicationReceivedV1.type);
   if (!handler) throw new Error('no ApplicationReceived.v1 handler');
-  return withWorkspace(app, envelope.workspaceId, (tx) => handler.handle(tx, envelope.payload, envelope));
+  return withWorkspace(app, envelope.workspaceId, (tx) => handleIn(handler, tx, envelope.payload, envelope));
 };
 
 type CvRow = { id: string; candidate_id: string; blob_file_id: string; status: string | null };
@@ -274,10 +275,10 @@ beforeAll(async () => {
       now: () => NOW,
     }) as Handler<unknown>,
     ...createFileReadHandlers({
-      db: app,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({ provider: fakeProvider({ completion: COMPLETION }), budget: createAiTokenBudget(app) }),
       readCleanFile: createCleanFileReader(blobs),
+      fetchCleanFile: createStepsCleanFileReader(blobs),
       recordContact: createContactRecorder(),
       readPerson: readPersonAsSystem,
       namePerson: nameUnnamedPerson,

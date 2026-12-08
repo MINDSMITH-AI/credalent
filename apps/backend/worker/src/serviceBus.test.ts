@@ -3,7 +3,15 @@ import type { ServiceBusReceivedMessage, ServiceBusReceiver, ServiceBusSender } 
 import Long from 'long';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { acknowledgeUnhandled, createScheduler, toDelivery } from './serviceBus.ts';
+import {
+  acknowledgeUnhandled,
+  createScheduler,
+  MAX_CONCURRENT_CALLS,
+  MAX_LOCK_RENEWAL_MS,
+  openReceiver,
+  poolSize,
+  toDelivery,
+} from './serviceBus.ts';
 
 // AIV-P0-015: Service Bus faked at the SDK boundary (no emulator, see tests/integration/src/worker.test.ts).
 
@@ -113,5 +121,20 @@ describe('Scenario: The candidates queue is consumed', () => {
     const { settled, settlement } = settle();
     await acknowledgeUnhandled({ ...settlement, body: { id: 'x' } });
     expect(settled).toEqual(['deadLetter: invalid payload']);
+  });
+});
+
+describe('AIV-P1-422: lock renewal and the pool', () => {
+  // SAFETY: mutation check: removed maxAutoLockRenewalDurationInMs from openReceiver -> this test failed
+  it('opens each receiver with an explicit lock renewal time, longer than the SDK default of 5 minutes', () => {
+    const createReceiver = vi.fn();
+    openReceiver({ createReceiver } as never, 'evidence');
+    expect(createReceiver).toHaveBeenCalledWith('evidence', { maxAutoLockRenewalDurationInMs: MAX_LOCK_RENEWAL_MS });
+    expect(MAX_LOCK_RENEWAL_MS).toBeGreaterThan(8 * 60_000);
+  });
+
+  it('sizes the pool from the receivers and their concurrency: 3 receivers of 4 give 14', () => {
+    expect(MAX_CONCURRENT_CALLS).toBe(4);
+    expect(poolSize(3)).toBe(14);
   });
 });

@@ -13,7 +13,7 @@ import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { newEnvelope } from '@credalent/db/outbox';
-import type { Handler } from '@credalent/db/consumer';
+import { handleIn, type Handler } from '@credalent/db/consumer';
 import {
   EvidenceMappingRequestedV1,
   RepositoryReadRequestedV1,
@@ -114,7 +114,7 @@ const mapNow = (candidateId: string) => {
     payload: { candidateId, jobId: JOB },
     occurredAt: NOW,
   });
-  return withWorkspace(app, w1, (tx) => handler.handle(tx, envelope.payload, envelope));
+  return withWorkspace(app, w1, (tx) => handleIn(handler, tx, envelope.payload, envelope));
 };
 
 /** The fake model links each `[sourceIndex, quote]` (S1, S2, … in recorded order) to the competency. */
@@ -231,7 +231,6 @@ beforeAll(async () => {
   );
   const fake = fakeProvider();
   handlers = createEvidenceMappingHandlers({
-    db: app,
     ai: createAiClient({
       provider: {
         ...fake,
@@ -979,7 +978,7 @@ describe("Feature: The candidate's own repositories never corroborate each other
         payload: { candidateId, sourceId },
         occurredAt: NOW,
       });
-      await withWorkspace(app, w1, (tx) => readHandler.handle(tx, envelope.payload, envelope));
+      await withWorkspace(app, w1, (tx) => handleIn(readHandler, tx, envelope.payload, envelope));
       ids.push(sourceId);
     }
     return ids;

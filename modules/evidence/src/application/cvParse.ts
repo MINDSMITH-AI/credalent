@@ -8,6 +8,7 @@ import {
   UncitedOutput,
 } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
+import type { Steps } from '@credalent/db/consumer';
 import { annotateSpan, log, type ListedValue } from '@credalent/observability';
 import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import {
@@ -297,6 +298,9 @@ export function cvParseUseCases(
   };
 }
 
+/** The applicant as the CV parse needs them: the identifiers the model never sees, and whether the name is a placeholder. */
+export type CvApplicant = { displayName: string; unnamed: boolean; emails: string[]; phones: string[] };
+
 export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
   Pick<Ports, 'publishRecorded'> & {
     /**
@@ -308,22 +312,28 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
       workspaceId: string,
       fileId: string,
     ): Promise<{ purpose: string; contentType: string; data: Buffer } | 'pending' | 'rejected'>;
+    /** `readCleanFile` in steps: the file's row in a `read` transaction, its bytes after that one closed (AIV-P1-422). */
+    fetchCleanFile(
+      read: Steps['read'],
+      workspaceId: string,
+      fileId: string,
+    ): Promise<{ purpose: string; contentType: string; data: Buffer } | 'pending' | 'rejected'>;
     documentIntelligence: DocumentIntelligencePort;
     /**
      * `parseCvRequest` of @credalent/ai on the CV text as the one `cv` source, checked by the citation contract, with
-     * the candidate's identifiers read in `tx` (AIV-P1-080).
+     * the applicant's identifiers (AIV-P1-080). Called with no transaction open.
      */
     extract(
-      tx: Tx,
       workspaceId: string,
       candidateId: string,
       sourceId: string,
       text: string,
       /** The name read from the CV when the applicant is still unnamed: redacted along with the record's own. */
       names: string[],
+      applicant: CvApplicant,
     ): Promise<CvExtraction>;
-    /** Whether the candidate still carries the intake placeholder name (the candidates module, in `tx`). */
-    readPerson(tx: Tx, workspaceId: string, candidateId: string): Promise<{ unnamed: boolean } | null>;
+    /** The applicant's name and contact details, and whether the name is still the intake placeholder (candidates, in `tx`). */
+    readPerson(tx: Tx, workspaceId: string, candidateId: string): Promise<CvApplicant | null>;
     /** Names an unnamed applicant from the CV and audits it, as the system, in `tx`; never overwrites a name. */
     nameApplicant(tx: Tx, workspaceId: string, candidateId: string, name: string): Promise<void>;
     /** `queueRepositoryRead` (AIV-P1-076): one pending read per candidate and link, as the system, in `tx`. */
@@ -357,19 +367,18 @@ const PERMANENT_AI_FAILURES = [SchemaMismatch, UncitedOutput, InvalidCitation, S
  * runs it again). A `failed` parse runs again on a redelivery, and a `waiting` one when its scheduled time comes. Throws what another delivery may fix (a timeout, throttling, an outage); on the last one the worker records "We could not read this CV. Try again.". Returns the
  * status and the number of notes, or null when there was nothing to do.
  */
-// shortcut: Document Intelligence and the model run inside the consumer's workspace transaction and message lock, as the
-// repository read does; fetch before opening the write transaction if pilot parses hold a connection too long. A
-// transient failure on one of several parses a FileClean.v1 runs rolls back the others too; they re-run on redelivery.
+// Read first, call outside, write last (AIV-P1-422): the Blob read, Document Intelligence and the model run with no
+// transaction open; the parse's rows are read in a short transaction and stored in one.
 export async function parseCv(
   ports: ParsePorts,
-  tx: Tx,
+  steps: Steps,
   workspaceId: string,
   sourceId: string,
-): Promise<{ status: CvParseStatus; notes: number } | null> {
+): Promise<{ status: CvParseStatus; notes: number; candidateId: string } | null> {
   const {
     cvStoreFor,
     publishRecorded,
-    readCleanFile,
+    fetchCleanFile,
     documentIntelligence,
     extract,
     readPerson,
@@ -380,12 +389,11 @@ export async function parseCv(
     newId,
     now,
   } = ports;
-  const store = cvStoreFor(tx);
-  const found = await store.find(workspaceId, sourceId);
+  const found = await steps.read((tx) => cvStoreFor(tx).find(workspaceId, sourceId));
   const open = ['pending', 'waiting', 'failed'].includes(found?.parse.status ?? '');
   if (!found || !open || !found.source.blobFileId) return null;
   const { source } = found;
-  const file = await readCleanFile(tx, workspaceId, found.source.blobFileId);
+  const file = await fetchCleanFile(steps.read, workspaceId, found.source.blobFileId);
   if (file === 'pending') return null;
   // `waiting` (the budget) is no outcome yet: the parse runs again tomorrow.
   const end = async (
@@ -393,7 +401,11 @@ export async function parseCv(
     outcome: Parameters<typeof parseOutcome>[0] | null = 'unreadable',
   ) => {
     if (outcome) parseOutcome(outcome);
-    return (await store.finish(workspaceId, sourceId, status)) ? { status, notes: 0 } : null;
+    // A `waiting` parse is stored in a plain step, so the handler's reschedule comes before the message is claimed.
+    const store = status === 'waiting' ? steps.read : steps.write;
+    return (await store((tx) => cvStoreFor(tx).finish(workspaceId, sourceId, status)))
+      ? { status, notes: 0, candidateId: source.candidateId }
+      : null;
   };
   // A file rejected before the parse was asked for never sends another event, so the parse ends here.
   if (file === 'rejected') return end('unreadable');
@@ -409,7 +421,7 @@ export async function parseCv(
   if (!layout.content.trim()) return end('unreadable');
 
   const instructions = detectUnusualContent(layout.content);
-  const applicant = await readPerson(tx, workspaceId, source.candidateId);
+  const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
   if (!applicant) throw new Error('applicant not found for the CV parse');
   // The placeholder redacts nothing, so an unnamed applicant's CV goes to the model only once its name is known (AIV-P1-090).
   // The CV's name is redacted whether or not the record already has one (a typed "Sara O." must not leak "Okoye").
@@ -420,7 +432,14 @@ export async function parseCv(
   }
   let extraction: CvExtraction;
   try {
-    extraction = await extract(tx, workspaceId, source.candidateId, sourceId, layout.content, name ? [name] : []);
+    extraction = await extract(
+      workspaceId,
+      source.candidateId,
+      sourceId,
+      layout.content,
+      name ? [name] : [],
+      applicant,
+    );
   } catch (error) {
     // The daily budget is spent: the handler schedules the parse for the next UTC day (AIV-P1-089).
     if (error instanceof BudgetExceeded) return end('waiting', null);
@@ -432,9 +451,6 @@ export async function parseCv(
     throw error;
   }
   const { claims, contact } = cvClaims(extraction, layout, instructions);
-  if (!(await store.finish(workspaceId, sourceId, 'parsed'))) return null;
-  parseOutcome('ok');
-
   const createdAt = now();
   const base = { workspaceId, candidateId: source.candidateId, createdAt };
   const items = claims.map((claim): EvidenceItem => ({
@@ -453,29 +469,33 @@ export async function parseCv(
     excerpt: n.excerpt,
     excerptSpan: pageSpan(layout, n.start),
   }));
-  await store.insertItems(items, notes);
-  await recordContact(tx, workspaceId, source.candidateId, contact);
-  // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
-  // it never makes commits count as the candidate's (the read then says authorship is unclear).
-  // A link a reader cannot see queues nothing (AIV-P1-119): a hidden line never makes the system fetch anything.
-  for (const url of repositoryLinks(layout.content, [...instructions, ...hidden]))
-    await queueRead(tx, workspaceId, {
-      candidateId: source.candidateId,
-      url,
-      githubLogin: null,
-      emails: [],
-      synthetic: source.synthetic,
-    });
-  // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
-  for (const login of profileLogins(layout.content, [...instructions, ...hidden]))
-    await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
-  if (items.length)
-    await publishRecorded(
-      tx,
-      source,
-      items.map((i) => i.id),
-    );
-  // The audit write is the last statement before commit (AGENTS.md 3.6).
-  if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
-  return { status: 'parsed', notes: notes.length };
+  return steps.write(async (tx) => {
+    if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
+    parseOutcome('ok');
+    await cvStoreFor(tx).insertItems(items, notes);
+    await recordContact(tx, workspaceId, source.candidateId, contact);
+    // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
+    // it never makes commits count as the candidate's (the read then says authorship is unclear).
+    // A link a reader cannot see queues nothing (AIV-P1-119): a hidden line never makes the system fetch anything.
+    for (const url of repositoryLinks(layout.content, [...instructions, ...hidden]))
+      await queueRead(tx, workspaceId, {
+        candidateId: source.candidateId,
+        url,
+        githubLogin: null,
+        emails: [],
+        synthetic: source.synthetic,
+      });
+    // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
+    for (const login of profileLogins(layout.content, [...instructions, ...hidden]))
+      await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
+    if (items.length)
+      await publishRecorded(
+        tx,
+        source,
+        items.map((i) => i.id),
+      );
+    // The audit write is the last statement before commit (AGENTS.md 3.6).
+    if (name && applicant.unnamed) await nameApplicant(tx, workspaceId, source.candidateId, name);
+    return { status: 'parsed' as const, notes: notes.length, candidateId: source.candidateId };
+  });
 }

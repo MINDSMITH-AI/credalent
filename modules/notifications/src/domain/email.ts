@@ -356,7 +356,7 @@ export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };
 
 /** `cancelled`: taken back before it was sent, by the action that queued it (a shortlist's "Undo send", AIV-P1-268). */
-export const MESSAGE_STATUSES = ['queued', 'sent', 'failed', 'bounced', 'cancelled'] as const;
+export const MESSAGE_STATUSES = ['queued', 'sending', 'sent', 'failed', 'bounced', 'cancelled'] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
 /**

@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { handleIn } from '@credalent/db/consumer';
+import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type TimePicks } from '@credalent/interviews';
 import { createInterviews, createTimePicks, createTimesNotDeliveredHandler } from '@credalent/interviews/composition';
@@ -390,9 +391,9 @@ it("the email with the times was not delivered: its offer says so; another offer
   const handler = createTimesNotDeliveredHandler({ event: EmailNotDeliveredV1, now: clock });
   const bounce = (template: 'interview-times' | 'interview-invitation', causedBy: string, workspaceId = w1) =>
     withWorkspace(app, workspaceId, (tx) =>
-      handler.handle(tx, { messageId: crypto.randomUUID(), causedBy, template, status: 'bounced' }, {
+      handleIn(handler, tx, { messageId: crypto.randomUUID(), causedBy, template, status: 'bounced' }, {
         workspaceId,
-      } as Parameters<typeof handler.handle>[2]),
+      } as Envelope),
     );
   await bounce('interview-times', crypto.randomUUID());
   await bounce('interview-invitation', row?.id ?? '');
