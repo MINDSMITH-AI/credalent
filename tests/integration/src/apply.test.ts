@@ -11,19 +11,23 @@ import { myApplicationSchema, type CandidateAccountsContract } from '@credalent/
 import {
   candidateAccountsIn,
   createCandidateAccounts,
+  confirmLinkCode,
   CvNotAccepted,
   findMyRequest,
   linkAnsweredRequest,
   listMyApplications,
   submitApplication,
   type ApplyPorts,
+  type LinkOutcome,
   type MyApplicationsPorts,
   type SignedIn,
 } from '@credalent/candidate-accounts/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import {
+  addressOnFileAsSystem,
   createCandidates,
   displayNamesInWorkspace,
+  personHasEmailAsSystem,
   readPersonAsSystem,
   survivingPersonAsSystem,
 } from '@credalent/candidates/composition';
@@ -984,13 +988,69 @@ const mergedBetween = (survivor: string, merged: string, from: string, until: st
 const leadsTo = (id: string, time: string) =>
   withWorkspace(app, w1, (tx) => survivingPersonAsSystem(tx, w1, id, at(time)));
 
-/** Links `accountId` as apps/web's `sendAndLink` does, in the sending transaction. */
-const linkFor = (accountId: string) => (scope: PortalScope) =>
-  linkAnsweredRequest(
-    { accounts: candidateAccountsIn(scope.tx, () => NOW), survivingPerson: survivingPersonAsSystem },
+/** The codes the link emails queued (AIV-P1-409), newest last: what the address on file would read. */
+const emailedCodes: string[] = [];
+
+/**
+ * Links `accountId`, signed in with `verifiedEmail`, as apps/web's `sendAndLink` wires it (server/candidateApplications.ts
+ * `linkPorts`), in the sending transaction; `outcome.value` is what it did.
+ */
+const linkFor =
+  (accountId: string, verifiedEmail: string, outcome: { value?: LinkOutcome } = {}) =>
+  async (scope: PortalScope) => {
+    const notifications = createNotifications({
+      encryptionKey: EMAIL_KEY,
+      origin: 'https://credalent.example',
+      synthetic: true,
+      now: () => NOW,
+    });
+    outcome.value = await linkAnsweredRequest(
+      {
+        accounts: candidateAccountsIn(scope.tx, () => NOW),
+        survivingPerson: survivingPersonAsSystem,
+        emailOnFile: personHasEmailAsSystem,
+        sendCode: async (tx, workspaceId, personId, { id, code }) => {
+          const to = await addressOnFileAsSystem(tx, workspaceId, personId);
+          if (!to) return false;
+          emailedCodes.push(code);
+          await notifications.queueEmail(
+            { tx, workspaceId },
+            {
+              template: 'link-code',
+              to,
+              causedBy: id,
+              sender: credalentSender('Credalent'),
+              data: { code, deleteUrl: notifications.deleteUrl(workspaceId, personId) },
+            },
+          );
+          return true;
+        },
+        audit: createAudit(app, () => NOW),
+      },
+      { id: accountId, verifiedEmail },
+      scope,
+    );
+  };
+
+/** The code `accountId` typed, at `when`, as apps/web's `confirmMyLinkCode` wires it. */
+const confirmAs = (accountId: string, code: string, when = NOW) =>
+  confirmLinkCode(
+    {
+      accounts: createCandidateAccounts(app, () => when),
+      accountsIn: (tx) => candidateAccountsIn(tx, () => when),
+      inWorkspace: (workspaceId, work) => withWorkspace(app, workspaceId, work),
+      survivingPerson: survivingPersonAsSystem,
+      audit: createAudit(app, () => when),
+    },
     accountId,
-    scope,
+    code,
   );
+
+/** The workspace's `candidate_accounts.application_linked` entries about `personId`. */
+const linkEntries = (personId: string) =>
+  admin.execute<{ actor_type: string; actor_id: string; after: Record<string, unknown> }>(sql`
+    select actor_type, actor_id, after from audit.entry
+    where action = 'candidate_accounts.application_linked' and subject_id = ${personId} order by seq`);
 
 describe('Feature: Evidence requests in My applications', () => {
   const SALMA = '0190d4a2-0000-7000-8000-00000000c801';
@@ -1044,7 +1104,15 @@ describe('Feature: Evidence requests in My applications', () => {
       'omar.alsuwaidi@example.com',
     );
     expect(await mineOf(OMAR, requestId)).toBeNull();
-    const sent = await portal().saveAnswers(token, await ratherInInterview(token), true, null, linkFor(OMAR));
+    const outcome: { value?: LinkOutcome } = {};
+    const sent = await portal().saveAnswers(
+      token,
+      await ratherInInterview(token),
+      true,
+      null,
+      linkFor(OMAR, 'Omar.AlSuwaidi@example.com', outcome),
+    );
+    expect(outcome.value).toBe('linked');
     expect(sent).toBe('sent');
     const [consent] = await admin.execute(
       sql`select purpose, job_id, text_version from candidate_accounts.consent where account_id = ${OMAR}`,
@@ -1059,6 +1127,10 @@ describe('Feature: Evidence requests in My applications', () => {
       expect.objectContaining({ workspaceCandidateId: personId, reason: 'answered_evidence_request' }),
     ]);
     expect((await listOf(OMAR)).map((a) => [a.id, a.title])).toEqual([[applicationId, 'Senior AI Engineer']]);
+    // AIV-P1-409 Scenario: The link is audited with opaque ids only: the link and the method, no account id, email or name.
+    expect(await linkEntries(personId)).toEqual([
+      { actor_type: 'candidate', actor_id: personId, after: { link: links[0]?.id, method: 'email-match' } },
+    ]);
 
     // Scenario: The workspace does not learn about the account: its id is in no table outside candidate_accounts.
     const tables = await admin.execute<{ schema: string; name: string }>(sql`
@@ -1108,7 +1180,7 @@ describe('Feature: Evidence requests in My applications', () => {
     const answers = await ratherInInterview(layla.token);
     await portal().saveAnswers(layla.token, answers, true, null, (scope) => {
       expect(scope.request.candidateId).toBe(other.personId);
-      return linkFor(account)(scope);
+      return linkFor(account, 'layla.nasser@example.com')(scope);
     });
     expect(await listOf(account)).toHaveLength(1);
 
@@ -1141,9 +1213,9 @@ describe('Feature: Evidence requests in My applications', () => {
     const { requestId, token } = await sendRequest(survivor, sae);
     await as((ctx) => candidates.unmergePeople(ctx, mergeId, 'Synthetic: two different people.'));
     const answers = await ratherInInterview(token);
-    await expect(portal().saveAnswers(token, answers, true, null, linkFor(account))).rejects.toThrow(
-      'request not linkable',
-    );
+    await expect(
+      portal().saveAnswers(token, answers, true, null, linkFor(account, 'dana.saleh@example.com')),
+    ).rejects.toThrow('request not linkable');
     expect([await statusOfRequest(requestId), await listOf(account)]).toEqual(['opened', []]);
     expect(await portal().saveAnswers(token, answers, true)).toBe('sent');
   });
@@ -1169,6 +1241,77 @@ describe('Feature: Evidence requests in My applications', () => {
     // A merge that stands closes nothing.
     await mergedBetween(kept, t, '13:00', null);
     expect(await leadsTo(kept, '14:00')).toBe(kept);
+  });
+
+  // SAFETY: mutation check: email-match check removed from the link use case -> forwarded-link-cannot-bind test failed
+  it('AIV-P1-409 Scenario: a forwarded link cannot bind another account; the code sent to the address on file can', async () => {
+    const cara = '0190d4a2-0000-7000-8000-00000000c811';
+    const { personId, applicationId, requestId, token } = await recruiterAdded(
+      'Hana Candidate',
+      'hana.candidate@example.com',
+    );
+    const outcome: { value?: LinkOutcome } = {};
+    const tables = ['candidate_accounts.consent', 'candidate_accounts.workspace_link'];
+    const before = await Promise.all(tables.map(count));
+    // Plus-addressing is not folded: a look-alike address is another person's.
+    const sent = await portal().saveAnswers(
+      token,
+      await ratherInInterview(token),
+      true,
+      null,
+      linkFor(cara, 'hana.candidate+cara@example.com', outcome),
+    );
+    // The answer still goes through the portal token; nothing is linked.
+    expect([sent, outcome.value, await statusOfRequest(requestId)]).toEqual(['sent', 'codeSent', 'answered']);
+    expect(await Promise.all(tables.map(count))).toEqual(before);
+    expect(await linkEntries(personId)).toEqual([]);
+    // Scenario: The unlinked account sees nothing of the candidate.
+    expect(await listOf(cara)).toEqual([]);
+    expect(await mineOf(cara, requestId)).toBeNull();
+    // The code went to the address on file, sealed, caused by the waiting code's row, never by the account.
+    const [code] = await admin.execute<{ id: string; code_hash: string; attempts: number }>(
+      sql`select id, code_hash, attempts from candidate_accounts.link_code where account_id = ${cara}`,
+    );
+    const [message] = await admin.execute<{ template: string; sealed: string }>(
+      sql`select template, sealed from notifications.message where caused_by = ${code?.id}`,
+    );
+    expect(message?.template).toBe('link-code');
+    expect(message?.sealed).not.toContain('hana.candidate@example.com');
+    const typed = emailedCodes.at(-1) ?? '';
+    expect(code?.code_hash).not.toContain(typed);
+
+    // Scenario: A wrong code does not link, and counts a try.
+    const wrong = typed === '000000' ? '000001' : '000000';
+    expect(await confirmAs(cara, wrong)).toBe('wrong');
+    expect(await listOf(cara)).toEqual([]);
+    // Scenario: An expired code does not link (15 minutes from sending).
+    expect(await confirmAs(cara, typed, new Date(NOW.getTime() + 15 * 60_000))).toBe('expired');
+    expect(await listOf(cara)).toEqual([]);
+
+    // Scenario: The code path links, audited with the method "code".
+    expect(await confirmAs(cara, typed, new Date(NOW.getTime() + 14 * 60_000))).toBe('linked');
+    expect((await listOf(cara)).map((a) => a.id)).toEqual([applicationId]);
+    const [link] = await accounts.withAccount(cara, (ctx) => accounts.listMyWorkspaceLinks(ctx));
+    expect(await linkEntries(personId)).toEqual([
+      { actor_type: 'candidate', actor_id: personId, after: { link: link?.id, method: 'code' } },
+    ]);
+    // A used code links nothing again.
+    expect(await confirmAs(cara, typed)).toBe('expired');
+  });
+
+  // SAFETY: mutation check: removed the attempts bound from redeemable -> this test failed
+  it('AIV-P1-409: five wrong codes spend the code, the right one included; another account cannot use it', async () => {
+    const [cara, rami] = ['0190d4a2-0000-7000-8000-00000000c812', '0190d4a2-0000-7000-8000-00000000c813'];
+    const { token } = await recruiterAdded('Hala Candidate', 'hala.candidate@example.com');
+    await portal().saveAnswers(token, await ratherInInterview(token), true, null, linkFor(cara, 'cara@example.com'));
+    const typed = emailedCodes.at(-1) ?? '';
+    // Salted with the account: the right digits from another account find no code of theirs.
+    expect(await confirmAs(rami, typed)).toBe('expired');
+    const wrong = typed === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i++) expect(await confirmAs(cara, wrong)).toBe('wrong');
+    expect(await confirmAs(cara, wrong)).toBe('expired');
+    expect(await confirmAs(cara, typed)).toBe('expired');
+    expect(await listOf(cara)).toEqual([]);
   });
 
   it('never links on "Save and finish later"', async () => {

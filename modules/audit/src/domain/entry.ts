@@ -146,6 +146,10 @@ export const ACTIONS = [
   // AIV-P1-417: a member allowed ChatGPT or Claude on this workspace at the consent page: the grant id, the client's
   // name and the scope (read, or prepare changes they confirm). Never a token or a code.
   'connector.grant_created',
+  // AIV-P1-409: a candidate account was linked to the person whose evidence request it answered, by a verified email on
+  // file ("email-match") or the code emailed there ("code"). The link's id and the method, never the account id, an
+  // email or a name (ADR-009); in no recruiter view or export.
+  'candidate_accounts.application_linked',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

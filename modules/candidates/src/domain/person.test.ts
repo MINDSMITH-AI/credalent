@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CandidateError, normaliseIdentifier, normaliseIdentifiers, type Identifier } from './person.ts';
+import { CandidateError, isEmailOnFile, normaliseIdentifier, normaliseIdentifiers, type Identifier } from './person.ts';
 
 describe('Scenario: Identifiers are normalised', () => {
   it.each<[Identifier, string]>([
@@ -45,5 +45,18 @@ describe('Scenario: Identifiers are normalised', () => {
     const phone = { type: 'phone' as const, value: '+971500000002' };
     expect(normaliseIdentifiers([phone, email, cv])).toEqual([cv, email, phone]);
     expect(normaliseIdentifiers([email, cv, phone])).toEqual([cv, email, phone]);
+  });
+});
+
+describe('AIV-P1-409: a verified email is on file', () => {
+  const onFile = ['hana.candidate@example.com'];
+  it('matches whatever its case and spacing', () => {
+    expect(isEmailOnFile(onFile, ' Hana.Candidate@Example.com ')).toBe(true);
+  });
+  it('never folds plus-addressing or matches another address', () => {
+    expect(isEmailOnFile(onFile, 'hana.candidate+jobs@example.com')).toBe(false);
+    expect(isEmailOnFile(['hana.candidate+jobs@example.com'], 'hana.candidate@example.com')).toBe(false);
+    expect(isEmailOnFile(onFile, 'cara.candidate@example.com')).toBe(false);
+    expect(isEmailOnFile([], 'hana.candidate@example.com')).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 // Builds the candidate-accounts module for an app (ADR-002: only apps import this).
+import { randomInt } from 'node:crypto';
 // Not the @credalent/db index: it also exports the migrator, whose module paths do not resolve inside a Next.js bundle.
 import type { Db, Tx } from '@credalent/db/client';
 import { enqueue } from '@credalent/db/outbox';
@@ -11,9 +12,13 @@ export { CONSENT_TEXT_VERSION, CvNotAccepted, submitApplication } from './applic
 export type { ApplyForm, ApplyPorts, SignedIn } from './application/applyToJob.ts';
 export {
   ANSWER_CONSENT_TEXT_VERSION,
+  confirmLinkCode,
   findMyRequest,
   linkAnsweredRequest,
   listMyApplications,
+  type LinkAudit,
+  type LinkOutcome,
+  type LinkPorts,
   type MyApplicationsPorts,
 } from './application/myApplications.ts';
 import { ConsentWithdrawnV1, type CandidateAccountsContract } from './contracts/index.ts';
@@ -28,6 +33,8 @@ const publishConsentWithdrawn: Ports['publishConsentWithdrawn'] = (tx, consent, 
     dedupeKey: `consent-withdrawn:${consent.id}`,
     occurredAt: withdrawnAt,
   });
+
+const newCode = () => String(randomInt(1_000_000)).padStart(6, '0');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,6 +61,7 @@ export function createCandidateAccounts(db: Db, now: () => Date = () => new Date
     guestKey,
     publishConsentWithdrawn,
     newId: () => uuidv7(),
+    newCode,
     now,
   });
 }
@@ -72,6 +80,7 @@ export function candidateAccountsIn(tx: Tx, now: () => Date = () => new Date()):
     guestKey,
     publishConsentWithdrawn,
     newId: () => uuidv7(),
+    newCode,
     now,
   });
 }

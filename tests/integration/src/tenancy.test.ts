@@ -148,6 +148,7 @@ const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.profile': 'account_id',
   'candidate_accounts.consent': 'account_id',
   'candidate_accounts.workspace_link': 'account_id',
+  'candidate_accounts.link_code': 'account_id',
   // Keyed on an id derived from a guest's email, set as the account only to claim that guest's rows (AIV-P3-009).
   'candidate_accounts.guest_application': 'guest_key',
   'candidate_accounts.outbox': 'candidate_account_id',

@@ -161,16 +161,19 @@ export function PortalPage({
   page,
   model,
   branding = null,
+  afterSent = null,
 }: {
   page: Page;
   model: PortalModel;
   /** The workspace's header (AIV-P2-079); null keeps Credalent's. */
   branding?: BrandingView | null;
+  /** Shown under the thanks once sent: the link code's form when the account's email was not on file (AIV-P1-409). */
+  afterSent?: ReactNode;
 }) {
   const t = useTranslations('portal');
   const firstName = firstNameOf(page.candidateName) ?? '';
   const named = firstName ? 'yes' : 'no';
-  const sent = model.phase === 'sent';
+  const sent = model.phase === 'sent' || model.phase === 'linkCode' || model.phase === 'linkRefused';
   return (
     <PortalFrame
       header={t('header', { jobTitle: page.jobTitle })}
@@ -220,6 +223,7 @@ export function PortalPage({
       {/* Mounted with the page: a status region that mounts with its text already in it is often not announced. */}
       <SuccessBanner>{sent && t('done', { named, firstName, jobTitle: page.jobTitle })}</SuccessBanner>
       {sent && <p className="max-w-[62ch] text-text-2">{t('doneNext')}</p>}
+      {sent && afterSent}
     </PortalFrame>
   );
 }
@@ -457,7 +461,7 @@ function Actions({ model }: { model: PortalModel }) {
   );
 }
 
-function InfoIcon() {
+export function InfoIcon() {
   return (
     <svg
       aria-hidden="true"

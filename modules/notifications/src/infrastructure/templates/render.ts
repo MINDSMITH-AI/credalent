@@ -13,6 +13,7 @@ import type { Direction, LayoutCopy } from './components.tsx';
 import { applicationReceived } from './ApplicationReceived.tsx';
 import { evidenceRequest, evidenceRequestReminder } from './EvidenceRequest.tsx';
 import { interviewInvitation } from './InterviewInvitation.tsx';
+import { linkCode } from './LinkCode.tsx';
 import { interviewScheduled } from './InterviewScheduled.tsx';
 import { interviewTimePicked, interviewTimes } from './InterviewTimes.tsx';
 import { memberInvitation } from './MemberInvitation.tsx';
@@ -84,6 +85,7 @@ const TEMPLATES: {
   'client-responded': clientResponded,
   'workspace-approved': workspaceApproved,
   'workspace-rejected': workspaceRejected,
+  'link-code': linkCode,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, or the
@@ -107,6 +109,7 @@ const REASONS = {
   'client-responded': 'emails.layout.reasonMember',
   'workspace-approved': 'emails.layout.reasonCreator',
   'workspace-rejected': 'emails.layout.reasonCreator',
+  'link-code': 'emails.layout.reasonLinkCode',
 } as const satisfies Record<TemplateName, string>;
 
 export async function renderEmail<T extends TemplateName>(

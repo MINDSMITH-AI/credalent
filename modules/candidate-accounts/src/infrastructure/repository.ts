@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { AccountStore } from '../application/accounts.ts';
-import { account, consent, guestApplication, profile, workspaceLink } from './schema.ts';
+import { account, consent, guestApplication, linkCode, profile, workspaceLink } from './schema.ts';
 
 /**
  * The store over an account-scoped transaction. The `account_id` filter here is the first layer; row-level security
@@ -80,6 +80,29 @@ export function accountStore(tx: Tx): AccountStore {
         .from(workspaceLink)
         .where(eq(workspaceLink.accountId, accountId))
         .orderBy(asc(workspaceLink.createdAt), asc(workspaceLink.id));
+    },
+    async insertLinkCode(row) {
+      await tx.insert(linkCode).values(row);
+    },
+    openLinkCodesForUpdate(accountId) {
+      return tx
+        .select()
+        .from(linkCode)
+        .where(and(eq(linkCode.accountId, accountId), isNull(linkCode.usedAt)))
+        .orderBy(desc(linkCode.expiresAt))
+        .for('update');
+    },
+    async countWrongTry(accountId, ids) {
+      await tx
+        .update(linkCode)
+        .set({ attempts: sql`${linkCode.attempts} + 1` })
+        .where(and(eq(linkCode.accountId, accountId), inArray(linkCode.id, ids)));
+    },
+    async markLinkCodeUsed(accountId, id, at) {
+      await tx
+        .update(linkCode)
+        .set({ usedAt: at })
+        .where(and(eq(linkCode.accountId, accountId), eq(linkCode.id, id)));
     },
     takeGuestApplications(guestKey) {
       return tx.delete(guestApplication).where(eq(guestApplication.guestKey, guestKey)).returning();

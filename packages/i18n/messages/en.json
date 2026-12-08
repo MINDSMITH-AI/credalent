@@ -2442,7 +2442,8 @@
       "reasonCreator": "You are receiving this because you created this workspace on Credalent.",
       "sentByOperator": "Sent by {sender}, Credalent",
       "repliesNotRead": "Replies to this email are not read.",
-      "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent."
+      "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
+      "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -2613,6 +2614,15 @@
       "reasonLabel": "Reason",
       "quoted": "“{reason}”",
       "next": "Questions? Reply to this email and it goes to {name}."
+    },
+    "linkCode": {
+      "subject": "Your Credalent code",
+      "preheader": "Type this code to add your answer to My applications.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Your code",
+      "intro": "Someone signed in to Credalent with another email asked to add the evidence you sent to their applications. Type this code on the page that asked for it to confirm it is you.",
+      "expiry": "The code works for 15 minutes.",
+      "ignore": "If this was not you, ignore this email. Nothing is added without the code, and your evidence has gone to the hiring team either way."
     },
     "applicationReceived": {
       "subject": "Application sent for {jobTitle}",
@@ -4997,7 +5007,20 @@
     },
     "linkConsent": "I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.",
     "savedAccount": "Saved. Open it again from My applications to finish.",
-    "goneAccount": "This request is no longer open. You do not need to do anything else."
+    "goneAccount": "This request is no longer open. You do not need to do anything else.",
+    "linkCode": {
+      "sent": "This request was sent to a different email. We emailed a code to the address on file.",
+      "refused": "This request was sent to a different email, so it was not added to your applications.",
+      "label": "Code from the email",
+      "hint": "Six digits. The code works for 15 minutes.",
+      "submit": "Add to my applications",
+      "submitting": "Adding…",
+      "linked": "Added to My applications.",
+      "invalid": "Enter the six digits from the email.",
+      "wrong": "That code is not right. Check the email and try again.",
+      "expired": "This code has expired or was tried too often. Your evidence has still gone to the hiring team.",
+      "failed": "That did not go through. Try again in a moment."
+    }
   },
   "assistant": {
     "open": "Ask Credalent",

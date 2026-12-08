@@ -7,9 +7,9 @@ import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
 import { notesUseCases, type NotePorts } from './application/notes.ts';
-import { correctNameUseCase, peopleUseCases, recordCvContact } from './application/people.ts';
+import { correctNameUseCase, peopleUseCases, recordCvContact, throughMerges } from './application/people.ts';
 import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
-import { UNNAMED_APPLICANT } from './domain/person.ts';
+import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { candidateStore, noteStore } from './infrastructure/repository.ts';
 import { outbox } from './infrastructure/schema.ts';
 
@@ -185,6 +185,31 @@ export async function survivingPersonAsSystem(
     id = next;
   }
   throw new Error('merge chain too long');
+}
+
+/**
+ * Whether `email` (a verified one) is an email identifier of the person or of a record merged into them, as the system
+ * reads it for a candidate account's link (AIV-P1-409): a match only, never the emails. Not authorised itself.
+ */
+export async function personHasEmailAsSystem(tx: Tx, workspaceId: string, personId: string, email: string) {
+  const store = candidateStore(tx);
+  const emails = await throughMerges(store, workspaceId, personId, (id) => store.identifierEmails(workspaceId, id));
+  return isEmailOnFile(emails, email);
+}
+
+/**
+ * The address on file an evidence request goes to (the first of `contactEmails`), as the system reads it to email a
+ * candidate account's link code there (AIV-P1-409); null when there is none. Never shown to the candidate.
+ */
+export async function addressOnFileAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<string | null> {
+  const store = candidateStore(tx);
+  const [first] = await throughMerges(
+    store,
+    workspaceId,
+    personId,
+    async (id) => (await store.getPerson(workspaceId, id))?.emails ?? [],
+  );
+  return first ?? null;
 }
 
 /**

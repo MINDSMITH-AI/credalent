@@ -463,6 +463,13 @@
       "when": 1796761574046,
       "tag": "0065_grant_created_action",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796762164374,
+      "tag": "0066_application_linked_action",
+      "breakpoints": true
     }
   ]
 }

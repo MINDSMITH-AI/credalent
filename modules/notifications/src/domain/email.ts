@@ -57,6 +57,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'application-received',
   'workspace-approved',
   'workspace-rejected',
+  'link-code',
 ]);
 
 /**
@@ -331,6 +332,13 @@ export type WorkspaceApprovedData = z.infer<typeof workspaceApprovedData>;
 export const workspaceRejectedData = z.strictObject({ reason: z.string().trim().min(10).max(500) });
 export type WorkspaceRejectedData = z.infer<typeof workspaceRejectedData>;
 
+/**
+ * The code a candidate account types to add an answered evidence request when its email is not the one on file
+ * (AIV-P1-409), sent to that address. Six digits; no link, workspace or job.
+ */
+export const linkCodeData = z.strictObject({ code: z.string().regex(/^\d{6}$/), deleteUrl });
+export type LinkCodeData = z.infer<typeof linkCodeData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -351,6 +359,7 @@ export const TEMPLATES = {
   'client-responded': clientRespondedData,
   'workspace-approved': workspaceApprovedData,
   'workspace-rejected': workspaceRejectedData,
+  'link-code': linkCodeData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

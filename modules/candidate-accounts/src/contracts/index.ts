@@ -1,7 +1,12 @@
 // The only public surface of @credalent/candidate-accounts (ADR-002). Recruiter-side modules never import it (ADR-009).
 import type { EventDefinition } from '@credalent/db/outbox';
 import { z } from 'zod';
-import type { CandidateAccountContext, LinkToWorkspaceInput, RecordConsentInput } from '../application/accounts.ts';
+import type {
+  CandidateAccountContext,
+  LinkTarget,
+  LinkToWorkspaceInput,
+  RecordConsentInput,
+} from '../application/accounts.ts';
 import type { Account, ApplicationTarget, Consent, SignUpInput, WorkspaceLink } from '../domain/account.ts';
 import { CANDIDATE_STAGES } from '../domain/stage.ts';
 
@@ -22,7 +27,13 @@ export type {
   SignUpInput,
   WorkspaceLink,
 } from '../domain/account.ts';
-export type { CandidateAccountContext, LinkToWorkspaceInput, RecordConsentInput } from '../application/accounts.ts';
+export type {
+  CandidateAccountContext,
+  LinkTarget,
+  LinkToWorkspaceInput,
+  RecordConsentInput,
+} from '../application/accounts.ts';
+export type { LinkMethod } from '../domain/linkCode.ts';
 export { inProgress } from '../domain/stage.ts';
 export type { CandidateStage } from '../domain/stage.ts';
 
@@ -90,8 +101,8 @@ export interface CandidateAccountsContract {
    * `workspaceId` and `workspaceCandidateId` must be the server-side result of the apply or answer flow in the same
    * request, never client input: the consent check binds the workspace and the purpose, not the job or the candidate
    * record, so AIV-P3-008 must not rely on it to tie a link to one job. The caller audits what
-   * the workspace received in its own transaction (AIV-P3-008), never the link: an entry would tell the hiring team that
-   * the candidate has an account (ADR-009, AIV-P3-013). The consent row records who, when and which text.
+   * the workspace received in its own transaction (AIV-P3-008); an answered request's link is audited by the link's id,
+   * never the account id (AIV-P1-409, `linkAnsweredRequest`, ADR-009). The consent row records who, when and which text.
    */
   linkToWorkspace(ctx: CandidateAccountContext, input: LinkToWorkspaceInput): Promise<WorkspaceLink>;
   /**
@@ -107,4 +118,20 @@ export interface CandidateAccountsContract {
   listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]>;
   /** Every workspace link, oldest first (erasure, AIV-P3-014): one per application, so a candidate record can repeat. */
   listMyWorkspaceLinks(ctx: CandidateAccountContext): Promise<WorkspaceLink[]>;
+  /**
+   * Stores a link waiting for a code (AIV-P1-409) and returns the code, which the caller emails to the address on file
+   * and never shows or logs; only its salted hash is kept, for 15 minutes. `target` is the answered request, never
+   * client input.
+   */
+  issueLinkCode(ctx: CandidateAccountContext, target: LinkTarget): Promise<{ id: string; code: string }>;
+  /**
+   * Which workspace a typed code's link is in, or `wrong` (one more try counted against every live code of the account;
+   * the fifth spends them) or `expired` (older than 15 minutes, used, tried out, or none waiting). Changes no link.
+   */
+  checkLinkCode(ctx: CandidateAccountContext, code: string): Promise<{ workspaceId: string } | 'wrong' | 'expired'>;
+  /**
+   * Spends the code for its link in `workspaceId` and returns what to link, or null when it no longer redeems. Call in
+   * that workspace's transaction, so the link and its audit entry commit with it.
+   */
+  useLinkCode(ctx: CandidateAccountContext, code: string, workspaceId: string): Promise<LinkTarget | null>;
 }
