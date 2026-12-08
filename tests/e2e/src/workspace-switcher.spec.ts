@@ -161,3 +161,14 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
     await setCedar('active');
   }
 });
+
+// AIV-P1-346 "403 offers a way forward": with both memberships active, Yara's 403 page offers Back to desk, Switch
+// workspace (her other one, by name) and Sign out.
+test('Scenario: With more than one workspace, the 403 page offers to switch', async ({ page }) => {
+  expect((await page.goto('/no-access'))?.status()).toBe(403);
+  await expect(page.getByRole('link', { name: 'Back to desk' })).toHaveAttribute('href', '/app');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.getByText('Switch workspace', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cedar Talent' })).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+});
