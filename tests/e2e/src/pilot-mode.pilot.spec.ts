@@ -51,8 +51,8 @@ async function expectNotFound(page: Page, path: string) {
   const response = await page.goto(path);
   expect(response?.status(), path).toBe(404);
   await expect(page.getByRole('heading', { level: 1, name: t('access.notFoundTitle') })).toBeVisible();
-  // The standard 404's title (the root layout's), not the candidate site's.
-  await expect(page).toHaveTitle(t('app.title'));
+  // The standard 404's title, branded by the root template, not the candidate site's.
+  await expect(page).toHaveTitle(`${t('pageTitles.notFound')} · ${t('app.title')}`);
   await expect(page.getByRole('navigation', { name: 'Candidate site' })).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/\bPlus\b/);
   await expect(page.locator('body')).not.toContainText(PRICE);
