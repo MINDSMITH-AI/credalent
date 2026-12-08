@@ -529,7 +529,7 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
 
 // AIV-P2-077 "A shared decision pack shows the same branding" and AIV-P2-079 "The client view": with a logo and "Deep
 // teal" saved, the recruiter's preview and the link shared with the hiring owner show the same logo, accent and "Powered
-// by Credalent". Last, so the branding saved here changes no test above. This harness has no Blob storage, so each
+// by Credalent". Last, so the branding saved here changes no test above. The logo id names no uploaded file, so each
 // image is drawn from the stored file id (the preview through /api/branding/logo, the link through its own logo route;
 // their bytes are tests/integration/src/branding.test.ts and logo/route.test.ts).
 for (const theme of themes)

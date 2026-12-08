@@ -18,9 +18,10 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P2-079, a J2 step: Sara opens her evidence upload link and sees the workspace that asked her: "Gulf Talent
 // Partners", its tile and "powered by Credalent", the link in its accent; a dead link shows Credalent's header and no
 // workspace. Its own workspace, so no other spec's pages change. Serial: each test saves the branding it reads.
-// shortcut: this harness has no Blob storage (AZURE_STORAGE_BLOB_URL unset), so the stored logo's image is a 404 here:
-// the page draws it from the link (`/r/<token>/logo`), whose bytes and headers are logo/route.test.ts and whose
-// workspace scope is tests/integration/src/evidence-portal.test.ts; add the image here when Azurite joins the harness.
+// shortcut: the stored logo id names no uploaded file here, so its image is a 404: the page draws it from the link
+// (`/r/<token>/logo`), whose bytes and headers are logo/route.test.ts and whose workspace scope is
+// tests/integration/src/evidence-portal.test.ts. This harness has Azurite since AIV-P1-214; upload a real logo here
+// with the branding logo step (see branding.spec.ts).
 test.describe.configure({ mode: 'serial' });
 
 const CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
