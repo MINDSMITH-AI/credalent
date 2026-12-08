@@ -88,6 +88,21 @@ test('Scenario: A failed create keeps what I typed', async ({ page }) => {
   await expect(page.getByLabel('What do you hire for most?')).toHaveValue('sales');
 });
 
+/** The focus and text stored with the workspace the signed-in `email` created (AIV-P1-060). */
+async function storedFocus(email: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${email}`);
+    const [mine] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
+    const rows = await withWorkspace(db, mine?.id ?? '', (tx) =>
+      tx.execute(sql`select hiring_focus as focus, hiring_focus_other as other from workspaces.workspace`),
+    );
+    return [...rows];
+  } finally {
+    await db.$client.end();
+  }
+}
+
 // AIV-P1-060 "Say what else I hire for": the field shows only for "Something else", is optional, refuses over 200
 // characters before submitting, and its text is stored with the workspace.
 for (const theme of themes) {
@@ -97,6 +112,9 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     const email = `nadia+other-${theme}-${Date.now()}@example.com`;
+    const urls: string[] = [];
+    page.on('request', (r) => urls.push(decodeURIComponent(r.url())));
+    page.on('framenavigated', (f) => urls.push(decodeURIComponent(f.url())));
     await signIn(page, { email });
     const focus = page.getByLabel('What do you hire for most?');
     const other = page.getByLabel('Tell us what you hire for');
@@ -113,29 +131,35 @@ for (const theme of themes) {
     await other.fill('x'.repeat(201));
     await expect(page.getByRole('alert').filter({ hasText: 'At most 200 characters.' })).toBeVisible();
     await expectAccessible(page);
+    const posts: string[] = [];
+    page.on('request', (r) => r.method() === 'POST' && r.headers()['next-action'] && posts.push(r.url()));
     await page.getByRole('button', { name: 'Create your workspace' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
 
-    await other.fill('Clinical research coordinators');
-    await page.getByRole('button', { name: 'Create your workspace' }).click();
+    // From the keyboard: the select, then the new field, then the button.
+    await other.fill('');
+    await focus.focus();
+    await page.keyboard.press('Tab');
+    await expect(other).toBeFocused();
+    await page.keyboard.type('Clinical research coordinators');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Create your workspace' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
+    // Exactly one server action ran, and it was the valid submit: the 201-character click sent nothing.
+    // SAFETY: mutation check: removed the preventDefault in onSubmit -> posts had length 2 at this assertion
+    expect(posts).toHaveLength(1);
+    await expect(page).toHaveURL(/\/app$/);
 
-    const db = createDb(databaseUrl, { max: 1 });
-    try {
-      const [user] = await db.execute<{ id: string }>(sql`select id from identity."user" where email = ${email}`);
-      const [mine] = await createWorkspaces(db, createAudit(db)).listMyWorkspaces(user?.id ?? '');
-      const rows = await withWorkspace(db, mine?.id ?? '', (tx) =>
-        tx.execute(sql`select hiring_focus as focus, hiring_focus_other as other from workspaces.workspace`),
-      );
-      expect([...rows]).toEqual([{ focus: 'other', other: 'Clinical research coordinators' }]);
-    } finally {
-      await db.$client.end();
-    }
+    expect(await storedFocus(email)).toEqual([{ focus: 'other', other: 'Clinical research coordinators' }]);
+    // The text is in no request or page URL: it travels in a server action's body, and the page stays on /app.
+    // SAFETY: mutation check: appended the text to the redirect target in createWorkspace -> the toHaveURL above failed
+    expect(urls.filter((url) => /Clinical/.test(url))).toEqual([]);
   });
 }
 
 test('Scenario: "Something else" can be left without text, and a failed create keeps the text', async ({ page }) => {
-  await signIn(page, { email: `nadia+othertext-${Date.now()}@example.com` });
+  const email = `nadia+othertext-${Date.now()}@example.com`;
+  await signIn(page, { email });
   const company = page.getByLabel('Company');
   await company.evaluate((input) => input.removeAttribute('maxlength'));
   await company.fill('x'.repeat(201));
@@ -151,6 +175,7 @@ test('Scenario: "Something else" can be left without text, and a failed create k
   await page.getByLabel('Tell us what you hire for').fill('');
   await page.getByRole('button', { name: 'Create your workspace' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
+  expect(await storedFocus(email)).toEqual([{ focus: 'other', other: null }]);
 });
 
 // AIV-P1-068: the SignUp artboard's ink panel (logo, highlighted headline, three promises) in either theme, its 44 px

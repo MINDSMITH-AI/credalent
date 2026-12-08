@@ -76,8 +76,8 @@ export function companyFromEmail(email: string): string {
 export const workspaceName = (company: string, person: string) => company || person;
 
 /** What the form shows after a refused or failed submit: the error, and what was typed so nothing is lost. */
-export type CreateWorkspaceState = { error: 'failed' | null; values: { company: string; hiringFocus: string } };
+export type CreateWorkspaceState = { error: 'failed' | null; values: { company: string } };
 export const initialCreateWorkspaceState: CreateWorkspaceState = {
   error: null,
-  values: { company: '', hiringFocus: '' },
+  values: { company: '' },
 };
