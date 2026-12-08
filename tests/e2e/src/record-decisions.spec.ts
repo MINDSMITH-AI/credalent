@@ -229,7 +229,7 @@ test('Scenario Outline: Who may record: the named hiring owner sees the choices 
   page,
 }) => {
   await openPack(page, owner);
-  await expect(page.getByText("Only the job's recruiters and admins can record decisions.")).toBeVisible();
+  await expect(page.getByText('Only the job’s recruiters and admins can record decisions.')).toBeVisible();
   for (const name of NAMES) {
     await expect(group(page, name).getByRole('radio')).toHaveCount(3);
     for (const radio of await group(page, name).getByRole('radio').all()) {

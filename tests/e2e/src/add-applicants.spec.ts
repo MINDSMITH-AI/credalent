@@ -238,7 +238,7 @@ test('Scenario: Job without an approved scoring guide, and no applicants', async
   await page.getByRole('link', { name: /^Ranking/ }).click();
   await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toContainText(
-    'No ranking yet. Candidates are ranked once the scoring guide is approved and their evidence is assessed.',
+    'No candidates yet. Add CVs to see the ranking.',
   );
   // People can be brought in before the scoring guide is approved (AIV-P1-101).
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();

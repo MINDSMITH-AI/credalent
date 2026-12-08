@@ -126,7 +126,7 @@ describe('PackPreview', () => {
     expect(screen.getByText('Powered by Credalent')).toBeTruthy();
   });
 
-  // AIV-P2-077 "The decision pack carries the workspace's branding" and "The accent never stands in for the highlighter".
+  // AIV-P2-077 "The decision pack carries the workspace’s branding" and "The accent never stands in for the highlighter".
   it('Scenario: the saved logo and accent head the preview; cited evidence keeps the highlighter only', () => {
     const { container } = renderPreview(null, {
       ...NO_BRANDING,
@@ -160,14 +160,14 @@ describe('PackPreview', () => {
     );
     expect(within(sara).getByText('authored 412 of 460 commits').closest('mark')).toBeTruthy();
     expect(within(sara).getByText('Source: llm-eval-harness')).toBeTruthy();
-    // AIV-P1-165: the recommendation is the recruiter's workspace's, marked "Prepared with Credalent".
+    // AIV-P1-165: the recommendation is the recruiter’s workspace’s, marked "Prepared with Credalent".
     expect(within(sara).getByText('Gulf Talent Partners recommends:').textContent).toBe(
       'Gulf Talent Partners recommends: advance, and look into Cost and reliability next [1]',
     );
     expect(within(sara).getByText('Prepared with Credalent')).toBeTruthy();
     // AIV-P1-165: an empty "Round 1 finding" is left out.
     expect(within(sara).queryByText('Round 1 finding')).toBeNull();
-    // No usable cited answer: the assessment's own levels against the need, from the snapshot the member joined with.
+    // No usable cited answer: the assessment’s own levels against the need, from the snapshot the member joined with.
     const arjun = screen.getByRole('region', { name: 'Arjun Menon' });
     expect(
       within(arjun).getByRole('img', { name: '64 of 100 backed by evidence · up to 76 if claims hold' }),
@@ -229,7 +229,7 @@ describe('PackPreview', () => {
     const { container } = renderPreview();
     expect(container.textContent).not.toMatch(EMAIL);
     expect(container.textContent).not.toMatch(PHONE);
-    // Only the hiring owner's choices, disabled: nothing here records, sends or downloads (AIV-P1-176).
+    // Only the hiring owner’s choices, disabled: nothing here records, sends or downloads (AIV-P1-176).
     expect(screen.queryAllByRole('button').every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
     // The only way out is back to the pack: no file, download, mail or share link.
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
@@ -238,7 +238,7 @@ describe('PackPreview', () => {
   });
 });
 
-// AIV-P1-175: the top of the hiring owner's shortlist. The Background of its Gherkin: Meridian Talent, in-house
+// AIV-P1-175: the top of the hiring owner’s shortlist. The Background of its Gherkin: Meridian Talent, in-house
 // "Senior AI Engineer" for Hassan Barakat, 5 competencies, 20 CVs read and 2 assessed, Sara and Arjun in the pack.
 const COMPETENCIES = ['Retrieval', 'Evaluation', 'LLM application engineering', 'Production MLOps', 'Arabic NLP'].map(
   (name, i) => ({ competencyId: id(50 + i), name, weightPercent: 30 - i * 5, needed: 3 }),
@@ -320,7 +320,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     expect(lead.textContent).toMatch(/Raw CVs stay with the recruiter\.$/);
   });
 
-  it("Scenario: The shared link's header", () => {
+  it('Scenario: The shared link’s header', () => {
     const { container } = show(
       {},
       {
@@ -342,7 +342,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     expect(screen.queryByText(/^Prepared for/)).toBeNull();
   });
 
-  it("Scenario: The recruiter's note, signed; no note, no card", () => {
+  it('Scenario: The recruiter’s note, signed; no note, no card', () => {
     show();
     const note = screen.getByRole('region', { name: 'Recruiter’s note' });
     expect(within(note).getByText('Sara and Arjun are both free next week.')).toBeTruthy();
@@ -372,7 +372,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
         .map((li) => li.textContent),
     ).toEqual(['CVs read 20', 'Assessed in depth 2', 'In this pack 2']);
     for (const item of items) expect(within(item).getByText('Observed')).toBeTruthy();
-    // No amount, salary or contact detail: the recruiter's facts stay out of the tiles.
+    // No amount, salary or contact detail: the recruiter’s facts stay out of the tiles.
     const text = screen.getByRole('region', { name: 'At a glance' }).textContent ?? '';
     expect(text).not.toMatch(/AED|35,000|45,000|Dubai|Weekdays/);
     expect(text).not.toMatch(EMAIL);
@@ -413,7 +413,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     const [saraRetrieval] = within(rows[0] as HTMLElement).getAllByRole('img');
     expect(saraRetrieval?.textContent).toBe('1 / 3');
     expect(saraRetrieval?.getAttribute('aria-label')).toBe(sentence);
-    // Past "Back to the pack", Tab reaches the first bar; its sentence opens (tap: the shared Tooltip's own test).
+    // Past "Back to the pack", Tab reaches the first bar; its sentence opens (tap: the shared Tooltip’s own test).
     await userEvent.tab();
     await userEvent.tab();
     expect(document.activeElement).toBe(saraRetrieval);
@@ -453,15 +453,15 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it("Scenario Outline: every member's backed score is 0", () => {
+  it('Scenario Outline: every member’s backed score is 0', () => {
     show({ members: meridian.members.map((m) => ({ ...m, backedScore: 0 })) });
     expect(tile('Top proven score').textContent).toBe(
       'Top proven score0ObservedNo one in this pack has inspected work yet. That is a gap to close, not a reason to pass.',
     );
   });
 
-  // SAFETY: mutation check: a member with no levels was given the first member's levels in Cell -> this test failed
-  it("Scenario Outline: Arjun's assessment was replaced after he joined", () => {
+  // SAFETY: mutation check: a member with no levels was given the first member’s levels in Cell -> this test failed
+  it('Scenario Outline: Arjun’s assessment was replaced after he joined', () => {
     const [sara, arjun] = meridian.members as [Preview['members'][number], Preview['members'][number]];
     show({ members: [sara, { ...arjun, levels: null }] });
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
@@ -477,8 +477,8 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
   });
 });
 
-// AIV-P1-176: the candidate cards. The Background of its Gherkin: Meridian Talent's pack with Sara Al Qahtani (16, up to
-// 41) and Arjun Menon (12, up to 38), Sara's facts as the recruiter gave them.
+// AIV-P1-176: the candidate cards. The Background of its Gherkin: Meridian Talent’s pack with Sara Al Qahtani (16, up to
+// 41) and Arjun Menon (12, up to 38), Sara’s facts as the recruiter gave them.
 const cited = (text: string, itemId: string | null, label: string, quote: string, claim: boolean) => ({
   text,
   citations: [{ itemId, label, quote, claim }],
@@ -512,13 +512,13 @@ const cards = (p: Partial<Preview> = {}) => {
 const column = (card: HTMLElement, title: string) =>
   within(card).getByText(title, { selector: 'span' }).parentElement as HTMLElement;
 
-/** Sara's "Questions worth asking" with `questions` stored. */
+/** Sara’s "Questions worth asking" with `questions` stored. */
 const asked = (questions: Preview['members'][number]['questions']) => {
   cleanup();
   cards({ members: [{ ...SARA, summary: READY, questions }] });
   return column(screen.getByRole('region', { name: 'Sara Al Qahtani' }), 'Questions worth asking');
 };
-/** What the pack scores and ranks: identical with or without the recruiter's facts. */
+/** What the pack scores and ranks: identical with or without the recruiter’s facts. */
 const scored = () => ({
   scores: screen.getAllByRole('img', { name: /backed by evidence/ }).map((i) => i.getAttribute('aria-label')),
   glance: screen.getByRole('region', { name: 'At a glance' }).textContent,
@@ -527,7 +527,7 @@ const scored = () => ({
 });
 
 describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
-  // SAFETY: mutation check: Sources showed a claim's quote through EvidenceHighlight (`shown.claim` read as false) -> this test failed
+  // SAFETY: mutation check: Sources showed a claim’s quote through EvidenceHighlight (`shown.claim` read as false) -> this test failed
   it('Scenario: A card in proven-score order with cited, highlighted evidence', () => {
     const list = cards();
     expect(list.getByText('In order of proven score. A claim counts zero until someone can inspect it.')).toBeTruthy();
@@ -570,7 +570,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
         .map((li) => li.textContent),
     ).toEqual([
       'Walk me through how you measured answer accuracy.Source: CV, page 1',
-      "Which evaluation set did you build?Source: the job's scoring guide",
+      'Which evaluation set did you build?Source: the job’s scoring guide',
     ]);
     expect(within(suggested).queryAllByRole('link')).toEqual([]);
     expect(asked({ status: 'not_suggested' }).textContent).toContain('No questions suggested yet.');
@@ -580,7 +580,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
     fetch.mockRestore();
   });
 
-  // SAFETY: mutation check: the card's backed score added 1 when a salary was given -> this test failed
+  // SAFETY: mutation check: the card’s backed score added 1 when a salary was given -> this test failed
   it('Scenario: What the recruiter knows, labelled as not checked, and never in a score, rank, tile or table', () => {
     const list = cards();
     const sara = list.getByRole('region', { name: 'Sara Al Qahtani' });
@@ -644,7 +644,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
         group.getAttribute('aria-describedby'),
       );
     }
-    // The keyboard never reaches them: Tab goes from "Back to the pack" to the table's first bar.
+    // The keyboard never reaches them: Tab goes from "Back to the pack" to the table’s first bar.
     await userEvent.tab();
     expect(document.activeElement?.textContent).toBe('Back to the pack');
     await userEvent.tab();
@@ -654,7 +654,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
     fetch.mockRestore();
   });
 
-  // SAFETY: mutation check: passed a backed score of 0 the summary's strengths unchanged -> this test failed
+  // SAFETY: mutation check: passed a backed score of 0 the summary’s strengths unchanged -> this test failed
   it('Scenario: Thin evidence is a gap, never a reason to pass', () => {
     const list = cards({
       members: [
@@ -715,7 +715,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
       expect(group.className).toContain('print:hidden');
   });
 
-  // AIV-P1-287 "Round wording follows the round plan": the recipient reads the round the recruiter's page names.
+  // AIV-P1-287 "Round wording follows the round plan": the recipient reads the round the recruiter’s page names.
   it('a decided "advance" names the next round, or the next stage with none (or on a view shared before it)', () => {
     const decided = { by: 'Ayesha Perera', at: new Date('2026-12-06T09:00:00.000Z') };
     const members = meridian.members.map((m) => ({ ...m, decision: 'advance' as const }));

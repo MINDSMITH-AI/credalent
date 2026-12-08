@@ -146,7 +146,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await page.keyboard.press('Space');
     await expect(box).toBeChecked();
   }
-  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
+  await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
   await page.keyboard.press('Enter');
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
@@ -160,7 +160,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   }
   await expect(preview(page)).toContainText('Round 1');
   await expect(preview(page)).not.toContainText('structured screen');
-  // AIV-P1-281 Scenario: Choose for interview lists the panel: no fixed "Interviewer: You".
+  // AIV-P1-281 Scenario: Invite to interview lists the panel: no fixed "Interviewer: You".
   await expect(preview(page)).not.toContainText('Interviewer: You');
   await expect(preview(page)).toContainText('Add more interviewers there');
   // Focus moved into the preview, on the reason, prefilled.
@@ -256,7 +256,7 @@ for (const theme of themes) {
     await expect(() =>
       table.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' }).check({ timeout: 1000 }),
     ).toPass();
-    await bar(page).getByRole('button', { name: 'Choose for interview' }).click();
+    await bar(page).getByRole('button', { name: 'Invite to interview' }).click();
     await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
     await expect(preview(page)).not.toContainText('No evidence gap');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

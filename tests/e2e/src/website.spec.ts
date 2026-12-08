@@ -14,7 +14,7 @@ test('Scenario: The hero states the promise', async ({ page }) => {
   await expect(
     page.getByText('No tests to sit. No automatic rejections. A person makes every hiring decision.'),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create your workspace' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create workspace' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'See the product' })).toBeVisible();
 });
 
@@ -78,7 +78,7 @@ test('Scenario: The demo person is labelled synthetic', async ({ page }) => {
 test('Scenario: Calls to action', async ({ page }) => {
   await page.goto('/');
   // Where sign-up leads is signup.spec.ts (AIV-P1-059).
-  const createLinks = page.getByRole('link', { name: 'Create your workspace' });
+  const createLinks = page.getByRole('link', { name: 'Create workspace' });
   // The hero and the pilot section.
   await expect(createLinks).toHaveCount(2);
   for (const link of await createLinks.all()) await expect(link).toHaveAttribute('href', '/signup');
@@ -92,7 +92,7 @@ test('the header keyboard path reaches every link in order', async ({ page }) =>
     'Skip to content',
     'Credalent home',
     'How it works',
-    'Jobs we cover',
+    'Job families',
     'Why trust it',
     'For candidates',
     'Sign in',
@@ -249,9 +249,9 @@ test('Scenario: No public work', async ({ page }) => {
   await expect(note.locator('xpath=ancestor::*[contains(@class,"mk-reveal")]')).toHaveCSS('opacity', '1');
 });
 
-test('the header "Jobs we cover" link moves focus to the section heading', async ({ page }) => {
+test('the header "Job families" link moves focus to the section heading', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('banner').getByRole('link', { name: 'Jobs we cover' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Job families' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Not only software engineers' })).toBeFocused();
 });
 
@@ -273,7 +273,7 @@ test('Scenario Outline: The four principles', async ({ page }) => {
 test('Scenario: The pilot promise', async ({ page }) => {
   await page.goto('/');
   const promise = page.getByText(
-    'Run a pilot on one job. It passes if you hold 30% fewer interviews per hire than your own baseline. You bring the baseline, Credalent shows the working.',
+    'Run a pilot on one job. It passes if you hold 30% fewer interviews per hire than your own baseline. You bring the baseline, Credalent shows how the number was worked out.',
   );
   await promise.scrollIntoViewIfNeeded();
   await expect(promise).toBeInViewport();
@@ -284,7 +284,7 @@ test('Scenario: Footer', async ({ page }) => {
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
   await expect(footer.getByText('Credalent', { exact: true })).toBeVisible();
-  await expect(footer.getByRole('link')).toHaveText(['How it works', 'Jobs we cover', 'Why trust it', 'Sign in']);
+  await expect(footer.getByRole('link')).toHaveText(['How it works', 'Job families', 'Why trust it', 'Sign in']);
   await expect(footer.getByText(`© ${new Date().getUTCFullYear()} Credalent`)).toBeVisible();
 });
 

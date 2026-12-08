@@ -131,7 +131,7 @@ describe('the summary box', () => {
 
   it.each([
     ['analysing', 'Analysing the summary…'],
-    ['waiting', "Waiting for tomorrow's AI allowance. Your summary is saved."],
+    ['waiting', 'Waiting for tomorrow’s AI allowance. Your summary is saved.'],
   ] as const)('while %s it says so and offers no second box', (status, message) => {
     show(panelOf(status, []));
     expect(screen.getAllByRole('status').map((region) => region.textContent)).toContain(message);
@@ -173,7 +173,7 @@ describe('Scenario: Analysing a summary proposes ratings to fill the scorecard w
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
   });
 
-  // SAFETY: mutation check: removed the card's Escape capture -> this test failed (onDecline was called)
+  // SAFETY: mutation check: removed the card’s Escape capture -> this test failed (onDecline was called)
   it('only "Fill the scorecard" fills and only "Decline" declines; Escape anywhere in the card declines nothing', async () => {
     const view = show(panelOf('proposed'));
     screen.getByRole('button', { name: 'Fill the scorecard' }).focus();
@@ -197,7 +197,7 @@ describe('Scenario: Analysing a summary proposes ratings to fill the scorecard w
     expect(screen.getByText('No competency is ticked. The scorecard stays as it is.')).toBeTruthy();
   });
 
-  // SAFETY: mutation check: the web `includedByDefault` ticked every covered finding (the module's rule bypassed) ->
+  // SAFETY: mutation check: the web `includedByDefault` ticked every covered finding (the module’s rule bypassed) ->
   // this test failed (the downgrade started ticked)
   it('Scenario: A downgrade from a summary is off until I tick it: unticked, with the note', () => {
     const lowering: SummaryProposal = {
@@ -209,7 +209,7 @@ describe('Scenario: Analysing a summary proposes ratings to fill the scorecard w
     expect(screen.getByText('Retrieval and evaluation: Not shown')).toBeTruthy();
     const include = screen.getByRole('checkbox') as HTMLInputElement;
     expect(include.checked).toBe(false);
-    // The note is the checkbox's description, so a screen reader reads it with the box.
+    // The note is the checkbox’s description, so a screen reader reads it with the box.
     expect(include.getAttribute('aria-describedby')).toBe('summary-note-c-retrieval');
     expect(document.getElementById('summary-note-c-retrieval')?.textContent).toBe(LOWERS);
   });
@@ -256,7 +256,7 @@ describe('the panel domain', () => {
   });
 });
 
-// AIV-P2-101 part B: a stored transcript's proposals.
+// AIV-P2-101 part B: a stored transcript’s proposals.
 describe('proposals from a stored transcript', () => {
   it('quote the line with its time, and say why a led or unclear finding fills nothing', () => {
     show(

@@ -12,7 +12,7 @@ import type { Fit, ProfileData } from '../domain/profile.ts';
 import { CandidateProfile, type CandidateProfileView } from './CandidateProfile.tsx';
 import { GlanceActions } from './Glance.tsx';
 
-// AIV-P1-043: the profile's states the e2e spec does not reach. Synthetic cast only (docs/00-product/personas.md).
+// AIV-P1-043: the profile’s states the e2e spec does not reach. Synthetic cast only (docs/00-product/personas.md).
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -132,7 +132,7 @@ describe('CandidateProfile: CV facts in the summary', () => {
     },
   };
   const glance = { key: 'onPaper', meets: 0, count: 8, status: 'informational' } as const;
-  it("Scenario: the career line is the CV's own words, marked a CV statement, in the summary", () => {
+  it('Scenario: the career line is the CV’s own words, marked a CV statement, in the summary', () => {
     show(ready({ ...scored, glance }, null, { cvFacts: facts }));
     const summary = screen.getByRole('region', { name: 'At a glance' });
     const career = within(summary).getByText('Current position on the CV: Test Automation Lead · Mar 2019 – Present.');
@@ -181,7 +181,7 @@ describe('CandidateProfile: CV facts in the summary', () => {
   });
 });
 
-// AIV-P1-256: the Fit card opens with the ranking row's own status line.
+// AIV-P1-256: the Fit card opens with the ranking row’s own status line.
 describe('CandidateProfile: the status line on the Fit card', () => {
   it('Scenario: the first line of the Fit card is the status, above the unchanged score and its "Observed" marker', () => {
     show(
@@ -251,7 +251,7 @@ describe('Scenario: One primary action and next / previous (AIV-P1-165 §11, AIV
     expect(screen.getByRole('link', { name: 'Next candidate' })).toBeTruthy();
   });
 
-  // AIV-P1-278 "The profile's primary action follows the backed score".
+  // AIV-P1-278 "The profile’s primary action follows the backed score".
   // SAFETY: mutation check: GlanceActions ignored nothingBacked -> this test failed (Invite to interview was primary).
   it.each([
     [true, 'Request evidence', 'Invite to interview'],
@@ -297,7 +297,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
       actions: actions({ requestEvidence }),
     });
     const claim = screen.getByRole('article', { name: 'GitHub profile listed, not readable yet' });
-    // The shared ProvenanceTag's look, never the highlighter, and never called verified.
+    // The shared ProvenanceTag’s look, never the highlighter, and never called verified.
     const tag = within(claim).getByText('Claim only');
     expect(tag.className).toContain('rounded-full');
     expect(claim.querySelector('mark')).toBeNull();
@@ -305,7 +305,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     within(claim).getByText('Stated, with nothing to inspect. Counts as zero.');
     within(claim).getByText('Listed on the CV: github.com/maria-santos-credalent-example');
     expect(within(claim).getByText('Limit:').parentElement?.textContent).toContain('none of its work was inspected');
-    // The score is the ranking's, untouched by the claim.
+    // The score is the ranking’s, untouched by the claim.
     screen.getAllByText(/31 of 100 backed by evidence/);
     await userEvent.click(
       within(claim).getByRole('button', { name: 'Request evidence for the listed GitHub profile' }),
@@ -339,7 +339,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
     expect(screen.queryByRole('article', { name: 'GitHub profile listed, not readable yet' })).toBeNull();
   });
 
-  // AIV-P1-259: Credalent's own GitHub access failing is said as such, on the profile and the repository.
+  // AIV-P1-259: Credalent’s own GitHub access failing is said as such, on the profile and the repository.
   it('a read waiting on the unavailable reader app says so, with an icon, on the profile and the repository', () => {
     show(
       ready(scored, null, {
@@ -351,7 +351,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
       }),
     );
     const reason =
-      "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.";
+      'Not read yet: Credalent’s GitHub access is unavailable. This says nothing about the candidate’s work.';
     const profile = screen.getByRole('article', { name: 'GitHub profile listed, not read yet' });
     within(profile).getByText(reason);
     expect(profile.querySelector('svg')).not.toBeNull();
@@ -425,7 +425,7 @@ describe('Scenario: Interview questions one click away (AIV-P1-165 §11)', () =>
     const index = within(screen.getByRole('navigation', { name: 'On this page' }));
     expect(index.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Ask in the interview', '#questions'],
-      ['The proof behind it', '#evidence'],
+      ['The evidence behind it', '#evidence'],
       ['Full detail', '#detail'],
     ]);
     await userEvent.click(index.getByRole('link', { name: 'Ask in the interview' }));
@@ -456,7 +456,7 @@ describe('Scenario: The recruiter can correct a name (AIV-P1-165 §8)', () => {
   it('the dialog asks for the name and a reason, and saves only when both are given', async () => {
     const blank = rename({ open: true });
     show(ready(scored), false, undefined, { rename: blank });
-    const dialog = within(screen.getByRole('dialog', { name: "Correct the candidate's name" }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Correct the candidate’s name' }));
     expect(dialog.getByLabelText('Name')).toHaveProperty('value', 'Maria Santo');
     expect(dialog.getByLabelText('Reason, recorded in the audit log (do not write the name here)')).toHaveProperty(
       'required',
@@ -506,7 +506,7 @@ describe('CandidateProfile states', () => {
     summary.getByText(/^The assessment is not ready yet\./);
     expect(summary.getByText('Not yet available')).toBeTruthy();
     expect(summary.queryByRole('img')).toBeNull();
-    expect(summary.queryByText(/% |Interview|Verify first|Maybe|Needs more evidence/)).toBeNull();
+    expect(summary.queryByText(/% |Interview|Verify first|Maybe|Needs evidence/)).toBeNull();
     expect(screen.queryByRole('heading', { name: /^Why$|^Where .* stands$|^Skills$/ })).toBeNull();
     expect(screen.queryByText('Why they are ranked here')).toBeNull();
   });
@@ -532,7 +532,7 @@ describe('CandidateProfile states', () => {
     });
     expect(screen.getByText('We could not read this CV. Try again.')).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Try again for Sara Al Qahtani' });
-    // Never the view's primary button (DESIGN.md: one primary per view).
+    // Never the view’s primary button (DESIGN.md: one primary per view).
     expect(button.className).not.toContain('bg-ink');
     await userEvent.click(button);
     expect(onRetry).toHaveBeenCalledWith(target);
@@ -549,7 +549,7 @@ describe('CandidateProfile states', () => {
     show(ready({ status: 'not_scored' }, null, { cv: { state: 'notAssessedRefused', retry: null } }));
     expect(
       screen.getByText(
-        "Not assessed automatically: the AI declined to read this candidate's evidence. Open the evidence and review it yourself.",
+        'Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.',
       ),
     ).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/instructions aimed at the AI/);
@@ -607,7 +607,7 @@ describe('CandidateProfile states', () => {
   });
 });
 
-// AIV-P1-045: "Competency by competency". Sara's cards as the Candidate artboard draws them.
+// AIV-P1-045: "Competency by competency". Sara’s cards as the Candidate artboard draws them.
 const FILE = '0190d4a2-0000-7000-8000-0000000000f1';
 const retrieval: EvidenceCard = {
   competencyId: 'retrieval',
@@ -676,12 +676,12 @@ const showOpen = (view: CandidateProfileView) => {
 describe('CandidateProfile: competency by competency', () => {
   it('a profile with no cards and no notes has no evidence section', () => {
     showOpen(ready(scored));
-    expect(screen.queryByText('The proof behind it')).toBeNull();
+    expect(screen.queryByText('The evidence behind it')).toBeNull();
   });
 
   it('Scenario: Retrieval and evaluation: strength, provenance, the highlighted words, the sources and the limit', () => {
     showOpen(ready(scored, null, { competencies: [retrieval] }));
-    expect(screen.getByRole('heading', { level: 2, name: 'The proof behind it' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'The evidence behind it' })).toBeTruthy();
     expect(screen.getByText('Highlighted text is the exact evidence the assessment rests on.')).toBeTruthy();
     const card = cardOf('Retrieval and evaluation');
     expect(card.getByRole('heading', { level: 3 }).textContent).toBe('Retrieval and evaluation · weight 20%');
@@ -712,8 +712,8 @@ describe('CandidateProfile: competency by competency', () => {
     ]);
   });
 
-  // AIV-P1-118: Maria Santos's repositories read from the GitHub profile in her CV, beside a directly linked one.
-  // SAFETY: mutation check: the suffix rendered for every link chip, whatever its `via` -> this test failed (Sara's chip said "from the GitHub profile in the CV")
+  // AIV-P1-118: Maria Santos’s repositories read from the GitHub profile in her CV, beside a directly linked one.
+  // SAFETY: mutation check: the suffix rendered for every link chip, whatever its `via` -> this test failed (Sara’s chip said "from the GitHub profile in the CV")
   it('Scenario: A repository read from the profile says where it came from, in plain ink inside its link; a directly linked one and an unknown `via` do not', () => {
     showOpen(
       ready(scored, null, {
@@ -736,8 +736,8 @@ describe('CandidateProfile: competency by competency', () => {
       'github.com/…/vector-cache · from the GitHub profile in the CV (opens in a new tab)',
       'code.credalent.example/…/llm-eval-harness (opens in a new tab)',
     ]);
-    // The link's accessible name carries where it came from, so a keyboard or screen reader user hears it too.
-    // (jsdom drops the spaces between the link's spans from the name; the browser keeps them, as the e2e step shows.)
+    // The link’s accessible name carries where it came from, so a keyboard or screen reader user hears it too.
+    // (jsdom drops the spaces between the link’s spans from the name; the browser keeps them, as the e2e step shows.)
     expect(
       sources.getByRole('link', { name: /^github\.com\/…\/rag-notebook\s?· from the GitHub profile in the CV/ }),
     ).toBeTruthy();
@@ -785,7 +785,7 @@ describe('CandidateProfile: competency by competency', () => {
     showOpen(ready(scored, null, { competencies: [mixed] }));
     const card = cardOf('Retrieval and evaluation');
     const row = (text: string) => within(card.getByText(text).closest('li') ?? document.body);
-    // The row's own label is the lead's, once; the two weaker items each say what they are.
+    // The row’s own label is the lead’s, once; the two weaker items each say what they are.
     expect(card.getAllByText('Confirmed by a second source')).toHaveLength(1);
     expect(row('authored 412 of 460 commits').queryByText(/Strong|Medium|Supporting/)).toBeNull();
     expect(row('contract tests on every endpoint').getByText('Medium')).toBeTruthy();
@@ -813,7 +813,7 @@ describe('CandidateProfile: competency by competency', () => {
       lead: { strength: 'supporting', provenance: 'claim' },
       items: [
         { id: 'i5', excerpt: 'cut cost per request by 40%', highlighted: false, own: null },
-        // A second claim, stored at another strength: it reads under the row's claim label, with no label of its own.
+        // A second claim, stored at another strength: it reads under the row’s claim label, with no label of its own.
         {
           id: 'i6',
           excerpt: 'ran the on-call rota',
@@ -880,7 +880,7 @@ describe('CandidateProfile: competency by competency', () => {
     expect(screen.queryByRole('link', { name: /412 of 460 commits/ })).toBeNull();
   });
 
-  // SAFETY: mutation check: the note's excerpt drawn through EvidenceHighlight -> this test failed (the excerpt was highlighted)
+  // SAFETY: mutation check: the note’s excerpt drawn through EvidenceHighlight -> this test failed (the excerpt was highlighted)
   it('Scenario: Unusual content is shown neutrally with its cited excerpt, and changes no score, strength or tag', () => {
     const without = showOpen(ready(scored, null, { competencies: [retrieval, arabic] }));
     const before = [...without.container.querySelectorAll('article')].map((a) => a.textContent);

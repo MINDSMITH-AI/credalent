@@ -73,7 +73,7 @@ vi.mock('./people', () => ({}));
 vi.mock('./auth', () => ({
   getIdentity: () => ({ getUser: async (id: string) => ({ id, displayName: h.members[id]?.name ?? null }) }),
 }));
-// Partial: modules the endpoint's tools import create their metrics (`meter`) when loaded.
+// Partial: modules the endpoint’s tools import create their metrics (`meter`) when loaded.
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual<object>()), ...h.telemetry }));
 
 // A grant whose user has already said which workspace to use on it, unless `workspaceChosen` is false (AIV-P1-245).
@@ -149,7 +149,7 @@ beforeEach(() => {
         tx: {} as WorkspaceContext['tx'],
       }),
   );
-  // The app's rule for a job-scoped action: a hiring owner needs a grant on the job (none here).
+  // The app’s rule for a job-scoped action: a hiring owner needs a grant on the job (none here).
   h.workspaces.authorize.mockImplementation(async (ctx: WorkspaceContext, _action: string, resource?: unknown) => {
     if (ctx.role === 'hiring_owner' && resource) throw new ForbiddenError();
   });
@@ -208,7 +208,7 @@ describe('Scenario: A call without a token starts the OAuth flow', () => {
 });
 
 describe('serverInfo (AIV-P1-242)', () => {
-  it("names itself Credalent with the brand mark from this server's origin (AIV-P1-242)", async () => {
+  it('names itself Credalent with the brand mark from this server’s origin (AIV-P1-242)', async () => {
     const response = await POST(rpc('initialize', initialize, { authorization: 'Bearer t-ayesha' }));
     expect(((await response.json()) as { result: { serverInfo: object } }).result.serverInfo).toMatchObject({
       name: 'credalent',
@@ -220,7 +220,7 @@ describe('serverInfo (AIV-P1-242)', () => {
 });
 
 describe('Scenario: A token for another audience is refused', () => {
-  // SAFETY: mutation check: refused on `!token` instead of `!grant` (findAccessToken's answer ignored) -> this test failed
+  // SAFETY: mutation check: refused on `!token` instead of `!grant` (findAccessToken’s answer ignored) -> this test failed
   it('a token issued for another resource is 401 and no tool runs', async () => {
     h.grants['t-other'] = {
       grantId: 'grant-other',
@@ -238,8 +238,8 @@ describe('Scenario: A token for another audience is refused', () => {
   });
 });
 
-describe("Scenario: whoami answers in the member's active workspace", () => {
-  // A session tool since AIV-P1-245: her own memberships, keyed on the token's user; no workspace is opened.
+describe('Scenario: whoami answers in the member’s active workspace', () => {
+  // A session tool since AIV-P1-245: her own memberships, keyed on the token’s user; no workspace is opened.
   it('returns her name, role and workspace, in her active workspace', async () => {
     const result = await callTool(POST, 't-ayesha', 'whoami');
     expect(result.structuredContent).toEqual({
@@ -257,7 +257,7 @@ describe("Scenario: whoami answers in the member's active workspace", () => {
   });
 
   // SAFETY: mutation check: opened `parsed.workspaceId ?? activeWorkspace(...)` in mcpTool -> this test failed (Demo opened)
-  it("a tool whose input names another workspace still runs in the caller's active one", async () => {
+  it('a tool whose input names another workspace still runs in the caller’s active one', async () => {
     const named = mcpEndpoint([
       mcpTool('member.self', async (ctx) => ({ workspace: ctx.workspaceId }), {
         name: 'whoami',
@@ -331,7 +331,7 @@ describe("Scenario: whoami answers in the member's active workspace", () => {
     expect(tools.find((tool) => tool.name === 'add_cvs_from_chat')).toMatchObject({
       _meta: { 'openai/fileParams': ['files'] },
     });
-    // A write tool takes the preview's confirmationId beside its own input (AIV-P1-230).
+    // A write tool takes the preview’s confirmationId beside its own input (AIV-P1-230).
     expect(tools.find((tool) => tool.name === 'create_job_draft')?.inputSchema).toMatchObject({
       properties: { confirmationId: { type: 'string' }, title: { type: 'string' } },
       required: ['title', 'jobTypeId', 'description'],
@@ -350,7 +350,7 @@ describe("Scenario: whoami answers in the member's active workspace", () => {
     const listed = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
     const { tools } = ((await listed.json()) as { result: { tools: { name: string; title?: string }[] } }).result;
     expect(tools.find((tool) => tool.name === 'list_workspaces')?.title).toBe('List your workspaces');
-    expect(tools.find((tool) => tool.name === 'get_ranking')?.title).toBe("Show a job's ranking");
+    expect(tools.find((tool) => tool.name === 'get_ranking')?.title).toBe('Show a job’s ranking');
     for (const tool of tools) expect(tool.title, tool.name).toMatch(/^[A-Z][^_]+$/);
     const init = await POST(rpc('initialize', initialize, { authorization: 'Bearer t-ayesha' }));
     const { instructions } = ((await init.json()) as { result: { instructions?: string } }).result;
@@ -375,7 +375,7 @@ describe('Scenario: Role and job scoping are the same as in the app', () => {
     });
   });
 
-  it("authorises the stored record's job before the handler runs", async () => {
+  it('authorises the stored record’s job before the handler runs', async () => {
     const result = await callTool(jobTool, 't-ayesha', 'whoami', { applicationId: 'app-1' });
     expect(result.structuredContent).toEqual({ title: 'Senior AI Engineer' });
     expect(jobOf).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: MERIDIAN }), { applicationId: 'app-1' });
@@ -443,7 +443,7 @@ describe('Scenario: Arguments and results stay out of telemetry', () => {
   });
 
   // SAFETY: mutation check: rethrew the error from mcpTool (the SDK sends its message) -> this test failed
-  it("a failing tool sends a fixed sentence, and logs the error's type, never its message", async () => {
+  it('a failing tool sends a fixed sentence, and logs the error’s type, never its message', async () => {
     const result = await callTool(
       candidateTool(async () => {
         throw new TypeError(`${NAME} (${CANDIDATE}) not found`);
@@ -461,7 +461,7 @@ describe('Scenario: Arguments and results stay out of telemetry', () => {
     expect(recorded()).toContain('"credalent.mcp.outcome":"error"');
   });
 
-  // SAFETY: mutation check: returned the handler's result without output.parse -> this test failed (the email left)
+  // SAFETY: mutation check: returned the handler’s result without output.parse -> this test failed (the email left)
   it('a result field the output schema does not name never leaves', async () => {
     const result = await callTool(
       candidateTool(async () => ({ name: NAME, email: 'sara@example.com' }) as { name: string }),
@@ -522,7 +522,7 @@ describe('The call is audited, last', () => {
   });
 });
 
-// AIV-P1-227 (ADR-021 point 2): off until a workspace admin turns it on. A tool the switch governs, under list_jobs's
+// AIV-P1-227 (ADR-021 point 2): off until a workspace admin turns it on. A tool the switch governs, under list_jobs’s
 // name with a stand-in handler; the real list_jobs and get_job are refused through the route below (AIV-P1-229).
 const listJobs = vi.fn(async () => ({ titles: ['Senior AI Engineer'] }));
 const governed = mcpEndpoint([
@@ -619,7 +619,7 @@ describe('With ChatGPT and Claude off, the workspace tools answer and the job to
 });
 
 // AIV-P1-245: the first call after a recruiter connects ChatGPT or Claude lands in the right workspace. The real tools
-// through the route, and a stand-in workspace tool under list_jobs's name (`ran`) that reports where it ran.
+// through the route, and a stand-in workspace tool under list_jobs’s name (`ran`) that reports where it ran.
 const ran = vi.fn(async (ctx: WorkspaceContext) => ({ workspace: ctx.workspaceId }));
 const standIn = mcpEndpoint([
   mcpTool('job.list', ran, {
@@ -630,7 +630,7 @@ const standIn = mcpEndpoint([
   }),
 ]);
 const NO_WORKSPACE =
-  'You are signed in and not in a workspace yet. Create your workspace in Credalent: https://app.credalent.example/app\n' +
+  'You are signed in and not in a workspace yet. Create workspace in Credalent: https://app.credalent.example/app\n' +
   'Joining a team instead? Ask your workspace admin to add you to their workspace.';
 const outcome = () =>
   Object.assign({}, ...h.telemetry.annotateSpan.mock.calls.map(([a]) => a))['credalent.mcp.outcome'] as string;
@@ -681,7 +681,7 @@ describe('Scenario: One workspace runs without asking', () => {
   });
 });
 
-// Ayesha's calls: list_jobs is the stand-in; switch_workspace is the real tool, through the route.
+// Ayesha’s calls: list_jobs is the stand-in; switch_workspace is the real tool, through the route.
 const call = (name: string, args: object = {}) =>
   callTool(name === 'list_jobs' ? standIn : POST, 't-ayesha', name, args);
 
@@ -730,7 +730,7 @@ describe('Scenario: Several workspaces are asked about once per grant', () => {
 });
 
 describe('Scenario Outline: A workspace that is not open says why', () => {
-  // Under get_job's name: a write tool, as create_job_draft will be (AIV-P1-231). The module refuses a write while the
+  // Under get_job’s name: a write tool, as create_job_draft will be (AIV-P1-231). The module refuses a write while the
   // workspace is not active (`allowedWhile`, proven in modules/workspaces/src/application/context.test.ts).
   const write = vi.fn(async () => ({ id: 'draft' }));
   const writeTool = mcpEndpoint([

@@ -49,7 +49,7 @@ test('Scenario Outline: each page has its own context and suggestions', async ({
     [
       `/app/candidates/${ids.sara}?job=${ids.job}`,
       /^Context: Sara Al Qahtani, Senior AI Engineer$/,
-      "Explain this candidate's ranking with citations",
+      'Explain this candidate’s ranking with citations',
     ],
   ] as const) {
     await page.goto(path);

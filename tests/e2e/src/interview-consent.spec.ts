@@ -98,7 +98,7 @@ const audited = async (name: Name) =>
   )[0]?.n;
 
 /** What the interviewer's live page shows of the answers. */
-const liveBadges = (page: Page) => page.getByRole('list', { name: "Candidate's answers" });
+const liveBadges = (page: Page) => page.getByRole('list', { name: 'Candidate’s answers' });
 
 test.beforeAll(async () => {
   const stamp = Date.now();

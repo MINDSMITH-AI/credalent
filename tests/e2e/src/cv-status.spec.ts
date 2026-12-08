@@ -169,7 +169,7 @@ test.beforeAll(async () => {
 });
 
 const REFUSED_MAPPING =
-  "Not assessed automatically: the AI declined to read this candidate's evidence. Open the evidence and review it yourself.";
+  'Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.';
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
 
@@ -188,7 +188,7 @@ test('Scenario: Each row says its own status, the footer counts every row, a ban
   await expect(row(page, 'Reading the CV…')).toHaveCount(1);
   await expect(row(page, 'Could not be read automatically')).toHaveCount(1);
   await expect(row(page, 'We could not read this CV. Try again.')).toHaveCount(1);
-  await expect(row(page, "Waiting for tomorrow's AI allowance")).toHaveCount(1);
+  await expect(row(page, 'Waiting for tomorrow’s AI allowance')).toHaveCount(1);
   await expect(row(page, 'We could not assess this CV. Try again.')).toHaveCount(1);
   // AIV-P1-136: a CV the content filter refused is for a person to read; it stays on the ranking, with no retry.
   await expect(

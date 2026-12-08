@@ -32,7 +32,7 @@ export async function signUpWorkspace(browser: Browser, baseURL: string, email: 
   await signIn(page, { email });
   await page.getByLabel('Company').fill(name);
   await page.getByLabel('What do you hire for most?').selectOption({ label: 'AI and LLM engineering' });
-  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText(WAITING)).toBeVisible();
   return { page, context };

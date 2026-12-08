@@ -60,7 +60,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   // Only the first attempt finds it live.
   if (await remove.count()) {
     await remove.click();
-    await page.getByRole('button', { name: `Confirm delete ${LEDGER}` }).click();
+    await page.getByRole('button', { name: `Confirm retire ${LEDGER}` }).click();
   }
   await expect(row(page, LEDGER)).toContainText('Deleted');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
@@ -93,7 +93,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     .getByLabel('Job description')
     .fill('You will build the internal tools our studio team uses to plan their week.');
   await page.getByRole('button', { name: 'Draft competencies' }).click();
-  await page.getByText('Add industry skills').click();
+  await page.getByText('Add industry competencies').click();
   const packs = page.getByRole('list', { name: 'Industries' }).getByRole('button');
   await expect(packs.filter({ hasText: `${added} and insurtech` })).toHaveCount(1);
 });

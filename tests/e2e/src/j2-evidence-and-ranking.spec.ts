@@ -133,7 +133,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) await tick(page, name);
   await bar(page).getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Candidates compared skill by skill' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Candidates compared competency by competency' })).toBeVisible();
   await expectAccessibleInBothThemes(page);
 
   // All candidates: Sara once, with the same figures.

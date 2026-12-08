@@ -180,14 +180,7 @@ test('Scenario: Nothing links into the closed candidate site from the website, a
 }) => {
   await expectNoPriceOrCandidateLink(page, '/');
   await expect(page.getByRole('link', { name: 'For candidates' })).toHaveCount(0);
-  for (const name of [
-    'Skip to content',
-    'Credalent home',
-    'How it works',
-    'Jobs we cover',
-    'Why trust it',
-    'Sign in',
-  ]) {
+  for (const name of ['Skip to content', 'Credalent home', 'How it works', 'Job families', 'Why trust it', 'Sign in']) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name, exact: true }).first()).toBeFocused();
   }

@@ -179,7 +179,7 @@ describe('A send with no answer', () => {
     fake.sendResults.mockRejectedValueOnce(new Error('offline'));
     await press(dialog, 'Send email');
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      'We could not confirm this send. It may have gone. Close this and check "Results emailed" before you send again.',
+      'We could not confirm this send. It may have gone. Close this and check “Results emailed” before you send again.',
     );
     expect(dialog.textContent).not.toContain('Nothing was sent');
     expect(fake.refresh).toHaveBeenCalledOnce();
@@ -192,11 +192,11 @@ describe('A send with no answer', () => {
 
   // SAFETY: mutation check: kept the first send id for the changed report -> this test failed (the server would skip
   // everyone the first try reached, and the dialog say the new report was sent)
-  // SAFETY: mutation check: took each preview's own send id -> this test failed (the first report sent twice)
+  // SAFETY: mutation check: took each preview’s own send id -> this test failed (the first report sent twice)
   it('a pack that changed after it is a new send, beside the warning; the first report again keeps its send id', async () => {
     const changed = { status: 'error', error: 'changed' };
     const earlier =
-      'An earlier send could not be confirmed and may have gone. Close this and check "Results emailed" before you send again.';
+      'An earlier send could not be confirmed and may have gone. Close this and check “Results emailed” before you send again.';
     const alerts = () =>
       within(dialog)
         .getAllByRole('alert')

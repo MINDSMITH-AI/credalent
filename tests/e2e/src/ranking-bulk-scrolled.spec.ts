@@ -17,7 +17,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, focusInView, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-165 (section 9, causes found 1): the bulk bar's "Choose for interview" and "Add to decision pack" on a ranking
+// AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
 // of 30, scrolled as a pilot recruiter scrolls it. This spec has a workspace of its own: Ayesha Perera (admin) and a
 // Senior AI Engineer job with an approved scoring guide and no hiring owner; Maria Santos and Priya Nair assessed at 55, and 28
 // synthetic applicants not yet scored. The bar sits above the table, so a person who ticked rows near the bottom
@@ -183,7 +183,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
     await page.keyboard.press('Space');
     await expect(box(page, name)).toBeChecked();
   }
-  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
+  await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   for (const name of ASSESSED)
@@ -234,8 +234,8 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> the
-// "Choose for interview" outline failed (row 25 showed "Round 1, not scheduled yet" after the reload)
-for (const action of ['Choose for interview', 'Add to decision pack']) {
+// "Invite to interview" outline failed (row 25 showed "Round 1, not scheduled yet" after the reload)
+for (const action of ['Invite to interview', 'Add to decision pack']) {
   test(`Scenario Outline: The preview card is visible and focused on a scrolled ranking (${action})`, async ({
     page,
   }) => {
@@ -270,7 +270,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openRanking(page);
     await scrollAndTick(page, ROW_25);
-    await clickInBarAtTop(page, 'Choose for interview');
+    await clickInBarAtTop(page, 'Invite to interview');
     await expectPreviewInViewAndFocused(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);

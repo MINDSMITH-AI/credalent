@@ -195,7 +195,7 @@ for (const theme of themes) {
     await expect(page).toHaveTitle('Senior AI Engineer: Interviews · Credalent');
     await expect(
       page.getByText(
-        'No candidate is chosen for interview yet. On the ranking, tick the candidates to interview and choose “Choose for interview”. Nobody is contacted.',
+        'No candidate is chosen for interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('table', { name: 'Interviews' })).toHaveCount(0);
@@ -445,7 +445,7 @@ for (const theme of themes) {
     await signIn(page, { email: creator });
     await openProfile(page, 'Maria Santo');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const dialog = page.getByRole('dialog', { name: "Correct the candidate's name" });
+    const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
     await expect(async () => {
       await page.getByRole('button', { name: 'Correct name' }).click({ timeout: 1000 });
       await expect(dialog).toBeVisible({ timeout: 1000 });
@@ -466,7 +466,7 @@ for (const theme of themes) {
 test('Scenario: The recruiter can correct a name, audited, by keyboard', async ({ page }) => {
   await signIn(page, { email: creator });
   await openProfile(page, 'Maria Santo');
-  const dialog = page.getByRole('dialog', { name: "Correct the candidate's name" });
+  const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
   const open = page.getByRole('button', { name: 'Correct name' });
   await expect(async () => {
     await open.focus();
