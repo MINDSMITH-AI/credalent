@@ -113,7 +113,8 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     const email = `nadia+other-${theme}-${Date.now()}@example.com`;
     const urls: string[] = [];
-    page.on('request', (r) => r.isNavigationRequest() && urls.push(decodeURIComponent(r.url())));
+    page.on('request', (r) => urls.push(decodeURIComponent(r.url())));
+    page.on('framenavigated', (f) => urls.push(decodeURIComponent(f.url())));
     await signIn(page, { email });
     const focus = page.getByLabel('What do you hire for most?');
     const other = page.getByLabel('Tell us what you hire for');
@@ -133,8 +134,6 @@ for (const theme of themes) {
     const posts: string[] = [];
     page.on('request', (r) => r.method() === 'POST' && r.headers()['next-action'] && posts.push(r.url()));
     await page.getByRole('button', { name: 'Create your workspace' }).click();
-    // SAFETY: mutation check: removed the preventDefault in onSubmit (useCreateWorkspaceController) -> this test failed
-    await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
 
     // From the keyboard: the select, then the new field, then the button.
     await other.fill('');
@@ -147,11 +146,14 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
     // Exactly one server action ran, and it was the valid submit: the 201-character click sent nothing.
+    // SAFETY: mutation check: removed the preventDefault in onSubmit -> posts had length 2 at this assertion
     expect(posts).toHaveLength(1);
+    await expect(page).toHaveURL(/\/app$/);
 
     expect(await storedFocus(email)).toEqual([{ focus: 'other', other: 'Clinical research coordinators' }]);
-    // The text is in no URL the browser visited (it was posted to a server action).
-    expect(urls.filter((url) => /Clinical research/.test(url))).toEqual([]);
+    // The text is in no request or page URL: it travels in a server action's body, and the page stays on /app.
+    // SAFETY: mutation check: appended the text to the redirect target in createWorkspace -> the toHaveURL above failed
+    expect(urls.filter((url) => /Clinical/.test(url))).toEqual([]);
   });
 }
 

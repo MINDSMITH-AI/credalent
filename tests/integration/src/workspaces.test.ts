@@ -139,6 +139,7 @@ describe('Scenario: What I hire for, when it is "Something else", is stored with
     // The audit entry holds no copy of the text (AIV-P1-060 "no audit reason contains the text").
     const entries = await audit.listFor(withText.id, { type: 'workspace', id: withText.id });
     expect(entries.length).toBeGreaterThan(0);
+    // SAFETY: mutation check: put hiringFocusOther into the workspace.created audit entry -> this test failed
     expect(JSON.stringify(entries)).not.toMatch(/Clinical research/);
     expect((await newWorkspace('No Text Co')).hiringFocusOther).toBeNull();
     await expect(
