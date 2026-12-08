@@ -2,6 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { offersLink } from '@/features/candidate-applications/services/offersLink.ts';
 import { PortalGone } from '@/features/evidence-portal/components/PortalPage.tsx';
 import { loadPortal } from '@/features/evidence-portal/services/loadPortal.ts';
+import { notFound } from 'next/navigation';
 import { Portal, Sent } from './Portal.tsx';
 
 // Public (AIV-P1-041): the link from an evidence request email. The token in the path is the only credential; the page
@@ -11,8 +12,11 @@ import { Portal, Sent } from './Portal.tsx';
 export default async function PortalRoute({ params }: PageProps<'/r/[token]'>) {
   const { token } = await params;
   const loaded = await loadPortal(token);
-  if (loaded.status !== 'open')
-    return <PortalGone message={(await getTranslations(defaultLocale, defaultTimeZone))(`portal.${loaded.status}`)} />;
+  // A link that does not work is a 404 with the neutral page of (portal)/not-found.tsx (AIV-P1-346).
+  if (loaded.status !== 'open') {
+    if (loaded.status === 'gone') notFound();
+    return <PortalGone message={(await getTranslations(defaultLocale, defaultTimeZone))('portal.limited')} />;
+  }
   if (loaded.page.answered) return <Sent token={token} page={loaded.page} branding={loaded.branding} />;
   // A signed-in candidate may link the answer to their account (AIV-P3-013); the page is otherwise the guest's.
   return <Portal token={token} page={loaded.page} branding={loaded.branding} offersLink={await offersLink(token)} />;

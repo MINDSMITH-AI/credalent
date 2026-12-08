@@ -72,7 +72,7 @@ export function AuthPage({ wordmark, headline, points, title, lead, children }: 
           </ul>
         </div>
       </aside>
-      <main id="content" className={`${pad} flex flex-[6_1_420px] items-center justify-center`}>
+      <main id="content" tabIndex={-1} className={`${pad} flex flex-[6_1_420px] items-center justify-center`}>
         <div className="flex w-full max-w-110 flex-col gap-6">
           <div className="flex flex-col gap-2">
             <h1 className="font-display text-[32px] leading-10 font-bold tracking-[-0.02em] text-balance">{title}</h1>

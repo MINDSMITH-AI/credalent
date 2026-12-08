@@ -248,7 +248,7 @@ test('Scenario: A tampered request after "Use another account" still ends at not
     from: `/sign-in?next=${encodeURIComponent(tampered)}`,
   });
   await expect(page).toHaveURL(/\/oauth\/consent\?/);
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0);
 });
 

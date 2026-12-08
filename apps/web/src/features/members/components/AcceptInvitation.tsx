@@ -11,7 +11,11 @@ type AcceptInvitationProps = {
 /** The invitation link's page: what the invitation is, or why it no longer works, and the next step. */
 export function AcceptInvitation({ title, body, children }: AcceptInvitationProps) {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-6 py-10">
+    <main
+      id="content"
+      tabIndex={-1}
+      className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-6 py-10"
+    >
       <h1 className="font-display text-title tracking-tight text-text">{title}</h1>
       <p className="text-body text-text-2">{body}</p>
       {children}

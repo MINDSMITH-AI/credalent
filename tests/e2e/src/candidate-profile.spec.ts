@@ -874,14 +874,14 @@ test('Scenario: Another workspace: a candidate id or a job from another workspac
     sara.replace(/\?.*$/, ''),
   ]) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
     await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
   }
   // The creator of this spec's workspace opens AP's Sara by her address: their workspace has neither her nor the job.
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: creator });
   await page.goto(sara);
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   await expect(page.getByText('Sara Al Qahtani')).toHaveCount(0);
 });
 

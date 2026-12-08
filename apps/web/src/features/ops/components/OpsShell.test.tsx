@@ -7,7 +7,6 @@ import { OpsShell, type OpsShellProps } from './OpsShell.tsx';
 afterEach(cleanup);
 
 const labels: OpsShellProps['labels'] = {
-  skipToContent: 'Skip to content',
   home: 'Credalent operations',
   overview: 'Overview',
   nav: 'Operations',

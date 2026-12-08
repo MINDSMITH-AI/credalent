@@ -156,7 +156,7 @@ test('an interviewer cannot open the Inbox: not found, and no link in the sideba
   await signIn(page, { email: 'noor.panel@example.com' });
   await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Inbox/ })).toHaveCount(0);
   await page.goto('/app/inbox');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
 });
 
 for (const theme of themes) {

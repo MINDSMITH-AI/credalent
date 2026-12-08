@@ -30,7 +30,7 @@ test('the hiring owner fixture is signed in, on a desk without the recruiter que
   await page.goto('/app');
   await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
   await page.goto('/app/settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
 });
 
 test('the candidate fixture lands on My applications', async ({ candidate: page }) => {

@@ -329,14 +329,11 @@ describe('Recruiter app shell', () => {
     expect(await within(dialog).findByRole('link', { name: 'Sara Al Qahtani · Senior AI Engineer' })).toBeTruthy();
   });
 
-  it('Scenario: Keyboard users can skip the navigation', async () => {
+  it('Scenario: Keyboard users can skip the navigation: main is the root layout skip link target', async () => {
     renderShell();
-    await userEvent.tab();
-    const skip = screen.getByRole('link', { name: 'Skip to content' });
-    expect(document.activeElement).toBe(skip);
     const main = screen.getByRole('main');
-    // The browser moves focus to the fragment target; tabIndex -1 is what makes <main> focusable for it.
-    expect(skip.getAttribute('href')).toBe(`#${main.id}`);
+    // The skip link is in the root layout (AIV-P1-346); tabIndex -1 is what makes <main> focusable for its fragment.
+    expect(main.id).toBe('content');
     expect(main.tabIndex).toBe(-1);
     expect(main.textContent).toBe('Page body');
   });

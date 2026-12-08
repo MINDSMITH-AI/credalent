@@ -90,8 +90,9 @@ for (const theme of themes) {
     const response = await page.goto(`/app/jobs/${id}/calibrate`);
     expect(response?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
+    // AIV-P1-346: a signed-in recruiter's 404 leads back to the desk.
+    await expect(page.getByRole('main').getByRole('link', { name: 'Go to your desk' })).toHaveAttribute('href', '/app');
     await expectAccessible(page);
   });
 }
@@ -251,6 +252,7 @@ test('Scenario: Done steps are ticked, announced as done', async ({ page }) => {
 
 // AIV-P1-279 "A hiring owner sees the same stepper on a granted job": Head of Engineering owns Senior AI Engineer and
 // is not granted Senior Product Manager, Payments (seed.ts).
+// SAFETY: mutation check: setJobScope always 'all' and authorize() allowing every action -> this test failed (job title on the page)
 test('Scenario: A hiring owner sees the same stepper on a granted job', async ({ page, context }) => {
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior AI Engineer');
@@ -269,7 +271,12 @@ test('Scenario: A hiring owner sees the same stepper on a granted job', async ({
   await page.goto(`/app/jobs/${id}/candidates`);
   await expect(stages(page)).toHaveCount(6);
   expect(await names()).toEqual(recruiterSees);
-  expect((await page.goto(`/app/jobs/${ungranted}/rubric`))?.status()).toBe(403);
+  // AIV-P1-346: the 403 page never names the job she is not granted, in the page or the tab.
+  const refused = await page.goto(`/app/jobs/${ungranted}/rubric`);
+  expect(await page.locator('body').innerText()).not.toContain('Senior Product Manager');
+  expect(await page.title()).not.toContain('Senior Product Manager');
+  expect(refused?.status()).toBe(403);
+  await expect(page.getByText('403', { exact: true })).toBeVisible();
 });
 
 // AIV-P1-255 "The step bar wraps whole steps at 200% zoom, without overlap". That the six sit on one row at 1280 px

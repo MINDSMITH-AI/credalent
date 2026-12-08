@@ -35,6 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Only the strings the root error page reads (RootError) cross to the client; nested layouts bring their own provider.
   const { messages, ...intl } = await intlConfig(locale, defaultTimeZone);
   const { errorTitle, retry } = messages.access;
+  const t = await getTranslations(locale, defaultTimeZone);
   return (
     <html
       lang={locale}
@@ -43,6 +44,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       className={`${bricolage.variable} ${hanken.variable} ${jetbrains.variable}`}
     >
       <body>
+        {/* On every page (AIV-P1-346); each page's main is `id="content"`. */}
+        <a
+          href="#content"
+          className="sr-only rounded-control bg-action px-3 py-2 font-semibold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 print:hidden"
+        >
+          {t('shell.skipToContent')}
+        </a>
         <RootIntl {...intl} messages={{ access: { errorTitle, retry } }}>
           {children}
         </RootIntl>

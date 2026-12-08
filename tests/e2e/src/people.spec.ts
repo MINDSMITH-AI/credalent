@@ -101,7 +101,7 @@ test('an interviewer cannot open Candidates: not found, and no link in the sideb
   // The page streams behind loading.tsx, so the refusal is the not-found page, not a 404 status; requireScreen refuses
   // before anything is read.
   const response = await page.goto('/app/candidates');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   expect(await response?.text()).not.toContain('Sara Al Qahtani');
 });
 

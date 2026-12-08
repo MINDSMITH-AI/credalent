@@ -1,5 +1,6 @@
-import { ClientLinkGone } from '@/features/decision-pack/components/ClientPack.tsx';
+import { ClientLinkLimited } from '@/features/decision-pack/components/ClientPack.tsx';
 import { loadClientShare } from '@/features/decision-pack/services/loadClientShare.ts';
+import { notFound } from 'next/navigation';
 import { ClientShare } from './ClientShare.tsx';
 
 // Public (AIV-P2-013): the link a recruiter shared with a client. The token in the path is the only credential; the
@@ -8,7 +9,9 @@ import { ClientShare } from './ClientShare.tsx';
 export default async function ClientSharePage({ params }: PageProps<'/share/[token]'>) {
   const { token } = await params;
   const loaded = await loadClientShare(token);
-  if (loaded.status !== 'open') return <ClientLinkGone status={loaded.status} />;
+  // Unknown, expired and revoked read alike: the 404 page of (client)/not-found.tsx (AIV-P1-346).
+  if (loaded.status === 'limited') return <ClientLinkLimited />;
+  if (loaded.status !== 'open') notFound();
   return (
     <ClientShare token={token} view={loaded.view} share={loaded.share} sent={loaded.sent} decided={loaded.decided} />
   );

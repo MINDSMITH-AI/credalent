@@ -12,7 +12,9 @@ test('Scenario Outline: The console fails closed without a valid operator list (
   await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
   const response = await page.goto('/ops');
   expect(response?.status()).toBe(403);
-  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  // No workspace yet, so not told to ask a workspace admin (AIV-P1-346).
+  await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
+  await expect(page.getByText('Sign in with an account that has access.')).toBeVisible();
   await expect(page.getByText('Credalent operations')).toHaveCount(0);
 });
 

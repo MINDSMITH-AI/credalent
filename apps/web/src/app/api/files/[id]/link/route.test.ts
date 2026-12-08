@@ -8,7 +8,9 @@ const LINK = `https://blob.credalent.example/evidence/w/1/${FILE_ID}?sig=test`;
 const issueReadLink = vi.fn();
 let configured = true;
 let member = true;
+let signedIn = true;
 vi.mock('@/server/files', () => ({ getFiles: () => (configured ? { files: { issueReadLink } } : null) }));
+vi.mock('@/server/auth', () => ({ getSessionUserId: async () => (signedIn ? 'U1' : null) }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => (member ? { value: await fn({}) } : null),
 }));
@@ -25,6 +27,7 @@ const get = (id: string) =>
 beforeEach(() => {
   configured = true;
   member = true;
+  signedIn = true;
   issueReadLink.mockReset();
 });
 
@@ -45,6 +48,18 @@ describe('GET /api/files/[id]/link', () => {
     issueReadLink.mockResolvedValue(null);
     const response = await get(FILE_ID);
     expect([response.status, response.headers.get('location')]).toEqual([404, null]);
+  });
+
+  // SAFETY: mutation check: removed the hasSession() guard in route.ts -> this test failed
+  it('Scenario: A route handler without a session answers 401 JSON, with no redirect and no detail', async () => {
+    signedIn = false;
+    const response = await get(FILE_ID);
+    expect([response.status, response.headers.get('location'), await response.json()]).toEqual([
+      401,
+      null,
+      { error: 'unauthorized' },
+    ]);
+    expect(issueReadLink).not.toHaveBeenCalled();
   });
 
   it('with no active workspace the answer is the 403 page, never a link', async () => {

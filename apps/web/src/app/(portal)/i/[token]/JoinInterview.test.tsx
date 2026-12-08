@@ -101,13 +101,9 @@ describe('JoinInterview', () => {
     confirm.mockResolvedValueOnce({ status: 'gone' });
     show();
     fireEvent.click(screen.getByRole('checkbox', { name: 'I have read the guidelines' }));
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'This interview link is no longer open. Reply to your invitation email if you need a new one.',
-        ),
-      ).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText('Ask the person who sent it for a new link.')).toBeTruthy());
+    // The neutral words of the 404 page (AIV-P1-346), never why the link closed.
+    expect(screen.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeTruthy();
     expect(screen.queryByText(/Senior AI Engineer/)).toBeNull();
   });
 
@@ -224,13 +220,7 @@ describe('JoinInterview', () => {
     record.mockResolvedValueOnce({ status: 'gone' });
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Save my answers' }));
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'This interview link is no longer open. Reply to your invitation email if you need a new one.',
-        ),
-      ).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText('Ask the person who sent it for a new link.')).toBeTruthy());
     expect(screen.queryByText(/Senior AI Engineer/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save my answers' })).toBeNull();
   });

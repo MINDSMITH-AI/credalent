@@ -151,7 +151,7 @@ test("Scenario: Another workspace's interviews are not reachable", async ({ page
   await signIn(page, { email: 'nadia@example.com' });
   for (const path of [theirs ?? '', '/app/interviews/0190d4a2-0000-7000-8000-00000000beef', '/app/interviews/daniel']) {
     expect((await page.goto(path))?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   }
 });
 

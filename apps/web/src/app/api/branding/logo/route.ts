@@ -1,11 +1,13 @@
 import { getCleanFileReader } from '@/server/files';
 import { logoResponse } from '@/server/logoResponse';
+import { hasSession, unauthorizedJson } from '@/server/unauthorizedJson';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 
 // The active workspace's logo (AIV-P2-077, ADR-016 point 2), for its signed-in members: the decision pack, its preview
 // and Settings. Read from the clean stored file in the member's workspace-scoped transaction, never through a storage
 // link. `v` is the file id, so a new logo has a new address and the browser may keep this one.
 export async function GET(): Promise<Response> {
+  if (!(await hasSession())) return unauthorizedJson();
   const read = getCleanFileReader();
   if (!read) return new Response(null, { status: 404 });
   const result = await inActiveWorkspace(async (ctx) => {

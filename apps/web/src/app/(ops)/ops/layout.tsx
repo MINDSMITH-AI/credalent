@@ -25,7 +25,6 @@ export default async function OpsLayout({ children }: { children: ReactNode }) {
     <RootIntl {...intl}>
       <OpsShellClient
         labels={{
-          skipToContent: t('shell.skipToContent'),
           home: t('ops.title'),
           overview: t('ops.nav.overview'),
           nav: t('ops.nav.label'),

@@ -12,13 +12,16 @@ import { GUIDELINE_LINES, type JoinModel } from '../domain/joinInterview.ts';
 const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
 const lead = 'max-w-[62ch] text-[16px] leading-6 text-text-2';
 
-/** A link that is not open, or too many tries: no name of anyone or of the job. */
+/**
+ * A link that is not open, or too many tries: no name of anyone or of the job. A link that closes mid-visit says what
+ * (portal)/not-found.tsx says, never why it closed (AIV-P1-346).
+ */
 export function JoinClosed({ reason }: { reason: 'gone' | 'limited' }) {
-  const t = useTranslations('interviewJoin');
+  const t = useTranslations();
   return (
     <>
-      <h1 className={heading}>{t('pageTitle')}</h1>
-      <p className={lead}>{t(reason)}</p>
+      <h1 className={heading}>{t(reason === 'gone' ? 'access.linkTitle' : 'interviewJoin.pageTitle')}</h1>
+      <p className={lead}>{t(reason === 'gone' ? 'access.linkBody' : 'interviewJoin.limited')}</p>
     </>
   );
 }
@@ -31,7 +34,8 @@ export function JoinPage({ model, consent }: { model: JoinModel; consent?: React
   const errorId = useId();
   const { page, result } = model;
   const at = new Date(page.scheduledAt);
-  const problem = result && result.status !== 'read' ? result.status : null;
+  // `gone` never reaches here: JoinInterview shows JoinClosed instead.
+  const problem = result && result.status !== 'read' && result.status !== 'gone' ? result.status : null;
   return (
     <>
       <div className="flex flex-col gap-2.5">

@@ -84,7 +84,10 @@ export function ClientPage({
           )}
         </Header>
       </BrandStrip>
-      <Main className="mx-auto flex w-full max-w-295 flex-1 flex-col gap-7 px-[clamp(20px,4vw,56px)] pt-9 pb-10">
+      <Main
+        {...(choices && { id: 'content', tabIndex: -1 })}
+        className="mx-auto flex w-full max-w-295 flex-1 flex-col gap-7 px-[clamp(20px,4vw,56px)] pt-9 pb-10"
+      >
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="flex max-w-160 flex-col gap-2">
             <span className="text-body text-text-2">

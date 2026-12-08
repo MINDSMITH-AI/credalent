@@ -1,7 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@credalent/i18n';
 import { Button } from '@credalent/ui';
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { redirect, unauthorized } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { countWorthYourTime } from '@/features/inbox/services/loadInbox.ts';
 import { countOngoingInterviews } from '@/features/interviews/services/loadInterviews.ts';
@@ -37,7 +37,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   // a removed member lands on their other workspace (AIV-P2-060), and a signed-in user with no workspace (yet, or any
   // more) gets the message below (a platform operator goes to the console instead, AIV-P2-058).
   const userId = await getSessionUserId();
-  if (!userId) redirect('/sign-in');
+  if (!userId) unauthorized();
   const member = await currentMember();
   if (!member) {
     // A platform operator who belongs to no workspace runs Credalent, not a team: the console, not "create one".
