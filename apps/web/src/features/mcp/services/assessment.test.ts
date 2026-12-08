@@ -193,7 +193,7 @@ const leaks = (json: string) => [
   json.includes('@example.com'),
   json.includes('+971'),
   json.includes('Planted CV sentence'),
-  json.includes('github.com'),
+  /github\.com/.test(json),
   json.includes('file-1'),
 ];
 

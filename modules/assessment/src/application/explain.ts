@@ -19,7 +19,7 @@ import {
 import type { Tx } from '@credalent/db';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { log } from '@credalent/observability';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import {
   citationOf,
   factsOf,
@@ -97,52 +97,30 @@ export function explainUseCases(ports: ExplainPorts) {
      * citation, or with a placeholder the snapshot has no fact for, is dropped; an answer off the schema or citing a source it was not given is rejected
      * and the template shown. Cached per snapshot and prompt version. Null with no snapshot, or one on a rubric
      * version that is no longer the approved one (it is being scored again). `candidate.view` on the job, as `getLatestAssessment`.
+     * Three steps (AIV-P1-421): authorise and read in one `inWorkspace` transaction, ask the model with none open, then
+     * store in another, which authorises again.
      */
-    // shortcut: the model is called inside the request's transaction. Worst case is 2 schema attempts x 3 transient
-    // attempts x 45 s plus backoff (about 4.5 min), longer than the 240 s ingress timeout, so a very slow model can drop
-    // the request; two requests for one snapshot may also both call it (the first answer is kept). Move the call to a
-    // worker, or lock per snapshot, if pilot traffic shows either.
+    // shortcut: two requests for one snapshot may both call the model (the first answer is kept); lock per snapshot if
+    // pilot traffic shows it.
     // shortcut: the template is never cached: it is cheap, and the model may be back on the next request.
     async explainRanking(
-      ctx: WorkspaceContext,
+      inWorkspace: InWorkspace,
       candidateId: string,
       jobId: string,
     ): Promise<RankingExplanation | null> {
-      const { storeFor, authorize, candidateJob, now, explanationsFor, ai, approvedRubric, evidence, identifiersOf } =
-        ports;
-      await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
-      const snapshot = await storeFor(ctx.tx).latest(ctx.workspaceId, candidateId, jobId);
-      if (!snapshot) return null;
-      // Read only after the job was authorised above, as the ranked page does.
-      const rubric = await approvedRubric(ctx.tx, ctx.workspaceId, jobId);
-      if (rubric?.id !== snapshot.rubricVersionId) return null;
-      const cache = explanationsFor(ctx.tx);
-      const cached = await cache.get(ctx.workspaceId, snapshot.id, EXPLAIN_RANKING_VERSION);
-      if (cached) return { resultId: snapshot.id, source: 'ai', statements: cached };
-
-      // shortcut: evidence read after the snapshot, so an item recorded since is not yet in the snapshot's citations and
-      // one cited by it but no longer listed is left out; the next snapshot catches up.
-      const facts = factsOf(
-        snapshot,
-        new Map(rubric.competencies.map((c) => [c.id, c.name])),
-        await evidence(ctx, candidateId, jobId),
-      );
-      const template = { resultId: snapshot.id, source: 'template' as const, statements: templateStatements(facts) };
-      if (facts.factsText === null) return template;
-
-      const shown: ExplainSource[] = [
-        { id: FACTS_ID, label: 'Snapshot', kind: 'facts', text: facts.factsText },
-        ...facts.items,
-      ];
+      const prepared = await inWorkspace((ctx) => prepare(ctx, candidateId, jobId));
+      if ('done' in prepared) return prepared.done;
+      const { snapshotId, facts, template, shown, identifiers, workspaceId } = prepared;
       let statements: ExplanationStatement[];
       try {
-        const answer = await ai.generateStructured({
+        // SAFETY: no transaction is open here: a slow model holds no pooled connection (AIV-P1-421).
+        const answer = await ports.ai.generateStructured({
           ...explainRankingRequest(
             shown.map((s) => ({ id: s.id, kind: s.kind === 'facts' ? 'document' : KIND[s.kind], text: s.text })),
           ),
-          workspaceId: ctx.workspaceId,
+          workspaceId,
           jobId,
-          identifiers: await identifiersOf(ctx, candidateId),
+          identifiers,
         });
         const byId = new Map(shown.map((s) => [s.id, s]));
         statements = answer.statements.flatMap(({ text, citations }) => {
@@ -168,23 +146,68 @@ export function explainUseCases(ports: ExplainPorts) {
           { 'credalent.ai.task': 'assessment.explainRanking', 'error.type': (error as Error).name },
           'ranking explanation fell back to the template',
         );
-        await recordFallback('assessment.explainRanking', ctx.workspaceId, jobId);
+        await recordFallback('assessment.explainRanking', workspaceId, jobId);
         return template;
       }
       if (statements.length === 0) {
-        await recordFallback('assessment.explainRanking', ctx.workspaceId, jobId);
+        await recordFallback('assessment.explainRanking', workspaceId, jobId);
         return template;
       }
-      await cache.put({
-        resultId: snapshot.id,
-        promptVersion: EXPLAIN_RANKING_VERSION,
-        workspaceId: ctx.workspaceId,
-        statements,
-        createdAt: now(),
+      return inWorkspace(async (ctx) => {
+        // Authorised again: the member's access may have changed while the model answered.
+        await authorized(ctx, candidateId, jobId);
+        const cache = ports.explanationsFor(ctx.tx);
+        // Stored for the snapshot it was asked for; an answer already stored for it wins (`put` drops the second).
+        await cache.put({
+          resultId: snapshotId,
+          promptVersion: EXPLAIN_RANKING_VERSION,
+          workspaceId: ctx.workspaceId,
+          statements,
+          createdAt: ports.now(),
+        });
+        // Re-read, so a concurrent viewer whose answer lost the insert shows the stored text, not its own.
+        const stored = await cache.get(ctx.workspaceId, snapshotId, EXPLAIN_RANKING_VERSION);
+        return { resultId: snapshotId, source: 'ai' as const, statements: stored ?? statements };
       });
-      // Re-read, so a concurrent viewer whose answer lost the insert shows the stored text, not its own.
-      const stored = await cache.get(ctx.workspaceId, snapshot.id, EXPLAIN_RANKING_VERSION);
-      return { resultId: snapshot.id, source: 'ai', statements: stored ?? statements };
     },
   };
+
+  async function authorized(ctx: WorkspaceContext, candidateId: string, jobId: string) {
+    await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+  }
+
+  /** The read step: authorises, and gives the stored answer or the template, or everything the model call needs. */
+  async function prepare(ctx: WorkspaceContext, candidateId: string, jobId: string) {
+    const { storeFor, explanationsFor, approvedRubric, evidence, identifiersOf } = ports;
+    await authorized(ctx, candidateId, jobId);
+    const snapshot = await storeFor(ctx.tx).latest(ctx.workspaceId, candidateId, jobId);
+    if (!snapshot) return { done: null };
+    // Read only after the job was authorised above, as the ranked page does.
+    const rubric = await approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+    if (rubric?.id !== snapshot.rubricVersionId) return { done: null };
+    const cached = await explanationsFor(ctx.tx).get(ctx.workspaceId, snapshot.id, EXPLAIN_RANKING_VERSION);
+    if (cached) return { done: { resultId: snapshot.id, source: 'ai' as const, statements: cached } };
+
+    // shortcut: evidence read after the snapshot, so an item recorded since is not yet in the snapshot's citations and
+    // one cited by it but no longer listed is left out; the next snapshot catches up.
+    const facts = factsOf(
+      snapshot,
+      new Map(rubric.competencies.map((c) => [c.id, c.name])),
+      await evidence(ctx, candidateId, jobId),
+    );
+    const template = { resultId: snapshot.id, source: 'template' as const, statements: templateStatements(facts) };
+    if (facts.factsText === null) return { done: template };
+    const shown: ExplainSource[] = [
+      { id: FACTS_ID, label: 'Snapshot', kind: 'facts', text: facts.factsText },
+      ...facts.items,
+    ];
+    return {
+      snapshotId: snapshot.id,
+      facts,
+      template,
+      shown,
+      identifiers: await identifiersOf(ctx, candidateId),
+      workspaceId: ctx.workspaceId,
+    };
+  }
 }

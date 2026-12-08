@@ -44,6 +44,16 @@ test('a release.json for another commit, or with an unpinned image, is refused',
   assert.throws(() => releaseDigests({ ...release, images: missing }, sha), /pins no migrate digest/);
 });
 
+// AIV-P1-419 (CodeQL js/incomplete-string-escaping-or-encoding): the registry prefix is compared as text, not a pattern.
+// SAFETY: mutation check: the prefix check dropped from releaseDigests -> the other-registry case failed
+test('a look-alike registry or a digest with trailing text is refused', () => {
+  for (const bad of [`ghcrXio/mindsmith-ai/credalent/web@${hash(1)}`, `${image('web', 1)}\n`, `${image('web', 1)}x`])
+    assert.throws(
+      () => releaseDigests({ ...release, images: { ...release.images, web: bad } }, sha),
+      /pins no web digest/,
+    );
+});
+
 // SAFETY: mutation check: removed the conclusion === 'success' check from testedRun -> this test failed
 test('refuses anything test did not pass', () => {
   const runs = [

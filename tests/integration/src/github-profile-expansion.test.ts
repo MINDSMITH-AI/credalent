@@ -30,7 +30,12 @@ import {
   EVIDENCE_QUEUE,
 } from '@credalent/evidence/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
-import { createCleanFileReader, createFiles, type BlobStore } from '@credalent/files/composition';
+import {
+  createCleanFileReader,
+  createStepsCleanFileReader,
+  createFiles,
+  type BlobStore,
+} from '@credalent/files/composition';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
@@ -218,7 +223,6 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
   const github = { appId: '1000001', installationId: '2000002', privateKey: privateKeyPem, apiUrl: API };
   const handlers = [
     ...createFileReadHandlers({
-      db: app,
       documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
       ai: createAiClient({
         provider: fakeProvider({
@@ -232,6 +236,7 @@ async function consume(envelopes: Envelope[]): Promise<string[]> {
         budget: createAiTokenBudget(app),
       }),
       readCleanFile: createCleanFileReader(blobs),
+      fetchCleanFile: createStepsCleanFileReader(blobs),
       recordContact: createContactRecorder(),
       readPerson: readPersonAsSystem,
       namePerson: nameUnnamedPerson,

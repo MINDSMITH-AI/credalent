@@ -4,6 +4,7 @@ import { CandidateAccountError } from '@credalent/candidate-accounts';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
 import { createCandidates, displayNamesInWorkspace, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
+import { handleIn } from '@credalent/db/consumer';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { createIdentity } from '@credalent/identity/composition';
 import { createEvidence, createEvidenceRecords, createEvidenceSearchHandler } from '@credalent/evidence/composition';
@@ -65,7 +66,7 @@ async function indexRecordedEvidence(workspaceId: string) {
     );
     for (const { id, payload } of events)
       await withWorkspace(own, workspaceId, (tx) =>
-        handler.handle(tx, payload, {
+        handleIn(handler, tx, payload, {
           id,
           type: 'EvidenceRecorded.v1',
           workspaceId,

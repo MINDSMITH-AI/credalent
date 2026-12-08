@@ -64,8 +64,18 @@ const urlFor = (role: string) =>
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId }, workspaceId, fn);
 
-/** The steps of loadProfile.ts, in the member's workspace transaction. */
-const readProfile = (userId: string, workspaceId: string, candidateId: string, jobId: string) =>
+/**
+ * The steps of loadProfile.ts: the profile in the member's workspace transaction, then the explanation in steps of its
+ * own once that transaction has closed (AIV-P1-421).
+ */
+const readProfile = async (userId: string, workspaceId: string, candidateId: string, jobId: string) => {
+  const profile = await readProfileInOneTransaction(userId, workspaceId, candidateId, jobId);
+  if (typeof profile === 'string' || profile.fit.status !== 'scored') return profile;
+  const explanation = await assessment.explainRanking((work) => as(userId, workspaceId, work), candidateId, jobId);
+  return { ...profile, explanation };
+};
+
+const readProfileInOneTransaction = (userId: string, workspaceId: string, candidateId: string, jobId: string) =>
   as(userId, workspaceId, async (ctx) => {
     const found = await jobs.getJob(ctx, jobId);
     if (!found) return ctx.role === 'admin' || ctx.role === 'recruiter' ? 'notFound' : 'forbidden';
@@ -77,7 +87,6 @@ const readProfile = (userId: string, workspaceId: string, candidateId: string, j
     const row = ranking.rows.find((r) => r.candidateId === candidateId);
     if (!row) return { ...base, fit: { status: 'not_scored' }, explanation: null };
     const latest = await assessment.getLatestAssessment(ctx, candidateId, jobId);
-    const explanation = await assessment.explainRanking(ctx, candidateId, jobId);
     return {
       ...base,
       fit: {
@@ -93,7 +102,7 @@ const readProfile = (userId: string, workspaceId: string, candidateId: string, j
             ? latest.competencies.filter((c) => c.claimedLevel > c.proven.level).length
             : 0,
       },
-      explanation,
+      explanation: null as Awaited<ReturnType<AssessmentContract['explainRanking']>>,
     };
   });
 

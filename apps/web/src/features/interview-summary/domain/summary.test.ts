@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { vttToText } from './summary.ts';
 
+const cue = (line: string) => `WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n${line}`;
+
 // AIV-P2-097: a call transcript read in the browser. Synthetic cast only (Lina Panel interviews Daniel Novak).
 
 // SAFETY: mutation check: `vttToText` kept timing lines (the `timing + 1` slice became `0`) -> this test failed
@@ -43,5 +45,15 @@ describe('vttToText: a Teams, Zoom or Meet transcript as speaker text', () => {
 
   it('a file with a byte-order mark and no cues reads as nothing', () => {
     expect(vttToText('\uFEFFWEBVTT\n\nNOTE nothing said\n')).toBe('');
+  });
+
+  // AIV-P1-419 (CodeQL js/incomplete-multi-character-sanitization, js/polynomial-redos). SAFETY: mutation check:
+  // stripTags removed from vttToText (a single `<[^>]*>` pass) -> the nested payload test failed
+  it('leaves no tag from a nested payload, and reads a 100,000-"<" line in under 50 ms', () => {
+    expect(vttToText(cue('<v    Ann>x'))).toBe('Ann: x');
+    expect(vttToText(cue('<v Ann>say <scr<b>ipt>x</scr</i>ipt> hi'))).toBe('Ann: say x hi');
+    const started = performance.now();
+    vttToText(cue('<'.repeat(100_000)));
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });

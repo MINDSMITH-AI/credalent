@@ -78,12 +78,13 @@ export function authorizationParams(email: string | undefined): Record<string, s
   return email ? { prompt: 'login', login_hint: email } : { prompt: 'login' };
 }
 
-type SignInError = 'unverifiedEmail' | 'unavailable' | 'failed';
+type SignInError = 'unverifiedEmail' | 'emailNotConfirmed' | 'unavailable' | 'failed';
 
 /** The message key for `?error=`: ours by name, anything else from Auth.js or the tenant is a generic failure. */
 export function signInError(value: string | string[] | undefined): SignInError | null {
   if (value === undefined) return null;
   if (value === 'unverified_email') return 'unverifiedEmail';
+  if (value === 'email_not_confirmed') return 'emailNotConfirmed';
   if (value === 'unavailable') return 'unavailable';
   return 'failed';
 }

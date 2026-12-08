@@ -6,6 +6,8 @@ type SignInOptions = {
   button?: string;
   /** Whether the mocked provider calls the email verified. */
   verified?: boolean;
+  /** Whether the mocked Google sends `hd`, as a Workspace account does (default); gmail.com addresses never get one. */
+  hosted?: boolean;
   /** The sign-in page URL, e.g. one with `?next=`. */
   from?: string;
   /**
@@ -25,6 +27,7 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   await page.getByLabel('Email', { exact: true }).fill(email);
   if (options.name) await page.getByLabel('Name', { exact: true }).fill(options.name);
   if (!verified) await page.getByLabel('Email verified').uncheck();
+  if (options.hosted === false) await page.getByLabel('Google sends hd').uncheck();
   // The mocked Google plays the same page; its "Sign in with Google" marks the method.
   const tenantButton = button === 'Continue with Google' ? 'Sign in with Google' : 'Continue';
   await page.getByRole('button', { name: tenantButton }).click();

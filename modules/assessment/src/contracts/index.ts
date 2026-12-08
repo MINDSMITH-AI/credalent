@@ -177,9 +177,11 @@ export interface AssessmentContract {
    * statement with no citation is dropped; when the model is unavailable or its answer is rejected, a template from the
    * same facts is returned with `source: 'template'` ("Summary generated without AI"). Cached per snapshot. Null with
    * no snapshot, or one not on the approved rubric version. `candidate.view` on the job, as `getLatestAssessment`: admins and recruiters, hiring owners and
-   * interviewers on a granted job only. It rejects, advances and contacts nobody (AGENTS.md 1.5).
+   * interviewers on a granted job only. It rejects, advances and contacts nobody (AGENTS.md 1.5). Read, model and store
+   * are separate steps: each step runs in its own `inWorkspace` transaction, and the model is asked between them with
+   * none open (AIV-P1-421); the store step authorises again.
    */
-  explainRanking(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RankingExplanation | null>;
+  explainRanking(inWorkspace: InWorkspace, candidateId: string, jobId: string): Promise<RankingExplanation | null>;
   /**
    * What an interviewer's ratings would do (AIV-P1-117): strength and proven level before and after per rated competency,
    * and the backed score and upper bound, from the same scoring as `assessCandidate`. Not shown weakens the competency's

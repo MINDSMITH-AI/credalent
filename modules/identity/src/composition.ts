@@ -9,10 +9,16 @@ import type { IdentityContract, OAuthContract } from './contracts/index.ts';
 import { oauthStore } from './infrastructure/oauthRepository.ts';
 import { identityStore } from './infrastructure/repository.ts';
 
-/** `trustedIssuer` is the app's own External ID tenant issuer (ADR-009 point 4). */
-export function createIdentity(db: Db, { trustedIssuer }: { trustedIssuer: string }): IdentityContract {
+/**
+ * `trustedIssuer` is the app's own External ID tenant issuer; `googleIssuer` is Google's, for "Continue with Google"
+ * (ADR-009 point 4, AIV-P1-397).
+ */
+export function createIdentity(
+  db: Db,
+  { trustedIssuer, googleIssuer = 'https://accounts.google.com' }: { trustedIssuer: string; googleIssuer?: string },
+): IdentityContract {
   return identityUseCases({
-    trustedIssuer,
+    issuers: { tenant: trustedIssuer, google: googleIssuer },
     inTransaction: (work) => db.transaction((tx) => work(identityStore(tx))),
     storeFor: identityStore,
     newId: () => uuidv7(),
