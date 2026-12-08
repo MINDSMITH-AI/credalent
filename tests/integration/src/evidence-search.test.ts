@@ -327,6 +327,44 @@ describe('Scenario: Find evidence by meaning', () => {
     expect(await anchorOf()).toBe(harness);
   });
 
+  // SAFETY: mutation check: anchored on the source's first mapped item (no `quoting`) in anchorOf -> this test failed (the rewrite's card)
+  it("a CV claim found by meaning opens the mapping run's card quoting that claim, not another line of the same CV", async () => {
+    const lines = ['Led the retrieval rewrite for site search.', 'Halved the inference cost per request with caching.'];
+    const { sourceId, itemIds } = await as(AYESHA, meridian, (ctx) =>
+      evidence.recordEvidence(ctx, {
+        ...item(sara, { kind: 'cv', label: 'CV' }, 'unused', 'claim'),
+        items: lines.map((excerpt) => ({
+          excerpt,
+          excerptSpan: 'page 1',
+          provenance: 'claim' as const,
+          strength: 'supporting' as const,
+          limit: 'A claim until a document or a second source supports it.',
+          competencies: [],
+        })),
+      }),
+    );
+    expect(await deliver(await recordedEvent(meridian, sourceId))).toBe('complete');
+    // The job's mapping run, as the worker stores it (AIV-P1-027): its own items quoting each line, on the job's cards.
+    const mapped = lines.map(() => crypto.randomUUID());
+    await withWorkspace(app, meridian, async (tx) => {
+      const run = crypto.randomUUID();
+      await tx.execute(sql`insert into evidence.mapping
+        (id, workspace_id, candidate_id, job_id, rubric_version_id, prompt_version, model, changes, created_at)
+        values (${run}, ${meridian}, ${sara}, ${sae}, ${crypto.randomUUID()}, 'test@1', 'fake', '[]'::jsonb, ${NOW.toISOString()})`);
+      for (const [n, excerpt] of lines.entries()) {
+        await tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt, provenance,
+            strength, limit_statement, synthetic, created_at, mapping_id)
+          values (${mapped[n]}, ${meridian}, ${sourceId}, ${sara}, ${excerpt}, 'claim', 'supporting', 'A claim.', true,
+            ${NOW.toISOString()}, ${run})`);
+        await tx.execute(sql`insert into evidence.competency_link (workspace_id, item_id, job_id, competency_id, level)
+          values (${meridian}, ${mapped[n]}, ${sae}, ${crypto.randomUUID()}, 3)`);
+      }
+    });
+    const found = await searchAs(AYESHA, meridian, 'inference cost caching');
+    const hit = found.status === 'found' ? found.hits.find((h) => h.itemId === itemIds[1]) : undefined;
+    expect(hit?.anchorItemId).toBe(mapped[1]);
+  });
+
   it('"zzzz" finds no evidence: the nearest unrelated item is no match', async () => {
     expect(await searchAs(AYESHA, meridian, 'zzzz')).toEqual({ status: 'found', hits: [] });
   });

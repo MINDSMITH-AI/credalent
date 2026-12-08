@@ -58,10 +58,15 @@ export type EvidenceSearch = {
 
 export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob'> & { search?: EvidenceSearch };
 
-/** The item the profile's cards show for `item`: itself when linked to the job, else one cited from its source. */
+/**
+ * The item the profile's cards show for `item`: itself when linked to the job, else one cited from its source, first
+ * one quoting the same words (a CV is one source with many claims), else any.
+ */
 const anchorOf = (item: EvidenceItemView, profile: readonly EvidenceItemView[]) => {
   const onCard = profile.filter((i) => i.competencies.length > 0);
-  return (onCard.find((i) => i.id === item.id) ?? onCard.find((i) => i.sourceId === item.sourceId))?.id ?? null;
+  const fromSource = onCard.filter((i) => i.sourceId === item.sourceId);
+  const quoting = fromSource.find((i) => i.excerpt.includes(item.excerpt) || item.excerpt.includes(i.excerpt));
+  return (onCard.find((i) => i.id === item.id) ?? quoting ?? fromSource[0])?.id ?? null;
 };
 
 export function searchUseCases({ storeFor, authorize, candidateJob, search }: SearchPorts) {

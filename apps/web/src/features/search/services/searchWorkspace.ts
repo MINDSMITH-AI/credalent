@@ -18,7 +18,8 @@ import { preview, searchResults, searchSchema, type EvidenceFound, type SearchRe
 /** The jobs this member can see, each with its applicants. */
 async function visibleJobs(ctx: WorkspaceContext) {
   const jobs = [];
-  // shortcut: one applicant read per job, in memory; a name index in intake when a workspace passes ~50 open jobs.
+  // shortcut: one applicant read per job, in memory, and twice per search (names and evidence each read them); a name
+  // index in intake when a workspace passes ~50 open jobs.
   for (const job of await getJobs().listJobs(ctx))
     jobs.push({ id: job.id, title: job.title, applicants: await getIntake().listApplicationsForJob(ctx, job.id) });
   return jobs;
