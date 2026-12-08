@@ -63,7 +63,7 @@ test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async
     [candidate, '/candidates/sign-in'],
   ] as const) {
     await page.goto(from);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
   }
   const names = (await context.cookies()).map((c) => c.name);
