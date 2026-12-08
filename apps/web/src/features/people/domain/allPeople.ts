@@ -1,0 +1,77 @@
+import type { Stage } from '@credalent/intake';
+import { z } from 'zod';
+
+// AIV-P2-139: everyone in the workspace, one row per person, whatever their stage. No score and no rank: a score
+// belongs to one job's scoring guide (AGENTS.md 1.5).
+
+export const PAGE_SIZE = 50;
+
+/** The search action's input: the text stays in the request body, never the URL (AGENTS.md 1.2). */
+export const searchPeopleSchema = z.strictObject({
+  query: z.string().max(200),
+  page: z.number().int().min(0).max(10_000),
+});
+export type SearchPeopleInput = z.infer<typeof searchPeopleSchema>;
+
+/**
+ * Where a person stands on one job, in words: the talent pool (from that job), a closed job, or the application's stage.
+ * Pool wins over closed: a person moved to the pool is still in the pool when the job closes.
+ */
+export type Place = { jobId: string; jobTitle: string; kind: 'stage' | 'pool' | 'closed'; stage: Stage };
+
+export type AllPeopleRow = {
+  personId: string;
+  /** Null while the name is not read from a CV yet. */
+  name: string | null;
+  firstArrived: Date;
+  /** The newest application's arrival; null for a person on no job. */
+  latestArrival: Date | null;
+  /** One per job, newest arrival first; empty for a person on no job. */
+  places: Place[];
+};
+
+export type AllPeoplePage = { total: number; rows: AllPeopleRow[] };
+
+type Job = { id: string; title: string; closed: boolean };
+
+/** The page's people, in the order given (newest first), each with their applications as places. */
+export function toAllPeopleRows(
+  people: { id: string; name: string | null; createdAt: Date }[],
+  applications: { personId: string; jobId: string; stage: Stage; receivedAt: Date }[],
+  jobs: Job[],
+): AllPeopleRow[] {
+  const byId = new Map(jobs.map((job) => [job.id, job]));
+  return people.map(({ id, name, createdAt }) => {
+    // Applications arrive newest first, so places and latestArrival follow without sorting.
+    const own = applications.filter((a) => a.personId === id && byId.has(a.jobId));
+    return {
+      personId: id,
+      name,
+      firstArrived: createdAt,
+      latestArrival: own[0]?.receivedAt ?? null,
+      places: own.map(({ jobId, stage }) => {
+        const job = byId.get(jobId) as Job;
+        const kind = stage === 'in_pool' ? 'pool' : job.closed ? 'closed' : 'stage';
+        return { jobId, jobTitle: job.title, kind, stage };
+      }),
+    };
+  });
+}
+
+/** The number of pages for a total, at least one. */
+export const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+/** What the all-people list shows and can do: from `useAllPeopleController`. */
+export type AllPeopleView = {
+  status: 'loading' | 'ready' | 'error';
+  data: AllPeoplePage;
+  query: string;
+  /** The text the shown rows were searched with. */
+  searched: string;
+  page: number;
+  pages: number;
+  from: number;
+  onQueryChange: (query: string) => void;
+  onPage: (page: number) => void;
+  onRetry: () => void;
+};

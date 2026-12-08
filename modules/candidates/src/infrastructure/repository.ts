@@ -192,6 +192,32 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .where(and(eq(person.workspaceId, workspaceId), isNull(person.mergedIntoId)))
         .orderBy(asc(person.createdAt), asc(person.id));
     },
+    async searchPeople(workspaceId, { query, offset, limit }) {
+      // A fragment of a name or of any email, wildcards in the text taken literally; blank matches everyone.
+      const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+      const matches = and(
+        eq(person.workspaceId, workspaceId),
+        isNull(person.mergedIntoId),
+        query
+          ? or(
+              sql`${person.displayName} ilike ${like}`,
+              sql`exists (select 1 from unnest(${person.emails}) as e where e ilike ${like})`,
+            )
+          : undefined,
+      );
+      const [counted] = await tx
+        .select({ total: sql<number>`count(*)::int` })
+        .from(person)
+        .where(matches);
+      const people = await tx
+        .select({ id: person.id, displayName: person.displayName, createdAt: person.createdAt })
+        .from(person)
+        .where(matches)
+        .orderBy(desc(person.createdAt), desc(person.id))
+        .limit(limit)
+        .offset(offset);
+      return { total: counted?.total ?? 0, people };
+    },
     displayNames(workspaceId, personIds) {
       return tx
         .select({ id: person.id, displayName: person.displayName, emails: person.emails })

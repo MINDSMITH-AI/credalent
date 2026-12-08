@@ -82,6 +82,63 @@ test('an interviewer cannot open Candidates: not found, and no link in the sideb
   expect(await response?.text()).not.toContain('Sara Al Qahtani');
 });
 
+// AIV-P2-139: "All people". The seeded workspace has fewer than 50 people, so the next page is covered by the
+// integration test (no repeats, no gaps) and the component test, not here.
+test('Scenario: All people, by keyboard: everyone once, where they are, no score, kept on reload', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/candidates');
+  await expect(page.getByRole('radio', { name: 'In a live process' })).toBeChecked();
+  const live = page.getByRole('radio', { name: 'In a live process' });
+  await hydrated(live);
+  await live.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'All people' })).toBeChecked();
+  await expect(page).toHaveURL(/\/app\/candidates\?view=all$/);
+
+  const sara = personRow(page, 'Sara Al Qahtani');
+  await expect(sara).toHaveCount(1);
+  await expect(sara).toContainText('Senior AI Engineer ·');
+  // Youssef is not assessed, so only this view lists him; no row shows a score.
+  await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);
+  await expect(personRow(page, 'Youssef Aziz')).toContainText('In the Inbox');
+  await expect(page.getByText(/backed by evidence|up to \d+ if claims hold/)).toHaveCount(0);
+  await expect(page.getByText(/^\d+ people?$/)).toBeVisible();
+  await expect(page.getByText('Observed', { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'All people' })).toBeChecked();
+  await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
+});
+
+test('Scenario: Search: finds by name, and the text is in no URL or browser storage', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/candidates?view=all');
+  await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
+  const search = page.getByLabel('Search by name or email');
+  await hydrated(search);
+  await search.fill('youssef');
+  await expect(personRow(page, 'Youssef Aziz')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Sara Al Qahtani' })).toHaveCount(0);
+  expect(page.url()).not.toContain('youssef');
+  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  expect(stored.toLowerCase()).not.toContain('youssef');
+  await search.fill('zzzz no one');
+  await expect(page.getByText('No one matches that search.')).toBeVisible();
+});
+
+test('Scenario: A profile opens from All people', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await page.goto('/app/candidates?view=all');
+  await personRow(page, 'Sara Al Qahtani').getByRole('link', { name: 'Sara Al Qahtani' }).click();
+  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+});
+
+test('Scenario: An empty workspace says so in All people', async ({ page }) => {
+  await signIn(page, { email: 'nadia@example.com' });
+  await page.goto('/app/candidates?view=all');
+  await expect(page.getByText('Nobody here yet. Add CVs to a job to start.')).toBeVisible();
+});
+
 for (const theme of themes) {
   test(`axe passes on Candidates, populated and empty (${theme})`, async ({ page, context }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
@@ -93,6 +150,10 @@ for (const theme of themes) {
     await signIn(page, { email: 'nadia@example.com' });
     await page.goto('/app/candidates');
     await expect(page.getByText('No one in a live process yet')).toBeVisible();
+    await expectAccessible(page);
+    await signIn(page, { email: AP });
+    await page.goto('/app/candidates?view=all');
+    await expect(personRow(page, 'Sara Al Qahtani')).toHaveCount(1);
     await expectAccessible(page);
   });
 }

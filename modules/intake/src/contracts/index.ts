@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { CvCheck } from '../domain/application.ts';
 import type {
   ApplicationListItem,
+  PersonApplication,
   CheckBatchInput,
   ChooseForInterviewInput,
   ChooseForInterviewResult,
@@ -37,6 +38,7 @@ export type { SheetField, SheetMapping, SheetStatus, SheetUnreadable } from '../
 export type { SheetImportView, SheetRowView } from '../application/sheetImports.ts';
 export type {
   ApplicationListItem,
+  PersonApplication,
   CheckBatchInput,
   ChooseForInterviewInput,
   ChooseForInterviewResult,
@@ -126,6 +128,12 @@ export interface IntakeContract {
    * job the context cannot see (another workspace's, or not granted), revealing nothing about its applicants.
    */
   listApplicationsForJob(ctx: WorkspaceContext, jobId: string): Promise<ApplicationListItem[]>;
+  /**
+   * Every application of the listed people in one read, in any job and stage, newest first (AIV-P2-139): the all-people
+   * list's page of up to 100. Admins and recruiters (`candidate.view` with no job): hiring owners and interviewers get
+   * `ForbiddenError`. Only this workspace's applications, under row-level security. Writes nothing.
+   */
+  listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]>;
   /**
    * The job's applications not yet assessed (stage `new` or `first_pass_done`), each with every arrival oldest first and
    * when it was submitted to a client, for the Inbox (AIV-P1-021). Same access and `IntakeError('job_not_found')` as
