@@ -79,7 +79,8 @@ test('Scenario: Overdue scorecard', async ({ page }) => {
   const cells = row(page, 'Huda Al Mansoori').getByRole('cell');
   await expect(cells.nth(4)).toHaveText('Scorecard due');
   const { huda } = seededInterviewLabels();
-  await expect(cells.nth(6)).toHaveText(`${huda}Add meeting link`);
+  await expect(cells.nth(6)).toHaveText(huda);
+  await expect(cells.nth(6).getByRole('button', { name: 'Add meeting link for Huda Al Mansoori' })).toBeVisible();
   await expect(cells.nth(6).getByRole('link', { name: huda })).toHaveAttribute(
     'href',
     /^\/app\/interviews\/[0-9a-f-]+$/,
@@ -112,7 +113,7 @@ test('Scenario: Completed tab and summary, by keyboard', async ({ page }) => {
   const cells = row(page, 'Sara Al Qahtani').getByRole('cell');
   await expect(cells.nth(4)).toHaveText('Completed');
   // AIV-P2-096: AP plans interviews, and the job's plan has a Round 2.
-  await expect(cells.nth(6)).toHaveText('Plan Round 2');
+  await expect(cells.nth(6).getByRole('button', { name: 'Plan Round 2 for Sara Al Qahtani' })).toBeVisible();
   // The count states its basis (AGENTS.md 1.7).
   await expect(page.getByText('1 interview completed with 1 person across 1 job so far.')).toContainText('Observed');
 });

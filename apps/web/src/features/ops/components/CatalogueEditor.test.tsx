@@ -2,7 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import type { EditorVersion } from '@credalent/jobs';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -116,11 +116,12 @@ const section = (heading: string) =>
   screen.getByRole('heading', { level: 2, name: heading }).closest('section') as HTMLElement;
 
 describe('the draft', () => {
-  it('every pack is listed with edit and delete, and opens its sub-items', () => {
+  it('every pack is listed with edit and delete, and opens its sub-items', async () => {
     show(<PacksTable draft={model} view={viewModel()} />);
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(9);
-    expect(screen.getByRole('button', { name: 'Edit Telecom' }).getAttribute('title')).toBe('Edit Telecom');
+    act(() => screen.getByRole('button', { name: 'Edit Telecom' }).focus());
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Edit Telecom');
     expect(screen.getByRole('button', { name: 'Delete Telecom' }).querySelector('svg')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Retire|Publish|draft/i })).toBeNull();
     expect(screen.getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(

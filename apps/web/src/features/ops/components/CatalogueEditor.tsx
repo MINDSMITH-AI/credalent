@@ -1,8 +1,16 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, DataTable, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
-import { Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import {
+  Button,
+  Chip,
+  DataTable,
+  IconButton,
+  StatusBadge,
+  type DataTableColumn,
+  type StatusBadgeStatus,
+} from '@credalent/ui';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -78,22 +86,17 @@ const muted = (value: string) => <span className="text-text-2">{value}</span>;
 const keyText = (value: string) => <span className="font-mono text-meta text-text-2">{value}</span>;
 const strong = (value: string) => <span className="font-semibold">{value}</span>;
 
-/** An icon button: the name is its accessible name and its hover title. */
-function IconButton({ name, icon: Icon, onClick }: { name: string; icon: LucideIcon; onClick: () => void }) {
-  return (
-    <Button aria-label={name} title={name} onClick={onClick}>
-      <Icon aria-hidden="true" className="size-4" />
-    </Button>
-  );
-}
-
 /** Edit and Delete. Delete is soft (the entry stays, marked "Deleted") and takes a second press. */
 function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
   const t = useTranslations('ops.catalogue.editor');
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="flex flex-wrap gap-2">
-      <IconButton name={t('editNamed', { name })} icon={Pencil} onClick={onEdit} />
+      <IconButton
+        label={t('editNamed', { name })}
+        icon={<Pencil aria-hidden="true" className="size-4" />}
+        onClick={onEdit}
+      />
       <Button
         aria-label={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}
         title={t(confirming ? 'confirmRemoveNamed' : 'removeNamed', { name })}

@@ -6,6 +6,8 @@ export { Checkbox } from './Checkbox.tsx';
 export type { CheckboxProps } from './Checkbox.tsx';
 export { Dialog, DialogClose, DialogFooter } from './Dialog.tsx';
 export type { DialogProps } from './Dialog.tsx';
+export { IconButton } from './IconButton.tsx';
+export type { IconButtonProps } from './IconButton.tsx';
 export { Input, Label, Select, Textarea } from './Field.tsx';
 export type { InputProps, LabelProps, SelectProps, TextareaProps } from './Field.tsx';
 export { RadioGroup, SegmentedControl } from './RadioGroup.tsx';

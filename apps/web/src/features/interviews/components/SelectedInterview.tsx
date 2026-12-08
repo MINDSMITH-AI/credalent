@@ -2,10 +2,13 @@
 // AIV-P1-311: "Selected" beside the calendar (InterviewsCal.dc.html): the chosen interview, no pop-up. Deviations:
 // - its actions are outlined, not ink: "Schedule interview" is the page's one primary button (DESIGN.md);
 // - "More actions" holds what the list offers and the artboard does not draw (start, meeting link, interviewers);
+// - Reschedule, Send invitation, Plan next round and the "More actions" ones are icon buttons, the words in a tooltip
+//   and the accessible name (owner, 8 Dec 2026), as in the list; Join and the scorecard link keep their words;
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
 // - the ring's number is the evidence score; its accessible name adds the "up to" range (AGENTS.md 1.6).
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Button, MatchRing, buttonClassName } from '@credalent/ui';
+import { IconButton, MatchRing, buttonClassName } from '@credalent/ui';
+import { CalendarArrowUp, CalendarClock, Send } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { use, useState } from 'react';
@@ -181,9 +184,12 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
       <p className="w-full text-meta text-text-2">{c('linkSaved', { tool: t(`meetingTool.${call.meetingTool}`) })}</p>
     ));
   const move = booked && schedule && (
-    <Button onClick={() => schedule.onOpen(row)} aria-label={t('schedule.moveFor', { name })}>
-      {t('schedule.move')}
-    </Button>
+    <IconButton
+      label={t('schedule.move')}
+      icon={<CalendarClock aria-hidden="true" className="size-4" />}
+      onClick={() => schedule.onOpen(row)}
+      aria-label={t('schedule.moveFor', { name })}
+    />
   );
   const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');
   const starts = openRows.filter((r) => start && startable(r, schedule !== null));
@@ -205,13 +211,13 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
         {!live && <RemindMe row={row} />}
         {!live && move}
         {nextRound && planNext && (
-          <Button
+          <IconButton
+            label={t('planNext', { round })}
+            icon={<CalendarArrowUp aria-hidden="true" className="size-4" />}
             disabled={planNext.pending}
             onClick={() => planNext.onPlan(nextRound.id)}
             aria-label={t('planNextFor', { round, name })}
-          >
-            {t('planNext', { round })}
-          </Button>
+          />
         )}
         {entry.rows.map((each) => (
           <PlanOutcome key={each.id} row={each} />
@@ -229,9 +235,12 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
               {!live && join}
               {live && move}
               {booked && schedule?.canInvite && (
-                <Button onClick={() => schedule.onInvite(row)} aria-label={c('inviteFor', { name })}>
-                  {c('invite')}
-                </Button>
+                <IconButton
+                  label={c('invite')}
+                  icon={<Send aria-hidden="true" className="size-4" />}
+                  onClick={() => schedule.onInvite(row)}
+                  aria-label={c('inviteFor', { name })}
+                />
               )}
               {openRows.map((each) => (
                 <PanelActions key={each.id} row={each} starts={starts.includes(each)} many={openRows.length > 1} />

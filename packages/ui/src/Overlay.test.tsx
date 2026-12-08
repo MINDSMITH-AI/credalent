@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
 import { Card } from './Card.tsx';
+import { IconButton } from './IconButton.tsx';
 import { Toast, ToastProvider } from './Toast.tsx';
 import { Tooltip } from './Tooltip.tsx';
 
@@ -109,5 +110,29 @@ describe('Card', () => {
     expect(document.querySelector('[aria-busy]')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.getByRole('heading', { level: 2, name: 'Evidence' })).toBeTruthy();
+  });
+});
+
+describe('IconButton', () => {
+  it('names itself by its label and shows the label in a tooltip on keyboard focus', async () => {
+    const onClick = vi.fn();
+    render(
+      <IconButton
+        label="Add meeting link"
+        aria-label="Add meeting link for Karim Nasser"
+        icon={<svg aria-hidden="true" />}
+        onClick={onClick}
+      />,
+    );
+    await userEvent.tab();
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Add meeting link');
+    await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Karim Nasser' }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('a disabled one keeps its name and has no tooltip', () => {
+    render(<IconButton label="Start interview" icon={<svg aria-hidden="true" />} disabled />);
+    expect(screen.getByRole('button', { name: 'Start interview' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });
