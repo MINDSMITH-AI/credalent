@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { workspaceGate } from '@/features/shell/services/request.ts';
 
 // What `forbidden()` renders under Add a job, with HTTP 403: the member's role may not create jobs (`job.create`), or

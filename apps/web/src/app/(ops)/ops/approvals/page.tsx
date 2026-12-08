@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { ApprovalsList } from '@/features/ops/components/ApprovalsList.tsx';
 import { daysWaiting } from '@/features/ops/domain/workspaces.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { approvalRequired, listPendingApprovals, platformOperator } from '@/server/operator';
 import { StatusChangeClient } from '../StatusChangeClient.tsx';
 import { ApprovalModeClient } from './ApprovalModeClient.tsx';

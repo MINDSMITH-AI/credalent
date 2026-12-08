@@ -72,6 +72,7 @@ export const sample = {
     upload: 'File picker',
     brand: 'Workspace logo tile and accents',
     navMenu: 'Site navigation menu (phone)',
+    pageHeader: 'Page header',
   },
   uploadStates: {
     resting: 'Resting',
@@ -96,6 +97,15 @@ export const sample = {
     logo: 'With a stored logo',
     accents: 'No logo: the initials on each accent',
     band: 'A header band on each accent (the shortlist header)',
+  },
+  pageHeader: {
+    list: 'With an action',
+    detail: 'With a back link',
+    title: 'Jobs',
+    detailTitle: 'Interview rounds',
+    lead: 'One line on what the page is for.',
+    action: 'Add a job',
+    back: 'Settings',
   },
   navMenu: {
     brand: 'Credalent',

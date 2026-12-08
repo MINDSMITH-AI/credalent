@@ -1,12 +1,11 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { UploadIcon, buttonClassName } from '@credalent/ui';
+import { buttonClassName, PageHeader, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { JobCards } from '@/features/desk/components/JobCards.tsx';
 import { MovingOnItsOwn } from '@/features/desk/components/MovingOnItsOwn.tsx';
 import { needsYou } from '@/features/desk/domain/desk.ts';
 import { loadDesk } from '@/features/desk/services/loadDesk.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { screenMetadata } from '../Placeholder.tsx';
@@ -34,8 +33,13 @@ export default async function DeskPage() {
   return (
     <>
       <PageHeader
-        title={t('desk.simple.greeting', { part: desk.part })}
-        description={t('desk.simple.lead', { today: desk.today, count: needsYou(desk) })}
+        title={t('shell.nav.desk')}
+        description={
+          <>
+            <span className="font-semibold text-text">{`${t('desk.simple.greeting', { part: desk.part })}.`}</span>{' '}
+            <span>{t('desk.simple.lead', { today: desk.today, count: needsYou(desk) })}</span>
+          </>
+        }
         actions={
           desk.canAddJob &&
           (jobs.length > 0 ? (

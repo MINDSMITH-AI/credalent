@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { QualityReport } from '@/features/ops/components/QualityReport.tsx';
 import { qualityView } from '@/features/ops/domain/quality.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { platformOperator, qualityReads } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {

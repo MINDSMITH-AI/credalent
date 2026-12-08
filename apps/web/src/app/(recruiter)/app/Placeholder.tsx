@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import type { ScreenId } from '@/features/shell/domain/navigation.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 

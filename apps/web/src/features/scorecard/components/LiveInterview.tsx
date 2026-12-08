@@ -23,11 +23,10 @@
 // - no Credalent assistant panel: AIV-P2-028 (#142).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, StatusBadge } from '@credalent/ui';
+import { Button, buttonClassName, Card, PageHeader, StatusBadge } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ConsentLines, ConsentWording } from '@/features/interview-consent';
-import { PageHeader } from '@/features/shell';
 import { liveCoverage } from '../domain/scorecard.ts';
 import { Competency, RatingScale, type ScorecardView } from './Scorecard.tsx';
 

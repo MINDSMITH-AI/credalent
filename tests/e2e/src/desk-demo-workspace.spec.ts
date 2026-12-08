@@ -108,7 +108,7 @@ test.beforeEach(async () => {
 
 const openDesk = async (page: Page, email: string) => {
   await signIn(page, { email });
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
   await expect(page.getByText('No open jobs yet.')).toBeVisible();
 };
 const workspaceShown = (page: Page, name: string) =>

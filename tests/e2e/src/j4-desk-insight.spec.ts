@@ -192,7 +192,7 @@ async function openDrawer(page: Page) {
 test('Scenario: J4 desk and insight', async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page, { email: recruiter });
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible({
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible({
     timeout: 15_000,
   });
 

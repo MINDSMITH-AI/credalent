@@ -172,7 +172,7 @@ async function openDesk(page: Page, theme: 'light' | 'dark', email = creator) {
   await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
   await signIn(page, { email });
   await page.goto('/app');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible({
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible({
     timeout: 15_000,
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

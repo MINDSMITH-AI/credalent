@@ -1,8 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { Button, PageHeader } from '@credalent/ui';
 
 // The connected apps could not be read (AIV-P1-228). The error itself is not shown or logged here: its message may
 // carry data; the server log has it by digest.

@@ -37,7 +37,7 @@ for (const theme of themes) {
     await signIn(page, { email: solo });
     await page.waitForURL(/\/app/);
     // AIV-P1-266 "the workspace has no open job": nothing needs her, and the desk leads with Add a job (AIV-P1-165).
-    await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
     await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
     await expect(page.getByText('No open jobs yet.')).toBeVisible();
     await expect(primaryButtons(page)).toHaveText(['Add a job']);
@@ -82,7 +82,7 @@ test('Scenario Outline: Only members who may approve see the section (hiring own
   await page.waitForURL(/\/app/);
   // A hiring owner opens the desk (AIV-P1-091) but is never asked to approve a recruiter's draft.
   await page.goto('/app');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
   await expect(page.getByText(/Assessment cannot start\./)).toHaveCount(0);
   // Nor "Add a job": only admins and recruiters add jobs.
   await expect(page.getByRole('link', { name: 'Add a job' })).toHaveCount(0);

@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { urlSearch } from '@/features/ops/domain/workspaces.ts';
 import { searchWorkspaces } from '@/features/ops/services/searchWorkspaces.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { platformOperator } from '@/server/operator';
 import { WorkspacesClient } from './WorkspacesClient.tsx';
 

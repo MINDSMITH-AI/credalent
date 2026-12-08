@@ -1,8 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { loadRoundPlan } from '@/features/round-plan/services/loadRoundPlan.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { RoundPlanClient } from './RoundPlanClient.tsx';
 
@@ -19,7 +20,16 @@ export default async function RoundsSettingsPage() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader title={t('roundPlan.pageTitle')} />
+      <PageHeader
+        breadcrumb={
+          <nav aria-label={t('roundPlan.breadcrumb')} className="text-meta text-text-2">
+            <Link href="/app/settings" className="underline underline-offset-2 hover:text-text">
+              {t('shell.nav.settings')}
+            </Link>
+          </nav>
+        }
+        title={t('roundPlan.pageTitle')}
+      />
       <div className="max-w-3xl">
         <RoundPlanClient {...data} />
       </div>

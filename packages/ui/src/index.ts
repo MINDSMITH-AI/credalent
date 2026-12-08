@@ -83,3 +83,7 @@ export type { BrandAccent } from './BrandTile.tsx';
 // AIV-P1-360: the site header's navigation behind a labelled Menu on a phone, shared by the website and candidate site
 export { NavMenu } from './NavMenu.tsx';
 export type { NavMenuProps } from './NavMenu.tsx';
+
+// AIV-P1-338: the one header every recruiter page starts with
+export { PageHeader } from './PageHeader.tsx';
+export type { PageHeaderProps } from './PageHeader.tsx';

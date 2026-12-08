@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadConnectedApps } from '@/features/connected-apps/services/loadConnectedApps.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { inActiveWorkspace } from '@/server/workspace';
 import { ConnectedAppsClient } from './ConnectedAppsClient.tsx';

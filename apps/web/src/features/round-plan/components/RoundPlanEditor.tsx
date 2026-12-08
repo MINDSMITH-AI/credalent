@@ -16,12 +16,18 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
   const tests: Tests[] = view.jobId === null || !choosable ? ['gaps', 'none'] : ['gaps', 'chosen', 'none'];
   return (
     <Card>
-      <section aria-labelledby="round-plan-title" className="flex flex-col gap-4">
+      <section
+        {...(view.jobId === null ? { 'aria-label': t('title') } : { 'aria-labelledby': 'round-plan-title' })}
+        className="flex flex-col gap-4"
+      >
         <div className="flex flex-col gap-1">
-          {/* Focusable from script only: "Edit rounds" moves the focus here (AIV-P1-292). */}
-          <h2 id="round-plan-title" tabIndex={-1} className="font-display text-section text-text">
-            {t('title')}
-          </h2>
+          {/* The workspace default's page header already says it (AIV-P1-338); a job's plan names itself here. */}
+          {view.jobId !== null && (
+            // Focusable from script only: "Edit rounds" moves the focus here (AIV-P1-292).
+            <h2 id="round-plan-title" tabIndex={-1} className="font-display text-section text-text">
+              {t('title')}
+            </h2>
+          )}
           <p className="max-w-[72ch] text-body text-text-2">
             {t(view.jobId === null ? 'introDefault' : `intro.${view.source}`)}
           </p>

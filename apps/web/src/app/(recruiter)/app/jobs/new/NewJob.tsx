@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import type { CatalogueContent } from '@credalent/jobs';
-import { Button } from '@credalent/ui';
+import { Button, PageHeader } from '@credalent/ui';
 import type { ComponentProps, ReactNode } from 'react';
 import { CompetencyDraft } from '@/features/job-new/components/CompetencyDraft.tsx';
 import { JobSaved } from '@/features/job-new/components/JobSaved.tsx';
@@ -11,7 +11,6 @@ import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompet
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
 import { useSendRubricController } from '@/features/job-new/hooks/useSendRubricController.ts';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 
 type Props = Pick<ComponentProps<typeof NewJobForm>, 'labels' | 'jobTypes' | 'hiringOwners' | 'clients'> & {
   defaultJobType: string;

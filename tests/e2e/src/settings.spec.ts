@@ -84,7 +84,7 @@ test.beforeAll(async () => {
 async function openFromSidebar(page: Page, email: string) {
   await signIn(page, { email });
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Workspace settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
 }
 const sectionsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
 const section = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });

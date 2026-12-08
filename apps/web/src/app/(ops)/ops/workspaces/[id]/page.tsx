@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
 import { nextChange } from '@/features/ops/domain/workspaces.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { getAudit, getWorkspaceFacts, listOperatorActions, platformOperator } from '@/server/operator';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';

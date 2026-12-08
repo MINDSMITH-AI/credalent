@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { Inbox } from '@/features/inbox/components/Inbox.tsx';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 
 export default async function InboxLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);

@@ -9,7 +9,13 @@ export default function JobsError({ retry }: { error: unknown; retry: () => void
   const t = useTranslations();
   return (
     <>
-      <JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} add={t('jobsList.add')} />
+      <JobsHeader
+        title={t('shell.nav.jobs')}
+        lead={t('jobsList.lead')}
+        intro={t('jobsList.intro')}
+        moreLabel={t('jobsList.more')}
+        add={t('jobsList.add')}
+      />
       <JobsList view={{ status: 'error', onRetry: retry }} />
     </>
   );

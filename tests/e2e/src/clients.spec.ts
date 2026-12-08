@@ -126,13 +126,13 @@ test('Scenario: In-house workspaces have no clients', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: /^Team/ })).toBeVisible();
   await expect(page.getByLabel('Team or client')).toHaveCount(0);
   await page.goto('/app/settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Workspace settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
   // Neither a settings section nor, AIV-P1-165, a sidebar "Clients" entry.
   await expect(page.getByRole('link', { name: 'Clients' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Clients' })).toHaveCount(0);
   // The old address lands on Settings, which has no Clients section here (AIV-P1-108).
   await page.goto('/app/settings/clients');
   await expect(page).toHaveURL(/\/app\/settings#clients$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Workspace settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Clients' })).toHaveCount(0);
 });

@@ -54,7 +54,7 @@ const switchedTo = (workspaceId: string, actor: string, since: Date) =>
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, { email: 'yara@example.com', name: 'Yara Freelance' });
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 });
 
 test('Scenario: The switcher lists my workspaces, the current one selected; axe in light and dark', async ({
@@ -93,7 +93,7 @@ test('Scenario: Switching changes what I see, and The switcher works from the ke
   // Audited in Cedar Talent with her as actor, from the app.
   const { yara, cedar } = await cast();
   expect(await switchedTo(cedar, yara, since)).toEqual(['app']);
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 
   await page.goto('/app/jobs');
   await expect(page.getByRole('link', { name: 'Data Platform Engineer' })).toBeVisible();

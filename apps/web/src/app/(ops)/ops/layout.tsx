@@ -10,6 +10,7 @@ import { OpsShellClient } from './OpsShellClient.tsx';
 
 // The console is never indexed; its pages add their title to "· Credalent operations" (AIV-P1-336).
 export async function generateMetadata(): Promise<Metadata> {
+  await platformOperator();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return {
     title: { template: t('pageTitles.opsTemplate'), default: t('ops.title') },

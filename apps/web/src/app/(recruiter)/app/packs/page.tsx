@@ -1,7 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { PacksList } from '@/features/decision-pack/components/PacksList.tsx';
 import { loadPacksList } from '@/features/decision-pack/services/loadPacksList.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 

@@ -1,6 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Card } from '@credalent/ui';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { Card, PageHeader } from '@credalent/ui';
 
 export default async function SettingsLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);

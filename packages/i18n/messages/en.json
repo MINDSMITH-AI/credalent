@@ -991,6 +991,7 @@
     "error": "Search failed. Try again."
   },
   "people": {
+    "lead": "Everyone in a live process on your jobs, one row per person.",
     "intro": "Everyone in a live process on one of your jobs: {people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}}. One row per person, however many jobs they are in.",
     "caption": "Candidates in a live process",
     "filterLabel": "Filter by job",
@@ -1198,6 +1199,8 @@
     "retry": "Try again"
   },
   "jobsList": {
+    "lead": "Every job is assessed against an approved scoring guide.",
+    "more": "About the scoring guide and Observed figures",
     "intro": "Every job runs on an approved scoring guide: the competencies the job needs, the level of each and its weight. Candidates are assessed only after a version is approved. Figures marked Observed are counted from what is in Credalent now.",
     "add": "Add a job",
     "import": "Add CVs",
@@ -1883,7 +1886,7 @@
     "failed": "Branding was not saved. Try again."
   },
   "settings": {
-    "title": "Workspace settings",
+    "title": "Settings",
     "intro": "{workspace}. Only workspace admins can change these.",
     "readOnly": "Only an admin can change these settings",
     "loading": "Loading settings…",
@@ -4484,6 +4487,7 @@
     }
   },
   "roundPlan": {
+    "breadcrumb": "Settings",
     "pageTitle": "Interview rounds",
     "title": "Interview rounds",
     "introDefault": "The rounds every new job starts with. A job can change its own rounds on its Interviews tab.",

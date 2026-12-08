@@ -1,10 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { parseView } from '@/features/people/domain/viewParam.ts';
 import { loadPeople } from '@/features/people/services/loadPeople.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { AllPeopleClient } from './AllPeopleClient.tsx';
@@ -31,6 +30,7 @@ export default async function CandidatesPage({
     <>
       <PageHeader
         title={t('shell.nav.candidates')}
+        description={t('people.lead')}
         actions={
           <Link href="/app/packs" className={buttonClassName('secondary')}>
             {t('shell.nav.packs')}

@@ -3,7 +3,7 @@ import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
 import { AuditLog } from '@/features/ops/components/AuditLog.tsx';
 import { auditHref, auditParamsSchema, auditQuery, toEntryQuery } from '@/features/ops/domain/audit.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { listPlatformAudit, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {

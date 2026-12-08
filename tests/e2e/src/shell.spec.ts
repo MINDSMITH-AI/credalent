@@ -14,8 +14,7 @@ const nav = (name: RegExp) => ({ name });
 const shellOnly = (page: Page) => page.addStyleTag({ content: 'main#content { visibility: hidden }' });
 
 for (const [path, heading, link] of [
-  // The desk's own heading: "My desk" is only its loading screen's, gone before the check on a fast load (run 47707439419).
-  ['/app', /^Good (morning|afternoon|evening)$/, /^My desk/],
+  ['/app', 'My desk', /^My desk/],
   ['/app/jobs', 'Jobs', /^Jobs/],
 ] as const) {
   test(`the shell renders on ${path}`, async ({ page }) => {

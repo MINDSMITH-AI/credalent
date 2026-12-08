@@ -1,7 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Skeleton } from '@credalent/ui';
+import { PageHeader, Skeleton } from '@credalent/ui';
 import { DeskStatus } from '@/features/desk/components/DeskStatus.tsx';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 
 // Skeleton cards while the desk loads, never zeros (AIV-P1-266 "the loading skeleton shows").
 export default async function DeskLoading() {
