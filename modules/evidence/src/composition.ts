@@ -19,7 +19,7 @@ import {
   type Identifiers,
 } from '@credalent/ai';
 import type { AuditContract } from '@credalent/audit';
-import { PermanentFailure, type Handler, type Scheduler } from '@credalent/db/consumer';
+import { PermanentFailure, type Handler, type Scheduler, type Steps } from '@credalent/db/consumer';
 import type { Db, Tx } from '@credalent/db';
 import { enqueue, newEnvelope, type Envelope, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -226,7 +226,11 @@ async function candidateOf(
   /** A name read from the CV, not yet on the record (AIV-P1-090). */
   extraNames: string[] = [],
 ) {
-  const person = await readPerson(tx, workspaceId, candidateId);
+  return identifiersOfPerson(await readPerson(tx, workspaceId, candidateId), extraNames);
+}
+
+/** `candidateOf` for a person already read, so a handler can read in one transaction and call the model outside it. */
+function identifiersOfPerson(person: Awaited<ReturnType<ReadPerson>>, extraNames: string[] = []) {
   // The intake placeholder is no name: redacting it would hide nothing (AIV-P1-090).
   // shortcut: an unnamed applicant's non-CV sources (links, documents) go out with no name to redact, since none is known
   // until a CV parse finds one; fail closed here if pilot links or documents show names.
@@ -683,7 +687,7 @@ export function createRepositoryReadHandler(config: {
     event: RepositoryReadRequestedV1,
     inbox,
     consumer: 'evidence.repository.read',
-    async handle(tx, payload, envelope) {
+    async run(steps, payload, envelope) {
       let retryAt: Date | null;
       try {
         ({ retryAt } = await readRepository(
@@ -695,14 +699,16 @@ export function createRepositoryReadHandler(config: {
             github,
             testingRubric: testingRubricOf(config),
           },
-          tx,
+          steps,
           envelope.workspaceId,
           payload.sourceId,
         ));
       } catch (error) {
         if (error instanceof GitHubAppUnavailable) {
           // The read stays pending, flagged so the profile says why; nothing else was written.
-          await repositoryReadStore(tx).markReaderAppUnavailable(envelope.workspaceId, payload.sourceId);
+          await steps.write((tx) =>
+            repositoryReadStore(tx).markReaderAppUnavailable(envelope.workspaceId, payload.sourceId),
+          );
           return rescheduleForReaderApp(config.scheduler, RepositoryReadRequestedV1, envelope, payload, error, now);
         }
         if (!(error instanceof GitHubRateLimited)) throw error;
@@ -897,8 +903,6 @@ export type ApplicationsPort = {
  * answer no retry can fix, or the last delivery, records the failure for "Could not assess" (AIV-P1-165).
  */
 export function createEvidenceMappingHandlers(config: {
-  /** The consumers' database: a mapping that fails for good is recorded in its own transaction (AIV-P1-165). */
-  db: Db;
   ai: AiClient;
   approvedRubric: MappingPorts['approvedRubric'];
   applications: ApplicationsPort;
@@ -907,6 +911,7 @@ export function createEvidenceMappingHandlers(config: {
   now?: () => Date;
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
+  const running = new Set<string>();
   const requestMapping = (tx: Tx, envelope: Envelope, candidateId: string, jobId: string, classifierVersion?: number) =>
     enqueue(tx, outbox, EvidenceMappingRequestedV1, {
       workspaceId: envelope.workspaceId,
@@ -1024,19 +1029,37 @@ export function createEvidenceMappingHandlers(config: {
       event: EvidenceMappingRequestedV1,
       inbox,
       consumer: 'evidence.mapping',
-      async handle(tx, payload, envelope, delivery) {
+      async run(steps, payload, envelope, delivery) {
         const { candidateId, jobId, classifierVersion } = payload;
         // AIV-P1-184: a run that started after this request already mapped what it asked for: no model call. A request
         // for a classifier re-read always runs, so its score change is audited with why (AIV-P1-182).
-        const newest = await mappingStore(tx).newest(envelope.workspaceId, candidateId, jobId);
+        const { newest, candidate } = await steps.read(async (tx) => ({
+          newest: await mappingStore(tx).newest(envelope.workspaceId, candidateId, jobId),
+          candidate: identifiersOfPerson(await config.readPerson(tx, envelope.workspaceId, candidateId)),
+        }));
         if (!classifierVersion && servedBy(new Date(envelope.occurredAt), newest?.createdAt ?? null)) {
           log.info({ 'outbox.event_id': envelope.id }, 'evidence mapping coalesced into a newer run');
           return;
         }
-        const candidate = await candidateOf(config.readPerson, tx, envelope.workspaceId, candidateId);
         let run;
+        const key = `${envelope.workspaceId}:${candidateId}:${jobId}`;
         try {
-          run = await mapEvidence(portsFor(candidate, classifierVersion), tx, envelope.workspaceId, candidateId, jobId);
+          // shortcut: one run per candidate and job at a time is enforced in this process (the worker has one replica,
+          // worker.bicep), since a transaction lock cannot be held across the model calls; with more replicas two runs
+          // may both call the model, and the one that stores second finds the newest run changed and is rescheduled.
+          if (running.has(key)) throw new MappingBusy();
+          running.add(key);
+          try {
+            run = await mapEvidence(
+              portsFor(candidate, classifierVersion),
+              steps,
+              envelope.workspaceId,
+              candidateId,
+              jobId,
+            );
+          } finally {
+            running.delete(key);
+          }
         } catch (error) {
           if (error instanceof MappingBusy) {
             // Not a retry: the delivery budget would dead-letter the newest run behind a long model call. It keeps its
@@ -1062,11 +1085,11 @@ export function createEvidenceMappingHandlers(config: {
               now,
             );
           // Dead-lettered now or on this last delivery: "Could not assess" with "Try again", or for a content-filter
-          // refusal "Not assessed automatically" with none (AIV-P1-167), written in its own transaction since this one
-          // rolls back (AIV-P1-165). It holds no lock the delivery holds: a run that maps deletes the row as its last
-          // write, after which nothing in mapEvidence can throw.
+          // refusal "Not assessed automatically" with none (AIV-P1-167), written in a transaction of its own, which does
+          // not claim the message (AIV-P1-165). It holds no lock the delivery holds: a run that maps deletes the row as
+          // its last write, after which nothing in mapEvidence can throw.
           if (permanent(error) || (delivery?.last ?? true))
-            await withWorkspace(config.db, envelope.workspaceId, (own) =>
+            await steps.read((own) =>
               mappingStore(own).fail(
                 envelope.workspaceId,
                 candidateId,
@@ -1137,52 +1160,48 @@ export function createEvidenceSearchHandler(config: {
  * ("Reading the CV…", no retry offered, AIV-P1-134) while the consumer backs off and redelivers, and the last delivery
  * dead-letters. Logged with the source id, the error's type and the service's HTTP status only.
  */
-const tracedRead =
-  (db: Db) =>
-  (
-    name: string,
-    workspaceId: string,
-    sourceId: string,
-    run: () => Promise<{ notes: number } | null>,
-    fail: (own: Tx) => Promise<unknown>,
-    last: boolean,
-  ) =>
-    withSpan(name, async () => {
-      let result: { notes: number } | null;
-      try {
-        result = await run();
-      } catch (error) {
-        // A thrown read is a failed one, on every delivery, for the parse failure rate (AIV-P1-125).
-        parseOutcome('failed');
-        const status = (error as { status?: unknown }).status;
-        const fields = {
-          'evidence.source_id': sourceId,
-          'error.type': error instanceof Error ? error.name : 'unknown',
-          ...(typeof status === 'number' && { 'http.response.status_code': status }),
-        };
-        if (!last) {
-          log.warn(fields, `${name} failed, will retry`);
-          throw error;
-        }
-        // A transient failure comes before the read's row is written, so this never waits on the delivery's locks. A
-        // failure after it (a database error storing the claims) waits for lock_timeout and is logged; the read then
-        // stays pending and reads as failed after PARSE_GIVE_UP_MS.
-        // shortcut: a second pooled connection while the delivery holds one. Four receivers share the worker's pool of 10
-        // (up to 16 deliveries), but only the evidence receiver's take a second connection (this write, the AI budget):
-        // 4 x 2 = 8. The sheet import's CV fetches, which also commit while their delivery holds one, have their own pool
-        // (apps/backend/worker main.ts). Give any other receiver that takes a second connection a pool of its own too.
-        await withWorkspace(db, workspaceId, fail).catch((failed: unknown) =>
+const tracedRead = (
+  steps: Steps,
+  name: string,
+  sourceId: string,
+  run: () => Promise<{ notes: number } | null>,
+  fail: (own: Tx) => Promise<unknown>,
+  last: boolean,
+) =>
+  withSpan(name, async () => {
+    let result: { notes: number } | null;
+    try {
+      result = await run();
+    } catch (error) {
+      // A thrown read is a failed one, on every delivery, for the parse failure rate (AIV-P1-125).
+      parseOutcome('failed');
+      const status = (error as { status?: unknown }).status;
+      const fields = {
+        'evidence.source_id': sourceId,
+        'error.type': error instanceof Error ? error.name : 'unknown',
+        ...(typeof status === 'number' && { 'http.response.status_code': status }),
+      };
+      if (!last) {
+        log.warn(fields, `${name} failed, will retry`);
+        throw error;
+      }
+      // The delivery holds no transaction here (AIV-P1-422): the write that failed rolled back, so this waits for no
+      // lock of its own. A database error storing the claims is logged; the read then stays pending and reads as
+      // failed after PARSE_GIVE_UP_MS.
+      await steps
+        .read(fail)
+        .catch((failed: unknown) =>
           log.warn(
             { ...fields, 'error.type': failed instanceof Error ? failed.name : 'unknown' },
             `${name} not marked failed`,
           ),
         );
-        log.warn(fields, `${name} failed`);
-        throw error;
-      }
-      // SAFETY: the count only; a note's reason and excerpt quote the source and stay in the database (AGENTS.md 1.2).
-      if (result) annotateSpan({ 'credalent.evidence.unusual_count': result.notes });
-    });
+      log.warn(fields, `${name} failed`);
+      throw error;
+    }
+    // SAFETY: the count only; a note's reason and excerpt quote the source and stay in the database (AGENTS.md 1.2).
+    if (result) annotateSpan({ 'credalent.evidence.unusual_count': result.notes });
+  });
 
 /**
  * The worker jobs that read uploaded files, on the evidence queue: `evidence.cv.parse` (CvParseRequested.v1),
@@ -1191,11 +1210,11 @@ const tracedRead =
  * "Unusual content in this source" notes and nothing else (AGENTS.md 1.2).
  */
 export function createFileReadHandlers(config: {
-  /** The consumers' database: a transient failure is recorded in its own transaction before the delivery retries. */
-  db: Db;
   documentIntelligence: DocumentIntelligenceConfig;
   ai: Pick<AiClient, 'generateStructured'>;
+  /** A document read keeps the file in its transaction; the CV parse reads it with `fetchCleanFile`, outside one. */
   readCleanFile: ParsePorts['readCleanFile'];
+  fetchCleanFile: ParsePorts['fetchCleanFile'];
   recordContact: ParsePorts['recordContact'];
   readPerson: ReadPerson;
   /** The candidates module's `nameUnnamedPerson`: false when the person already has a name. */
@@ -1212,6 +1231,7 @@ export function createFileReadHandlers(config: {
     documentStoreFor: documentReadStore,
     publishRecorded,
     readCleanFile: config.readCleanFile,
+    fetchCleanFile: config.fetchCleanFile,
     recordContact: config.recordContact,
     queueRead: (tx, workspaceId, input) =>
       queueRepositoryRead(
@@ -1229,16 +1249,13 @@ export function createFileReadHandlers(config: {
       ),
     documentIntelligence: createDocumentIntelligence(config.documentIntelligence),
     // Every stored CV claim is a slice of the CV text at its citation's offsets, so no placeholder reaches a recruiter.
-    extract: async (tx, workspaceId, candidateId, sourceId, text, names) =>
+    extract: async (workspaceId, _candidateId, sourceId, text, names, applicant) =>
       config.ai.generateStructured({
         ...parseCvRequest([{ id: sourceId, kind: 'cv', text }]),
         workspaceId,
-        identifiers: (await candidateOf(config.readPerson, tx, workspaceId, candidateId, names)).identifiers,
+        identifiers: identifiersOfPerson(applicant, names).identifiers,
       }),
-    readPerson: async (tx, workspaceId, candidateId) => {
-      const person = await config.readPerson(tx, workspaceId, candidateId);
-      return person && { unnamed: person.unnamed };
-    },
+    readPerson: config.readPerson,
     nameApplicant: async (tx, workspaceId, candidateId, name) => {
       if (!(await config.namePerson(tx, workspaceId, candidateId, name))) return;
       await config.audit.record(
@@ -1251,37 +1268,35 @@ export function createFileReadHandlers(config: {
     newId: uuidv7,
     now,
   };
-  const traced = tracedRead(config.db);
   // `last` defaults to true: a direct call outside the consumer is its own last delivery.
-  const parse = (tx: Tx, workspaceId: string, sourceId: string, last = true) =>
-    traced(
+  const parse = (steps: Steps, workspaceId: string, sourceId: string, last = true) =>
+    tracedRead(
+      steps,
       'evidence cv parse',
-      workspaceId,
       sourceId,
       async () => {
-        const result = await parseCv(ports, tx, workspaceId, sourceId);
-        if (result?.status === 'waiting') {
-          const found = await cvParseStore(tx).find(workspaceId, sourceId);
-          if (found)
-            await rescheduleForBudget(
-              config.scheduler,
-              CvParseRequestedV1,
-              workspaceId,
-              { candidateId: found.source.candidateId, sourceId },
-              now,
-            );
-        }
+        const result = await parseCv(ports, steps, workspaceId, sourceId);
+        if (result?.status === 'waiting')
+          await rescheduleForBudget(
+            config.scheduler,
+            CvParseRequestedV1,
+            workspaceId,
+            { candidateId: result.candidateId, sourceId },
+            now,
+          );
         return result;
       },
       (own) => cvParseStore(own).finish(workspaceId, sourceId, 'failed'),
       last,
     );
-  const read = (tx: Tx, workspaceId: string, sourceId: string, last = true) =>
-    traced(
+  // shortcut: a document read still runs Document Intelligence inside its write transaction (the ticket moves the CV
+  // parse first); split it as `parseCv` is when document reads hold a connection too long.
+  const read = (steps: Steps, workspaceId: string, sourceId: string, last = true) =>
+    tracedRead(
+      steps,
       'evidence document read',
-      workspaceId,
       sourceId,
-      () => readDocument(ports, tx, workspaceId, sourceId),
+      () => steps.write((tx) => readDocument(ports, tx, workspaceId, sourceId)),
       (own) => documentReadStore(own).finish(workspaceId, sourceId, 'failed'),
       last,
     );
@@ -1289,24 +1304,30 @@ export function createFileReadHandlers(config: {
     event: CvParseRequestedV1,
     inbox,
     consumer: 'evidence.cv.parse',
-    handle: (tx, payload, envelope, delivery) => parse(tx, envelope.workspaceId, payload.sourceId, delivery?.last),
+    run: (steps, payload, envelope, delivery) => parse(steps, envelope.workspaceId, payload.sourceId, delivery?.last),
   };
   const documentRequested: Handler<{ candidateId: string; sourceId: string }> = {
     event: DocumentReadRequestedV1,
     inbox,
     consumer: 'evidence.document.read',
-    handle: (tx, payload, envelope, delivery) => read(tx, envelope.workspaceId, payload.sourceId, delivery?.last),
+    run: (steps, payload, envelope, delivery) => read(steps, envelope.workspaceId, payload.sourceId, delivery?.last),
   };
   const clean: Handler<{ fileId: string }> = {
     event: FileCleanV1,
     inbox,
     consumer: 'evidence.file_clean',
-    async handle(tx, payload, envelope, delivery) {
+    async run(steps, payload, envelope, delivery) {
       const { workspaceId } = envelope;
-      for (const sourceId of await cvParseStore(tx).pendingForFile(workspaceId, payload.fileId))
-        await parse(tx, workspaceId, sourceId, delivery?.last);
-      for (const sourceId of await documentReadStore(tx).pendingForFile(workspaceId, payload.fileId))
-        await read(tx, workspaceId, sourceId, delivery?.last);
+      const [cvs, documents] = await steps.read(async (tx) => [
+        await cvParseStore(tx).pendingForFile(workspaceId, payload.fileId),
+        await documentReadStore(tx).pendingForFile(workspaceId, payload.fileId),
+      ]);
+      // Each read stores its own result as it ends; the message is claimed last, so a failure partway redelivers it and
+      // the reads still pending run again.
+      const each = { read: steps.read, write: steps.read };
+      for (const sourceId of cvs) await parse(each, workspaceId, sourceId, delivery?.last);
+      for (const sourceId of documents) await read(each, workspaceId, sourceId, delivery?.last);
+      await steps.write(async () => undefined);
     },
   };
   const rejected: Handler<{ fileId: string; reason: 'infected' | 'rejected' }> = {

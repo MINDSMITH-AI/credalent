@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { handleIn } from '@credalent/db/consumer';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import type { EvidenceContract, EvidencePortal, PortalAnswer, RecordEvidenceInput } from '@credalent/evidence';
 import { createEvidence, createEvidencePortal, createRequestAnsweredHandler } from '@credalent/evidence/composition';
@@ -332,7 +333,8 @@ describe('Feature: Ask for a public repository when the GitHub profile on a CV c
     expect(await portal().saveAnswers(token, [answer(key, { link: REPOSITORY })], true)).toBe('sent');
     const outboxBefore = await rows<{ type: string }>(w1, sql`select type from evidence.outbox order by type`);
     await withWorkspace(app, w1, (tx) =>
-      createRequestAnsweredHandler({ now: () => NOW }).handle(
+      handleIn(
+        createRequestAnsweredHandler({ now: () => NOW }),
         tx,
         { requestId: draft.id, candidateId: MARIA, jobId: JOB },
         { workspaceId: w1 } as Envelope,

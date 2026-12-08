@@ -15,7 +15,13 @@ import { clientViewFrom, type ClientLinks, type ClientView, type ShareDates } fr
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
-const SENT_STATUS = { queued: 'sending', sent: 'sent', failed: 'notDelivered', bounced: 'notDelivered' } as const;
+const SENT_STATUS = {
+  queued: 'sending',
+  sending: 'sending',
+  sent: 'sent',
+  failed: 'notDelivered',
+  bounced: 'notDelivered',
+} as const;
 
 /**
  * The results emails sent from the pack, newest first (AIV-P1-306): who and when from the audit log, whether it arrived

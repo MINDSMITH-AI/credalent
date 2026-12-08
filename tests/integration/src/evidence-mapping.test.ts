@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { AiUnavailable, createAiClient, fakeProvider, MAP_TO_COMPETENCY_VERSION, modelOf } from '@credalent/ai';
 import { createAudit } from '@credalent/audit/composition';
@@ -10,7 +11,7 @@ import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, readPersonAsSystem } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { newEnvelope, type Envelope } from '@credalent/db/outbox';
-import { PermanentFailure, type Handler } from '@credalent/db/consumer';
+import { handleIn, handleWith, PermanentFailure, plainSteps, type Handler } from '@credalent/db/consumer';
 import {
   CLAIM_LIMIT,
   CV_SKILL_LIMIT,
@@ -81,6 +82,8 @@ const REFUSAL = JSON.stringify({
 let failures: number[] = [];
 // Model requests made and tokens charged, for the refusal's "one request, nothing charged" (AIV-P1-167).
 let modelRequests = 0;
+/** How long each model answer takes; 0 answers at once (AIV-P1-422). */
+let modelDelayMs = 0;
 // What each model request was sent (AIV-P1-260: which sources a run sends).
 const prompts: string[] = [];
 /** The mapping requests among them (a new pair of sources is also sent to the contradiction check). */
@@ -107,8 +110,11 @@ const mapNow = (workspaceId: string, candidateId: string, jobId: string) => {
     payload: { candidateId, jobId },
     occurredAt: NOW,
   });
-  return withWorkspace(app, workspaceId, (tx) =>
-    handlerFor(EvidenceMappingRequestedV1.type).handle(tx, envelope.payload, envelope),
+  return handleWith(
+    handlerFor(EvidenceMappingRequestedV1.type),
+    plainSteps(app, workspaceId),
+    envelope.payload,
+    envelope,
   );
 };
 const rows = (workspaceId: string, query: ReturnType<typeof sql>) =>
@@ -144,7 +150,6 @@ beforeAll(async () => {
     );
   const fake = fakeProvider();
   handlers = createEvidenceMappingHandlers({
-    db: app,
     ai: createAiClient({
       // Read per call, so each test's answer and failures apply.
       provider: {
@@ -158,10 +163,11 @@ beforeAll(async () => {
           }).languageModel(d) as MockLanguageModelV4;
           const generate = model.doGenerate.bind(model);
           return Object.assign(model, {
-            doGenerate: (options: Parameters<typeof generate>[0]) => (
-              prompts.push(JSON.stringify(options.prompt)),
-              generate(options)
-            ),
+            doGenerate: async (options: Parameters<typeof generate>[0]) => {
+              prompts.push(JSON.stringify(options.prompt));
+              if (modelDelayMs) await sleep(modelDelayMs);
+              return generate(options);
+            },
           });
         },
       },
@@ -493,8 +499,8 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       occurredAt: NOW,
     });
     await withWorkspace(app, w1, async (tx) => {
-      await handlerFor(EvidenceRecordedV1.type).handle(tx, recorded.payload, recorded);
-      await handlerFor(RubricApprovedV1.type).handle(tx, rubric.payload, rubric);
+      await handleIn(handlerFor(EvidenceRecordedV1.type), tx, recorded.payload, recorded);
+      await handleIn(handlerFor(RubricApprovedV1.type), tx, rubric.payload, rubric);
     });
     const requested = await rows(
       w1,
@@ -515,7 +521,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       payload: { candidateId: sara, sourceId: repositorySource, itemIds: [], classifierVersion: 2 },
       occurredAt: NOW,
     });
-    await withWorkspace(app, w1, (tx) => handlerFor(EvidenceRecordedV1.type).handle(tx, recorded.payload, recorded));
+    await withWorkspace(app, w1, (tx) => handleIn(handlerFor(EvidenceRecordedV1.type), tx, recorded.payload, recorded));
     const [request] = await rows(
       w1,
       sql`select payload from evidence.outbox where dedupe_key = ${`mapping:${recorded.id}:${sara}:${JOB}`}`,
@@ -529,9 +535,7 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       payload: { candidateId: sara, jobId: JOB, classifierVersion: 2 },
       occurredAt: NOW,
     });
-    await withWorkspace(app, w1, (tx) =>
-      handlerFor(EvidenceMappingRequestedV1.type).handle(tx, envelope.payload, envelope),
-    );
+    await handleWith(handlerFor(EvidenceMappingRequestedV1.type), plainSteps(app, w1), envelope.payload, envelope);
     const mapping = await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, sara, JOB));
     const [mapped] = await rows(
       w1,
@@ -593,11 +597,36 @@ const newCandidate = (displayName: string, email: string) =>
     return created.personId;
   });
 
+// A handler of its own: its in-process guard is not the one under test, as another replica's would not be.
+const replica = (rescheduled: Envelope[]) => {
+  const handler = createEvidenceMappingHandlers({
+    ai: createAiClient({
+      provider: fakeProvider({ completion: answerAt(3) }),
+      budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
+      sleep: async () => {},
+    }),
+    approvedRubric: async () => ({ id: V2, competencies }),
+    applications: { jobsForCandidate: async () => [], candidatesForJob: async () => [] },
+    readPerson: readPersonAsSystem,
+    scheduler: {
+      schedule: async (_queue, envelope) => (rescheduled.push(envelope), '1'),
+      cancel: async () => undefined,
+    },
+    now: () => NOW,
+  }).find((h) => h.event.type === EvidenceMappingRequestedV1.type);
+  if (!handler) throw new Error('no mapping handler');
+  return handler;
+};
+const requestFor = (candidateId: string) =>
+  newEnvelope(EvidenceMappingRequestedV1, {
+    workspaceId: w1,
+    payload: { candidateId, jobId: JOB },
+    occurredAt: NOW,
+  });
+
 describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)', () => {
-  // SAFETY: mutation check: removed the advisory lock from mapEvidence -> this test failed
-  // SAFETY: mutation check: left the workspace id out of the lock key -> this test failed
-  // SAFETY: mutation check: waited on the lock (pg_advisory_xact_lock) instead of rescheduling -> this test failed
-  it('Scenario: Concurrent runs keep the newest, and the lock key names the workspace', async () => {
+  // SAFETY: mutation check: removed the in-process `running` check from the mapping handler -> this test failed (two model calls at once)
+  it('Scenario: Concurrent runs keep the newest: the second is rescheduled, not run beside the first', async () => {
     approved = { [JOB]: V2 };
     const omar = await newCandidate('Omar Al Suwaidi', 'omar.al.suwaidi@example.com');
     await recordCv(omar, claim);
@@ -638,7 +667,6 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
     const rescheduled: Envelope[] = [];
     const delays: number[] = [];
     const ordered = createEvidenceMappingHandlers({
-      db: app,
       ai: createAiClient({
         provider: gated,
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -667,15 +695,7 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
         payload: { candidateId: omar, jobId: JOB },
         occurredAt: NOW,
       }),
-    ) => withWorkspace(pool, w1, (tx) => ordered.handle(tx, envelope.payload, envelope));
-    const tryLock = (workspaceId: string) =>
-      withWorkspace(pool, workspaceId, async (tx) => {
-        const key = `evidence.mapping:${workspaceId}:${omar}:${JOB}`;
-        const [row] = await tx.execute<{ got: boolean }>(
-          sql`select pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as got`,
-        );
-        return row?.got;
-      });
+    ) => handleWith(ordered, plainSteps(pool, w1), envelope.payload, envelope);
     try {
       const older = run();
       await started;
@@ -693,8 +713,6 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
       // AIV-P1-184: not retried at once, and 10 s at most behind the run in flight, keeping its request time.
       expect(delays[0]).toBe(10_000);
       expect(rescheduled[0]?.occurredAt).toBe(later.toISOString());
-      expect(await tryLock(w1)).toBe(false);
-      expect(await tryLock(w2)).toBe(true);
       release();
       await older;
       const [again] = rescheduled;
@@ -712,6 +730,83 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
     expect(await runsFor(w1, omar, JOB)).toBe(1);
     const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, omar, JOB));
     expect(listed.flatMap((i) => i.competencies)).toEqual([{ jobId: JOB, competencyId: RETRIEVAL, level: 2 }]);
+  });
+
+  // SAFETY: mutation check: ran the mapping handler in one transaction (handleIn over withWorkspace, as before AIV-P1-422) -> this test failed (idle in transaction during the model call)
+  it('Scenario: The model is called with no transaction open', async () => {
+    approved = { [JOB]: V2 };
+    const salma = await newCandidate('Salma Rahim', 'salma.rahim@example.com');
+    await recordCv(salma, claim);
+    completion = answerAt(2);
+    modelDelayMs = 1500;
+    let oldest = 0;
+    const sampler = setInterval(() => {
+      void admin
+        .execute<{ age: number }>(
+          sql`select coalesce(max(extract(epoch from clock_timestamp() - state_change)), 0)::float as age
+              from pg_stat_activity where state = 'idle in transaction' and usename = 'aivera_app'`,
+        )
+        .then(([row]) => void (oldest = Math.max(oldest, row?.age ?? 0)));
+    }, 100);
+    try {
+      await mapNow(w1, salma, JOB);
+    } finally {
+      clearInterval(sampler);
+      modelDelayMs = 0;
+    }
+    expect(oldest).toBeLessThan(0.5);
+    expect(await runsFor(w1, salma, JOB)).toBe(1);
+  });
+
+  // SAFETY: mutation check: removed the newest-run check from mapEvidence's write step -> this test failed (two runs stored)
+  it('Scenario: A run that read before another run stored is refused at its write and rescheduled', async () => {
+    approved = { [JOB]: V2 };
+    const nour = await newCandidate('Nour Haddad', 'nour.haddad@example.com');
+    await recordCv(nour, claim);
+    const rescheduledA: Envelope[] = [];
+    const first = replica(rescheduledA);
+    const second = replica([]);
+    const envelope = requestFor(nour);
+    const steps = plainSteps(app, w1);
+    // The second replica maps and stores between the first's read and its write.
+    await handleWith(
+      first,
+      {
+        ...steps,
+        write: async (work) => {
+          await handleWith(second, steps, envelope.payload, envelope);
+          return steps.write(work);
+        },
+      },
+      envelope.payload,
+      envelope,
+    );
+    expect(await runsFor(w1, nour, JOB)).toBe(1);
+    expect(rescheduledA).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: removed the advisory lock from mapEvidence's write step -> this test failed (stored while locked)
+  // SAFETY: mutation check: left the workspace id out of the lock key -> this test failed (w2's lock blocked w1)
+  it('Scenario: A write behind the lock is rescheduled, and the lock key names the workspace', async () => {
+    approved = { [JOB]: V2 };
+    const dina = await newCandidate('Dina Farouk', 'dina.farouk@example.com');
+    await recordCv(dina, claim);
+    const envelope = requestFor(dina);
+    const holding = (workspaceId: string, rescheduled: Envelope[]) =>
+      withWorkspace(app, workspaceId, async (tx) => {
+        const key = `evidence.mapping:${workspaceId}:${dina}:${JOB}`;
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+        await handleWith(replica(rescheduled), plainSteps(app, w1), envelope.payload, envelope);
+      });
+    const blocked: Envelope[] = [];
+    await holding(w1, blocked);
+    expect(blocked).toHaveLength(1);
+    expect(await runsFor(w1, dina, JOB)).toBe(0);
+    // Another workspace's lock on the same ids holds nothing back.
+    const free: Envelope[] = [];
+    await holding(w2, free);
+    expect(free).toHaveLength(0);
+    expect(await runsFor(w1, dina, JOB)).toBe(1);
   });
 
   it('Scenario: An oversized source is not truncated silently', async () => {
@@ -881,8 +976,12 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     });
     try {
       await expect(
-        withWorkspace(app, w1, (tx) =>
-          handlerFor(EvidenceMappingRequestedV1.type).handle(refusingPublish(tx), envelope.payload, envelope),
+        handleWith(
+          handlerFor(EvidenceMappingRequestedV1.type),
+          // The write transaction refuses the publish; the failure record is a transaction of its own.
+          { ...plainSteps(app, w1), write: (work) => withWorkspace(app, w1, (tx) => work(refusingPublish(tx))) },
+          envelope.payload,
+          envelope,
         ),
       ).rejects.toThrow('publish refused');
     } finally {
@@ -1238,8 +1337,11 @@ const mapAt = (workspaceId: string, candidateId: string, jobId: string, occurred
     payload: { candidateId, jobId },
     occurredAt,
   });
-  return withWorkspace(app, workspaceId, (tx) =>
-    handlerFor(EvidenceMappingRequestedV1.type).handle(tx, envelope.payload, envelope),
+  return handleWith(
+    handlerFor(EvidenceMappingRequestedV1.type),
+    plainSteps(app, workspaceId),
+    envelope.payload,
+    envelope,
   );
 };
 const runsFor = async (workspaceId: string, candidateId: string, jobId: string) =>
@@ -1290,7 +1392,6 @@ describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)"
     let tick = NOW.getTime();
     const rescheduled: Envelope[] = [];
     const handler = createEvidenceMappingHandlers({
-      db: app,
       ai: createAiClient({
         provider: gated,
         budget: { spentToday: async () => ({ spent: 0, limit: 10_000_000 }), add: async () => {} },
@@ -1304,8 +1405,7 @@ describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)"
     }).find((h) => h.event.type === EvidenceMappingRequestedV1.type);
     if (!handler) throw new Error('no mapping handler');
     const pool = createDb(urlFor('aivera_app'), { max: 3 });
-    const deliver = (envelope: Envelope) =>
-      withWorkspace(pool, w1, (tx) => handler.handle(tx, envelope.payload, envelope));
+    const deliver = (envelope: Envelope) => handleWith(handler, plainSteps(pool, w1), envelope.payload, envelope);
     const request = (candidateId: string) =>
       newEnvelope(EvidenceMappingRequestedV1, {
         workspaceId: w1,

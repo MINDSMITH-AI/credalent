@@ -18,7 +18,12 @@ import { createRelay } from '@credalent/db/relay';
 import { DocumentReadRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createEvidence, createFileReadHandlers, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
-import { createCleanFileReader, createFiles, type BlobStore } from '@credalent/files/composition';
+import {
+  createCleanFileReader,
+  createStepsCleanFileReader,
+  createFiles,
+  type BlobStore,
+} from '@credalent/files/composition';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
@@ -195,10 +200,10 @@ async function relayAndConsume(): Promise<string[]> {
 
 async function consume(envelopes: Envelope[], deliveryCount = 1, db = app): Promise<string[]> {
   const handlers = createFileReadHandlers({
-    db,
     documentIntelligence: { endpoint: DI, token: async () => 'synthetic-entra-token', wait: async () => undefined },
     ai: createAiClient({ provider: unavailable, budget: createAiTokenBudget(db) }),
     readCleanFile: createCleanFileReader(blobs),
+    fetchCleanFile: createStepsCleanFileReader(blobs),
     recordContact: createContactRecorder(),
     readPerson: readPersonAsSystem,
     namePerson: nameUnnamedPerson,
