@@ -1,3 +1,4 @@
+import 'server-only';
 import type { CandidateAccountsContract } from '@credalent/candidate-accounts';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
 import { getIdentity } from './auth';

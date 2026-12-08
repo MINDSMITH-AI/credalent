@@ -1,3 +1,4 @@
+import 'server-only';
 import { IdentityError, type IdentityContract } from '@credalent/identity';
 import { createIdentity } from '@credalent/identity/composition';
 import { log } from '@credalent/observability';
@@ -287,6 +288,8 @@ export async function endOwnSession(redirectTo: string): Promise<void> {
  * (or 30 days with "Keep me signed in") after sign-in, and an operator's after one idle hour (tokenMaxAge).
  */
 // next-auth's overloads do not type the (request, event) middleware call it supports at runtime.
+// shortcut: next-auth stays on 5.0.0-beta.32 and this code relies on beta internals (customFetch, this untyped call); an
+// upgrade is deliberate: auth.pin.test.ts fails on any version change. Move to v5 GA (or @auth/nextjs) when it ships (AIV-P1-401, S-20).
 export const sessionProxy = auth as unknown as (request: NextRequest, event: NextFetchEvent) => Promise<Response>;
 
 /** Whether the session was signed in as a platform operator (its length, tokenMaxAge); the list is checked apart. */

@@ -1,3 +1,4 @@
+import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { log } from '@credalent/observability';

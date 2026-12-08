@@ -1,3 +1,4 @@
+import 'server-only';
 import type { PublicJobsContract } from '@credalent/jobs';
 import { createPublicJobs } from '@credalent/jobs/composition';
 import { getDb } from './db';

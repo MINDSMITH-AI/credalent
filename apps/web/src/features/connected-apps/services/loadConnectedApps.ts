@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { HOST_REDIRECTS, isLoopbackRedirect } from '@credalent/identity';
 import type { WorkspaceContext } from '@credalent/workspaces';

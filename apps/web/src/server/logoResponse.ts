@@ -1,3 +1,4 @@
+import 'server-only';
 /**
  * A clean workspace logo as a response (AIV-P2-077, ADR-016 point 2), for the members' route and a shared link's
  * (AIV-P1-291). `private`: a link's or a member's own copy, never a shared cache's.

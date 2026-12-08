@@ -1,3 +1,4 @@
+import 'server-only';
 import type { PickPage } from '@credalent/interviews';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import { getTimePicks } from '@/server/interviews';

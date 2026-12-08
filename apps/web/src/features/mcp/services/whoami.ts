@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getIdentity } from '@/server/auth';
 import { mcpSessionTool } from '@/server/mcp';

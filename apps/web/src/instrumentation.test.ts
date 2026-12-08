@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { register } from './instrumentation';
+import { onRequestError, register } from './instrumentation';
 
-const { initTelemetry, registerPersonalDataKeys } = vi.hoisted(() => ({
+const { initTelemetry, registerPersonalDataKeys, logError } = vi.hoisted(() => ({
+  logError: vi.fn(),
   initTelemetry: vi.fn(),
   registerPersonalDataKeys: vi.fn(),
 }));
 vi.mock('@credalent/observability/init', () => ({ initTelemetry }));
-vi.mock('@credalent/observability', () => ({ registerPersonalDataKeys }));
+vi.mock('@credalent/observability', () => ({ registerPersonalDataKeys, log: { error: logError } }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -19,6 +20,7 @@ describe('server start-up (instrumentation register)', () => {
     vi.stubEnv('APP_ENV', 'dev');
     vi.stubEnv('COMMIT_SHA', 'value-that-must-not-be-logged');
     vi.stubEnv('DATABASE_URL', undefined);
+    vi.stubEnv('AUTH_URL', 'https://app.credalent.example');
     const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -41,5 +43,36 @@ describe('server start-up (instrumentation register)', () => {
 
     expect(initTelemetry).toHaveBeenCalledWith('web', 'InstrumentationKey=00000000-0000-0000-0000-000000000000');
     expect(registerPersonalDataKeys).toHaveBeenCalledWith(expect.arrayContaining(['displayName', 'emails', 'phones']));
+  });
+});
+
+describe('an uncaught request error (onRequestError)', () => {
+  // Scenario: an uncaught action error does not print its message (AIV-P1-401).
+  // SAFETY: mutation check: logged err.message -> this test failed (Hana and her address were in the line)
+  it('logs the type, digest, route kind and frames, and none of the message', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    const err = Object.assign(new Error('Hana Candidate hana@example.com'), { digest: '4821' });
+    err.stack = `Error: Hana Candidate hana@example.com\n    at saveNotes (/app/src/notes.ts:10:5)\n    at async run (/app/src/run.ts:3:1)`;
+
+    await onRequestError(
+      err,
+      { path: '/app/candidates/c1?q=hana@example.com' },
+      {
+        routerKind: 'App Router',
+        routePath: '/app/candidates/[candidateId]',
+        routeType: 'action',
+      },
+    );
+
+    expect(logError).toHaveBeenCalledOnce();
+    const line = JSON.stringify(logError.mock.calls[0]);
+    expect(line).not.toMatch(/Hana|hana|example\.com|q=/);
+    expect(logError.mock.calls[0]?.[0]).toMatchObject({
+      'err.type': 'Error',
+      'credalent.error.digest': '4821',
+      'credalent.error.kind': 'action',
+      'credalent.error.route': '/app/candidates/[candidateId]',
+      'err.stack': expect.stringContaining('at saveNotes'),
+    });
   });
 });

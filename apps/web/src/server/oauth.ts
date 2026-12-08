@@ -1,3 +1,4 @@
+import 'server-only';
 import { createCvFetcher } from '@credalent/files/composition';
 import {
   checkAuthorizeRequest,

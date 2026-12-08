@@ -1,3 +1,4 @@
+import 'server-only';
 import { DbQueryError } from '@credalent/db/client';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { chosenOrDecided, IntakeError } from '@credalent/intake';

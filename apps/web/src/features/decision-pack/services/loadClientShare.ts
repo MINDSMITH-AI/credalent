@@ -1,3 +1,4 @@
+import 'server-only';
 import { PackError, type ClientResponse } from '@credalent/decisions';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { headers } from 'next/headers';

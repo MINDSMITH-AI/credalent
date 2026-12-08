@@ -1,3 +1,4 @@
+import 'server-only';
 import { approvesAs, type Rubric, type RubricVersion } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';

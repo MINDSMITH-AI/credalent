@@ -1,3 +1,4 @@
+import 'server-only';
 import { approvesAs } from '@credalent/jobs';
 import { z } from 'zod';
 import { getIdentity } from '@/server/auth';

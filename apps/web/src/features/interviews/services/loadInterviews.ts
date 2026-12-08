@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultTimeZone } from '@credalent/i18n';
 import { scorecardDueDays, type InterviewFilter, type InterviewView } from '@credalent/interviews';
 import { log } from '@credalent/observability';

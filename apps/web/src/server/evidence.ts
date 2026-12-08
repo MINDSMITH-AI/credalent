@@ -1,3 +1,4 @@
+import 'server-only';
 import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';

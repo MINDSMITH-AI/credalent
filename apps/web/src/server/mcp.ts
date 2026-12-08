@@ -1,3 +1,4 @@
+import 'server-only';
 import type { Subject, Values } from '@credalent/audit';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';

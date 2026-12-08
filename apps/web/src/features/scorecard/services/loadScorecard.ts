@@ -1,3 +1,4 @@
+import 'server-only';
 import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
 import { toConsentView } from '@/features/interview-consent';

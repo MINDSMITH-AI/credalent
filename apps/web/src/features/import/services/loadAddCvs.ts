@@ -1,3 +1,4 @@
+import 'server-only';
 import { countProgress } from '@/features/mcp/domain/progress.ts';
 import { toCandidateRows } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';

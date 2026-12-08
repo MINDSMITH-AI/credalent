@@ -1,3 +1,4 @@
+import 'server-only';
 import { IntakeError, type SheetImportView } from '@credalent/intake';
 import { getIntake } from '@/server/intake';
 import { inActiveWorkspace } from '@/server/workspace';

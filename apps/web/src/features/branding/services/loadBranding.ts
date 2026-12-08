@@ -1,3 +1,4 @@
+import 'server-only';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { brandingView, type BrandingView } from '../domain/branding.ts';
 

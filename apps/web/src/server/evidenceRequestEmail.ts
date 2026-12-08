@@ -1,3 +1,4 @@
+import 'server-only';
 import { portalPath, type QueueRequestEmail } from '@credalent/evidence';
 import type { Sender } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';

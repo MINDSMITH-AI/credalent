@@ -1,3 +1,4 @@
+import 'server-only';
 import { UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
