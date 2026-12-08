@@ -11,7 +11,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server
 import { cache } from 'react';
 import { z } from 'zod';
 import { consoleOpenedCookie } from '@/features/ops/domain/ops.ts';
-import { REMEMBER_COOKIE, RESET_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
+import { REMEMBER_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getDb } from './db';
 import { env, type WebEnv } from './env';
 
@@ -48,7 +48,7 @@ const LIMITS_EVERY = ONE_HOUR;
 
 /**
  * Whether a session token is still good at `now` (AIV-P1-398): not signed in before the user's sessions were revoked
- * (sign out everywhere, a password reset), and, when the workspace's limits were read, not idle longer than its "Sign
+ * (sign out everywhere), and, when the workspace's limits were read, not idle longer than its "Sign
  * out after inactivity" nor, with "Keep me signed in", older than its "Keep me signed in lasts". Exported for its test.
  */
 export function sessionAlive(
@@ -58,7 +58,7 @@ export function sessionAlive(
   limits: SessionLimits | null,
 ): boolean {
   const signedInAt = typeof token['signedInAt'] === 'number' ? token['signedInAt'] : 0;
-  // Whole seconds, like signedInAt: the sign-in that follows a password reset in the same second stays good.
+  // Whole seconds, like signedInAt: a session signed in the same second as the revocation stays good.
   if (validAfter && signedInAt < Math.floor(validAfter.getTime() / 1000)) return false;
   if (!limits) return true;
   const lastSeen = typeof token['lastSeen'] === 'number' ? token['lastSeen'] : signedInAt;
@@ -261,14 +261,12 @@ const flowCookies = (prefix: string) => {
 
 /**
  * Exported for its test (auth.test.ts): the logger and the refusal path must never print personal data, and the
- * session length follows "Keep me signed in". `remember` is that choice and `reset` whether the person came back from
- * "Forgot password?", both read from the sign-in request.
+ * session length follows "Keep me signed in". `remember` is that choice, read from the sign-in request.
  */
 export function authConfig(
   auth: NonNullable<WebEnv['auth']>,
   remember = false,
   side: SignInSide = RECRUITER,
-  reset = false,
 ): NextAuthConfig {
   return {
     secret: auth.secret,
@@ -351,10 +349,6 @@ export function authConfig(
           // the stored email (verified, lower-case) is what the operator list is compared with (operator.ts).
           user.id = found.id;
           user.email = found.email;
-          // AIV-P1-398: a password reset ends every session signed in before it; this sign-in starts after.
-          // shortcut: only a reset started from our "Forgot password?" is seen; one from the tenant page's own link
-          // revokes nothing. Upgrade: compare Microsoft Graph's lastPasswordChangeDateTime at sign-in.
-          if (reset) await getIdentity().revokeSessions(found.id);
           return true;
         } catch (error) {
           if (error instanceof IdentityError) return `${side.signInPage}?error=${error.code}`;
@@ -408,13 +402,8 @@ const recruiterAuth = NextAuth((request) => {
   const settings = env().auth;
   // Callers check authConfigured() first; reaching here without settings is a bug, not a user error.
   if (!settings) throw new Error('Recruiter sign-in is not configured.');
-  // Only the sign-in callback request uses them (startSignIn sets them); everywhere else the token holds the choice.
-  return authConfig(
-    settings,
-    request?.cookies.get(REMEMBER_COOKIE)?.value === '1',
-    RECRUITER,
-    request?.cookies.get(RESET_COOKIE)?.value === '1',
-  );
+  // Only the sign-in callback request uses it (startSignIn sets it); everywhere else the token already holds the choice.
+  return authConfig(settings, request?.cookies.get(REMEMBER_COOKIE)?.value === '1');
 });
 
 export const { auth, signIn, signOut } = recruiterAuth;

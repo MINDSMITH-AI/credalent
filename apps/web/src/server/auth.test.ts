@@ -498,14 +498,8 @@ describe('session idle limit and revocation (AIV-P1-398)', () => {
     expect(limits).toHaveBeenCalledWith('user-1');
   });
 
-  it('a sign-in back from "Forgot password?" revokes the older sessions first', async () => {
-    upsert.mockResolvedValueOnce({ id: 'user-1', email: 'nadia@example.com' });
-    const { callbacks } = authConfig(settings, false, undefined, true);
-    expect(await callbacks?.signIn?.({ user: {}, profile, account: null } as never)).toBe(true);
-    expect(revokeSessions).toHaveBeenCalledWith('user-1');
-  });
-
-  it('an ordinary sign-in revokes nothing', async () => {
+  // AIV-P1-398: sign-in itself revokes nothing; only Sign out everywhere does.
+  it('a sign-in revokes nothing', async () => {
     revokeSessions.mockClear();
     upsert.mockResolvedValueOnce({ id: 'user-1', email: 'nadia@example.com' });
     await authConfig(settings).callbacks?.signIn?.({ user: {}, profile, account: null } as never);

@@ -38,14 +38,6 @@ export const rememberCookie = (remember: boolean) => ({
   maxAge: remember ? 15 * 60 : 0,
 });
 
-/**
- * The cookie that marks a round trip through "Forgot password?" (AIV-P1-398): the sign-in it ends revokes every older
- * session of that person, so a password reset ends sessions elsewhere. Set for 15 minutes, or cleared, like the above.
- */
-export const RESET_COOKIE = '__Host-credalent-reset';
-
-export const resetCookie = (reset: boolean) => ({ ...rememberCookie(reset), name: RESET_COOKIE });
-
 /** The sign-in page for a request that needs a session, remembering where it was going, and why when it says. */
 export const signInPath = (pathname: string, search: string, page = '/sign-in', error?: 'sign_in_again') =>
   `${page}?${new URLSearchParams({ next: `${pathname}${search}`, ...(error && { error }) })}`;

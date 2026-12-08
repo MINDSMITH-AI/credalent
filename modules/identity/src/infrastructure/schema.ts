@@ -13,7 +13,7 @@ export const user = identity.table(
     email: text().notNull().unique('user_email_unique'),
     displayName: text('display_name'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    // AIV-P1-398: a session signed in before this time is refused (sign out everywhere, a password reset); null, none is.
+    // AIV-P1-398: a session signed in before this time is refused (sign out everywhere); null, none is.
     sessionsValidAfter: timestamp('sessions_valid_after', { withTimezone: true }),
   },
   (t) => [check('user_email_lower_case', sql`${t.email} = lower(${t.email})`)],

@@ -91,7 +91,7 @@ export interface IdentityContract {
    */
   getUser(id: string, within?: { tx: Tx }): Promise<User | null>;
   /**
-   * Ends every session of the user signed in before now (AIV-P1-398): "Sign out everywhere" and a password reset. The
+   * Ends every session of the user signed in before now (AIV-P1-398): "Sign out everywhere" (a password reset or a disable, when the app can see one). The
    * session check refuses an older one on its next request (`sessionsValidAfter`).
    */
   revokeSessions(userId: string): Promise<void>;
