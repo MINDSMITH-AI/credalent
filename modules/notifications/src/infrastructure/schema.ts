@@ -37,7 +37,10 @@ export const message = notifications
       sentAt: timestamp('sent_at', tz),
     },
     (t) => [
-      check('message_status_check', sql`${t.status} in ('queued', 'sent', 'failed', 'bounced', 'cancelled')`),
+      check(
+        'message_status_check',
+        sql`${t.status} in ('queued', 'sending', 'sent', 'failed', 'bounced', 'cancelled')`,
+      ),
       // One ACS message id names one row.
       uniqueIndex('message_provider_message_id_key').on(t.providerMessageId),
       // One invitation per interview and slot (AIV-P2-090): its cause is the slot's id, so a repeat or a double click

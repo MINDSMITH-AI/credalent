@@ -1,5 +1,6 @@
 import { MAX_CALL_SOURCE_CHARS, MAX_SOURCE_CHARS } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
+import type { Steps } from '@credalent/db/consumer';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import {
   comparablePairs,
@@ -293,28 +294,48 @@ export class MappingBusy extends Error {
  * answer is rescheduled or dead-lettered by the handler, and a run already in flight for the candidate and job
  * reschedules it (`MappingBusy`).
  */
-// shortcut: the model call runs inside the consumer's workspace transaction, as the GitHub reads do; call it before
-// opening the write transaction if pilot mappings hold connections too long.
+// Read first, call outside, write last (AIV-P1-422): both model calls run with no transaction open.
 export async function mapEvidence(
   ports: MappingPorts,
-  tx: Tx,
+  steps: Steps,
   workspaceId: string,
   candidateId: string,
   jobId: string,
 ): Promise<MappingRun | null> {
-  // SAFETY: a run claimed while another for the candidate and job is in flight is refused and rescheduled by the
-  // handler, so it runs after that one, reads its flags and resolutions, and is stamped newest.
-  if (!(await ports.mappingStoreFor(tx).tryLock(workspaceId, candidateId, jobId))) throw new MappingBusy();
   const createdAt = ports.now();
-  const rubric = await ports.approvedRubric(tx, workspaceId, jobId);
-  if (!rubric) return null;
-  const reads = ports.readStoreFor(tx);
-  // Grades exist only after grading against this version (AIV-P1-072); stored signals are enough, no GitHub call.
-  await gradeSources(reads, workspaceId, candidateId, rubric);
-  const grades = await reads.listGrades(workspaceId, candidateId, rubric.id);
+  // Read first (AIV-P1-422): everything the run needs, in one short transaction, so the two model calls below hold none.
+  const snapshot = await steps.read(async (tx) => {
+    const rubric = await ports.approvedRubric(tx, workspaceId, jobId);
+    if (!rubric) return null;
+    const reads = ports.readStoreFor(tx);
+    const mappings = ports.mappingStoreFor(tx);
+    // Grades exist only after grading against this version (AIV-P1-072); stored signals are enough, no GitHub call.
+    // shortcut: this replaces the grades in the read transaction, so two runs for one candidate and job at once may
+    // collide on them (the loser retries); move grading to the write transaction if pilot runs overlap.
+    await gradeSources(reads, workspaceId, candidateId, rubric);
+    const unmapped = await ports.storeFor(tx).list(workspaceId, { candidateId, unmapped: true }, null);
+    const repositories = new Set(unmapped.filter((i) => i.source.kind === 'repository').map((i) => i.sourceId));
+    return {
+      rubric,
+      unmapped,
+      grades: await reads.listGrades(workspaceId, candidateId, rubric.id),
+      readOf: new Map(
+        await Promise.all([...repositories].map(async (id) => [id, await reads.find(workspaceId, id)] as const)),
+      ),
+      origins: await reads.pullRequestOrigins(workspaceId, candidateId),
+      previous: await mappings.previous(workspaceId, candidateId, jobId),
+      newestId: (await mappings.newest(workspaceId, candidateId, jobId))?.id ?? null,
+      portal: await ports.portalScope(tx, workspaceId, candidateId, jobId),
+      fingerprints: await ports.storeFor(tx).fingerprints(workspaceId, candidateId),
+      resolutions: await mappings.resolutions(workspaceId, candidateId, jobId),
+      aiFlags: await mappings.aiFlags(workspaceId, candidateId, jobId),
+    };
+  });
+  if (!snapshot) return null;
+  const { rubric, grades, readOf, origins, previous, portal, resolutions, aiFlags, unmapped } = snapshot;
 
   const bySource = new Map<string, EvidenceItemView[]>();
-  for (const i of await ports.storeFor(tx).list(workspaceId, { candidateId, unmapped: true }, null))
+  for (const i of unmapped)
     // SAFETY: an interviewer's summary is linked by the person who confirmed it (AIV-P1-115); mapped again, the model
     // could link it to a competency nobody confirmed and re-score with no preview or audit (AGENTS.md 1.5). An
     // interview note recorded with no link (the dev seed's "Round 1 notes") is mapped like any other source.
@@ -323,14 +344,14 @@ export async function mapEvidence(
       bySource.set(i.sourceId, [...(bySource.get(i.sourceId) ?? []), i]);
   const mapSources: MapSource[] = [];
   const originSources: OriginSource[] = [];
-  const { logins, pulls } = await reads.pullRequestOrigins(workspaceId, candidateId);
+  const { logins, pulls } = origins;
   const aiSources: Parameters<MappingPorts['mapToCompetencies']>[3] = [];
   const synthetic = new Map<string, boolean>();
   // Each source's test files by their span of the text the model saw, so a link quoting one cites its path.
   const pathsOf = new Map<string, { start: number; end: number; path: string }[]>();
   for (const [sourceId, own] of bySource) {
     const { source } = own[0] as EvidenceItemView;
-    const read = source.kind === 'repository' ? await reads.find(workspaceId, sourceId) : null;
+    const read = readOf.get(sourceId) ?? null;
     const measured = read && authorshipOf(read.read);
     // A re-read appends its items and keeps the earlier ones as history: only the newest read's are mapped, its
     // authorship first, then the test files it read, cited by path (AIV-P1-186).
@@ -379,7 +400,6 @@ export async function mapEvidence(
   // SAFETY: the same evidence gives the same score (AIV-P1-260, AGENTS.md 1.6 and 1.7): a source the model saw exactly
   // so for this rubric version and prompt keeps the links it gave then, so only new or changed sources reach the model
   // and its run-to-run noise never moves a score. With nothing new there is no model call and the links are the same.
-  const previous = await ports.mappingStoreFor(tx).previous(workspaceId, candidateId, jobId);
   const earlier = new Map(previous?.sources.map((s) => [s.sourceId, s]));
   const fingerprinted = fitting.map((s) => ({
     source: s,
@@ -405,7 +425,6 @@ export async function mapEvidence(
   const mapGrades: MapGrade[] = grades.map((g) => ({ ...g, sourceId: g.repositorySourceId }));
   // shortcut: a request's competency ids are the rubric version's it was sent under; a portal source maps to nothing
   // after a re-approval that gives competencies new ids. Carry the ids across versions if pilot rubrics change mid-request.
-  const portal = await ports.portalScope(tx, workspaceId, candidateId, jobId);
   const guarded = guardLinks({
     requested: portal.requested,
     competencyIds,
@@ -416,9 +435,7 @@ export async function mapEvidence(
   });
   const { discarded } = guarded;
   // AIV-P1-029: the only place a link becomes "Independently corroborated"; near-duplicates are one origin.
-  const originGroups = groupOrigins(await ports.storeFor(tx).fingerprints(workspaceId, candidateId));
-  const resolutions = await ports.mappingStoreFor(tx).resolutions(workspaceId, candidateId, jobId);
-  const aiFlags = await ports.mappingStoreFor(tx).aiFlags(workspaceId, candidateId, jobId);
+  const originGroups = groupOrigins(snapshot.fingerprints);
   const kinds = new Map(mapSources.map((s) => [s.id, AI_KIND[s.kind]]));
   const { pairs: compared, compared: comparedCounts } = await comparePairs(
     guarded.links,
@@ -506,110 +523,126 @@ export async function mapEvidence(
   // change. Its re-assess is still audited by `reassess`, and the event still lets the assessment re-score.
   // shortcut: the newest run's time does not move, so a request queued behind such a run is not coalesced (`servedBy`):
   // it runs again, with no model call, and publishes again; stamp a "served at" on the newest run if pilot queues show it.
-  if (previous?.digest === digest) {
-    const newest = await ports.mappingStoreFor(tx).newest(workspaceId, candidateId, jobId);
-    if (newest) {
-      await ports.publishMapped(tx, { ...newest, createdAt });
-      await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
-      ports.logMapped({
-        mappingId: newest.id,
-        links: links.length,
-        gaps: gaps.length,
-        contradictions: pairs.filter((p) => p.outcome === 'contradiction').length,
-        discarded: counts,
-        uncitedChanges: ranked.uncited,
-        uncitedLinks: answer.uncited,
-        tooLong: tooLong.length,
-        reused: unchanged.size,
-        compared: comparedCounts,
-      });
-      return newest;
+  return steps.write(async (tx) => {
+    // SAFETY: a run that started while another for the candidate and job stored its run, or is storing it now, is refused
+    // and rescheduled by the handler: it read the evidence, flags and resolutions before that run, so storing it would
+    // stamp stale links newest. It runs again after, reads them, and is stamped newest (the lock is the transaction's, so
+    // it cannot be held across the model calls: the newest run's id is checked instead).
+    if (!(await ports.mappingStoreFor(tx).tryLock(workspaceId, candidateId, jobId))) throw new MappingBusy();
+    const newestNow = await ports.mappingStoreFor(tx).newest(workspaceId, candidateId, jobId);
+    if ((newestNow?.id ?? null) !== snapshot.newestId) throw new MappingBusy();
+    // A person's resolution or an AI flag that landed during the model calls is not in this run: re-map with it.
+    const settledNow = [
+      await ports.mappingStoreFor(tx).resolutions(workspaceId, candidateId, jobId),
+      await ports.mappingStoreFor(tx).aiFlags(workspaceId, candidateId, jobId),
+    ];
+    if (JSON.stringify(settledNow.map((x) => [...x])) !== JSON.stringify([resolutions, aiFlags].map((x) => [...x])))
+      throw new MappingBusy();
+    if (previous?.digest === digest) {
+      const newest = newestNow;
+      if (newest) {
+        await ports.publishMapped(tx, { ...newest, createdAt });
+        await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
+        ports.logMapped({
+          mappingId: newest.id,
+          links: links.length,
+          gaps: gaps.length,
+          contradictions: pairs.filter((p) => p.outcome === 'contradiction').length,
+          discarded: counts,
+          uncitedChanges: ranked.uncited,
+          uncitedLinks: answer.uncited,
+          tooLong: tooLong.length,
+          reused: unchanged.size,
+          compared: comparedCounts,
+        });
+        return newest;
+      }
     }
-  }
-  const mappingId = ports.newId();
-  const items = links.map((l) => ({
-    id: ports.newId(),
-    workspaceId,
-    sourceId: l.sourceId,
-    candidateId,
-    excerpt: l.excerpt,
-    // A quote of a repository's test file cites its path (AIV-P1-186).
-    // shortcut: any other span indexes the text the model saw (the source's excerpts and signal lines), so none is
-    // stored; store it once mapping reads the source's own text (CV parsing, AIV-P1-025).
-    excerptSpan: pathsOf.get(l.sourceId)?.find((f) => f.start <= l.start && l.start < f.end)?.path ?? null,
-    provenance: l.provenance,
-    strength: l.strength,
-    limit: l.limit,
-    synthetic: synthetic.get(l.sourceId) ?? true,
-    createdAt,
-    mappingId,
-  }));
-  const gapRows = gaps.map((g) => ({ ...g, id: ports.newId(), workspaceId, mappingId }));
-  const comparisons: Comparison[] = pairs.map(({ a, b, outcome, method, resolved }) => {
-    return {
+    const mappingId = ports.newId();
+    const items = links.map((l) => ({
       id: ports.newId(),
+      workspaceId,
+      sourceId: l.sourceId,
+      candidateId,
+      excerpt: l.excerpt,
+      // A quote of a repository's test file cites its path (AIV-P1-186).
+      // shortcut: any other span indexes the text the model saw (the source's excerpts and signal lines), so none is
+      // stored; store it once mapping reads the source's own text (CV parsing, AIV-P1-025).
+      excerptSpan: pathsOf.get(l.sourceId)?.find((f) => f.start <= l.start && l.start < f.end)?.path ?? null,
+      provenance: l.provenance,
+      strength: l.strength,
+      limit: l.limit,
+      synthetic: synthetic.get(l.sourceId) ?? true,
+      createdAt,
+      mappingId,
+    }));
+    const gapRows = gaps.map((g) => ({ ...g, id: ports.newId(), workspaceId, mappingId }));
+    const comparisons: Comparison[] = pairs.map(({ a, b, outcome, method, resolved }) => {
+      return {
+        id: ports.newId(),
+        workspaceId,
+        candidateId,
+        jobId,
+        mappingId,
+        competencyId: (links[a] as MappedLink).competencyId,
+        itemId: idOf(items, a),
+        otherItemId: idOf(items, b),
+        outcome,
+        method,
+        resolvedBy: resolved?.resolvedBy ?? null,
+        resolvedAt: resolved?.resolvedAt ?? null,
+        resolutionNote: resolved?.resolutionNote ?? null,
+        resolutionLimit: resolved?.resolutionLimit ?? null,
+        resolutionStandingSourceId: resolved?.resolutionStandingSourceId ?? null,
+        createdAt,
+      };
+    });
+    const run: MappingRun = {
+      id: mappingId,
       workspaceId,
       candidateId,
       jobId,
-      mappingId,
-      competencyId: (links[a] as MappedLink).competencyId,
-      itemId: idOf(items, a),
-      otherItemId: idOf(items, b),
-      outcome,
-      method,
-      resolvedBy: resolved?.resolvedBy ?? null,
-      resolvedAt: resolved?.resolvedAt ?? null,
-      resolutionNote: resolved?.resolutionNote ?? null,
-      resolutionLimit: resolved?.resolutionLimit ?? null,
-      resolutionStandingSourceId: resolved?.resolutionStandingSourceId ?? null,
+      rubricVersionId: rubric.id,
+      promptVersion: ports.promptVersion,
+      model: ports.model,
+      changes: ranked.changes.map(({ competencyId, closes, text }) => ({
+        competencyId,
+        closes: 'gap' in closes ? { gapId: idOf(gapRows, closes.gap) } : { itemId: idOf(items, closes.link) },
+        text,
+      })),
+      tooLongSourceIds: tooLong,
+      // shortcut: a run that sends some sources counts only their uncited links, so an earlier uncited link of a reused
+      // source stops showing "lines could not be cited"; count uncited links per source if pilot profiles need it.
+      uncitedLinkCount,
       createdAt,
     };
+    await ports.mappingStoreFor(tx).insert(
+      run,
+      items,
+      links.map((l, i) => ({ itemId: idOf(items, i), jobId, competencyId: l.competencyId, level: l.level })),
+      gapRows,
+      comparisons,
+      runSources,
+      digest,
+    );
+    await ports.publishMapped(tx, run);
+    // A run that maps ends an earlier failure (AIV-P1-165). Last: a throw after this delete that is not a database error
+    // (one of those aborts the transaction, freeing its locks) would hold the row the handler's own transaction records.
+    await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
+    ports.logMapped({
+      mappingId,
+      links: links.length,
+      gaps: gaps.length,
+      contradictions: comparisons.filter((c) => c.outcome === 'contradiction').length,
+      discarded: counts,
+      uncitedChanges: ranked.uncited,
+      uncitedLinks: answer.uncited,
+      tooLong: tooLong.length,
+      reused: unchanged.size,
+      compared: comparedCounts,
+    });
+    return run;
   });
-  const run: MappingRun = {
-    id: mappingId,
-    workspaceId,
-    candidateId,
-    jobId,
-    rubricVersionId: rubric.id,
-    promptVersion: ports.promptVersion,
-    model: ports.model,
-    changes: ranked.changes.map(({ competencyId, closes, text }) => ({
-      competencyId,
-      closes: 'gap' in closes ? { gapId: idOf(gapRows, closes.gap) } : { itemId: idOf(items, closes.link) },
-      text,
-    })),
-    tooLongSourceIds: tooLong,
-    // shortcut: a run that sends some sources counts only their uncited links, so an earlier uncited link of a reused
-    // source stops showing "lines could not be cited"; count uncited links per source if pilot profiles need it.
-    uncitedLinkCount,
-    createdAt,
-  };
-  await ports.mappingStoreFor(tx).insert(
-    run,
-    items,
-    links.map((l, i) => ({ itemId: idOf(items, i), jobId, competencyId: l.competencyId, level: l.level })),
-    gapRows,
-    comparisons,
-    runSources,
-    digest,
-  );
-  await ports.publishMapped(tx, run);
-  // A run that maps ends an earlier failure (AIV-P1-165). Last: a throw after this delete that is not a database error
-  // (one of those aborts the transaction, freeing its locks) would hold the row the handler's own transaction records.
-  await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
-  ports.logMapped({
-    mappingId,
-    links: links.length,
-    gaps: gaps.length,
-    contradictions: comparisons.filter((c) => c.outcome === 'contradiction').length,
-    discarded: counts,
-    uncitedChanges: ranked.uncited,
-    uncitedLinks: answer.uncited,
-    tooLong: tooLong.length,
-    reused: unchanged.size,
-    compared: comparedCounts,
-  });
-  return run;
 }
 
 export function mappingUseCases(

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Tx } from '@credalent/db';
+import { stepsOver, type Steps } from '@credalent/db/consumer';
 import { LISTED } from '@credalent/observability';
 import { EmailError, TEMPLATES } from '../domain/email.ts';
 import { EmailNotDeliveredV1 } from '../contracts/index.ts';
@@ -221,17 +222,63 @@ describe('an email taken back (AIV-P1-268)', () => {
     const send = vi.fn();
     await sendQueued(
       { ...sendPorts(true), find: async () => ({ ...original, status: 'cancelled' }), send },
-      ctx.tx,
+      stepsOver(ctx.tx),
       'm1',
     );
     expect(send).not.toHaveBeenCalled();
   });
 });
 
+// A steps fake that counts the transactions open at any moment.
+const counted = () => {
+  const state = { open: 0 };
+  const run = async <T>(work: (tx: Tx) => Promise<T>) => {
+    state.open++;
+    try {
+      return await work(ctx.tx);
+    } finally {
+      state.open--;
+    }
+  };
+  return { state, steps: { read: run, write: run } satisfies Steps };
+};
+
+describe('an email is sent outside a transaction (AIV-P1-422)', () => {
+  // SAFETY: mutation check: called ports.send inside the claim step -> this test failed (a transaction was open)
+  it('calls ACS with no transaction open, after moving the row to sending and before marking it sent', async () => {
+    const { state, steps } = counted();
+    const openDuringSend: number[] = [];
+    const p = {
+      ...sendPorts(true),
+      send: vi.fn(async () => {
+        openDuringSend.push(state.open);
+        return { accepted: true as const, providerMessageId: 'acs-1' };
+      }),
+    };
+    await sendQueued(p, steps, 'm1');
+    expect(openDuringSend).toEqual([0]);
+    expect(p.mark.mock.calls.map((c) => (c as unknown[])[2])).toEqual([
+      { status: 'sending' },
+      { status: 'sent', providerMessageId: 'acs-1', sentAt: new Date('2026-11-12T09:00:00.000Z') },
+    ]);
+  });
+
+  it('puts the row back to queued when the send throws, so "Undo send" still finds it', async () => {
+    const p = {
+      ...sendPorts(true),
+      send: async () => {
+        throw new Error('ACS unavailable');
+      },
+    };
+    await expect(sendQueued(p, counted().steps, 'm1')).rejects.toThrow('ACS unavailable');
+    expect(p.mark.mock.calls.map((c) => (c as unknown[])[2])).toEqual([{ status: 'sending' }, { status: 'queued' }]);
+  });
+});
+
 describe('an email that is not delivered', () => {
   it('a final refusal marks the row failed and publishes EmailNotDelivered.v1 in the same transaction', async () => {
     const p = sendPorts(false);
-    await sendQueued(p, ctx.tx, 'm1');
+    await sendQueued(p, stepsOver(ctx.tx), 'm1');
     expect(p.mark).toHaveBeenCalledWith(ctx.tx, 'm1', { status: 'failed' });
     expect(p.publishNotDelivered).toHaveBeenCalledExactlyOnceWith(
       ctx.tx,
@@ -242,7 +289,7 @@ describe('an email that is not delivered', () => {
 
   it('an accepted email publishes nothing', async () => {
     const p = sendPorts(true);
-    await sendQueued(p, ctx.tx, 'm1');
+    await sendQueued(p, stepsOver(ctx.tx), 'm1');
     expect(p.publishNotDelivered).not.toHaveBeenCalled();
   });
 

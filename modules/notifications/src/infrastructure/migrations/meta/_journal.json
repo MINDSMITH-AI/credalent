@@ -43,6 +43,13 @@
       "when": 1796662654564,
       "tag": "0005_fine_blackheart",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796738296137,
+      "tag": "0006_solid_the_renegades",
+      "breakpoints": true
     }
   ]
 }

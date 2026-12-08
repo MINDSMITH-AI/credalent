@@ -122,6 +122,13 @@ beforeAll(async () => {
       using (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)
       with check (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid);
     grant select, insert on worker_test.inbox to aivera_app;
+    create table worker_test.result (workspace_id uuid not null, application_id uuid not null);
+    alter table worker_test.result enable row level security;
+    alter table worker_test.result force row level security;
+    create policy result_tenant_isolation on worker_test.result
+      using (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid)
+      with check (workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid);
+    grant select, insert on worker_test.result to aivera_app;
   `);
   app = createDb(urlFor('aivera_app'), { max: 2 });
 });
@@ -328,5 +335,145 @@ describe('Scenario: Each worker message has its own trace id', () => {
     const [handled] = spans.getFinishedSpans().filter((s) => s.name === 'worker.handle AssessmentRequested.v1');
     expect(handled?.spanContext().traceId).toMatch(/^[0-9a-f]{32}$/);
     expect(handled?.links).toEqual([]);
+  });
+});
+
+// AIV-P1-422: a handler that calls outside runs read first, call outside, write last, and the inbox row is claimed by
+// its write, so two copies in flight store one result.
+const steppedHandler = (call: () => Promise<void>): Handler<{ applicationId: string }> => ({
+  event: AssessmentRequested,
+  inbox,
+  consumer: 'assessment.stepped',
+  async run(steps, payload) {
+    await steps.read((tx) => tx.execute(sql`select 1`));
+    await call();
+    await steps.write((tx) =>
+      tx.execute(
+        sql`insert into worker_test.result (workspace_id, application_id) values (${W1}, ${payload.applicationId})`,
+      ),
+    );
+  },
+});
+const consumerOf = (h: Handler<{ applicationId: string }>) =>
+  createConsumer({ db: app, queue: 'assessment', handlers: [h], now: () => NOW });
+const applicationOf = (m: Envelope) => (m.payload as { applicationId: string }).applicationId;
+const results = async (applicationId: string) => [
+  ...(await admin.execute(sql`select 1 from worker_test.result where application_id = ${applicationId}`)),
+];
+
+describe('Scenario: Handlers read, call outside, then write', () => {
+  // SAFETY: mutation check: the first write no longer claimed the inbox row -> this test failed (two results stored)
+  it('two copies of one message in flight at once store one result, and both complete', async () => {
+    const m = message();
+    let arrived = 0;
+    const { promise: both, resolve } = Promise.withResolvers<void>();
+    const h = steppedHandler(async () => {
+      if (++arrived === 2) resolve();
+      await both;
+    });
+    const first = delivery(m);
+    const second = delivery(m);
+    await Promise.all([consumerOf(h).handle(first.d), consumerOf(h).handle(second.d)]);
+    expect(arrived).toBe(2);
+    expect(await results(applicationOf(m))).toHaveLength(1);
+    expect([first.settled, second.settled]).toEqual([['complete'], ['complete']]);
+  });
+
+  // SAFETY: mutation check: ran the steps inside one transaction -> this test failed (idle in transaction during the call)
+  it('holds no transaction open while the outside call runs', async () => {
+    let oldest = 0;
+    const sampler = setInterval(() => {
+      void admin
+        .execute<{ age: number }>(
+          sql`select coalesce(max(extract(epoch from clock_timestamp() - state_change)), 0)::float as age
+              from pg_stat_activity where state = 'idle in transaction' and usename = 'aivera_app'`,
+        )
+        .then(([row]) => void (oldest = Math.max(oldest, row?.age ?? 0)));
+    }, 100);
+    try {
+      await consumerOf(steppedHandler(() => new Promise((resolve) => setTimeout(resolve, 1500)))).handle(
+        delivery(message()).d,
+      );
+    } finally {
+      clearInterval(sampler);
+    }
+    expect(oldest).toBeLessThan(0.5);
+  });
+
+  it('a delivery after a handled one makes no outside call', async () => {
+    const m = message();
+    let calls = 0;
+    const h = steppedHandler(async () => void calls++);
+    await consumerOf(h).handle(delivery(m).d);
+    const again = delivery(m, 2);
+    await consumerOf(h).handle(again.d);
+    expect(calls).toBe(1);
+    expect(again.settled).toEqual(['complete']);
+  });
+
+  it('a handler that stores nothing is still claimed, and one that throws before its write is not', async () => {
+    const quiet: Handler<{ applicationId: string }> = {
+      event: AssessmentRequested,
+      inbox,
+      consumer: 'assessment.quiet',
+      run: async () => undefined,
+    };
+    const m = message();
+    await consumerOf(quiet).handle(delivery(m).d);
+    const claimed = await admin.execute(
+      sql`select 1 from worker_test.inbox where message_id = ${m.id} and consumer = 'assessment.quiet'`,
+    );
+    expect(claimed).toHaveLength(1);
+
+    const flaky = message();
+    let fail = true;
+    const h = steppedHandler(async () => {
+      if (fail) throw new Error('timeout');
+    });
+    const first = delivery(flaky);
+    await consumerOf(h).handle(first.d);
+    expect(first.settled).toEqual(['abandon']);
+    fail = false;
+    const second = delivery(flaky, 2);
+    await consumerOf(h).handle(second.d);
+    expect(second.settled).toEqual(['complete']);
+    expect(await results(applicationOf(flaky))).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: opened the step's transaction without the workspace setting -> this test failed (the W1 row was visible)
+  it("a step sees and writes only its envelope's workspace (row-level security)", async () => {
+    const m = message(W2);
+    const applicationId = applicationOf(m);
+    await admin.execute(
+      sql`insert into worker_test.result (workspace_id, application_id) values (${W1}, ${applicationId})`,
+    );
+    let seen = -1;
+    let refused = false;
+    const h: Handler<{ applicationId: string }> = {
+      event: AssessmentRequested,
+      inbox,
+      consumer: 'assessment.isolated',
+      async run(steps) {
+        seen = (
+          await steps.read((tx) =>
+            tx.execute(sql`select 1 from worker_test.result where application_id = ${applicationId}`),
+          )
+        ).length;
+        refused = await steps
+          .read((tx) =>
+            tx.execute(
+              sql`insert into worker_test.result (workspace_id, application_id) values (${W1}, ${applicationId})`,
+            ),
+          )
+          .then(
+            () => false,
+            () => true,
+          );
+      },
+    };
+    const d = delivery(m);
+    await consumerOf(h).handle(d.d);
+    expect(d.settled).toEqual(['complete']);
+    expect([seen, refused]).toEqual([0, true]);
   });
 });
