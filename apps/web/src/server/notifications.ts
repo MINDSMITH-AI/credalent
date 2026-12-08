@@ -1,8 +1,15 @@
 import type { NotificationsContract, Sender } from '@credalent/notifications';
-import { createDeleteLinks, createNotifications, type DeleteLinks } from '@credalent/notifications/composition';
+import {
+  createDeleteLinks,
+  createLogoLinks,
+  createNotifications,
+  type DeleteLinks,
+  type LogoLinks,
+} from '@credalent/notifications/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from './auth';
 import { env } from './env';
+import { getCleanFileReader } from './files';
 import { getWorkspaces } from './workspace';
 
 /** Whether emails arrived, by message id (AIV-P1-306) or by cause (AIV-P1-312); read where sending is off too. */
@@ -10,6 +17,7 @@ export { messageStatuses, statusesByCause } from '@credalent/notifications/compo
 
 let notifications: NotificationsContract | undefined;
 let deleteLinks: DeleteLinks | undefined;
+let logoLinks: LogoLinks | undefined;
 
 /**
  * Whether anything may leave the app here: an email, an invitation or a public job listing (OUTBOUND, AIV-P1-165). Off
@@ -17,12 +25,26 @@ let deleteLinks: DeleteLinks | undefined;
  */
 export const outboundOn = (): boolean => env().OUTBOUND === 'on';
 
+/**
+ * The sending workspace's accent and the logo its emails show (AIV-P2-078), in the queueing workspace's transaction.
+ * Only a clean PNG logo: mail clients do not draw SVG reliably (ADR-016 point 2), so an SVG logo shows the initials.
+ * shortcut: reads the logo's bytes once per email to learn its type, and an SVG logo shows as initials; store the type
+ * with the branding or rasterise SVG to PNG (ADR-016 point 2) when branded email is sent in volume.
+ */
+async function emailBranding(ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>) {
+  const { accent, logoFileId } = await getWorkspaces().getBranding(ctx);
+  const read = getCleanFileReader();
+  const file = logoFileId && read ? await read(ctx.tx, ctx.workspaceId, logoFileId) : null;
+  const png = file && typeof file !== 'string' && file.purpose === 'workspace_logo' && file.contentType === 'image/png';
+  return { accent, logoFileId: png ? logoFileId : null };
+}
+
 function build(): { notifications: NotificationsContract; origin: string } | null {
   const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV } = env();
   if (!encryptionKey || !origin) return null;
   // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
   const synthetic = APP_ENV !== 'pilot' && APP_ENV !== 'prod';
-  notifications ??= createNotifications({ encryptionKey, origin, synthetic });
+  notifications ??= createNotifications({ encryptionKey, origin, synthetic, branding: emailBranding });
   return { notifications, origin };
 }
 
@@ -68,4 +90,12 @@ export function getDeleteLinks(): DeleteLinks | null {
   if (!key) return null;
   deleteLinks ??= createDeleteLinks(key);
   return deleteLinks;
+}
+
+/** The check of an email logo link's token (AIV-P2-078), wherever the email key is set, as `getDeleteLinks`. */
+export function getLogoLinks(): LogoLinks | null {
+  const key = env().NOTIFICATIONS_ENCRYPTION_KEY;
+  if (!key) return null;
+  logoLinks ??= createLogoLinks(key);
+  return logoLinks;
 }

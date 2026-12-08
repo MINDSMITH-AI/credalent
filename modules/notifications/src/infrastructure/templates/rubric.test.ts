@@ -65,6 +65,8 @@ describe('rubric-approval template (ERubric)', () => {
         ...footer,
         'Replies go to Layla Haddad.',
         'Privacy: https://credalent.example/privacy',
+        '',
+        'Powered by Credalent',
       ].join('\n'),
     );
   });

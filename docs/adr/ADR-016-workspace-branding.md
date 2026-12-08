@@ -53,6 +53,8 @@ The light values are the Settings artboard's swatches. The dark values are light
 
   Whichever is chosen, an SVG is rasterised to PNG for email (email clients do not render SVG reliably), which needs an image library in the worker (a new dependency, AGENTS.md 6).
 
+  **Built for now (AIV-P2-078, 8 Dec 2026):** option 3, as it needs no infrastructure change: `/l/logo/<token>`, a public route of the web app whose token is the workspace and logo file ids signed with a key derived from the email key, reading the clean `workspace_logo` file under row-level security in that workspace, with the sandboxing headers above. Only a PNG logo is put in an email; an SVG logo shows the initials tile until it is rasterised (a `shortcut:`, no new dependency). The owner may still choose another option; the email takes whatever URL the composition gives it.
+
 ### 3. Name and "Powered by Credalent"
 
 - The workspace name ("Shown in emails, the candidate pages and decision packs.") is the existing workspace name, edited in Settings by an admin and audited.
@@ -92,5 +94,5 @@ APlans puts branding in every plan and the custom domain in Business and up. **P
 - Branding never brings a raw hex value into a feature: four tokens, tested for contrast, and a stored name. A fifth accent is a tokens change with its contrast test, not a setting.
 - The highlighter keeps one meaning on branded pages and emails; the accent marks the workspace, not evidence.
 - The workspaces module owns a `branding` record per workspace (row-level security forced) and `getBranding(ctx)`; the files module has the `workspace_logo` purpose. Other modules read branding through the contract only.
-- An email that shows a logo cannot ship until point 2's email decision is made. Custom sending domains, the candidate page address and custom domains cannot ship until points 5 and 6 are decided.
+- An email shows a PNG logo through the web app's public `/l/logo/<token>` route (point 2, built in AIV-P2-078); the owner's choice there may still move it. Custom sending domains, the candidate page address and custom domains cannot ship until points 5 and 6 are decided.
 - The owner's steps (DNS, Key Vault, Bicep) are in the runbook: [pilot-environment.md, "Workspace branding and sending domains"](../runbooks/pilot-environment.md#workspace-branding-and-sending-domains-adr-016).

@@ -1,3 +1,4 @@
+import type { Accent } from '@credalent/workspaces';
 import { z } from 'zod';
 
 // Pure rules of the notifications module (AIV-P0-017): which templates exist, what data each needs, and the send log's
@@ -40,6 +41,12 @@ export const senderSchema = z.strictObject({
   workspace: z.string().min(1),
 });
 export type Sender = z.infer<typeof senderSchema>;
+
+/**
+ * How the sending workspace brands its email (AIV-P2-078, ADR-016): its accent token's name and its logo's hosted
+ * address, a signed token only (null: its initials). Read in that workspace's own transaction, never another's.
+ */
+export type EmailBranding = { accent: Accent; logoUrl: string | null };
 
 /**
  * The candidate's own "Send application", confirmed (EApplied artboard, AIV-P3-009). The job and its public descriptor

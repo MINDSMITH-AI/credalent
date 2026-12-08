@@ -1,13 +1,21 @@
+import type { Accent } from '@credalent/workspaces';
 import type { ReactNode } from 'react';
 
 // The email components of the "Email: shared layout", "Email: components" and "Email style sheet" artboards
 // (docs/01-design/artboards/ELayout, EComponents, EStyle): nested tables, 600 px at most, inline light colours with
 // the dark ones in a prefers-color-scheme block, logical alignment from `dir`. Only the components a template uses
 // are built; TextLink and DetailTable come with their templates.
+// Workspace branding (AIV-P2-078, ADR-016): an email a workspace sends draws its accent strip, logo tile (or initials)
+// and name, its accent on the button, and the "Powered by Credalent" band; Credalent's own emails keep its logo and the
+// ink accent. Deviation: in dark mode the strip, tile and button take the accent's dark token (ADR-016 point 1), where
+// the artboards keep the light one, so the ink and teal button stays visible on the dark card. Not built: the ERtl
+// Arabic "بدعم من Credalent" (no Arabic messages ship yet; the layout already follows `dir`), and the From name
+// "<recruiter> via <workspace>" (ACS sets no display name per message: ADR-016 point 4, the owner's sender decision).
 
 // The EStyle colour tokens. Mail clients need literal values, and modules may not import @credalent/tokens (AGENTS.md
 // 9.4), so they are written here; each equals its Case file token (packages/tokens/src/tokens.json).
-// shortcut: nothing fails when a token changes and these do not; add a check under tests/ if the palette starts moving (AIV-P5-E03, #34)
+// shortcut: nothing fails when a token changes and these do not, except the accents and --on-accent (branding.test.ts);
+// add a check for the rest under tests/ if the palette starts moving (AIV-P5-E03, #34)
 export const color = {
   light: {
     bg: '#F6F4F1',
@@ -17,8 +25,7 @@ export const color = {
     border: '#E4DFD9',
     logoBorder: '#CFC8C0',
     subtle: '#EFECE8',
-    button: '#1B1720',
-    onButton: '#FFFFFF',
+    onAccent: '#FFFFFF',
     highlight: '#FFE873',
     onHighlight: '#1B1720',
     ok: '#1F6B3A',
@@ -32,20 +39,24 @@ export const color = {
     border: '#322C3B',
     logoBorder: '#4A4355',
     subtle: '#262130',
-    button: '#F4F1F6',
-    onButton: '#1B1720',
+    onAccent: '#1B1720',
     highlight: '#4D4208',
     onHighlight: '#FFF3B0',
     ok: '#8FE0A8',
     warn: '#FDBA8C',
   },
 };
+/** The four workspace accents (ADR-016 point 1), light and dark: `--accent-<name>` in tokens.json. */
+export const accentColor: Record<'light' | 'dark', Record<Accent, string>> = {
+  light: { teal: '#0B3D5C', ink: '#1B1720', mulberry: '#7A2A5E', amber: '#8A4B08' },
+  dark: { teal: '#8CC8EA', ink: '#F4F1F6', mulberry: '#E7A6D3', amber: '#F2B56B' },
+};
 const c = color.light;
 const font = "'Hanken Grotesk', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const mono = 'Menlo, Consolas, monospace';
 
 // Classes only switch colours (dark) and the 375 px layout; every value also sits inline for clients without <style>.
-const css = `
+const css = (accent: Accent) => `
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 @media (prefers-color-scheme:dark){
 .e-bg{background-color:${color.dark.bg}!important}
@@ -56,8 +67,8 @@ const css = `
 .e-rule{border-color:${color.dark.border}!important}
 .e-subtle{background-color:${color.dark.subtle}!important;border-color:${color.dark.border}!important}
 .e-icon{stroke:${color.dark.textMuted}!important}
-.e-button{background-color:${color.dark.button}!important}
-.e-button a{color:${color.dark.onButton}!important}
+.e-accent,.e-button{background-color:${accentColor.dark[accent]}!important;color:${color.dark.onAccent}!important}
+.e-button a{color:${color.dark.onAccent}!important}
 .e-hl{background-color:${color.dark.highlight}!important;color:${color.dark.onHighlight}!important}
 .e-logo{border-color:${color.dark.logoBorder}!important}
 .e-ok{color:${color.dark.ok}!important}
@@ -187,15 +198,26 @@ export function Callout({ dir, children }: { dir: Direction; children: ReactNode
   );
 }
 
-/** The one primary action: ink fill, 48 tall, full width on mobile; followed by CopyLink. */
-export function Button({ dir, href, children }: { dir: Direction; href: string; children: ReactNode }) {
+/** The one primary action: the workspace accent's fill, 48 tall, full width on mobile; followed by CopyLink. */
+export function Button({
+  dir,
+  accent: name,
+  href,
+  children,
+}: {
+  dir: Direction;
+  accent: Accent;
+  href: string;
+  children: ReactNode;
+}) {
+  const accent = accentColor.light[name];
   return (
     <tr>
       <td className="e-pad" align={startOf(dir)} style={{ padding: '8px 32px 8px' }}>
         <table role="presentation" className="e-full" cellPadding={0} cellSpacing={0} border={0}>
           <tbody>
             <tr>
-              <td className="e-button" align="center" style={{ backgroundColor: c.button, borderRadius: '8px' }}>
+              <td className="e-button" align="center" style={{ backgroundColor: accent, borderRadius: '8px' }}>
                 <a
                   href={href}
                   style={{
@@ -205,7 +227,7 @@ export function Button({ dir, href, children }: { dir: Direction; href: string; 
                     fontSize: '16px',
                     lineHeight: '20px',
                     fontWeight: 700,
-                    color: c.onButton,
+                    color: c.onAccent,
                     textDecoration: 'none',
                     borderRadius: '8px',
                   }}
@@ -481,12 +503,18 @@ export type LayoutCopy = {
   dir: Direction;
   title: string;
   preheader: string;
-  logoUrl: string;
+  /** The header's logo image; null draws the workspace's initials tile in its accent. */
+  logoUrl: string | null;
+  /** "Gulf Talent Partners logo", on the image or the initials tile. */
   logoAlt: string;
   brand: string;
   sentBy: string;
   /** "Practice data: nothing here is a real person", shown only outside the pilot and production (AGENTS.md 1.1). */
   devBand: string | null;
+  /** The sending workspace's accent token, for the strip, the initials tile and the button; `ink` for Credalent's own. */
+  accent: Accent;
+  /** An email a workspace sends: its initials and the "Powered by Credalent" band. Null for Credalent's own. */
+  workspace: { initials: string; poweredBy: string; poweredByLogoUrl: string } | null;
   footer: {
     workspace: string;
     reason: string;
@@ -495,9 +523,10 @@ export type LayoutCopy = {
   };
 };
 
-/** EmailLayout: DevBand, Header (logo and name), SentBy, the body slot, and Footer. */
+/** EmailLayout: DevBand, accent strip, Header (logo or initials, and name), SentBy, the body slot, Footer, Powered by. */
 export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: ReactNode }) {
   const align = startOf(copy.dir);
+  const accent = accentColor.light[copy.accent];
   const small = { fontFamily: font, fontSize: '14px', lineHeight: '20px', color: c.textMuted, textAlign: align };
   return (
     <html lang={copy.lang} dir={copy.dir}>
@@ -507,7 +536,7 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
         <title>{copy.title}</title>
-        <style>{css}</style>
+        <style>{css(copy.accent)}</style>
       </head>
       <body className="e-bg" style={{ margin: 0, backgroundColor: c.bg }}>
         <table
@@ -559,34 +588,75 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                         </td>
                       </tr>
                     )}
+                    {copy.workspace && (
+                      <tr>
+                        <td
+                          className="e-accent"
+                          height="4"
+                          style={{ height: '4px', lineHeight: '4px', fontSize: 0, backgroundColor: accent }}
+                        >
+                          {' '}
+                        </td>
+                      </tr>
+                    )}
                     <tr>
                       <td className="e-pad e-header" style={{ padding: '24px 32px 8px', textAlign: align }}>
-                        <img
-                          className="e-logo"
-                          src={copy.logoUrl}
-                          alt={copy.logoAlt}
-                          width="32"
-                          height="32"
-                          style={{
-                            display: 'inline-block',
-                            verticalAlign: 'middle',
-                            borderRadius: '8px',
-                            border: `1px solid ${c.logoBorder}`,
-                          }}
-                        />
-                        <span
-                          className="e-text"
-                          style={{
-                            fontFamily: font,
-                            fontSize: '18px',
-                            fontWeight: 700,
-                            color: c.text,
-                            verticalAlign: 'middle',
-                            paddingInlineStart: '10px',
-                          }}
-                        >
-                          {copy.brand}
-                        </span>
+                        <table role="presentation" cellPadding={0} cellSpacing={0} border={0} align={align}>
+                          <tbody>
+                            <tr>
+                              {copy.logoUrl ? (
+                                <td width="32" style={{ width: '32px' }}>
+                                  <img
+                                    className="e-logo"
+                                    src={copy.logoUrl}
+                                    alt={copy.logoAlt}
+                                    width="32"
+                                    height="32"
+                                    style={{
+                                      display: 'block',
+                                      borderRadius: '8px',
+                                      border: `1px solid ${c.logoBorder}`,
+                                    }}
+                                  />
+                                </td>
+                              ) : (
+                                <td
+                                  className="e-accent"
+                                  role="img"
+                                  aria-label={copy.logoAlt}
+                                  width="32"
+                                  height="32"
+                                  align="center"
+                                  style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    backgroundColor: accent,
+                                    fontFamily: font,
+                                    fontSize: '13px',
+                                    lineHeight: '32px',
+                                    fontWeight: 700,
+                                    color: c.onAccent,
+                                  }}
+                                >
+                                  {copy.workspace?.initials}
+                                </td>
+                              )}
+                              <td
+                                className="e-text"
+                                style={{
+                                  paddingInlineStart: '10px',
+                                  fontFamily: font,
+                                  fontSize: '18px',
+                                  fontWeight: 700,
+                                  color: c.text,
+                                }}
+                              >
+                                {copy.brand}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
                       </td>
                     </tr>
                     <tr>
@@ -623,6 +693,33 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                         </span>
                       </td>
                     </tr>
+                    {copy.workspace && (
+                      <tr>
+                        <td
+                          className="e-pad e-bg e-rule e-muted"
+                          align="center"
+                          style={{
+                            padding: '10px 32px',
+                            borderTop: `1px solid ${c.border}`,
+                            backgroundColor: c.bg,
+                            fontFamily: font,
+                            fontSize: '12px',
+                            lineHeight: '16px',
+                            color: c.textMuted,
+                          }}
+                        >
+                          <img
+                            src={copy.workspace.poweredByLogoUrl}
+                            alt=""
+                            width="14"
+                            height="14"
+                            style={{ display: 'inline-block', verticalAlign: '-2px', borderRadius: '3px' }}
+                          />
+                          {'  '}
+                          {copy.workspace.poweredBy}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </td>

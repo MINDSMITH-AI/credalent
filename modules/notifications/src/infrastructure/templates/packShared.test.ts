@@ -54,6 +54,8 @@ describe('pack-shared template', () => {
         'You are receiving this because a recruiter shared a shortlist with you.',
         'Replies go to Layla Haddad.',
         'Privacy: https://credalent.example/privacy',
+        '',
+        'Powered by Credalent',
       ].join('\n'),
     );
   });

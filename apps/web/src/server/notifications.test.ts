@@ -8,8 +8,13 @@ import { getCopyableTexts, getNotifications } from './notifications';
 // comes from getNotifications, so where OUTBOUND is off none reaches the notifications outbox.
 
 let outbound: 'on' | 'off' = 'off';
+// The config the module was built with, kept here: the module is built once and kept.
+const built = vi.hoisted(() => ({ config: undefined as { branding: (ctx: object) => Promise<unknown> } | undefined }));
 const createNotifications = vi.hoisted(() =>
-  vi.fn(() => ({ queueEmail: () => undefined, renderText: () => undefined, deleteUrl: () => undefined })),
+  vi.fn((config: { branding: (ctx: object) => Promise<unknown> }) => {
+    built.config = config;
+    return { queueEmail: () => undefined, renderText: () => undefined, deleteUrl: () => undefined };
+  }),
 );
 vi.mock('./env', () => ({
   env: () => ({
@@ -21,7 +26,15 @@ vi.mock('./env', () => ({
 }));
 vi.mock('@credalent/notifications/composition', () => ({ createNotifications }));
 vi.mock('./auth', () => ({}));
-vi.mock('./workspace', () => ({}));
+const LOGO = '0190d4a2-0000-7000-8000-000000002078';
+let logoFile: unknown;
+const reader = vi.fn(async () => logoFile);
+vi.mock('./workspace', () => ({
+  getWorkspaces: () => ({
+    getBranding: async () => ({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId: LOGO }),
+  }),
+}));
+vi.mock('./files', () => ({ getCleanFileReader: () => reader }));
 
 const src = join(import.meta.dirname, '..');
 // The app's own code, not its tests.
@@ -57,5 +70,27 @@ describe('Where sending is off, the web app queues no email', () => {
   it('no other file builds the notifications module, so nothing queues around the switch', () => {
     const builders = sources.filter((f) => readFileSync(join(src, f), 'utf8').includes('createNotifications('));
     expect(builders).toEqual(['server/notifications.ts']);
+  });
+});
+
+// AIV-P2-078: the branding an email is rendered with, read in the queueing workspace's transaction.
+const branding = () => {
+  outbound = 'on';
+  getNotifications();
+  return built.config?.branding({ tx: 'tx', workspaceId: 'w1' });
+};
+
+describe('The email branding the app wires into the notifications module', () => {
+  // SAFETY: mutation check: dropped the image/png check -> this test failed (the SVG logo's id was passed)
+  it('passes a clean PNG logo, and leaves out an SVG (mail clients do not draw it) or a file of another purpose', async () => {
+    logoFile = { purpose: 'workspace_logo', contentType: 'image/png', data: Buffer.from('PNG') };
+    expect(await branding()).toEqual({ accent: 'teal', logoFileId: LOGO });
+    expect(reader).toHaveBeenLastCalledWith('tx', 'w1', LOGO);
+    logoFile = { purpose: 'workspace_logo', contentType: 'image/svg+xml', data: Buffer.from('<svg/>') };
+    expect(await branding()).toEqual({ accent: 'teal', logoFileId: null });
+    logoFile = { purpose: 'cv', contentType: 'image/png', data: Buffer.from('PNG') };
+    expect(await branding()).toEqual({ accent: 'teal', logoFileId: null });
+    logoFile = 'pending';
+    expect(await branding()).toEqual({ accent: 'teal', logoFileId: null });
   });
 });

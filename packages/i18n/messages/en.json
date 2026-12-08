@@ -2248,6 +2248,8 @@
     "layout": {
       "brand": "Credalent",
       "logoAlt": "Credalent",
+      "workspaceLogoAlt": "{workspace} logo",
+      "poweredBy": "Powered by Credalent",
       "sentBy": "Sent by {sender} at {workspace} through Credalent",
       "devBand": "Practice data: nothing here is a real person",
       "reasonCandidate": "You are receiving this because you applied for a job through this workspace.",

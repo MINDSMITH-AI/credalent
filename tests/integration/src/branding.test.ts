@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -7,8 +8,9 @@ import { AzuriteContainer, type StartedAzuriteContainer } from '@testcontainers/
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createBlobStore, createCleanFileReader, createFiles } from '@credalent/files/composition';
+import { createEmailHandler, createLogoLinks, createNotifications } from '@credalent/notifications/composition';
 import {
   ForbiddenError,
   SettingsError,
@@ -246,5 +248,68 @@ describe('AIV-P2-077: workspace branding', () => {
     );
     expect(rows.map((r) => r.workspace_id)).toEqual([w2]);
     expect([...(await app.execute(sql`select * from workspaces.branding`))]).toEqual([]);
+  });
+});
+
+// AIV-P2-078: an email is rendered with its sending workspace's branding, read through getBranding in the queueing
+// transaction (row-level security on app.workspace_id), and the worker sends exactly what was sealed.
+describe('AIV-P2-078: branded email', () => {
+  // SAFETY: mutation check: queueEmail read branding for W2's id in W1's transaction -> this test failed (not_found: W1's transaction cannot see W2)
+  // SAFETY: mutation check: the logo token signed for W2 instead of the sending workspace -> this test failed (W1's token missing)
+  it("Scenario: Another workspace's branding never leaks: W1's email carries only W1's logo, accent and name", async () => {
+    const key = randomBytes(32).toString('base64');
+    const notifications = createNotifications({
+      encryptionKey: key,
+      origin: 'https://credalent.example',
+      synthetic: true,
+      branding: (ctx) => workspaces.getBranding(ctx),
+    });
+    const w1Branding = await as(ALEX, w1, (ctx) => workspaces.getBranding(ctx));
+    expect(w1Branding).toMatchObject({ accent: 'teal', logoFileId: expect.any(String) });
+    expect(await as(OMAR, w2, (ctx) => workspaces.getBranding(ctx))).toMatchObject({ accent: 'amber' });
+
+    const { messageId } = await as(ZAID, w1, (ctx) =>
+      notifications.queueEmail(ctx, {
+        template: 'evidence-request',
+        to: 'sara.alqahtani@example.com',
+        causedBy: '0190d4a2-0000-7000-9000-000000002078',
+        sender: {
+          name: 'Layla Haddad',
+          shortName: 'Layla',
+          email: 'layla.haddad@example.com',
+          workspace: 'Gulf Talent Partners',
+        },
+        data: {
+          jobTitle: 'Senior AI Engineer',
+          message: 'Hi Sara,\n\nCould you share the evaluation set?',
+          link: 'https://credalent.example/l/9fK2xQ7mT4vB',
+          deleteUrl: 'https://credalent.example/l/delete-9fK2xQ',
+        },
+      }),
+    );
+    // The worker's handler opens the sealed row and sends it; ACS is faked at its HTTP boundary.
+    const sent: { content: { html: string; plainText: string } }[] = [];
+    const handler = createEmailHandler({
+      encryptionKey: key,
+      acs: {
+        endpoint: 'https://acs-aivera-dev.communication.azure.com',
+        senderAddress: 'DoNotReply@credalent.example',
+        token: async () => 'test-token',
+        fetch: async (_url, init) => {
+          sent.push(JSON.parse(String(init?.body)) as (typeof sent)[number]);
+          return Response.json({ id: 'acs-1' }, { status: 202 });
+        },
+      },
+    });
+    // The envelope is not read by this handler.
+    await withWorkspace(app, w1, (tx) => handler.handle(tx, { messageId }, {} as Envelope));
+
+    const { html, plainText } = sent[0]?.content ?? { html: '', plainText: '' };
+    const logo = `https://credalent.example/l/logo/${createLogoLinks(key).token(w1, w1Branding.logoFileId ?? '')}`;
+    expect(html).toContain(`src="${logo}" alt="Gulf Talent Partners logo"`);
+    expect(html).toContain('background-color:#0B3D5C');
+    expect(html).not.toContain('#8A4B08');
+    expect(html).not.toContain('Oasis Talent');
+    expect(plainText.split('\n').at(-1)).toBe('Powered by Credalent');
   });
 });

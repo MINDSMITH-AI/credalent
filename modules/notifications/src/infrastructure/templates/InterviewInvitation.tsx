@@ -58,7 +58,7 @@ export function interviewInvitation(data: InterviewInvitationData, { t, layout }
       {expect && <Text dir={dir}>{expect}</Text>}
       {call && <Text dir={dir}>{call}</Text>}
       <Text dir={dir}>{pageLead}</Text>
-      <Button dir={dir} href={data.interviewUrl}>
+      <Button dir={dir} accent={layout.accent} href={data.interviewUrl}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.interviewUrl} />

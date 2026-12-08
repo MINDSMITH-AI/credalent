@@ -803,6 +803,9 @@ importers:
       '@credalent/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@credalent/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
       '@react-email/render':
         specifier: 2.3.1
         version: 2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

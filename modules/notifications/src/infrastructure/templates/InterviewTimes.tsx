@@ -54,7 +54,7 @@ export function interviewTimes(data: InterviewTimesData, { t, layout }: Template
       <Text dir={dir}>
         {t.rich(`${k}.ask`, { ...until, hl: (chunks: ReactNode) => <Required>{chunks}</Required> })}
       </Text>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />
@@ -106,7 +106,7 @@ export function interviewTimePicked(data: InterviewTimePickedData, { t, layout }
       <Heading dir={dir}>{heading}</Heading>
       <Text dir={dir}>{body}</Text>
       <Callout dir={dir}>{callout}</Callout>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

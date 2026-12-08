@@ -231,8 +231,11 @@ export interface WorkspacesContract {
    */
   useConfirmation(ctx: WorkspaceContext, id: string, tool: string, input: unknown): Promise<boolean>;
   // Workspace branding (AIV-P2-077, ADR-016).
-  /** Every member: the workspace's name, its logo's file id (null: none) and its accent token name (`ink` by default). */
-  getBranding(ctx: WorkspaceContext): Promise<Branding>;
+  /**
+   * Every member: the workspace's name, its logo's file id (null: none) and its accent token name (`ink` by default).
+   * Reads in `ctx.tx`, scoped to `ctx.workspaceId`, and checks no role: an email queued there reads it too (AIV-P2-078).
+   */
+  getBranding(ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>): Promise<Branding>;
   /**
    * Admins (`ForbiddenError` otherwise). Validates (`SettingsError`, nothing saved or audited), saves the name, accent and
    * logo, and audits `workspace.settings_changed` with each changed key's old and new value, last. A save that changes

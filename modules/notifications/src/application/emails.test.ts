@@ -78,6 +78,7 @@ describe('queueReminder', () => {
 const queuePorts = (attachment: { name: string; contentType: string; content: string }) =>
   ({
     render: vi.fn(async () => ({ ...body('booked'), attachments: [attachment] })),
+    branding: async () => ({ accent: 'ink', logoUrl: null }),
     seal: vi.fn(() => 'sealed'),
     hash: () => 'hash',
     insert: vi.fn(async () => {}),
@@ -101,8 +102,10 @@ describe('a shortlist reminder', () => {
 
   it('a shortlist sent with an answer-by day is queued not before its "Undo send" ends, with the reminder sealed', async () => {
     const render = vi.fn(async (template: string) => body(template));
+    const branding = { accent: 'teal', logoUrl: 'https://credalent.example/l/logo/token' };
     const p = {
       render,
+      branding: vi.fn(async () => branding),
       seal: vi.fn((value: SealedEmail) => JSON.stringify(value)),
       hash: () => 'hash',
       insert: vi.fn(async () => undefined),
@@ -127,6 +130,9 @@ describe('a shortlist reminder', () => {
       },
     });
     expect(render.mock.calls.map(([template]) => template)).toEqual(['pack-shared', 'pack-reminder']);
+    // AIV-P2-078: the sending workspace's branding, read in its own transaction, on the email and its sealed reminder.
+    expect(p.branding).toHaveBeenCalledWith(ctx);
+    expect(render.mock.calls.map((call) => (call as unknown[])[3])).toEqual([branding, branding]);
     expect(p.seal).toHaveBeenCalledWith(expect.objectContaining({ reminders: [body('pack-reminder')] }));
     expect(p.publishQueued).toHaveBeenCalledWith(ctx.tx, expect.objectContaining({ id: 'm4' }), notBefore);
   });

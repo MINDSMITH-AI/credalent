@@ -32,7 +32,7 @@ export function scorecardReminder(data: ScorecardReminderData, { t, layout }: Te
       <Heading dir={dir}>{heading}</Heading>
       <Text dir={dir}>{body}</Text>
       <Callout dir={dir}>{callout}</Callout>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

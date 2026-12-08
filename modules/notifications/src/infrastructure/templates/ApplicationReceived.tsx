@@ -41,7 +41,7 @@ export function applicationReceived(data: ApplicationReceivedData, { t, layout }
         </ul>
       </Text>
       <Text dir={dir}>{account}</Text>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />

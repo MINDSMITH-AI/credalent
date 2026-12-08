@@ -28,3 +28,5 @@ You are receiving this because you applied for a job through this workspace.
 Replies go to Ayesha Perera.
 Privacy: https://credalent.example/privacy
 Ask us to delete your data: https://credalent.example/l/delete/c2lnbmVkLXRva2Vu
+
+Powered by Credalent

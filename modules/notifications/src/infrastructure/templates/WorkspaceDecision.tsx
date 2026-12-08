@@ -51,7 +51,7 @@ export function workspaceApproved(data: WorkspaceApprovedData, context: Template
       <StatusLine dir={dir} status="approved" label={status} detail={sender.workspace} />
       <Heading dir={dir}>{heading}</Heading>
       <Text dir={dir}>{body}</Text>
-      <Button dir={dir} href={data.link}>
+      <Button dir={dir} accent={layout.accent} href={data.link}>
         {button}
       </Button>
       <CopyLink dir={dir} label={layout.copyLinkLabel} href={data.link} />
