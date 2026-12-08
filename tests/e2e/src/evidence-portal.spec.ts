@@ -445,7 +445,7 @@ test('Scenario: Another email is not linked; the code sent to the address on fil
   context,
   baseURL,
 }) => {
-  await candidateAccount(page, 'Cara Candidate');
+  await candidateAccount(page, 'Maria Santos');
   for (const theme of themes) {
     const { token } = await sendToYoussef();
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);

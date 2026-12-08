@@ -1245,11 +1245,8 @@ describe('Feature: Evidence requests in My applications', () => {
 
   // SAFETY: mutation check: email-match check removed from the link use case -> forwarded-link-cannot-bind test failed
   it('AIV-P1-409 Scenario: a forwarded link cannot bind another account; the code sent to the address on file can', async () => {
-    const cara = '0190d4a2-0000-7000-8000-00000000c811';
-    const { personId, applicationId, requestId, token } = await recruiterAdded(
-      'Hana Candidate',
-      'hana.candidate@example.com',
-    );
+    const maria = '0190d4a2-0000-7000-8000-00000000c811';
+    const { personId, applicationId, requestId, token } = await recruiterAdded('Rana Malik', 'rana.malik@example.com');
     const outcome: { value?: LinkOutcome } = {};
     const tables = ['candidate_accounts.consent', 'candidate_accounts.workspace_link'];
     const before = await Promise.all(tables.map(count));
@@ -1259,59 +1256,65 @@ describe('Feature: Evidence requests in My applications', () => {
       await ratherInInterview(token),
       true,
       null,
-      linkFor(cara, 'hana.candidate+cara@example.com', outcome),
+      linkFor(maria, 'rana.malik+maria@example.com', outcome),
     );
     // The answer still goes through the portal token; nothing is linked.
     expect([sent, outcome.value, await statusOfRequest(requestId)]).toEqual(['sent', 'codeSent', 'answered']);
     expect(await Promise.all(tables.map(count))).toEqual(before);
     expect(await linkEntries(personId)).toEqual([]);
     // Scenario: The unlinked account sees nothing of the candidate.
-    expect(await listOf(cara)).toEqual([]);
-    expect(await mineOf(cara, requestId)).toBeNull();
+    expect(await listOf(maria)).toEqual([]);
+    expect(await mineOf(maria, requestId)).toBeNull();
     // The code went to the address on file, sealed, caused by the waiting code's row, never by the account.
     const [code] = await admin.execute<{ id: string; code_hash: string; attempts: number }>(
-      sql`select id, code_hash, attempts from candidate_accounts.link_code where account_id = ${cara}`,
+      sql`select id, code_hash, attempts from candidate_accounts.link_code where account_id = ${maria}`,
     );
     const [message] = await admin.execute<{ template: string; sealed: string }>(
       sql`select template, sealed from notifications.message where caused_by = ${code?.id}`,
     );
     expect(message?.template).toBe('link-code');
-    expect(message?.sealed).not.toContain('hana.candidate@example.com');
+    expect(message?.sealed).not.toContain('rana.malik@example.com');
     const typed = emailedCodes.at(-1) ?? '';
     expect(code?.code_hash).not.toContain(typed);
 
     // Scenario: A wrong code does not link, and counts a try.
     const wrong = typed === '000000' ? '000001' : '000000';
-    expect(await confirmAs(cara, wrong)).toBe('wrong');
-    expect(await listOf(cara)).toEqual([]);
+    expect(await confirmAs(maria, wrong)).toBe('wrong');
+    expect(await listOf(maria)).toEqual([]);
     // Scenario: An expired code does not link (15 minutes from sending).
-    expect(await confirmAs(cara, typed, new Date(NOW.getTime() + 15 * 60_000))).toBe('expired');
-    expect(await listOf(cara)).toEqual([]);
+    expect(await confirmAs(maria, typed, new Date(NOW.getTime() + 15 * 60_000))).toBe('expired');
+    expect(await listOf(maria)).toEqual([]);
 
     // Scenario: The code path links, audited with the method "code".
-    expect(await confirmAs(cara, typed, new Date(NOW.getTime() + 14 * 60_000))).toBe('linked');
-    expect((await listOf(cara)).map((a) => a.id)).toEqual([applicationId]);
-    const [link] = await accounts.withAccount(cara, (ctx) => accounts.listMyWorkspaceLinks(ctx));
+    expect(await confirmAs(maria, typed, new Date(NOW.getTime() + 14 * 60_000))).toBe('linked');
+    expect((await listOf(maria)).map((a) => a.id)).toEqual([applicationId]);
+    const [link] = await accounts.withAccount(maria, (ctx) => accounts.listMyWorkspaceLinks(ctx));
     expect(await linkEntries(personId)).toEqual([
       { actor_type: 'candidate', actor_id: personId, after: { link: link?.id, method: 'code' } },
     ]);
     // A used code links nothing again.
-    expect(await confirmAs(cara, typed)).toBe('expired');
+    expect(await confirmAs(maria, typed)).toBe('expired');
   });
 
   // SAFETY: mutation check: removed the attempts bound from redeemable -> this test failed
   it('AIV-P1-409: five wrong codes spend the code, the right one included; another account cannot use it', async () => {
-    const [cara, rami] = ['0190d4a2-0000-7000-8000-00000000c812', '0190d4a2-0000-7000-8000-00000000c813'];
-    const { token } = await recruiterAdded('Hala Candidate', 'hala.candidate@example.com');
-    await portal().saveAnswers(token, await ratherInInterview(token), true, null, linkFor(cara, 'cara@example.com'));
+    const [maria, rami] = ['0190d4a2-0000-7000-8000-00000000c812', '0190d4a2-0000-7000-8000-00000000c813'];
+    const { token } = await recruiterAdded('Hessa Al Mazrouei', 'hessa.almazrouei@example.com');
+    await portal().saveAnswers(
+      token,
+      await ratherInInterview(token),
+      true,
+      null,
+      linkFor(maria, 'maria.santos@example.com'),
+    );
     const typed = emailedCodes.at(-1) ?? '';
     // Salted with the account: the right digits from another account find no code of theirs.
     expect(await confirmAs(rami, typed)).toBe('expired');
     const wrong = typed === '000000' ? '000001' : '000000';
-    for (let i = 0; i < 5; i++) expect(await confirmAs(cara, wrong)).toBe('wrong');
-    expect(await confirmAs(cara, wrong)).toBe('expired');
-    expect(await confirmAs(cara, typed)).toBe('expired');
-    expect(await listOf(cara)).toEqual([]);
+    for (let i = 0; i < 5; i++) expect(await confirmAs(maria, wrong)).toBe('wrong');
+    expect(await confirmAs(maria, wrong)).toBe('expired');
+    expect(await confirmAs(maria, typed)).toBe('expired');
+    expect(await listOf(maria)).toEqual([]);
   });
 
   it('never links on "Save and finish later"', async () => {

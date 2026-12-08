@@ -49,14 +49,14 @@ describe('Scenario: Identifiers are normalised', () => {
 });
 
 describe('AIV-P1-409: a verified email is on file', () => {
-  const onFile = ['hana.candidate@example.com'];
+  const onFile = ['rana.malik@example.com'];
   it('matches whatever its case and spacing', () => {
-    expect(isEmailOnFile(onFile, ' Hana.Candidate@Example.com ')).toBe(true);
+    expect(isEmailOnFile(onFile, ' Rana.Malik@Example.com ')).toBe(true);
   });
   it('never folds plus-addressing or matches another address', () => {
-    expect(isEmailOnFile(onFile, 'hana.candidate+jobs@example.com')).toBe(false);
-    expect(isEmailOnFile(['hana.candidate+jobs@example.com'], 'hana.candidate@example.com')).toBe(false);
-    expect(isEmailOnFile(onFile, 'cara.candidate@example.com')).toBe(false);
-    expect(isEmailOnFile([], 'hana.candidate@example.com')).toBe(false);
+    expect(isEmailOnFile(onFile, 'rana.malik+jobs@example.com')).toBe(false);
+    expect(isEmailOnFile(['rana.malik+jobs@example.com'], 'rana.malik@example.com')).toBe(false);
+    expect(isEmailOnFile(onFile, 'maria.santos@example.com')).toBe(false);
+    expect(isEmailOnFile([], 'rana.malik@example.com')).toBe(false);
   });
 });

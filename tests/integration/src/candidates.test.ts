@@ -306,20 +306,20 @@ const requests = (workspaceId: string, candidateId: string) =>
     async (tx) =>
       (await tx.execute(sql`select 1 from candidates.deletion_request where candidate_id = ${candidateId}`)).length,
   );
-const freshCara = (workspaceId = w1) =>
+const freshMaria = (workspaceId = w1) =>
   as(ALEX, workspaceId, (ctx) =>
     candidates.findOrCreatePerson(ctx, {
-      displayName: 'Cara Candidate',
-      identifiers: [{ type: 'email', value: `cara+${crypto.randomUUID()}@example.com` }],
+      displayName: 'Maria Santos',
+      identifiers: [{ type: 'email', value: `maria.santos+${crypto.randomUUID()}@example.com` }],
       synthetic: true,
     }),
   );
 
 describe('Scenario: Delete link is time-limited and confirmed (AIV-P1-408)', () => {
   it('A fresh link asks for confirmation: a code for the address on file, once while live, and no request yet', async () => {
-    const { personId } = await freshCara();
+    const { personId } = await freshMaria();
     const opened = await openLink(w1, personId);
-    expect(opened).toMatchObject({ status: 'issued', to: expect.stringMatching(/^cara\+.*@example\.com$/) });
+    expect(opened).toMatchObject({ status: 'issued', to: expect.stringMatching(/^maria\.santos\+.*@example\.com$/) });
     expect(opened.status === 'issued' && opened.code).toMatch(/^\d{6}$/);
     expect(await openLink(w1, personId, at(5))).toEqual({ status: 'pending' });
     expect(await requests(w1, personId)).toBe(0);
@@ -334,7 +334,7 @@ describe('Scenario: Delete link is time-limited and confirmed (AIV-P1-408)', () 
   });
 
   it('The code creates the request once, audited as the candidate last; the code is used up', async () => {
-    const { personId } = await freshCara();
+    const { personId } = await freshMaria();
     const opened = await openLink(w1, personId);
     const code = opened.status === 'issued' ? opened.code : '';
     // The audit entry is written after the request and with the code already used up (AGENTS.md 3.6).
@@ -361,14 +361,14 @@ describe('Scenario: Delete link is time-limited and confirmed (AIV-P1-408)', () 
   });
 
   it('A code older than 15 minutes creates nothing', async () => {
-    const { personId } = await freshCara();
+    const { personId } = await freshMaria();
     const opened = await openLink(w1, personId);
     expect(await enterCode(w1, personId, opened.status === 'issued' ? opened.code : '', at(15))).toBe('expired');
     expect(await requests(w1, personId)).toBe(0);
   });
 
   it('A wrong code is rate limited: after 5 wrong codes even the right one is refused for 15 minutes', async () => {
-    const { personId } = await freshCara();
+    const { personId } = await freshMaria();
     const opened = await openLink(w1, personId);
     const code = opened.status === 'issued' ? opened.code : '';
     const wrong = code === '000000' ? '111111' : '000000';
@@ -394,7 +394,7 @@ describe('Scenario: Delete link is time-limited and confirmed (AIV-P1-408)', () 
 
   // SAFETY: mutation check: ALTER POLICY deletion_confirmation_tenant_isolation USING (true) WITH CHECK (true) -> this test failed (W2 saw W1's code)
   it("is invisible to another workspace, and another workspace's link cannot use the code", async () => {
-    const { personId } = await freshCara();
+    const { personId } = await freshMaria();
     const opened = await openLink(w1, personId);
     const seenByW2 = await withWorkspace(app, w2, (tx) =>
       tx.execute(sql`select * from candidates.deletion_confirmation`),
