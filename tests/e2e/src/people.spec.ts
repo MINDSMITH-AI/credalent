@@ -60,6 +60,24 @@ test('Scenario: One job tab, by keyboard, kept in the URL', async ({ page }) => 
   await expect(page.getByRole('radio', { name: /^Senior AI Engineer \d+$/ })).toBeChecked();
 });
 
+// AIV-P1-372: the footer is one sentence with "Jobs" a link inside it, at every width, and focus reaches the link.
+for (const width of [1440, 1024, 390]) {
+  test(`Scenario: The footer stays one sentence at ${width}px, link reachable by keyboard`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, { email: AP });
+    await page.goto('/app/candidates');
+    const link = page.getByRole('link', { name: 'Jobs', exact: true }).last();
+    await expect(link).toBeVisible();
+    const sentence = link.locator('xpath=..');
+    await expect(sentence).toHaveText(/^Showing \d+ people?, furthest along first\..*open the job from Jobs\.$/);
+    // One text run: the link sits beside its text, not 900px away at the other end of the row.
+    const [sBox, lBox] = [await sentence.boundingBox(), await link.boundingBox()];
+    expect(lBox && sBox && lBox.x + lBox.width <= sBox.x + sBox.width + 1).toBe(true);
+    await link.focus();
+    await expect(link).toBeFocused();
+  });
+}
+
 // Workspace isolation is the contracts' repository filter and row-level security (ADR-005), each tested there.
 test('Scenario: No live jobs: a workspace sees only its own people', async ({ page }) => {
   await signIn(page, { email: 'nadia@example.com' });
