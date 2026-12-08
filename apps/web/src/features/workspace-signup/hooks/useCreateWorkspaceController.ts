@@ -9,7 +9,7 @@ import { createWorkspace } from '../services/createWorkspace.ts';
 export function useCreateWorkspaceController(company = '') {
   const [state, action, pending] = useActionState(createWorkspace, {
     ...initialCreateWorkspaceState,
-    values: { company, hiringFocus: '' },
+    values: { company },
   });
   // Held here, not in the form's fields, so a failed submit (which remounts the form) keeps the choice and the text.
   const [focus, setFocus] = useState('');
