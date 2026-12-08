@@ -10,7 +10,7 @@ import { inActiveWorkspace } from '@/server/workspace';
 import { toInbox, type InboxData, type InboxJob } from '../domain/inbox.ts';
 
 /**
- * The Inbox (AIV-P1-021): each open job's applications not yet assessed, with their first passes, folded into one row
+ * The Inbox (AIV-P1-021): each open job's applications at intake stage new or first pass done, with their first passes, folded into one row
  * per person. Only the active workspace's jobs and people are read: the request context sets the workspace, and
  * row-level security and each contract's job scope hold it (ADR-005). Null with no workspace. `needsLook`: also read
  * each job's CV statuses for "CV needs a look" (AIV-P1-267) and who answered its evidence request (AIV-P1-276); the

@@ -22,7 +22,7 @@ test('Scenario: Header and views: opened from the sidebar, with its count', asyn
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
   await expect(
     page.getByText(
-      /^New applications that have not been assessed yet\. 38 since \w+ from 5 sources, merged into 31 people. 2 of them applied to more than one of your jobs\.$/,
+      /^New applications, first pass done\. 38 since \w+ from 5 sources, merged into 31 people. 2 of them applied to more than one of your jobs\.$/,
     ),
   ).toBeVisible();
   await expect(views(page).getByRole('radio')).toHaveCount(6);

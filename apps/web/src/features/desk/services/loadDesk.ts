@@ -148,7 +148,7 @@ async function jobItems(
         applicationIds: toInvite,
         since: now,
       });
-    // The Inbox's applications: not yet assessed.
+    // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
     for (const a of applications)
       if (a.stage === 'new' || a.stage === 'first_pass_done')
         arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
