@@ -272,6 +272,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
 
   // Submit: the scorecard is logged and the ranking shows the new score.
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
+  await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({
     hasText: "Scorecard submitted and logged. Daniel Novak's assessment has been updated.",
   });

@@ -85,7 +85,7 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await page.keyboard.press('Tab');
   await page.keyboard.type('Dubai, UAE');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Upload CV' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Choose a file' })).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.type('https://github.com/example/llm-eval-harness');
   await page.keyboard.press('Tab');
@@ -171,7 +171,7 @@ test('a session that ends while the form is open: the form stays, and signing in
   await context.clearCookies({ name: '__Host-credalent-candidate' });
 
   // The upload says so too, and not "Try again", which could not work.
-  const upload = page.getByRole('button', { name: 'Upload CV' });
+  const upload = page.getByRole('button', { name: 'Choose a file' });
   const chooseCv = async () => {
     const chooser = page.waitForEvent('filechooser');
     await upload.click();
@@ -202,21 +202,75 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(upload).toHaveAccessibleDescription(chooseAgain);
   await chooseCv();
   await expect(page.getByText('CV uploaded.')).toBeVisible();
-  await expect(upload).toHaveAccessibleDescription('PDF or Word, up to 10 MB.');
+  await expect(upload).toHaveAccessibleDescription('PDF or Word, up to 10 MB. Optional.');
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });
 
-test('Scenario: Consent is required: nothing is sent and the box has its message', async ({ page }) => {
+test('Scenario: Consent target: Send is disabled until the box is ticked, with the reason shown; the label is 44 px and its text toggles the box', async ({
+  page,
+}) => {
   await openApply(page, 'Senior AI Engineer');
-  await send(page).click();
+  await expect(send(page)).toBeDisabled();
   await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
-  await expect(consent(page)).toHaveAttribute('aria-invalid', 'true');
-  await expect(consent(page)).toHaveAccessibleDescription('Tick the box to agree before you send.');
-  await expect(page.getByText('Application sent for')).toHaveCount(0);
+  await expect(send(page)).toHaveAccessibleDescription('Tick the box to agree before you send.');
+  const label = page.locator('label').filter({ has: consent(page) });
+  expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await label.getByText(/I agree that the hiring team/).click();
+  await expect(consent(page)).toBeChecked();
+  await expect(send(page)).toBeEnabled();
+  await expect(page.getByText('Tick the box to agree before you send.')).toHaveCount(0);
+  await label.getByText(/I agree that the hiring team/).click();
+  await expect(consent(page)).not.toBeChecked();
   await consent(page).check();
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
+});
+
+test('Scenario: Optional fields are marked: the location, the CV and each work link say Optional; the name and email do not', async ({
+  page,
+}) => {
+  await openApply(page, 'Senior AI Engineer');
+  await expect(page.getByText('Optional', { exact: true })).toHaveCount(3);
+  for (const name of ['Where you are based', 'LLM systems in production', 'Retrieval and evaluation'])
+    await expect(page.locator('label').filter({ hasText: name })).toContainText('Optional');
+  for (const name of ['Full name', 'Email'])
+    await expect(page.locator('label').filter({ hasText: name })).not.toContainText('Optional');
+  await expect(page.getByText('PDF or Word, up to 10 MB. Optional.')).toBeVisible();
+});
+
+const pdf = { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') };
+/** Drops a file on the CV drop zone the way a browser does (Playwright has no native file drag). */
+const dropOnCv = async (page: Page, file: { name: string; mimeType: string; buffer: Buffer }) => {
+  const data = await page.evaluateHandle(
+    ({ name, mimeType, bytes }) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(bytes)], name, { type: mimeType }));
+      return transfer;
+    },
+    { name: file.name, mimeType: file.mimeType, bytes: [...file.buffer] },
+  );
+  await page
+    .getByRole('button', { name: 'Choose a file' })
+    .locator('xpath=ancestor::div[contains(@class,"border-dashed")]')
+    .dispatchEvent('drop', { dataTransfer: data });
+};
+
+test('Scenario: CV drop zone: a dropped PDF shows its name, size and Remove; Remove clears it; Choose a file works by keyboard', async ({
+  page,
+}) => {
+  await openApply(page, 'Senior AI Engineer');
+  await dropOnCv(page, pdf);
+  await expect(page.getByText('cv-sample.pdf')).toBeVisible();
+  await expect(page.getByText('1 KB')).toBeVisible();
+  await expect(page.getByText('CV uploaded.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove cv-sample.pdf' }).click();
+  await expect(page.getByText('cv-sample.pdf')).toHaveCount(0);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a file' }).focus();
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(pdf);
+  await expect(page.getByText('cv-sample.pdf')).toBeVisible();
 });
 
 test('a name is asked for, with its own message', async ({ page }) => {
@@ -249,18 +303,32 @@ test('Scenario: A link that is not a web address is refused before anything is s
   await expect(page.getByText('Application sent for')).toHaveCount(0);
 });
 
-for (const [file, payload] of [
-  ['a 12 MB PDF', { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(12 * 1024 * 1024) }],
-  ['a .exe file', { name: 'cv-sample.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(2048) }],
+for (const [file, payload, message] of [
+  [
+    'a 15 MB PDF',
+    { name: 'cv-sample.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(15 * 1024 * 1024) },
+    'This file is over 10 MB',
+  ],
+  [
+    'an .exe file',
+    { name: 'cv-sample.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(2048) },
+    'Use a PDF or Word file',
+  ],
 ] as const)
-  test(`Scenario Outline: CV upload limits: ${file} shows "PDF or Word, up to 10 MB."`, async ({ page }) => {
+  test(`Scenario Outline: CV rejected clearly: ${file} shows "${message}" and nothing is uploaded`, async ({
+    page,
+  }) => {
     await openApply(page, 'Senior AI Engineer');
+    let uploads = 0;
+    await page.route(/blob\.core|:10000\//, (route) => (uploads++, route.abort()));
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Upload CV' }).click();
+    await page.getByRole('button', { name: 'Choose a file' }).click();
     // The picker's `accept` only filters the browser's dialog; a file chosen anyway is still refused.
     await (await chooser).setFiles({ ...payload, buffer: Buffer.from(payload.buffer) });
-    // The hint beside the button, and the refusal under it: both say the limits.
-    await expect(page.getByRole('main').getByText('PDF or Word, up to 10 MB.')).toHaveCount(2);
+    await expect(page.getByRole('main').getByText(message)).toBeVisible();
+    await expect(page.getByText('cv-sample')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+    expect(uploads).toBe(0);
   });
 
 test('a job that is no longer open, or a slug no job had, answers 404', async ({ page }) => {
@@ -275,12 +343,40 @@ for (const theme of themes)
     await openApply(page, 'Senior AI Engineer');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
-    // The refused state: every message on screen.
-    await send(page).click();
+    // The refused state: the consent reason and a refused CV on screen.
     await expect(page.getByText('Tick the box to agree before you send.')).toBeVisible();
+    await dropOnCv(page, { name: 'cv-sample.exe', mimeType: 'application/x-msdownload', buffer: Buffer.alloc(2048) });
+    await expect(page.getByText('Use a PDF or Word file')).toBeVisible();
+    await expectAccessible(page);
+    await dropOnCv(page, pdf);
+    await expect(page.getByRole('button', { name: 'Remove cv-sample.pdf' })).toBeVisible();
     await expectAccessible(page);
     await consent(page).check();
     await send(page).click();
     await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
     await expectAccessible(page);
   });
+
+test('at 390 px the form fits, the consent target stays 44 px and the drop zone does not overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApply(page, 'Senior AI Engineer');
+  await dropOnCv(page, pdf);
+  await expect(page.getByRole('button', { name: 'Remove cv-sample.pdf' })).toBeVisible();
+  const label = page.locator('label').filter({ has: consent(page) });
+  expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expectAccessible(page);
+});
+
+test('the URL and the page title carry none of what was typed or chosen', async ({ page }) => {
+  await openApply(page, 'Senior AI Engineer', 'Omar Rahman');
+  await page.getByLabel('Where you are based').fill('Dubai, UAE');
+  await dropOnCv(page, pdf);
+  await consent(page).check();
+  for (const value of ['Omar', 'Dubai', 'cv-sample']) {
+    expect(page.url()).not.toContain(value);
+    expect(await page.title()).not.toContain(value);
+  }
+});

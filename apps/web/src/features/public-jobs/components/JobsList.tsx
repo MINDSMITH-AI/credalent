@@ -1,9 +1,9 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Card, FilterTabs, Input, Label } from '@credalent/ui';
+import { Button, buttonClassName, Card, FilterTabs } from '@credalent/ui';
 import Link from 'next/link';
-import { useId } from 'react';
 import { jobsHref, type Filter, type JobCardData } from '../domain/jobs-list.ts';
 import { JobCard } from './JobCard.tsx';
+import { JobSearch } from './JobSearch.tsx';
 
 export type JobsListProps = {
   q: string;
@@ -21,25 +21,11 @@ const link = 'font-semibold text-text underline-offset-4 hover:underline';
 
 export function JobsList({ q, filter, chips, jobs, page, pageCount, pending = false, onFilterChange }: JobsListProps) {
   const t = useTranslations();
-  const searchId = useId();
   return (
     <>
       <h1 className="font-display text-title tracking-tight">{t('candidate.jobs.title')}</h1>
       <p className="mt-2 text-text-2">{t('candidate.jobs.intro')}</p>
-      {/* A plain GET form: the search works before any script runs, and the URL holds it, so links can be shared. */}
-      <search className="mt-6">
-        <form action="/jobs" className="flex flex-wrap items-end gap-3">
-          <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
-            <Label htmlFor={searchId}>{t('candidate.jobs.searchLabel')}</Label>
-            {/* Keyed on the query: a client navigation (Clear filters, paging) keeps this input, so its value must follow q. */}
-            <Input key={q} id={searchId} type="search" name="q" defaultValue={q} maxLength={100} />
-          </div>
-          {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
-          <button type="submit" className={buttonClassName('primary')}>
-            {t('candidate.jobs.search')}
-          </button>
-        </form>
-      </search>
+      <JobSearch q={q} filter={filter} className="mt-6 block" />
       <div className="mt-6">
         <FilterTabs
           label={t('candidate.jobs.filtersLabel')}

@@ -18,7 +18,7 @@ import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-043, a step of J2: the top of the candidate evidence profile. AP's workspace "Demo" (seed.ts) ranks Sara Al
 // Qahtani first of eight on Senior AI Engineer, 68 up to 84, with two competencies resting on claims; the harness has no
-// model answer for the explanation, so it is the template, marked "Summary generated without AI". A second workspace of
+// model answer for the explanation, so it is the template, marked "Summary written from the evidence". A second workspace of
 // this spec's own holds a Sara who applied to a job with no approved rubric, so no seeded count changes.
 const AP = 'ap@example.com';
 const FIT =
@@ -190,7 +190,7 @@ for (const theme of themes) {
     const cited = page.getByRole('listitem').filter({ hasText: 'The cited work behind LLM systems in production' });
     await expect(cited.locator('mark')).toHaveText('cited evidence authored 412 of 460 commits');
     await expect(cited).toContainText('Source: llm-eval-harness');
-    await expect(page.getByText('Summary generated without AI')).toBeVisible();
+    await expect(page.getByText('Summary written from the evidence')).toBeVisible();
     // Later tickets' actions are not shipped as dead buttons; "Request evidence" opens its preview (AIV-P1-038).
     await expect(page.getByRole('button', { name: /Compare|Open decision pack/ })).toHaveCount(0);
     await expectAccessible(page);

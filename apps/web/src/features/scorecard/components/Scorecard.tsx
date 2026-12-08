@@ -19,6 +19,7 @@ import {
   Card,
   EvidenceHighlight,
   Label,
+  PreviewBanner,
   RadioGroup,
   SegmentedControl,
   SuccessBanner,
@@ -39,7 +40,7 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 // - the rating is a radio group drawn as segments (the shared SegmentedControl), not four toggle buttons: the ticket's
 //   Gherkin asks for a labelled radio group, and its legend names the competency for a screen reader;
 // - "Not asked" and "Not answered" under each question, "Not assessed in this round · stays a gap" and the disabled
-//   rating are the ticket's, not the artboard's. A pressed mark is ink with a tick, never colour alone;
+//   rating are the ticket's, not the artboard's. A pressed mark (Not asked, Not answered or Answered) is ink with a tick, never colour alone;
 // - a competency with no suggested question says so, links to the evidence profile where questions are suggested, and
 //   offers the two marks for "Your own questions on this competency", so it can be recorded as not tested;
 // - the questions are the stored suggested ones (AIV-P1-113, owner decision 24 Nov 2026), each with "A strong answer
@@ -89,14 +90,19 @@ import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domai
 //   reads "Done: scorecard submitted" with a tick, not "Current round" (AIV-P1-279);
 // - the time reads "Today, 14:00" or "18 Nov, 14:00", the catalogue's one format (`interviews.when`), not "today, 14:00";
 // - the recommendations name the round after this one ("Round 2 shortlist" on Round 1), or "the next stage";
-// - `children` is a slot for a sibling panel on this page (the meeting summary, AIV-P1-115), at the foot of the left column;
-//   while that panel's preview card is open (`quietSubmit`), "Submit scorecard" is a default button, so the card's
-//   "Apply" is the view's one primary button (DESIGN.md);
+// - `children` is a slot for a sibling panel on this page (the meeting summary, AIV-P1-115), the first field of the left
+//   column (AIV-P1-387), after the one scale card that defines what each answer does; "Your recommendation" and "Submit
+//   scorecard" follow the competencies. While that panel's preview card is open (`quietSubmit`) or the submit's own
+//   preview card is (`confirming`), "Submit scorecard" is a default button, so the card's button is the view's one
+//   primary button (DESIGN.md). "Submit scorecard" opens that preview ("Nothing changes until you confirm"); only its
+//   Confirm submits (AGENTS.md 1.5);
+// - the positive mark "Asked and answered" sits beside "Not asked" and "Not answered"; "Strongly shown" reads as Medium
+//   evidence, not the ticket's Strong, as one interviewer's word is never a second source (AGENTS.md 1.6);
 // - the subtitle is the 14/20 px body size, not 15/22 px, and the card padding is the shared Card's 16 px, not 20 px:
 //   the tokens and @credalent/ui have neither;
 // - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
-// - AIV-P1-288: under each rating scale, one line per rating says what it does, from the assessment's rule
-//   (RATING_TARGET); a refused submit reads "Not submitted: N to fix" under the button with a list whose items take
+// - AIV-P1-288: one line per rating says what it does, from the assessment's rule (RATING_TARGET), now once in the
+//   scale card at the top, not under each competency (AIV-P1-387); a refused submit reads "Not submitted: N to fix" under the button with a list whose items take
 //   the focus to each note, and "Draft saved" beside it: the artboard draws neither. The ticket's "recorded on the
 //   scorecard; it does not raise…" reads with a full stop: the catalogue has no semicolons.
 
@@ -118,6 +124,10 @@ export type ScorecardHandlers = {
   /** Saves the draft, then opens the page (the live page and back, AIV-P1-196). */
   onSaveAndGo: (href: string) => void;
   onSubmit: () => void;
+  /** Every check passed and the preview card waits for the person (AIV-P1-387); `onConfirm` is the one path that submits. */
+  confirming: boolean;
+  onConfirm: () => Promise<void>;
+  onCancelConfirm: () => void;
   /** "3 of 7 competencies are not rated. Submit anyway?" while it waits for the person (AIV-P1-172); null otherwise. */
   unrated: { count: number; of: number } | null;
   onRateThem: () => void;
@@ -157,14 +167,18 @@ export function Scorecard({
   children,
   effect,
   audit,
+  confirmBody,
   quietSubmit = false,
   liveHref,
   leaveBlocked = false,
 }: {
   view: ScorecardView;
+  /** The meeting-summary panel: the first field of the form (AIV-P1-387). */
   children?: ReactNode;
-  /** "Effect on the assessment" (AIV-P2-005), above "Your recommendation". */
+  /** "Effect on the assessment" (AIV-P2-005), in the right column. */
   effect?: ReactNode;
+  /** What the submit's preview card shows: the evidence the ratings add. */
+  confirmBody?: ReactNode;
   /** "Audit trail" (AIV-P1-046), under "Your recommendation". */
   audit?: ReactNode;
   /** A preview card with its own primary button is open beside the form. */
@@ -273,13 +287,12 @@ export function Scorecard({
         )}
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[8_1_600px] flex-col gap-6">
+            {/* The scale and the summary first; the recommendation and "Submit scorecard" after the competencies. */}
+            <RatingScale />
+            {children}
             {view.competencies.map((competency) => (
               <Competency key={competency.competencyId} competency={competency} view={view} />
             ))}
-            {children}
-          </div>
-          <div className="flex min-w-0 flex-[4_1_320px] flex-col gap-6">
-            {effect}
             <Card>
               <section aria-labelledby="recommendation-title" className="flex flex-col gap-3">
                 <h2 id="recommendation-title" className="font-display text-section text-text">
@@ -300,7 +313,9 @@ export function Scorecard({
                   <>
                     <div>
                       <Button
-                        variant={quietSubmit ? 'secondary' : 'primary'}
+                        variant={quietSubmit || view.confirming ? 'secondary' : 'primary'}
+                        // Stays enabled while the card is open: it is where Escape returns focus (WCAG 2.4.3).
+                        id="submit-scorecard"
                         disabled={
                           view.saving === 'saving' ||
                           view.outcome === 'submitting' ||
@@ -335,6 +350,29 @@ export function Scorecard({
                         </div>
                       </div>
                     )}
+                    {view.confirming && (
+                      // The preview of what this adds; only its Confirm sends anything (AGENTS.md 1.5, AIV-P1-387).
+                      <PreviewBanner
+                        title={t('scorecard.confirm.title')}
+                        confirmLabel={t('scorecard.confirm.confirm')}
+                        pendingLabel={t('scorecard.confirm.pending')}
+                        cancelLabel={t('scorecard.confirm.cancel')}
+                        footer={t('scorecard.confirm.footer')}
+                        errorMessage={t('scorecard.confirm.failed')}
+                        consequence={t('scorecard.confirm.consequence')}
+                        onConfirm={view.onConfirm}
+                        onCancel={() => {
+                          view.onCancelConfirm();
+                          // "Submit anyway" is gone by now, so the card cannot return focus to it.
+                          document.getElementById('submit-scorecard')?.focus();
+                        }}
+                      >
+                        <div className="flex flex-col gap-3">
+                          <span className="font-semibold">{t('scorecard.confirm.adds')}</span>
+                          {confirmBody}
+                        </div>
+                      </PreviewBanner>
+                    )}
                     {view.previewBlock && (
                       <p id="submit-waits" className="text-meta text-text">
                         {t(`scorecard.waits.${view.previewBlock}`)}
@@ -358,6 +396,9 @@ export function Scorecard({
                 {view.submitted && !done && <div className="text-body">{ranking}</div>}
               </section>
             </Card>
+          </div>
+          <div className="flex min-w-0 flex-[4_1_320px] flex-col gap-6">
+            {effect}
             {audit}
           </div>
         </div>
@@ -367,6 +408,41 @@ export function Scorecard({
 }
 
 type Ready = Extract<ScorecardView, { status: 'ready' }>;
+
+/**
+ * What each answer does, defined once for every competency (AIV-P1-387; was four lines under each, AIV-P1-288). The
+ * effects are the assessment's rule (RATING_TARGET). Strongly shown reads as Medium: one interviewer's word is never a
+ * second source (AGENTS.md 1.6).
+ */
+export function RatingScale() {
+  const t = useTranslations();
+  const line = (label: string, effect: string) => (
+    <div key={label} className="flex flex-wrap gap-x-1.5">
+      <dt className="font-semibold text-text">{t('scorecard.ratingLabel', { rating: label })}</dt>
+      <dd>{effect}</dd>
+    </div>
+  );
+  return (
+    <Card>
+      <section aria-labelledby="rating-scale-title" className="flex flex-col gap-2.5">
+        <h2 id="rating-scale-title" className="font-display text-section text-text">
+          {t('scorecard.scale.title')}
+        </h2>
+        <p className="max-w-[72ch] text-meta text-text-2">{t('scorecard.scale.intro')}</p>
+        <div id="rating-scale" className="flex max-w-[72ch] flex-col gap-1 text-meta text-text-2">
+          <p className="font-semibold text-text">{t('scorecard.scale.ratings')}</p>
+          <dl className="flex flex-col gap-1">
+            {RATINGS.toReversed().map((r) => line(t(`scorecard.ratings.${r}`), t(`scorecard.ratingEffects.${r}`)))}
+          </dl>
+          <p className="mt-1.5 font-semibold text-text">{t('scorecard.scale.marks')}</p>
+          <dl className="flex flex-col gap-1">
+            {MARKS.map((m) => line(t(`scorecard.marks.${m}`), t(`scorecard.markEffects.${m}`)))}
+          </dl>
+        </div>
+      </section>
+    </Card>
+  );
+}
 
 function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
   const t = useTranslations();
@@ -530,7 +606,7 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
               return (
                 // The model may repeat a question, and questions are never reordered.
                 <li key={`${i}:${question.text}`} className="flex flex-col gap-1">
-                  <span>{question.text || t('scorecard.ownQuestions')}</span>
+                  {question.text && <span>{question.text}</span>}
                   {suggested && (
                     <>
                       <span className="text-meta text-text-2">
@@ -544,15 +620,17 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
                     </>
                   )}
                   <fieldset className="flex min-w-0 flex-wrap gap-2 pt-0.5">
-                    <legend className="sr-only">
+                    {/* Seen once: the legend is the visible label of the interviewer's own questions. */}
+                    <legend className={question.text ? 'sr-only' : 'mb-1.5 w-full'}>
                       {question.text ? t('scorecard.question', { number: i + 1 }) : t('scorecard.ownQuestions')}
                     </legend>
                     {MARKS.map((mark) => (
                       <Button
                         key={mark}
                         size="compact"
-                        // Ink and a tick mark the pressed one: selection, not a second primary action.
-                        variant={question.mark === mark ? 'primary' : 'secondary'}
+                        // An ink border and a tick mark the pressed one: selection, not a second primary action.
+                        variant="secondary"
+                        className={question.mark === mark ? 'border-action bg-surface-subtle' : undefined}
                         aria-pressed={question.mark === mark}
                         disabled={!view.canEdit}
                         onClick={() => view.onMark(id, i, mark)}
@@ -590,7 +668,7 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
         {evidence && evidence.sources.length > 0 && (
           <ul
             aria-label={t('candidateProfile.sources')}
-            className="flex flex-wrap gap-x-4.5 gap-y-1.5 font-mono text-meta text-text-2"
+            className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-meta text-text-2"
           >
             {evidence.sources.map((chip) => (
               <li key={chip.key} className="inline-flex items-center gap-1.5">
@@ -630,19 +708,8 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
             value={untested ? '' : (draft.rating ?? '')}
             onValueChange={(value) => view.onRate(id, value as Rating)}
             disabled={untested || !view.canEdit}
-            aria-describedby={untested ? `untested-${id} effects-${id}` : `effects-${id}`}
+            aria-describedby={untested ? `untested-${id} rating-scale` : 'rating-scale'}
           />
-          {/* What each rating does, from the assessment's rule (RATING_TARGET; AIV-P1-288). */}
-          <ul id={`effects-${id}`} className="flex flex-col gap-0.5 text-meta text-text-2">
-            {RATINGS.map((rating) => (
-              <li key={rating}>
-                <span className="font-semibold text-text">
-                  {t('scorecard.ratingLabel', { rating: t(`scorecard.ratings.${rating}`) })}
-                </span>{' '}
-                {t(`scorecard.ratingEffects.${rating}`)}
-              </li>
-            ))}
-          </ul>
           {untested && (
             <p id={`untested-${id}`} className="text-body font-medium text-text">
               {t('scorecard.notAssessed')}

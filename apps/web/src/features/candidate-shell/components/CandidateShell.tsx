@@ -1,17 +1,16 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName } from '@credalent/ui';
+import { Button, buttonClassName, NavMenu } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink } from '../domain/links.ts';
 
 // Deviation from the artboards: no Free CV check, Plans or Portfolio links until those pages exist (AIV-P1-095).
+// Deviation from the artboards: the footer no longer carries the pay rule; it moved to the Plus band on the home page and
+// the sign-up card, where it sits next to the offer it qualifies.
 export type CandidateShellProps = {
   signedIn: boolean;
   pathname: string;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
-  onCloseMenu: () => void;
   /** Ends only the candidate session and lands on the candidate sign-in page. */
   signOutAction: () => Promise<void>;
   children: ReactNode;
@@ -28,34 +27,8 @@ const navLink =
 // The artboard's 1120 px column with fluid gutters.
 const container = 'mx-auto w-full max-w-280 px-[clamp(20px,4vw,40px)]';
 
-export function CandidateShell({
-  signedIn,
-  pathname,
-  menuOpen,
-  onToggleMenu,
-  onCloseMenu,
-  signOutAction,
-  children,
-}: CandidateShellProps) {
+export function CandidateShell({ signedIn, pathname, signOutAction, children }: CandidateShellProps) {
   const t = useTranslations('candidate.shell');
-  const menuId = useId();
-  const menuRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  // The opened menu takes focus, so keyboard users land in it rather than behind it.
-  useEffect(() => {
-    if (menuOpen) listRef.current?.querySelector('a')?.focus();
-  }, [menuOpen]);
-  // Escape closes the opened menu and returns focus to its button.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      onCloseMenu();
-      menuRef.current?.focus();
-    };
-    document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
-  }, [menuOpen, onCloseMenu]);
   const account = signedIn ? myApplicationsLink : accountLink;
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
   return (
@@ -66,36 +39,11 @@ export function CandidateShell({
             <span className="font-display text-[20px] font-bold tracking-tight text-text">{t('wordmark')}</span>{' '}
             <span className="border-s border-border-strong ps-2.5 text-meta text-text-2">{t('audience')}</span>
           </Link>
-          <Button
-            variant="ghost"
-            ref={menuRef}
-            className="ms-auto md:hidden"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            onClick={onToggleMenu}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.75}
-              aria-hidden
-              className="size-5"
-            >
-              <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />
-            </svg>
-            {t('nav.menu')}
-          </Button>
-          {/* Under 768px the links drop below the wordmark, shown only while the menu is open. */}
-          <nav
-            id={menuId}
-            aria-label={t('nav.label')}
-            className={`${menuOpen ? 'flex' : 'hidden'} basis-full flex-col gap-3 pb-2 md:flex md:flex-1 md:basis-auto md:flex-row md:items-center md:pb-0`}
-          >
-            <ul ref={listRef} className="flex flex-col md:mx-auto md:flex-row md:flex-wrap md:gap-x-4">
+          <NavMenu menuLabel={t('nav.menu')} navLabel={t('nav.label')} className="md:flex-1">
+            <ul className="flex flex-col md:mx-auto md:flex-row md:flex-wrap md:gap-x-4">
               {headerLinks.map(({ key, href }) => (
                 <li key={key}>
-                  <Link href={href} onClick={onCloseMenu} aria-current={current(href)} className={navLink}>
+                  <Link href={href} aria-current={current(href)} className={navLink}>
                     {t(`nav.${key}`)}
                   </Link>
                 </li>
@@ -104,7 +52,6 @@ export function CandidateShell({
             {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
             <Link
               href={account.href as Route}
-              onClick={onCloseMenu}
               aria-current={current(account.href)}
               className={`${buttonClassName('secondary')} self-start md:self-auto`}
             >
@@ -117,7 +64,7 @@ export function CandidateShell({
                 </Button>
               </form>
             )}
-          </nav>
+          </NavMenu>
         </div>
       </header>
       <main id="content" tabIndex={-1} className={`${container} flex-1 pt-[clamp(24px,4vw,48px)] pb-16`}>

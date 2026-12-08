@@ -24,6 +24,8 @@ type Props = {
    * Publish (AIV-P1-015); absent for everyone else.
    */
   aside?: ReactNode;
+  /** Panels after "What success means" (Publish). */
+  asideEnd?: ReactNode;
 };
 
 /**
@@ -34,7 +36,7 @@ type Props = {
  * the intro adds "Mandatory never rejects anyone automatically."; the scoring definitions sit under a "Show scoring
  * definitions" toggle; approving goes through the preview-confirm card with a reason (RubricDecision).
  */
-export function Rubric({ state, editor, hiringOwner = null, aside }: Props) {
+export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: Props) {
   const t = useTranslations('rubric');
   const ta = useTranslations('access');
   const successId = useId();
@@ -72,13 +74,12 @@ export function Rubric({ state, editor, hiringOwner = null, aside }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3.5">
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
             <h2 className="text-section">{t('competencies')}</h2>
-            <p className="text-meta text-text-2">{t('intro')}</p>
             <p className="text-meta text-text-2">{t('mandatoryNote')}</p>
           </div>
           {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
         </div>
         <DataTable
-          caption={t('competencies')}
+          caption={t('tableCaption')}
           columns={columns}
           rows={rows}
           getRowId={(c) => c.id}
@@ -139,6 +140,7 @@ export function Rubric({ state, editor, hiringOwner = null, aside }: Props) {
               <p className="text-text-2">{rubric.shown?.successStatement || t('successEmpty')}</p>
             )}
           </Card>
+          {asideEnd}
           <Card title={t('scoring')} level={2}>
             {/* Collapsed until asked for (AIV-P1-165); the summary takes focus and opens with Enter or Space. */}
             <details>
@@ -162,17 +164,19 @@ export function Rubric({ state, editor, hiringOwner = null, aside }: Props) {
               {rubric.history.map((h) => (
                 <li key={h.version} className="flex flex-col gap-1 border-border py-3 first:pt-0 not-first:border-t">
                   <span className="font-semibold">
-                    {t('version', { version: h.version, status: t(`status.${h.status}`) })}
+                    {h.approved
+                      ? t(h.approved.by ? 'versionApprovedBy' : 'versionApproved', {
+                          version: h.version,
+                          date: h.approved.at,
+                          name: h.approved.by ?? '',
+                        })
+                      : t('version', { version: h.version, status: t(`status.${h.status}`) })}
                   </span>
-                  {(h.approved || h.note) && (
+                  {!h.approved && h.note && (
                     <span className="text-meta text-text-2">
-                      {/* Two lines on screen, one sentence when read: "Version 2, approved · Head of Engineering · …". */}
+                      {/* Two lines on screen, one sentence when read: "Version 2, draft · note". */}
                       <span className="sr-only">{t('separator')}</span>
-                      {h.approved
-                        ? h.approved.by
-                          ? t('approvedBy', { name: h.approved.by, date: h.approved.at })
-                          : t('approvedOn', { date: h.approved.at })
-                        : h.note}
+                      {h.note}
                     </span>
                   )}
                   {h.returnNote && (

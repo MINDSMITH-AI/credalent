@@ -555,7 +555,7 @@ test('AIV-P2-011: a hiring owner following a source reaches the evidence, never 
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByText('Summary generated without AI')).toBeVisible();
+  await expect(page.getByText('Summary written from the evidence')).toBeVisible();
   const text = await page.locator('body').innerText();
   expect(text).not.toContain(': , and');
   expect(text).not.toContain(SARA_EMAIL);

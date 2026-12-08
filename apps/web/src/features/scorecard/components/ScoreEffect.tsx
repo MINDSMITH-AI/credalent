@@ -25,10 +25,67 @@ import type { EffectLine, EffectState } from '../domain/scorecard.ts';
 //   name fail axe's landmark-unique rule;
 // - it shows only to someone who may fill in the scorecard; a read-only viewer submits nothing.
 
-export function ScoreEffect({ state, first }: { state: EffectState; first: string }) {
+/** The previewed lines and the score line: the panel's body, and what the submit's confirm card shows (AIV-P1-387). */
+// `live` is off in the confirm card: the panel beside the form already announces the score, once.
+export function EffectLines({ state, live = true }: { state: EffectState; live?: boolean }) {
   const t = useTranslations();
   const strength = (value: EffectLine['to']) =>
     value ? t(`rubric.strength.${value}`) : t('interviewSummary.noEvidence');
+  return (
+    <>
+      {state.status === 'ready' &&
+        state.lines.map((line) => (
+          <div key={line.competencyId} className="flex flex-col gap-1.5">
+            <span className="font-semibold text-text">{t(`scorecard.effect.${line.direction}`)}</span>
+            <span className="text-meta text-text-2">
+              {line.from === line.to
+                ? t('scorecard.effect.stays', { name: line.name, strength: strength(line.to) })
+                : t('scorecard.effect.change', { name: line.name, from: strength(line.from), to: strength(line.to) })}
+            </span>
+            {/* What this rating adds and where it comes from: the scorecard, one person's word (AGENTS.md 1.6). */}
+            <span className="text-meta text-text-2">
+              <strong className="font-semibold text-text">
+                {t('scorecard.ratingLabel', { rating: t(`scorecard.ratings.${line.rating}`) })}
+              </strong>{' '}
+              {t(`scorecard.ratingEffects.${line.rating}`)}
+            </span>
+            <span className="text-meta text-text-2">
+              <a href={`#competency-${line.competencyId}`} className="underline underline-offset-2 hover:text-text">
+                {t('scorecard.effect.source')}
+              </a>
+              {'. '}
+              {t('scorecard.effect.limit')}
+            </span>
+            {/* Only Not shown weakens evidence: say what would lift it (AIV-P1-274). */}
+            {line.direction === 'weakened' && (
+              <span className="text-meta text-text-2">{t('scorecard.effect.lift', { name: line.name })}</span>
+            )}
+          </div>
+        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Stays mounted so the new score line is announced. */}
+        <p {...(live && { 'aria-live': 'polite' })} className="text-meta font-semibold text-text tabular-nums">
+          {state.status === 'ready'
+            ? state.backedScore.from === state.backedScore.to
+              ? t('scorecard.effect.scoreStays', { score: state.backedScore.to })
+              : t('scorecard.effect.score', state.backedScore)
+            : state.status === 'unavailable'
+              ? t('scorecard.effect.unavailable')
+              : ''}
+        </p>
+        {state.status === 'ready' && (
+          <>
+            <ValueBasis basis="observed" label={t('interviewSummary.before')} />
+            <ValueBasis basis="projection" label={t('interviewSummary.after')} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function ScoreEffect({ state, first }: { state: EffectState; first: string }) {
+  const t = useTranslations();
   return (
     <Card>
       <div className="flex flex-col gap-3">
@@ -37,39 +94,7 @@ export function ScoreEffect({ state, first }: { state: EffectState; first: strin
           <p className="text-body text-text-2">{t('scorecard.effect.empty', { name: first })}</p>
         )}
         {state.status === 'pending' && <p className="text-body text-text-2">{t('scorecard.effect.pending')}</p>}
-        {state.status === 'ready' &&
-          state.lines.map((line) => (
-            <div key={line.competencyId} className="flex flex-col gap-1.5">
-              <span className="font-semibold text-text">{t(`scorecard.effect.${line.direction}`)}</span>
-              <span className="text-meta text-text-2">
-                {line.from === line.to
-                  ? t('scorecard.effect.stays', { name: line.name, strength: strength(line.to) })
-                  : t('scorecard.effect.change', { name: line.name, from: strength(line.from), to: strength(line.to) })}
-              </span>
-              {/* Only Not shown weakens evidence: say what would lift it (AIV-P1-274). */}
-              {line.direction === 'weakened' && (
-                <span className="text-meta text-text-2">{t('scorecard.effect.lift', { name: line.name })}</span>
-              )}
-            </div>
-          ))}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Stays mounted so the new score line is announced. */}
-          <p aria-live="polite" className="text-meta font-semibold text-text tabular-nums">
-            {state.status === 'ready'
-              ? state.backedScore.from === state.backedScore.to
-                ? t('scorecard.effect.scoreStays', { score: state.backedScore.to })
-                : t('scorecard.effect.score', state.backedScore)
-              : state.status === 'unavailable'
-                ? t('scorecard.effect.unavailable')
-                : ''}
-          </p>
-          {state.status === 'ready' && (
-            <>
-              <ValueBasis basis="observed" label={t('interviewSummary.before')} />
-              <ValueBasis basis="projection" label={t('interviewSummary.after')} />
-            </>
-          )}
-        </div>
+        <EffectLines state={state} />
         <p className="text-meta text-text-2">{t('scorecard.effect.logged')}</p>
       </div>
     </Card>

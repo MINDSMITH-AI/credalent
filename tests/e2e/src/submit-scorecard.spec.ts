@@ -261,6 +261,7 @@ for (const theme of themes) {
     await page.keyboard.press('Tab');
     await expect(ask.getByRole('button', { name: 'Submit anyway' })).toBeFocused();
     await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Confirm and submit' }).click();
     await expect(page.getByText('Not submitted. Your ratings are saved. Try again.')).toBeVisible();
     await expect(submit).toBeEnabled();
     // Its fade back from disabled reads as low contrast to axe until it ends.
@@ -273,6 +274,16 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
     await ask.getByRole('button', { name: 'Submit anyway' }).focus();
     await page.keyboard.press('Enter');
+    // Focus: Submit stays enabled beside the open card, and Escape from the card returns focus to it (WCAG 2.4.3).
+    await expect(submit).toBeEnabled();
+    await page.getByRole('button', { name: 'Confirm and submit' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Confirm and submit' })).toHaveCount(0);
+    await expect(submit).toBeFocused();
+    await page.keyboard.press('Enter');
+    await ask.getByRole('button', { name: 'Submit anyway' }).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Confirm and submit' }).click();
     // The artboard's ok note: a status region with its tick, its words and "See the ranking" inline.
     const confirmed = page
       .getByRole('status')

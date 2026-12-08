@@ -72,6 +72,16 @@ export function projectionFraction(projection: MetricValue, baseline: MetricValu
   return 'more';
 }
 
+/** Rows with no figure and nothing to act on leave the table for one shared group; a row with a next step keeps its row. */
+export function splitEmpty<T extends { reading: MetricReading; next?: { key: string } }>(rows: readonly T[]) {
+  const empty = (r: T) =>
+    (r.next === undefined || r.next.key === 'none') &&
+    r.reading.actual.basis === 'not_yet_available' &&
+    r.reading.projection.basis === 'not_yet_available' &&
+    r.reading.baseline.basis === 'not_yet_available';
+  return { filled: rows.filter((r) => !empty(r)), empty: rows.filter(empty) };
+}
+
 /** What a supporting metric's row points to: an i18n key under `value.supporting.next`, a count and where it opens. */
 export type NextStep = { key: string; count?: number; href?: string };
 

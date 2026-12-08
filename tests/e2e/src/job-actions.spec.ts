@@ -104,7 +104,7 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
   // AIV-P1-283: the row reads the job header's current step: approved, with nobody brought in yet.
   await expect(
     page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Senior AI Engineer' }) }),
-  ).toContainText('Bring in candidates');
+  ).toContainText('Add CVs');
   await expect(page.getByRole('radio', { name: 'Closed 0' })).toBeVisible();
 });
 

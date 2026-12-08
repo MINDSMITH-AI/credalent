@@ -1,8 +1,6 @@
 'use client';
 
-import { motion } from 'motion/react';
-import type { ReactNode } from 'react';
-import { caseEase } from '../domain/hero.ts';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 export type RevealProps = {
   children: ReactNode;
@@ -13,34 +11,51 @@ export type RevealProps = {
 };
 
 /**
- * Rises into place the first time it scrolls into view. marketing.css keeps it visible under reduced motion and
- * without JavaScript, so the reveal is never needed to read the page.
+ * Arms a below-the-fold element for a one-time entrance once the page has hydrated and motion is allowed. The server
+ * markup carries no hidden state, so without JavaScript or under reduced motion the content is simply there; only the
+ * transform moves (marketing.css `[data-reveal]`), so content is never invisible either.
  */
+function useRevealOnScroll<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.dataset.reveal = 'pending';
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        el.dataset.reveal = 'done';
+        observer.disconnect();
+      },
+      { rootMargin: '0px 0px -10% 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
+/** Rises into place the first time it scrolls into view. */
 export function Reveal({ children, index = 0, as = 'div', className = '' }: RevealProps) {
-  const Tag = as === 'li' ? motion.li : motion.div;
+  const ref = useRevealOnScroll<HTMLDivElement & HTMLLIElement>();
+  const Tag = as;
   return (
-    <Tag
-      className={`mk-reveal ${className}`}
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px 0px -10% 0px' }}
-      transition={{ duration: 0.6, delay: index * 0.12, ease: caseEase }}
-    >
+    <Tag ref={ref} className={`mk-reveal ${className}`} style={{ transitionDelay: `${index * 120}ms` }}>
       {children}
     </Tag>
   );
 }
 
-/** An ink rule drawn from the start edge as it scrolls into view; drawn in full under reduced motion. */
+/** An ink rule drawn from the start edge as it scrolls into view; drawn in full without JavaScript or under reduced motion. */
 export function DrawnRule({ index = 0 }: { index?: number }) {
+  const ref = useRevealOnScroll<HTMLSpanElement>();
   return (
-    <motion.span
+    <span
+      ref={ref}
       aria-hidden="true"
-      className="mk-reveal block h-0.5 origin-left bg-text rtl:origin-right"
-      initial={{ scaleX: 0 }}
-      whileInView={{ scaleX: 1 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.72, delay: index * 0.12, ease: caseEase }}
+      className="mk-rule block h-0.5 origin-left bg-text rtl:origin-right"
+      style={{ transitionDelay: `${index * 120}ms` }}
     />
   );
 }

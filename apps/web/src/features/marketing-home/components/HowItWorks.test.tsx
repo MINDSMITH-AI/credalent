@@ -14,6 +14,8 @@ vi.stubGlobal(
   },
 );
 
+vi.stubGlobal('matchMedia', () => ({ matches: false }));
+
 describe('Feature: How it works', () => {
   it('Scenario Outline: The five steps, rendered from the i18n keys in order', async () => {
     const t = await getTranslations(defaultLocale, defaultTimeZone);

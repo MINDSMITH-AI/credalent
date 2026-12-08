@@ -155,9 +155,11 @@ describe('Feature: Against what the job needs', () => {
     const label = [...radar.querySelectorAll('text')].find((text) => text.textContent.startsWith('Python'));
     // AIV-P1-165 §11: every word is on the axis, never cut off at the chart's edge.
     expect([...(label?.querySelectorAll('tspan') ?? [])].map((line) => line.textContent)).toEqual([
-      'Python service',
+      'Python service ',
       'engineering',
     ]);
+    // AIV-P1-388: the line break is a word break in the text, never "serviceengineering".
+    expect(label?.textContent).toBe('Python service engineering');
     expect(rowOf('Python service engineering')).toBeTruthy();
   });
 
@@ -174,8 +176,8 @@ describe('Feature: Against what the job needs', () => {
     expect(label.getAttribute('tabindex')).toBe('0');
     expect(label.querySelector('title')?.textContent).toBe('LLM system deployment and reliability');
     expect([...label.querySelectorAll('tspan')].map((line) => line.textContent)).toEqual([
-      'LLM system',
-      'deployment and',
+      'LLM system ',
+      'deployment and ',
       'reliability',
     ]);
     expect(radar.textContent).not.toContain('…');

@@ -106,7 +106,9 @@ describe('MyApplications (AIV-P3-012)', () => {
 
   it('Scenario: No applications yet', () => {
     show([]);
-    expect(screen.getByText('You have not applied to any job yet.')).toBeDefined();
+    // AIV-P1-377: the empty page says what it will show.
+    expect(screen.getByText(/You will see each application here, with its status at every stage/)).toBeDefined();
+    expect(screen.queryByText('You have not applied to any job yet.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Browse jobs' }).getAttribute('href')).toBe('/jobs');
   });
 });

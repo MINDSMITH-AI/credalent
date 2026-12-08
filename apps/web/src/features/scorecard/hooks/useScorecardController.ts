@@ -37,6 +37,8 @@ export function useScorecardController(data: ScorecardData) {
   const [unratedAsk, setUnratedAsk] = useState<{ previewId: string | null } | null>(null);
   // The first rated competency with no note when a submit was refused for it: its note takes the focus (AIV-P1-274).
   const [focusNote, setFocusNote] = useState<string | null>(null);
+  // Every check passed: the preview card asks for the person's confirmation before anything is sent (AIV-P1-387).
+  const [confirming, setConfirming] = useState<{ previewId: string | null } | null>(null);
   const latest = useRef(draft);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -70,6 +72,7 @@ export function useScorecardController(data: ScorecardData) {
     latest.current = next;
     setDraft(next);
     setFocusNote(null);
+    setConfirming(null);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), AUTOSAVE_MS);
   };
@@ -91,9 +94,13 @@ export function useScorecardController(data: ScorecardData) {
     focusNote,
     /** How the last submit ended; `submitting` while it runs. */
     outcome,
+    /** The preview card is open: `onConfirm` submits, `onCancelConfirm` goes back to the form. */
+    confirming: confirming !== null,
+    onConfirm: () => send(confirming?.previewId ?? null),
+    onCancelConfirm: () => setConfirming(null),
     onRate: (competencyId: string, rating: Rating) => changeCompetency(competencyId, (c) => ({ ...c, rating })),
     onNote: (competencyId: string, note: string) => changeCompetency(competencyId, (c) => ({ ...c, note })),
-    /** Marks one question; the same mark again clears it. The two marks exclude each other. */
+    /** Marks one question; the same mark again clears it. A question has one mark at a time (Not asked, Not answered or Asked and answered). */
     onMark: (competencyId: string, index: number, mark: Mark) =>
       changeCompetency(competencyId, (c) => ({
         ...c,
@@ -140,6 +147,7 @@ export function useScorecardController(data: ScorecardData) {
   async function submit(previewId: string | null, unratedConfirmed: boolean) {
     setChecked(true);
     setUnratedAsk(null);
+    setConfirming(null);
     if (nothingAssessed(latest.current)) return setOutcome(null);
     const [noteless] = unexplained(latest.current);
     if (noteless) {
@@ -150,6 +158,12 @@ export function useScorecardController(data: ScorecardData) {
     }
     // SAFETY: a competency left unrated stays a gap; nothing is submitted until the person confirms that.
     if (!unratedConfirmed && unratedCount(latest.current) > 0) return setUnratedAsk({ previewId });
+    // SAFETY: nothing is sent until the person confirms the preview (AGENTS.md 1.5).
+    setConfirming({ previewId });
+  }
+
+  async function send(previewId: string | null) {
+    setConfirming(null);
     setOutcome('submitting');
     // Saved first, in its own transaction: a submit that fails leaves the ratings saved ("try again").
     if (!(await save())) return setOutcome((now) => (now === 'already' || now === 'closed' ? now : null));

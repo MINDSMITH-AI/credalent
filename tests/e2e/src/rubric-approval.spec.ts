@@ -113,7 +113,7 @@ for (const theme of themes) {
       'Version 1 is approved. Assessment can now start for this job.',
     );
     await expect(owner.getByRole('listitem').filter({ hasText: /^Version 1/ })).toHaveText(
-      /^Version 1, approved · .+ · \d{1,2} \w{3} \d{4}$/,
+      /^Version 1, approved \d{1,2} \w{3} \d{4} by .+$/,
     );
     await expect(panel.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
     await owner.context().close();

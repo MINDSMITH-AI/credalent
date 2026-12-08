@@ -218,7 +218,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: creator });
     await page.goto(`/app/jobs/${seniorQaId}/import`);
-    await expect(page).toHaveTitle('Senior QA Automation Engineer: Bring in candidates · Credalent');
+    await expect(page).toHaveTitle('Senior QA Automation Engineer: Add CVs · Credalent');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByText(

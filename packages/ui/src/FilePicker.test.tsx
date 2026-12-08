@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker.tsx';
 
+const pdfNamed = (name: string) => new File(['%PDF'], name, { type: 'application/pdf' });
 const props = { label: 'Upload a file', hint: 'PDF, image or document, up to 20 MB.', accept: '.pdf,.png' };
 
 describe('FilePicker', () => {
@@ -46,5 +47,30 @@ describe('FilePicker', () => {
     const error = screen.getByText('We cannot use this file. Try a different file.');
     expect(error.className).toContain('text-err-text');
     expect(screen.getByRole('button').getAttribute('aria-describedby')).toContain(error.id);
+  });
+
+  it('with dropText, takes the first dropped file; a drop does nothing while disabled (AIV-P1-376)', () => {
+    const onSelect = vi.fn();
+    const { container, rerender } = render(<FilePicker {...props} dropText="Drag it here, or" onSelect={onSelect} />);
+    const zone = container.firstElementChild as HTMLElement;
+    fireEvent.drop(zone, { dataTransfer: { files: [pdfNamed('a.pdf'), pdfNamed('b.pdf')] } });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ name: 'a.pdf' })]);
+    rerender(<FilePicker {...props} dropText="Drag it here, or" disabled onSelect={onSelect} />);
+    fireEvent.drop(zone, { dataTransfer: { files: [pdfNamed('c.pdf')] } });
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+
+  it('shows the selected file with a Remove button', () => {
+    const onRemove = vi.fn();
+    render(
+      <FilePicker
+        {...props}
+        onSelect={() => undefined}
+        selected={{ name: 'cv.pdf', size: '2.4 MB', removeText: 'Remove', removeLabel: 'Remove cv.pdf', onRemove }}
+      />,
+    );
+    expect(screen.getByText('2.4 MB')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cv.pdf' }));
+    expect(onRemove).toHaveBeenCalledOnce();
   });
 });

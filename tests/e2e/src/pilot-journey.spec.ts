@@ -285,6 +285,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
     t('scorecard.unrated.ask', { count: competencies - 1, of: competencies }),
   );
   await page.getByRole('button', { name: t('scorecard.unrated.submitAnyway') }).click();
+  await page.getByRole('button', { name: t('scorecard.confirm.confirm') }).click();
   const submitted = page.getByRole('status').filter({ hasText: t('scorecard.outcome.updated', { name: ASSESSED[0] }) });
   await expect(submitted).toBeVisible();
   await expectAccessibleInBothThemes(page);

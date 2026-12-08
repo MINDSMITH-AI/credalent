@@ -82,6 +82,7 @@ export type EffectPreview = Pick<ScorePreview, 'backedScore' | 'previewId'> & {
 export type EffectLine = {
   competencyId: string;
   name: string;
+  rating: PreviewRatings[number]['rating'];
   direction: 'weakened' | 'unchanged' | 'strengthened';
   from: Strength | null;
   to: Strength | null;
@@ -112,7 +113,7 @@ export const effectLines = (
     evidence: { lead: { strength: Strength } | null } | null;
   })[],
 ): EffectLine[] =>
-  rated.flatMap(({ competencyId }) => {
+  rated.flatMap(({ competencyId, rating }) => {
     const competency = competencies.find((c) => c.competencyId === competencyId);
     if (!competency) return [];
     const change = effect.changes.find((c) => c.competencyId === competencyId);
@@ -120,6 +121,7 @@ export const effectLines = (
     return {
       competencyId,
       name: competency.name,
+      rating,
       direction: change ? directionOf(change.from, change.to) : 'unchanged',
       from: change ? change.from.strength : stays,
       to: change ? change.to.strength : stays,
@@ -209,7 +211,7 @@ export const unratedCount = (draft: ScorecardDraft) =>
 
 /**
  * The live page's coverage (AIV-P1-196): competencies rated (one marked as not tested is not), and the suggested
- * questions marked "Not asked" or "Not answered". A competency's unnamed entry for the interviewer's own questions is
+ * questions with a mark (Not asked, Not answered or Asked and answered). A competency's unnamed entry for the interviewer's own questions is
  * not a question to count.
  */
 export const liveCoverage = (draft: ScorecardDraft) => {

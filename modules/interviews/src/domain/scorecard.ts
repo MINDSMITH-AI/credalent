@@ -7,8 +7,11 @@ import { z } from 'zod';
 export const RATINGS = ['not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown'] as const;
 export type Rating = (typeof RATINGS)[number];
 
-/** Why a question tested nothing. "Not shown" is a rating given after asking, never one of these. */
-export const MARKS = ['not_asked', 'not_answered'] as const;
+/**
+ * How a question went. "Not asked" and "Not answered" say why it tested nothing ("Not shown" is a rating given after
+ * asking, never one of these); "answered" is the positive state: it tested something, so the competency stays open to rate.
+ */
+export const MARKS = ['answered', 'not_asked', 'not_answered'] as const;
 export type Mark = (typeof MARKS)[number];
 
 /** A recommendation for the hiring owner, who decides in the decision pack: it changes no stage (AGENTS.md 1.5). */
@@ -52,7 +55,7 @@ export type DraftCompetency = ScorecardDraft['competencies'][number];
 
 /** "Not assessed in this round · stays a gap": every question was not asked or not answered, so nothing was tested. */
 export const notAssessed = ({ questions }: Pick<DraftCompetency, 'questions'>) =>
-  questions.length > 0 && questions.every((q) => q.mark !== null);
+  questions.length > 0 && questions.every((q) => q.mark === 'not_asked' || q.mark === 'not_answered');
 
 /**
  * The ratings the scorecard carries: one per competency the interviewer tested and rated. A competency that was not

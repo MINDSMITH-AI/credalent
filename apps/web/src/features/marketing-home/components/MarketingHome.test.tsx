@@ -12,6 +12,7 @@ const labels: MarketingHomeLabels = {
   wordmark: 'Credalent',
   homeLabel: 'Credalent home',
   navLabel: 'Website',
+  menu: 'Menu',
   howItWorks: 'How it works',
   roles: 'Roles',
   trust: 'Why trust it',

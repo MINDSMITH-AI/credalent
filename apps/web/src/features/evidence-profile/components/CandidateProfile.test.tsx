@@ -137,7 +137,7 @@ describe('CandidateProfile: CV facts in the summary', () => {
     const summary = screen.getByRole('region', { name: 'At a glance' });
     const career = within(summary).getByText('Current position on the CV: Test Automation Lead · Mar 2019 – Present.');
     within(summary).getByText('Positions listed run from 2015 to the present.');
-    within(summary).getByText('From the CV, not verified');
+    within(summary).getByText('From the CV, not verified. A claim: it counts zero in the evidence score.');
     // The Fit card under "Full detail" no longer repeats them: its first line is the status.
     expect(within(fitOf()).queryByText(/Current position on the CV/)).toBeNull();
     expect(fitOf().children[1]?.textContent).toBe('On paper only · nothing inspected yet');
@@ -588,16 +588,16 @@ describe('CandidateProfile states', () => {
     expect(screen.getByText('No explanation is available yet.')).toBeTruthy();
   });
 
-  it('an AI explanation shows its cited phrase and source, without the "without AI" line', () => {
+  it('an AI explanation shows its cited phrase and source, without the template line', () => {
     show(ready(scored, { source: 'ai', statements: [cited, cited] }));
     expect(screen.getAllByText('412 of 460 commits')).toHaveLength(2);
     expect(screen.getAllByText('Source: eval-harness')).toHaveLength(2);
-    expect(screen.queryByText('Summary generated without AI')).toBeNull();
+    expect(screen.queryByText('Summary written from the evidence')).toBeNull();
   });
 
-  it('a template explanation says "Summary generated without AI"', () => {
+  it('a template explanation says "Summary written from the evidence"', () => {
     show(ready(scored, { source: 'template', statements: [cited] }));
-    expect(screen.getByText('Summary generated without AI')).toBeTruthy();
+    expect(screen.getByText('Summary written from the evidence')).toBeTruthy();
   });
 
   it('AIV-P1-421: an explanation that could not be had says "Explanation unavailable, try again"; the fit still shows', () => {

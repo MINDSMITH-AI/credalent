@@ -134,3 +134,9 @@ describe('the message catalogue', () => {
     }
   });
 });
+
+describe('Value dashboard jargon (AIV-P1-327)', () => {
+  it('uses plain words: no internal jargon or "n/a" in any message', () => {
+    expect(matching((text) => /North Star|Pilot pass line|\bn\/a\b/i.test(text))).toEqual([]);
+  });
+});

@@ -138,7 +138,8 @@ function Radar({ rows }: { rows: readonly NeedRow[] }) {
             >
               {lines.map((line, at) => (
                 <tspan key={`${at}:${line}`} x={x} y={first + at * 16}>
-                  {line}
+                  {/* A line break is a word break: without the space, the text reads "inproduction". */}
+                  {at < lines.length - 1 ? `${line} ` : line}
                 </tspan>
               ))}
             </text>

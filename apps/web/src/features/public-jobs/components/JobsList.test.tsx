@@ -72,7 +72,7 @@ describe('JobsList (AIV-P3-004)', () => {
     renderList({ jobs: [], q: 'Pastry chef', filter: 'engineering' });
     expect(screen.getByText('No jobs match. Try a different word or clear the filters.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveProperty('pathname', '/jobs');
-    expect(screen.getByRole('searchbox', { name: 'Job title or skill' })).toHaveProperty('value', 'Pastry chef');
+    expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toHaveProperty('value', 'Pastry chef');
     expect(document.querySelector('input[type=hidden][name=filter]')).toHaveProperty('value', 'engineering');
   });
 

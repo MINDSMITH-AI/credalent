@@ -47,24 +47,24 @@ const renderHome = (newJobs: CandidateHomeProps['newJobs'] = three) =>
 const newSection = () => within(screen.getByRole('region', { name: 'New this week' }));
 
 describe('CandidateHome (AIV-P3-003)', () => {
-  it('the hero explains the promise, and Find jobs searches the jobs list', () => {
+  it('the hero explains the promise, and Search opens the jobs list', () => {
     renderHome();
     expect(screen.getByRole('heading', { level: 1, name: 'Get hired for what you have done.' })).toBeDefined();
     expect(screen.getByRole('heading', { level: 1 }).querySelector('mark')?.textContent).toBe('what you have done');
     expect(screen.getByText(/No tests to sit\./)).toBeDefined();
     expect(screen.getByText('Free to browse and apply.')).toBeDefined();
-    const search = screen.getByRole('searchbox', { name: 'Job title or skill' });
+    const search = screen.getByRole('searchbox', { name: 'Search jobs' });
     expect(search.closest('form')?.getAttribute('action')).toBe('/jobs');
     expect(search.getAttribute('name')).toBe('q');
-    expect(screen.getByRole('button', { name: 'Find jobs' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Check my CV, free' })).toBeNull();
   });
 
   it('the sample job shows what will be judged', () => {
     renderHome();
-    const card = screen.getByRole('region', { name: 'Example: Senior AI Engineer' });
+    const card = screen.getByRole('region', { name: 'Illustrative example: Senior AI Engineer' });
     // Sighted users see it is a sample, not only screen readers.
-    expect(within(card).getByText('Example:').className).not.toContain('sr-only');
+    expect(within(card).getByText('Illustrative example:').className).not.toContain('sr-only');
     expect(within(card).getByText('What this job needs')).toBeDefined();
     const rows = within(card)
       .getAllByRole('listitem')

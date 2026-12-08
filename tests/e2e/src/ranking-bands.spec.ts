@@ -558,7 +558,7 @@ for (const theme of themes) {
     );
     await expect(career).toBeVisible();
     await expect(glance.getByText('Positions listed run from 2015 to the present.', { exact: true })).toBeVisible();
-    await expect(glance.getByText('From the CV, not verified', { exact: true })).toBeVisible();
+    await expect(glance.getByText(/^From the CV, not verified/)).toBeVisible();
     expect((await career.boundingBox())?.y).toBeLessThan((await status2.boundingBox())?.y ?? 0);
     // Neutral ink: the facts carry no status colour.
     expect(await css(career, 'color')).toBe(await css(page.getByRole('heading', { level: 1 }), 'color'));

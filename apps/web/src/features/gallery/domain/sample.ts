@@ -71,6 +71,7 @@ export const sample = {
     assistant: 'Assistant drawer',
     upload: 'File picker',
     brand: 'Workspace logo tile and accents',
+    navMenu: 'Site navigation menu (phone)',
   },
   uploadStates: {
     resting: 'Resting',
@@ -95,6 +96,12 @@ export const sample = {
     logo: 'With a stored logo',
     accents: 'No logo: the initials on each accent',
     band: 'A header band on each accent (the shortlist header)',
+  },
+  navMenu: {
+    brand: 'Credalent',
+    menu: 'Menu',
+    nav: 'Site navigation',
+    links: ['How it works', 'Jobs we cover', 'Why trust it'],
   },
   colourTable: { light: 'Light theme', dark: 'Dark theme', token: 'Token', value: 'Value', swatch: 'Swatch' },
   type: {
