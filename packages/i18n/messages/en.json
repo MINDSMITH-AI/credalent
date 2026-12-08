@@ -211,9 +211,6 @@
       "work": "3. Your work",
       "workIntro": "Link the work that best shows the two competencies this job weighs most. A link the recruiter can open counts for more than a line on a CV.",
       "linkPlaceholder": "https://",
-      "plus": "Plus",
-      "plusCv": "Use a CV Credalent tailors for this job.",
-      "plusEvidence": "Attach evidence from your portfolio in one click.",
       "consent": "I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.",
       "send": "Send application",
       "sending": "Sending…",
@@ -267,7 +264,7 @@
       "noNew": "No new jobs this week. Check back soon.",
       "allJobs": "All jobs",
       "plusTitle": "Want help showing your best work?",
-      "plusBody": "Credalent Plus gives you a portfolio page at your own address, a CV tailored to each job, and a gap report that shows what to prove before you apply. Pricing is coming soon.",
+      "plusBody": "Credalent Plus, with a portfolio page and a CV tailored to each job, is not open yet.",
       "payRule": "Paying never changes how recruiters rank you."
     },
     "signup": {
@@ -443,8 +440,7 @@
   },
   "money": {
     "monthly": "{amount} a month",
-    "monthlyRange": "{min} to {max} a month",
-    "comingSoon": "Coming soon"
+    "monthlyRange": "{min} to {max} a month"
   },
   "date": {
     "short": "{value, date, short}"
@@ -1283,17 +1279,12 @@
     },
     "nav": {
       "label": "Operations",
-      "soon": "Coming soon",
-      "later": "Coming later",
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
       "master-data": "Master data",
       "audit": "Audit log",
-      "quality": "Scoring quality",
-      "requests": "Requests",
-      "subscriptions": "Subscriptions",
-      "deletions": "Deletions"
+      "quality": "Scoring quality"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -1308,8 +1299,7 @@
         "members": "Members",
         "jobs": "Jobs",
         "aiToday": "AI tokens today",
-        "status": "Status",
-        "plan": "Plan"
+        "status": "Status"
       },
       "type": {
         "in_house": "In-house team",

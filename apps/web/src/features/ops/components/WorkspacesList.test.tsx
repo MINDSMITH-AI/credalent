@@ -45,7 +45,7 @@ const ready = (rows: WorkspaceRow[], searched = '', onPage = () => {}, page = 1,
   }) as const;
 
 describe('Scenario: Listing workspaces', () => {
-  it('shows name, type, created date in its stated time zone, members, jobs, AI tokens today, status "Active", plan "Coming soon"', () => {
+  it('shows name, type, created date in its stated time zone, members, jobs, AI tokens today, status "Active", no Plan column', () => {
     list(
       ready([
         row('Demo Hiring Co', { synthetic: true, activeMembers: 3, jobs: 5 }),
@@ -57,22 +57,13 @@ describe('Scenario: Listing workspaces', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Workspace', 'Type', 'Created (Asia/Dubai)', 'Members', 'Jobs', 'AI tokens today', 'Status', 'Plan']);
+    ).toEqual(['Workspace', 'Type', 'Created (Asia/Dubai)', 'Members', 'Jobs', 'AI tokens today', 'Status']);
     const [, demo, gulf] = within(table).getAllByRole('row');
     expect(
       within(demo as HTMLElement)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual([
-      'Demo Hiring CoSynthetic',
-      'In-house team',
-      '19 Nov 2026',
-      '3',
-      '5',
-      '1,500Observed',
-      'Active',
-      'Coming soon',
-    ]);
+    ).toEqual(['Demo Hiring CoSynthetic', 'In-house team', '19 Nov 2026', '3', '5', '1,500Observed', 'Active']);
     expect(within(gulf as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('Agency');
     // AIV-P2-038 Scenario: Usage not available: the store could not be read for this workspace.
     expect(within(gulf as HTMLElement).getAllByRole('cell')[5]?.textContent).toBe('Not yet available');
@@ -165,7 +156,6 @@ describe('Scenario: Opening a workspace', () => {
       Members: '4',
       Jobs: '2',
       Status: 'Active',
-      Plan: 'Coming soon',
     });
     expect(screen.getByRole('heading', { level: 2, name: 'Operator actions' })).toBeTruthy();
     expect(screen.getByText('No operator actions yet.')).toBeTruthy();

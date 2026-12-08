@@ -10,8 +10,6 @@ const labels: OpsShellProps['labels'] = {
   home: 'Credalent operations',
   overview: 'Overview',
   nav: 'Operations',
-  soon: 'Coming soon',
-  later: 'Coming later',
   signOut: 'Sign out',
   operator: 'Operator',
   metadataOnly: 'Platform metadata only. Candidate data never appears here.',
@@ -21,10 +19,7 @@ const show = (props: Partial<OpsShellProps> = {}) =>
   render(
     <OpsShell
       labels={labels}
-      sections={[
-        { id: 'workspaces', label: 'Workspaces', href: '/ops/workspaces' },
-        { id: 'requests', label: 'Requests' },
-      ]}
+      sections={[{ id: 'workspaces', label: 'Workspaces', href: '/ops/workspaces' }]}
       activeId="workspaces"
       onToggleTheme={() => {}}
       signOutAction={async () => {}}
@@ -35,13 +30,12 @@ const show = (props: Partial<OpsShellProps> = {}) =>
   );
 
 describe('The console shell', () => {
-  it('marks the current section and lists unbuilt sections under "Coming later", not as links', () => {
+  it('marks the current section and has no "Coming later" group', () => {
     show();
     const nav = screen.getByRole('navigation', { name: 'Operations' });
     expect(within(nav).getByRole('link', { name: 'Workspaces' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull();
-    expect(within(nav).queryByRole('link', { name: /Requests/ })).toBeNull();
-    expect(within(nav).getByText('Coming later')).toBeTruthy();
+    expect(nav.textContent).not.toMatch(/Coming later|Coming soon|Requests|Subscriptions|Deletions/);
   });
 
   it('shows the signed-in operator: name, email and the Operator tag, above Sign out', () => {
