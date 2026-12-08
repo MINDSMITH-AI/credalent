@@ -1082,7 +1082,7 @@
     }
   },
   "inbox": {
-    "intro": "New applications that have not been assessed yet.",
+    "intro": "New applications, first pass done.",
     "lead": "{arrivals} since {thisWeek, select, true {{since, date, ::EEEE}} other {{since, date, ::dMMM}}} from {sources, plural, one {# source} other {# sources}}, merged into {people, plural, one {# person} other {# people}}.{several, plural, =0 {} other { # of them applied to more than one of your jobs.}}",
     "import": "Import candidates",
     "pool": "Talent pool",
@@ -2829,8 +2829,8 @@
       "best": "best",
       "bestLabel": "{value}% best",
       "noBest": "No one assessed yet",
-      "cvs": "{count, plural, one {# CV} other {# CVs}}",
-      "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}",
+      "cvs": "{count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
+      "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "toInterview": "{interview} to interview · {verify} to verify",
       "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs more evidence {moreEvidence}",
       "moving": "Moving on its own ({count})"

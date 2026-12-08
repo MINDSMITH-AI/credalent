@@ -67,6 +67,7 @@ export default async function JobsPage() {
         progress,
         owners.get(job.hiringOwnerUserId ?? '') ?? null,
         clientName.get(job.clientId ?? '') ?? null,
+        desk?.jobs?.find((card) => card.jobId === job.id)?.next ?? null,
       ),
     ];
   });
