@@ -1,4 +1,5 @@
 import type { DeskJob, RubricState } from '@credalent/jobs';
+import type { NextStep } from '@/features/desk/domain/desk.ts';
 import { currentStep, type JobPage, type ReadFacts } from '@/features/job-header/domain/jobHeader.ts';
 
 /** Where a job stands and what waits on the member (AIV-P1-283): the same facts and step as the job header's. */
@@ -23,6 +24,11 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
     client: string | null;
     /** That client's opaque id, which the filter and its URL use; null with `client`. */
     clientId: string | null;
+    /**
+     * An approved job's next action, from My desk's one rule (`nextAction`), so the two pages name the same action and the
+     * same count of people (AIV-P1-321); null before approval, when the scoring guide's step is the action.
+     */
+    next?: NextStep | null;
   };
 
 /** A job's progress from the facts the job header reads (`loadJobFacts`), so the two never disagree (AIV-P1-283). */
@@ -39,6 +45,7 @@ export const toJobRow = (
   progress: JobProgress,
   hiringOwner: string | null,
   client: string | null,
+  next: NextStep | null = null,
 ): JobRow => ({
   id: job.id,
   title: job.title,
@@ -51,6 +58,7 @@ export const toJobRow = (
   hiringOwner,
   client,
   clientId: client === null ? null : job.clientId,
+  next: job.rubric.approved ? next : null,
 });
 
 export const JOB_FILTERS = ['all', 'needsAction', 'rubricNotApproved', 'closed'] as const;
@@ -88,12 +96,18 @@ export const filterByClient = (rows: JobRow[], clientId: string) =>
  * The row's one button for an admin or recruiter (AIV-P1-165): where the job's next action is done. A rubric to approve
  * opens the rubric; an approved job with nothing else known to do takes CVs. Null: the next action is read, not done here.
  */
-export const rowButton = (row: Pick<JobRow, 'rubric' | 'nextAction'>): 'rubric' | 'import' | null =>
+export const rowButton = (
+  row: Pick<JobRow, 'rubric' | 'nextAction'> & Partial<Pick<JobRow, 'next'>>,
+): 'rubric' | 'import' | null =>
   row.nextAction?.kind === 'approve_rubric'
     ? 'rubric'
-    : row.nextAction === null && row.rubric.approved
-      ? 'import'
-      : null;
+    : row.next
+      ? row.next.kind === 'addCvs'
+        ? 'import'
+        : null
+      : row.nextAction === null && row.rubric.approved
+        ? 'import'
+        : null;
 
 /**
  * Each filter's count of jobs, but "Needs your action", which counts the items waiting on the member, as My desk does
