@@ -4,7 +4,12 @@ import type { Delivery, Scheduler } from '@credalent/db/consumer';
 import type { Envelope } from '@credalent/db';
 import { envelopeSchema } from '@credalent/db';
 import { log } from '@credalent/observability';
-import type { ServiceBusReceivedMessage, ServiceBusReceiver, ServiceBusSender } from '@azure/service-bus';
+import type {
+  ServiceBusClient,
+  ServiceBusReceivedMessage,
+  ServiceBusReceiver,
+  ServiceBusSender,
+} from '@azure/service-bus';
 import Long from 'long';
 
 /** The envelope as a Service Bus message; `messageId` is the event id, which the consumer's inbox deduplicates on. */
@@ -69,6 +74,27 @@ export async function acknowledgeUnhandled(delivery: Delivery): Promise<void> {
   await delivery.complete();
 }
 
+/** Messages one receiver handles at once. */
+export const MAX_CONCURRENT_CALLS = 4;
+
+/**
+ * How long the SDK keeps renewing a message's lock (AIV-P1-422). The queues lock for one minute; the SDK's own default
+ * of 5 minutes is shorter than a CV parse that retries three times at 90 seconds a call with its back-off, and a
+ * message whose lock lapses is redelivered while its first copy still runs.
+ */
+export const MAX_LOCK_RENEWAL_MS = 15 * 60_000;
+
+/**
+ * The consumer pool's size: one connection for each message in flight (a handler holds one at a time, in short
+ * transactions), and two spare for a worker pass that needs one beside them. The AI token budget and the readiness
+ * probe have pools of their own.
+ */
+export const poolSize = (receivers: number) => receivers * MAX_CONCURRENT_CALLS + 2;
+
+/** A receiver on `queue` that renews each message's lock for `MAX_LOCK_RENEWAL_MS`. */
+export const openReceiver = (bus: Pick<ServiceBusClient, 'createReceiver'>, queue: string) =>
+  bus.createReceiver(queue, { maxAutoLockRenewalDurationInMs: MAX_LOCK_RENEWAL_MS });
+
 /** Streams `receiver`'s messages to `handle`, settling manually; close the returned subscription to stop receiving. */
 export const subscribe = (receiver: ServiceBusReceiver, handle: (delivery: Delivery) => Promise<void>) =>
   receiver.subscribe(
@@ -77,5 +103,5 @@ export const subscribe = (receiver: ServiceBusReceiver, handle: (delivery: Deliv
       processError: async ({ error, errorSource, entityPath }) =>
         log.error({ err: error, area: errorSource, 'messaging.destination': entityPath }, 'service bus receive failed'),
     },
-    { autoCompleteMessages: false, maxConcurrentCalls: 4 },
+    { autoCompleteMessages: false, maxConcurrentCalls: MAX_CONCURRENT_CALLS },
   );

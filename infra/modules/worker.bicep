@@ -114,7 +114,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
           ], githubEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [
-            { type: 'Liveness', httpGet: union(probe, { path: '/health' }), periodSeconds: 30 }
+            { type: 'Liveness', httpGet: union(probe, { path: '/health' }), periodSeconds: 30, timeoutSeconds: 12 }
             { type: 'Readiness', httpGet: union(probe, { path: '/ready' }), periodSeconds: 10, timeoutSeconds: 3 }
           ]
         }

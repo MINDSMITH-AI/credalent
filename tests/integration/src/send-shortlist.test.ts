@@ -318,17 +318,21 @@ describe('Scenario: Undo send within 30 seconds', () => {
   });
 
   // SAFETY: mutation check: made cancelQueued return true whatever it found -> this test failed (the link was revoked)
-  it('an email already sent cannot be taken back: the whole undo rolls back', async () => {
-    const { packId, shareId } = await send({});
-    await admin.execute(sql`update notifications.message set status = 'sent' where caused_by = ${shareId}`);
-    clock = new Date(SENT.getTime() + 5_000);
-    await expect(undo(packId)).rejects.toThrow('can no longer be taken back');
-    expect((await shareRow(shareId))?.revoked_at).toBeNull();
-    const [row] = await admin.execute<{ n: number }>(
-      sql`select count(*)::int as n from audit.entry where action = 'pack.share_undone' and after->>'shareId' = ${shareId}`,
-    );
-    expect(row?.n).toBe(0);
-  });
+  // A send out with ACS (status `sending`, AIV-P1-422) is as gone as a sent one.
+  it.each(['sent', 'sending'])(
+    'an email already %s cannot be taken back: the whole undo rolls back',
+    async (status) => {
+      const { packId, shareId } = await send({});
+      await admin.execute(sql`update notifications.message set status = ${status} where caused_by = ${shareId}`);
+      clock = new Date(SENT.getTime() + 5_000);
+      await expect(undo(packId)).rejects.toThrow('can no longer be taken back');
+      expect((await shareRow(shareId))?.revoked_at).toBeNull();
+      const [row] = await admin.execute<{ n: number }>(
+        sql`select count(*)::int as n from audit.entry where action = 'pack.share_undone' and after->>'shareId' = ${shareId}`,
+      );
+      expect(row?.n).toBe(0);
+    },
+  );
 });
 
 /** Everything a send writes, counted across the database. */

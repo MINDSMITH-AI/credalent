@@ -1,5 +1,6 @@
 import { detectUnusualContent } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
+import type { Steps } from '@credalent/db/consumer';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { EvidenceError, type EvidenceItem, type EvidenceSource, type Strength } from '../domain/evidence.ts';
@@ -478,20 +479,26 @@ type Found = { read: RepositoryRead; source: EvidenceSource };
  * source no longer pending (a redelivery, or a rescheduled duplicate) is left alone, except one whose file reads the
  * rate limit cut short: only its files are read again. Returns when to try again when the rate limit cut them short.
  */
-// shortcut: every GitHub call (up to ~400 for a large repository) runs inside the consumer's workspace transaction and
-// message lock (auto-renewed by the Service Bus SDK); fetch before opening the write transaction if pilot reads hold a
-// connection too long or outlive the lock.
+// Read first, call outside, write last (AIV-P1-422): the up to ~400 GitHub calls of a large repository run with no
+// transaction open, under the message lock the Service Bus SDK renews.
 export async function readRepository(
   ports: WorkerPorts,
-  tx: Tx,
+  steps: Steps,
   workspaceId: string,
   sourceId: string,
 ): Promise<{ retryAt: Date | null }> {
-  const store = ports.readStoreFor(tx);
-  const found = await store.find(workspaceId, sourceId);
-  if (found?.read.status === 'pending') return readSource(ports, tx, found);
-  if (found?.read.status === 'read' && found.read.coverageGap === 'rate_limited') return rereadFiles(ports, tx, found);
-  return { retryAt: null };
+  const prepared = await steps.read(async (tx) => {
+    const found = await ports.readStoreFor(tx).find(workspaceId, sourceId);
+    if (found?.read.status === 'pending') return { found, inputs: await readInputs(ports, tx, found) };
+    if (found?.read.status === 'read' && found.read.coverageGap === 'rate_limited') return { found, inputs: null };
+    return null;
+  });
+  if (!prepared) return { retryAt: null };
+  if (!prepared.inputs) return rereadFiles(ports, steps, prepared.found);
+  const fetched = await fetchSource(ports, prepared.found, prepared.inputs);
+  // A read the rate limit cut short is stored in a plain step, so the reschedule comes before the message is claimed.
+  const store = fetched.measured?.retryAt ? steps.read : steps.write;
+  return store((tx) => storeSource(ports, tx, prepared.found, fetched));
 }
 
 /**
@@ -508,7 +515,7 @@ export async function refreshStaleRepositorySources(
   candidateId: string,
   jobId: string,
 ): Promise<{ retryAt: Date | null }> {
-  // shortcut: holds FOR UPDATE locks on the candidate's reads across every GitHub call of the refresh, inside the
+  // shortcut: (AIV-P1-422 moved the repository read out of its transaction, not this refresh) holds FOR UPDATE locks on the candidate's reads across every GitHub call of the refresh, inside the
   // consumer transaction; fetch before locking if pilot refreshes hold connections or locks too long. A copy redelivered
   // meanwhile waits on the inbox row, fails after the 10 s lock timeout (AIV-P1-088) and spends a delivery, so it can
   // dead-letter while the first copy finishes.
@@ -595,11 +602,30 @@ async function readSource(
   found: Found,
   known?: GitHubRepository | null,
 ): Promise<{ retryAt: Date | null }> {
-  const { publishRecorded, newId, now, github } = ports;
-  const store = ports.readStoreFor(tx);
-  const { read, source } = found;
-  const { workspaceId, sourceId } = read;
-  const who = { login: read.githubLogin, emails: read.emails };
+  return storeSource(ports, tx, found, await fetchSource(ports, found, await readInputs(ports, tx, found), known));
+}
+
+/** What a read needs from the database before it calls GitHub (AIV-P1-422). */
+type Inputs = { testing: boolean; knownPulls: Awaited<ReturnType<RepositoryReadStore['knownPullRequests']>> };
+
+async function readInputs(ports: WorkerPorts, tx: Tx, { read }: Found): Promise<Inputs> {
+  return {
+    testing: await ports.testingRubric(tx, read.workspaceId, read.candidateId),
+    // Pull requests are found by their author's login: with none supplied there is nothing to search by.
+    knownPulls: read.githubLogin
+      ? await ports.readStoreFor(tx).knownPullRequests(read.workspaceId, read.candidateId)
+      : new Set<string>(),
+  };
+}
+
+/** The GitHub half of a read: no transaction, nothing stored. */
+async function fetchSource(
+  ports: WorkerPorts,
+  { read, source }: Found,
+  inputs: Inputs,
+  known?: GitHubRepository | null,
+) {
+  const { github } = ports;
   const repo = source.url ? parseRepositoryUrl(source.url) : null;
   const meta = known !== undefined ? known : repo && (await github.repository(repo.owner, repo.name));
   // A fork or an inaccessible repository is never measured; the candidate's work counts there only through pull
@@ -608,18 +634,24 @@ async function readSource(
   // RubricApproved.v1 if pilot recruiters approve rubrics after applications arrive.
   const measured =
     repo && meta && !meta.private && !meta.fork
-      ? await measure(
-          github,
-          repo,
-          meta,
-          commitIdentityOf(read, repo.owner),
-          await ports.testingRubric(tx, workspaceId, read.candidateId),
-        )
+      ? await measure(github, repo, meta, commitIdentityOf(read, repo.owner), inputs.testing)
       : null;
-  // Pull requests are found by their author's login: with none supplied there is nothing to search by.
-  const pulls = who.login
-    ? await mergedElsewhere(github, who.login, await store.knownPullRequests(workspaceId, read.candidateId))
-    : [];
+  const pulls = read.githubLogin ? await mergedElsewhere(github, read.githubLogin, inputs.knownPulls) : [];
+  return { meta, measured, pulls };
+}
+
+/** The write half of a read: what `fetchSource` found, stored in `tx`. */
+async function storeSource(
+  ports: WorkerPorts,
+  tx: Tx,
+  found: Found,
+  { meta, measured, pulls }: Awaited<ReturnType<typeof fetchSource>>,
+): Promise<{ retryAt: Date | null }> {
+  const { publishRecorded, newId, now } = ports;
+  const store = ports.readStoreFor(tx);
+  const { read, source } = found;
+  const { workspaceId, sourceId } = read;
+  const who = { login: read.githubLogin, emails: read.emails };
 
   const checkedAt = now();
   const base = { workspaceId, candidateId: read.candidateId, synthetic: source.synthetic, createdAt: checkedAt };
@@ -740,7 +772,11 @@ async function readSource(
  * Reads the files of a read the rate limit cut short again, keeping its commit measurements. Grades are not redone
  * here: every refresh grades every read source again.
  */
-async function rereadFiles(ports: WorkerPorts, tx: Tx, { read, source }: Found): Promise<{ retryAt: Date | null }> {
+async function rereadFiles(
+  ports: WorkerPorts,
+  steps: Steps,
+  { read, source }: Found,
+): Promise<{ retryAt: Date | null }> {
   const repo = source.url ? parseRepositoryUrl(source.url) : null;
   const meta = repo && (await ports.github.repository(repo.owner, repo.name));
   if (!repo || !meta || meta.private || meta.fork) return { retryAt: null };
@@ -748,9 +784,11 @@ async function rereadFiles(ports: WorkerPorts, tx: Tx, { read, source }: Found):
   // shortcut: the retry reads only the signal files, so test files the rate limit cut short (AIV-P1-186) wait for the
   // next stale re-read; read them here too if pilot reads hit the limit.
   const scan = await readSkillSignals(ports.github, repo, meta.defaultBranch, tree);
-  await ports
-    .readStoreFor(tx)
-    .saveSkillSignals({ ...read, ...scan.coverage, skillSignalsVersion: SKILL_SIGNALS_VERSION }, scan.signals);
+  await (scan.retryAt ? steps.read : steps.write)((tx) =>
+    ports
+      .readStoreFor(tx)
+      .saveSkillSignals({ ...read, ...scan.coverage, skillSignalsVersion: SKILL_SIGNALS_VERSION }, scan.signals),
+  );
   return { retryAt: scan.retryAt };
 }
 
