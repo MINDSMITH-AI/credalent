@@ -193,7 +193,7 @@ for (const theme of themes)
     ).toBeVisible();
     await expect(actionCards(page)).toHaveText([
       '3ready to interviewQA Automation EngineerInvite all 3',
-      '2waiting on proofRequested 2 days agoSend a reminder',
+      '2waiting on evidenceRequested 2 days agoSend a reminder',
       '1shortlist to sendFalcon Pay is waitingSend shortlist',
     ]);
     const qa = jobCard(page, 'QA Automation Engineer');
@@ -203,7 +203,7 @@ for (const theme of themes)
     // Each bucket says its name and count in words, never colour alone.
     await expect(
       qa.getByRole('img', {
-        name: 'Suggestions across 6 candidates: Interview 3, Verify first 2, Maybe 1, Needs more evidence 0',
+        name: 'Suggestions across 6 candidates: Interview 3, Verify first 2, Maybe 1, Needs evidence 0',
       }),
     ).toBeVisible();
     await expect(qa.getByRole('link', { name: 'Send shortlist: QA Automation Engineer' })).toBeVisible();

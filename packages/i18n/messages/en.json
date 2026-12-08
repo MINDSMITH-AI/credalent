@@ -6,7 +6,7 @@
   "home": {
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
-    "createWorkspace": "Create your workspace",
+    "createWorkspace": "Create workspace",
     "seeProduct": "See the product",
     "reassurance": "No tests to sit. No automatic rejections. A person makes every hiring decision.",
     "signIn": "Sign in",
@@ -15,7 +15,7 @@
       "menu": "Menu",
       "home": "Credalent home",
       "howItWorks": "How it works",
-      "roles": "Jobs we cover",
+      "roles": "Job families",
       "trust": "Why trust it",
       "candidates": "For candidates",
       "createWorkspace": "Create workspace"
@@ -50,7 +50,7 @@
       "steps": {
         "agree": {
           "title": "Agree what matters",
-          "body": "Paste the job description. Credalent drafts the competencies with weights and the evidence that would prove each. Nothing is assessed until the rubric is approved."
+          "body": "Paste the job description. Credalent drafts the competencies with weights and the evidence that would prove each. Nothing is assessed until the scoring guide is approved."
         },
         "collect": {
           "title": "Collect the work",
@@ -72,11 +72,11 @@
     },
     "roleFamilies": {
       "title": "Not only software engineers",
-      "lead": "AI is changing what good looks like in testing, data, operations, product, design and customer-facing engineering too. Each job family has its own kinds of proof, and Credalent knows which to look for.",
+      "lead": "AI is changing what good looks like in testing, data, operations, product, design and customer-facing engineering too. Each job family has its own kinds of evidence, and Credalent knows which to look for.",
       "noPublicWork": "No public work? Many testers, analysts and support specialists have none. Credalent requests a short work sample scoped to the job instead.",
       "family": "Job family",
       "evidence": "Evidence that counts",
-      "more": "<strong>This list is a start.</strong> We are piecing together more job families, and the one you hire for can be next."
+      "more": "<strong>This list is a start.</strong> More job families are on the way. Tell us which one you hire for."
     },
     "trust": {
       "title": "Recommendations you can check. Decisions that stay yours.",
@@ -101,7 +101,7 @@
     },
     "pilot": {
       "title": "One number to judge us on: interviews per completed hire",
-      "body": "Run a pilot on one job. It passes if you hold 30% fewer interviews per hire than your own baseline. You bring the baseline, Credalent shows the working."
+      "body": "Run a pilot on one job. It passes if you hold 30% fewer interviews per hire than your own baseline. You bring the baseline, Credalent shows how the number was worked out."
     },
     "footer": {
       "label": "Footer",
@@ -119,7 +119,7 @@
         "menu": "Menu",
         "jobs": "Jobs"
       },
-      "createAccount": "Create account",
+      "createAccount": "Create free account",
       "myApplications": "My applications",
       "footer": {
         "label": "Site links",
@@ -271,7 +271,7 @@
       "payRule": "Paying never changes how recruiters rank you."
     },
     "signup": {
-      "title": "Create your free account",
+      "title": "Create free account",
       "lead": "Apply, follow each stage, and answer evidence requests in one place.",
       "free": "Free, with no card needed.",
       "create": "Create free account",
@@ -286,8 +286,8 @@
       "perks": {
         "title": "What you get, free",
         "jobs": "Every job, with what it needs shown before you apply.",
-        "applications": "Direct applications, with status at each stage.",
-        "cvCheck": "A CV check against one job at a time.",
+        "applications": "Apply directly and see your status at every stage.",
+        "cvCheck": "See how your CV matches one job, with the evidence it rests on.",
         "requests": "Evidence requests in one place."
       },
       "sharing": "Your CV and work are shared with a recruiter only when you apply to their job or answer their request.",
@@ -341,7 +341,7 @@
       "flag": "Also submitted by another applicant",
       "resolve": "Resolve",
       "resolved": "Resolved: {reason}",
-      "cites": "{kind} \"{label}\" from {name}, {at, date, short}",
+      "cites": "{kind} “{label}” from {name}, {at, date, short}",
       "kind": {
         "cv": "CV",
         "repository": "Repository",
@@ -353,7 +353,7 @@
       },
       "dialog": {
         "title": "Resolve: also submitted by another applicant",
-        "description": "Your reason shows on both applicants' profiles and is recorded in the audit log with your name and the time. It changes no score, rank or stage.",
+        "description": "Your reason shows on both applicants’ profiles and is recorded in the audit log with your name and the time. It changes no score, rank or stage.",
         "legend": "Reason",
         "confirm": "Confirm",
         "confirming": "Confirming…",
@@ -370,7 +370,7 @@
     "provenance": {
       "corroborated": "Confirmed by a second source",
       "submitted": "Sent by the candidate",
-      "interviewer": "Interviewer's word",
+      "interviewer": "Interviewer’s word",
       "claim": "Claim, not yet shown in work",
       "contradictory": "Sources disagree",
       "awaiting-defence": "To check in interview"
@@ -378,7 +378,7 @@
     "repositoryStatus": {
       "pending": "Reading the commit history…",
       "not_accessible": "This repository is private or no longer exists",
-      "fork": "This repository is a fork. Forked code is not counted as the candidate's work.",
+      "fork": "This repository is a fork. Forked code is not counted as the candidate’s work.",
       "plainLink": "Only public GitHub repository links can be read. This link is kept on the candidate as a plain link."
     },
     "sourceVia": {
@@ -397,7 +397,7 @@
         "NO_EVIDENCE": "No evidence",
         "UNABLE_TO_VERIFY": "Unable to verify"
       },
-      "noEvidence": "Not found in the {n} files inspected. This is not evidence the skill is missing.",
+      "noEvidence": "Not found in the {n} files inspected. This is not evidence the competency is missing.",
       "unableToVerify": "Could not check: {reason}.",
       "reason": {
         "code_corroborated": "Code-level evidence, confirmed by a second kind of signal.",
@@ -406,10 +406,10 @@
         "single_code_file": "Only one code-level file was found and nothing else confirms it."
       },
       "unableReason": {
-        "not_detectable": "a repository file scan cannot detect this skill",
+        "not_detectable": "a repository file scan cannot detect this competency",
         "unreadable": "the repository could not be read",
-        "rate_limited": "GitHub's rate limit was reached",
-        "truncated_listing": "GitHub truncated the repository's file listing",
+        "rate_limited": "GitHub’s rate limit was reached",
+        "truncated_listing": "GitHub truncated the repository’s file listing",
         "file_cap": "the file limit was reached",
         "oversized_file": "a file was too large to read"
       }
@@ -419,10 +419,10 @@
       "unreadable": "Could not be read automatically",
       "refused": "Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.",
       "failed": "We could not read this CV. Try again.",
-      "waiting": "Waiting for tomorrow's AI allowance",
+      "waiting": "Waiting for tomorrow’s AI allowance",
       "assessing": "Assessing the evidence…",
       "couldNotAssess": "We could not assess this CV. Try again.",
-      "notAssessedRefused": "Not assessed automatically: the AI declined to read this candidate's evidence. Open the evidence and review it yourself.",
+      "notAssessedRefused": "Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.",
       "noCv": "Not started: no CV was added",
       "afterApproval": "Starts after scoring guide approval",
       "retry": "Try again",
@@ -471,7 +471,7 @@
   },
   "againstNeed": {
     "title": "Against what the job needs",
-    "intro": "Each competency (a skill or knowledge the job needs) is judged against the level this job needs, set in the scoring guide.",
+    "intro": "Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide.",
     "introShape": "Where the proven shape falls inside the needed one, there is a gap.",
     "radar": "Radar of {count, plural, one {# competency} other {# competencies}}. {levels}",
     "legendProven": "Proven by evidence",
@@ -534,14 +534,14 @@
     },
     "lead": "Sign in to see your jobs and candidates.",
     "email": "Work email",
-    "passwordNote": "You enter your password on the next page, hosted by Credalent's sign-in service.",
+    "passwordNote": "You enter your password on the next page, hosted by Credalent’s sign-in service.",
     "remember": "Keep me signed in",
     "signIn": "Sign in",
     "forgotPassword": "Forgot password?",
     "or": "or",
     "google": "Continue with Google",
     "newHere": "New to Credalent?",
-    "createWorkspace": "Create a workspace",
+    "createWorkspace": "Create workspace",
     "errors": {
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
@@ -560,7 +560,7 @@
     },
     "cannotTitle": "{client} cannot",
     "cannot": {
-      "private": "Receive candidates' contact details, CV files or interview notes",
+      "private": "Receive candidates’ contact details, CV files or interview notes",
       "decide": "Reject a candidate or record a hiring decision: those stay in Credalent"
     },
     "region": "What {client} receives is handled under its own terms, and its servers may be outside the UAE.",
@@ -585,35 +585,35 @@
       "create_job_draft": "Create a job",
       "get_cv_upload_link": "Get a link to add CVs",
       "add_cvs_from_chat": "Add CVs from this chat",
-      "get_job_progress": "Show how far a job's CVs are",
-      "get_ranking": "Show a job's ranking",
-      "get_candidate_evidence": "Show a candidate's evidence",
+      "get_job_progress": "Show how far a job’s CVs are",
+      "get_ranking": "Show a job’s ranking",
+      "get_candidate_evidence": "Show a candidate’s evidence",
       "request_evidence": "Request evidence from a candidate",
       "list_interviews_to_schedule": "List interviews waiting for a time",
       "schedule_interview": "Schedule an interview",
-      "get_interview_links": "Show a job's interviews and decision pack",
+      "get_interview_links": "Show a job’s interviews and decision pack",
       "choose_for_interview": "Choose a candidate for interview",
       "send_interview_invitation": "Send an interview invitation"
     },
     "tools": {
       "whoami": "Who you are in Credalent: your name, your role and the workspace you are working in.",
-      "list_workspaces": "The workspaces you belong to in Credalent: each one's name, your role in it, whether ChatGPT and Claude are on there, and which one you are working in.",
+      "list_workspaces": "The workspaces you belong to in Credalent: each one’s name, your role in it, whether ChatGPT and Claude are on there, and which one you are working in.",
       "switch_workspace": "Work in another of your workspaces, by its id from list_workspaces, or say to keep the active one by giving its id. Credalent then opens it for you everywhere, your browser included. Changes nothing else.",
-      "list_jobs": "The jobs you can see in the workspace you are working in: each one's stage, scoring guide status, how many candidates are assessed, and a link to open it in Credalent. Give a stage to list only the jobs at that stage.",
+      "list_jobs": "The jobs you can see in the workspace you are working in: each one’s stage, scoring guide status, how many candidates are assessed, and a link to open it in Credalent. Give a stage to list only the jobs at that stage.",
       "get_job": "One job, by its id from list_jobs: title, team, location, stage, scoring guide status, the competencies it is scored on with their weights and levels needed, and links to the job and its scoring guide in Credalent.",
       "list_job_types": "The job types a new job can have in Credalent, each with its id, to choose one for create_job_draft.",
       "create_job_draft": "Create a job in the workspace you are working in, from its title, job type id (from list_job_types), description, and optionally its team, location and client id. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same input and the confirmationId. Credalent then drafts the scoring guide, which the person reviews and approves in Credalent, never here.",
       "get_cv_upload_link": "A one-time link to a Credalent page where you add CVs to a job, by its id from list_jobs. CVs go straight to Credalent, never through the chat. The link works once, for you, for 30 minutes.",
-      "get_ranking": "A job's ranking, by its id from list_jobs, a page at a time: each assessed candidate's rank, \"N of 100 backed by evidence · up to M if claims hold\", the reason with the evidence it cites, the evidence to request, and a link to their candidate profile in Credalent. Give the cursor from the last page to see the next candidates. Ranking orders your attention. Nobody is rejected automatically.",
-      "get_candidate_evidence": "One candidate's evidence for one job, by their id from get_ranking and the job's id: each competency's level against what the job needs, what it rests on with its source, what is only a claim, and the gaps to close by requesting evidence. Never their contact details or CV text.",
-      "get_job_progress": "How far Credalent is with a job's CVs, by its id from list_jobs: how many were received, are being read, are assessed, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. Ask for it before the ranking while CVs are still coming in.",
+      "get_ranking": "A job’s ranking, by its id from list_jobs, a page at a time: each assessed candidate’s rank, “N of 100 backed by evidence · up to M if claims hold”, the reason with the evidence it cites, the evidence to request, and a link to their candidate profile in Credalent. Give the cursor from the last page to see the next candidates. Ranking orders your attention. Nobody is rejected automatically.",
+      "get_candidate_evidence": "One candidate’s evidence for one job, by their id from get_ranking and the job’s id: each competency’s level against what the job needs, what it rests on with its source, what is only a claim, and the gaps to close by requesting evidence. Never their contact details or CV text.",
+      "get_job_progress": "How far Credalent is with a job’s CVs, by its id from list_jobs: how many were received, are being read, are assessed, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. Ask for it before the ranking while CVs are still coming in.",
       "add_cvs_from_chat": "ChatGPT only: add CVs attached in this chat to a job, by its id from list_jobs, up to 20 at a time. PDF or Word, up to 10 MB each. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same job and files and the confirmationId. Each CV is then scanned before it is added. In Claude, use get_cv_upload_link instead.",
-      "request_evidence": "Ask a candidate for the evidence their open claims need, by their id from get_ranking and the job's id. Call it first without confirmationId to show the person the request: what it asks for, the message the candidate will read and the follow-ups. Nothing is sent. When they confirm, call it again with the same input and the confirmationId. Credalent then emails the candidate a link to their own upload page. The link never comes to the chat.",
+      "request_evidence": "Ask a candidate for the evidence their open claims need, by their id from get_ranking and the job’s id. Call it first without confirmationId to show the person the request: what it asks for, the message the candidate will read and the follow-ups. Nothing is sent. When they confirm, call it again with the same input and the confirmationId. Credalent then emails the candidate a link to their own upload page. The link never comes to the chat.",
       "list_interviews_to_schedule": "The interviews of a job, by its id from list_jobs, that have no time yet, each with its id, the candidate and the round, and the members who can be picked as interviewer, each with their id. Use them for schedule_interview.",
-      "schedule_interview": "Set the time, interviewer and optionally the Microsoft Teams, Google Meet or Zoom link of an interview that has no time yet, by its id from list_interviews_to_schedule. Give the time as an ISO date and time. Call it first without confirmationId to show the person the time in the workspace's time zone and any clash. Nothing changes. When they confirm, call it again with the same input and the confirmationId. To keep a time that clashes, the person must say so: prepare it again with keepClash true. Nobody is contacted: send the invitation afterwards.",
-      "get_interview_links": "A job's interviews, by its id from list_jobs, each with its status, time and the link to its scorecard in Credalent, and the link to the job's decision pack. Scores and hiring decisions are recorded on those pages, by a person, never here.",
-      "choose_for_interview": "Choose one candidate for interview on a job, by their id from get_ranking and the job's id, with the reason. This moves them to the job's first interview round. Optionally give a time and an interviewer id to schedule it too. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same input and the confirmationId. One candidate per call. Nobody else changes, and nobody is rejected or contacted.",
-      "send_interview_invitation": "Send the candidate's invitation for a scheduled interview, by its id from get_interview_links. Call it first without confirmationId to show the person who it goes to and for when. Nothing is sent. When they confirm, call it again with the same interview id and the confirmationId. The candidate's email address and the meeting link never come to the chat."
+      "schedule_interview": "Set the time, interviewer and optionally the Microsoft Teams, Google Meet or Zoom link of an interview that has no time yet, by its id from list_interviews_to_schedule. Give the time as an ISO date and time. Call it first without confirmationId to show the person the time in the workspace’s time zone and any clash. Nothing changes. When they confirm, call it again with the same input and the confirmationId. To keep a time that clashes, the person must say so: prepare it again with keepClash true. Nobody is contacted: send the invitation afterwards.",
+      "get_interview_links": "A job’s interviews, by its id from list_jobs, each with its status, time and the link to its scorecard in Credalent, and the link to the job’s decision pack. Scores and hiring decisions are recorded on those pages, by a person, never here.",
+      "choose_for_interview": "Choose one candidate for interview on a job, by their id from get_ranking and the job’s id, with the reason. This moves them to the job’s first interview round. Optionally give a time and an interviewer id to schedule it too. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same input and the confirmationId. One candidate per call. Nobody else changes, and nobody is rejected or contacted.",
+      "send_interview_invitation": "Send the candidate’s invitation for a scheduled interview, by its id from get_interview_links. Call it first without confirmationId to show the person who it goes to and for when. Nothing is sent. When they confirm, call it again with the same interview id and the confirmationId. The candidate’s email address and the meeting link never come to the chat."
     },
     "workspaces": {
       "active": "active",
@@ -655,15 +655,15 @@
       "created": "Created: {job}",
       "review": "Review and approve the scoring guide: {link}",
       "jobType": "Credalent does not offer that job type. Ask me to list the job types and choose one.",
-      "client": "That client is not one of this workspace's clients. Ask me to list the jobs to see the clients."
+      "client": "That client is not one of this workspace’s clients. Ask me to list the jobs to see the clients."
     },
     "uploadLink": "Open this link to add CVs to {title}. It works once, for you, for 30 minutes.\n{link}",
     "ranking": {
       "none": "No one is assessed yet. Ask again when Credalent has read the CVs.",
-      "awaitingRubric": "Nothing is ranked until the job's scoring guide is approved in Credalent.",
+      "awaitingRubric": "Nothing is ranked until the job’s scoring guide is approved in Credalent.",
       "gaps": "Evidence to request: {competencies}",
       "shown": "Candidates {from, number} to {to, number} of {total, number} assessed.",
-      "more": "For the next ones, call get_ranking again with cursor \"{cursor}\".",
+      "more": "For the next ones, call get_ranking again with cursor “{cursor}”.",
       "thin": "Thin evidence is a gap to close, not a reason to reject.",
       "orders": "Ranking orders your attention. Nobody is rejected automatically.",
       "stillAssessing": "{count, number} of {total, number} still being assessed. The ranking will change as they finish."
@@ -683,7 +683,7 @@
       "received": "{count, plural, one {# CV received:} other {# CVs received:}}",
       "assessed": "{count, number} assessed",
       "stillAssessing": "{count, number} still being assessed",
-      "waiting": "({count, number} waiting for tomorrow's AI allowance)",
+      "waiting": "({count, number} waiting for tomorrow’s AI allowance)",
       "unreadable": "{count, number} could not be read automatically",
       "failed": "{count, number} failed",
       "collecting": "Evidence collection is still running for {count, plural, one {# source} other {# sources}}.",
@@ -712,12 +712,12 @@
       "listedProfile": "A public repository, because the CV lists a GitHub profile Credalent could not read",
       "login": "Confirming the GitHub login the CV lists",
       "message": "The message the candidate will read:\n{message}",
-      "to": "Sent to the candidate's email on file.",
+      "to": "Sent to the candidate’s email on file.",
       "sent": "Sent to {candidate}. Credalent follows up as stated, and the evidence updates when they answer.",
-      "emailOff": "Email is off for this workspace. Open the request in Credalent to copy the candidate's link: {link}",
+      "emailOff": "Email is off for this workspace. Open the request in Credalent to copy the candidate’s link: {link}",
       "nothing": "Nothing rests on a claim for {candidate} on this job, so there is nothing to request.",
       "alreadySent": "{candidate} already has a request sent for this job. Open it in Credalent: {link}",
-      "unedited": "This message still quotes the candidate's claims word for word, so Credalent will not send it as it stands. Write it in Credalent: {link}"
+      "unedited": "This message still quotes the candidate’s claims word for word, so Credalent will not send it as it stands. Write it in Credalent: {link}"
     },
     "interviews": {
       "toSchedule": "{candidate} · {round} · interview id {id}",
@@ -725,7 +725,7 @@
       "interviewers": "Interviewers to choose from: {names}",
       "interviewer": "{name} (id {id})",
       "unnamed": "the interviewer",
-      "schedule": "Schedule {candidate}'s {round}:",
+      "schedule": "Schedule {candidate}’s {round}:",
       "slot": "{when}, with {interviewer}",
       "slotOn": "{when}, with {interviewer} on {tool}",
       "clash": "{interviewer} has another interview at {at}. Schedule anyway?",
@@ -756,16 +756,16 @@
       "rubric": "Approve the scoring guide in Credalent first: {link}",
       "already": "{candidate} is already chosen for interview on this job.",
       "decided": "The hiring owner has already recorded a decision on {candidate} for this job. It stays in the decision pack in Credalent.",
-      "noRounds": "This job's interview plan has no rounds. Set them up in Credalent."
+      "noRounds": "This job’s interview plan has no rounds. Set them up in Credalent."
     },
     "invitation": {
       "preview": "Send the {round} invitation to the candidate, {candidate}, for {when}, with {interviewer}. It is sent from you, with a link to ask Credalent to delete their data.",
       "previewOn": "Send the {round} invitation to the candidate, {candidate}, for {when}, with {interviewer} on {tool}. It is sent from you, with a link to ask Credalent to delete their data.",
       "sent": "Sent: the {round} invitation to {candidate} for {when}, with {interviewer}.",
-      "emailOff": "Email is off in this workspace's environment, so Credalent cannot send the invitation. Share the time with the candidate yourself. The interview is in Credalent: {link}",
-      "noTime": "Set the interview's time first.",
+      "emailOff": "Email is off in this workspace’s environment, so Credalent cannot send the invitation. Share the time with the candidate yourself. The interview is in Credalent: {link}",
+      "noTime": "Set the interview’s time first.",
       "noEmail": "This candidate has no email address on record. Add one in Credalent.",
-      "pastTime": "This interview's time has passed. Set a new time first.",
+      "pastTime": "This interview’s time has passed. Set a new time first.",
       "changed": "This interview has changed since the preview. Ask me to prepare it again.",
       "alreadySent": "The invitation for this time was already sent."
     }
@@ -785,7 +785,7 @@
     "browseJobs": "Browse jobs",
     "goToCredalent": "Go to Credalent",
     "switchWorkspace": "Switch workspace",
-    "noWorkspaceTitle": "Create your workspace",
+    "noWorkspaceTitle": "Create workspace",
     "noWorkspaceLead": "You are signed in and not in a workspace yet. A workspace is your company’s private space in Credalent: its jobs, candidates and team. Create yours to add your first job.",
     "noWorkspace": "Joining a team instead? Ask your workspace admin to add you to their workspace.",
     "pausedTitle": "This workspace is paused.",
@@ -816,7 +816,7 @@
     "choose": "Not chosen",
     "hiringFocusOther": "Tell us what you hire for",
     "hiringFocusOtherTooLong": "At most 200 characters.",
-    "submit": "Create your workspace",
+    "submit": "Create workspace",
     "errors": {
       "failed": "We could not create your workspace. Try again."
     },
@@ -871,7 +871,7 @@
     },
     "close": "Close",
     "savedTitle": "Job saved",
-    "saved": "Job saved. These competencies are now version 1 of this job's own scoring guide, marked as a draft. Other jobs keep their own scoring guides.",
+    "saved": "Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep their own scoring guides.",
     "savedNext": "Next: approve the scoring guide on its page. Candidates are assessed only after that.",
     "backToJobs": "Back to Jobs",
     "reviewRubric": "Review and approve the scoring guide",
@@ -882,17 +882,17 @@
       "failed": "We could not save the job. Your edits are still here."
     },
     "sendRubric": "Send scoring guide for approval",
-    "sent": "Sent to the hiring owner. The job shows in Jobs as \"Draft, needs approval\", and My desk tells you when it is approved. Meanwhile you can line up people who already have evidence.",
+    "sent": "Sent to the hiring owner. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is approved. Meanwhile you can line up people who already have evidence.",
     "goToJobs": "Go to Jobs",
     "sendFailed": "We could not send the scoring guide. Try again, or send it later from the scoring guide page.",
-    "sentNoOwner": "Sent for approval. This job has no hiring owner yet, so a workspace admin approves it. The job shows in Jobs as \"Draft, needs approval\", and My desk tells you when it is approved.",
+    "sentNoOwner": "Sent for approval. This job has no hiring owner yet, so a workspace admin approves it. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is approved.",
     "catalogueError": "We could not load job types. Try again.",
     "retry": "Try again"
   },
   "jobDraft": {
     "heading": "Competencies",
-    "before": "Choose Draft competencies. Competencies are the skills and knowledge the job needs. Credalent reads the description for {title}, drafts the competencies it states, and suggests the ones it leaves out, such as knowledge of your industry or market.",
-    "beforeUntitled": "Choose Draft competencies. Competencies are the skills and knowledge the job needs. Credalent reads the description for this job, drafts the competencies it states, and suggests the ones it leaves out, such as knowledge of your industry or market.",
+    "before": "Choose Draft competencies. Competencies are the competencies and knowledge the job needs. Credalent reads the description for {title}, drafts the competencies it states, and suggests the ones it leaves out, such as knowledge of your industry or market.",
+    "beforeUntitled": "Choose Draft competencies. Competencies are the competencies and knowledge the job needs. Credalent reads the description for this job, drafts the competencies it states, and suggests the ones it leaves out, such as knowledge of your industry or market.",
     "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
     "caption": "Drafted competencies",
     "columns": {
@@ -927,8 +927,8 @@
     "add": "Add competency",
     "useStarters": "Use the starter competencies",
     "none": "Credalent found no competencies stated in the description. Add them yourself or use the starter competencies.",
-    "leftOut": "Credalent left out a line of your description that asks for something other than a skill, such as a nationality or an age. Candidates are judged on evidence of their work.",
-    "leftOutLine": "Left out: ''{line}'' It asks for something other than a skill. Candidates are judged on evidence of their work.",
+    "leftOut": "Credalent left out a line of your description that asks for something other than a competency, such as a nationality or an age. Candidates are judged on evidence of their work.",
+    "leftOutLine": "Left out: “{line}” It asks for something other than a competency. Candidates are judged on evidence of their work.",
     "noRows": "No competencies yet.",
     "suggestions": "Missing from your description · {count, plural, one {# suggestion} other {# suggestions}}",
     "suggestionsCaption": "Suggested competencies",
@@ -941,16 +941,16 @@
     "restoreAction": "Restore",
     "weightsTotal": "Weights total {total}%",
     "failed": "Credalent could not draft competencies. You can try again or add them yourself.",
-    "budget": "This workspace has used today's AI allowance. You can add competencies yourself, or draft them tomorrow.",
+    "budget": "This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.",
     "empty": "Add a job description to draft competencies from it, or add them yourself.",
-    "notSaved": "Competencies are the skills and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.",
+    "notSaved": "Competencies are the competencies and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.",
     "nameRequired": "Every competency needs a name.",
     "weightRange": "Each weight is a whole percentage from 1 to 100.",
     "emptyRubric": "Keep at least one competency to save the job and scoring guide.",
     "industryDetected": "Credalent read this as {key, select, ecommerce_marketplaces {an} energy_utilities {an} other {a}} <strong>{industry}</strong> job",
     "industryChosen": "You chose {industry} for this job.",
     "notThisIndustry": "Not this industry",
-    "addIndustry": "Add industry skills",
+    "addIndustry": "Add industry competencies",
     "industries": "Industries",
     "noIndustry": "No industry",
     "packSuggestions": "For {key, select, ecommerce_marketplaces {an} energy_utilities {an} other {a}} {industry} job · {count, plural, one {# suggestion} other {# suggestions}}",
@@ -1001,7 +1001,7 @@
     "inJobs": "In {count} jobs",
     "invite": "Invite to Round 1",
     "otherJob": "{job} · {stage} · {backed} of 100 backed by evidence · up to {upTo} if claims hold",
-    "footer": "Showing {count, plural, one {# person} other {# people}}, furthest along first. To see one job's candidates ranked against its scoring guide, open the job from <jobs>Jobs</jobs>.",
+    "footer": "Showing {count, plural, one {# person} other {# people}}, furthest along first. To see one job’s candidates ranked against its scoring guide, open the job from <jobs>Jobs</jobs>.",
     "empty": "No one in a live process yet",
     "addJob": "Add a job",
     "loading": "Loading candidates…",
@@ -1013,7 +1013,7 @@
       "all": "All people"
     },
     "all": {
-      "intro": "Everyone you have uploaded or received, whatever their stage, newest first. No score or rank here: a score belongs to one job's scoring guide.",
+      "intro": "Everyone you have uploaded or received, whatever their stage, newest first. No score or rank here: a score belongs to one job’s scoring guide.",
       "caption": "All people in the workspace",
       "searchLabel": "Search by name or email",
       "columns": {
@@ -1111,7 +1111,7 @@
   "inbox": {
     "intro": "New applications, first pass done.",
     "lead": "{arrivals} since {thisWeek, select, true {{since, date, ::EEEE}} other {{since, date, ::dMMM}}} from {sources, plural, one {# source} other {# sources}}, merged into {people, plural, one {# person} other {# people}}.{several, plural, =0 {} other { # of them applied to more than one of your jobs.}}",
-    "import": "Import candidates",
+    "import": "Add CVs",
     "pool": "Talent pool",
     "viewsLabel": "Views",
     "views": {
@@ -1325,7 +1325,7 @@
       "createdOn": "{value, date, short}",
       "count": "{count, number}",
       "empty": "No workspaces yet.",
-      "noMatch": "No workspace matches \"{query}\".",
+      "noMatch": "No workspace matches “{query}”.",
       "loading": "Loading workspaces…",
       "error": "We could not load workspaces. Try again.",
       "retry": "Try again",
@@ -1435,7 +1435,7 @@
     },
     "catalogue": {
       "title": "Master data",
-      "description": "The lists that suggest each new job's competencies. A save is live to recruiters at once.",
+      "description": "The lists that suggest each new job’s competencies. A save is live to recruiters at once.",
       "jobTypes": "Job types · version {version, number}",
       "columns": {
         "jobType": "Job type",
@@ -1510,14 +1510,14 @@
         "editCompetency": "Edit competency",
         "edit": "Edit",
         "editNamed": "Edit {name}",
-        "removeNamed": "Delete {name}",
+        "removeNamed": "Retire {name}",
         "addCompetencyTo": "Add a competency to {name}",
         "noCompetencies": "No competencies yet.",
         "status": {
           "live": "Live",
           "changed": "Changed in draft",
           "new": "New in draft",
-          "retired": "Deleted"
+          "retired": "Retired"
         },
         "fields": {
           "key": "Key",
@@ -1557,13 +1557,13 @@
           "not_found": "This entry is no longer in the draft. Reload to see the latest.",
           "key_taken": "That key is already in master data.",
           "key_fixed": "A saved key never changes.",
-          "pack_retired": "This pack is deleted. Add competencies to a live pack.",
+          "pack_retired": "This pack is retired. Add competencies to a live pack.",
           "job_type": "Choose job types master data offers.",
           "core_not_applied": "A default suggestion must also apply to that job type.",
           "core_limit": "At most 4 default suggestions per job type in a pack.",
-          "evidence_required": "Say what evidence shows this skill.",
-          "fairness_employer": "A competency is a skill with evidence, never an employer.",
-          "fairness_origin": "A competency is a skill with evidence, never a nationality or where someone is from.",
+          "evidence_required": "Say what evidence shows this competency.",
+          "fairness_employer": "A competency is something evidence can show, never an employer.",
+          "fairness_origin": "A competency is something evidence can show, never a nationality or where someone is from.",
           "fairness_residency": "A regional hint is market knowledge shown with evidence, never where someone lives or is from.",
           "invalid": {
             "key": "Use lower-case letters, digits and underscores for the key.",
@@ -1572,13 +1572,13 @@
             "starters": "Add exactly four starter competencies."
           },
           "failed": "That did not go through. Nothing was changed.",
-          "entry_retired": "This entry is deleted, so it cannot change. Reload to see the latest.",
+          "entry_retired": "This entry is retired, so it cannot change. Reload to see the latest.",
           "job_type_in_use": "A pack competency or regional hint applies to this job type. Take it off there first.",
           "eval_running": "An eval run is already in progress.",
           "eval_required": "Run the eval before publishing.",
           "no_changes": "Nothing changed, so nothing was saved.",
-          "code_anchors": "Code anchors must name one of the job type's starter competencies and give at least one statement for levels 1, 3 and 5, each at most 200 characters.",
-          "fairness_region": "A region is a market whose rules a candidate can show skill in, never where someone lives or is from."
+          "code_anchors": "Code anchors must name one of the job type’s starter competencies and give at least one statement for levels 1, 3 and 5, each at most 200 characters.",
+          "fairness_region": "A region is a market whose rules a candidate can show competence in, never where someone lives or is from."
         },
         "eval": {
           "title": "AI eval",
@@ -1643,8 +1643,8 @@
             "levelNeeded": "level needed"
           }
         },
-        "confirmRemove": "Confirm delete",
-        "confirmRemoveNamed": "Confirm delete {name}"
+        "confirmRemove": "Confirm retire",
+        "confirmRemoveNamed": "Confirm retire {name}"
       },
       "empty": "Nothing here yet.",
       "lists": {
@@ -1675,7 +1675,7 @@
     },
     "approvals": {
       "title": "Approvals",
-      "description": "Workspaces waiting for an operator's decision, oldest first.",
+      "description": "Workspaces waiting for an operator’s decision, oldest first.",
       "caption": "Workspaces waiting for approval",
       "columns": {
         "workspace": "Workspace",
@@ -1701,7 +1701,7 @@
         "onTitle": "Turn on approval for new workspaces?",
         "offBody": "New sign-ups become active at once. Workspaces already waiting stay waiting until you decide each one.",
         "onBody": "New sign-ups wait for your approval. Existing workspaces are not affected.",
-        "onState": "New sign-ups wait here for an operator's decision.",
+        "onState": "New sign-ups wait here for an operator’s decision.",
         "offState": "New sign-ups become active at once.",
         "pending": "Saving…",
         "doneOn": "Approval is on.",
@@ -1711,7 +1711,7 @@
     },
     "quality": {
       "title": "Scoring quality",
-      "description": "Whether recruiters find Credalent's AI output helpful, and whether interviews bear out the evidence before them. The last 30 days, all workspaces. Counts and rates only, and nothing here changes a score.",
+      "description": "Whether recruiters find Credalent’s AI output helpful, and whether interviews bear out the evidence before them. The last 30 days, all workspaces. Counts and rates only, and nothing here changes a score.",
       "loading": "Loading scoring quality…",
       "error": "We could not load scoring quality. Try again.",
       "retry": "Try again",
@@ -1835,7 +1835,7 @@
   },
   "branding": {
     "title": "Branding",
-    "intro": "How your workspace appears to candidates and clients. Credalent stays in small type as \"powered by\".",
+    "intro": "How your workspace appears to candidates and clients. Credalent stays in small type as “powered by”.",
     "readOnly": "Only an admin can change the branding.",
     "name": {
       "label": "Workspace name",
@@ -1921,7 +1921,7 @@
       },
       "feedback": {
         "label": "Feedback to candidates not taken forward",
-        "help": "Which competencies fell short, for Credalent Plus members. A person still makes every decision.",
+        "help": "Which competencies fell short, for candidates. A person still makes every decision.",
         "perJob": "Decided per job",
         "never": "Never"
       },
@@ -1980,7 +1980,7 @@
       },
       "evidencePortalLinkDays": {
         "label": "Candidate upload link lasts",
-        "help": "How long a candidate's evidence upload link keeps working."
+        "help": "How long a candidate’s evidence upload link keeps working."
       },
       "scorecardReminderMax": {
         "label": "Remind about an overdue scorecard at most",
@@ -1998,7 +1998,7 @@
   },
   "integrations": {
     "title": "Integrations",
-    "intro": "Credalent is the evidence layer. It works beside the tools you already use.",
+    "intro": "Credalent shows the evidence behind a score. It works beside the tools you already use.",
     "connector": {
       "name": "ChatGPT and Claude",
       "description": "Recruiters use Credalent from ChatGPT or Claude. What leaves the UAE: job details, scores with their sources and evidence summaries. Never contact details, CVs or files.",
@@ -2075,7 +2075,7 @@
       "archived": "Client archived."
     },
     "errors": {
-      "name": "Enter the client's name.",
+      "name": "Enter the client’s name.",
       "exists": "A client with this name already exists.",
       "failed": "That did not work. Try again."
     }
@@ -2200,7 +2200,7 @@
       "change": "Change",
       "entryId": "Entry id"
     },
-    "intro": "Audit trail for job {jobId}, exported {time} UTC by {name}. Credalent records every change. Nobody is rejected without a person's decision.",
+    "intro": "Audit trail for job {jobId}, exported {time} UTC by {name}. Credalent records every change. Nobody is rejected without a person’s decision.",
     "actions": {
       "rubric": {
         "approved": "Scoring guide approved"
@@ -2276,7 +2276,7 @@
     "levelMeaning": {
       "1": "Has used it with guidance.",
       "2": "Does routine tasks alone.",
-      "3": "Does the job's usual work alone, with results to show.",
+      "3": "Does the job’s usual work alone, with results to show.",
       "4": "Handles the hard cases and guides others.",
       "5": "Designs the approach others follow, proven in real use."
     },
@@ -2368,7 +2368,7 @@
       "noteLabel": "Note for the recruiter",
       "confirmReturn": "Return version {version}",
       "cancel": "Cancel",
-      "footer": "The approved version still applies until a new one is approved.",
+      "footer": "Rankings do not change until a version is approved.",
       "approved": "Version {version} is approved. Assessment can now start for this job.",
       "returned": "Version {version} was returned with your note. {inForce, select, yes {The previously approved version still applies.} other {Nothing is assessed until a version is approved.}}",
       "sent": "Sent to the hiring owner. They can approve it or return it with a note. You can still approve it yourself.",
@@ -2384,10 +2384,10 @@
       "needsApproval": "Publish after the scoring guide is approved.",
       "previewTitle": "Preview: what candidates will see",
       "shown": "Shown: title, location, pay band, {count, plural, =1 {the one competency and the level it needs} =2 {the two competencies and the level each needs} =3 {the three competencies and the level each needs} =4 {the four competencies and the level each needs} =5 {the five competencies and the level each needs} =6 {the six competencies and the level each needs} =7 {the seven competencies and the level each needs} =8 {the eight competencies and the level each needs} =9 {the nine competencies and the level each needs} =10 {the ten competencies and the level each needs} other {the # competencies and the level each needs}}.",
-      "hidden": "Hidden: weights, the client's name, other candidates and all scores.",
+      "hidden": "Hidden: weights, the client’s name, other candidates and all scores.",
       "inbox": "Applications arrive in your Inbox.",
       "descriptorLabel": "How candidates see the employer",
-      "descriptorHint": "For example, \"A BNPL fintech\". Never the client's name, up to {max} characters.",
+      "descriptorHint": "For example, “A BNPL fintech”. Never the client’s name, up to {max} characters.",
       "confirm": "Publish",
       "publishing": "Publishing…",
       "cancel": "Cancel",
@@ -2472,7 +2472,7 @@
       "preheader": "The calendar file is attached. The scorecard opens after you sign in.",
       "heading": "You are interviewing for {jobTitle}",
       "intro": "{sender} at {workspace} booked you for this interview. The calendar file is attached: open it to add the interview to your calendar.",
-      "callout": "The candidate's details are on the scorecard page, after you sign in.",
+      "callout": "The candidate’s details are on the scorecard page, after you sign in.",
       "button": "Open the scorecard",
       "calendarSummary": "Round {round} interview · {jobTitle}",
       "calendarDescription": "Open the scorecard: {link}",
@@ -2575,7 +2575,7 @@
       "status": "Client decisions received",
       "heading": "The client sent their decisions on the {jobTitle} shortlist",
       "body": "{client} chose who to interview, hold or pass on the {jobTitle} shortlist, with any feedback for you. Open the pack to see them next to each candidate and arrange the next round.",
-      "callout": "The client's choice informs. No candidate's stage changes until a decision is recorded in the pack.",
+      "callout": "The client’s choice informs. No candidate’s stage changes until a decision is recorded in the pack.",
       "button": "Open the pack"
     },
     "workspaceApproved": {
@@ -2604,7 +2604,7 @@
       "heading": "Your application for {jobTitle} is in",
       "intro": "Employer: {descriptor}. A recruiter will review your work against the {competencies} competencies. You do not need to do anything now.",
       "judged": "You are judged on work you can show. There is no test.",
-      "evidence": "If something needs more evidence, you will be asked for it.",
+      "evidence": "If something needs evidence, you will be asked for it.",
       "person": "A person makes every decision. Nobody is rejected automatically.",
       "account": "To follow each stage, sign in or create a free account with this email address.",
       "button": "Follow my application"
@@ -2637,7 +2637,7 @@
       "detail": "Round {round} scorecard",
       "heading": "Your Round {round} scorecard is due",
       "body": "You held the {jobTitle} interview on {at, date, ::EEEE} {at, date, ::dMMMM}. Open the scorecard to rate {count, plural, =0 {it} one {# competency} other {# competencies}}.",
-      "callout": "The candidate's score does not change until you submit.",
+      "callout": "The candidate’s score does not change until you submit.",
       "button": "Open the scorecard"
     }
   },
@@ -2698,7 +2698,7 @@
       "role": "Role",
       "jobTitle": "Job title",
       "optional": "(optional)",
-      "jobTitleHint": "Shown in the app, such as \"CPO, Payments\".",
+      "jobTitleHint": "Shown in the app, such as “CPO, Payments”.",
       "allJobs": "Workspace admins and recruiters see every job.",
       "submit": "Send invitation",
       "submitLink": "Create invitation link",
@@ -2829,7 +2829,7 @@
       "interview": "ready to interview",
       "inviteAll": "Invite all {count}",
       "inviteAllLabel": "Invite all {count}: {job}",
-      "proof": "waiting on proof",
+      "proof": "waiting on evidence",
       "requested": "Requested {days, plural, =0 {today} one {# day ago} other {# days ago}}",
       "remind": "Send a reminder",
       "remindLabel": "Send a reminder: {job}",
@@ -2839,7 +2839,7 @@
       "decideRound2": "Decide Round 2",
       "reviewTop": "Review top {count}",
       "openCandidates": "Open candidates",
-      "askProof": "Ask {count} for proof",
+      "askProof": "Ask {count} for evidence",
       "nextLabel": "{action}: {job}",
       "jobs": "Your jobs",
       "noJobs": "No open jobs yet.",
@@ -2852,7 +2852,7 @@
       "cvs": "{count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "clientCvs": "{client} · {count, plural, one {# CV} other {# CVs}}{assessed, plural, =0 {} other { · # assessed}}",
       "toInterview": "{interview} to interview · {verify} to verify",
-      "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs more evidence {moreEvidence}",
+      "bar": "Suggestions across {total, plural, one {# candidate} other {# candidates}}: Interview {interview}, Verify first {verifyFirst}, Maybe {maybe}, Needs evidence {moreEvidence}",
       "moving": "Moving on its own ({count})"
     },
     "timePicked": "{named, select, yes {{name}} other {An applicant}} chose an interview time",
@@ -2964,8 +2964,8 @@
       "match": "{value}%",
       "unnamed": "Unnamed applicant",
       "steps": "What happens to each CV",
-      "step1": "{skills, plural, one {Read against the one skill of this job} other {Read against the # skills of this job}}",
-      "step1NoGuide": "Read against the skills of this job",
+      "step1": "{skills, plural, one {Read against the one competency of this job} other {Read against the # competencies of this job}}",
+      "step1NoGuide": "Read against the competencies of this job",
       "step2": "Links to work opened and checked",
       "step3": "Duplicates merged or flagged for you",
       "step4": "One match number and one suggestion",
@@ -3207,7 +3207,7 @@
       "notShared": "Not shared yet. The link and how long it works are set when you share.",
       "expires": "Link works until {date, date, ::d MMM yyyy}, for you only",
       "badge": "Preview",
-      "rawFiles": "You see summaries and sources, not candidates' raw files."
+      "rawFiles": "You see summaries and sources, not candidates’ raw files."
     },
     "record": {
       "ownerChose": "Hiring owner chose: {choice, select, interview {Interview} hold {Not now} question {Question} other {Pass}}",
@@ -3221,7 +3221,7 @@
       },
       "choose": "Choose a decision for {name}",
       "submit": "Record decisions",
-      "onlyOwner": "Only the job's recruiters and admins can record decisions.",
+      "onlyOwner": "Only the job’s recruiters and admins can record decisions.",
       "done": "Decisions recorded by you on {date, date, ::d MMM yyyy} and added to the audit trail.",
       "recorded": "Decisions recorded by {name} on {date, date, ::d MMM yyyy} and added to the audit trail.",
       "recordedUnknown": "Decisions recorded on {date, date, ::d MMM yyyy} and added to the audit trail.",
@@ -3349,8 +3349,8 @@
       "copied": "Report copied.",
       "copyFailed": "The report was not copied. Select the text above and copy it yourself.",
       "changed": "The pack changed. Check the email again.",
-      "unconfirmed": "We could not confirm this send. It may have gone. Close this and check \"Results emailed\" before you send again.",
-      "unconfirmedEarlier": "An earlier send could not be confirmed and may have gone. Close this and check \"Results emailed\" before you send again.",
+      "unconfirmed": "We could not confirm this send. It may have gone. Close this and check “Results emailed” before you send again.",
+      "unconfirmedEarlier": "An earlier send could not be confirmed and may have gone. Close this and check “Results emailed” before you send again.",
       "notDecided": "Record the decisions first.",
       "sent": "Results emailed",
       "sentTo": "{name} · {date, date, ::d MMM yyyy}",
@@ -3381,8 +3381,8 @@
       "emailPreview": "Email to each person",
       "notSent": "Not sent yet",
       "subject": "Subject:",
-      "consequence": "{count, plural, one {# person gets their own link by email} other {# people get their own link by email}}, with replies to you. They see summaries and sources, not candidates' raw files or contact details.",
-      "consequenceLink": "Sending email is off here: you get {count, plural, one {# link} other {# links}} to send yourself. They see summaries and sources, not candidates' raw files or contact details.",
+      "consequence": "{count, plural, one {# person gets their own link by email} other {# people get their own link by email}}, with replies to you. They see summaries and sources, not candidates’ raw files or contact details.",
+      "consequenceLink": "Sending email is off here: you get {count, plural, one {# link} other {# links}} to send yourself. They see summaries and sources, not candidates’ raw files or contact details.",
       "send": "Send link",
       "createLink": "Create link",
       "sending": "Sending…",
@@ -3421,11 +3421,11 @@
       "openLabel": "Record hire for {name}",
       "hired": "{name}: hired. Recorded by {by} on {date, date, ::d MMM yyyy}.",
       "hiredUnknown": "{name}: hired. Recorded on {date, date, ::d MMM yyyy}.",
-      "onlyOwner": "Only the job's recruiters and admins can record a hire.",
+      "onlyOwner": "Only the job’s recruiters and admins can record a hire.",
       "none": "Nobody was advanced on this pack, so there is no hire to record here.",
       "preview": {
         "title": "Preview: record {name} as hired",
-        "consequence": "The hire completes and is counted on the value dashboard. No candidate is contacted, and nobody else's stage changes.",
+        "consequence": "The hire completes and is counted on the value dashboard. No candidate is contacted, and nobody else’s stage changes.",
         "reason": "Reason, recorded in the audit trail with the hire",
         "defaultReason": "Hired for {job}",
         "reasonRequired": "Give a reason for this hire",
@@ -3479,7 +3479,7 @@
       "tickSomeone": "Tick at least one person to send the shortlist.",
       "failed": "That did not go through. Nothing was sent.",
       "tryAgain": "Try again",
-      "rawData": "A candidate's summary quotes a contact detail or a file link, so it cannot be shared. Nothing was sent.",
+      "rawData": "A candidate’s summary quotes a contact detail or a file link, so it cannot be shared. Nothing was sent.",
       "sees": "What {name} sees",
       "seesNoName": "What the client sees",
       "shortlistFor": "Shortlist for {client}",
@@ -3552,12 +3552,12 @@
     "claimsOnly": "Claims only",
     "allZero": {
       "tag": "Not verified",
-      "banner": "No one has evidence backing a skill yet. They are grouped by what their CVs claim, which counts zero.",
-      "order": "Grouped by the \"up to\" score, which rests on claims, in bands of {width} points, then by who applied first. Every candidate stays in the list."
+      "banner": "No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.",
+      "order": "Grouped by the “up to” score, which rests on claims, in bands of {width} points, then by who applied first. Every candidate stays in the list."
     },
     "bands": {
       "heading": "Claims only · up to {from}–{to}",
-      "rule": "Candidates with only claims are grouped in bands of {width} points of the \"up to\" score: that is how far the score moved when the same CV was read again (measured {date, date, ::d MMM yyyy}). Within a band, candidates are listed in the order they applied."
+      "rule": "Candidates with only claims are grouped in bands of {width} points of the “up to” score: that is how far the score moved when the same CV was read again (measured {date, date, ::d MMM yyyy}). Within a band, candidates are listed in the order they applied."
     },
     "caption": "Ranked candidates",
     "basis": "Evidence scores and needed levels met are counted from inspected work.",
@@ -3602,13 +3602,13 @@
       "interview": "Interview",
       "verifyFirst": "Verify first",
       "maybe": "Maybe",
-      "moreEvidence": "Needs more evidence"
+      "moreEvidence": "Needs evidence"
     },
     "simple": {
       "lead": "{count, plural, one {# CV read} other {# CVs read}}. Every number below is a recommendation. People decide.",
       "counts": "At a glance",
       "analysed": "CVs analysed",
-      "analysedDetail": "{skills, plural, one {All read against the one skill} other {All read against the # skills}}",
+      "analysedDetail": "{skills, plural, one {All read against the one competency} other {All read against the # competencies}}",
       "ready": "Ready to interview",
       "readyDetail": "Strong match, enough verified",
       "verifyFirst": "Verify first",
@@ -3623,7 +3623,7 @@
       "matchUnit": "match",
       "percent": "{value}%",
       "percentSign": "%",
-      "meets": "Meets the need on {meets} of {count} skills",
+      "meets": "Meets the need on {meets} of {count} competencies",
       "verifiedShare": "{percent}% of this match is verified",
       "verifiedUnavailable": "Verified share not yet available",
       "strengthProven": "{name} · proven",
@@ -3634,15 +3634,15 @@
       "breakdown": "See breakdown",
       "breakdownFor": "See breakdown, {name}",
       "chart": {
-        "title": "Match against proof",
+        "title": "Match against evidence",
         "intro": "Right is a better match. Higher is more of it verified. Filled dots are your top 3 with a score.",
         "label": "Scatter of {count, plural, one {# candidate} other {# candidates}}: match on the horizontal axis, verified share on the vertical",
         "dot": "{name}: {match}% match, {verified}% verified",
         "interviewZone": "Interview now",
-        "proofZone": "Strong match · ask for proof",
+        "proofZone": "Strong match · ask for evidence",
         "interviewZoneEmpty": "No one yet meets the bar on every must-have",
         "interviewZoneNote": "Interview now: a match of 70% or more with at least half of it verified.",
-        "proofZoneNote": "Strong match · ask for proof: a match of 60% or more with less than half of it verified.",
+        "proofZoneNote": "Strong match · ask for evidence: a match of 60% or more with less than half of it verified.",
         "hatchNote": "The striped bar after a dot is what claims could add. It is not backed by evidence yet.",
         "topNotPlotted": "{names} {count, plural, one {is} other {are}} in your top 3 but not plotted: no verified share yet.",
         "upToColumn": "Up to if claims hold",
@@ -3650,27 +3650,27 @@
         "xAxis": "Match to the job",
         "yAxis": "Verified",
         "notPlotted": "{count, plural, one {# candidate has} other {# candidates have}} no verified share yet and {count, plural, one {is} other {are}} not plotted.",
-        "nothing": "Nothing to plot yet: no one has evidence backing a skill"
+        "nothing": "Nothing to plot yet: no one has evidence backing a competency"
       },
       "everyone": "Everyone, best first",
       "filterLabel": "Show by suggestion",
       "filterAll": "All",
       "bestAt": "Best at {skill}",
-      "matchFor": "{match}% match, {name}: {caption}. Show their skills",
+      "matchFor": "{match}% match, {name}: {caption}. Show their competencies",
       "verifiedCell": "{percent}% verified",
       "panel": {
         "title": "Selected",
         "rankOf": "#{rank} of {total}",
         "tiedOf": "Tied #{from}–{to} of {total}",
         "atNeed": "{meets} / {count}",
-        "atNeedLabel": "skills at the need",
+        "atNeedLabel": "competencies at the need",
         "verifiedLabel": "verified",
         "legend": "Solid: proven by evidence. Striped: from the CV, not yet checked. Tick: what the job needs.",
         "barText": "{proven} / {needed}",
         "bar": "{name}: {proven} proven, need {needed}",
         "barClaimed": "{name}: {proven} proven, up to {claimed} from the CV, need {needed}",
         "fullProfile": "Full profile",
-        "none": "Choose a candidate's match to see their skills here."
+        "none": "Choose a candidate’s match to see their competencies here."
       }
     },
     "lastScoredIn": "Last scored ({timeZone})",
@@ -3709,7 +3709,7 @@
     "scoredOn": "{value, date, ::d MMM}",
     "notScored": "Not yet scored",
     "reassess": "Re-assess",
-    "reassessFor": "Re-assess {name}'s evidence",
+    "reassessFor": "Re-assess {name}’s evidence",
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
@@ -3721,7 +3721,9 @@
     "footer": "{filtered, select, true {{assessed, plural, =0 {None of these is assessed yet.} other {# of {total} that match are assessed.}}} other {{assessed, plural, =0 {No one is assessed yet.} other {# of {total} assessed.}}}} Ranking orders your attention. Nobody is rejected automatically.",
     "assessing": "Assessing {count, plural, one {# CV} other {# CVs}}",
     "showAll": "Show all {count}",
-    "empty": "No ranking yet. Candidates are ranked once the scoring guide is approved and their evidence is assessed.",
+    "empty": "No candidates yet. Add CVs to see the ranking.",
+    "emptyAction": "Add CVs",
+    "emptyNoGuide": "No approved scoring guide yet. Nothing is ranked until one is approved.",
     "emptyFiltered": "No candidates match these filters.",
     "loading": "Loading the ranking…",
     "error": "We could not load the ranking. Try again.",
@@ -3739,7 +3741,7 @@
       "reason": "Reason",
       "defaultReason": "First shortlist",
       "reasonRequired": "Give a reason for this choice",
-      "consequence": "Each appears on the Interviews page as \"Not scheduled yet\". Nobody is contacted, and everyone else stays in the ranking unchanged.",
+      "consequence": "Each appears on the Interviews page as “Not scheduled yet”. Nobody is contacted, and everyone else stays in the ranking unchanged.",
       "confirm": "{count, plural, =0 {Nobody to choose} other {Choose # for interview}}",
       "pending": "Choosing…",
       "cancel": "Cancel",
@@ -3751,7 +3753,7 @@
     "pack": {
       "title": "{count, plural, =0 {Preview: nobody new to add to a decision pack} one {Preview: add # candidate to a decision pack} other {Preview: add # candidates to a decision pack}}",
       "inPack": "In shortlist pack",
-      "notScored": "Not yet scored, so not added: a pack holds each candidate's assessment",
+      "notScored": "Not yet scored, so not added: a pack holds each candidate’s assessment",
       "legend": "Decision pack",
       "existing": "{name} ({count, plural, one {# candidate} other {# candidates}})",
       "new": "New pack",
@@ -3775,7 +3777,7 @@
       "selected": "{count} selected",
       "notShown": "{count} not shown in the table",
       "previewNote": "Bulk actions always show a preview first.",
-      "choose": "Choose for interview",
+      "choose": "Invite to interview",
       "pack": "Add to decision pack",
       "request": "Request evidence",
       "requestTooMany": "Request evidence from up to {max} at a time",
@@ -3798,7 +3800,7 @@
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is proven.",
         "interview": "Interview {name}. A strong match, and most of it is proven.",
-        "verifyFirst": "Ask {name} for proof first. A strong match, little of it independently checked.",
+        "verifyFirst": "Ask {name} for evidence first. A strong match, little of it independently checked.",
         "maybe": "{name} could fit. Look at the gaps before deciding.",
         "moreEvidence": "Too little is proven to tell yet. Ask {name} for evidence."
       },
@@ -3807,7 +3809,7 @@
       "shortlist": "Add to shortlist",
       "verifiedLabel": "verified",
       "atNeed": "{meets}/{count}",
-      "atNeedLabel": "skills at need",
+      "atNeedLabel": "competencies at need",
       "why": "Why",
       "strengthProven": "{name}, proven",
       "strengthCv": "{name}, from the CV, not yet checked",
@@ -3821,12 +3823,12 @@
       "ask": "Ask in the interview",
       "askIntro": "The two weakest areas against the job.",
       "askNote": "The questions are suggestions for the person who interviews: they change no score, stage or rank.",
-      "skills": "Skills",
+      "skills": "Competencies",
       "legend": "Solid: proven · Striped: from the CV, not yet checked · Tick: needed",
       "barText": "{proven} / {needed}",
       "bar": "{name}: {proven} proven, need {needed}",
       "barClaimed": "{name}: {proven} proven, up to {claimed} from the CV, not yet checked, need {needed}",
-      "proof": "The proof behind it",
+      "proof": "The evidence behind it",
       "detail": "Full detail"
     }
   },
@@ -3884,7 +3886,7 @@
       "title": "GitHub profile listed, not readable yet",
       "pendingTitle": "GitHub profile listed, not read yet",
       "pendingLimit": "Credalent has not read this profile yet, so none of its work was inspected.",
-      "appUnavailable": "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
+      "appUnavailable": "Not read yet: Credalent’s GitHub access is unavailable. This says nothing about the candidate’s work.",
       "login": "Listed on the CV: github.com/{login}",
       "limit": "Credalent could not read this profile, so none of its work was inspected. A public repository the candidate wrote would show it.",
       "request": "Request evidence for the listed GitHub profile"
@@ -3895,7 +3897,7 @@
       "spanPresent": "Positions listed run from {from} to the present.",
       "basis": "From the CV, not verified. A claim: it counts zero in the evidence score.",
       "unscored": "{count, plural, one {# CV statement is not scored for this job} other {# CV statements are not scored for this job}}",
-      "unscoredNote": "These lines of the CV are linked to no competency of this job's scoring guide. They change no score."
+      "unscoredNote": "These lines of the CV are linked to no competency of this job’s scoring guide. They change no score."
     },
     "previous": "Previous candidate",
     "next": "Next candidate",
@@ -3908,7 +3910,7 @@
     },
     "name": {
       "open": "Correct name",
-      "title": "Correct the candidate's name",
+      "title": "Correct the candidate’s name",
       "description": "The new name shows everywhere for this candidate. The correction is recorded in the audit log with your name, the time and your reason.",
       "label": "Name",
       "reason": "Reason, recorded in the audit log (do not write the name here)",
@@ -3954,7 +3956,7 @@
       "tied": "· tied rank {rank}–{tiedTo} of {ranked}",
       "claimsOnly": "· claims only",
       "notAssessed": "Not assessed: scoring guide not approved",
-      "footer": "Scores are specific to each job's scoring guide. Jobs without an approved scoring guide are not assessed."
+      "footer": "Scores are specific to each job’s scoring guide. Jobs without an approved scoring guide are not assessed."
     },
     "notes": {
       "title": "Notes",
@@ -4006,18 +4008,18 @@
     "title": "Interview questions",
     "probes": "To check in interview, from the interview guide",
     "probeLine": "{name}: {text}",
-    "intro": "Competencies whose evidence is below the job's need or rests on a claim. The questions are suggestions for the person who interviews: they change no score, stage or rank.",
+    "intro": "Competencies whose evidence is below the job’s need or rests on a claim. The questions are suggestions for the person who interviews: they change no score, stage or rank.",
     "suggest": "Suggest interview questions",
     "suggestAgain": "Suggest again",
     "suggesting": "Suggesting interview questions…",
-    "noGaps": "No open gaps. No competency is below the job's need or rests on a claim.",
+    "noGaps": "No open gaps. No competency is below the job’s need or rests on a claim.",
     "stale": "Evidence changed since these questions were suggested.",
-    "waiting": "Waiting for tomorrow's AI allowance",
+    "waiting": "Waiting for tomorrow’s AI allowance",
     "failed": "Questions could not be suggested. You can write your own.",
     "noneForGap": "No question could be suggested for this competency. You can write your own.",
     "strong": "A strong answer shows:",
     "weak": "A weak answer shows:",
-    "rubric": "the job's scoring guide"
+    "rubric": "the job’s scoring guide"
   },
   "interviews": {
     "ownerJoin": {
@@ -4086,8 +4088,8 @@
     "guideFailedFor": "Guide could not be generated for {name}. Open the scorecard",
     "summary": "{count, plural, one {# interview} other {# interviews}} completed with {people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}} so far.",
     "observed": "Observed",
-    "empty": "No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Choose for interview”.",
-    "emptyJob": "No candidate is chosen for interview yet. On the ranking, tick the candidates to interview and choose “Choose for interview”. Nobody is contacted.",
+    "empty": "No interviews yet. To invite candidates to interview, open a job’s ranking, tick them and choose “Invite to interview”.",
+    "emptyJob": "No candidate is invited to interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.",
     "goToRanking": "Go to ranking",
     "emptyOngoing": "No ongoing interviews.",
     "emptyCompleted": "No completed interviews yet.",
@@ -4100,8 +4102,8 @@
     "planNextOutcome": {
       "planned": "Next round planned, not scheduled yet. Nobody has been contacted.",
       "next_round_planned": "The next round is already planned for this candidate.",
-      "round_not_in_plan": "This was the job's last round. Add a round to the job's plan first.",
-      "rubric_not_approved": "Approve the job's scoring guide before planning interviews.",
+      "round_not_in_plan": "This was the job’s last round. Add a round to the job’s plan first.",
+      "rubric_not_approved": "Approve the job’s scoring guide before planning interviews.",
       "refused": "The next round could not be planned. Refresh the page and try again."
     },
     "status": {
@@ -4167,7 +4169,7 @@
       "titleNobody": "Schedule an interview",
       "choosePerson": "Choose who to schedule",
       "person": "{name} · {job} · {round}",
-      "nobody": "Everyone chosen for interview has a time. To add people, open a job’s ranking, tick them and choose “Choose for interview”."
+      "nobody": "Everyone invited to interview has a time. To add people, open a job’s ranking, tick them and choose “Invite to interview”."
     },
     "meetingLink": {
       "add": "Add meeting link",
@@ -4218,7 +4220,7 @@
       "link": {
         "notSent": "Not created yet. Credalent sends no email here, so you send it yourself.",
         "moved": "The old link no longer opens. This one is for the new time.",
-        "consequence": "Credalent creates {name}'s interview page link and the invitation text. You copy them and send them from your own email. A link made before stops working.",
+        "consequence": "Credalent creates {name}’s interview page link and the invitation text. You copy them and send them from your own email. A link made before stops working.",
         "create": "Create link",
         "creating": "Creating link…",
         "panelTitle": "Interview link for {name}",
@@ -4468,7 +4470,7 @@
       "tasks": "Tasks agreed",
       "noTasks": "No tasks",
       "extraTime": "Extra time requested",
-      "label": "Candidate's answers",
+      "label": "Candidate’s answers",
       "asked": "What the candidate was asked"
     },
     "linkRow": {
@@ -4488,8 +4490,8 @@
     "edit": "Edit rounds",
     "show": "Show rounds",
     "intro": {
-      "job": "This job's own rounds.",
-      "workspace": "Your workspace's standard rounds until you change them for this job.",
+      "job": "This job’s own rounds.",
+      "workspace": "Your workspace’s standard rounds until you change them for this job.",
       "built_in": "Three standard rounds until you change them."
     },
     "roundNumber": "Round {n}",
@@ -4503,9 +4505,9 @@
     },
     "tests": "What {round} tests",
     "testsOptions": {
-      "gaps": "The candidate's evidence gaps",
+      "gaps": "The candidate’s evidence gaps",
       "chosen": "Competencies I choose",
-      "none": "No competencies (a screen)"
+      "none": "No competencies, the screening step only"
     },
     "competencies": "Competencies {round} tests",
     "up": "Move up",
@@ -4520,7 +4522,7 @@
     "outcomes": {
       "saved": "Rounds saved.",
       "round_in_use": "Keep every round that already has interviews.",
-      "competency_not_in_rubric": "Choose competencies from the job's approved scoring guide.",
+      "competency_not_in_rubric": "Choose competencies from the job’s approved scoring guide.",
       "invalid": "Give each round a name of 60 characters or fewer, and keep 1 to 10 rounds."
     },
     "changesNothing": "Changing the rounds leaves interviews already planned, scores and stages as they are, and contacts nobody."
@@ -4571,9 +4573,9 @@
     },
     "scale": {
       "title": "What each answer does",
-      "intro": "Strength runs Strong, Medium, Supporting, then Claim only. Your interview is one person's word, so it never counts as checked.",
+      "intro": "Strength runs Strong, Medium, Supporting, then Claim only. Your interview is one person’s word, so it never counts as checked.",
       "ratings": "Your assessment of a competency",
-      "marks": "A question's mark"
+      "marks": "A question’s mark"
     },
     "assessment": "Your assessment",
     "ratings": {
@@ -4586,7 +4588,7 @@
       "not_shown": "evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.",
       "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the proven level.",
       "clearly_shown": "adds Medium interview evidence, at the level the job needs.",
-      "strongly_shown": "adds Medium interview evidence, the most one interviewer's word can add. Strong needs a second, independent source."
+      "strongly_shown": "adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source."
     },
     "ratingLabel": "{rating}:",
     "toFix": "To fix before submitting",
@@ -4620,14 +4622,14 @@
     "addNoteNotShown": "Write what you asked and what was missing.",
     "outcome": {
       "submitting": "Submitting your scorecard…",
-      "updated": "Scorecard submitted and logged. {name}'s assessment has been updated.",
-      "unchanged": "Scorecard submitted. {name}'s assessment is unchanged.",
+      "updated": "Scorecard submitted and logged. {name}’s assessment has been updated.",
+      "unchanged": "Scorecard submitted. {name}’s assessment is unchanged.",
       "already": "Already submitted",
       "changed": "The assessment changed since this preview. Check the new preview, then submit again.",
       "incomplete": "Not submitted: {count, plural, =0 {rate at least one competency and write a note for each rating, then submit again} other {# to fix}}",
       "failed": "Not submitted. Your ratings are saved. Try again.",
       "notAssessed": "Not submitted. {name} has no assessment to change yet.",
-      "rubricChanged": "Not submitted. The job's scoring guide changed after this interview was planned.",
+      "rubricChanged": "Not submitted. The job’s scoring guide changed after this interview was planned.",
       "notHeld": "Not submitted. This interview has not been held yet.",
       "closed": "Not submitted. This interview was cancelled."
     },
@@ -4652,7 +4654,7 @@
     },
     "effect": {
       "source": "Source: this scorecard",
-      "limit": "Limit: one interviewer's word, not checked by a second source.",
+      "limit": "Limit: one interviewer’s word, not checked by a second source.",
       "empty": "Rate {name} to preview how the evidence score would change. Nothing is applied until you submit.",
       "pending": "Previewing…",
       "weakened": "Evidence weakened",
@@ -4689,11 +4691,11 @@
   },
   "interviewSummary": {
     "title": "Meeting summary",
-    "intro": "Paste the summary of this interview, or upload the call's transcript. Credalent fills the scorecard from it, to be checked, and nothing changes until the scorecard is submitted.",
+    "intro": "Paste the summary of this interview, or upload the call’s transcript. Credalent fills the scorecard from it, to be checked, and nothing changes until the scorecard is submitted.",
     "upload": "Upload transcript (.txt, .vtt or .docx)",
     "uploadHint": "Read in your browser into the box below. The file itself is not uploaded.",
     "whoIsCandidate": "Who is the candidate in this transcript?",
-    "keepNote": "Credalent keeps each line with its time and whether the candidate or the interviewer said it, never the speakers' names, and deletes it after {days, number} days. Only with the candidate's consent.",
+    "keepNote": "Credalent keeps each line with its time and whether the candidate or the interviewer said it, never the speakers’ names, and deletes it after {days, number} days. Only with the candidate’s consent.",
     "keep": "Keep and analyse the transcript",
     "kept": "Transcript kept by speaker. It is deleted after {days, number} days.",
     "notes": {
@@ -4705,7 +4707,7 @@
     "redacted": "Names, emails and phone numbers are removed before Credalent reads it.",
     "analyse": "Analyse summary",
     "analysing": "Analysing the summary…",
-    "waiting": "Waiting for tomorrow's AI allowance. Your summary is saved.",
+    "waiting": "Waiting for tomorrow’s AI allowance. Your summary is saved.",
     "failed": "The summary could not be analysed. The scorecard can still be rated by hand.",
     "refused": "The summary could not be analysed: the AI declined to read it. Rate on the scorecard instead.",
     "unusual": "Unusual content in this summary",
@@ -4746,7 +4748,7 @@
   },
   "jobEvidence": {
     "title": "Evidence by competency",
-    "intro": "What each candidate's work proves, competency by competency. A gap is something to ask for, not a reason to reject. Strength words: Strong, Medium, Supporting, Claim.",
+    "intro": "What each candidate’s work proves, competency by competency. A gap is something to ask for, not a reason to reject. Strength words: Strong, Medium, Supporting, Claim.",
     "caption": "Evidence by competency, in ranking order",
     "candidate": "Candidate",
     "column": "{name} needs {needed}",
@@ -4772,13 +4774,13 @@
     },
     "showing": "Showing {shown, number} of {total, number}.{thinnest, select, yes { Thinnest column: {name}, backed for {backed, number} of the top {top, number}.} other {}}",
     "showAll": "Show all {count, number}",
-    "empty": "No one is assessed yet. Each candidate's evidence shows here once it is assessed.",
+    "empty": "No one is assessed yet. Each candidate’s evidence shows here once it is assessed.",
     "loading": "Loading the evidence…",
     "error": "We could not load the evidence. Try again.",
     "retry": "Try again",
     "awaitingRubric": "Starts after scoring guide approval",
     "requestFrom": "{count, plural, =0 {Request evidence} other {Request evidence from #}}",
-    "noDrafts": "Draft a request from a candidate's profile or the Evidence tab first",
+    "noDrafts": "Draft a request from a candidate’s profile or the Evidence tab first",
     "next": {
       "title": "Ready for the next step",
       "body": "Top 10 are assessed. Check the ranking, then choose who to interview.",
@@ -4799,7 +4801,7 @@
     "error": "We could not load this comparison. Try again.",
     "tradeoffs": {
       "title": "How they differ",
-      "intro": "Picked by AI from each candidate's assessment and cited evidence, and shown word for word. It recommends nobody: a person decides.",
+      "intro": "Picked by AI from each candidate’s assessment and cited evidence, and shown word for word. It recommends nobody: a person decides.",
       "work": "Cited evidence for {name}:",
       "write": "Show how they differ",
       "writing": "Finding how they differ…",
@@ -4811,22 +4813,22 @@
       "couldChange": "If the open claims hold, they can change this order."
     },
     "simple": {
-      "subtitle": "One row per skill. ★ marks who is strongest on it.",
+      "subtitle": "One row per competency. ★ marks who is strongest on it.",
       "send": "Send these {count} to {client}",
       "shortlist": "Add these to a shortlist",
       "recommendations": "What the figures say",
       "safest": "{name} is the safest pick",
-      "safestDetail": "{ahead, plural, one {# point} other {# points}} ahead on match, and {verified}% of it is verified. Strongest on {wins} of {count} skills.",
+      "safestDetail": "{ahead, plural, one {# point} other {# points}} ahead on match, and {verified}% of it is verified. Strongest on {wins} of {count} competencies.",
       "pickIf": "Pick {name} if {skill} matters most",
       "pickIfSame": "Stronger than {safest} there. Same suggestion: {suggestion}.",
       "pickIfOther": "Stronger than {safest} there. Suggestion: {suggestion}.",
       "pickIfAlone": "The strongest of those compared there. Suggestion: {suggestion}.",
-      "tableLabel": "Candidates compared skill by skill",
-      "skill": "Skill",
+      "tableLabel": "Candidates compared competency by competency",
+      "skill": "Competency",
       "rowMeta": "weight {weight}% · needs {needed}",
       "strongest": "Strongest",
       "overall": "Overall",
-      "won": "Strongest on {count, plural, one {# skill} other {# skills}}",
+      "won": "Strongest on {count, plural, one {# competency} other {# competencies}}",
       "belowNeed": "{name}: {proven} of 5, below the need of {needed}",
       "verified": "{percent}% verified"
     }
@@ -4844,7 +4846,7 @@
     "messageTo": "Message to {name}",
     "skipped": "Not included: {people}.",
     "skippedPerson": "{name} ({outcome, select, nothing {nothing rests on a claim} alreadySent {asked already} linkSent {asked already, by a copied link} other {the request could not be drafted}})",
-    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {Asks for a public repository of the candidate's own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
+    "consequenceOne": "Sends by email, with replies to you. {count, plural, =0 {Asks for a public repository of the candidate’s own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
     "consequenceMany": "{names} each get a message naming only their own gaps, with a two-minute upload page. {followUp, select, on {Reminders after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}.} other {No automatic reminders.}} Replies go to you.",
     "followUp": "Follow up automatically after {days, plural, one {# day} other {# days}}, at most {max, plural, one {once} =2 {twice} other {# times}}",
     "send": "{count, plural, one {Send request} other {Send # requests}}",
@@ -4856,7 +4858,7 @@
     "footerLink": "Nothing changes until you confirm.",
     "sendLink": "Create request and copy link",
     "sendingLink": "Creating the request…",
-    "consequenceLink": "Credalent does not email it: you copy the link to the upload page and send it with this message yourself. {count, plural, =0 {Asks for a public repository of the candidate's own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
+    "consequenceLink": "Credalent does not email it: you copy the link to the upload page and send it with this message yourself. {count, plural, =0 {Asks for a public repository of the candidate’s own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
     "items": {
       "title": "What it asks for",
       "listedProfile": "A public repository of your own work",
@@ -5066,9 +5068,9 @@
         "1": "Who would move most if their claims hold?"
       },
       "candidate": {
-        "0": "Explain this candidate's ranking with citations",
-        "1": "Which of this candidate's statements are only claims?",
-        "2": "What would change this candidate's score most?"
+        "0": "Explain this candidate’s ranking with citations",
+        "1": "Which of this candidate’s statements are only claims?",
+        "2": "What would change this candidate’s score most?"
       },
       "people": {
         "0": "What should I do first to close a job this week?",
@@ -5084,8 +5086,8 @@
         "1": "Which interviews are not scheduled yet?"
       },
       "interview": {
-        "0": "Summarise this candidate's evidence in three lines",
-        "1": "Which of this candidate's statements are only claims?"
+        "0": "Summarise this candidate’s evidence in three lines",
+        "1": "Which of this candidate’s statements are only claims?"
       },
       "packs": {
         "0": "Draft a two-line summary for the hiring owner",
@@ -5135,7 +5137,7 @@
       "skipped": {
         "not_held": "No preview for {name}: their last interview round has not been held yet.",
         "next_round_planned": "No preview for {name}: their next round is already planned.",
-        "no_next_round": "No preview for {name}: the job's interview plan has no next round.",
+        "no_next_round": "No preview for {name}: the job’s interview plan has no next round.",
         "nothing_to_request": "No preview for {name}: nothing of theirs rests on a claim.",
         "open_request": "No preview for {name}: an evidence request is already open."
       }
@@ -5178,7 +5180,7 @@
       "matchLabel": "{match}% match",
       "verifiedShare": "{percent}% verified",
       "verifiedNone": "Verified share not yet available",
-      "atLevel": "{met} of {of} skills at your level",
+      "atLevel": "{met} of {of} competencies at your level",
       "proven": "{name}, proven",
       "fromCv": "{name}, from the CV",
       "gap": "{name} below what the job needs",
@@ -5190,7 +5192,7 @@
       },
       "question": "Your question about {name}",
       "join": {
-        "willJoin": "I'll join the interview with {name}",
+        "willJoin": "I’ll join the interview with {name}",
         "times": "Times that suit me for the interview with {name} ({timeZone}), optional",
         "date": "Date, time {n}",
         "from": "From, time {n}",
@@ -5203,7 +5205,7 @@
       "questionRequired": "Write your question, or choose another answer.",
       "sideBySide": "Side by side",
       "meaning": "What the numbers mean",
-      "match": "<b>Match</b> is how closely each person fits the {skills, plural, one {# skill} other {# skills}} you agreed for this job, counting only work we could inspect. What a CV says without proof counts zero.",
+      "match": "<b>Match</b> is how closely each person fits the {skills, plural, one {# competency} other {# competencies}} you agreed for this job, counting only work we could inspect. What a CV says without evidence counts zero.",
       "verified": "<b>Verified</b> is how much of that match a second, independent source confirmed, such as a reference.",
       "contact": "Contact details are shared only after you choose Interview and the candidate agrees to the introduction. You see summaries and sources, not CV files.",
       "prepared": "Powered by Credalent. People decide, nobody is rejected automatically.",
@@ -5445,7 +5447,7 @@
         "heading": "Your answers about the call",
         "intro": "Before the interview, tell us whether we may use a transcript of the call and send you short tasks. You can change your answers until the call starts. Joining the call never depends on them.",
         "transcriptionQuestion": "May we use a transcript of this interview?",
-        "transcriptionDetail": "If you agree, your interviewer may turn on the transcript in the meeting tool (Teams, Google Meet or Zoom), and Credalent's AI may use it to help draft your interviewer's scorecard. Your interviewer reviews and submits it. Credalent stores no video or audio. The transcript is stored in the UAE and deleted after 30 days, except the lines your interviewer cites. The meeting tool may also show its own notice.",
+        "transcriptionDetail": "If you agree, your interviewer may turn on the transcript in the meeting tool (Teams, Google Meet or Zoom), and Credalent’s AI may use it to help draft your interviewer’s scorecard. Your interviewer reviews and submits it. Credalent stores no video or audio. The transcript is stored in the UAE and deleted after 30 days, except the lines your interviewer cites. The meeting tool may also show its own notice.",
         "yesTranscribe": "Yes, transcribe",
         "noNotes": "No, notes only",
         "challengesQuestion": "May your interviewer send you short tasks during the call, such as explaining your own code?",

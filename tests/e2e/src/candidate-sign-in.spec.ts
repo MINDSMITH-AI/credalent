@@ -39,7 +39,7 @@ for (const button of ['Sign in'] as const) {
     // account.
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'My applications' })).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toHaveCount(0);
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Create free account' })).toHaveCount(0);
     expect(await cookie(context, CANDIDATE_COOKIE)).toMatchObject({
       httpOnly: true,
       secure: true,
@@ -94,7 +94,7 @@ test('Scenario: A recruiter session does not open candidate pages', async ({ pag
   await expect(page).toHaveURL(/\/candidates\/sign-in\?next=%2Fcandidates%2Fme$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   // The public candidate pages stay signed out for a recruiter.
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Create free account' })).toBeVisible();
 });
 
 // Every form of it, with its mutation check, is candidateSignIn.test.ts.

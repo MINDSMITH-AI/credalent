@@ -166,7 +166,8 @@ async function stored() {
   }
 }
 
-const BANNER = 'No one has evidence backing a skill yet. They are grouped by what their CVs claim, which counts zero.';
+const BANNER =
+  'No one has evidence backing a competency yet. They are grouped by what their CVs claim, which counts zero.';
 
 async function openRanking(page: Page) {
   await signIn(page, { email: admin });
@@ -193,7 +194,7 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   await page.goto(rankingPath.replace(/\/candidates$/, '/import'));
   await expect(page.getByText(/^Done\. 3 CVs in \d+ (minute|minutes|hour|hours|day|days)\.$/)).toBeVisible();
   await expect(page.getByRole('img', { name: 'Suggestions across 3 candidates' })).toBeVisible();
-  for (const word of ['Interview 0', 'Verify first 0', 'Maybe 0', 'Needs more evidence 3'])
+  for (const word of ['Interview 0', 'Verify first 0', 'Maybe 0', 'Needs evidence 3'])
     await expect(page.getByText(word, { exact: true })).toBeVisible();
   await expect(page.getByText('No single best match yet')).toBeVisible();
   // The page contacts, moves and rejects nobody: its one action is to add more CVs.
@@ -251,7 +252,7 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
 });
 
 const NO_TOP = 'No top 3 yet: request evidence to separate them';
-const NOTHING = 'Nothing to plot yet: no one has evidence backing a skill';
+const NOTHING = 'Nothing to plot yet: no one has evidence backing a competency';
 
 // AIV-P1-278: with nothing backed, every page points to asking for evidence. Before the AIV-P1-277 test below, which
 // drafts requests: here nobody has one yet.
@@ -359,7 +360,7 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
   const top = page.getByRole('region', { name: 'Your top 3' });
   await expect(top.getByText(NO_TOP, { exact: true })).toBeVisible();
   await expect(top.getByText(/^#1/)).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Match against proof' }).getByText(NOTHING)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Match against evidence' }).getByText(NOTHING)).toBeVisible();
   // By keyboard: the preview opens with the first candidates' drafts, and Cancel sends nothing.
   await top.getByRole('button', { name: 'Request evidence' }).focus();
   await page.keyboard.press('Enter');

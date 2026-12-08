@@ -9,7 +9,7 @@ import { getJobProgressOutput } from '../domain/progress.ts';
 import { getCandidateEvidence, getJobProgress, getRanking } from './assessment.ts';
 
 // AIV-P1-233 and AIV-P1-234: get_ranking and get_candidate_evidence through the real `mcpTool` guard, with the module
-// contracts stood in. The guard's own audit-last rule is apps/web/src/server/mcp.test.ts; the module chain on
+// contracts stood in. The guard’s own audit-last rule is apps/web/src/server/mcp.test.ts; the module chain on
 // PostgreSQL is tests/integration/src/mcp-read-tools.test.ts (job scoping, the policy, the audit entry) and
 // candidate-profile.test.ts (the stored application, the ranking list it pages through). Synthetic cast only
 // (personas.md), emails @example.com.
@@ -62,7 +62,7 @@ const REFUSED = {
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
 const at = new Date('2026-11-20T09:00:00Z');
 
-/** A cited item of `candidateId`, with fields that must never leave: the excerpt, the source's address and file. */
+/** A cited item of `candidateId`, with fields that must never leave: the excerpt, the source’s address and file. */
 const item = (
   id: string,
   candidateId: string,
@@ -149,7 +149,7 @@ function seedRanking(count: number) {
 beforeEach(() => {
   vi.clearAllMocks();
   ctx.role = 'admin';
-  // The app's rules: interviewers never see a ranking (`evidence.matrix`); a hiring owner needs a grant (none here).
+  // The app’s rules: interviewers never see a ranking (`evidence.matrix`); a hiring owner needs a grant (none here).
   h.authorize.mockImplementation(async (c: { role: Role }, action: string) => {
     if (action === 'evidence.matrix' && (c.role === 'interviewer' || c.role === 'hiring_owner'))
       throw new ForbiddenError();
@@ -198,7 +198,7 @@ const leaks = (json: string) => [
 ];
 
 describe('Scenario: Nothing outside ADR-021 leaves (the schemas)', () => {
-  // SAFETY: mutation check: added `email: z.string()` to getRankingOutput's candidates -> this test failed
+  // SAFETY: mutation check: added `email: z.string()` to getRankingOutput’s candidates -> this test failed
   it.each([
     ['get_ranking', getRankingOutput],
     ['get_candidate_evidence', getCandidateEvidenceOutput],
@@ -251,7 +251,7 @@ describe('get_ranking', () => {
       const out = result.structuredContent as z.output<typeof getRankingOutput>;
       seen.push(...out.candidates.map((c) => c.candidateId));
       cursor = out.nextCursor;
-      if (cursor) expect(text(result)).toContain(`cursor "${cursor}"`);
+      if (cursor) expect(text(result)).toContain(`cursor “${cursor}”`);
     } while (cursor);
     expect(seen).toEqual(Array.from({ length: 25 }, (_, i) => person(i + 1)));
   });
@@ -328,7 +328,7 @@ describe('get_ranking', () => {
   });
 });
 
-/** Sara's result: Evaluation design proven 3 of 5 (needs 4) and claimed 4; LLM systems backed by a CV claim only. */
+/** Sara’s result: Evaluation design proven 3 of 5 (needs 4) and claimed 4; LLM systems backed by a CV claim only. */
 function seedSara(over: Partial<StoredAssessment> = {}) {
   const repo = item('item-repo', SARA, EVAL);
   const claim = item('item-claim', SARA, EVAL, { provenance: 'claim', strength: 'claim', kind: 'cv', label: 'CV' });
@@ -384,7 +384,7 @@ describe('get_candidate_evidence', () => {
     expect(out.competencies[0]).toMatchObject({
       name: 'Evaluation design',
       text: 'Proven 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
-      // The inspected item's limit; the claim beside it states none, nothing was inspected.
+      // The inspected item’s limit; the claim beside it states none, nothing was inspected.
       limits: ['Authorship unverified.'],
     });
     expect(text(result)).toContain('  What it does not show: Authorship unverified.');
@@ -453,7 +453,7 @@ describe('get_candidate_evidence', () => {
     );
   });
 
-  // AIV-P1-275: a contradiction with the candidate's answer keeps both items claims; the assistant still sees it.
+  // AIV-P1-275: a contradiction with the candidate’s answer keeps both items claims; the assistant still sees it.
   it('a competency citing an item in an open contradiction says so, as the profile does', async () => {
     const items = (await h.evidence.listEvidenceForCandidate()) as EvidenceItemView[];
     h.evidence.listEvidenceForCandidate.mockResolvedValue(
@@ -481,7 +481,7 @@ describe('get_candidate_evidence', () => {
     expect(out.gaps.map((g) => g.competency)).toContain('LLM systems');
   });
 
-  it("a citation's date is the workspace's day, not UTC's", async () => {
+  it('a citation’s date is the workspace’s day, not UTC’s', async () => {
     seedSara();
     const [repo] = (await h.evidence.listEvidenceForCandidate()) as EvidenceItemView[];
     // 22:30 UTC on 19 November is 02:30 on 20 November in Dubai.
@@ -522,7 +522,7 @@ describe('get_candidate_evidence', () => {
     expect(leaks(JSON.stringify(result))).toEqual([false, false, false, false, false]);
   });
 
-  // SAFETY: mutation check: `resource` returned the input's job without checking the application -> the first case failed
+  // SAFETY: mutation check: `resource` returned the input’s job without checking the application -> the first case failed
   it.each([
     ['a job she did not apply to', SARA, PLATFORM],
     ['a candidate id from another workspace', person(4242), SENIOR_AI],
@@ -560,7 +560,7 @@ describe('get_candidate_evidence', () => {
       basis: 'not_yet_available',
       score: null,
     });
-    expect(text(result)).toContain("Nothing is ranked until the job's scoring guide is approved in Credalent.");
+    expect(text(result)).toContain('Nothing is ranked until the job’s scoring guide is approved in Credalent.');
     expect(text(result)).not.toContain('still reading');
   });
 
@@ -580,7 +580,7 @@ describe('get_candidate_evidence', () => {
   });
 });
 
-// --- AIV-P1-246: get_job_progress, and the ranking's "still being assessed" line ---
+// --- AIV-P1-246: get_job_progress, and the ranking’s "still being assessed" line ---
 
 /** `n` applicants, the i-th with the CV status `status(i)` (null: none yet); `mappingFailedAt` failed to map for good. */
 function seedApplicants(n: number, status: (i: number) => string | null = () => 'parsed', mappingFailedAt = -1) {
@@ -627,12 +627,12 @@ describe('get_job_progress', () => {
     });
     expect(text(result)).toBe(
       [
-        "12 CVs received: 3 assessed, 7 still being assessed (1 waiting for tomorrow's AI allowance), 1 could not be read automatically, 1 failed.",
+        '12 CVs received: 3 assessed, 7 still being assessed (1 waiting for tomorrow’s AI allowance), 1 could not be read automatically, 1 failed.',
         'Evidence collection is still running for 3 sources.',
         `2 CVs need a person: open the job in Credalent to read or retry them: ${link}`,
       ].join('\n'),
     );
-    // Counted over the job's own applicants, authorised on the stored job.
+    // Counted over the job’s own applicants, authorised on the stored job.
     expect(h.evidence.countPendingReads).toHaveBeenCalledWith(expect.anything(), PLATFORM, expect.any(Array));
     expect(h.authorize).toHaveBeenCalledWith(expect.anything(), 'evidence.matrix', {
       jobId: PLATFORM,
@@ -722,6 +722,6 @@ describe('get_ranking: still being assessed (AIV-P1-246)', () => {
     h.assessment.listRanking.mockResolvedValue({ status: 'awaiting_rubric' });
     assessedCount(0);
     const result = await getRanking.call(caller, { jobId: SENIOR_AI });
-    expect(text(result)).toBe("Nothing is ranked until the job's scoring guide is approved in Credalent.");
+    expect(text(result)).toBe('Nothing is ranked until the job’s scoring guide is approved in Credalent.');
   });
 });

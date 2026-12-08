@@ -219,7 +219,7 @@ for (const theme of themes) {
     const summary = page.getByRole('region', { name: 'At a glance' });
     await expect(summary.getByText(/^The assessment is not ready yet\./)).toBeVisible();
     await expect(summary.getByRole('img')).toHaveCount(0);
-    await expect(summary.getByText(/^(Interview|Verify first|Maybe|Needs more evidence)$/)).toHaveCount(0);
+    await expect(summary.getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/)).toHaveCount(0);
     // No score and no explanation are shown for a job that assesses nobody yet.
     await expect(page.getByText(/backed by evidence/)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Why they are ranked here' })).toHaveCount(0);
@@ -324,7 +324,7 @@ for (const theme of themes) {
     await signIn(page, { email: AP });
     await openSara(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 2, name: 'The proof behind it' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'The evidence behind it' })).toBeVisible();
     await expect(page.getByText('Highlighted text is the exact evidence the assessment rests on.')).toBeVisible();
     // Ordered by weight; the three at 15% keep the scoring guide's order.
     await expect(page.getByRole('article').getByRole('heading', { level: 3 })).toHaveText([
@@ -732,7 +732,7 @@ for (const theme of themes) {
       summary.getByText('Ask Sara Al Qahtani for proof first. A strong match, little of it independently checked.'),
     ).toBeVisible();
     await expect(summary).toContainText('0% verified');
-    await expect(summary).toContainText('4/6 skills at need');
+    await expect(summary).toContainText('4/6 competencies at need');
 
     const why = page.getByRole('region', { name: 'Why' });
     await expect(why.getByRole('listitem')).toHaveText([
@@ -763,8 +763,8 @@ for (const theme of themes) {
       }),
     ).toBeVisible();
 
-    // The proof behind it: each competency's cited items with their provenance; nothing is called verified.
-    const proof = page.getByRole('region', { name: 'The proof behind it' });
+    // The evidence behind it: each competency's cited items with their provenance; nothing is called verified.
+    const proof = page.getByRole('region', { name: 'The evidence behind it' });
     await expect(proof.getByRole('article').first()).toBeVisible();
     await expect(proof.getByText(/\bverified\b/i)).toHaveCount(0);
 

@@ -168,7 +168,7 @@ beforeAll(async () => {
       previewScoreChange: unused,
       applyScoreChange: unused,
       recordSummaryEvidence: unused,
-      // The candidate's evidence gaps a round with no competencies of its own tests (AIV-P2-095): two of the rubric's.
+      // The candidate’s evidence gaps a round with no competencies of its own tests (AIV-P2-095): two of the rubric's.
       interviewGaps: async (ctx, _candidateId, jobId) =>
         (await createApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId))?.competencies.map(
           (c) => c.id,

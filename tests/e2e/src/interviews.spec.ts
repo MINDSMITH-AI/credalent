@@ -12,7 +12,7 @@ import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 // seededInterviewLabels: a run across Gulf midnight reads the next day's (AIV-P1-149). Nadia's workspace has none.
 const AP = 'ap@example.com';
 const EMPTY =
-  'No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Choose for interview”.';
+  'No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Invite to interview”.';
 
 const row = (page: Page, candidate: string) => page.getByRole('row').filter({ hasText: candidate });
 

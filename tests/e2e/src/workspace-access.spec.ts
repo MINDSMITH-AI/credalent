@@ -5,7 +5,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // AIV-P0-010: the recruiter app runs in the signed-in user's active workspace (seed.ts sets up the cast).
 
 const noAccess = 'You do not have access to this. Ask your workspace admin.';
-const noWorkspace = 'Create your workspace';
+const noWorkspace = 'Create workspace';
 
 // A removed member lands on their other workspace or the no-workspace page (AIV-P2-060): invite-members.spec.ts. A
 // refused server action sends a member to the 403 page, which answers 403 to everyone (refused.ts). Members became a

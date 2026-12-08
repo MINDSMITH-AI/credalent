@@ -72,7 +72,7 @@ describe('Feature: Against what the job needs', () => {
     );
     expect(
       within(section).getByText(
-        'Each competency (a skill or knowledge the job needs) is judged against the level this job needs, set in the scoring guide. Where the proven shape falls inside the needed one, there is a gap.',
+        'Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide. Where the proven shape falls inside the needed one, there is a gap.',
       ),
     ).toBeTruthy();
     for (const legend of ['Proven by evidence', 'Claimed', 'What the job needs'])

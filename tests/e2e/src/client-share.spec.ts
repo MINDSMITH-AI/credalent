@@ -213,7 +213,7 @@ test('Scenario: Preview before sharing: the page the client will see, marked "Pr
   await openPack(page);
   await page.getByRole('link', { name: 'Preview the client view' }).click();
   await expect(page.getByText('Preview', { exact: true })).toBeVisible();
-  await expect(page.getByText("You see summaries and sources, not candidates' raw files.")).toBeVisible();
+  await expect(page.getByText('You see summaries and sources, not candidates’ raw files.')).toBeVisible();
 });
 
 test('Scenarios: The hiring owner is offered first, Send the link: one email and one audit entry per person', async ({
@@ -528,7 +528,7 @@ test('Scenarios: Several recipients by keyboard, and the recipient sees the deci
   await expect(client.getByRole('heading', { level: 1, name: workspaceName })).toBeVisible();
   // Each card's strengths, risks and cited sources come from the worker's summaries, which this app does not run: the
   // cards render them as PackPreview.test.tsx proves; here the decided view keeps the cards and the summaries line.
-  await expect(client.getByText("You see summaries and sources, not candidates' raw files.")).toBeVisible();
+  await expect(client.getByText('You see summaries and sources, not candidates’ raw files.')).toBeVisible();
   // AIV-P1-287: no interview is held on this job, so the shared view reads "the next stage", as the recruiter's page.
   for (const decision of ['Decision: Advance to the next stage', 'Decision: Hold', 'Decision: Do not advance'])
     await expect(client.getByText(decision)).toBeVisible();

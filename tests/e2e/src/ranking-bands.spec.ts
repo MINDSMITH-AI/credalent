@@ -474,7 +474,7 @@ test('Scenario: A job-scoped member outside the job sees no band', async ({ page
 
 // AIV-P1-256: one status line on the Fit card; AIV-P1-263: on the ranking row, Simple mode's suggestion.
 const ON_PAPER = 'On paper only · nothing inspected yet';
-const MORE = 'Needs more evidence';
+const MORE = 'Needs evidence';
 const VERDICT = /\b(select|reject|hir|pass|fail|advanc)/i;
 /** Whether two elements' boxes overlap. */
 const overlaps = async (a: Locator, b: Locator) => {
@@ -505,7 +505,7 @@ for (const theme of themes) {
       await expect(row(page, name).getByText(MORE, { exact: true })).toBeVisible();
     await expect(page.getByText(/Strongest on paper/)).toHaveCount(0);
     // Never a verdict, never colour alone, never the highlighter, and never the error or amber status.
-    const statuses = table(page).getByText(/^(Interview|Verify first|Maybe|Needs more evidence)$/);
+    const statuses = table(page).getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/);
     await expect(statuses).toHaveCount(7);
     for (const status of await statuses.all()) {
       expect(await status.textContent()).not.toMatch(VERDICT);
@@ -585,7 +585,7 @@ for (const theme of themes) {
     await expect(profile.getByRole('button')).toHaveCount(0);
     await expect(
       profile.getByText(
-        "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
+        'Not read yet: Credalent’s GitHub access is unavailable. This says nothing about the candidate’s work.',
       ),
     ).toBeVisible();
     const repository = page.getByRole('article', { name: 'Repository not read yet' });
@@ -594,7 +594,7 @@ for (const theme of themes) {
     ).toBeVisible();
     await expect(
       repository.getByText(
-        "Not read yet: Credalent's GitHub access is unavailable. This says nothing about the candidate's work.",
+        'Not read yet: Credalent’s GitHub access is unavailable. This says nothing about the candidate’s work.',
       ),
     ).toBeVisible();
     await expectAccessibleInBothThemes(page);

@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ClientView } from '@/features/decision-pack/domain/pack.ts';
 import { ClientShare } from './ClientShare.tsx';
 
-// AIV-P1-269: the client's shortlist page in Simple mode with its controller; the send is faked. Storing, once per
+// AIV-P1-269: the client’s shortlist page in Simple mode with its controller; the send is faked. Storing, once per
 // link, and that nothing moves a stage are proven against PostgreSQL in tests/integration/src/client-share.test.ts.
 // Synthetic cast only (personas.md, epic #958's mapping).
 const fake = vi.hoisted(() => ({ send: vi.fn() }));
@@ -110,12 +110,12 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     const priya = card('Priya Nair');
     expect(priya.textContent).toContain('Recommended');
     expect(within(priya).getByRole('img', { name: '82% match' })).toBeTruthy();
-    for (const text of ['72% verified', '7 of 11 skills at your level', 'Automated test suites, proven'])
+    for (const text of ['72% verified', '7 of 11 competencies at your level', 'Automated test suites, proven'])
       expect(priya.textContent).toContain(text);
     expect(priya.textContent).toContain('CI test runs, from the CV');
     expect(priya.textContent).toContain('Test data below what the job needs');
     expect(card('Daniel Novak').textContent).toContain('Option 2');
-    expect(document.body.textContent).toContain('What a CV says without proof counts zero.');
+    expect(document.body.textContent).toContain('What a CV says without evidence counts zero.');
     expect(document.body.textContent).toContain('People decide, nobody is rejected automatically.');
     expect(document.body.textContent).toContain(
       'Contact details are shared only after you choose Interview and the candidate agrees to the introduction.',
@@ -164,7 +164,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     await userEvent.click(answer('Daniel Novak', 'Not now'));
     await userEvent.click(answer('Hessa Al Mazrouei', 'Question'));
     await userEvent.click(screen.getByRole('button', { name: 'Send my answers to Layla' }));
-    // Said in the footer's alert, and beside the field.
+    // Said in the footer’s alert, and beside the field.
     expect(screen.getByRole('alert').textContent).toBe('Write your question, or choose another answer.');
     expect(screen.getAllByText('Write your question, or choose another answer.')).toHaveLength(2);
     expect(fake.send).not.toHaveBeenCalled();
@@ -208,7 +208,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(tile?.textContent).toBe('GT');
   });
 
-  // SAFETY: mutation check: dropped `renderChoice={() => null}` from ClientPack's decided branch -> this test failed (the
+  // SAFETY: mutation check: dropped `renderChoice={() => null}` from ClientPack’s decided branch -> this test failed (the
   // disabled hiring-owner choice form was drawn)
   it('a decided pack (AIV-P1-218): the recipient reviews, with no answer or choice form and nothing to send', () => {
     show(view(), { respondedAt: null, responses: [] }, true);

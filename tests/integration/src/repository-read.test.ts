@@ -673,7 +673,7 @@ describe('Scenario: A fork is never counted as authored work', () => {
     expect(items).toEqual([]);
     expect(commitCalls).toBe(calls);
     expect(en.evidence.repositoryStatus.fork).toBe(
-      "This repository is a fork. Forked code is not counted as the candidate's work.",
+      'This repository is a fork. Forked code is not counted as the candidate’s work.',
     );
   });
 });
@@ -882,7 +882,7 @@ describe('Scenario: No evidence is not evidence of absence', () => {
 });
 
 describe('Scenario Outline: Incomplete coverage is Unable to verify, never No evidence', () => {
-  it('GitHub marked the file listing as truncated: "Could not check: GitHub truncated the repository\'s file listing."', async () => {
+  it('GitHub marked the file listing as truncated: "Could not check: GitHub truncated the repository’s file listing."', async () => {
     const priya = await person('Priya Nair');
     repos.set('priya-credalent-example/rag-notes', {
       paths: ['README.md', 'notes/rank.py'],
@@ -893,10 +893,10 @@ describe('Scenario Outline: Incomplete coverage is Unable to verify, never No ev
     const { sourceId } = await read(priya, 'priya-credalent-example', 'priya-credalent-example', 'rag-notes');
     const docker = gradeFor(await refresh(priya.id), sourceId, 'Docker');
     expect(docker).toMatchObject({ grade: 'UNABLE_TO_VERIFY', reason: 'truncated_listing' });
-    expect(copy(docker)).toBe("Could not check: GitHub truncated the repository's file listing.");
+    expect(copy(docker)).toBe('Could not check: GitHub truncated the repository’s file listing.');
   });
 
-  it('the rate limit was reached before the files were read: "Could not check: GitHub\'s rate limit was reached.", and rescheduled', async () => {
+  it('the rate limit was reached before the files were read: "Could not check: GitHub’s rate limit was reached.", and rescheduled', async () => {
     const rana = await person('Rana Khoury');
     repos.set('rana-credalent-example/infra-kit', {
       paths: ['README.md', 'requirements.txt', 'kit/plan.py'],
@@ -916,7 +916,7 @@ describe('Scenario Outline: Incomplete coverage is Unable to verify, never No ev
     expect(items.map((i) => i.excerpt)).toEqual(['authored 7 of 7 commits']);
     const docker = gradeFor(await refresh(rana.id), sourceId, 'Docker');
     expect(docker).toMatchObject({ grade: 'UNABLE_TO_VERIFY', reason: 'rate_limited' });
-    expect(copy(docker)).toBe("Could not check: GitHub's rate limit was reached.");
+    expect(copy(docker)).toBe('Could not check: GitHub’s rate limit was reached.');
 
     const [again] = scheduled.slice(before);
     expect(again).toMatchObject({
@@ -1337,7 +1337,7 @@ describe("Feature: Re-read candidates' repositories when the classifier changes 
     const grades = await as(ALEX, w1, (ctx) =>
       evidence.listRepositorySkillGrades(ctx, arjun.id, qaJob.rubricVersionId),
     );
-    expect(copy(gradeFor(grades, sourceId, 'Playwright'))).toBe("Could not check: GitHub's rate limit was reached.");
+    expect(copy(gradeFor(grades, sourceId, 'Playwright'))).toBe('Could not check: GitHub’s rate limit was reached.');
     // Still on the older version, so the rescheduled refresh re-reads it.
     expect(await versionOf(w1, sourceId)).toBe(1);
     const [again] = scheduled.slice(before);

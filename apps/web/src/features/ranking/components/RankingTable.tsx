@@ -412,7 +412,22 @@ export function RankingTable({
               }),
           },
         })}
-        emptyMessage={ready && ready.total > 0 ? t('emptyFiltered') : t('empty')}
+        emptyMessage={
+          ready && ready.total > 0 ? (
+            t('emptyFiltered')
+          ) : ready?.awaitingRubric ? (
+            t('emptyNoGuide')
+          ) : (
+            <>
+              {t('empty')}{' '}
+              {ready && (
+                <Link href={jobPageHref(ready.jobId, 'import') as Route} className="underline underline-offset-3">
+                  {t('emptyAction')}
+                </Link>
+              )}
+            </>
+          )
+        }
         loading={view.status === 'loading'}
         loadingLabel={t('loading')}
         {...(ready &&

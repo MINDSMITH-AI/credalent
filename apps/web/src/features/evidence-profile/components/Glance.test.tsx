@@ -88,7 +88,7 @@ const show = (ui: React.ReactNode) => render(<IntlProvider {...intl}>{ui}</IntlP
 const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 
 describe('Scenario: The summary, reasons and proof of the top pick', () => {
-  it('reads "82% match", "#1 of 21", "Interview" and the top pick line, then "72% verified" and "7/11 skills at need"', () => {
+  it('reads "82% match", "#1 of 21", "Interview" and the top pick line, then "72% verified" and "7/11 competencies at need"', () => {
     show(<GlanceSummary row={priya} rows={rows} name="Priya Nair" cvFacts={null} actions={null} />);
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
     // The ring is the backed score only, named with its claim range (AGENTS.md 1.6).
@@ -100,7 +100,7 @@ describe('Scenario: The summary, reasons and proof of the top pick', () => {
     summary.getByText('Interview Priya Nair. Strongest match, and most of it is proven.');
     summary.getByText('72%');
     expect(summary.getByText('72%').parentElement?.textContent).toBe('72% verified');
-    expect(summary.getByText('7/11').parentElement?.textContent).toBe('7/11 skills at need');
+    expect(summary.getByText('7/11').parentElement?.textContent).toBe('7/11 competencies at need');
   });
 
   it('"Why" lists the two strengths and the gap, in words with an icon', () => {
@@ -181,14 +181,14 @@ describe('Scenario: Where they stand and what to ask', () => {
 });
 
 describe('Scenario Outline: Empty, loading, error and not-allowed states', () => {
-  it('no evidence beyond the CV: match "0%", verified "not yet available", "Needs more evidence"', () => {
+  it('no evidence beyond the CV: match "0%", verified "not yet available", "Needs evidence"', () => {
     const cvOnly = row('Priya Nair', 21, 0, null);
     show(
       <GlanceSummary row={cvOnly} rows={[...rows.slice(1), cvOnly]} name="Priya Nair" cvFacts={null} actions={null} />,
     );
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
     expect(summary.getByRole('img', { name: /^0 of 100 backed by evidence/ }).textContent).toBe('0%match');
-    summary.getByText('Needs more evidence');
+    summary.getByText('Needs evidence');
     summary.getByText('Too little is proven to tell yet. Ask Priya Nair for evidence.');
     expect(summary.getByText('Not yet available').closest('p')?.textContent).toBe('Not yet available verified');
   });

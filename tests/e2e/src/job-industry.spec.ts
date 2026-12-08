@@ -136,8 +136,8 @@ test('Scenario: No clear domain, and nothing changes until I save', async ({ pag
   await expect(page.getByText(/Credalent read this as/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /^For an? .* job/ })).toHaveCount(0);
 
-  // AIV-P1-165 "Add industry skills is a real button": a <button>, reached by Tab, opened by Enter and by Space.
-  const add = page.getByRole('button', { name: 'Add industry skills' });
+  // AIV-P1-165 "Add industry competencies is a real button": a <button>, reached by Tab, opened by Enter and by Space.
+  const add = page.getByRole('button', { name: 'Add industry competencies' });
   expect(await add.evaluate((element) => element.tagName)).toBe('BUTTON');
   await page.getByRole('button', { name: 'Remove' }).last().focus();
   await page.keyboard.press('Tab');

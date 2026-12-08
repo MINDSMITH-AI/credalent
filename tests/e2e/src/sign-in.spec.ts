@@ -32,7 +32,7 @@ test('Scenario: Email and password sign-in lands on My desk', async ({ page }) =
   await desk(page);
 });
 
-// The sign-in page's "Create a workspace" link is prefetched; on Azure dev a prefetch that landed after the form was
+// The sign-in page's "Create workspace" link is prefetched; on Azure dev a prefetch that landed after the form was
 // sent replaced the sign-in's state cookie and the callback failed (OAUTH_INVALID_RESPONSE).
 // SAFETY: mutation check: removed the 204 answer from the /signup route and the two prefetch assertions here -> the
 // sign-in ended on /sign-in?error=… instead of My desk, for each header
@@ -56,9 +56,9 @@ for (const headers of [
   });
 
 // The one link to /signup that goes through the Next router, whose fetch gets the 204 and falls back to a navigation.
-test('"Create a workspace" on the sign-in page opens the tenant sign-up', async ({ page }) => {
+test('"Create workspace" on the sign-in page opens the tenant sign-up', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByRole('link', { name: 'Create a workspace' }).click();
+  await page.getByRole('link', { name: 'Create workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Mock tenant sign-in' })).toBeVisible();
   await expect(page.getByText('Prompt: create', { exact: true })).toBeVisible();
 });
@@ -81,7 +81,7 @@ test('Scenario: On a shared computer Google always shows the account chooser', a
 
 const newAddress = (name: string) => `${name}.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`;
 const noWorkspace = (page: import('@playwright/test').Page) =>
-  expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+  expect(page.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
 
 test('Scenario: First-time Google sign-in creates the user, and a returning one is the same user', async ({
   page,
@@ -162,7 +162,7 @@ test('Scenario: The page offers only the two ways in and the artboard copy', asy
   ])
     await expect(page.getByRole('listitem').filter({ hasText: point })).toBeVisible();
   await expect(page.getByText('Sign in to see your jobs and candidates.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveAttribute('href', '/signup');
+  await expect(page.getByRole('link', { name: 'Create workspace' })).toHaveAttribute('href', '/signup');
   await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
@@ -281,7 +281,7 @@ test('the sign-in form works from the keyboard', async ({ page }) => {
     page.getByRole('button', { name: 'Forgot password?' }),
     page.getByRole('button', { name: 'Sign in', exact: true }),
     page.getByRole('button', { name: 'Continue with Google' }),
-    page.getByRole('link', { name: 'Create a workspace' }),
+    page.getByRole('link', { name: 'Create workspace' }),
   ]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();

@@ -29,7 +29,7 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 //
 // Where the app differs from the ticket's illustrative Gherkin:
 //  - My desk reads "N things need you today" (Simple mode, AIV-P1-266), not "4 things waiting on you"; "queues and pace"
-//    are now the "What needs you today" cards, and "step in on a quiet request" is the "waiting on proof" card.
+//    are now the "What needs you today" cards, and "step in on a quiet request" is the "waiting on evidence" card.
 //  - The Talent pool screen is hidden behind a flag (AIV-P1-330), so there are no pool matches; the invite-with-preview
 //    step from a pool match joins this journey with AIV-P2-022 (#136). The invitation with
 //    its preview is the interview invitation, which Hala Saleh gets when her Round 1 is scheduled.
@@ -204,7 +204,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   expect(count).toBeGreaterThan(0);
   await expect(lead).toContainText(`${count} thing${count === 1 ? ' needs' : 's need'} you today`);
   // The quiet request: Hala's, asked 2 days ago.
-  const quiet = cards.filter({ hasText: 'waiting on proof' });
+  const quiet = cards.filter({ hasText: 'waiting on evidence' });
   await expect(quiet).toContainText('Requested 2 days ago');
   await expectAccessible(page);
 

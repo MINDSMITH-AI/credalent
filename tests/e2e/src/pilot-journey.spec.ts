@@ -277,7 +277,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   const submit = page.getByRole('button', { name: t('scorecard.submit') });
   // The autosave disables Submit while it saves.
   await expect(submit).toBeEnabled();
-  // One competency rated of the job's scoring guide: the rest stay gaps once the person confirms it (AIV-P1-172).
+  // One competency rated of the job’s scoring guide: the rest stay gaps once the person confirms it (AIV-P1-172).
   const competencies = await page.getByRole('radiogroup', { name: /^Your assessment/ }).count();
   expect(competencies).toBeGreaterThan(1);
   await submit.click();

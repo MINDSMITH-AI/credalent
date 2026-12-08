@@ -36,7 +36,7 @@ test('Scenario: Header and views: opened from the sidebar, with its count', asyn
   ])
     await expect(views(page).getByRole('radio', { name })).toBeVisible();
   await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeChecked();
-  await expect(page.getByRole('link', { name: 'Import candidates' })).toHaveAttribute('href', '/app/jobs');
+  await expect(page.getByRole('link', { name: 'Add CVs' })).toHaveAttribute('href', '/app/jobs');
 });
 
 test('Scenario: A row shows what the first pass rests on', async ({ page }) => {

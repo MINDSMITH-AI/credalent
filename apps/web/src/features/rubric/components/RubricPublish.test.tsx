@@ -57,7 +57,7 @@ describe('Feature: Publish a job on the candidate site (AIV-P1-015)', () => {
     expect(
       screen.getByText('Shown: title, location, pay band, the six competencies and the level each needs.'),
     ).toBeTruthy();
-    expect(screen.getByText("Hidden: weights, the client's name, other candidates and all scores.")).toBeTruthy();
+    expect(screen.getByText('Hidden: weights, the client’s name, other candidates and all scores.')).toBeTruthy();
     expect(screen.getByText('Applications arrive in your Inbox.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Publish' }).hasAttribute('disabled')).toBe(false);
   });

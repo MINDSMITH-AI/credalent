@@ -13,7 +13,7 @@ test('a signed-out visitor sees the candidate navigation and footer, and no recr
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', { name: /^Credalent for candidates/ })).toBeVisible();
   // Only built pages are linked (AIV-P1-095): no CV check, Plans, Portfolio or Apply.
-  await expect(siteNav(page).getByRole('link')).toHaveText(['Jobs', 'Create account']);
+  await expect(siteNav(page).getByRole('link')).toHaveText(['Jobs', 'Create free account']);
   await expect(page.getByRole('link', { name: 'My applications' })).toHaveCount(0);
 
   const footer = page.getByRole('contentinfo');

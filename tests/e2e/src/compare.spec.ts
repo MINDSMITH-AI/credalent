@@ -27,7 +27,7 @@ async function compare(page: Page, names: string[]) {
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
   await expectSharedHeader(page, 'Compare candidates', 'Jobs');
 }
-const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared skill by skill' });
+const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
 const row = (page: Page, name: string) => grid(page).getByRole('row', { name: new RegExp(`^${name}`) });
 const lines = (page: Page) => page.getByRole('region', { name: 'What the figures say' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
@@ -37,7 +37,7 @@ const SIX = ['Priya Nair', 'Daniel Novak', 'Huda Al Mansoori', 'Tarek Mansour', 
 test('Scenario: Three compared, one row per skill, with computed stars and recommendation lines', async ({ page }) => {
   await compare(page, TRIO);
   await expect(page).toHaveTitle('Compare candidates · Credalent');
-  await expect(page.getByText('One row per skill. ★ marks who is strongest on it.')).toBeVisible();
+  await expect(page.getByText('One row per competency. ★ marks who is strongest on it.')).toBeVisible();
   // Each column: the match, the name and the suggestion.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
     'Skill',

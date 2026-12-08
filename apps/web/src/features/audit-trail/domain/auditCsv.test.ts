@@ -46,7 +46,7 @@ const reasonOf = (over: Partial<JobTrailEntry>) => rows([entry(over)])[0]?.[6];
 const madeBy = (actor: JobTrailEntry['actor']) => rows([entry({ actor })])[0]?.slice(2, 4);
 
 const HEADER = ['Time (UTC)', 'Action', 'Made by', 'Actor type', 'Kind', 'About', 'Reason', 'Change', 'Entry id'];
-const INTRO = `Audit trail for job ${JOB}, exported 2026-12-06 10:15:00 UTC by Ayesha Perera. Credalent records every change. Nobody is rejected without a person's decision.`;
+const INTRO = `Audit trail for job ${JOB}, exported 2026-12-06 10:15:00 UTC by Ayesha Perera. Credalent records every change. Nobody is rejected without a person’s decision.`;
 
 describe('auditCsv', () => {
   it.each<[Partial<JobTrailEntry>, string, string, string, string]>([
@@ -123,7 +123,7 @@ describe('auditCsv', () => {
       'Closed to Decision',
     ],
   ])('Scenario: Each audited action appears with who, when and why: %j', (over, words, about, note, change) => {
-    // Only a score change says what kind of change it is: a person's here.
+    // Only a score change says what kind of change it is: a person’s here.
     const kind = over.action === 'score.changed' ? 'Person decision' : '';
     expect(rows([entry({ ...over, note })])).toEqual([
       ['2026-11-18T09:30:00.000Z', words, 'Ayesha Perera', 'user', kind, about, note, change, ENTRY],
@@ -173,7 +173,7 @@ describe('auditCsv', () => {
     );
   });
 
-  // SAFETY: mutation check: read every score change as a person's -> the system cases failed (Kind said "Person decision")
+  // SAFETY: mutation check: read every score change as a person’s -> the system cases failed (Kind said "Person decision")
   it.each<[string, JobTrailEntry['actor'], Record<string, unknown>, string, string, string]>([
     [
       'new evidence',

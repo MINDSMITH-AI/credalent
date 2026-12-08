@@ -8,7 +8,7 @@ import type { WorkspaceRow, WorkspacesListView } from '../domain/workspaces.ts';
 import { WorkspaceDetail } from './WorkspaceDetail.tsx';
 import { WorkspacesList } from './WorkspacesList.tsx';
 
-// AIV-P2-036: the workspaces list and detail, rendered with the console's translations. Synthetic names (personas.md).
+// AIV-P2-036: the workspaces list and detail, rendered with the console’s translations. Synthetic names (personas.md).
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -128,9 +128,9 @@ describe('Scenario Outline: States', () => {
     expect(screen.getByText('No workspaces yet.')).toBeTruthy();
   });
 
-  it('the search matches nothing: No workspace matches "zzz".', () => {
+  it('the search matches nothing: No workspace matches “zzz”.', () => {
     list(ready([], 'zzz'));
-    expect(screen.getByText('No workspace matches "zzz".')).toBeTruthy();
+    expect(screen.getByText('No workspace matches “zzz”.')).toBeTruthy();
   });
 
   it('the request is slow: "Loading workspaces…" and a busy table', () => {

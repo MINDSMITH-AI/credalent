@@ -101,7 +101,7 @@ for (const theme of themes) {
       await expect(round(page, 1).getByLabel('Name')).toHaveValue('Phone screen', { timeout: 1000 });
     }).toPass();
     await round(page, 1).getByLabel('How it is held').selectOption('Phone');
-    await round(page, 1).getByRole('radio', { name: 'No competencies (a screen)' }).check();
+    await round(page, 1).getByRole('radio', { name: 'No competencies, the screening step only' }).check();
     await round(page, 2).getByLabel('Name').fill('Technical');
     await round(page, 2).getByLabel('How it is held').selectOption('In person');
     await round(page, 2).getByRole('radio', { name: 'Competencies I choose' }).check();
@@ -136,7 +136,7 @@ for (const theme of themes) {
     await expect(page.getByText('4 rounds: Phone screen, Technical, Panel, Round 4', { exact: true })).toBeVisible();
     await hydrated(editRounds);
     await editRounds.click();
-    await expect(editor.getByText("This job's own rounds.")).toBeVisible();
+    await expect(editor.getByText('This job’s own rounds.')).toBeVisible();
     await expect(round(page, 2).getByLabel('Name')).toHaveValue('Technical');
     await expect(round(page, 2).getByRole('checkbox', { name: 'System design' })).toBeChecked();
     await expect(round(page, 2).getByRole('checkbox', { name: 'Debugging' })).not.toBeChecked();
