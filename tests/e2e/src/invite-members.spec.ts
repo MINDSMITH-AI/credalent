@@ -216,7 +216,7 @@ test('Settings leads an admin to Members and roles', async ({ page }) => {
 test('only an admin opens Members: an interviewer does not find it', async ({ page }) => {
   await signIn(page, { email: 'rami@example.com' });
   await page.goto('/app/settings/members');
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members and roles' })).toHaveCount(0);
   await expect(page.getByRole('table', { name: 'Members and open invitations' })).toHaveCount(0);
 });
@@ -251,7 +251,10 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
 
 test('Scenario Outline: a link that matches no invitation does nothing', async ({ page }) => {
   await page.goto('/invite?token=not-a-real-token');
+  await expect(page).toHaveTitle('Invitation not valid · Credalent');
   await expect(page.getByRole('heading', { level: 1, name: 'Invitation not valid' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Credalent' })).toBeVisible();
   await expect(page.getByText(INVALID)).toBeVisible();
 });
 

@@ -13,6 +13,6 @@ test('a hiring owner sees no Talent pool, Decision packs or Value dashboard, and
     await expect(primary.getByRole('link', { name }), name).toHaveCount(0);
   for (const section of ['pool', 'packs', 'value']) {
     expect((await page.goto(`/app/${section}`))?.status(), section).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' }), section).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' }), section).toBeVisible();
   }
 });

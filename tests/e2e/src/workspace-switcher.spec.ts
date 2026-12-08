@@ -138,7 +138,7 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
     // The action refused and sent her to the 403 page by a path that names no workspace.
     expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
     await expect(page).toHaveURL(/\/no-access$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'No access' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();
     await expect(page.getByText(FORBIDDEN)).toBeVisible();
     // The page it landed on answers 403; no workspace id or name in the address bar or browser storage.
     expect((await page.reload())?.status()).toBe(403);
@@ -160,4 +160,15 @@ test('Scenario: A refused switch shows the 403 page', async ({ page }) => {
   } finally {
     await setCedar('active');
   }
+});
+
+// AIV-P1-346 "403 offers a way forward": with both memberships active, Yara's 403 page offers Back to desk, Switch
+// workspace (her other one, by name) and Sign out.
+test('Scenario: With more than one workspace, the 403 page offers to switch', async ({ page }) => {
+  expect((await page.goto('/no-access'))?.status()).toBe(403);
+  await expect(page.getByRole('link', { name: 'Back to desk' })).toHaveAttribute('href', '/app');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.getByText('Switch workspace', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Cedar Talent' })).toBeVisible();
+  await expectAccessibleInBothThemes(page);
 });

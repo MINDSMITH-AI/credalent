@@ -273,6 +273,8 @@ test('Scenario: The session lives only in a secure cookie', async ({ page, conte
 test('the sign-in form works from the keyboard', async ({ page }) => {
   await page.goto('/sign-in');
   for (const control of [
+    // The skip link on every page first (AIV-P1-346).
+    page.getByRole('link', { name: 'Skip to content' }),
     page.getByRole('link', { name: 'Credalent' }),
     page.getByLabel('Email'),
     page.getByRole('checkbox', { name: 'Keep me signed in' }),

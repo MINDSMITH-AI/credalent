@@ -19,7 +19,8 @@ const AP = 'ap@example.com';
 const MARIA = 'Maria Santos';
 const MESSAGE = 'Hi Maria, could you share a link to the merchant help assistant you shipped?';
 const CLAIM = 'Shipped a merchant help assistant used by 300 merchants.';
-const GONE = 'This link has expired. Reply to the email and the recruiter will send a new one.';
+// AIV-P1-346: a dead link is a 404 with one neutral line, whatever the reason.
+const GONE = 'Ask the person who sent it for a new link.';
 
 /** Runs `work` as AP in Demo, on its own connection. */
 async function asAp<T>(work: (ctx: WorkspaceContext, evidence: EvidenceContract) => Promise<T>) {

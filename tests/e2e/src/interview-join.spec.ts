@@ -338,7 +338,7 @@ for (const theme of themes)
     baseURL,
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    const closed = 'This interview link is no longer open. Reply to your invitation email if you need a new one.';
+    const closed = 'Ask the person who sent it for a new link.';
     const old = await rescheduledLink();
     const shown: string[] = [];
     for (const path of [old, `/i/${'a'.repeat(43)}`, '/i/not-a-token']) {
@@ -354,12 +354,21 @@ for (const theme of themes)
     await expectAccessible(page);
   });
 
+// SAFETY: mutation check: dropped the access strings from the (portal) layout's messages -> this test failed (no closed page mid-visit)
 test('Scenario: A link closes with its interview once its scorecard is submitted', async ({ page }) => {
   const path = await book('Meera Pillai', at(5, 9));
   await page.goto(path);
   await expect(page.getByRole('heading', { name: 'Before you join' })).toBeVisible();
+  const tick = page.getByRole('checkbox', { name: 'I have read the guidelines' });
+  await hydrated(tick);
   await rows(sql`update interviews.interview set status = 'completed' where id = ${id('Meera Pillai')}`);
+  // Closed mid-visit: the tick finds it closed, and the page says only what the 404 says, from the portal's own
+  // strings (AIV-P1-346).
+  await tick.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
+  await expect(page.getByText('Ask the person who sent it for a new link.')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Senior AI Engineer');
   await page.reload();
-  await expect(page.getByText('This interview link is no longer open.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Senior AI Engineer');
 });

@@ -25,7 +25,8 @@ import { approvedWorkspace } from './workspaces.ts';
 test.describe.configure({ mode: 'serial' });
 
 const CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
-const GONE = 'This link has expired. Reply to the email and the recruiter will send a new one.';
+// AIV-P1-346: a dead link is a 404 with one neutral line, whatever the reason.
+const GONE = 'Ask the person who sent it for a new link.';
 let workspaceId: string;
 let creatorUserId: string;
 let name: string;
@@ -195,10 +196,7 @@ test('Scenario: An expired or unknown token: the expiry message with Credalent b
   for (const link of [portalPath(token), portalPath('A'.repeat(43))]) {
     await page.goto(`${link}?workspace=${workspaceId}&accent=teal`);
     await expect(page.getByText(GONE)).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Credalent', exact: true })).toHaveAttribute(
-      'href',
-      '/',
-    );
+    await expect(page.getByRole('banner')).toContainText('Credalent');
     expect(await page.locator('body').innerText()).not.toMatch(/Gulf Talent Partners|powered by|Sara|Senior AI/);
     await expect(page.getByRole('img', { name: /logo$/ })).toHaveCount(0);
     await expect(page.locator(ACCENTS.map((a) => `[class*="accent-${a}"]`).join())).toHaveCount(0);

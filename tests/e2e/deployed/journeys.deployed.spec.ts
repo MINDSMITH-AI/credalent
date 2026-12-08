@@ -11,7 +11,7 @@ async function open(page: Page, path: string) {
   const response = await page.goto(path);
   expect(response?.ok(), `${path} answered ${response?.status()}`).toBe(true);
   await expect(page.getByRole('main')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' }), `${path}`).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' }), `${path}`).toHaveCount(0);
 }
 
 /** The first row link on the list at `listPath` whose href is `prefix` plus an id (never `prefix` + `new`). */

@@ -27,11 +27,27 @@ export async function expectAccessible(page: Page) {
       document
         .getAnimations()
         .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        // Not rendered (a closed <details>): it never runs, and axe does not read it.
+        .filter((a) => (a.effect as KeyframeEffect | null)?.target?.checkVisibility() !== false)
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
+  // Excluding the badge is not enough on a page Next streams after an error or a 404: the badge then sits first in the
+  // body, and its docs link would be the page's first link, which axe's region rule reads to tell a skip link. No build
+  // has the badge, so the audit runs on the page without it.
+  await page.evaluate(() => document.querySelector('nextjs-portal')?.remove());
   const { violations } = await new AxeBuilder({ page }).exclude('nextjs-portal').analyze();
   expect(violations.map(({ id, impact, nodes }) => ({ id, impact, targets: nodes.map((n) => n.target) }))).toEqual([]);
+}
+
+/**
+ * Presses Tab, then again while `next dev`'s dev-tools badge holds focus: on a page Next streams after an error or a
+ * 404 the badge comes first in the body. No build has it.
+ */
+export async function tab(page: Page) {
+  await page.keyboard.press('Tab');
+  for (let i = 0; i < 5 && (await page.evaluate(() => !!document.activeElement?.closest('nextjs-portal'))); i++)
+    await page.keyboard.press('Tab');
 }
 
 /**

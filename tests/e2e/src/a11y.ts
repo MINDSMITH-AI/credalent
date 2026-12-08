@@ -14,8 +14,16 @@ export async function setTheme(page: Page, theme: Theme) {
   await page.evaluate((value) => {
     document.documentElement.dataset['theme'] = value;
   }, theme);
-  // Colour transitions (120 ms) read as low contrast to axe until they end.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  // Colour transitions (120 ms) read as low contrast to axe until they end. One on an element not rendered (in a closed
+  // <details>, as the 403 page's workspace list) never runs, so it is not waited for.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => (a.effect as KeyframeEffect | null)?.target?.checkVisibility() !== false)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
 }
 
 /** axe clean in light and in dark, ending in light. Client state (an open dialog, a preview) survives the switch. */

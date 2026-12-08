@@ -154,12 +154,6 @@ export function AppShell({
     // Under 1024px the grid falls away: header, then the opened menu, then the page stack in one column.
     // Printed, only the page is: no top bar or sidebar (AIV-P1-165).
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] print:block">
-      <a
-        href="#content"
-        className="sr-only rounded-control bg-action px-3 py-2 font-semibold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 print:hidden"
-      >
-        {t('skipToContent')}
-      </a>
       <header className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-3 lg:col-start-2 print:hidden">
         <Button
           variant="ghost"

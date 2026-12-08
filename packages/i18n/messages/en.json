@@ -110,7 +110,6 @@
   "candidate": {
     "shell": {
       "titleTemplate": "%s · Credalent for candidates",
-      "skipToContent": "Skip to content",
       "wordmark": "Credalent",
       "audience": "for candidates",
       "siteTitle": "Credalent for candidates",
@@ -758,8 +757,20 @@
     }
   },
   "access": {
-    "forbiddenTitle": "No access",
+    "forbiddenTitle": "You do not have access to this",
     "forbidden": "You do not have access to this. Ask your workspace admin.",
+    "forbiddenGuest": "Sign in with an account that has access.",
+    "unauthorizedTitle": "Sign in to continue",
+    "unauthorizedBody": "You need to be signed in to open this page.",
+    "linkTitle": "This link does not work",
+    "linkBody": "Ask the person who sent it for a new link.",
+    "clientLinkBody": "Ask the recruiter who sent it for a new link.",
+    "backToDesk": "Back to desk",
+    "goToDesk": "Go to your desk",
+    "goToOverview": "Go to overview",
+    "browseJobs": "Browse jobs",
+    "goToCredalent": "Go to Credalent",
+    "switchWorkspace": "Switch workspace",
     "noWorkspaceTitle": "Create your workspace",
     "noWorkspaceLead": "You are signed in and not in a workspace yet. A workspace is your company’s private space in Credalent: its jobs, candidates and team. Create yours to add your first job.",
     "noWorkspace": "Joining a team instead? Ask your workspace admin to add you to their workspace.",
@@ -770,10 +781,11 @@
     "rejectedTitle": "Your workspace was not approved",
     "rejected": "Your workspace was not approved. Reason: {reason}",
     "signOut": "Sign out",
+    "signIn": "Sign in",
     "errorTitle": "Something went wrong. Try again.",
     "retry": "Try again",
-    "notFoundTitle": "We could not find that page.",
-    "home": "Go to the home page",
+    "notFoundTitle": "We could not find that page",
+    "notFound": "The address may be mistyped, or the page may have moved.",
     "saveFailed": "We could not save your changes. Try again.",
     "saveForbidden": "You do not have access to do this."
   },
@@ -5097,9 +5109,6 @@
   },
   "clientPack": {
     "pageTitle": "Shortlist",
-    "expired": "This link has expired. Ask your recruiter for a new one.",
-    "revoked": "This link is no longer active. Ask your recruiter for a new one.",
-    "unknown": "This link is not valid.",
     "limited": "Too many requests from here. Wait a minute and try again.",
     "sending": "Sending…",
     "error": {
@@ -5384,7 +5393,6 @@
     },
     "join": "Join the call in {tool}",
     "joinNote": "The call opens in its own window. Keep this page open beside it: your interviewer may send you a short task here.",
-    "gone": "This interview link is no longer open. Reply to your invitation email if you need a new one.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "We could not save this. Tick the box again.",
     "consent": {

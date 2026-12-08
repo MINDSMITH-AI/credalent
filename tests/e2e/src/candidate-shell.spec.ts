@@ -28,7 +28,7 @@ test('a signed-out visitor sees the candidate navigation and footer, and no recr
 test('pages that are not built answer 404', async ({ page }) => {
   for (const path of ['/candidates/plans', '/candidates/cv-check', '/candidates/plus/address', '/candidates/nowhere']) {
     expect((await page.goto(path))?.status(), path).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
     await expect(page.getByText('arrives with its own ticket')).toHaveCount(0);
   }
 });

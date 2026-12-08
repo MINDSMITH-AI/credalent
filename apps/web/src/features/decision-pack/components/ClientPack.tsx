@@ -30,7 +30,7 @@ export function ClientPack({
   const t = useTranslations('clientPack');
   if (!decided) return <ClientPage page={clientPageOf(view)} choices={choices} logoSrc={logoSrc} />;
   return (
-    <main className="mx-auto flex w-full max-w-260 flex-col gap-6 p-4 sm:p-8">
+    <main id="content" tabIndex={-1} className="mx-auto flex w-full max-w-260 flex-col gap-6 p-4 sm:p-8">
       <PackPreview
         preview={view}
         branding={{ name: view.workspace, logoSrc, accent: view.accent }}
@@ -43,13 +43,13 @@ export function ClientPack({
   );
 }
 
-/** An expired, revoked or unknown link: only which, with no candidate data. */
-export function ClientLinkGone({ status }: { status: 'expired' | 'revoked' | 'unknown' | 'limited' }) {
+/** Too many tries from one address: no candidate data. A dead link is the 404 page (AIV-P1-346). */
+export function ClientLinkLimited() {
   const t = useTranslations('clientPack');
   return (
-    <main className="mx-auto flex w-full max-w-180 flex-col gap-3 p-8">
+    <main id="content" tabIndex={-1} className="mx-auto flex w-full max-w-180 flex-col gap-3 p-8">
       <h1 className="font-display text-title text-text">{t('pageTitle')}</h1>
-      <p className="text-body text-text-2">{t(status)}</p>
+      <p className="text-body text-text-2">{t('limited')}</p>
     </main>
   );
 }

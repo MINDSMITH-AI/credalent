@@ -247,5 +247,5 @@ for (const [who, email] of [
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Decision packs' }),
     ).toHaveCount(0);
     expect((await page.goto('/app/packs'))?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
   });

@@ -17,7 +17,8 @@ import { AP, asAp, sendToYoussef, statusOf } from './portalRequest.ts';
 const ARABIC_CLAIM = 'I built a Gulf Arabic evaluation set for our assistant.';
 const COST_CLAIM = 'I cut cost per request by 40%.';
 const DONE = 'Thank you, Youssef. Your evidence has gone to the hiring team for Senior AI Engineer.';
-const GONE = 'This link has expired. Reply to the email and the recruiter will send a new one.';
+// AIV-P1-346: a dead link is a 404 with one neutral line, whatever the reason.
+const GONE = 'Ask the person who sent it for a new link.';
 const SENT = 'Your evidence has gone to the hiring team';
 
 // Tests in this file share Youssef's one open request: like every file here (no fullyParallel), they run in order.
@@ -291,7 +292,7 @@ test('Scenario: Expired or wrong link: the safe message, and no candidate or job
       where token_hash = encode(sha256(${token}::bytea), 'hex')`),
   );
   for (const link of [portalPath(token), portalPath('A'.repeat(43)), portalPath('not-a-token')]) {
-    await page.goto(link);
+    expect((await page.goto(link))?.status()).toBe(404);
     await expect(page.getByText(GONE)).toBeVisible();
     const text = await page.locator('body').innerText();
     expect(text).not.toMatch(/Youssef|Senior AI Engineer|Gulf Arabic/);

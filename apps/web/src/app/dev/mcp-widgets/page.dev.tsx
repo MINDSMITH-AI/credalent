@@ -21,7 +21,7 @@ export default async function McpWidgetHarness({
   const found = widgets.find((w) => w.name === widget);
   if (!found) notFound();
   return (
-    <main aria-label={`${found.name} host`}>
+    <main id="content" tabIndex={-1} aria-label={`${found.name} host`}>
       <h1 className="sr-only">{found.name}</h1>
       <HarnessClient name={found.name} html={found.html} theme={theme === 'dark' ? 'dark' : 'light'} />
     </main>

@@ -25,7 +25,11 @@ function Frame({ children }: { children: ReactNode }) {
           {t('shell.wordmark')}
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-[clamp(16px,4vw,32px)] py-10">
+      <main
+        id="content"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-[clamp(16px,4vw,32px)] py-10"
+      >
         {children}
       </main>
     </div>

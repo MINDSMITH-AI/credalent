@@ -1,6 +1,7 @@
 import { forbidden } from 'next/navigation';
 import { fileIdSchema } from '@/features/files/domain/files';
 import { getFiles } from '@/server/files';
+import { hasSession, unauthorizedJson } from '@/server/unauthorizedJson';
 import { inActiveWorkspace } from '@/server/workspace';
 
 // Opens a candidate's uploaded evidence file from a source chip (AIV-P1-045): the signed-in member's active workspace,
@@ -8,6 +9,7 @@ import { inActiveWorkspace } from '@/server/workspace';
 // file only, and every link issued is audited by the files module. The answer is a redirect to a link that reads that
 // one blob for 5 minutes. The path holds the opaque file id only; nothing about the file is logged.
 export async function GET(_request: Request, { params }: RouteContext<'/api/files/[id]/link'>): Promise<Response> {
+  if (!(await hasSession())) return unauthorizedJson();
   const id = fileIdSchema.safeParse((await params).id);
   const files = getFiles()?.files;
   if (!id.success || !files) return new Response(null, { status: 404 });

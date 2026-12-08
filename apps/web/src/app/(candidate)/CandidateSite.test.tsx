@@ -85,11 +85,8 @@ describe('CandidateSite', () => {
     expect(document.activeElement).toBe(menu);
   });
 
-  it('puts Skip to content first and points it at main', () => {
+  it('makes main the target of the root layout skip link', () => {
     renderSite(false);
-    const first = screen.getAllByRole('link')[0];
-    expect(first?.textContent).toBe('Skip to content');
-    expect(first?.getAttribute('href')).toBe('#content');
     expect(screen.getByRole('main').id).toBe('content');
   });
 });

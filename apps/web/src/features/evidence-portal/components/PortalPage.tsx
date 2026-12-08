@@ -137,7 +137,9 @@ export function PortalFrame({
           </div>
         )}
       </header>
-      <Main className={`${column} flex flex-col gap-6 pt-[clamp(28px,5vw,56px)] pb-16`}>{children}</Main>
+      <Main id="content" tabIndex={-1} className={`${column} flex flex-col gap-6 pt-[clamp(28px,5vw,56px)] pb-16`}>
+        {children}
+      </Main>
     </div>
   );
 }

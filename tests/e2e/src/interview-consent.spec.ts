@@ -305,7 +305,7 @@ test('Scenario: A closed or unknown link records nothing and shows the same clos
   await context.setExtraHTTPHeaders(ownAddress());
   const before = (await answers('Priya Nair')).length;
   await page.goto(`/i/${'b'.repeat(43)}`);
-  await expect(page.getByText('This interview link is no longer open.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your answers about the call' })).toHaveCount(0);
   expect((await answers('Priya Nair')).length).toBe(before);
 });

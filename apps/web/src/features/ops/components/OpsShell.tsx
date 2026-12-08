@@ -9,7 +9,6 @@ export type OpsSectionLink = { id: OpsSection; label: string; href?: Route | und
 
 export type OpsShellProps = {
   labels: {
-    skipToContent: string;
     home: string;
     overview: string;
     nav: string;
@@ -117,12 +116,6 @@ export function OpsShell({
   const current = (id: string) => (id === activeId ? 'page' : undefined);
   return (
     <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <a
-        href="#content"
-        className="sr-only rounded-control bg-action px-3 py-2 font-semibold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50"
-      >
-        {labels.skipToContent}
-      </a>
       <nav
         aria-label={labels.nav}
         className="flex flex-col gap-6 border-b border-border bg-surface px-3 py-4 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0"
