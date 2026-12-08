@@ -23,7 +23,7 @@ import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 // Engineer (assessed lower) and Senior Product Designer (no approved rubric). A hiring owner is granted only Senior AI
 // Engineer. The numbers are the formula's, not the ticket's illustrative 58 to 68 (owner decision, #404). Before the
 // interview, two more repositories cite "Python service engineering" at the same level: two stored results that change
-// nothing a person sees, shown as one line (AIV-P1-221).
+// nothing a person sees, not listed (AIV-P1-046).
 let recruiter: string;
 let owner: string;
 let sara: string;
@@ -200,13 +200,12 @@ for (const theme of themes) {
     }).toPass();
 
     const steps = region(page, 'Interview history and score changes').getByRole('listitem');
-    await expect(steps).toHaveCount(3);
+    await expect(steps).toHaveCount(2);
     await expect(steps.first()).toContainText(/^Round 1 · \d{1,2} \w{3} \d{4}/);
     await expect(steps.first()).toContainText(`Retrieval and evaluation: Supporting to Medium. ${NOTE}`);
     await expect(steps.first()).toContainText('Evidence score 55 to 75, out of 100.');
-    await expect(steps.nth(1)).toContainText(
-      /^Evidence assessed · .*Evidence score unchanged at 55 of 100\. Assessed 2 times, nothing changed\.$/,
-    );
+    // Scenario: Re-assessing without change adds no history entry: the two re-assessments that changed nothing are not listed.
+    await expect(steps.filter({ hasText: 'unchanged' })).toHaveCount(0);
     // Scenario: No history yet, as it was before the interview: only "Evidence assessed" with the first backed score.
     await expect(steps.last()).toContainText('Evidence assessed');
     await expect(steps.last()).toContainText('First assessment. Evidence score 55 of 100.');
@@ -230,9 +229,7 @@ for (const theme of themes) {
     );
     await expect(trail.getByRole('listitem').first()).toContainText(NOTE);
     await expect(trail.getByRole('listitem').first()).toContainText('Evidence score 55 to 75, out of 100.');
-    await expect(trail.getByRole('listitem').nth(1)).toContainText(
-      'Evidence score unchanged at 55 of 100. Assessed 2 times, nothing changed.',
-    );
+    await expect(trail.getByRole('listitem')).toHaveCount(2);
     await expect(trail.getByRole('listitem').last()).toContainText('· by you');
     await expectAccessible(page);
   });
