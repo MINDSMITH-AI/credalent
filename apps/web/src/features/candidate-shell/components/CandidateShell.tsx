@@ -60,12 +60,6 @@ export function CandidateShell({
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
   return (
     <div className="flex min-h-screen flex-col">
-      <a
-        href="#content"
-        className="sr-only rounded-control bg-action px-3 py-2 font-semibold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50"
-      >
-        {t('skipToContent')}
-      </a>
       <header className="border-b border-border bg-surface">
         <div className={`${container} flex flex-wrap items-center gap-x-6 gap-y-2 py-3`}>
           <Link href="/candidates" className="flex min-h-11 items-center gap-2.5 rounded-control">

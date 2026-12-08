@@ -7,7 +7,6 @@ import { links } from '../domain/links.ts';
 import { EvidenceCard, type EvidenceCardProps } from './EvidenceCard.tsx';
 
 export type MarketingHomeLabels = {
-  skipToContent: string;
   wordmark: string;
   homeLabel: string;
   navLabel: string;
@@ -65,12 +64,6 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
       <noscript>
         <style>{'.mk-reveal{opacity:1!important;transform:none!important}'}</style>
       </noscript>
-      <a
-        href="#main"
-        className="sr-only rounded-control bg-action px-3 py-2 font-semibold text-on-action focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50"
-      >
-        {l.skipToContent}
-      </a>
       <header className="sticky top-0 z-10 border-b border-border bg-bg">
         <div className={`${column} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5`}>
           <Link
@@ -107,7 +100,7 @@ export function MarketingHome({ labels: l, card, children, footer }: MarketingHo
         </div>
       </header>
 
-      <main id="main" className="flex-1">
+      <main id="content" tabIndex={-1} className="flex-1">
         <section className={`${column} flex flex-wrap items-center gap-x-14 gap-y-12 py-[clamp(48px,7vw,96px)]`}>
           <div className="flex min-w-0 flex-[6_1_440px] flex-col gap-6">
             <h1

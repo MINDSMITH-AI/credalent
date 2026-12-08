@@ -1,12 +1,60 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { AccessMessage } from '@/features/shell/components/AccessMessage.tsx';
+import { buttonClassName } from '@credalent/ui';
+import Link from 'next/link';
+import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 import { workspaceGate } from '@/features/shell/services/request.ts';
+import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
+import { signOut } from '@/features/sign-in/services/signOut.ts';
+import { getSessionUserId } from '@/server/auth';
+import { currentMembership, getWorkspaces } from '@/server/workspace';
 
 // What `forbidden()` renders, with HTTP 403: the request context refused the workspace, role or job (AIV-P0-010), or
 // the workspace takes no new work: suspended (AIV-P2-037), waiting for approval or not approved (AIV-P2-039).
+// A signed-in recruiter gets a way forward; anyone else is not told to ask a workspace admin (AIV-P1-346).
 export default async function Forbidden() {
-  const gate = await workspaceGate();
-  if (gate) return <AccessMessage {...gate} />;
-  const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return <AccessMessage title={t('access.forbiddenTitle')} body={t('access.forbidden')} />;
+  const [gate, t, userId] = await Promise.all([
+    workspaceGate(),
+    getTranslations(defaultLocale, defaultTimeZone),
+    getSessionUserId().catch(() => null),
+  ]);
+  const member = userId ? await currentMembership().catch(() => null) : null;
+  const mine = userId ? await getWorkspaces().listMyWorkspaces(userId) : [];
+  // Offered only with more than one membership, as the top bar's switcher is.
+  const others = mine.length > 1 ? mine.filter(({ id }) => id !== member?.workspaceId) : [];
+  return (
+    <StatusPage
+      code="403"
+      title={gate?.title ?? t('access.forbiddenTitle')}
+      body={gate?.body ?? t(member ? 'access.forbiddenMember' : 'access.forbiddenGuest')}
+    >
+      {userId && (
+        <Link href="/app" className={buttonClassName('primary')}>
+          {t('access.backToDesk')}
+        </Link>
+      )}
+      {others.length > 0 && (
+        <details className="w-full">
+          <summary className={`${buttonClassName('secondary')} cursor-pointer`}>{t('access.switchWorkspace')}</summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {others.map(({ id, name }) => (
+              <li key={id}>
+                <form action={switchWorkspace.bind(null, id)}>
+                  <button type="submit" className={buttonClassName('secondary')}>
+                    {name}
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {userId && (
+        <form action={signOut}>
+          <button type="submit" className={buttonClassName('secondary')}>
+            {t('access.signOut')}
+          </button>
+        </form>
+      )}
+    </StatusPage>
+  );
 }

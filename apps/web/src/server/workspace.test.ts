@@ -25,8 +25,8 @@ vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
   },
-  redirect: (to: string) => {
-    throw new Error(`NEXT_REDIRECT;${to}`);
+  unauthorized: () => {
+    throw new Error('NEXT_HTTP_ERROR_FALLBACK;401');
   },
 }));
 
@@ -95,11 +95,11 @@ describe('workspaceAction', () => {
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('403');
   });
 
-  it('no active workspace is 403, and no session goes to sign-in', async () => {
+  it('no active workspace is 403, and no session is the 401 page', async () => {
     fake.activeWorkspace.mockResolvedValue(null);
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('403');
     session.mockResolvedValue(null);
-    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('NEXT_REDIRECT;/sign-in');
+    await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('401');
     expect(handler).not.toHaveBeenCalled();
   });
 });

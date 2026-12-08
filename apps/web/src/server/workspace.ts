@@ -9,7 +9,7 @@ import {
 } from '@credalent/workspaces';
 import { annotateSpan, withSpan } from '@credalent/observability';
 import { createWorkspaces } from '@credalent/workspaces/composition';
-import { forbidden, redirect } from 'next/navigation';
+import { forbidden, unauthorized } from 'next/navigation';
 import { cache } from 'react';
 import type { z } from 'zod';
 import { getIdentity, getSessionUserId } from './auth';
@@ -22,12 +22,12 @@ let workspaces: WorkspacesContract | undefined;
 export const getWorkspaces = (): WorkspacesContract => (workspaces ??= createWorkspaces(getDb(), createAudit(getDb())));
 
 /**
- * Runs `fn` in the signed-in user's active workspace. No session goes to sign-in; no active workspace yet gives
+ * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives
  * null; not an active member there (removed, forged) renders the 403 page.
  */
 export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<{ value: T } | null> {
   const userId = await getSessionUserId();
-  if (!userId) redirect('/sign-in');
+  if (!userId) unauthorized();
   const workspaceId = await getWorkspaces().activeWorkspace(userId);
   if (!workspaceId) return null;
   // Opaque ids only on telemetry (AGENTS.md 1.2): the workspace, never the user's email.
@@ -50,7 +50,7 @@ export function workspaceSteps(workspaceId?: string): InWorkspace {
   let pinned = workspaceId;
   return async (work) => {
     const userId = await getSessionUserId();
-    if (!userId) redirect('/sign-in');
+    if (!userId) unauthorized();
     pinned ??= (await getWorkspaces().activeWorkspace(userId)) ?? undefined;
     if (!pinned) forbidden();
     annotateSpan({ 'workspace.id': pinned });

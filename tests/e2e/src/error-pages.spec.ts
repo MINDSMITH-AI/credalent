@@ -9,16 +9,19 @@ for (const theme of themes) {
     const response = await page.goto('/no-such-page');
     expect(response?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('no-such-page');
     await expectAccessible(page);
-    // Keyboard path: the link home is reached with Tab, in view, and Enter follows it.
-    const home = page.getByRole('link', { name: 'Go to the home page' });
+    await expect(page.getByText('404', { exact: true })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('Credalent');
+    // Keyboard path (AIV-P1-346): the skip link first, then "Sign in" (signed out), in view; Enter follows it.
     await page.keyboard.press('Tab');
-    await expect(home).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeFocused();
     expect(await focusInView(page)).toBe('visible');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(/\/sign-in/);
   });
 
   // /dev/crash throws while rendering (development only, like the gallery).

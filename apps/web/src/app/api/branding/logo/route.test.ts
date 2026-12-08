@@ -5,6 +5,7 @@ const LOGO = '0190d4a2-0000-7000-8000-000000000001';
 let reader: ((tx: unknown, workspaceId: string, fileId: string) => Promise<unknown>) | null;
 let logoFileId: string | null;
 vi.mock('@/server/files', () => ({ getCleanFileReader: () => reader }));
+vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'u1' }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({ getBranding: async () => ({ name: 'Gulf Talent Partners', accent: 'teal', logoFileId }) }),
   inActiveWorkspace: async <T>(fn: (ctx: unknown) => Promise<T>) => ({

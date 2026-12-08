@@ -54,7 +54,6 @@ export default async function WebsitePage() {
         />
       }
       labels={{
-        skipToContent: t('shell.skipToContent'),
         wordmark: t('app.title'),
         homeLabel: t('home.nav.home'),
         navLabel: t('home.nav.label'),

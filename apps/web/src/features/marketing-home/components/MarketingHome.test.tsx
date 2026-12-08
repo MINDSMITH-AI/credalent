@@ -9,7 +9,6 @@ afterEach(() => {
 });
 
 const labels: MarketingHomeLabels = {
-  skipToContent: 'Skip to content',
   wordmark: 'Credalent',
   homeLabel: 'Credalent home',
   navLabel: 'Website',

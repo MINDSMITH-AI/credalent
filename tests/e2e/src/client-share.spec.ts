@@ -305,11 +305,14 @@ test('Scenario Outline: Invalid links: expired and unknown links show only why',
   const expired = await linkMadeAt(new Date(Date.now() - 15 * DAY));
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(shareUrl(expired));
-  await expect(page.getByText('This link has expired. Ask your recruiter for a new one.')).toBeVisible();
-  await expectAccessible(page);
-  await page.goto(shareUrl('A'.repeat(43)));
-  await expect(page.getByText('This link is not valid.')).toBeVisible();
+  // AIV-P1-346: expired and unknown read alike, with HTTP 404.
+  for (const link of [shareUrl(expired), shareUrl('A'.repeat(43))]) {
+    const response = await page.goto(link);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1, name: 'This link does not work' })).toBeVisible();
+    await expect(page.getByText('Ask the recruiter who sent it for a new link.')).toBeVisible();
+    await expectAccessible(page);
+  }
   await context.close();
 });
 
@@ -442,7 +445,7 @@ test('Scenario: Revoke: the next open reads "This link is no longer active."', a
   const context = await browser.newContext();
   const client = await context.newPage();
   await client.goto(shareUrl(token));
-  await expect(client.getByText('This link is no longer active. Ask your recruiter for a new one.')).toBeVisible();
+  await expect(client.getByText('Ask the recruiter who sent it for a new link.')).toBeVisible();
   await context.close();
 });
 
