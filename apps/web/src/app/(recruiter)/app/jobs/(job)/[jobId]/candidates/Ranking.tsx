@@ -71,6 +71,7 @@ export function Ranking({
     });
 
   // AIV-P1-263, board S.3: the counts and top 3, the chart beside the selected candidate's panel, then the table.
+  // The "Who is ahead" card of Candidates.dc.html (AIV-P1-035) sits above the table; S.3 draws none.
   // Deviation: the board runs the panel beside the table too; here it sits beside the chart only, so the table keeps
   // its full width and has no sideways scroll at 1280 (AIV-P1-165 §9).
   return (
@@ -95,7 +96,7 @@ export function Ranking({
           </aside>
         </div>
       )}
-      {!data.awaitingRubric && data.rows.length > 0 && <StageChart rows={view.matchingRows} />}
+      {!data.awaitingRubric && data.rows.length > 0 && <StageChart rows={view.matchingRows} filtered={view.filtered} />}
       <RankingTable
         view={view}
         duplicates={duplicates}

@@ -12,19 +12,27 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
-import { CHART, STAGES, chartPoints, columnCentre, scoreY } from '../domain/stageChart.ts';
+import { CHART, STAGES, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
 
 const GRID = [0, 25, 50, 75, 100];
 
-export function StageChart({ rows }: { rows: CandidateRow[] }) {
+export function StageChart({ rows, filtered = false }: { rows: CandidateRow[]; filtered?: boolean }) {
   const t = useTranslations('ranking');
+  const tScore = useTranslations('score');
   const points = chartPoints(rows, (row) => {
     const name = rowName(row, t('unnamed'), t('nameNotRead'));
     return { name, initials: row.name && !row.fileName ? initials(row.name) : '?' };
   });
   const stage = (column: number) => t('stageChart.stage', { stage: column });
+  // The range as the table states it: the band for a claims-only row, nothing to add when no claim is open.
+  const range = (p: (typeof points)[number]) =>
+    p.band
+      ? tScore('upToBandCompact', p.band)
+      : p.bound > p.backed
+        ? tScore('upToCompact', { upTo: p.bound })
+        : t('stageChart.noClaims');
   const dot = (p: (typeof points)[number]) =>
-    t('stageChart.dot', { name: p.name, backed: p.backed, bound: p.bound, stage: stage(p.column) });
+    t('stageChart.dot', { name: p.name, backed: p.backed, range: range(p), stage: stage(p.column) });
 
   return (
     <section
@@ -38,7 +46,7 @@ export function StageChart({ rows }: { rows: CandidateRow[] }) {
         <p className="max-w-3xl text-meta text-text-2">{t('stageChart.caption')}</p>
       </div>
       {points.length === 0 ? (
-        <p className="px-5 pb-5 text-body text-text">{t('stageChart.empty')}</p>
+        <p className="px-5 pb-5 text-body text-text">{filtered ? t('emptyFiltered') : t('stageChart.empty')}</p>
       ) : (
         <div className="overflow-x-auto px-3 pb-4">
           <svg
@@ -48,7 +56,7 @@ export function StageChart({ rows }: { rows: CandidateRow[] }) {
             role="group"
             aria-label={t('stageChart.label', { count: points.length })}
           >
-            <g aria-hidden="true" className="text-[13px]">
+            <g aria-hidden="true" className="text-meta">
               {GRID.map((v) => (
                 <g key={v}>
                   <line x1={CHART.left} x2={CHART.right} y1={scoreY(v)} y2={scoreY(v)} className="stroke-border" />
@@ -57,22 +65,22 @@ export function StageChart({ rows }: { rows: CandidateRow[] }) {
                   </text>
                 </g>
               ))}
-              {Array.from({ length: STAGES }, (_, c) => c).map((c) => (
+              {Array.from({ length: STAGES }, (_, c) => (
                 <g key={c}>
                   {c > 0 && (
                     <line
-                      x1={columnCentre(c) - (columnCentre(1) - columnCentre(0)) / 2}
-                      x2={columnCentre(c) - (columnCentre(1) - columnCentre(0)) / 2}
+                      x1={columnEdge(c)}
+                      x2={columnEdge(c)}
                       y1={CHART.top}
                       y2={CHART.bottom}
                       className="stroke-border"
                     />
                   )}
-                  <text x={columnCentre(c)} y={290} textAnchor="middle" className="fill-text text-[14px] font-semibold">
+                  <text x={columnCentre(c)} y={290} textAnchor="middle" className="fill-text text-body font-semibold">
                     {stage(c)}
                   </text>
                   {!points.some((p) => p.column === c) && (
-                    <text x={columnCentre(c)} y={scoreY(50)} textAnchor="middle" className="fill-text-2">
+                    <text x={columnCentre(c)} y={scoreY(50)} textAnchor="middle" className="fill-text-3">
                       {t('stageChart.nobody')}
                     </text>
                   )}
@@ -116,7 +124,7 @@ export function StageChart({ rows }: { rows: CandidateRow[] }) {
                   y={scoreY(p.backed) + 4}
                   textAnchor="middle"
                   aria-hidden="true"
-                  className="fill-surface text-[13px] font-semibold"
+                  className="fill-surface text-meta font-semibold"
                 >
                   {p.initials}
                 </text>
@@ -142,7 +150,7 @@ export function StageChart({ rows }: { rows: CandidateRow[] }) {
                 <th scope="row">{p.name}</th>
                 <td>{stage(p.column)}</td>
                 <td>{p.backed}</td>
-                <td>{p.bound}</td>
+                <td>{range(p)}</td>
               </tr>
             ))}
           </tbody>

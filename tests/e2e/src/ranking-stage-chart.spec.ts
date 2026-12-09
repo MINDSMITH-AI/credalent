@@ -37,11 +37,15 @@ test('Scenario: Sara on the chart, with an accessible point', async ({ page }) =
   await expect(dot).toBeVisible();
   await expect(dot.locator('line[stroke-dasharray]')).toHaveCount(1);
   await expect(chart.getByText('Left to right is the interview process.')).toBeVisible();
-  // Keyboard path: Tab reaches the point.
-  await dot.focus();
-  await expect(dot).toBeFocused();
+  // Keyboard path: Tab from the chart's heading reaches the point, with a visible focus ring.
+  await chart.getByRole('heading', { name: 'Who is ahead, and how sure are we?' }).click();
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(dot).toBeFocused({ timeout: 250 });
+  }).toPass();
+  expect(await dot.evaluate((g) => getComputedStyle(g).outlineStyle)).not.toBe('none');
   await expect(
-    chart.getByRole('row', { name: new RegExp(`^Sara Al Qahtani Round 1 complete ${backed} ${bound}`) }),
+    chart.getByRole('row', { name: new RegExp(`^Sara Al Qahtani Round 1 complete ${backed} up to ${bound}`) }),
   ).toHaveCount(1);
 });
 
@@ -54,7 +58,7 @@ test('Scenario: Filters apply to the chart', async ({ page }) => {
   await expect(dots.first()).toHaveAccessibleName(/^Sara Al Qahtani, /);
   // No one matches: the chart says so instead of drawing empty axes.
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Nobody Called This');
-  await expect(chart.getByText('No one assessed yet')).toBeVisible();
+  await expect(chart.getByText('No candidates match these filters.')).toBeVisible();
   await expect(chart.locator('svg')).toHaveCount(0);
 });
 
@@ -67,16 +71,19 @@ test('Scenario: Neutral colours', async ({ page }) => {
 });
 
 test('Scenario: Stage filter narrows the chart', async ({ page }) => {
-  const { chart } = await openRanking(page);
-  const all = await chart.getByRole('img', { name: /if claims hold/ }).count();
-  await page.getByRole('combobox', { name: /Stage/ }).selectOption({ index: 1 });
-  await expect(async () => {
-    expect(await chart.getByRole('img', { name: /if claims hold/ }).count()).toBeLessThanOrEqual(all);
-  }).toPass();
+  const { table, chart } = await openRanking(page);
+  const dots = chart.getByRole('img', { name: /if claims hold|no open claims/ });
+  const stage = page.getByRole('combobox', { name: /Stage/ });
+  const options = await stage.locator('option').allTextContents();
+  await stage.selectOption({ index: 1 });
+  // The chart draws the filtered, scored rows (at most seven), the same people the table lists.
+  const listed = await table.getByRole('checkbox', { name: /^Select / }).count();
+  await expect(dots).toHaveCount(Math.min(listed, 7));
+  expect(options.length).toBeGreaterThan(1);
 });
 
 for (const theme of themes) {
-  test(`axe, keyboard and the snapshot (${theme}, reduced motion)`, async ({ page, context }) => {
+  test(`axe and the snapshot (${theme}, reduced motion)`, async ({ page, context }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const { chart } = await openRanking(page);

@@ -37,35 +37,52 @@ const row = (n: number, name: string, backed: number, upTo: number, round?: numb
     interview: { id: 'i', round, roundName: null, status: 'completed' as const, scheduledAt: null, today: false },
   }),
 });
-const show = (rows: CandidateRow[]) =>
+const show = (rows: CandidateRow[], filtered = false) =>
   render(
     <IntlProvider {...intl}>
-      <StageChart rows={rows} />
+      <StageChart rows={rows} filtered={filtered} />
     </IntlProvider>,
   );
 
 describe('Scenario: Accessible points', () => {
   it('names a dot with its figures and stage, as a keyboard stop, and repeats them in a table', () => {
-    show([row(1, 'Sara Haddad', 68, 84, 1), row(2, 'Arjun Menon', 55, 78)]);
-    const dot = screen.getByRole('img', { name: 'Sara Haddad, 68, up to 84 if claims hold, Round 1 complete' });
+    show([row(1, 'Sara Al Qahtani', 68, 84, 1), row(2, 'Arjun Menon', 55, 78)]);
+    const dot = screen.getByRole('img', { name: 'Sara Al Qahtani, 68, up to 84 if claims hold, Round 1 complete' });
     expect(dot.getAttribute('tabindex')).toBe('0');
-    expect(within(dot).getByText('SH')).toBeTruthy();
-    expect(screen.getByRole('row', { name: 'Arjun Menon Evidence assessed 55 78' })).toBeTruthy();
+    expect(within(dot).getByText('SA')).toBeTruthy();
+    expect(screen.getByRole('row', { name: 'Arjun Menon Evidence assessed 55 up to 78 if claims hold' })).toBeTruthy();
     expect(screen.getAllByText('Nobody yet')).toHaveLength(2);
   });
 });
 
 describe('Scenario: No candidates', () => {
   it('says no one is assessed and draws no axes', () => {
-    show([{ ...row(1, 'Sara Haddad', 0, 0), score: null }]);
+    show([{ ...row(1, 'Sara Al Qahtani', 0, 0), score: null }]);
     expect(screen.getByText('No one assessed yet')).toBeTruthy();
     expect(document.querySelector('svg')).toBeNull();
   });
 });
 
+describe('Scenario: Claims', () => {
+  it('states a claims-only row as its band, and says so when no claim is open', () => {
+    const claimsOnly = row(1, 'Arjun Menon', 0, 67);
+    if (claimsOnly.score) claimsOnly.score.band = { from: 60, to: 70 };
+    show([claimsOnly, row(2, 'Daniel Novak', 55, 55)]);
+    expect(
+      screen.getByRole('img', { name: 'Arjun Menon, 0, up to 60–70 if claims hold, Evidence assessed' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Daniel Novak, 55, no open claims, Evidence assessed' })).toBeTruthy();
+  });
+
+  it('says the filters match nobody, not that no one is assessed', () => {
+    show([], true);
+    expect(screen.getByText('No candidates match these filters.')).toBeTruthy();
+  });
+});
+
 describe('Scenario: Neutral colours', () => {
   it('draws dots in ink, never a status colour', () => {
-    show([row(1, 'Sara Haddad', 68, 84, 1)]);
+    show([row(1, 'Sara Al Qahtani', 68, 84, 1)]);
     expect(document.querySelector('circle')?.getAttribute('class')).toBe('fill-text');
     expect(document.querySelector('svg')?.innerHTML).not.toMatch(/ok-|danger|warn|red|green/);
   });

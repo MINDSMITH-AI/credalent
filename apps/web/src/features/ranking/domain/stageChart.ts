@@ -5,13 +5,14 @@ import type { CandidateRow } from './ranking.ts';
 export const CHART = { width: 1000, height: 304, left: 70, right: 980, top: 24, bottom: 264 } as const;
 export const STAGES = 4;
 /** The most dots drawn: the top of the filtered, scored rows (the table's first-7 convention). */
-export const CHART_MAX = 7;
+const CHART_MAX = 7;
 const MIN_SPACING = 31;
 const columnWidth = (CHART.right - CHART.left) / STAGES;
 
 /** Score 0-100 to a y coordinate, 264 to 24 as the artboard. */
 export const scoreY = (score: number) => CHART.bottom - (score / 100) * (CHART.bottom - CHART.top);
-export const columnCentre = (column: number) => CHART.left + columnWidth * (column + 0.5);
+export const columnEdge = (column: number) => CHART.left + columnWidth * column;
+export const columnCentre = (column: number) => columnEdge(column) + columnWidth / 2;
 
 /**
  * The column a row sits in: the last completed round, so "Round 1 complete" is column 1 and no interview is column 0.
@@ -23,12 +24,14 @@ export function stageColumn(interview: CandidateRow['interview']): number {
   return Math.min(interview.status === 'completed' ? interview.round : interview.round - 1, STAGES - 1);
 }
 
-export type ChartPoint = {
+type ChartPoint = {
   id: string;
   name: string;
   initials: string;
   backed: number;
   bound: number;
+  /** A claims-only row's band: its range is stated, never an exact "up to" its band's order contradicts (AIV-P1-277). */
+  band: { from: number; to: number } | null;
   column: number;
   x: number;
 };
@@ -49,7 +52,8 @@ export function chartPoints(
       id: row.id,
       ...display(row),
       backed: score.backedScore,
-      bound: score.upperBound,
+      bound: score.band?.to ?? score.upperBound,
+      band: score.band ? { from: score.band.from, to: score.band.to } : null,
       column,
       x: Math.round(columnCentre(column) + (index - (inColumn - 1) / 2) * spacing),
     };
