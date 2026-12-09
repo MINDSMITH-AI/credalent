@@ -153,7 +153,9 @@ export function MembersTable(props: MembersTableProps) {
   const { rows, jobs, clients, action, state, pending, dialog, onOpenDialog, onCloseDialog, link } = props;
   const t = useTranslations('members');
   const tc = useTranslations('tableCards');
-  const open = dialog && rows.find((r) => r.id === dialog.id);
+  // A member whose identity row is gone has no label; the buttons and dialogs still name someone.
+  const named = rows.map((row) => (row.label ? row : { ...row, label: t('unknownMember') }));
+  const open = dialog && named.find((r) => r.id === dialog.id);
   // The dialogs have no trigger of their own: focus goes back to the row's button that opened it, or stays put if the
   // row is gone.
   const opener = useRef<HTMLElement | null>(null);
@@ -163,7 +165,7 @@ export function MembersTable(props: MembersTableProps) {
     opener.current.focus();
   };
   const columns = cells.map((column) => ({ ...column, header: t(`table.${column.id}`) }));
-  const withActions = rows.map((row) => ({
+  const withActions = named.map((row) => ({
     ...row,
     actions: (
       <RowActions

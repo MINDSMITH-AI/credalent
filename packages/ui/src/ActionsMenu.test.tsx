@@ -52,4 +52,20 @@ describe('ActionsMenu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
+
+  // SAFETY: mutation check: dropped the [role=dialog] exception -> this test failed (the menu closed behind the dialog)
+  it('a press inside a dialog an action opened keeps the menu open, so focus can return to its trigger', async () => {
+    render(
+      <>
+        <dialog open aria-label="Confirm">
+          <button type="button">Inside the dialog</button>
+        </dialog>
+        <Menu onOther={vi.fn()} />
+      </>,
+    );
+    const button = screen.getByRole('button', { name: 'Actions' });
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole('button', { name: 'Inside the dialog' }));
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
 });

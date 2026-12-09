@@ -2850,6 +2850,7 @@
     }
   },
   "members": {
+    "unknownMember": "Unknown member",
     "roles": {
       "admin": "Workspace admin",
       "recruiter": "Recruiter",

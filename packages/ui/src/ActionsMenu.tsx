@@ -39,8 +39,10 @@ export function ActionsMenu({ label, primary, children, className }: ActionsMenu
       setOpen(false);
       button.current?.focus();
     };
+    // A press inside a dialog an action opened is not "away": the menu stays open behind it, so focus can return.
     const away = (e: PointerEvent) => {
-      if (!root?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as HTMLElement;
+      if (!root?.contains(target) && !target.closest?.('dialog, [role=dialog]')) setOpen(false);
     };
     const choose = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest('a')) setOpen(false);
