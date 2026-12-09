@@ -231,10 +231,10 @@ describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
     const says = { claim: 'counts as a claim', medium: 'Medium interview evidence' } as const;
     for (const rating of RATINGS) {
       const target = RATING_TARGET[rating];
-      expect(lines[rating], rating).toContain(target === null ? 'does not raise the proven level' : says[target]);
+      expect(lines[rating], rating).toContain(target === null ? 'does not raise the backed level' : says[target]);
     }
     expect(lines.partly_shown).toBe(
-      'recorded on the scorecard. It adds no evidence and does not raise the proven level.',
+      'recorded on the scorecard. It adds no evidence and does not raise the backed level.',
     );
   });
 

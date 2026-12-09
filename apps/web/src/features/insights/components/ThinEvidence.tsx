@@ -4,7 +4,7 @@ import { thinKey, type ThinRow } from '../domain/value.ts';
 
 // AIV-P2-027: "Where evidence is thin" on the Main artboard (docs/01-design/artboards/Main.dc.html). Thin evidence is a
 // gap to close, never a reason to reject (AGENTS.md 1.6). Deviations:
-// - "Draft evidence request" opens the shared evidence request preview here, for the top-ranked candidates the
+// - "Request evidence" opens the shared evidence request preview here, for the top-ranked candidates the
 //   competency's real work does not back yet ("Not sent yet": nothing is sent until the recruiter confirms), where the
 //   artboard links to a candidate's page (a competency backed for everyone ranked is not thin: nobody to ask);
 // - with nothing thin it says so; with the metrics unreadable it says that instead of listing nothing.
@@ -29,7 +29,7 @@ export function ThinEvidence({
   /** Null when the metrics could not be read. */
   rows: ThinRow[] | null;
   /**
-   * Each row's "Draft evidence request" button and, once opened, its preview (the evidence requests feature's own), by
+   * Each row's "Request evidence" button and, once opened, its preview (the evidence requests feature's own), by
    * `thinKey`.
    */
   drafts: ReadonlyMap<string, ReactNode>;

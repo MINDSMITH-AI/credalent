@@ -124,7 +124,7 @@ describe('loadCompare', () => {
           score: expect.objectContaining({
             backedScore: 68,
             verifiedScore: 34,
-            // A claim stays a claim: proven 0, claimed 3 (AGENTS.md 1.6).
+            // A claim stays a claim: backed 0, claimed 3 (AGENTS.md 1.6).
             skills: [
               { name: 'LLM systems in production', weightPercent: 25, levelNeeded: 4, proven: 5, claimed: 5 },
               { name: 'Arabic and bilingual NLP', weightPercent: 10, levelNeeded: 2, proven: 0, claimed: 3 },

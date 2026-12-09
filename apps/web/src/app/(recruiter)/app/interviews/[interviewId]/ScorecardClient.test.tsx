@@ -459,7 +459,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
     expect(lines).toEqual([
       'Strongly shown: adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source.',
       'Clearly shown: adds Medium interview evidence, at the level the job needs.',
-      'Partly shown: recorded on the scorecard. It adds no evidence and does not raise the proven level.',
+      'Partly shown: recorded on the scorecard. It adds no evidence and does not raise the backed level.',
       'Not shown: evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.',
       'Asked and answered: Counts as tested: rate the competency below.',
       'Not asked: Adds nothing and leaves a gap to close.',

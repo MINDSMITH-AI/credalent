@@ -12,7 +12,7 @@
 // - the ring is the shared MatchRing (104 px, unit "best"), not a 76 px copy; with nobody assessed it reads "No one
 //   assessed yet" instead of a figure (AGENTS.md 1.7);
 // - "Send shortlist" and "Decide Round 2" open the job's pack (the send-shortlist page is AIV-P1-268), "Review top 3"
-//   and "Ask N for proof" its ranking, "Add CVs" its Add CVs page; a hiring owner, who neither sends nor invites,
+//   and "Request evidence from N" its ranking, "Add CVs" its Add CVs page; a hiring owner, who neither sends nor invites,
 //   gets "Decide Round 2" or "Open candidates" (its ranking); each action is a secondary button (one primary per
 //   view) and its accessible name adds the job;
 // - the CVs line adds " · N assessed" (omitted with none): the ranking's count, so the Desk, Jobs and Candidates agree

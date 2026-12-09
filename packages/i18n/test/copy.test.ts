@@ -74,6 +74,12 @@ describe('the message catalogue', () => {
     expect(matching((text) => /\b20\d\d\b/.test(text))).toEqual([]);
   });
 
+  // AIV-P1-323: "proven" and "independently checked" claim more than a person can see; a score is "backed", work is "inspected".
+  // SAFETY: mutation check: put "proven at {level} of 5" back in ranking.reason.backedLevel -> "never says proven" failed
+  it('never says "proven", "proves" or "independently checked" in recruiter-facing text', () => {
+    expect(matching((text) => /\b(un)?prov(en|es)\b|independently checked/i.test(withoutArgs(text)))).toEqual([]);
+  });
+
   // AIV-P1-323: two trust words, "Inspected" and "Verified", and the DESIGN.md provenance labels in the app and on the site.
   it('uses the provenance labels and trust words of DESIGN.md: never "Independently corroborated" or "Candidate-submitted"', () => {
     expect(matching((text) => /independently|corroborated|candidate-submitted/i.test(text))).toEqual([]);

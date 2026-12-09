@@ -34,7 +34,7 @@ const sara = {
         proven: 3,
         upTo: 4,
         needed: 4,
-        text: 'Proven 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
+        text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
         limits: ['Authorship unverified.'],
         evidence: [
           {
@@ -62,7 +62,7 @@ const sara = {
         proven: 0,
         upTo: 3,
         needed: 3,
-        text: 'Proven 0 of 5. Up to 3 if claims hold. The job needs 3: 3 short.',
+        text: 'Backed 0 of 5. Up to 3 if claims hold. The job needs 3: 3 short.',
         limits: [],
         evidence: [
           {
@@ -127,7 +127,7 @@ test('Scenario: The card shows scores, provenance, strength and gaps', async ({ 
   const evaluation = card
     .getByRole('listitem')
     .filter({ has: card.getByRole('heading', { name: 'Evaluation design' }) });
-  await expect(evaluation).toContainText('Proven 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.');
+  await expect(evaluation).toContainText('Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.');
   await expect(evaluation.getByText('Strong', { exact: true })).toBeVisible();
   await expect(evaluation.getByText('Sent by the candidate', { exact: true })).toBeVisible();
   await expect(evaluation).toContainText('What it does not show: Authorship unverified.');

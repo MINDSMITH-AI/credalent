@@ -254,7 +254,7 @@ beforeAll(async () => {
         synthetic: true,
       }),
     );
-  // Sara as the Candidate artboard draws her: proven 5, 5, 3, 3, then two competencies resting on claims of level 4.
+  // Sara as the Candidate artboard draws her: backed 5, 5, 3, 3, then two competencies resting on claims of level 4.
   await work(
     sara,
     'LLM systems in production',

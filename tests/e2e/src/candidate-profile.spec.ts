@@ -248,39 +248,39 @@ for (const theme of themes) {
     await expect(
       section.getByRole('heading', { level: 3, name: 'At the needed level on 4 of 6 competencies' }),
     ).toBeVisible();
-    for (const legend of ['Proven by evidence', 'Claimed', 'What the job needs'])
+    for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
       await expect(section.getByText(legend, { exact: true })).toBeVisible();
     // Heaviest first, as "Competency by competency" orders them: [competency, line, verdict, the bar's text].
     const rows = [
       [
         'LLM systems in production',
-        'Proven 5 of 5 · job needs 4',
+        'Backed 5 of 5 · job needs 4',
         'Above the needed level',
         'proven 5, claimed 5, job needs 4',
       ],
       [
         'Retrieval and evaluation',
-        'Proven 5 of 5 · job needs 4',
+        'Backed 5 of 5 · job needs 4',
         'Above the needed level',
         'proven 5, claimed 5, job needs 4',
       ],
       [
         'Python service engineering',
-        'Proven 3 of 5 · job needs 3',
+        'Backed 3 of 5 · job needs 3',
         'At the needed level',
         'proven 3, claimed 3, job needs 3',
       ],
       [
         'Cost and reliability',
-        'Proven 2 of 5 · job needs 2',
+        'Backed 2 of 5 · job needs 2',
         'At the needed level',
         'proven 2, claimed 2, job needs 2',
       ],
-      ['Product judgement', 'Proven 2 of 5 · job needs 3', '1 short, claimed', 'proven 2, claimed 4, job needs 3'],
+      ['Product judgement', 'Backed 2 of 5 · job needs 3', '1 short, claimed', 'proven 2, claimed 4, job needs 3'],
       // AIV-P1-257: only her word from the Round 1 notes is cited, so nothing was inspected: no "2 short, claimed".
       [
         'Arabic and bilingual NLP',
-        'Proven 0 of 5 · job needs 2',
+        'Backed 0 of 5 · job needs 2',
         'Not inspected yet · claimed',
         'proven 0, claimed 4, job needs 2',
       ],
@@ -303,7 +303,7 @@ for (const theme of themes) {
     ).toHaveCount(6);
     await expect(
       section.getByText(
-        'Solid is proven, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
+        'Solid is backed, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
       ),
     ).toBeVisible();
     // AIV-P1-257: "Not inspected yet" is the neutral chip; a shortfall in inspected work keeps the warning tone.
@@ -734,7 +734,7 @@ for (const theme of themes) {
     await expect(summary).toContainText('#1 of 8');
     await expect(summary.getByText('Verify first', { exact: true })).toBeVisible();
     await expect(
-      summary.getByText('Ask Sara Al Qahtani for evidence first. A strong match, little of it verified.'),
+      summary.getByText('Request evidence from Sara Al Qahtani first. A strong match, little of it verified.'),
     ).toBeVisible();
     await expect(summary).toContainText('0% verified');
     await expect(summary).toContainText('4/6 competencies at need');
@@ -764,7 +764,7 @@ for (const theme of themes) {
     // Skills: a claim is striped and named as from the CV.
     await expect(
       page.getByRole('img', {
-        name: 'Arabic and bilingual NLP: 0 proven, up to 4 from the CV, not yet checked, need 2',
+        name: 'Arabic and bilingual NLP: 0 backed, up to 4 from the CV, not yet checked, need 2',
       }),
     ).toBeVisible();
 

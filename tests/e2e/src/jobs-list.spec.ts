@@ -37,9 +37,9 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
     /^(—Not yet available|\d+ of \d+)$/,
     'Approved',
-    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for evidence"), or
+    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Request evidence from 3"), or
     // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
-    /^(Add CVs|Review top \d|Ask \d+ for evidence|Send shortlist|Decide Round 2|Open candidates)$/,
+    /^(Add CVs|Review top \d|Request evidence from \d+|Send shortlist|Decide Round 2|Open candidates)$/,
   ]);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
@@ -112,7 +112,7 @@ for (const theme of themes) {
     await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
     await expectAccessible(page);
     // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283), and
-    // so does a next action read from My desk ("Ask 3 for evidence", AIV-P1-321); a next action that is a button stays.
+    // so does a next action read from My desk ("Request evidence from 3", AIV-P1-321); a next action that is a button stays.
     const table = page.getByRole('table', { name: 'Jobs' });
     await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
       fullPage: true,

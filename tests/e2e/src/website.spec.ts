@@ -148,7 +148,7 @@ test('Scenario Outline: The five steps', async ({ page }) => {
     'Agree what matters',
     'Collect the work',
     'See why each person ranks where they do',
-    'Interview only what is unproven',
+    'Interview only what is not yet backed',
     'Decide with the pack in front of you',
   ]);
 });

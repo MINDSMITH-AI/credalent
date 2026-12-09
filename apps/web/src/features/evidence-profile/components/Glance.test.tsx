@@ -120,16 +120,16 @@ describe('Scenario: A claim is shown as from the CV and counts zero', () => {
     show(<SkillBars skills={priyaSkills} />);
     const bar = screen.getByRole('img', { name: /^Test frameworks:/ });
     expect(bar.getAttribute('aria-label')).toBe(
-      'Test frameworks: 0 proven, up to 5 from the CV, not yet checked, need 4',
+      'Test frameworks: 0 backed, up to 5 from the CV, not yet checked, need 4',
     );
     const solid = bar.querySelector('.score-solid:not([data-part])') as HTMLElement;
     const claimed = bar.querySelector('[data-part="claimed"]') as HTMLElement;
     expect(solid.style.width).toBe('0%');
     expect(claimed.style.width).toBe('100%');
     expect(bar.textContent).toBe('0 / 4');
-    // A skill with nothing claimed above the proven level is named without "from the CV".
+    // A skill with nothing claimed above the backed level is named without "from the CV".
     expect(screen.getByRole('img', { name: /^Automated test suites:/ }).getAttribute('aria-label')).toBe(
-      'Automated test suites: 4 proven, need 4',
+      'Automated test suites: 4 backed, need 4',
     );
   });
 
@@ -189,7 +189,7 @@ describe('Scenario Outline: Empty, loading, error and not-allowed states', () =>
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
     expect(summary.getByRole('img', { name: /^0 of 100 backed by evidence/ }).textContent).toBe('0%match');
     summary.getByText('Needs evidence');
-    summary.getByText('Too little is inspected to tell yet. Ask Priya Nair for evidence.');
+    summary.getByText('Too little is inspected to tell yet. Request evidence from Priya Nair.');
     expect(summary.getByText('Not yet available').closest('p')?.textContent).toBe('Not yet available verified');
   });
 });

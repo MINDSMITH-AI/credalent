@@ -149,7 +149,7 @@ describe('Scenario Outline: The next action per job (AIV-P1-266)', () => {
 
   it('reads as the card says it', async () => {
     const t = await getTranslations('en', TZ);
-    expect(t('desk.simple.askProof', { count: 3 })).toBe('Ask 3 for evidence');
+    expect(t('desk.simple.askProof', { count: 3 })).toBe('Request evidence from 3');
     expect(nextAction({ ...none, verifyFirst: 3 })).toEqual({ kind: 'askProof', count: 3 });
     expect(nextAction({ ...none, shortlistToSend: 'pk1' })).toEqual({ kind: 'sendShortlist', packId: 'pk1' });
     expect(nextAction({ ...none, toInterview: 5 })).toEqual({ kind: 'reviewTop', count: 3 });

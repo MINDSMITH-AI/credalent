@@ -152,7 +152,7 @@ describe('PackPreview', () => {
     expect(
       within(sara).getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' }),
     ).toBeTruthy();
-    expect(within(sara).getByRole('list', { name: 'Proven by their work' }).textContent).toContain(
+    expect(within(sara).getByRole('list', { name: 'Backed by their work' }).textContent).toContain(
       'The candidate authored 412 of 460 commits in llm-eval-harness.',
     );
     expect(within(sara).getByRole('list', { name: 'Still their word: test in the interview' }).textContent).toContain(
@@ -173,7 +173,7 @@ describe('PackPreview', () => {
       within(arjun).getByRole('img', { name: '64 of 100 backed by evidence · up to 76 if claims hold' }),
     ).toBeTruthy();
     expect(within(arjun).getByText('Summary unavailable')).toBeTruthy();
-    expect(within(arjun).getByRole('list', { name: 'Proven by their work' }).textContent).toContain(
+    expect(within(arjun).getByRole('list', { name: 'Backed by their work' }).textContent).toContain(
       'LLM systems in production',
     );
     expect(within(arjun).getByRole('list', { name: 'Still their word: test in the interview' }).textContent).toContain(
@@ -282,7 +282,7 @@ const meridian: Preview = {
       upperBound: 38,
       facts: null,
       summary: { status: 'preparing' },
-      // "Claims never count as met": claimed at 4 and proven at 2 on LLM application engineering, which needs 3.
+      // "Claims never count as met": claimed at 4 and backed at 2 on LLM application engineering, which needs 3.
       levels: levels([0, 2], [0, 1], [2, 4], [0, 0], [0, 1]),
       questions: { status: 'not_suggested' },
       decision: null,
@@ -358,9 +358,9 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     const tiles = within(screen.getByRole('region', { name: 'At a glance' }));
     const items = tiles.getAllByRole('listitem').filter((li) => li.parentElement?.parentElement?.tagName === 'SECTION');
     expect(items).toHaveLength(4);
-    expect(tile('Top proven score').textContent).toBe('Top proven score16ObservedSara Al Qahtani, out of 100');
+    expect(tile('Top evidence score').textContent).toBe('Top evidence score16ObservedSara Al Qahtani, out of 100');
     expect(tile('Competencies met').textContent).toBe(
-      'Competencies met0 of 5ObservedNo one is proven at the level needed yet',
+      'Competencies met0 of 5ObservedNo one is backed at the level needed yet',
     );
     expect(tile('Assessed in depth').textContent).toBe(
       'Assessed in depth2 of 20ObservedChosen from 20 CVs by the recruiter',
@@ -390,7 +390,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     const [, saraRetrieval] = within(table).getAllByRole('row');
     const [bar] = within(saraRetrieval as HTMLElement).getAllByRole('img');
     expect(bar?.textContent).toBe('1 / 1');
-    expect(bar?.getAttribute('aria-label')).toBe('Proven 1 of 5. Up to 1 if claims hold. The job needs 3: 2 short.');
+    expect(bar?.getAttribute('aria-label')).toBe('Backed 1 of 5. Up to 1 if claims hold. The job needs 3: 2 short.');
   });
 
   it('Scenario: Side by side, with the numbers for every input method', async () => {
@@ -409,7 +409,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
       'Production MLOps15% of the score · needs 3',
       'Arabic NLP10% of the score · needs 3',
     ]);
-    const sentence = 'Proven 1 of 5. Up to 3 if claims hold. The job needs 3: 2 short.';
+    const sentence = 'Backed 1 of 5. Up to 3 if claims hold. The job needs 3: 2 short.';
     const [saraRetrieval] = within(rows[0] as HTMLElement).getAllByRole('img');
     expect(saraRetrieval?.textContent).toBe('1 / 3');
     expect(saraRetrieval?.getAttribute('aria-label')).toBe(sentence);
@@ -418,20 +418,20 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     await userEvent.tab();
     expect(document.activeElement).toBe(saraRetrieval);
     expect((await screen.findByRole('tooltip')).textContent).toBe(sentence);
-    expect(screen.getByText(/^Proven by work Credalent inspected$/)).toBeTruthy();
+    expect(screen.getByText(/^Backed by work Credalent inspected$/)).toBeTruthy();
     expect(screen.getByText('Still their word')).toBeTruthy();
     expect(screen.getByText('Level the job needs')).toBeTruthy();
     expect(
       screen.getByText(
-        'Nobody is proven at the level needed on any competency yet. Sara comes closest on Retrieval and Evaluation.',
+        'Nobody is backed at the level needed on any competency yet. Sara comes closest on Retrieval and Evaluation.',
       ),
     ).toBeTruthy();
   });
 
-  it('Scenario: Claims never count as met: Arjun claimed at 4, proven at 2, needing 3', () => {
+  it('Scenario: Claims never count as met: Arjun claimed at 4, backed at 2, needing 3', () => {
     show();
     expect(tile('Competencies met').textContent).toContain('0 of 5');
-    const line = screen.getByText(/^Nobody is proven at the level needed/);
+    const line = screen.getByText(/^Nobody is backed at the level needed/);
     expect(line.textContent).not.toMatch(/Arjun/);
   });
 
@@ -440,7 +440,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     show({ members: [sara, { ...arjun, levels: levels([0, 2], [0, 1], [3, 4], [0, 0], [0, 1]) }] });
     expect(tile('Competencies met').textContent).toContain('1 of 5');
     expect(
-      screen.getByText('Arjun is proven at the level needed on 1 of 5: LLM application engineering.'),
+      screen.getByText('Arjun is backed at the level needed on 1 of 5: LLM application engineering.'),
     ).toBeTruthy();
   });
 
@@ -455,8 +455,8 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
 
   it('Scenario Outline: every member’s backed score is 0', () => {
     show({ members: meridian.members.map((m) => ({ ...m, backedScore: 0 })) });
-    expect(tile('Top proven score').textContent).toBe(
-      'Top proven score0ObservedNo one in this pack has inspected work yet. That is a gap to close, not a reason to pass.',
+    expect(tile('Top evidence score').textContent).toBe(
+      'Top evidence score0ObservedNo one in this pack has inspected work yet. That is a gap to close, not a reason to pass.',
     );
   });
 
@@ -467,7 +467,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     // The cell names its member for the phone layout (AIV-P1-176), then "Not yet available".
     for (const r of rows) expect(within(r).getAllByRole('cell')[1]?.textContent).toBe('Arjun MenonNot yet available');
-    expect(screen.getByText(/^Nobody is proven at the level needed/).textContent).not.toMatch(/Arjun/);
+    expect(screen.getByText(/^Nobody is backed at the level needed/).textContent).not.toMatch(/Arjun/);
   });
 
   it('every assessment replaced: "Competencies met" is not yet available, never an observed 0', () => {
@@ -530,16 +530,18 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
   // SAFETY: mutation check: Sources showed a claim’s quote through EvidenceHighlight (`shown.claim` read as false) -> this test failed
   it('Scenario: A card in proven-score order with cited, highlighted evidence', () => {
     const list = cards();
-    expect(list.getByText('In order of proven score. A claim counts zero until someone can inspect it.')).toBeTruthy();
+    expect(
+      list.getByText('In order of evidence score. A claim counts zero until someone can inspect it.'),
+    ).toBeTruthy();
     const [sara, arjun] = list.getAllByRole('region');
     if (!sara || !arjun) throw new Error('two cards');
-    expect(sara.textContent).toMatch(/^1Sara Al QahtaniHighest proven score in this pack/);
+    expect(sara.textContent).toMatch(/^1Sara Al QahtaniHighest evidence score in this pack/);
     expect(
       within(sara).getByRole('img', { name: '16 of 100 backed by evidence · up to 41 if claims hold' }),
     ).toBeTruthy();
     expect(arjun.textContent).toMatch(/^2Arjun Menon4 below Sara Al Qahtani/);
-    const proven = column(sara, 'Proven by their work');
-    expect(within(sara).getByRole('list', { name: 'Proven by their work' }).textContent).toBe(
+    const proven = column(sara, 'Backed by their work');
+    expect(within(sara).getByRole('list', { name: 'Backed by their work' }).textContent).toBe(
       'Built the retrieval service end to end. [1]',
     );
     expect(within(proven).getByText('authored 301 of 340 commits').closest('mark')?.className).toMatch(/\bbg-hl\b/);
@@ -663,8 +665,8 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
       ],
     });
     const arjun = list.getByRole('region', { name: 'Arjun Menon' });
-    const proven = column(arjun, 'Proven by their work');
-    expect(proven.textContent).toBe('Proven by their workNo inspected work yet. A gap to close, not a reason to pass.');
+    const proven = column(arjun, 'Backed by their work');
+    expect(proven.textContent).toBe('Backed by their workNo inspected work yet. A gap to close, not a reason to pass.');
     expect(proven.querySelector('mark')).toBeNull();
     expect(list.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
       'Sara Al Qahtani',
@@ -678,8 +680,8 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
     const list = cards({
       members: [{ ...SARA, backedScore: 40, summary: { status: 'ready', summary: none } }],
     });
-    const proven = column(list.getByRole('region', { name: 'Sara Al Qahtani' }), 'Proven by their work');
-    expect(proven.textContent).toBe('Proven by their workNone stated in this summary.');
+    const proven = column(list.getByRole('region', { name: 'Sara Al Qahtani' }), 'Backed by their work');
+    expect(proven.textContent).toBe('Backed by their workNone stated in this summary.');
   });
 
   it('Scenario Outline: Summary states: preparing in a live region; unavailable with the competencies met and short', () => {
@@ -700,7 +702,7 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
     expect(within(sara).getByRole('status').textContent).toBe('Preparing summary');
     const arjun = list.getByRole('region', { name: 'Arjun Menon' });
     expect(within(arjun).getByText('Summary unavailable')).toBeTruthy();
-    expect(within(arjun).getByRole('list', { name: 'Proven by their work' }).textContent).toContain('Retrieval');
+    expect(within(arjun).getByRole('list', { name: 'Backed by their work' }).textContent).toContain('Retrieval');
     expect(within(arjun).getByRole('list', { name: 'Still their word: test in the interview' }).textContent).toContain(
       'Evaluation',
     );

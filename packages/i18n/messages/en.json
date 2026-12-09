@@ -61,7 +61,7 @@
           "body": "Every score cites its source and says how strong the evidence is. Claims are marked as claims, and count for nothing until something supports them."
         },
         "interview": {
-          "title": "Interview only what is unproven",
+          "title": "Interview only what is not yet backed",
           "body": "Each interview gets questions tied to the gaps in that candidate’s evidence. Scorecards move the score, with the reason recorded."
         },
         "decide": {
@@ -253,7 +253,7 @@
         },
         "work": {
           "title": "Your work counts",
-          "body": "Link a repository, a document, a shipped product or a closed deal. Recruiters see exactly what it proves."
+          "body": "Link a repository, a document, a shipped product or a closed deal. Recruiters see exactly what it shows."
         },
         "person": {
           "title": "Nobody is rejected automatically",
@@ -469,8 +469,8 @@
     "backedUpToBandCompact": "{backed} of 100 backed by evidence · up to {from}–{to} if claims hold",
     "upToBandCompact": "up to {from}–{to} if claims hold",
     "unavailable": "Score cannot be shown",
-    "level": "Proven {proven} of {levels} · job needs {needed}",
-    "levelBar": "Proven {proven} of {levels}, claimed {claimed}, the job needs {needed}",
+    "level": "Backed {proven} of {levels} · job needs {needed}",
+    "levelBar": "Backed {proven} of {levels}, claimed {claimed}, the job needs {needed}",
     "aboveNeed": "Above the needed level",
     "meetsNeed": "At the needed level",
     "short": "{short, plural, other {# short}}",
@@ -483,14 +483,14 @@
   "againstNeed": {
     "title": "Against what the job needs",
     "intro": "Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide.",
-    "introShape": "Where the proven shape falls inside the needed one, there is a gap.",
+    "introShape": "Where the backed shape falls inside the needed one, there is a gap.",
     "radar": "Radar of {count, plural, one {# competency} other {# competencies}}. {levels}",
-    "legendProven": "Proven by evidence",
+    "legendProven": "Backed by evidence",
     "legendClaimed": "Claimed",
     "legendNeeded": "What the job needs",
     "summary": "At the needed level on {meets} of {count, plural, one {# competency} other {# competencies}}",
-    "bar": "{name}: proven {proven}, claimed {claimed}, job needs {needed}",
-    "footnote": "Solid is proven, striped is claimed, and the tall line is the level the job needs.",
+    "bar": "{name}: backed {proven}, claimed {claimed}, job needs {needed}",
+    "footnote": "Solid is backed, striped is claimed, and the tall line is the level the job needs.",
     "gapsClose": "{gaps, plural, =1 {The one gap} =2 {The two gaps} other {The # gaps}} would close if their claims hold.",
     "gapsCloseSome": "{closing} of the {gaps} gaps would close if their claims hold."
   },
@@ -2305,7 +2305,7 @@
       "2": "Does routine tasks alone.",
       "3": "Does the job’s usual work alone, with results to show.",
       "4": "Handles the hard cases and guides others.",
-      "5": "Designs the approach others follow, proven in real use."
+      "5": "Designs the approach others follow, shown in real use."
     },
     "mandatoryNote": "Mandatory never rejects anyone automatically. Every candidate stays in the ranking and a person decides.",
     "type": {
@@ -2562,12 +2562,12 @@
     },
     "packShared": {
       "subject": "Shortlist ready for your decision: {jobTitle}",
-      "preheader": "{count, plural, one {# candidate} other {# candidates}}, with what is proven and what still needs testing.",
+      "preheader": "{count, plural, one {# candidate} other {# candidates}}, with what is backed and what still needs testing.",
       "status": "Decision needed",
       "detail": "Shortlist",
       "heading": "The shortlist is ready for your decision",
       "intro": "{sender} at {workspace} prepared a shortlist of {count} for {jobTitle}. Open it to choose who to interview.",
-      "body": "For each candidate you will see what their work proves against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}}, and what still rests on their word.",
+      "body": "For each candidate you will see what their work shows against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}}, and what still rests on their word.",
       "expires": "<hl>The link works until {expiresAt, date, fullDate}.</hl> Ask the recruiter for a new one after that.",
       "callout": "Credalent recommends. You decide. No candidate is contacted from the shortlist page.",
       "button": "Open the shortlist"
@@ -2860,7 +2860,7 @@
       "decideRound2": "Decide Round 2",
       "reviewTop": "Review top {count}",
       "openCandidates": "Open candidates",
-      "askProof": "Ask {count} for evidence",
+      "askProof": "Request evidence from {count}",
       "nextLabel": "{action}: {job}",
       "jobs": "Your jobs",
       "noJobs": "No open jobs yet.",
@@ -3183,14 +3183,14 @@
       "note": "This is how the hiring owner will see this pack. Nothing is sent or downloaded from this page.",
       "back": "Back to the pack",
       "prepared": "Prepared {date, date, fullDate} · Confidential",
-      "lead": "{count, plural, one {# candidate} other {# candidates}}, scored out of 100 against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}} you approved. You see what their work proves, what still rests on their word, and what the recruiter knows about them. Raw CVs stay with the recruiter.",
-      "strengths": "Proven by their work",
+      "lead": "{count, plural, one {# candidate} other {# candidates}}, scored out of 100 against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}} you approved. You see what their work shows, what still rests on their word, and what the recruiter knows about them. Raw CVs stay with the recruiter.",
+      "strengths": "Backed by their work",
       "risks": "Still their word: test in the interview",
       "noStrengths": "No competency reaches the needed level on inspected work yet.",
       "noProven": "No inspected work yet. A gap to close, not a reason to pass.",
       "candidates": "The candidates",
-      "order": "In order of proven score. A claim counts zero until someone can inspect it.",
-      "first": "Highest proven score in this pack",
+      "order": "In order of evidence score. A claim counts zero until someone can inspect it.",
+      "first": "Highest evidence score in this pack",
       "level": "Level with {name}",
       "below": "{points} below {name}",
       "questions": "Questions worth asking",
@@ -3325,12 +3325,12 @@
       "empty": "This pack has no candidates yet.",
       "tiles": "At a glance",
       "asOf": "Counts as of {date, date, fullDate}.",
-      "top": "Top proven score",
+      "top": "Top evidence score",
       "topDetail": "{name}, out of 100",
       "topNone": "No one in this pack has inspected work yet. That is a gap to close, not a reason to pass.",
       "met": "Competencies met",
       "metValue": "{met} of {total}",
-      "metNone": "No one is proven at the level needed yet",
+      "metNone": "No one is backed at the level needed yet",
       "assessed": "Assessed in depth",
       "assessedValue": "{assessed} of {read}",
       "assessedDetail": "Chosen from {read, plural, one {# CV} other {# CVs}} by the recruiter",
@@ -3340,17 +3340,17 @@
       "formedPack": "In this pack",
       "table": "Side by side, competency by competency",
       "levels": "Levels 0 to 5. The tick is what the job needs.",
-      "legendProven": "Proven by work Credalent inspected",
+      "legendProven": "Backed by work Credalent inspected",
       "legendClaimed": "Still their word",
       "legendNeeded": "Level the job needs",
       "competency": "Competency",
       "weight": "{weight}% of the score · needs {needed}",
       "cell": "{proven} / {upTo}",
-      "detail": "Proven {proven} of 5. Up to {upTo} if claims hold. The job needs {needed}: {state, select, above {above the level needed} meets {at the level needed} other {{short} short}}.",
+      "detail": "Backed {proven} of 5. Up to {upTo} if claims hold. The job needs {needed}: {state, select, above {above the level needed} meets {at the level needed} other {{short} short}}.",
       "notAvailable": "Not yet available",
-      "none": "Nobody is proven at the level needed on any competency yet.",
-      "closest": "Nobody is proven at the level needed on any competency yet. {name} comes closest on {list}.",
-      "metLine": "{name} is proven at the level needed on {count} of {total}: {list}."
+      "none": "Nobody is backed at the level needed on any competency yet.",
+      "closest": "Nobody is backed at the level needed on any competency yet. {name} comes closest on {list}.",
+      "metLine": "{name} is backed at the level needed on {count} of {total}: {list}."
     },
     "results": {
       "open": "Email the results",
@@ -3600,7 +3600,7 @@
     },
     "reason": {
       "backed": "Largest part of the evidence score:",
-      "backedLevel": ", proven at {level} of 5.",
+      "backedLevel": ", backed at {level} of 5.",
       "claim": "No work inspected yet. Largest claim:",
       "claimShort": "Largest claim:",
       "claimLevel": ", claimed at {level} of 5. A claim counts 0."
@@ -3660,10 +3660,10 @@
         "label": "Scatter of {count, plural, one {# candidate} other {# candidates}}: match on the horizontal axis, verified share on the vertical",
         "dot": "{name}: {match}% match, {verified}% verified",
         "interviewZone": "Interview now",
-        "proofZone": "Strong match · ask for evidence",
+        "proofZone": "Strong match · request evidence",
         "interviewZoneEmpty": "No one yet meets the bar on every must-have",
         "interviewZoneNote": "Interview now: a match of 70% or more with at least half of it verified.",
-        "proofZoneNote": "Strong match · ask for evidence: a match of 60% or more with less than half of it verified.",
+        "proofZoneNote": "Strong match · request evidence: a match of 60% or more with less than half of it verified.",
         "hatchNote": "The striped bar after a dot is what claims could add. It is not backed by evidence yet.",
         "topNotPlotted": "{names} {count, plural, one {is} other {are}} in your top 3 but not plotted: no verified share yet.",
         "upToColumn": "Up to if claims hold",
@@ -3686,10 +3686,10 @@
         "atNeed": "{meets} / {count}",
         "atNeedLabel": "competencies at the need",
         "verifiedLabel": "verified",
-        "legend": "Solid: proven by evidence. Striped: from the CV, not yet checked. Tick: what the job needs.",
+        "legend": "Solid: backed by evidence. Striped: from the CV, not yet checked. Tick: what the job needs.",
         "barText": "{proven} / {needed}",
-        "bar": "{name}: {proven} proven, need {needed}",
-        "barClaimed": "{name}: {proven} proven, up to {claimed} from the CV, need {needed}",
+        "bar": "{name}: {proven} backed, need {needed}",
+        "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, need {needed}",
         "fullProfile": "Full profile",
         "none": "Choose a candidate’s match to see their competencies here."
       }
@@ -3821,9 +3821,9 @@
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is verified.",
         "interview": "Interview {name}. A strong match, and most of it is verified.",
-        "verifyFirst": "Ask {name} for evidence first. A strong match, little of it verified.",
+        "verifyFirst": "Request evidence from {name} first. A strong match, little of it verified.",
         "maybe": "{name} could fit. Look at the gaps before deciding.",
-        "moreEvidence": "Too little is inspected to tell yet. Ask {name} for evidence."
+        "moreEvidence": "Too little is inspected to tell yet. Request evidence from {name}."
       },
       "notReady": "The assessment is not ready yet. A match and a suggestion follow once it is.",
       "invite": "Invite to interview",
@@ -3845,10 +3845,10 @@
       "askIntro": "The two weakest areas against the job.",
       "askNote": "The questions are suggestions for the person who interviews: they change no score, stage or rank.",
       "skills": "Competencies",
-      "legend": "Solid: proven · Striped: from the CV, not yet checked · Tick: needed",
+      "legend": "Solid: backed · Striped: from the CV, not yet checked · Tick: needed",
       "barText": "{proven} / {needed}",
-      "bar": "{name}: {proven} proven, need {needed}",
-      "barClaimed": "{name}: {proven} proven, up to {claimed} from the CV, not yet checked, need {needed}",
+      "bar": "{name}: {proven} backed, need {needed}",
+      "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, not yet checked, need {needed}",
       "proof": "The evidence behind it",
       "detail": "Full detail"
     }
@@ -4607,7 +4607,7 @@
     },
     "ratingEffects": {
       "not_shown": "evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.",
-      "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the proven level.",
+      "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the backed level.",
       "clearly_shown": "adds Medium interview evidence, at the level the job needs.",
       "strongly_shown": "adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source."
     },
@@ -4768,7 +4768,7 @@
   },
   "jobEvidence": {
     "title": "Evidence by competency",
-    "intro": "What each candidate’s work proves, competency by competency. A gap is something to ask for, not a reason to reject. Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited.",
+    "intro": "What each candidate’s work shows, competency by competency. A gap is something to ask for, not a reason to reject. Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited.",
     "caption": "Evidence by competency, in ranking order",
     "candidate": "Candidate",
     "column": "{name} needs {needed}",
@@ -5053,12 +5053,12 @@
       "job": {
         "0": "Why is the first candidate ranked above the second?",
         "1": "Who would move most if their claims hold?",
-        "2": "Draft evidence requests for the bottom three"
+        "2": "Request evidence from the bottom three"
       },
       "candidates": {
         "0": "Why is the first candidate ranked above the second?",
         "1": "Who would move most if their claims hold?",
-        "2": "Draft evidence requests for the bottom three"
+        "2": "Request evidence from the bottom three"
       },
       "rubric": {
         "0": "Which competency carries the most weight?",
@@ -5066,7 +5066,7 @@
       },
       "evidence": {
         "0": "Which competencies are most often still to check in interview?",
-        "1": "Draft evidence requests for the bottom three"
+        "1": "Request evidence from the bottom three"
       },
       "import": {
         "0": "Who would move most if their claims hold?",
@@ -5143,7 +5143,7 @@
       "footer": "Nothing changes until you confirm.",
       "failed": "That did not go through. Nothing was changed.",
       "moved": "{name} is planned for Round {round}. Nobody was contacted.",
-      "drafted": "Draft evidence request saved for {name}. Nothing was sent.",
+      "drafted": "Evidence request drafted for {name}. Nothing was sent.",
       "cancelled": "Cancelled. Nothing changed.",
       "stale": "This changed since the preview. Here is the new preview.",
       "expired": "This preview has expired. Ask again.",
@@ -5338,8 +5338,8 @@
       "lead": "Competencies backed by real work for 3 or fewer of the top 10 candidates. Thin evidence is a gap to close, not a reason to reject.",
       "detail": "{job} · weight {weight}%",
       "backed": "{backed} of {of} backed",
-      "draft": "Draft evidence request",
-      "draftLabel": "Draft evidence request for {competency}, {job}",
+      "draft": "Request evidence",
+      "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide."
     },
     "jobs": {
