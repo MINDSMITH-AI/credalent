@@ -61,6 +61,8 @@ Azure dev also sets `AUTH_URL` to the app's public origin (built from the enviro
 
 ## Owner steps still open
 
+The authentication hardening of PR #1270 (second factor, sign-out, secrets, delete links) has its own ordered steps and commands: [apply-auth-hardening.md](apply-auth-hardening.md).
+
 **Post-logout address (AIV-P1-399).** On the recruiter app registration, add `https://ca-aivera-web-dev.greenground-7c8cb7a4.centralindia.azurecontainerapps.io/sign-in` as a redirect URI (Authentication, Web), so the tenant's sign-out returns to the app; until then the tenant shows its own "signed out" page.
 
 <a id="second-factor-owner"></a>**Second factor (AIV-P1-396), before the deploy that ships it.** Without it, operators cannot open `/ops` and admins cannot open settings on dev.

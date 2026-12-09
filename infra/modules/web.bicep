@@ -22,6 +22,8 @@ param entraRecruiterClientId string
 param entraCandidateClientId string = ''
 @description('Google OAuth client id for recruiter "Continue with Google" (AIV-P0-928, docs/runbooks/recruiter-sign-in.md). Empty until the owner creates it and writes google-client-secret to the vault: the Google button stays hidden.')
 param googleClientId string = ''
+@description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the acr value the tenant sets after a second factor, when its ID token does not list mfa in amr (docs/runbooks/apply-auth-hardening.md). Empty leaves the setting out: only amr counts.')
+param entraMfaAcr string = ''
 @description('The uploads storage account\'s blob endpoint (modules/storage.bicep, AIV-P0-016).')
 param blobUrl string
 @description('The AI service\'s internal URL and app registration audience (AIV-P2-068); empty when it is not deployed.')
@@ -51,13 +53,22 @@ var candidateSecrets = empty(entraCandidateClientId)
         keyVaultUrl: '${keyVaultUri}secrets/entra-candidate-client-secret'
         identity: appIdentityId
       }
+      // The candidate side's own session secret list (AIV-P1-399): the pilot and production refuse to start without it.
+      {
+        name: 'candidate-auth-secret'
+        keyVaultUrl: '${keyVaultUri}secrets/candidate-auth-secret'
+        identity: appIdentityId
+      }
     ]
 var candidateEnv = empty(entraCandidateClientId)
   ? []
   : [
       { name: 'AUTH_ENTRA_CANDIDATE_CLIENT_ID', value: entraCandidateClientId }
       { name: 'AUTH_ENTRA_CANDIDATE_CLIENT_SECRET', secretRef: 'entra-candidate-client-secret' }
+      { name: 'CANDIDATE_AUTH_SECRET', secretRef: 'candidate-auth-secret' }
     ]
+// AIV-P1-396: the tenant's second-factor acr, only when the owner found the ID token needs it.
+var mfaAcrEnv = empty(entraMfaAcr) ? [] : [{ name: 'AUTH_ENTRA_MFA_ACR', value: entraMfaAcr }]
 // Google sign-in (AIV-P0-928): added only once the client exists, for the same reason.
 var googleSecrets = empty(googleClientId)
   ? []
@@ -121,6 +132,9 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${keyVaultUri}secrets/notifications-encryption-key'
           identity: appIdentityId
         }
+        // The delete-data links' own versioned keys (AIV-P1-408). Must exist in the vault before an apply; the pilot and
+        // production refuse to start without them.
+        { name: 'delete-link-keys', keyVaultUrl: '${keyVaultUri}secrets/delete-link-keys', identity: appIdentityId }
       ], candidateSecrets, googleSecrets)
     }
     template: {
@@ -154,6 +168,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PLATFORM_OPERATOR_EMAILS', secretRef: 'platform-operator-emails' }
             { name: 'ACS_WEBHOOK_KEY', secretRef: 'acs-webhook-key' }
             { name: 'NOTIFICATIONS_ENCRYPTION_KEY', secretRef: 'notifications-encryption-key' }
+            { name: 'DELETE_LINK_KEYS', secretRef: 'delete-link-keys' }
             // The public origin: the container listens on 0.0.0.0:3000, so without this Auth.js redirects to https://0.0.0.0:3000.
             { name: 'AUTH_URL', value: 'https://${appName}.${environment.properties.defaultDomain}' }
             // Uploads (AIV-P0-016). With scanning off the web app settles uploads itself after re-checking the blob.
@@ -163,7 +178,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Email, invitations and public listings (AIV-P1-165); on needs NOTIFICATIONS_ENCRYPTION_KEY and AUTH_URL, set above.
             { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, aiServiceEnv)
+          ], candidateEnv, googleEnv, mfaAcrEnv, aiServiceEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }
