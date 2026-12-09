@@ -1,7 +1,8 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Dialog, DialogFooter, Label, Textarea } from '@credalent/ui';
+import { Button, Card, Dialog, DialogFooter, IconButton, Label, Textarea } from '@credalent/ui';
+import { Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import type { NotesView } from '../domain/notes.ts';
 
@@ -86,9 +87,11 @@ export function NotesPanel({ view }: { view: NotesView }) {
                       closeLabel={t('close')}
                       closeDisabled={view.pending}
                       trigger={
-                        <Button size="compact" aria-describedby={`${id}-${note.id}`}>
-                          {t('delete')}
-                        </Button>
+                        <IconButton
+                          label={t('delete')}
+                          aria-describedby={`${id}-${note.id}`}
+                          icon={<Trash2 aria-hidden="true" className="size-4" />}
+                        />
                       }
                     >
                       <DialogFooter>

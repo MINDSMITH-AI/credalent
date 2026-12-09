@@ -9,6 +9,7 @@ import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import {
   Button,
   Dialog,
+  IconButton,
   DialogFooter,
   Input,
   Label,
@@ -17,12 +18,12 @@ import {
   StatusBadge,
   SuccessBanner,
 } from '@credalent/ui';
+import { Clock } from 'lucide-react';
 import { createContext, use, useId } from 'react';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { ReminderView } from '../domain/reminder.ts';
 import type { TimeOfferView } from '../domain/timeOffer.ts';
-import { EnvelopeIcon } from './CalendarIcons.tsx';
 
 /** What the two buttons call, from the page: `offer` is null for who cannot schedule. */
 export const TimeOfferActions = createContext<{ offer: TimeOfferView | null; reminder: ReminderView | null }>({
@@ -36,11 +37,13 @@ export function LetPickButton({ row, times }: { row: InterviewRow; times: string
   const { offer } = use(TimeOfferActions);
   if (!offer) return null;
   return (
-    // Pulled to the edge by its own padding: the artboard's has none.
-    <Button size="compact" variant="ghost" className="-ms-3 self-start" onClick={() => offer.onOpen(row, times)}>
-      <EnvelopeIcon className="size-3.5" />
-      {t('timeOffer.open', { name: firstNameOf(row.candidate) ?? t('timeOffer.them') })}
-    </Button>
+    <IconButton
+      variant="ghost"
+      className="self-start"
+      label={t('timeOffer.open', { name: firstNameOf(row.candidate) ?? t('timeOffer.them') })}
+      icon={<Clock aria-hidden="true" className="size-4" />}
+      onClick={() => offer.onOpen(row, times)}
+    />
   );
 }
 

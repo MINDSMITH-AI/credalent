@@ -7,6 +7,7 @@ import {
   Button,
   buttonClassName,
   Chip,
+  IconButton,
   IconChip,
   DataTable,
   Input,
@@ -16,6 +17,7 @@ import {
   ValueBasis,
   type DataTableColumn,
 } from '@credalent/ui';
+import { Archive, ArchiveRestore } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -60,13 +62,18 @@ function ActionCell({
 }) {
   const t = useTranslations('people');
   return (
-    <Button
-      size="compact"
+    <IconButton
+      label={t(`archive.${mode}`)}
       aria-label={t(`archive.${mode}Name`, { name: row.name ?? t('all.unnamed') })}
+      icon={
+        mode === 'restore' ? (
+          <ArchiveRestore aria-hidden="true" className="size-4" />
+        ) : (
+          <Archive aria-hidden="true" className="size-4" />
+        )
+      }
       onClick={() => void onPreview(mode, [target(row)])}
-    >
-      {t(`archive.${mode}`)}
-    </Button>
+    />
   );
 }
 
