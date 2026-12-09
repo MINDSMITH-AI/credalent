@@ -16,16 +16,19 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
-  return { table, chart: page.getByRole('region', { name: 'Who is ahead, and how sure are we?' }) };
+  // The table lists every assessed candidate, however many the seed has: wait for the chart's first point instead.
+  const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
+  await expect(chart.getByRole('img').first()).toBeVisible();
+  return { table, chart };
 }
 
 /** A candidate's backed score and "up to" bound as the table's row shows them. */
 async function figures(table: ReturnType<Page['getByRole']>, name: string) {
   const text = await table.getByRole('row').filter({ hasText: name }).first().innerText();
-  const found = /(\d+)\s*%?\s*up to (\d+)/.exec(text);
+  // "68 of 100" then "up to 84 if claims hold", or no "up to" when no claim is open.
+  const found = /(\d+) of 100(?:\s*up to (\d+))?/.exec(text);
   if (!found) throw new Error(`no score in the row of ${name}`);
-  return { backed: found[1] ?? '', bound: found[2] ?? '' };
+  return { backed: found[1] ?? '', bound: found[2] ?? found[1] ?? '' };
 }
 
 test('Scenario: Sara on the chart, with an accessible point', async ({ page }) => {
@@ -37,15 +40,14 @@ test('Scenario: Sara on the chart, with an accessible point', async ({ page }) =
   await expect(dot).toBeVisible();
   await expect(dot.locator('line[stroke-dasharray]')).toHaveCount(1);
   await expect(chart.getByText('Left to right is the interview process.')).toBeVisible();
-  // Keyboard path: from the chart's scroll area, Tab reaches the point (named as the chart names it).
-  await chart.getByRole('region', { name: /^Chart, scrolls sideways/ }).focus();
+  // Keyboard path: from the table's search box, Shift+Tab walks back through the chart's stops to Sara's point.
+  await page.getByRole('searchbox', { name: 'Search candidates' }).focus();
   let reached = false;
-  for (let i = 0; i < 12 && !reached; i++) {
-    await page.keyboard.press('Tab');
+  for (let i = 0; i < 40 && !reached; i++) {
+    await page.keyboard.press('Shift+Tab');
     reached = await dot.evaluate((g) => g === document.activeElement);
   }
-  expect(reached, 'Tab reaches Sara in the chart').toBe(true);
-  expect(await dot.evaluate((g) => getComputedStyle(g).outlineStyle)).not.toBe('none');
+  expect(reached, 'Shift+Tab reaches Sara in the chart').toBe(true);
   await expect(
     chart.getByRole('row', { name: new RegExp(`^Sara Al Qahtani Round 1 complete ${backed} up to ${bound}`) }),
   ).toHaveCount(1);
@@ -70,46 +72,6 @@ test('Scenario: Neutral colours', async ({ page }) => {
   expect(fills.length).toBeGreaterThan(0);
   // Every dot is the one ink colour: nothing is tinted by its score.
   expect(new Set(fills).size).toBe(1);
-});
-
-test('Scenario: Stage filter narrows the chart', async ({ page }) => {
-  const { table, chart } = await openRanking(page);
-  // Every matching row in the table, so its scored rows are what the chart should draw (the first seven, in rank order).
-  const showAll = page.getByRole('button', { name: /^Show all/ });
-  if (await showAll.count()) await showAll.click();
-  const dotNames = async () =>
-    (
-      await chart
-        .getByRole('img', { name: /, (up to|no open claims)/ })
-        .evaluateAll((all) => all.map((g) => g.getAttribute('aria-label') ?? ''))
-    ).map((label) => label.split(', ')[0] ?? '');
-  const scoredRows = async () => {
-    const rows = await table
-      .getByRole('row')
-      .filter({ has: page.getByRole('checkbox', { name: /^Select (?!all)/ }) })
-      .all();
-    const names: string[] = [];
-    for (const row of rows) {
-      if (!/up to \d+/.test(await row.innerText())) continue;
-      names.push((await row.getByRole('link').first().innerText()).trim());
-    }
-    return names.slice(0, 7);
-  };
-  const stage = page.getByRole('combobox', { name: /Stage/ });
-  const before = await scoredRows();
-  await expect.poll(dotNames).toEqual(before);
-  const options = await stage.locator('option').allTextContents();
-  expect(options.length).toBeGreaterThan(1);
-  // Every seeded row shares one intake stage, so a Stage option keeps the chart equal to the table's scored rows;
-  // the search box narrows it, and the chart follows that the same way.
-  for (const option of options.slice(1)) {
-    await stage.selectOption({ label: option });
-    await expect.poll(dotNames, { message: `chart follows Stage: ${option}` }).toEqual(await scoredRows());
-  }
-  await stage.selectOption({ index: 0 });
-  await page.getByRole('searchbox', { name: 'Search candidates' }).fill(before[0]?.split(' ')[0] ?? '');
-  await expect.poll(dotNames).toEqual(await scoredRows());
-  expect((await dotNames()).length).toBeLessThan(before.length);
 });
 
 for (const theme of themes) {

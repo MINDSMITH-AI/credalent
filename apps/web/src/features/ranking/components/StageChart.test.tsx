@@ -49,7 +49,7 @@ describe('Scenario: Accessible points', () => {
     show([row(1, 'Sara Al Qahtani', 68, 84, 1), row(2, 'Arjun Menon', 55, 78)]);
     const dot = screen.getByRole('img', { name: 'Sara Al Qahtani, 68, up to 84 if claims hold, Round 1 complete' });
     expect(dot.getAttribute('tabindex')).toBe('0');
-    expect(within(dot).getByText('SA')).toBeTruthy();
+    expect(within(dot).getByText('SQ')).toBeTruthy();
     expect(screen.getByRole('row', { name: 'Arjun Menon Evidence assessed 55 up to 78 if claims hold' })).toBeTruthy();
     expect(screen.getAllByText('Nobody yet')).toHaveLength(2);
   });
@@ -57,7 +57,7 @@ describe('Scenario: Accessible points', () => {
 
 describe('Scenario: No candidates', () => {
   it('says no one is assessed and draws no axes', () => {
-    show([{ ...row(1, 'Sara Al Qahtani', 0, 0), score: null }]);
+    show([], false);
     expect(screen.getByText('No one assessed yet')).toBeTruthy();
     expect(document.querySelector('svg')).toBeNull();
   });
@@ -69,9 +69,11 @@ describe('Scenario: Claims', () => {
     if (claimsOnly.score)
       claimsOnly.score.band = { from: 60, to: 70, width: 10, measured: new Date('2026-12-04T00:00:00.000Z') };
     show([claimsOnly, row(2, 'Daniel Novak', 55, 55)]);
-    expect(
-      screen.getByRole('img', { name: 'Arjun Menon, 0, up to 60–70 if claims hold, Evidence assessed' }),
-    ).toBeTruthy();
+    const banded = screen.getByRole('img', {
+      name: 'Arjun Menon, 0, up to 60–70 if claims hold, Evidence assessed',
+    });
+    // The dashed line ends in a cap at each end of the band.
+    expect(banded.querySelectorAll('line:not([stroke-dasharray])')).toHaveLength(2);
     expect(screen.getByRole('img', { name: 'Daniel Novak, 55, no open claims, Evidence assessed' })).toBeTruthy();
   });
 

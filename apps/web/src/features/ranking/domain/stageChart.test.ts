@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CandidateRow, RowInterview } from './ranking.ts';
-import { chartPoints, columnCentre, scoreY, stageColumn } from './stageChart.ts';
+import { chartInitials, chartPoints, columnCentre, scoreY, stageColumn } from './stageChart.ts';
 
 const interview = (round: number, status: RowInterview['status']): RowInterview => ({
   id: 'i',
@@ -69,5 +69,13 @@ describe('stageChart', () => {
     ).map((p) => p.x);
     for (let i = 1; i < xs.length; i++) expect((xs[i] ?? 0) - (xs[i - 1] ?? 0)).toBeGreaterThanOrEqual(31);
     expect(((xs[0] ?? 0) + (xs[6] ?? 0)) / 2).toBeCloseTo(columnCentre(0), 0);
+  });
+});
+
+describe('chartInitials', () => {
+  it('draws first and last initials as the artboard does', () => {
+    expect(chartInitials('Sara Al Qahtani')).toBe('SQ');
+    expect(chartInitials('Omar Al Suwaidi')).toBe('OS');
+    expect(chartInitials('Madonna')).toBe('M');
   });
 });

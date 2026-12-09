@@ -1,10 +1,11 @@
 import type { CandidateRow } from './ranking.ts';
+import { scored } from './simple.ts';
 
 // The "Who is ahead, and how sure are we?" chart (AIV-P1-035). Pure: stage mapping and the artboard's scale.
 
 export const CHART = { width: 1000, height: 304, left: 70, right: 980, top: 24, bottom: 264, labelY: 290 } as const;
 export const STAGES = 4;
-/** The most dots drawn: the top of the filtered, scored rows (the table's first-7 convention). */
+/** The most dots drawn: the top seven scored rows, so the labels stay readable. */
 const CHART_MAX = 7;
 const MIN_SPACING = 31;
 const columnWidth = (CHART.right - CHART.left) / STAGES;
@@ -41,9 +42,10 @@ export function chartPoints(
   rows: CandidateRow[],
   display: (row: CandidateRow) => { name: string; initials: string },
 ): ChartPoint[] {
-  const scored = rows.flatMap((row) => (row.score ? [{ row, score: row.score }] : [])).slice(0, CHART_MAX);
-  const columns = scored.map(({ row }) => stageColumn(row.interview));
-  return scored.map(({ row, score }, i) => {
+  const top = scored(rows).slice(0, CHART_MAX);
+  const columns = top.map((row) => stageColumn(row.interview));
+  return top.map((row, i) => {
+    const { score } = row;
     const column = columns[i] ?? 0;
     const inColumn = columns.filter((c) => c === column).length;
     const index = columns.slice(0, i).filter((c) => c === column).length;
@@ -58,4 +60,11 @@ export function chartPoints(
       x: Math.round(columnCentre(column) + (index - (inColumn - 1) / 2) * spacing),
     };
   });
+}
+
+/** First and last initials, as the artboard draws them ("Sara Al Qahtani" is "SQ"); one word gives one letter. */
+export function chartInitials(name: string) {
+  const words = name.split(/\s+/).filter(Boolean);
+  const [first, last] = [words[0], words.at(-1)];
+  return ((first?.[0] ?? '') + (words.length > 1 ? (last?.[0] ?? '') : '')).toUpperCase();
 }

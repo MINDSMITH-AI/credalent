@@ -10,12 +10,13 @@
 // - the caption reads "The dot is what the evidence backs so far", not "what is proven so far" (copy lint, AIV-P1-323);
 // - a claims-only row's dashed line ends in two caps, the band's ends, as its range reads in the table;
 // - dots are kept at least 31 apart in a column so seven never overlap;
-// - the artboard's 820 px minimum width and sideways scroll stay; nothing moves, so there is no motion to switch off.
+// - the artboard's 820 px minimum width and sideways scroll stay, but only inside a focusable, named scroll region, so
+//   the page never scrolls sideways; its height is a whole 304 px (the artboard's `auto` gave a fractional page height);
+// - the card's header gap and caption width follow the artboard; nothing moves, so there is no motion to switch off.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { initials } from '@/features/shell/domain/shell.ts';
 import { labelName, type CandidateRow } from '../domain/ranking.ts';
-import { CHART, STAGES, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
+import { CHART, STAGES, chartInitials, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
 
 const GRID = [0, 25, 50, 75, 100];
 
@@ -25,7 +26,7 @@ export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered:
   const points = chartPoints(rows, (row) => {
     // An unread name carries its file name, as the table's controls do, so unread rows stay apart (WCAG 2.4.6).
     const name = labelName(row, t('unnamed'), t('nameNotReadFile', { file: row.fileName ?? '' }));
-    return { name, initials: row.name && !row.fileName ? initials(row.name) : t('stageChart.initialsUnknown') };
+    return { name, initials: row.name && !row.fileName ? chartInitials(row.name) : t('stageChart.initialsUnknown') };
   });
   // Rows match but none is scored: say why, never "No one assessed yet" beside a footer that counts them assessed.
   const empty =
@@ -50,11 +51,11 @@ export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered:
       aria-labelledby="stage-chart"
       className="flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface pt-5 shadow-1"
     >
-      <div className="flex flex-col gap-1 px-5">
+      <div className="flex flex-col gap-0.5 px-5">
         <h2 id="stage-chart" className="font-display text-section text-text">
           {t('stageChart.title')}
         </h2>
-        <p className="max-w-3xl text-meta text-text-2">{t('stageChart.caption')}</p>
+        <p className="text-meta text-text-2">{t('stageChart.caption')}</p>
       </div>
       {points.length === 0 ? (
         <p className="px-5 pb-5 text-body text-text">{empty}</p>
@@ -70,7 +71,7 @@ export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered:
         >
           <svg
             viewBox={`0 0 ${CHART.width} ${CHART.height}`}
-            className="block h-auto w-full min-w-[820px] text-text"
+            className="block h-[304px] w-full min-w-[820px] text-text"
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart: a group of named marks, not a form
             role="group"
             aria-label={t('stageChart.label', { count: points.length })}

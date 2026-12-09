@@ -96,7 +96,8 @@ export function Ranking({
           </aside>
         </div>
       )}
-      {!data.awaitingRubric && data.rows.length > 0 && <StageChart rows={view.matchingRows} filtered={view.filtered} />}
+      {/* The table's own rows and filters: with nobody assessed there is no chart, so it never contradicts the table. */}
+      {!data.awaitingRubric && view.assessed > 0 && <StageChart rows={view.rows} filtered={view.filtered} />}
       <RankingTable
         view={view}
         duplicates={duplicates}

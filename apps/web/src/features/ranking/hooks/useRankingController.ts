@@ -62,8 +62,6 @@ export function useRankingController({
     assessed: assessed.length,
     /** Not assessed yet: named under the table with "Run first pass", never dropped (AGENTS.md 1.5). */
     notAssessed: rows.filter((row) => !row.score && !row.noEvidence),
-    /** The filtered, assessed rows the table lists: the stage chart follows the table's filters (AIV-P1-035). */
-    matchingRows: shown,
     /** A search or filter is set, so an empty chart says the filters match nobody (AIV-P1-035). */
     filtered:
       filters.query.trim() !== '' || filters.stage !== '' || filters.missing !== '' || filters.suggestion !== '',
