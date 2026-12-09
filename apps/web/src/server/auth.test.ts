@@ -417,8 +417,21 @@ describe('second factor (AIV-P1-396)', () => {
   // Scenario: A Google sign-in counts as the second factor (ADR-012 point 10, amended 9 Dec 2026).
   // SAFETY: mutation check: set mfaAt back to null for Google in the jwt callback -> this test failed
   it('a Google sign-in is marked and counts as the second factor at sign-in, whatever its claims say', async () => {
-    const token = await signInWith('google', {});
+    const token = await signInWith('google', { amr: ['pwd'] });
     expect(token).toMatchObject({ google: true, mfaAt: token?.['signedInAt'] });
+  });
+
+  // Scenario: An operator's Google console session still ends after an hour with no request: the sign-in sets the
+  // operator flag as the tenant's does, and tokenMaxAge gives a flagged token one hour (tested above).
+  it("a listed operator's Google sign-in carries the operator flag", async () => {
+    const { callbacks } = authConfig(settings);
+    const token = await callbacks?.jwt?.({
+      token: {},
+      user: { id: 'user-2', email: 'theo.platform@example.com' },
+      account: { provider: 'google' } as never,
+      profile,
+    } as never);
+    expect(token).toMatchObject({ google: true, operator: true });
   });
 
   // Scenario: The browser cannot learn who is an operator.

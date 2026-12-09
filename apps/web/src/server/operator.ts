@@ -78,8 +78,7 @@ export const platformOperator = cache(async (): Promise<PlatformOperator> => {
   const proof = await sessionProof();
   // A session signed in before this person became an operator lacks the one-hour idle limit (AIV-P2-060): sign in again.
   if (!proof?.operator) redirect('/sign-in?next=%2Fops');
-  // ADR-012 point 10: no second factor (a tenant token without MFA; Google counts as one), no console; signing in again
-  // meets the tenant's MFA policy.
+  // ADR-012 point 10: no second factor proven at sign-in (a tenant sign-in without MFA), no console.
   if (proof.mfaAt === null) redirect('/sign-in?next=%2Fops&error=mfa_required');
   // AIV-P2-052: the operator's own name and email for the shell, from the same read; the email is the name when
   // there is no display name. Only ever the caller's own (ADR-012 point 1 keeps the list itself out of pages).

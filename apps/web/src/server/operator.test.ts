@@ -183,6 +183,7 @@ describe('platformOperator', () => {
     await expect(platformOperator()).resolves.toMatchObject({ userId: THEO });
   });
 
+  // SAFETY: mutation check: removed the PLATFORM_OPERATOR_EMAILS check (`if (!user) forbidden()`) -> this test failed
   it('a Google sign-in is no way in for someone not on the list', async () => {
     session.mockResolvedValue(ALEX);
     operatorSession.mockResolvedValue({ ...MFA, operator: false, google: true });

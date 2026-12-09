@@ -379,8 +379,9 @@ export function authConfig(
           return { ...token, lastSeen: now, ...(due && { checkedAt: now }) };
         }
         const google = account?.provider === 'google';
-        // Owner decision (ADR-012 point 10, amended 9 Dec 2026): a Google sign-in counts as the second factor, trusting
-        // Google's own 2-Step Verification, which its token does not show; the tenant's token must prove one.
+        // Owner decision (ADR-012 point 10, amended 9 Dec 2026): a Google sign-in counts as the second factor; the
+        // tenant's token must prove one. shortcut: Google's 2-Step Verification is trusted unseen (its token has no
+        // amr); /ops moves to Credalent's company Google sign-in with AIV-P1-457.
         const mfaAt = google ? now : secondFactorAt(profile, auth.mfaAcr, now);
         return {
           sub: user.id,

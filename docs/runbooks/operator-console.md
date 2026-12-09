@@ -52,7 +52,7 @@ Use your own sign-in email locally, or a synthetic one with the mocked provider.
 
 ## When it does not let you in
 
-- **Sent back to sign in with "a second factor" every time:** the tenant's ID token does not prove one. Check the Conditional Access policy covers you, then the token's `amr` and `acr` ([recruiter sign-in](recruiter-sign-in.md#second-factor-owner), step 2).
+- **Sent back to sign in with "a second factor" every time:** the tenant's ID token does not prove one. Use "Continue with Google" instead, which counts as one (AIV-P1-456), or: Check the Conditional Access policy covers you, then the token's `amr` and `acr` ([recruiter sign-in](recruiter-sign-in.md#second-factor-owner), step 2).
 - **403 for an operator:** check that the email in the list is the one you sign in with, and that the app restarted after the change. If the log shows `platform operator config invalid`, an entry is not an email (watch for a trailing comma or a space inside an address). The whole list is then ignored.
 - **The revision does not start after the apply:** the `platform-operator-emails` secret is missing from the vault, or the app identity cannot read it. Create it (step 1) and restart the revision.
 
