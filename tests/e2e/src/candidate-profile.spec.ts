@@ -22,7 +22,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // this spec's own holds a Sara who applied to a job with no approved rubric, so no seeded count changes.
 const AP = 'ap@example.com';
 const FIT =
-  '68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 8';
+  '68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 5';
 
 let creator: string;
 let unassessed: string; // the profile's path in this spec's own workspace
@@ -731,7 +731,7 @@ for (const theme of themes) {
     await expect(
       summary.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' }),
     ).toContainText('68%');
-    await expect(summary).toContainText('#1 of 8');
+    await expect(summary).toContainText('#1 of 5'); // ranked among the five with a score (AIV-P1-325)
     await expect(summary.getByText('Verify first', { exact: true })).toBeVisible();
     await expect(
       summary.getByText('Request evidence from Sara Al Qahtani first. A strong match, little of it verified.'),

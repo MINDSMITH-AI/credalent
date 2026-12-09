@@ -154,7 +154,7 @@ test('a session that ends while the form is open: the form stays, and signing in
   const email = newAddress('session.end');
   await openApply(page, 'Senior AI Engineer', 'Omar Rahman', email);
   const location = page.getByLabel('Where you are based');
-  const work = page.getByLabel('Retrieval', { exact: true });
+  const work = page.getByLabel(/^Retrieval/);
   await location.fill('Dubai, UAE');
   await work.fill('https://github.com/example/llm-eval-harness');
   await consent(page).check();
@@ -292,7 +292,7 @@ test('Scenario: Evidence is optional: sending with no work links says evidence c
 
 test('Scenario: A link that is not a web address is refused before anything is sent', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
-  await page.getByLabel('Retrieval', { exact: true }).fill('javascript:alert(1)');
+  await page.getByLabel(/^Retrieval/).fill('javascript:alert(1)');
   await consent(page).check();
   await send(page).click();
   await expect(page.getByText('Enter a web link, like https://example.com.')).toBeVisible();

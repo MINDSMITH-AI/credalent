@@ -156,7 +156,8 @@ export async function loadProfile(
       upperBound: row.upperBound,
       meetsNeed: row.meetsNeed,
       competencyCount: row.competencyCount,
-      ranked: ranking.rows.length,
+      // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
+      ranked: ranking.rows.filter((r) => !r.notYetScored).length,
       // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
       openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
       // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.

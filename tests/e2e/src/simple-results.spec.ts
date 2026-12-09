@@ -73,7 +73,7 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   await table.getByRole('button', { name: /^64% match, Arjun Menon: 64 of 100/ }).focus();
   await page.keyboard.press('Enter');
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Arjun Menon');
-  await expect(panel).toContainText('#2 of 8');
+  await expect(panel).toContainText('#2 of 5'); // ranked among the five with a score (AIV-P1-325)
   await expect(table.getByRole('button', { name: /^64% match, Arjun Menon: 64 of 100/ })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -104,19 +104,19 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
   await openResults(page);
   await page
     .getByRole('region', { name: 'Your top 3' })
-    .getByRole('button', { name: 'Invite to interview, Tarek Mansour' })
+    .getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' })
     .click();
   const note = page.getByText('Nothing changes until you confirm.');
   await expect(note).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(note).toBeHidden();
-  // Nothing changed: Tarek is still a new application, after a reload too.
+  // Nothing changed: Huda is still in her Round 1, after a reload too.
   await page.reload();
-  const tarek = page
+  const huda = page
     .getByRole('table', { name: 'Ranked candidates' })
     .getByRole('row')
-    .filter({ hasText: 'Tarek Mansour' });
-  await expect(tarek).toContainText('Tarek MansourNew');
+    .filter({ hasText: 'Huda Al Mansoori' });
+  await expect(huda).toContainText('Huda Al MansooriRound 1');
 });
 
 for (const theme of themes) {
