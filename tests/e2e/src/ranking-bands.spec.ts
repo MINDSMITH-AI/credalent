@@ -528,9 +528,8 @@ for (const theme of themes) {
     const status = kristineRow.getByText(MORE, { exact: true });
     await status.scrollIntoViewIfNeeded();
     expect(await overlaps(status, kristineRow.getByRole('link', { name: 'Kristine Dela Cruz' }))).toBe(false);
-    expect(await overlaps(status, kristineRow.getByRole('button', { name: /: 0 of 100 backed by evidence/ }))).toBe(
-      false,
-    );
+    // The score is an image now (AIV-P1-332: the Score cell holds no button).
+    expect(await overlaps(status, kristineRow.getByRole('img', { name: /^0 of 100 backed by evidence/ }))).toBe(false);
     await page.setViewportSize({ width: 1280, height: 800 });
 
     const fit = await openKristine(page);
