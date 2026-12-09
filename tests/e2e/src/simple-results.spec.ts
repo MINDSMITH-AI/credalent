@@ -85,11 +85,13 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Sara Al Qahtani');
   // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, an icon button whose tooltip names it.
   const menu = table.getByRole('button', { name: 'More actions for Arjun Menon' });
+  // Focused before React listens, or while the page settles, the tooltip never opens: refocus (as gallery.spec does).
   await hydrated(menu);
-  await menu.focus();
-  // Radix keeps a hidden copy for the tooltip role; the drawn bubble is the visible one.
-  await expect(page.locator('[data-side]').filter({ hasText: 'More actions: Show competencies' })).toBeVisible();
-  await expect(page.getByRole('tooltip')).toContainText('Show competencies');
+  await expect(async () => {
+    await menu.blur();
+    await menu.focus();
+    await expect(page.getByRole('tooltip')).toContainText('More actions: Show competencies', { timeout: 1000 });
+  }).toPass();
   await page.keyboard.press('Enter');
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
   await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).focus();
