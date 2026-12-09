@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   applications: vi.fn(async (): Promise<unknown[]> => []),
   requests: vi.fn(async (): Promise<unknown[]> => []),
   undelivered: vi.fn(async (): Promise<unknown[]> => []),
+  cvStatuses: vi.fn(async (): Promise<unknown[]> => []),
   interviews: vi.fn(async (): Promise<unknown[]> => []),
   other: { role: 'recruiter', status: 'active' },
   offers: vi.fn(async (): Promise<unknown[]> => []),
@@ -54,6 +55,7 @@ vi.mock('@/server/evidence', () => ({
     listOpenRequests: fake.requests,
     listAnsweredRequests: async () => [],
     listUndeliveredRequests: fake.undelivered,
+    listCvStatuses: fake.cvStatuses,
   }),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applications }) }));
@@ -110,6 +112,30 @@ afterEach(() => {
   vi.clearAllMocks();
   fake.openSynthetic = false;
   fake.memberships = {};
+});
+
+// AIV-P1-333: "Not yet assessed" counts the Inbox's people with no first pass; "Round N complete" waits for a decision.
+describe('loadDesk first pass and round cards', () => {
+  it('"Not yet assessed" counts the person the ranking does not list; a round with every scorecard in asks for a decision', async () => {
+    setUp('recruiter');
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'completed' ? [{ jobId: 'qa', round: 1, roundName: null, status: 'completed' }] : [],
+    );
+    const desk = await loadDesk();
+    expect(desk?.you.find((i) => i.kind === 'triage')).toMatchObject({ count: 1, pending: 1 });
+    expect(desk?.you.find((i) => i.kind === 'roundDone')).toMatchObject({ jobId: 'qa', round: 1 });
+  });
+
+  it('a decided pack on the job leaves no "Round N complete" card', async () => {
+    setUp('recruiter');
+    fake.interviews.mockImplementation(async (...args: unknown[]) =>
+      args[1] === 'completed' ? [{ jobId: 'qa', round: 1, roundName: null, status: 'completed' }] : [],
+    );
+    fake.packs.mockResolvedValue([
+      { id: 'pk1', jobId: 'qa', status: 'decided', preparedAt: at, links: { active: 1, expired: 0, revoked: 0 } },
+    ]);
+    expect(kinds((await loadDesk())?.you)).not.toContain('roundDone');
+  });
 });
 
 describe('loadDesk per role', () => {

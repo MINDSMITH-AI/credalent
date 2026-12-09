@@ -6,15 +6,9 @@ import {
   type ThinCompetency,
 } from '@credalent/insights';
 import { z } from 'zod';
-import type { JobRow } from '@/features/jobs-list/domain/jobsList.ts';
+import type { Desk } from '@/features/desk/domain/desk.ts';
 
 export { formatMetric, type MetricKey, type MetricReading, type MetricValue, type ThinCompetency };
-
-/** A decision waiting on a person (AIV-P2-027): Credalent recommends, a person decides. */
-export type DecisionItem =
-  | { kind: 'pack'; jobId: string; packId: string; job: string; members: number }
-  | { kind: 'scorecard'; interviewId: string; candidate: string | null; job: string; round: number; at: Date | null }
-  | { kind: 'rubric'; jobId: string; job: string; competencies: number };
 
 /** A thin competency with the names of the top-ranked candidates its real work does not back yet (whom to ask). */
 export type ThinRow = ThinCompetency & { candidates: { candidateId: string; name: string | null }[] };
@@ -41,9 +35,14 @@ export type ValueDashboard = {
   metrics: Metrics;
   /** Undecided decision packs, oldest job first: the time to decision row's next step opens the first. */
   waitingPacks: { jobId: string; packId: string }[];
-  decisions: DecisionItem[];
-  jobs: JobRow[];
+  /** The open jobs' interview rounds, as the Interviews page reads them: what the projection note rests on. */
+  rounds: Rounds;
+  /** "Needs a human decision": My desk's own list (AIV-P1-326), so the two never disagree; null with no workspace. */
+  desk: Pick<Desk, 'you' | 'answered' | 'clientsReceived'> | null;
 };
+
+/** Open jobs with an interview scheduled or under way, and open jobs whose interviews are all held. */
+export type Rounds = { underWay: number; held: number };
 
 /** `MetricValue.basis` as the shared `ValueBasis` marker names it. */
 export const basisKind = (value: MetricValue): 'observed' | 'baseline' | 'projection' | 'not-available' =>
@@ -70,6 +69,31 @@ export function projectionFraction(projection: MetricValue, baseline: MetricValu
   if (ratio < 0.9) return 'three_quarters';
   if (ratio < 1.1) return 'same';
   return 'more';
+}
+
+/**
+ * What the North Star's "What it means." says about the projection (AIV-P1-326), from the real interview state, so it
+ * never says no round is under way while the Interviews page shows one: the projection against the baseline and the
+ * interviews it rests on; or, before insights has counted any, that rounds are under way (or held) and the projection
+ * follows; or, with no interview on an open job, that there is none.
+ */
+export type ProjectionNote =
+  | {
+      key: 'projection';
+      fraction: NonNullable<ReturnType<typeof projectionFraction>>;
+      interviews: number;
+      jobs: number;
+    }
+  | { key: 'counting'; state: 'under_way' | 'held'; jobs: number }
+  | { key: 'none' };
+
+export function projectionNote(projection: MetricValue, baseline: MetricValue, rounds: Rounds): ProjectionNote {
+  const fraction = projectionFraction(projection, baseline);
+  if (fraction && projection.basis === 'projection' && projection.sample)
+    return { key: 'projection', fraction, interviews: projection.sample.n, jobs: projection.sample.of };
+  if (rounds.underWay > 0) return { key: 'counting', state: 'under_way', jobs: rounds.underWay };
+  if (rounds.held > 0) return { key: 'counting', state: 'held', jobs: rounds.held };
+  return { key: 'none' };
 }
 
 /** Rows with no figure and nothing to act on leave the table for one shared group; a row with a next step keeps its row. */
@@ -108,6 +132,10 @@ export function nextStep(
       return reading.actual.basis === 'not_yet_available' ? { key: 'afterFirstHire' } : { key: 'none' };
   }
 }
+
+/** An illustrative baseline is approximate: every page writes it "about 18" (`value.about`), one way (AIV-P1-326). */
+export const isApproximate = (value: MetricValue) =>
+  value.basis === 'baseline' && value.note === 'illustrative_baseline';
 
 /** The figure, or null when there is none: the page then shows "Not yet available", never a 0. */
 export const figure = (key: MetricKey, value: MetricValue) => formatMetric(key, value, 'en');

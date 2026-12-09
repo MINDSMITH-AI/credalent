@@ -1,19 +1,16 @@
 import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
-import { loadJobFacts } from '@/features/job-header';
-import { jobProgress, toJobRow } from '@/features/jobs-list/domain/jobsList.ts';
-import { getIdentity } from '@/server/auth';
+import { loadDesk } from '@/features/desk';
 import { getDecisions } from '@/server/decisions';
 import { getInsights } from '@/server/insights';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
-import { getCandidates } from '@/server/people';
 import { inActiveWorkspace } from '@/server/workspace';
-import type { DecisionItem, Metrics, ValueDashboard } from '../domain/value.ts';
+import type { Metrics, ValueDashboard } from '../domain/value.ts';
 
 /**
  * The metrics, in a transaction of their own so a failed read leaves the rest of the page (AIV-P2-026: "We could not
@@ -44,97 +41,39 @@ async function loadMetrics(): Promise<Metrics | null> {
   }
 }
 
-/** "Complete a Round 1 scorecard": interviews whose time has passed with no scorecard submitted, with the candidate's name. */
-async function scorecardsDue(ctx: WorkspaceContext, titles: ReadonlyMap<string, string>): Promise<DecisionItem[]> {
-  const due = (await getInterviews().listInterviews(ctx, 'ongoing')).filter((i) => i.status === 'scorecard_due');
-  const items: DecisionItem[] = [];
-  // One after another: the reads share the request's transaction.
-  // shortcut: one person read per interview due; batch them if a workspace has more than a few dozen due at once.
-  for (const interview of due) {
-    const job = titles.get(interview.jobId);
-    if (!job) continue;
-    const person = await getCandidates().getPerson(ctx, interview.candidateId);
-    items.push({
-      kind: 'scorecard',
-      interviewId: interview.id,
-      candidate: !person || person.displayName === UNNAMED_APPLICANT ? null : person.displayName,
-      job,
-      round: interview.round,
-      at: interview.scheduledAt,
-    });
-  }
-  return items;
-}
-
 /**
- * The value dashboard (AIV-P2-025 to 027): the metrics from insights, the open jobs as the Jobs list shows them (with
- * each approved job's evidence coverage), the decision packs waiting on a decision, the scorecards due and the rubrics
- * waiting for approval. Each module authorises its own read. Null with no workspace.
+ * The value dashboard (AIV-P2-025 to 027, AIV-P1-326): the metrics from insights, the open jobs' interview rounds the
+ * projection note rests on (from the interviews module, as the Interviews page reads them), the decision packs waiting
+ * on a decision, and "Needs a human decision", which is My desk's own list from its own loader. Each module authorises
+ * its own read. Null with no workspace.
  */
 export async function loadValue(now: Date): Promise<ValueDashboard | null> {
   const metrics = await loadMetrics();
   if (!metrics) return null;
   const result = await inActiveWorkspace(async (ctx) => {
     const open = (await getJobs().listJobsForDesk(ctx)).filter((job) => job.stage !== 'closed');
-    // The job header's facts (AIV-P1-283), so an active job's stage and counts are the header's and the Jobs list's.
-    const facts = await loadJobFacts(
-      ctx,
-      open.map((job) => job.id),
-    );
-    const titles = new Map(open.map((job) => [job.id, job.title]));
-    const decisions: DecisionItem[] = [];
+    const openIds = new Set(open.map((job) => job.id));
     const waitingPacks: ValueDashboard['waitingPacks'] = [];
-    for (const job of open.filter((j) => j.rubric.approved)) {
-      for (const pack of (await getDecisions().listPacks(ctx, job.id)).filter((p) => p.status === 'ready')) {
+    for (const job of open.filter((j) => j.rubric.approved))
+      for (const pack of (await getDecisions().listPacks(ctx, job.id)).filter((p) => p.status === 'ready'))
         waitingPacks.push({ jobId: job.id, packId: pack.id });
-        decisions.push({
-          kind: 'pack',
-          jobId: job.id,
-          packId: pack.id,
-          job: job.title,
-          members: pack.candidateIds.length,
-        });
-      }
-    }
-    decisions.push(...(await scorecardsDue(ctx, titles)));
-    for (const job of open.filter((j) => !j.rubric.approved)) {
-      const [latest] = (await getJobs().listRubricVersions(ctx, job.id)) ?? [];
-      decisions.push({ kind: 'rubric', jobId: job.id, job: job.title, competencies: latest?.competencies.length ?? 0 });
-    }
-    return { open, facts, decisions, waitingPacks };
+    const jobsWith = async (state: 'ongoing' | 'completed') =>
+      new Set((await getInterviews().listInterviews(ctx, state)).map((i) => i.jobId).filter((id) => openIds.has(id)));
+    const underWay = await jobsWith('ongoing');
+    const held = [...(await jobsWith('completed'))].filter((id) => !underWay.has(id));
+    return {
+      headline: { activeJobs: open.length, approved: open.filter((job) => job.rubric.approved).length, asOf: now },
+      waitingPacks,
+      rounds: { underWay: underWay.size, held: held.length },
+    };
   });
   if (!result) return null;
-  const { open, facts, decisions, waitingPacks } = result.value;
-  // shortcut: one identity read per distinct hiring owner, as the Jobs list; batch it with that page's.
-  const ownerIds = [...new Set(open.flatMap((job) => job.hiringOwnerUserId ?? []))];
-  const owners = new Map(
-    await Promise.all(
-      ownerIds.map(async (id) => {
-        const user = await getIdentity().getUser(id);
-        return [id, user ? (user.displayName ?? user.email) : null] as const;
-      }),
-    ),
-  );
-  // Newest job first, so a job added later shows on the overview (the desk lists oldest first).
-  const jobs = open.toReversed().flatMap((job) => {
-    const read = facts.get(job.id);
-    // The overview offers no "Needs your action" filter, so it reads no desk cards.
-    if (!read) return [];
-    return [
-      toJobRow(
-        job,
-        jobProgress(job.rubric.approved, read, 0),
-        owners.get(job.hiringOwnerUserId ?? '') ?? null,
-        // The overview lists the jobs without the agency's Client column.
-        null,
-      ),
-    ];
-  });
+  // shortcut: all of My desk is read (its job cards included) for its three lists, in a transaction of its own; give the
+  // desk a lists-only read if the value dashboard grows slow on a workspace with dozens of open jobs.
+  const desk = await loadDesk();
   return {
-    headline: { activeJobs: open.length, approved: open.filter((job) => job.rubric.approved).length, asOf: now },
+    ...result.value,
     metrics,
-    waitingPacks,
-    decisions,
-    jobs,
+    desk: desk ? { you: desk.you, answered: desk.answered, clientsReceived: desk.clientsReceived } : null,
   };
 }

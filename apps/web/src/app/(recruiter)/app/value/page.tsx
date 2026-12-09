@@ -12,8 +12,10 @@ import { ValueClient } from './ValueClient.tsx';
 export const generateMetadata = screenMetadata('value');
 
 // The value dashboard (AIV-P2-025 to 027; the Main artboard, docs/01-design/artboards/Main.dc.html), admins and
-// recruiters only (`requireScreen` in layout.tsx, and insights' own `insights.view`). Deviation: the title is the sidebar's "Value
-// dashboard", not the artboard's "Overview" (one name per thing, DESIGN.md). Error state: error.tsx beside this page;
+// recruiters only (`requireScreen` in layout.tsx, and insights' own `insights.view`). Deviations: the title is the sidebar's "Value
+// dashboard", not the artboard's "Overview" (one name per thing, DESIGN.md); AIV-P1-326: no "Active jobs" table (it
+// repeated Jobs), the header's secondary link opens Jobs instead of "See ranked candidates", and "Needs a human
+// decision" is My desk's own cards, beside "Where evidence is thin", not a list of its own. Error state: error.tsx beside this page;
 // loading state: loading.tsx (the screen check is in layout.tsx, so the 404 status holds). A failed metrics read shows in the table.
 export default async function ValuePage() {
   await requireScreen('value'); // also in layout.tsx, where it runs before loading.tsx streams; cached per request
@@ -34,8 +36,9 @@ export default async function ValuePage() {
         })}
         actions={
           <>
-            <Link href="/app/candidates" className={buttonClassName('secondary')}>
-              {t('value.seeRanked')}
+            {/* AIV-P1-326: the jobs are on Jobs; Value no longer repeats them in an Active jobs table. */}
+            <Link href="/app/jobs" className={buttonClassName('secondary')}>
+              {t('value.seeJobs')}
             </Link>
             <Link href="/app/jobs/new" className={buttonClassName('primary')}>
               {t('value.addJob')}

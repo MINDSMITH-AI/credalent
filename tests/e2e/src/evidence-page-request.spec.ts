@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-107, a step of J2: "Request evidence from 3" on the Evidence page opens the shared evidence request preview and
@@ -193,6 +193,32 @@ test('Scenario: Cancel sends nothing, by keyboard (dark, axe)', async ({ page })
   );
 });
 
+// AIV-P1-333: every cell resting on a claim offers "Request evidence", which opens that candidate's own draft in the
+// same preview; nothing is sent until confirmed. Backed cells (Python service engineering) offer none.
+for (const theme of themes)
+  test(`Scenario: Request evidence from a cell (${theme}, 390 px, keyboard, axe)`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openEvidence(page, theme);
+    await expect(
+      page.getByRole('button', { name: /^Request evidence from .+ for Python service engineering$/ }),
+    ).toHaveCount(0);
+    const cell = page.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi for Cost and reliability' });
+    const one = page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' });
+    await expect(async () => {
+      await cell.focus();
+      if ((await one.count()) === 0) await page.keyboard.press('Enter');
+      await expect(one).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await expect(one.getByText('Not sent yet')).toBeVisible();
+    await expect(one).toContainText('cut inference cost by 40%');
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(one).toHaveCount(0);
+    expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
+      PEOPLE.map(() => ({ status: 'draft', emails: 0 })),
+    );
+  });
+
 test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests" (light, axe)', async ({ page }) => {
   await openEvidence(page, 'light');
   await openPreview(page);
@@ -211,10 +237,9 @@ test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests" (li
   await expect(page.getByText('3 evidence requests sent. My desk will tell you if anyone goes quiet.')).toBeVisible();
   // Each sent with the workspace's policy, its own email queued.
   expect(await requests()).toEqual(PEOPLE.map(() => ({ status: 'sent', emails: 1, afterDays: 3, maxCount: 1 })));
-  // The page re-reads the requests: no drafts are left.
-  const none = page.getByRole('button', { name: 'Request evidence', exact: true });
-  await expect(none).toBeDisabled();
-  await expect(page.getByText('Draft a request from a candidate’s profile or the Evidence tab first')).toBeVisible();
+  // The page re-reads the requests: no drafts are left, so no title-row button and no instruction (AIV-P1-333).
+  await expect(page.getByRole('button', { name: /^Request evidence from \d/ })).toHaveCount(0);
+  await expect(page.getByText(/Evidence tab first/)).toHaveCount(0);
   await expect(page.getByRole('table', { name: 'Evidence by competency, in ranking order' })).not.toContainText(
     'Draft ready',
   );

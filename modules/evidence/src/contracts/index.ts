@@ -421,6 +421,15 @@ export interface EvidenceContract {
    */
   reassess(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
   /**
+   * "Run first pass on N" from the Inbox (AIV-P1-333): `reassess` for each candidate and job, which makes the first
+   * pass once the mapping re-scores. Every person is checked as `reassess` checks one (admins and recruiters, on a job
+   * the candidate applied to) before anything is written, so one refusal (`ForbiddenError`,
+   * `EvidenceError('not_found')`) queues nothing for anyone. A person whose mapping the content filter refused is left
+   * out (a person reads that CV), with nothing queued or audited. Each queued one is audited (`evidence.retried`,
+   * reason `first-pass`), last. Nothing is rejected, advanced or contacted.
+   */
+  runFirstPass(ctx: WorkspaceContext, targets: readonly { candidateId: string; jobId: string }[]): Promise<void>;
+  /**
    * Each candidate's newest CV parse status and whether mapping their evidence to the job failed for good
    * (AIV-P1-165), in `candidateIds` order: what the ranking and the profile say while a CV is read and assessed. Every
    * role with a grant on the job; a job-scoped member is refused unless every candidate applied to a job they may see.

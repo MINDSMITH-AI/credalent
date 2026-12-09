@@ -25,11 +25,11 @@ test('Scenario: Header and views: opened from the sidebar, with its count', asyn
       /^New applications, first pass done\. 38 since \w+ from 5 sources, merged into 31 people. 2 of them applied to more than one of your jobs\.$/,
     ),
   ).toBeVisible();
-  await expect(views(page).getByRole('radio')).toHaveCount(6);
+  // AIV-P1-333: a view with nobody in it ("CV needs a look") is not offered.
+  await expect(views(page).getByRole('radio')).toHaveCount(5);
   for (const name of [
     'Worth your time today 5',
     'Needs evidence 3',
-    'CV needs a look 0',
     'Applied to several jobs 2',
     'Already submitted 1',
     'Everyone 31',
@@ -92,7 +92,8 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   // Kept in the URL; back to Everyone by keyboard: one Tab stop, the arrow keys choose.
   await expect(views(page).getByRole('radio', { name: 'Needs evidence 3' })).toBeChecked();
   await views(page).getByRole('radio', { name: 'Needs evidence 3' }).focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  // AIV-P1-333: "CV needs a look" has nobody, so it is not offered: three steps to Everyone.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeChecked();
   await expect(page).toHaveURL(/\/app\/inbox$/);
 
@@ -101,14 +102,12 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   await expect(names(page).nth(5)).toHaveText('Paolo Garcia');
   await expect(page.getByText('First pass not run yet').first()).toBeVisible();
   await expect(
-    page.getByText(
-      'Showing 25 of 31, strongest first pass at the top. The first pass orders your attention. Nobody is rejected automatically.',
-    ),
+    page.getByText('Showing 25 of 31. The first pass orders your attention. Nobody is rejected automatically.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(names(page)).toHaveCount(31);
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
-  await expect(page.getByText(/^Showing 31 of 31,/)).toBeVisible();
+  await expect(page.getByText(/^Showing 31 of 31\./)).toBeVisible();
 });
 
 test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async ({ page }) => {
@@ -174,6 +173,67 @@ for (const theme of themes) {
     await expectAccessible(page);
   });
 }
+
+// AIV-P1-333 J2 step: "Run first pass on N" for the 24 synthetic applicants the worker has not reached, after a preview.
+// Confirming queues their assessment (no worker runs in these specs), so their rows still read "First pass not run yet"
+// and the counts above hold. The per-person checks (role, job) and the refusal are proven on PostgreSQL
+// (tests/integration/src/evidence-mapping.test.ts).
+for (const theme of themes)
+  test(`Scenario: Inbox offers the first pass: preview by keyboard, Cancel changes nothing (${theme}, 390 px, axe)`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, { email: RANIA });
+    await page.goto('/app/inbox');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    // The one primary action while anyone waits for a first pass; "Add CVs" steps down to secondary.
+    const run = page.getByRole('button', { name: 'Run first pass on 24' });
+    await expect(run).toBeVisible();
+    const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
+    await expect(async () => {
+      await run.focus();
+      if ((await preview.count()) === 0) await page.keyboard.press('Enter');
+      await expect(preview).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await expect(preview).toContainText('Synthetic applicant 01');
+    await expect(preview).toContainText('Nothing changes until you confirm.');
+    await expect(preview).toContainText('Nobody is rejected, moved or contacted.');
+    await expectAccessible(page);
+    // Cancel by keyboard: nothing runs, and focus returns to the button.
+    await preview.getByRole('button', { name: 'Cancel' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(preview).toHaveCount(0);
+    await expect(run).toBeFocused();
+  });
+
+test('Scenario: Inbox offers the first pass: confirm queues it, and the queued leave the button', async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox');
+  const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
+  await expect(async () => {
+    if ((await preview.count()) === 0) await page.getByRole('button', { name: 'Run first pass on 24' }).click();
+    await expect(preview).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await preview.getByRole('button', { name: 'Run first pass on 24' }).click();
+  await expect(page.getByText('First pass started for 24 people. Their rows update when it is done.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Run first pass on/ })).toHaveCount(0);
+  await expect(personRow(page, 'Fatima Al Hammadi')).toContainText('3 of 3must-haves backed');
+});
+
+// AIV-P1-333: My desk's "Not yet assessed" card counts the same 24 and leads to the Inbox.
+test('Scenario: Desk card "Not yet assessed": Run first pass on 24', async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app');
+  const card = page
+    .getByRole('region', { name: 'What needs you today' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Not yet assessed' });
+  await expect(card).toHaveText('Not yet assessed24 people in the Inbox with no first pass.Run first pass on 24');
+  await card.getByRole('link', { name: 'Run first pass on 24' }).click();
+  await expect(page).toHaveURL(/\/app\/inbox$/);
+});
 
 // AIV-P1-023 J2 step: act on selections, after a preview. Last in the file: it moves synthetic applicants 22 to 24 out
 // of Inbox Co, and every count above assumes they are still there. Fatima and Tarek's own move, the audit, the 403 and

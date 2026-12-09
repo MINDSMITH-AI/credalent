@@ -53,10 +53,10 @@ describe('Scenario: An observed value carries its sample', () => {
 });
 
 describe('Scenario: A baseline is never shown as the workspace result', () => {
-  it('with none entered, it is ~18, a baseline labelled illustrative', () => {
+  it('with none entered, it is 18, a baseline labelled illustrative (the page writes "about 18")', () => {
     const baseline = baselineOf('interviews_per_completed_hire', null);
     expect(baseline).toEqual({ basis: 'baseline', value: 18, note: 'illustrative_baseline' });
-    expect(formatMetric('interviews_per_completed_hire', baseline)).toBe('~18');
+    expect(formatMetric('interviews_per_completed_hire', baseline)).toBe('18');
   });
 
   it("the workspace's own baseline wins, with its source and no ~", () => {
@@ -106,10 +106,11 @@ describe('Scenario Outline: Each supporting metric states its value and basis', 
     expect(readMetric('time_to_decision', { decided: 0, medianDays: null }, null).actual.value).toBeNull();
   });
 
-  it('evidence coverage is backed cells over cells, with the roles as its sample', () => {
-    const { actual } = readMetric('evidence_coverage', { roles: 4, cells: 100, backed: 64 }, null);
-    expect(actual).toEqual({ basis: 'observed', value: 0.64, sample: { n: 4, of: 4 } });
-    expect(formatMetric('evidence_coverage', actual)).toBe('64%');
+  it('evidence found is people with evidence over people assessed, with "5 of 8" as its sample (AIV-P1-326)', () => {
+    const { actual } = readMetric('evidence_coverage', { backed: 5, assessed: 8 }, null);
+    expect(actual).toEqual({ basis: 'observed', value: 0.625, sample: { n: 5, of: 8 }, note: 'small_sample' });
+    expect(formatMetric('evidence_coverage', actual)).toBe('63%');
+    expect(readMetric('evidence_coverage', { backed: 0, assessed: 0 }, null).actual.basis).toBe('not_yet_available');
   });
 
   // SAFETY: mutation check: `hiring_manager_hours_per_hire.actual` returned the projection -> this test failed
@@ -118,11 +119,11 @@ describe('Scenario Outline: Each supporting metric states its value and basis', 
     const candidates = readMetric('candidates_interviewed_per_completed_hire', counts, null);
     expect(candidates.actual.basis).toBe('not_yet_available');
     expect(formatMetric('candidates_interviewed_per_completed_hire', candidates.projection)).toBe('3.8');
-    expect(formatMetric('candidates_interviewed_per_completed_hire', candidates.baseline)).toBe('~8');
+    expect(formatMetric('candidates_interviewed_per_completed_hire', candidates.baseline)).toBe('8');
     const hours = readMetric('hiring_manager_hours_per_hire', counts, null);
     expect(hours.actual.value).toBeNull();
     expect(hours.projection.basis).toBe('projection');
     expect(formatMetric('hiring_manager_hours_per_hire', hours.projection)).toBe('7 h');
-    expect(formatMetric('hiring_manager_hours_per_hire', hours.baseline)).toBe('~24 h');
+    expect(formatMetric('hiring_manager_hours_per_hire', hours.baseline)).toBe('24 h');
   });
 });

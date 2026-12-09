@@ -57,7 +57,7 @@ for (const theme of themes) {
     await expectAccessible(page);
 
     // Tab through the page to the row's link, which shows a focus ring, then open it with Enter.
-    const open = page.getByRole('link', { name: `Open the ${title} scoring guide` });
+    const open = page.getByRole('link', { name: `Review the scoring guide: ${title}` });
     for (let i = 0; i < 80 && !(await open.evaluate((el) => el === document.activeElement)); i++)
       await page.keyboard.press('Tab');
     await expect(open).toBeFocused();

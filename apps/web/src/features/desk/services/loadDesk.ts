@@ -7,6 +7,9 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
+import { FIRST_PASS_MAX } from '@/features/inbox/domain/firstPass.ts';
+import { needsPerson } from '@/features/mcp/domain/progress.ts';
+import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -24,6 +27,7 @@ import {
   demoWorkspace,
   isShared,
   jobCard,
+  notYetAssessedCount,
   proofItem,
   toApproveItems,
   undeliveredItems,
@@ -106,7 +110,8 @@ async function jobItems(
   now: Date,
   notDelivered: readonly UndeliveredRequest[],
 ) {
-  if (ctx.role === 'interviewer') return { jobs: null, interview: [], proof: [], shortlists: [], triage: [] };
+  if (ctx.role === 'interviewer')
+    return { jobs: null, interview: [], proof: [], shortlists: [], decide: [], triage: [] };
   const clients = sends
     ? new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name] as const))
     : new Map<string, string>();
@@ -115,11 +120,20 @@ async function jobItems(
     open.map((j) => j.id),
   );
   const packs = await getDecisions().listWorkspacePacks(ctx);
+  // AIV-P1-333: a round with every scorecard in waits on the recruiter's decision; read only for those who record it.
+  const interviews = sends
+    ? [
+        ...(await getInterviews().listInterviews(ctx, 'ongoing')),
+        ...(await getInterviews().listInterviews(ctx, 'completed')),
+      ]
+    : [];
   const jobs: JobCard[] = [];
   const interview: Unaged<YouItem>[] = [];
   const proof: Unaged<YouItem>[] = [];
   const shortlists: Unaged<YouItem>[] = [];
+  const decide: Unaged<YouItem>[] = [];
   const arrivals: number[] = [];
+  const inInbox: { personId: string; ranked: boolean | null; needsLook: boolean }[] = [];
   for (const job of open) {
     const client = (job.clientId && clients.get(job.clientId)) || null;
     const applications = await getIntake().listApplicationsForJob(ctx, job.id);
@@ -149,10 +163,38 @@ async function jobItems(
         applicationIds: toInvite,
         since: now,
       });
+    const round = latestRound(interviews.filter((i) => i.jobId === job.id));
+    // shortcut: any decided pack counts as that round's decision (packs carry no round), so once Round 1 is decided no
+    // "Record Round 2 decision" card shows; give packs their round when pilot jobs run a second scored round.
+    if (round?.done && !jobPacks.some((p) => p.status === 'decided'))
+      decide.push({
+        kind: 'roundDone',
+        key: `round-${job.id}`,
+        jobId: job.id,
+        job: job.title,
+        round: round.n,
+        since: now,
+      });
     // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
-    for (const a of applications)
-      if (a.stage === 'new' || a.stage === 'first_pass_done')
-        arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
+    const ranking = rankings[job.id];
+    const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
+    const inbox = applications.filter((a) => a.stage === 'new' || a.stage === 'first_pass_done');
+    // AIV-P1-267: whose CV a person must read, as the Inbox reads it, so the two counts agree.
+    const looks = new Set(
+      inbox.length
+        ? (await getEvidence().listCvStatuses(ctx, job.id, [...new Set(inbox.map((a) => a.personId))]))
+            .filter(needsPerson)
+            .map((s) => s.candidateId)
+        : [],
+    );
+    for (const a of inbox) {
+      arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
+      inInbox.push({
+        personId: a.personId,
+        ranked: ranking?.status === 'ranked' ? ranked.has(a.personId) : null,
+        needsLook: looks.has(a.personId),
+      });
+    }
     // A request whose email was not delivered is the "Send again" card's, not waiting on the candidate.
     const bounced = new Set(notDelivered.filter((r) => r.jobId === job.id).map((r) => r.candidateId));
     const requests = await getEvidence().listOpenRequests(ctx, job.id);
@@ -163,9 +205,19 @@ async function jobItems(
     if (waiting) proof.push(waiting);
   }
   const triage: Unaged<YouItem>[] = arrivals.length
-    ? [{ kind: 'triage', key: 'triage', job: '', count: arrivals.length, since: new Date(Math.min(...arrivals)) }]
+    ? [
+        {
+          kind: 'triage',
+          key: 'triage',
+          job: '',
+          count: arrivals.length,
+          // As many as the Inbox's "Run first pass on N" runs at once.
+          pending: Math.min(notYetAssessedCount(inInbox), FIRST_PASS_MAX),
+          since: new Date(Math.min(...arrivals)),
+        },
+      ]
     : [];
-  return { jobs, interview, proof, shortlists, triage };
+  return { jobs, interview, proof, shortlists, decide, triage };
 }
 
 /**
@@ -295,6 +347,7 @@ export async function loadDesk(): Promise<Desk | null> {
       ...byAge(held.interview, now, timeZone),
       ...byAge(held.proof, now, timeZone),
       ...byAge(held.shortlists, now, timeZone),
+      ...byAge(held.decide, now, timeZone),
       ...byAge(
         [
           ...(sends ? toApproveItems(await getJobs().listRubricsToApprove(ctx)) : []),

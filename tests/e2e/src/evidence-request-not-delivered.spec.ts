@@ -199,9 +199,9 @@ for (const theme of themes)
       `Evidence request not delivered: ${SARA}Senior AI Engineer. The email bounced.Send again`,
       `Evidence request not delivered: ${ARJUN}Senior AI Engineer. The email could not be delivered.Send again`,
     ]);
-    // Both are counted in what needs her today, and neither is also "waiting on evidence".
+    // Both are counted in what needs her today, and neither is also "Waiting on evidence".
     await expect(page.getByText(/^\w+day \d{1,2} \w+\. \d+ things need you today\./)).toBeVisible();
-    await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: 'waiting on evidence' })).toHaveCount(0);
+    await expect(waitingOnYou(page).getByRole('listitem').filter({ hasText: 'Waiting on evidence' })).toHaveCount(0);
     await expectAccessible(page);
   });
 

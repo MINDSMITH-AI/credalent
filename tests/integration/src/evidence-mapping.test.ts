@@ -1200,6 +1200,106 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     expect(await mappingRequests(rana)).toHaveLength(0);
   });
 
+  // AIV-P1-333: "Run first pass on N" from the Inbox, each person checked as Re-assess checks one.
+  it('Scenario: Run first pass on 2 queues one assessment each, audited with reason first-pass', async () => {
+    approved = { [JOB]: V2 };
+    const huda = await newCandidate('Huda Al Mansoori', 'huda.first.pass@example.com');
+    const omar = await newCandidate('Omar Haddad', 'omar.haddad@example.com');
+    await as(ALEX, w1, (ctx) =>
+      evidence.runFirstPass(ctx, [
+        { candidateId: huda, jobId: JOB },
+        { candidateId: omar, jobId: JOB },
+      ]),
+    );
+    expect(await mappingRequests(huda)).toHaveLength(1);
+    expect(await mappingRequests(omar)).toHaveLength(1);
+    const entries = await rows(
+      w1,
+      sql`select subject_id, after from audit.entry where action = 'evidence.retried' and subject_id in (${huda}, ${omar})`,
+    );
+    expect(entries.map((e) => e['after'])).toEqual([
+      { status: 'pending', jobId: JOB, reason: 'first-pass' },
+      { status: 'pending', jobId: JOB, reason: 'first-pass' },
+    ]);
+  });
+
+  // SAFETY: mutation check: dropped the `refused` skip from queueAssessments -> this test failed (a mapping was queued
+  // for Hessa again; her refused failure stayed, as the 'failed'-only clear guards it)
+  it('Scenario: the first pass leaves a mapping the content filter refused, and ends a plain failure', async () => {
+    approved = { [JOB]: V2 };
+    const hessa = await newCandidate('Hessa Al Mazrouei', 'hessa.first.pass@example.com');
+    const tarek = await newCandidate('Tarek Mansour', 'tarek.first.pass@example.com');
+    await admin.execute(sql`insert into evidence.mapping_failure (workspace_id, candidate_id, job_id, failed_at, reason)
+      values (${w1}, ${hessa}, ${JOB}, ${NOW.toISOString()}, 'refused'), (${w1}, ${tarek}, ${JOB}, ${NOW.toISOString()}, 'failed')`);
+    await as(ALEX, w1, (ctx) =>
+      evidence.runFirstPass(ctx, [
+        { candidateId: hessa, jobId: JOB },
+        { candidateId: tarek, jobId: JOB },
+      ]),
+    );
+    expect(await mappingRequests(hessa)).toHaveLength(0);
+    expect(await mappingRequests(tarek)).toHaveLength(1);
+    const left = await rows(
+      w1,
+      sql`select candidate_id from evidence.mapping_failure where job_id = ${JOB}
+      and candidate_id in (${hessa}, ${tarek})`,
+    );
+    expect(left.map((r) => r['candidate_id'])).toEqual([hessa]);
+    expect(
+      await rows(w1, sql`select 1 from audit.entry where action = 'evidence.retried' and subject_id = ${hessa}`),
+    ).toHaveLength(0);
+  });
+
+  // SAFETY: mutation check: dropped `await authorize(ctx, 'candidate.create', job)` from queueAssessments -> this test
+  // failed (the hiring owner queued both first passes)
+  it('Scenario: a hiring owner granted the job cannot run the first pass, and nothing is queued for anyone', async () => {
+    approved = { [JOB]: V2 };
+    const HASSAN = '0190d4a2-0000-7000-8000-00000000b0a1';
+    await withWorkspace(app, w1, async (tx) => {
+      await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${HASSAN}, 'hiring_owner', 'active') on conflict do nothing`);
+      await tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+        select gen_random_uuid(), ${w1}, ${HASSAN}, ${JOB}, ${ALEX}
+        where not exists (select 1 from workspaces.job_grant where user_id = ${HASSAN} and job_id = ${JOB})`);
+    });
+    const priya = await newCandidate('Priya Nair', 'priya.first.pass@example.com');
+    const daniel = await newCandidate('Daniel Novak', 'daniel.first.pass@example.com');
+    await expect(
+      as(HASSAN, w1, (ctx) =>
+        evidence.runFirstPass(ctx, [
+          { candidateId: priya, jobId: JOB },
+          { candidateId: daniel, jobId: JOB },
+        ]),
+      ),
+    ).rejects.toThrow(ForbiddenError);
+    expect(await mappingRequests(priya)).toHaveLength(0);
+    expect(await mappingRequests(daniel)).toHaveLength(0);
+  });
+
+  // SAFETY: mutation check: dropped the `if (!job)` refusal from queueAssessments -> this test failed (Rana's first pass
+  // was queued for a job she never applied to)
+  it('Scenario: one person not on the job refuses the whole run, and nothing is queued for anyone', async () => {
+    approved = { [JOB]: V2 };
+    const maria = await newCandidate('Maria Santos', 'maria.first.pass@example.com');
+    const rana = await newCandidate('Rana Khoury', 'rana.first.pass@example.com');
+    const partly = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => NOW,
+      async (_ctx, candidateId, jobId) => (candidateId === rana ? null : { jobId }),
+    );
+    await expect(
+      as(ALEX, w1, (ctx) =>
+        partly.runFirstPass(ctx, [
+          { candidateId: maria, jobId: JOB },
+          { candidateId: rana, jobId: JOB },
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    expect(await mappingRequests(maria)).toHaveLength(0);
+    expect(await mappingRequests(rana)).toHaveLength(0);
+  });
+
   // SAFETY: mutation check: set the mapping_failure policy to true -> this test failed (w2 counted w1's failures)
   it('another workspace reads none of the failures with no repository filter (row-level security)', async () => {
     expect(await failuresCounted(w1)).toBeGreaterThan(0);

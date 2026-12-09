@@ -10,6 +10,7 @@ import {
   needsYou,
   needsYouFor,
   nextAction,
+  notYetAssessedCount,
   proofItem,
   toApproveItems,
   undeliveredItems,
@@ -350,5 +351,33 @@ describe('demoWorkspace', () => {
     ['the demo workspace is suspended', false, [own, { ...meridian, status: 'suspended' }]],
   ] as const)('none when %s', (_label, openSynthetic, mine) => {
     expect(demoWorkspace(openSynthetic, mine)).toBeNull();
+  });
+});
+
+// AIV-P1-333: "Not yet assessed": the Inbox's people with no first pass, counted as the Inbox counts them.
+describe('notYetAssessedCount: the people the Inbox would run the first pass on', () => {
+  it('counts a person once, not one ranked on any of their jobs, nor one whose job awaits its scoring guide', () => {
+    expect(
+      notYetAssessedCount(
+        [
+          { personId: 'p-omar', ranked: false },
+          { personId: 'p-omar', ranked: false },
+          { personId: 'p-tarek', ranked: false },
+          { personId: 'p-tarek', ranked: true },
+          { personId: 'p-huda', ranked: null },
+          { personId: 'p-sara', ranked: true },
+        ].map((a) => ({ ...a, needsLook: false })),
+      ),
+    ).toBe(1);
+  });
+
+  it('leaves out a person whose CV needs a look on any of their jobs, as the Inbox does', () => {
+    expect(
+      notYetAssessedCount([
+        { personId: 'p-omar', ranked: false, needsLook: false },
+        { personId: 'p-sneha', ranked: false, needsLook: false },
+        { personId: 'p-sneha', ranked: false, needsLook: true },
+      ]),
+    ).toBe(1);
   });
 });

@@ -29,6 +29,15 @@ export const hasCount = (page: JobPage): page is 'import' | 'evidence' | 'interv
 export const jobPageHref = (jobId: string, page: JobPage) => `/app/jobs/${jobId}/${page}`;
 
 /**
+ * "Evidence found" (AIV-P1-283, AIV-P1-326): the people a job's ranking lists, and of those the ones with a competency
+ * proven at level 1 or above (claims alone count zero, AGENTS.md 1.6). One rule for the job header, Jobs and Value.
+ */
+export const evidenceFound = (rows: readonly { skills: readonly { proven: number }[] }[]) => ({
+  assessed: rows.length,
+  backed: rows.filter((r) => r.skills.some((s) => s.proven > 0)).length,
+});
+
+/**
  * On the rubric page of an approved rubric with nothing newer open, "Add CVs" is the one next step, so the page's one
  * primary button (AIV-P1-165).
  * shortcut: it stays primary beside "Save draft" while that rubric is edited, since edit mode lives in the page and not

@@ -10,6 +10,11 @@ export const THIN_MAX = 3;
 export type RoleEvidence = {
   jobId: string;
   jobTitle: string;
+  /**
+   * "Evidence found" (AIV-P1-326): the people its ranking lists, and of those the ones with at least one competency
+   * backed by evidence, counted by the app as the Jobs list counts them, so the two pages show the same "5 of 8".
+   */
+  found: { backed: number; assessed: number };
   competencies: { id: string; name: string; weightPercent: number }[];
   /** The ranking's rows in order (only the first `TOP` count): `null` nothing cited, `claim` a claim, else work. */
   ranked: { candidateId: string; cells: { competencyId: string; strength: string | null }[] }[];
@@ -44,14 +49,11 @@ const backedCounts = (role: RoleEvidence) => {
   });
 };
 
-/** The cells and backed cells over every role's top `TOP`; a role nobody is ranked on yet counts no cells. */
+/** "Evidence found" over every role (AIV-P1-326): the people with evidence and the people assessed, summed. */
 export function coverageCounts(roles: readonly RoleEvidence[]): CoverageCounts {
-  const counted = roles.filter((role) => role.ranked.length > 0);
-  const all = counted.flatMap(backedCounts);
   return {
-    roles: counted.length,
-    cells: all.reduce((sum, c) => sum + c.of, 0),
-    backed: all.reduce((sum, c) => sum + c.backed, 0),
+    backed: roles.reduce((sum, role) => sum + role.found.backed, 0),
+    assessed: roles.reduce((sum, role) => sum + role.found.assessed, 0),
   };
 }
 

@@ -8,10 +8,12 @@ import {
   basisKind,
   figure,
   hiresOf,
-  projectionFraction,
+  isApproximate,
+  projectionNote,
   type BaselineView,
   type MetricReading,
   type MetricValue,
+  type Rounds,
 } from '../domain/value.ts';
 
 // AIV-P2-025: the North Star card on the Main artboard (docs/01-design/artboards/Main.dc.html). Deviations:
@@ -21,8 +23,11 @@ import {
 // - each row's value carries its value-basis marker (the pass line is a baseline: it is cut from one), where the artboard
 //   relies on the bar's drawing alone; the scenario asks for each value "with its marker" (AGENTS.md 1.7);
 // - the observed row draws a solid bar once a hire completes, with "1 hire, small sample" under the figure;
-// - "What it means." is written from the figures: the projection against the baseline in words, and whether the
-//   baseline is the illustrative figure or the workspace's own (with its source); with no rounds under way it says so;
+// - "What it means." is written from the figures: the projection against the baseline in words and the interviews it
+//   rests on, and whether the baseline is the illustrative figure or the workspace's own (with its source); before a
+//   projection is counted it says which rounds are under way or held, from the interviews themselves (AIV-P1-326), and
+//   only with no interview on an open job that there is no projection;
+// - an illustrative baseline reads "about 18" where the artboard draws "~18": one way for every approximate figure;
 // - "Add your baseline" opens the shared Dialog (a positive number and its source, both required), which the artboard
 //   does not draw; it is offered only to admins and recruiters (`baseline` is null for anyone else).
 
@@ -41,6 +46,7 @@ function Row({
 }) {
   const t = useTranslations('value.northStar');
   const tBasis = useTranslations('insights.basis');
+  const tValue = useTranslations('value');
   const text = figure(KEY, value);
   // Width only: the bar's length is the figure's, relative to the longest (layout, not colour).
   const style: CSSProperties = { width: `${width}%` };
@@ -70,7 +76,7 @@ function Row({
       </span>
       <span className="flex items-center justify-end gap-2">
         <span className={value.value === null ? 'font-semibold text-text-3' : 'font-semibold tabular-nums'}>
-          {text ?? t('none')}
+          {text === null ? t('none') : isApproximate(value) ? tValue('about', { value: text }) : text}
         </span>
         <ValueBasis basis={basisKind(value)} label={tBasis(value.basis)} />
       </span>
@@ -82,9 +88,12 @@ export function NorthStarCard({
   reading,
   passLine,
   baseline,
+  rounds,
 }: {
   reading: MetricReading;
   passLine: MetricValue;
+  /** The open jobs' interview rounds, from the interviews module. */
+  rounds: Rounds;
   /** "Add your baseline", for admins and recruiters; null for anyone else. */
   baseline: BaselineView | null;
 }) {
@@ -93,7 +102,7 @@ export function NorthStarCard({
   const { actual, baseline: base, projection } = reading;
   const observed = figure(KEY, actual);
   const own = base.basis === 'baseline' && base.source !== undefined;
-  const fraction = projectionFraction(projection, base);
+  const note = projectionNote(projection, base, rounds);
   const [wBase, wPass, wProj, wObs] = barWidths([base, passLine, projection, actual]);
   const hires = hiresOf(reading);
   return (
@@ -136,7 +145,11 @@ export function NorthStarCard({
         <p className="text-body">
           <strong className="font-semibold">{t('meaningLabel')}</strong>{' '}
           <span className="text-text-2">
-            {fraction ? t('projectionMeaning', { fraction }) : t('noProjection')}{' '}
+            {note.key === 'projection'
+              ? `${t('projectionMeaning', { fraction: note.fraction })} ${t('restsOn', { interviews: note.interviews, jobs: note.jobs })}`
+              : note.key === 'counting'
+                ? t('counting', { state: note.state, jobs: note.jobs })
+                : t('noProjection')}{' '}
             {own ? t('own', { source: base.source ?? '' }) : t('illustrative')}
           </span>
         </p>

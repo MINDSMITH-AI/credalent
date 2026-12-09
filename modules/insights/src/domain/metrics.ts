@@ -66,8 +66,8 @@ export type HireCounts = {
 /** Decided packs and the median days from ready to their decision, from `insights.pack` and `shortlist_decision`. */
 export type DecisionCounts = { decided: number; medianDays: number | null };
 
-/** The top 10 of each job with an approved rubric: competency cells, and those backed by real work (domain/evidence.ts). */
-export type CoverageCounts = { roles: number; cells: number; backed: number };
+/** Every job with an approved rubric: the people assessed, and those with a competency backed by evidence (AIV-P1-326). */
+export type CoverageCounts = { backed: number; assessed: number };
 
 /**
  * The counts behind the shortlist acceptance rate, from `insights.shortlist_decision`. `declined` is the members the hiring owner did not advance and did not put on hold: held candidates are not declined. */
@@ -115,14 +115,12 @@ export const METRICS: { [K in MetricKey]: Definition<K> } = {
     actual: (c) => measured('observed', c.accepted, c.decided),
     projection: () => NOT_YET_AVAILABLE,
   },
-  // Competency cells backed by real work, over the top 10 of every job with an approved rubric; its sample is the roles.
+  // "Evidence found" (AIV-P1-326): assessed people with a competency backed by evidence / people assessed, on every job
+  // with an approved scoring guide, as the Jobs list counts them; its sample is "5 of 8".
   evidence_coverage: {
     format: 'percent',
     illustrativeBaseline: null,
-    actual: (c) =>
-      c.cells === 0
-        ? NOT_YET_AVAILABLE
-        : { basis: 'observed', value: c.backed / c.cells, sample: { n: c.roles, of: c.roles } },
+    actual: (c) => measured('observed', c.backed, c.assessed),
     projection: () => NOT_YET_AVAILABLE,
   },
   // Shortlist to go or no-go: the median days from a pack made ready to its decision; its sample is the decided packs.
@@ -177,8 +175,9 @@ export function readMetric<K extends MetricKey>(
 }
 
 /**
- * The figure as text ("78%", "9.5", "~18" for an illustrative baseline), or null when there is none: the page then
- * shows the "Not yet available" marker, never a 0.
+ * The figure as text ("78%", "9.5", "24 h"), or null when there is none: the page then shows the "Not yet available"
+ * marker, never a 0. An illustrative baseline is approximate: the page words it ("about 18", AIV-P1-326), every one the
+ * same way, so it is never marked here.
  */
 export function formatMetric(key: MetricKey, metric: MetricValue, locale = 'en'): string | null {
   if (metric.value === null) return null;
@@ -188,6 +187,5 @@ export function formatMetric(key: MetricKey, metric: MetricValue, locale = 'en')
     ...(format === 'days' && { style: 'unit', unit: 'day', unitDisplay: 'long' }),
     maximumFractionDigits: format === 'number' || format === 'hours' ? 1 : 0,
   }).format(metric.value);
-  const unit = format === 'hours' ? `${text} h` : text;
-  return metric.note === 'illustrative_baseline' ? `~${unit}` : unit;
+  return format === 'hours' ? `${text} h` : text;
 }

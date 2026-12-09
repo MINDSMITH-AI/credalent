@@ -146,10 +146,10 @@ describe('Scenario: No data means no figure', () => {
 });
 
 describe('Scenario: A baseline is never shown as the workspace result', () => {
-  it('with none entered it is ~18, a baseline labelled illustrative', async () => {
+  it('with none entered it is 18, a baseline labelled illustrative', async () => {
     const { baseline } = await metric(ZAID, w1, 'interviews_per_completed_hire');
     expect(baseline).toEqual({ basis: 'baseline', value: 18, note: 'illustrative_baseline' });
-    expect(formatMetric('interviews_per_completed_hire', baseline)).toBe('~18');
+    expect(formatMetric('interviews_per_completed_hire', baseline)).toBe('18');
   });
 
   it("W2's own baseline is W2's alone", async () => {
@@ -216,6 +216,17 @@ describe('Scenario: Metrics are per workspace', () => {
       sample: { n: 1, of: 3 },
       note: 'small_sample',
     });
+  });
+
+  // AIV-P1-326: the Value dashboard's own read, with another workspace holding completed hires and interviews.
+  // SAFETY: mutation check: dropped `eq(hire.workspaceId, workspaceId)` from hireCounts and disabled row-level security on
+  // insights.hire and insights.interview -> this test failed (W1's North Star read W2's 3 hires)
+  it('Scenario: Another workspace: none of W2’s hires or interviews reach W1’s Value dashboard', async () => {
+    expect(await count(`insights.hire where workspace_id = '${w2}'`)).toBeGreaterThan(0);
+    const d = await workspaces.withWorkspace({ userId: ZAID }, w1, (ctx) => insights.getDashboard(ctx));
+    expect(d.northStar.actual).toEqual({ basis: 'not_yet_available', value: null });
+    for (const key of ['candidates_interviewed_per_completed_hire', 'hiring_manager_hours_per_hire'])
+      expect(d.supporting.find((r) => r.key === key)?.actual.basis).toBe('not_yet_available');
   });
 
   // SAFETY: mutation check: removed ENABLE, FORCE and the policy of insights.interview -> this test failed (W2 rows visible)
@@ -338,6 +349,7 @@ describe('Feature: the value dashboard', () => {
     {
       jobId: SENIOR_AI,
       jobTitle: 'Senior AI Engineer',
+      found: { backed: 5, assessed: 8 },
       competencies: [
         { id: 'nlp', name: 'Arabic and bilingual NLP', weightPercent: 10 },
         { id: 'llm', name: 'LLM systems in production', weightPercent: 90 },
@@ -443,15 +455,16 @@ describe('Feature: the value dashboard', () => {
     );
   });
 
-  it('thin evidence and coverage come from the roles: 2 of 10 backed is thin, 8 of 10 is not', async () => {
+  it('thin evidence comes from the roles (2 of 10 backed is thin, 8 of 10 is not), Evidence found from their "5 of 8"', async () => {
     const d = await as3((ctx) => dashboardInsights.getDashboard(ctx));
     expect(d.thin.map((t) => [t.name, t.jobTitle, t.weightPercent, t.backed, t.of])).toEqual([
       ['Arabic and bilingual NLP', 'Senior AI Engineer', 10, 2, 10],
     ]);
     expect(d.supporting.find((r) => r.key === 'evidence_coverage')?.actual).toEqual({
       basis: 'observed',
-      value: 0.5,
-      sample: { n: 1, of: 1 },
+      value: 5 / 8,
+      sample: { n: 5, of: 8 },
+      note: 'small_sample',
     });
   });
 });
