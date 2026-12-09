@@ -27,7 +27,7 @@ export type ReasonedChangeProps = {
   onConfirm: () => Promise<void>;
   /** The success message once confirmed; null before. */
   done: ReactNode;
-  /** An icon for the trigger: it then shows the icon alone, `open` as its tooltip and `openLabel` as its name. */
+  /** An icon for the trigger: it then shows the icon alone, `open` as its tooltip and `openLabel` as its name. `primary` is then ignored: only for secondary actions in a crowded row. */
   icon?: ReactNode;
   /** The trigger is the view's one primary action (AIV-P2-049 "Review and publish"); secondary otherwise. */
   primary?: boolean;

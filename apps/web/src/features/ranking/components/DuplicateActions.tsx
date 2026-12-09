@@ -1,8 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Chip, IconButton, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
-import { GitMerge, Undo2 } from 'lucide-react';
+import { Button, Chip, Label, PreviewConfirmCard, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { MERGE_REASON_MAX, type DuplicatesView, type MergeSide, type RowDuplicates } from '../domain/duplicates.ts';
 
@@ -64,7 +63,9 @@ export function DuplicateActions({
               {...card}
               title={t('undoTitle', { name: undo.name })}
               trigger={
-                <IconButton variant="ghost" label={t('undo')} icon={<Undo2 aria-hidden="true" className="size-4" />} />
+                <Button size="compact" variant="ghost">
+                  {t('undo')}
+                </Button>
               }
               open={view.isOpen(rowId, 'undo')}
               onOpenChange={(open) => view.onOpenChange(rowId, 'undo', open)}
@@ -85,7 +86,7 @@ export function DuplicateActions({
           <PreviewConfirmCard
             {...card}
             title={t('mergeTitle', { merged: possible.merged.name, survivor: possible.survivor.name })}
-            trigger={<IconButton label={t('merge')} icon={<GitMerge aria-hidden="true" className="size-4" />} />}
+            trigger={<Button size="compact">{t('merge')}</Button>}
             open={view.isOpen(rowId, 'merge')}
             onOpenChange={(open) => view.onOpenChange(rowId, 'merge', open)}
             confirmLabel={t('confirm')}

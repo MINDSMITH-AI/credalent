@@ -343,9 +343,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
       )}
       {result.status !== 'idle' && result.status !== 'invalid' && (
         <div className="flex flex-wrap gap-2">
-          {rows.filter((row) => !row.removed).length < RUBRIC_MAX && (
-            <IconButton label={t('add')} icon={<Plus aria-hidden="true" className="size-4" />} onClick={props.onAdd} />
-          )}
+          {rows.filter((row) => !row.removed).length < RUBRIC_MAX && <Button onClick={props.onAdd}>{t('add')}</Button>}
           {rows.every((row) => row.removed) && <Button onClick={props.onUseStarters}>{t('useStarters')}</Button>}
         </div>
       )}

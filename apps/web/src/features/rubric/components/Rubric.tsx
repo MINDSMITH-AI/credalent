@@ -6,8 +6,7 @@
 // the Rubric artboard draws no level text, and the ticket asks for the anchors where the competency is read.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, DataTable, IconButton, Label, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
-import { Pencil, Plus } from 'lucide-react';
+import { Button, Card, DataTable, Label, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import { STRENGTHS, weightsTotal, type RubricEditorView, type RubricView } from '../domain/rubric.ts';
 import { cells, type Row } from './RubricCells.tsx';
@@ -80,13 +79,7 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
             <h2 className="text-section">{t('competencies')}</h2>
             <p className="text-meta text-text-2">{t('mandatoryNote')}</p>
           </div>
-          {editor && !editing && rubric?.edit && (
-            <IconButton
-              label={t('edit.start')}
-              icon={<Pencil aria-hidden="true" className="size-4" />}
-              onClick={editor.onStart}
-            />
-          )}
+          {editor && !editing && rubric?.edit && <Button onClick={editor.onStart}>{t('edit.start')}</Button>}
         </div>
         <DataTable
           caption={t('tableCaption')}
@@ -114,11 +107,7 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
             />
             {editing && (
               <div className="flex flex-wrap gap-2">
-                <IconButton
-                  label={t('edit.add')}
-                  icon={<Plus aria-hidden="true" className="size-4" />}
-                  onClick={editing.onAdd}
-                />
+                <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
                 <Button variant="ghost" onClick={editing.onCancel}>
                   {t('edit.cancel')}
                 </Button>
