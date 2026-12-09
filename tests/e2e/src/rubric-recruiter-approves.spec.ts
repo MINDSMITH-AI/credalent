@@ -120,8 +120,9 @@ for (const theme of themes) {
     await expect(
       page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link', { name: /^2\. Add CVs/ }),
     ).toHaveAccessibleName('2. Add CVs Current');
-    // AIV-P1-165 "After approval, one next step": "Add CVs" is the page's one primary button.
-    await expect(primaryButtons(page)).toHaveText(['Add CVs']);
+    // AIV-P1-337: "Add CVs" is the same secondary button on every job page, so no primary button is left here.
+    await expect(primaryButtons(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
     await expectAccessible(page);
   });
 }
