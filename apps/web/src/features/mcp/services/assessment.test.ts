@@ -115,6 +115,7 @@ const item = (
 const row = (n: number, backedScore: number, upperBound: number, cited: RankingRow['cited']): RankingRow => ({
   candidateId: person(n),
   rank: n,
+  notYetScored: false,
   backedScore,
   upperBound,
   verifiedScore: null,

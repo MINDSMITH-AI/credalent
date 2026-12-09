@@ -448,31 +448,32 @@ export default async function seed() {
       return found.id;
     };
     // [name, source, backed, up to, meets the need (of 6), confidence, missing critical evidence]; null: not assessed.
+    // AIV-P1-325: "meets the need" is what each row's cited competencies show (the bars). Priya, Omar and Tarek have no
+    // evidence seeded, so their rows cite nothing and score nothing: "Not yet scored". The backed and "up to" figures of
+    // the others are still hand-written and do not follow from their few cited items; AIV-P1-073 computes them.
+    const nothing = [
+      'LLM systems in production',
+      'Retrieval and evaluation',
+      'Python service engineering',
+      'Product judgement',
+    ];
     const cast: [string, Source, ...([number, number, number, string, string[]] | [null])][] = [
       ['Sara Al Qahtani', 'linkedin', 68, 84, 4, 'High', ['Product judgement']],
-      ['Arjun Menon', 'referral', 64, 76, 3, 'High', ['Retrieval and evaluation']],
-      ['Huda Al Mansoori', 'email', 61, 82, 3, 'Medium', ['Retrieval and evaluation']],
-      ['Daniel Novak', 'linkedin', 55, 78, 3, 'Medium', ['Product judgement']],
-      ['Priya Nair', 'careers_page', 49, 77, 2, 'Medium', ['Python service engineering', 'Product judgement']],
-      [
-        'Omar Al Suwaidi',
-        'referral',
-        38,
-        74,
-        1,
-        'Low',
-        ['LLM systems in production', 'Python service engineering', 'Product judgement'],
-      ],
+      ['Arjun Menon', 'referral', 64, 76, 1, 'High', ['Retrieval and evaluation']],
+      ['Huda Al Mansoori', 'email', 61, 82, 1, 'Medium', ['Retrieval and evaluation']],
+      ['Daniel Novak', 'linkedin', 55, 78, 0, 'Medium', ['Product judgement']],
+      ['Priya Nair', 'careers_page', 0, 0, 0, 'Low', nothing],
+      ['Omar Al Suwaidi', 'referral', 0, 0, 0, 'Low', nothing],
       [
         'Maria Santos',
         'linkedin',
         31,
         69,
-        1,
+        0,
         'Low',
         ['LLM systems in production', 'Python service engineering', 'Product judgement'],
       ],
-      ['Tarek Mansour', 'referral', 63, 80, 3, 'Medium', ['LLM systems in production']],
+      ['Tarek Mansour', 'referral', 0, 0, 0, 'Low', nothing],
       ['Youssef Aziz', 'whatsapp', null],
     ];
     const evidence = createEvidence(workspaces, createAudit(db));
@@ -525,7 +526,18 @@ export default async function seed() {
               ? await oneCheckedCompetency(personId, 'huda', 'arabic-ocr', 'Arabic and bilingual NLP')
               : name === 'Maria Santos'
                 ? await mariaProfileRepositories(personId)
-                : (daniel?.results ?? []);
+                : daniel
+                  ? daniel.results
+                  : // AIV-P1-325: no evidence, so every competency proven 0 and citing nothing, as assess() stores it.
+                    rubric.competencies.map((c) => ({
+                      competencyId: c.id,
+                      weightPercent: c.weightPercent,
+                      levelNeeded: c.levelNeeded,
+                      mandatory: c.type === 'mandatory',
+                      proven: { level: 0, itemIds: [] as string[] },
+                      claimedLevel: 0,
+                      claimItemIds: [] as string[],
+                    }));
       if (name === 'Maria Santos') await mariaCvNote(personId);
       // AIV-P1-263: each listed competency's verified level, as assess() keeps it: Arjun's and Huda's one checked item
       // is corroborated, so verified at its proven level; Sara's and Maria's items are submitted or claims and Daniel's
@@ -1145,46 +1157,130 @@ export default async function seed() {
         for (const job of await jobs.listJobs(ctx)) await jobs.unpublishJob(ctx, job.id);
       });
     const workspaceId = await workspaceOf('Candidate site employers', employer);
-    // A client, so the specs can prove its name stays off the public pages: only the descriptor is shown.
+    // A client, so the specs can prove its name stays off the public pages: only the descriptor is shown. Its job
+    // publishes no description (a client's may name it), so it shows "The employer has not added more yet".
     const clientId = await workspaces.withWorkspace({ userId: employer }, workspaceId, async (ctx) => {
       await workspaces.setWorkspaceType(ctx, 'agency');
       return (await workspaces.addClient(ctx, 'Dune Logistics')).id;
     });
-    const others: [string, string][] = [
-      ['Delivery with a team', 'Work shipped with others, and their part in it'],
-      ['Clear communication', 'A write-up, a talk or a reference'],
-      ['Ownership', 'Something they kept running after launch'],
-      ['Learning from feedback', 'A change they made after a review'],
-      ['Testing and quality', 'Tests or checks they wrote'],
-    ];
-    // AIV-P3-008: the apply form asks for links to the two heaviest competencies (30 and 20 here), so the second one is
-    // named for four jobs as the ticket's examples are; the other job keeps the shared list.
-    const second: Record<string, [string, string]> = {
-      'Senior AI Engineer': [
-        'Retrieval and evaluation',
-        'Eval sets and retrieval metrics, and how they changed decisions',
+    // AIV-P1-373: four competencies of the job's own family each, with the recruiter's wording and the candidate's
+    // (AIV-P1-374). The apply form asks for links to the first two, the heaviest (AIV-P3-008).
+    // [name, evidence expected (the recruiter's), what the candidate reads]
+    const sae: [string, string, string][] = [
+      [
+        'Retrieval',
+        'A search or retrieval system they built, and how they measured it',
+        'A search or retrieval system you built, and how you measured it',
       ],
-      'QA Automation Engineer': [
+      ['Python', 'Production Python they wrote and kept running', 'Python code you wrote and kept running'],
+      [
+        'Product judgement',
+        'A decision they made with product or business, shown in a doc or by a reference',
+        'A decision you made with product or business, shown in a document or by a reference',
+      ],
+      [
+        'Testing and quality',
+        'Tests or checks they wrote, and what they caught',
+        'Tests or checks you wrote, and the bugs you caught with them',
+      ],
+    ];
+    const qa: [string, string, string][] = [
+      [
+        'Test automation design',
+        'A test suite they wrote, and what it covers',
+        'A test suite you wrote, and what it covers',
+      ],
+      [
         'Defect finding and reporting',
         'Defects they found, and how clearly they reported them',
+        'Bug reports you wrote that led to fixes',
       ],
-      'Real Estate Sales Consultant': [
-        'Prospecting and pipeline',
-        'Leads they found, and how they kept the pipeline moving',
+      ['CI and release quality', 'Pipelines and release checks they own', 'Pipelines or release checks you own'],
+      [
+        'Test strategy and risk',
+        'A test plan that shows what they chose not to test, and why',
+        'A test plan that shows what you chose not to test, and why',
       ],
-      'Senior Software Engineer, Banking': [
+    ];
+    const pm: [string, string, string][] = [
+      [
+        'Discovery',
+        'Research write-ups that show how evidence became a decision',
+        'Research you wrote up, and the decision it led to',
+      ],
+      [
+        'Prioritisation',
+        'A roadmap or trade-off document with the reasoning shown',
+        'A roadmap or trade-off you decided, with your reasoning',
+      ],
+      [
+        'Stakeholder alignment',
+        'A reference showing how they kept merchants and executives aligned',
+        'How you kept merchants and executives aligned, shown by a reference',
+      ],
+      [
+        'Delivery',
+        'Before-and-after numbers tied to something shipped',
+        'Numbers from before and after something you shipped',
+      ],
+    ];
+    const sales: [string, string, string][] = [
+      [
+        'Client needs',
+        'Clients they advised, and how they matched them to a property',
+        'Clients you advised, and how you matched them to a property',
+      ],
+      [
+        'Negotiation',
+        'A deal where terms changed because of them, walked through live',
+        'A deal where the terms changed because of you, to walk through in an interview',
+      ],
+      [
+        'Market knowledge',
+        'Listings handled by area, or a market note they wrote',
+        'Listings you handled by area, or a market note you wrote',
+      ],
+      [
+        'Follow-up discipline',
+        'Pipeline records that show how they followed up leads',
+        'Pipeline records that show how you followed up your leads',
+      ],
+    ];
+    const banking: [string, string, string][] = [
+      [
+        'System design in production',
+        'A service they designed that runs in production, and the trade-offs they made',
+        'A service you designed that runs in production, and the trade-offs you made',
+      ],
+      [
         'Code quality and testing',
-        'Code they reviewed and tests they wrote, and why',
+        'Code they wrote, with its tests and review history',
+        'Code you wrote, with its tests and review history',
       ],
-    };
-    for (const [title, jobType, location, pay, descriptor, [name, evidence], daysAgo] of [
+      [
+        'Reliability and operations',
+        'Incidents they handled and the monitoring they set up',
+        'Incidents you handled and the monitoring you set up',
+      ],
+      [
+        'Delivery with a team',
+        'Shipped work, with their part confirmed by a reference',
+        'Work you shipped with a team, with your part confirmed by a reference',
+      ],
+    ];
+    // "The job" of each CJob artboard is its description; the banking job is the client's, so none is published.
+    for (const [title, jobType, location, pay, descriptor, rubric, description, contract, workPattern, daysAgo] of [
       [
         'Senior AI Engineer',
         'ai_llm_engineering',
         'DIFC, Dubai',
         [3_500_000, 4_800_000],
         'A BNPL fintech',
-        ['LLM systems in production', 'A shipped assistant or RAG system with real users, and their part in it'],
+        sae,
+        'Build the assistant that answers customer and merchant questions in English and Arabic. You will own ' +
+          'retrieval quality, evaluation and the Python services behind it, and decide trade-offs with the business.',
+        'permanent',
+        'hybrid',
         6,
       ],
       [
@@ -1193,7 +1289,11 @@ export default async function seed() {
         'Dubai, hybrid',
         null,
         'A logistics platform',
-        ['Test automation design', 'A test suite they wrote, and what it covers'],
+        qa,
+        'Own automated testing for a delivery platform that now ships model-backed features. You will design the ' +
+          'test suites, guard releases, and work with developers until defects are fixed.',
+        'permanent',
+        'hybrid',
         9,
       ],
       [
@@ -1202,7 +1302,11 @@ export default async function seed() {
         'Dubai Internet City',
         [3_800_000, 5_000_000],
         'A payments scale-up',
-        ['Discovery to decision', 'Research write-ups that show how evidence became a decision'],
+        pm,
+        'Own merchant payouts and checkout for 40,000 merchants across the UAE and KSA, from discovery to measured ' +
+          'outcomes.',
+        'permanent',
+        'on_site',
         9,
       ],
       [
@@ -1211,7 +1315,11 @@ export default async function seed() {
         'Dubai',
         null,
         'A property brokerage',
-        ['Closing sales', 'Deals they closed, with the value and their part confirmed'],
+        sales,
+        'Sell residential property in Dubai. You will build your own pipeline, advise buyers on communities and ' +
+          'developers, and take deals through to transfer.',
+        'freelance',
+        'on_site',
         2,
       ],
       [
@@ -1220,10 +1328,11 @@ export default async function seed() {
         'Dubai',
         null,
         'A retail bank',
-        [
-          'System design in production',
-          'A service they designed that runs in production, and the trade-offs they made',
-        ],
+        banking,
+        'Design and run services behind retail banking products. You will ship under audit and change control, with a ' +
+          'team that owns what it builds.',
+        null,
+        null,
         12,
       ],
     ] as const) {
@@ -1231,28 +1340,25 @@ export default async function seed() {
         const job = await jobs.createJob(ctx, {
           title,
           jobType,
-          clientId,
+          clientId: title === 'Senior Software Engineer, Banking' ? clientId : null,
           location,
           payBand: pay && { minMinor: pay[0], maxMinor: pay[1], currency: 'AED' },
-          description: `${title}, synthetic demo job.`,
+          description,
           synthetic: true,
         });
-        const competencies: Competency[] = (
-          second[title]
-            ? [[name, evidence] as const, second[title], ...others.slice(1)]
-            : [[name, evidence] as const, ...others]
-        ).map(([n, e], i) => ({
-          name: n,
-          evidenceExpected: e,
-          weightPercent: [30, 20, 15, 15, 10, 10][i] ?? 0,
-          levelNeeded: i === 0 ? 4 : 3,
+        const competencies: Competency[] = rubric.map(([name, evidenceExpected, candidateEvidence], i) => ({
+          name,
+          evidenceExpected,
+          candidateEvidence,
+          weightPercent: [30, 30, 20, 20][i] ?? 0,
+          levelNeeded: i < 2 ? 4 : 3,
           type: i < 2 ? 'mandatory' : 'desirable',
           origin: 'from_description',
         }));
         const version = await jobs.saveRubric(ctx, job.id, { successStatement: 'Ships reliable work.', competencies });
         await jobs.submitRubric(ctx, version.id);
         await jobs.approveRubric(ctx, version.id, 'Synthetic: approved for the test.');
-        await jobs.publishJob(ctx, job.id, { publicDescriptor: descriptor });
+        await jobs.publishJob(ctx, job.id, { publicDescriptor: descriptor, contract, workPattern });
         await ctx.tx.execute(
           sql`update jobs.public_job set posted_at = now() - make_interval(days => ${daysAgo}) where job_id = ${job.id}`,
         );
@@ -1407,10 +1513,11 @@ export default async function seed() {
           const rubric = await createApprovedRubricReads().approvedRubric(tx, workspaceId, jobId);
           if (!rubric) throw new Error(`${title} has no approved rubric.`);
           const resultId = crypto.randomUUID();
+          // AIV-P1-325: the result cites no item, so it holds no score: the Inbox reads the first pass, not these figures.
           await tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
               backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
-            values (${resultId}, ${workspaceId}, ${personId}, ${jobId}, ${rubric.id}, ${backed * 30}, 100, ${backed}, 3,
-              '[]'::jsonb, 'Medium', '[]'::jsonb, now())`);
+            values (${resultId}, ${workspaceId}, ${personId}, ${jobId}, ${rubric.id}, 0, 0, 0, 3,
+              '[]'::jsonb, 'Low', '[]'::jsonb, now())`);
           const mustHaves = rubric.competencies.map((c, k) => ({
             competencyId: c.id,
             status: k < backed ? 'backed' : 'claim',

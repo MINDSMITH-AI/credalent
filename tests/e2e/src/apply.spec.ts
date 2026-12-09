@@ -48,9 +48,9 @@ const consent = (page: Page) =>
 const send = (page: Page) => page.getByRole('button', { name: 'Send application' });
 
 for (const [job, first, second] of [
-  ['Senior AI Engineer', 'LLM systems in production', 'Retrieval and evaluation'],
+  ['Senior AI Engineer', 'Retrieval', 'Python'],
   ['QA Automation Engineer', 'Test automation design', 'Defect finding and reporting'],
-  ['Real Estate Sales Consultant', 'Closing sales', 'Prospecting and pipeline'],
+  ['Real Estate Sales Consultant', 'Client needs', 'Negotiation'],
   ['Senior Software Engineer, Banking', 'System design in production', 'Code quality and testing'],
 ] as const)
   test(`Scenario Outline: ${job}: the work section asks for "${first}" and "${second}", and shows no weight`, async ({
@@ -108,7 +108,7 @@ test('Scenario: Apply, create an account, come back to the same job and send by 
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
   await expect(
     page.getByText(
-      'A recruiter will review your work against the six competencies. You can follow each stage, and answer any evidence request, from My applications.',
+      'A recruiter will review your work against the four competencies. You can follow each stage, and answer any evidence request, from My applications.',
     ),
   ).toBeVisible();
   await expect(page.getByText(/no links to your work/)).toHaveCount(0);
@@ -165,7 +165,7 @@ test('a session that ends while the form is open: the form stays, and signing in
   const email = newAddress('session.end');
   await openApply(page, 'Senior AI Engineer', 'Omar Rahman', email);
   const location = page.getByLabel('Where you are based');
-  const work = page.getByLabel('LLM systems in production');
+  const work = page.getByLabel(/^Retrieval/);
   await location.fill('Dubai, UAE');
   await work.fill('https://github.com/example/llm-eval-harness');
   await consent(page).check();
@@ -239,7 +239,7 @@ test('Scenario: Optional fields are marked: the location, the CV and each work l
 }) => {
   await openApply(page, 'Senior AI Engineer');
   await expect(page.getByText('Optional', { exact: true })).toHaveCount(3);
-  for (const name of ['Where you are based', 'LLM systems in production', 'Retrieval and evaluation'])
+  for (const name of ['Where you are based', 'Retrieval', 'Python'])
     await expect(page.locator('label').filter({ hasText: name })).toContainText('Optional');
   for (const name of ['Full name', 'Email'])
     await expect(page.locator('label').filter({ hasText: name })).not.toContainText('Optional');
@@ -303,7 +303,7 @@ test('Scenario: Evidence is optional: sending with no work links says evidence c
 
 test('Scenario: A link that is not a web address is refused before anything is sent', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
-  await page.getByLabel('LLM systems in production').fill('javascript:alert(1)');
+  await page.getByLabel(/^Retrieval/).fill('javascript:alert(1)');
   await consent(page).check();
   await send(page).click();
   await expect(page.getByText('Enter a web link, like https://example.com.')).toBeVisible();

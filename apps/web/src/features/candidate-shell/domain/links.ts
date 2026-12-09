@@ -2,9 +2,9 @@
 // their tickets (AIV-P3-010, AIV-P4) ship.
 export const headerLinks = [{ key: 'jobs', href: '/jobs' }] as const;
 
-/** Signed out: Sign in beside the Create account button (AIV-P1-335). */
-export const signInLink = { key: 'signIn', href: '/candidates/sign-in' } as const;
 export const accountLink = { key: 'createAccount', href: '/candidates/signup' } as const;
+/** Signed out, before the account link: a returning candidate's way back in (AIV-P1-348 A-03). */
+export const signInLink = { key: 'signIn', href: '/candidates/sign-in' } as const;
 /** Signed in: a header link and the first item of the account menu. */
 export const myApplicationsLink = { key: 'myApplications', href: '/candidates/me' } as const;
 

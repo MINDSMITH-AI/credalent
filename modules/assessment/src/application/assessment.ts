@@ -72,10 +72,16 @@ export type RankingRow = {
   candidateId: string;
   /** 1-based, computed at read. */
   rank: number;
+  /**
+   * The result cites no evidence item (AIV-P1-325): "Not yet scored", listed after every scored row, every figure 0 and
+   * nothing cited. A match only ever rests on evidence a person can open (AGENTS.md 1.6).
+   */
+  notYetScored: boolean;
   backedScore: number;
   upperBound: number;
   /** The backed score's independently corroborated part (`verifiedScore`); null on a result stored before it. */
   verifiedScore: number | null;
+  /** Counted from `skills`, the rows the bars draw: proven at or above the level needed. */
   meetsNeed: number;
   competencyCount: number;
   confidence: Confidence;
@@ -330,7 +336,8 @@ export async function recordAssessment(
  * upper bound, then proven work above the need (`uncappedScore`: it orders, but never outranks fit), then who was
  * assessed first for the job. Candidates with a backed score of 0 come after, by tied band of
  * the upper bound (`claimsBand`, AIV-P1-244), then who was assessed first: an exact order between them claims more than
- * a second reading of the CV repeats. A candidate with no result on `versionId` is not ranked yet.
+ * a second reading of the CV repeats. A result citing no evidence item comes after all of them, "Not yet scored"
+ * (AIV-P1-325). A candidate with no result on `versionId` is not ranked yet.
  */
 export function rank(results: readonly StoredAssessment[], versionId: string): RankingRow[] {
   // shortcut: "earliest application" is read as the candidate's first assessment for the job, because intake's
@@ -350,36 +357,49 @@ export function rank(results: readonly StoredAssessment[], versionId: string): R
   return [...latest.values()]
     .toSorted(
       (a, b) =>
+        // SAFETY: a result citing nothing ranks nobody: it comes after every scored row (AIV-P1-325).
+        Number(!cites(a)) - Number(!cites(b)) ||
         b.backedScore - a.backedScore ||
         byBound(a, b) ||
         uncappedScore(b) - uncappedScore(a) ||
         firstOf(a) - firstOf(b) ||
         a.candidateId.localeCompare(b.candidateId),
     )
-    .map((r, i) => ({
-      candidateId: r.candidateId,
-      rank: i + 1,
-      backedScore: r.backedScore,
-      upperBound: r.upperBound,
-      verifiedScore: verifiedScore(r),
-      meetsNeed: r.meetsNeed,
-      competencyCount: r.competencyCount,
-      confidence: r.confidence,
-      skills: r.competencies.map((c) => ({
+    .map((r, i): RankingRow => {
+      const skills = r.competencies.map((c) => ({
         competencyId: c.competencyId,
         weightPercent: c.weightPercent,
         levelNeeded: c.levelNeeded,
         proven: c.proven.level,
         // The bar's "up to … from the CV" counts a CV line once (AIV-P1-285); the line stays cited on the profile.
         claimed: c.countedLevel ?? c.claimedLevel,
-      })),
-      missingCritical: r.missingCritical,
-      gaps: selectGaps(r).map((gap) => gap.competencyId),
-      cited: citedLead(r),
-      band: bandOf(r),
-      assessedAt: r.assessedAt,
-    }));
+      }));
+      const scored = cites(r);
+      // SAFETY: with nothing cited no figure is shown: no match, meets-need count, band or reason (AIV-P1-325).
+      return {
+        candidateId: r.candidateId,
+        rank: i + 1,
+        notYetScored: !scored,
+        backedScore: scored ? r.backedScore : 0,
+        upperBound: scored ? r.upperBound : 0,
+        verifiedScore: scored ? verifiedScore(r) : null,
+        // From the bars' own rows, so "Meets need on N" always agrees with what they draw.
+        meetsNeed: skills.filter((s) => s.proven >= s.levelNeeded).length,
+        competencyCount: r.competencyCount,
+        confidence: scored ? r.confidence : 'Low',
+        skills,
+        missingCritical: r.missingCritical,
+        gaps: scored ? selectGaps(r).map((gap) => gap.competencyId) : [],
+        cited: citedLead(r),
+        band: scored ? bandOf(r) : null,
+        assessedAt: r.assessedAt,
+      };
+    });
 }
+
+/** The result cites at least one evidence item, proven or claimed: its figures rest on something a person can open. */
+const cites = (r: Pick<Assessment, 'competencies'>) =>
+  r.competencies.some((c) => c.proven.itemIds.length > 0 || c.claimItemIds.length > 0);
 
 export function assessmentUseCases(ports: Ports) {
   const { storeFor, authorize, rankingJob, candidateJob, applicants, scoreChanges } = ports;

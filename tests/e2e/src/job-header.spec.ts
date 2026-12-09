@@ -71,7 +71,8 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     await stages(page)
       .filter({ hasText: new RegExp(`^\\d\\. ${stage}`) })
       .click();
-    await expect(page).toHaveURL(`/app/jobs/${id}/${segment}`);
+    // The URL changes when the page's render arrives; a `next dev` rebuild mid-run outlasts 5 s on a CI runner.
+    await expect(page).toHaveURL(`/app/jobs/${id}/${segment}`, { timeout: 30_000 });
     await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(new RegExp(`^\\d\\. ${stage}`));
     // One name per step (AIV-P1-337): the step bar, the tab title, the page heading and the breadcrumb agree.
     await expect(page).toHaveTitle(new RegExp(`^${stage} · .* · Credalent$`));

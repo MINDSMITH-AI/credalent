@@ -52,6 +52,9 @@ export default async function JobPage({ params }: Props) {
       postedDays={postedDaysAgo(job.postedAt, new Date())}
       slug={slug}
       signedIn={(await getCandidateSessionUserId()) !== null}
+      description={job.description}
+      contract={job.contract}
+      workPattern={job.workPattern}
       competencies={job.competencies}
     />
   );

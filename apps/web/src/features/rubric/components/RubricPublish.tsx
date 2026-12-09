@@ -68,6 +68,8 @@ export function RubricPublish({ publication, publish }: Props) {
             onCancel={publish.onCancel}
           >
             <p>{t('shown', { count: publication.competencies })}</p>
+            {/* AIV-P1-374: the job description goes to the candidate site too, so the recruiter sees that here. */}
+            <p className="mt-2">{t('shownDescription')}</p>
             <p className="mt-2">{t('hidden')}</p>
             <div className="mt-3 flex flex-col gap-1">
               <Label htmlFor={descriptorId}>{t('descriptorLabel')}</Label>

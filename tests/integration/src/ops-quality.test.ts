@@ -41,7 +41,7 @@ const snapshot = async (workspaceId: string) => {
   await withWorkspace(app, workspaceId, (tx) =>
     tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id, backed_score,
         upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
-      values (${resultId}, ${workspaceId}, ${id(next++)}, ${id(next++)}, ${id(next++)}, 55, 78, 1, 2, '[]'::jsonb, 'Medium',
+      values (${resultId}, ${workspaceId}, ${id(next++)}, ${id(next++)}, ${id(next++)}, 0, 0, 0, 2, '[]'::jsonb, 'Low',
         '[]'::jsonb, ${NOW.toISOString()})`),
   );
   return resultId;

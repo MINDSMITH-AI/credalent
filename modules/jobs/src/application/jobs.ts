@@ -32,6 +32,7 @@ import {
   validApprovalReason,
   validReturnNote,
   type Competency,
+  type Contract,
   type DeskJob,
   type Job,
   type JobDetails,
@@ -42,6 +43,7 @@ import {
   type RubricApproval,
   type RubricToApprove,
   type RubricVersion,
+  type WorkPattern,
 } from '../domain/job.ts';
 import { slugFor } from '../domain/public-job.ts';
 
@@ -84,7 +86,8 @@ export type JobStore = {
   setPublication(
     workspaceId: string,
     jobId: string,
-    publication: Pick<Job, 'published' | 'publicDescriptor' | 'publishedAt'>,
+    publication: Pick<Job, 'published' | 'publicDescriptor' | 'publishedAt'> &
+      Partial<Pick<Job, 'contract' | 'workPattern'>>,
   ): Promise<void>;
   /**
    * Writes the job's public listing (AIV-P3-002), open. A job published before keeps its first slug, so its links
@@ -189,8 +192,15 @@ export type RubricApprovedEvent = {
 /** How long an approval stays on the desk as done. shortcut: fixed at a week; desk queues (AIV-P2-017) replace it. */
 const DONE_ON_DESK_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** What the recruiter confirms in the publish preview. */
-export type PublishJobInput = { publicDescriptor: string };
+/**
+ * What the recruiter confirms in the publish preview: the descriptor, and the contract and work pattern candidates see
+ * (AIV-P1-374), null or absent when not stated.
+ */
+export type PublishJobInput = {
+  publicDescriptor: string;
+  contract?: Contract | null;
+  workPattern?: WorkPattern | null;
+};
 
 const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
 
@@ -313,6 +323,8 @@ export function jobsUseCases({
       published: false,
       publicDescriptor: null,
       publishedAt: null,
+      contract: null,
+      workPattern: null,
       payBand,
       synthetic: input.synthetic,
       createdBy: ctx.userId,
@@ -841,14 +853,30 @@ export function jobsUseCases({
       const approved = await store.approvedVersion(ctx.workspaceId, job.id);
       if (!approved) throw new JobError('rubric_not_approved');
       const publishedAt = now();
-      await store.setPublication(ctx.workspaceId, job.id, { published: true, publicDescriptor, publishedAt });
-      await writePublicJob(ctx, job, approved.id, publicDescriptor, publishedAt);
+      // Checked against CONTRACTS and WORK_PATTERNS by the job table's constraints. Left out (the web preview has no
+      // such fields yet, #1271), the job keeps what it had; null clears it.
+      const stated = {
+        contract: input.contract === undefined ? job.contract : input.contract,
+        workPattern: input.workPattern === undefined ? job.workPattern : input.workPattern,
+      };
+      await store.setPublication(ctx.workspaceId, job.id, {
+        published: true,
+        publicDescriptor,
+        publishedAt,
+        ...stated,
+      });
+      await writePublicJob(ctx, { ...job, ...stated }, approved.id, publicDescriptor, publishedAt);
       await publishListingChange(ctx, { listed: true, jobId: job.id, occurredAt: publishedAt });
       await audit(ctx, {
         action: 'job.published',
         subject: { type: 'job', id: job.id },
-        before: { published: job.published, publicDescriptor: job.publicDescriptor },
-        after: { published: true, publicDescriptor },
+        before: {
+          published: job.published,
+          publicDescriptor: job.publicDescriptor,
+          contract: job.contract,
+          workPattern: job.workPattern,
+        },
+        after: { published: true, publicDescriptor, ...stated },
       });
     },
 

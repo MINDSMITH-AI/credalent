@@ -302,7 +302,8 @@ export function CandidateProfile({
                 shortlist={actions.shortlist}
                 requestEvidence={actions.requestEvidence}
                 focusRequestEvidence={actions.focusRequestEvidence}
-                nothingBacked={score?.backedScore === 0}
+                // A candidate with no evidence to score has nothing backed either: Request evidence leads (AIV-P1-325).
+                nothingBacked={glance.row?.noEvidence === true || score?.backedScore === 0}
               />
             )
           }

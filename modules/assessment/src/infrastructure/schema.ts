@@ -54,6 +54,13 @@ export const result = assessment
         'result_scores_check',
         sql`${t.backedScore} between 0 and 100 and ${t.upperBound} between ${t.backedScore} and 100`,
       ),
+      // AIV-P1-325, AGENTS.md 1.6: no score without evidence. A proven level cites its items, a backed score rests on a
+      // proven level, and an "up to" on at least one cited item. NOT VALID in 0018: it checks every write from then on.
+      // shortcut: rows stored before 0018 are not rechecked; run VALIDATE CONSTRAINT once dev is reseeded (AIV-P1-073).
+      check(
+        'result_cited_check',
+        sql`not jsonb_path_exists(${t.competencies}, '$[*] ? (@.proven.level > 0 && @.proven.itemIds.size() == 0)') and (${t.backedScore} = 0 or jsonb_path_exists(${t.competencies}, '$[*] ? (@.proven.level > 0)')) and (${t.upperBound} = 0 or jsonb_path_exists(${t.competencies}, '$[*] ? (@.proven.itemIds.size() > 0 || @.claimItemIds.size() > 0)'))`,
+      ),
       check('result_meets_need_check', sql`${t.meetsNeed} between 0 and ${t.competencyCount}`),
       check('result_confidence_check', sql`${t.confidence} in ('High', 'Medium', 'Low')`),
       tenantPolicy('result_tenant_isolation', t.workspaceId),

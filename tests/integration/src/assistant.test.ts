@@ -97,6 +97,7 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
         rows: [sara, w2Sara].map((candidateId, i) => ({
           candidateId,
           rank: i + 1,
+          notYetScored: false,
           backedScore: rankBand ? 0 : 72,
           upperBound: 85,
           verifiedScore: null,

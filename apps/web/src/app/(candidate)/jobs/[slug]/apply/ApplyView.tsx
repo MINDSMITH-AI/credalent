@@ -1,5 +1,6 @@
 'use client';
 
+import type { ApplyCompetency } from '@credalent/jobs';
 import type { ApplyPrefill } from '@/features/candidate-apply/domain/apply.ts';
 import { ApplyForm, ApplySent } from '@/features/candidate-apply/components/ApplyForm.tsx';
 import { useApplyController } from '@/features/candidate-apply/hooks/useApplyController.ts';
@@ -7,7 +8,7 @@ import { useApplyController } from '@/features/candidate-apply/hooks/useApplyCon
 type Props = {
   title: string;
   slug: string;
-  competencies: { name: string; evidenceExpected: string }[];
+  competencies: ApplyCompetency[];
   email: string;
   competencyCount: number;
   prefill: ApplyPrefill;

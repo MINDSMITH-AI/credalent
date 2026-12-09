@@ -6,14 +6,15 @@ import { Button } from '@credalent/ui';
 import { useRouter } from 'next/navigation';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
-import { ActiveJobs } from '@/features/insights/components/ActiveJobs.tsx';
-import { DecisionsNeeded } from '@/features/insights/components/DecisionsNeeded.tsx';
 import { NorthStarCard } from '@/features/insights/components/NorthStarCard.tsx';
 import { SupportingMetrics } from '@/features/insights/components/SupportingMetrics.tsx';
+import { DecisionsNeeded } from '@/features/insights/components/DecisionsNeeded.tsx';
 import { ThinEvidence } from '@/features/insights/components/ThinEvidence.tsx';
 import { ValueLegend } from '@/features/insights/components/ValueLegend.tsx';
 import { nextStep, thinKey, type ThinRow, type ValueDashboard } from '@/features/insights/domain/value.ts';
+import { needsYou } from '@/features/desk/domain/desk.ts';
 import { useBaselineController, useRetry } from '@/features/insights/hooks/useBaselineController.ts';
+import { DeskActionCards } from '../(desk)/DeskActionCards.tsx';
 
 type Sending = { canSend: boolean; policy: FollowUpPolicy };
 
@@ -68,7 +69,9 @@ export function ValueClient({
     <div className="flex flex-col gap-6">
       <ValueLegend />
       <div className="grid items-stretch gap-6 lg:grid-cols-12">
-        {ready && <NorthStarCard reading={ready.northStar} passLine={ready.passLine} baseline={baseline} />}
+        {ready && (
+          <NorthStarCard reading={ready.northStar} passLine={ready.passLine} baseline={baseline} rounds={data.rounds} />
+        )}
         <SupportingMetrics
           view={
             ready
@@ -88,7 +91,17 @@ export function ValueClient({
         />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        <DecisionsNeeded items={data.decisions} />
+        {/* My desk's own cards (AIV-P1-326), with "Send again"'s preview as on the desk. */}
+        <DecisionsNeeded empty={!data.desk || needsYou(data.desk) === 0}>
+          {data.desk && (
+            <DeskActionCards
+              embedded
+              items={data.desk.you}
+              clients={data.desk.clientsReceived}
+              answered={data.desk.answered}
+            />
+          )}
+        </DecisionsNeeded>
         <ThinEvidence
           rows={ready?.thin ?? null}
           drafts={
@@ -101,7 +114,6 @@ export function ValueClient({
           }
         />
       </div>
-      <ActiveJobs rows={data.jobs} canImport />
     </div>
   );
 }

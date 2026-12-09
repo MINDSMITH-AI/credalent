@@ -142,7 +142,8 @@
         "myApplications": "My applications"
       },
       "account": "Account",
-      "createAccount": "Create account",
+      "signIn": "Sign in",
+      "createAccount": "Create free account",
       "myApplications": "My applications",
       "footer": {
         "jobs": "Jobs",
@@ -203,8 +204,26 @@
       "allJobs": "See all jobs",
       "failed": "We could not load this job. Try again.",
       "retry": "Try again",
-      "apply": "Apply",
-      "accountNeeded": "You need a free account to apply."
+      "apply": "Apply for this job",
+      "accountNeeded": "You need a free account to apply.",
+      "applyTitle": "Apply",
+      "companyHidden": "{employer} · Company not shown",
+      "aboutTitle": "About the job",
+      "noDescription": "The employer has not added more yet.",
+      "family": "Job family",
+      "contractLabel": "Contract",
+      "patternLabel": "Work pattern",
+      "contracts": {
+        "permanent": "Permanent",
+        "fixed_term": "Fixed term",
+        "freelance": "Freelance"
+      },
+      "patterns": {
+        "on_site": "On site",
+        "hybrid": "Hybrid",
+        "remote": "Remote"
+      },
+      "evidenceFallback": "Work you can show for {name}: something you built, ran or delivered, with a link, a document or a reference."
     },
     "apply": {
       "pageTitle": "Apply for {title}",
@@ -236,6 +255,7 @@
       "work": "3. Your work",
       "workIntro": "Link the work that best shows the two competencies this job weighs most. A link the recruiter can open counts for more than a line on a CV.",
       "linkPlaceholder": "https://",
+      "linkHintFallback": "A link to work you did on {name}: something you built, ran or delivered.",
       "consent": "I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.",
       "send": "Send application",
       "sending": "Sending…",
@@ -587,6 +607,8 @@
     "google": "Continue with Google",
     "newHere": "New to Credalent?",
     "createWorkspace": "Create a workspace",
+    "candidateNotice": "You are signed in as a candidate. To hire, sign in as a recruiter below.",
+    "goToMyApplications": "Go to My applications",
     "errors": {
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
@@ -1266,7 +1288,23 @@
       "request_work_sample": "Request work sample",
       "check_before_acting": "Check before acting"
     },
-    "footer": "Showing {shown} of {total}, strongest first pass at the top. The first pass orders your attention. Nobody is rejected automatically.",
+    "footer": "Showing {shown} of {total}. The first pass orders your attention. Nobody is rejected automatically.",
+    "firstPassRun": {
+      "run": "Run first pass on {count}",
+      "preview": "Run the first pass on {count, plural, one {# person} other {# people}}",
+      "consequence": "Credalent assesses each person’s evidence for their best-fit job. Nobody is rejected, moved or contacted.",
+      "confirm": "Run first pass on {count}",
+      "pending": "Starting…",
+      "cancel": "Cancel",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "The first pass could not start. Nothing was changed.",
+      "unnamed": "Name not read yet",
+      "done": "First pass started for {count, plural, one {# person} other {# people}}. Their rows update when it is done.",
+      "everyoneDone": "Everyone has a first pass.",
+      "openRanking": "Open the ranking",
+      "openCandidates": "Open Candidates",
+      "refused": "Someone’s application changed since the preview, so nothing ran. Open the preview again."
+    },
     "showMore": "Show more",
     "empty": "Nothing new. Applications appear here as they arrive.",
     "emptyView": "Nobody in this view.",
@@ -2532,6 +2570,7 @@
       "needsApproval": "Publish after the scoring guide is approved.",
       "previewTitle": "Preview: what candidates will see",
       "shown": "Shown: title, location, pay band, {count, plural, =1 {the one competency and the level it needs} =2 {the two competencies and the level each needs} =3 {the three competencies and the level each needs} =4 {the four competencies and the level each needs} =5 {the five competencies and the level each needs} =6 {the six competencies and the level each needs} =7 {the seven competencies and the level each needs} =8 {the eight competencies and the level each needs} =9 {the nine competencies and the level each needs} =10 {the ten competencies and the level each needs} other {the # competencies and the level each needs}}.",
+      "shownDescription": "Also shown: the job description, as “About the job” (not on a client’s job, where it may name the client), and the contract and work pattern when stated.",
       "hidden": "Hidden: weights, the client’s name, other candidates and all scores.",
       "inbox": "Applications arrive in your Inbox.",
       "descriptorLabel": "How candidates see the employer",
@@ -2948,7 +2987,8 @@
     "returned": "Returned with a note",
     "answeredBy": "{named, select, yes {{name}} other {An applicant}} answered your evidence request",
     "refusedFiles": "{count, plural, =1 {1 file was} other {# files were}} rejected by the malware scan",
-    "openAnswered": "Open {named, select, yes {{name}} other {the applicant}}’s evidence",
+    "reviewAnswer": "Review the answer",
+    "reviewAnswerLabel": "Review the answer from {named, select, yes {{name}} other {the applicant}}",
     "age": "{days, plural, =0 {Today} one {# day} other {# days}}",
     "rubricToApprove": "Approve the scoring guide",
     "rubricContext": "{job}. Assessment cannot start.",
@@ -2957,7 +2997,8 @@
     "openPackLabel": "Open pack: {job}",
     "scorecard": "Round {round} scorecard: {named, select, yes {{name}} other {an applicant}}",
     "scorecardContext": "{job}. {when, select, today {Interview today at {at, time, clock} {zone}.} past {Interview held {at, date, weekday} {at, date, dayMonth}.} other {Not scheduled yet.}}",
-    "openScorecardLabel": "Open the round {round} scorecard for {job}",
+    "completeScorecard": "Complete the scorecard",
+    "completeScorecardLabel": "Complete the scorecard: round {round}, {job}",
     "undelivered": "Evidence request not delivered: {named, select, yes {{name}} other {an applicant}}",
     "undeliveredContext": "{job}. {failure, select, bounced {The email bounced.} other {The email could not be delivered.}}",
     "sendAgain": "Send again",
@@ -2975,7 +3016,10 @@
     },
     "triage": "Triage new applications",
     "triageContext": "{count, plural, one {# new application} other {# new applications}} across your jobs.",
-    "openInbox": "Open inbox",
+    "reviewApplications": "Review {count, plural, one {# new application} other {# new applications}}",
+    "notAssessed": "Not yet assessed",
+    "notAssessedContext": "{count, plural, one {# person} other {# people}} in the Inbox with no first pass.",
+    "runFirstPass": "Run first pass on {count}",
     "rubricApproval": "Scoring guide approval",
     "rubricApproved": "Scoring guide approved",
     "approvalWith": "{job}, version {version}. {titled, select, yes {With the {owner}.} other {With {owner}.}}",
@@ -2983,6 +3027,10 @@
     "done": "Done",
     "open": "Open",
     "openLabel": "Open the {job} scoring guide",
+    "reviewRubric": "Review the scoring guide",
+    "reviewRubricLabel": "Review the scoring guide: {job}",
+    "reviewClientDecisions": "Review client decisions",
+    "reviewClientDecisionsLabel": "Review client decisions: {job}",
     "loading": "Loading what is waiting…",
     "error": "We could not load your desk. Try again.",
     "retry": "Try again",
@@ -2996,14 +3044,16 @@
       "lead": "{today, date, weekdayLong} {today, date, dayMonthLong}. {count, plural, =0 {Nothing needs you today.} one {# thing needs you today. Everything else is moving on its own.} other {# things need you today. Everything else is moving on its own.}}",
       "addCvs": "Add CVs",
       "needsYou": "What needs you today",
-      "interview": "ready to interview",
+      "interview": "Ready to interview",
       "inviteAll": "Invite all {count}",
       "inviteAllLabel": "Invite all {count}: {job}",
-      "proof": "waiting on evidence",
-      "requested": "Requested {days, plural, =0 {today} one {# day ago} other {# days ago}}",
-      "remind": "Send a reminder",
-      "remindLabel": "Send a reminder: {job}",
-      "shortlist": "shortlist to send",
+      "proof": "Waiting on evidence",
+      "requested": "{job}. Requested {days, plural, =0 {today} one {# day ago} other {# days ago}}.",
+      "reviewRequests": "Review {count, plural, one {# evidence request} other {# evidence requests}}",
+      "reviewRequestsLabel": "Review {count, plural, one {# evidence request} other {# evidence requests}}: {job}",
+      "shortlist": "Shortlist to send",
+      "roundDone": "Round {round} complete",
+      "recordDecision": "Record Round {round} decision",
       "clientWaiting": "{client} is waiting",
       "sendShortlist": "Send shortlist",
       "decideRound2": "Decide Round 2",
@@ -3878,6 +3928,7 @@
     "noneMissing": "None",
     "scoredOn": "{value, date, weekday} {value, date, dayMonth}",
     "notScored": "Not yet scored",
+    "noEvidence": "No evidence to score yet",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
@@ -4946,7 +4997,8 @@
     "retry": "Try again",
     "awaitingRubric": "Starts after scoring guide approval",
     "requestFrom": "{count, plural, =0 {Request evidence} other {Request evidence from #}}",
-    "noDrafts": "Draft a request from a candidate’s profile or the Evidence tab first",
+    "requestCellShort": "Request evidence",
+    "requestCell": "Request evidence from {name} for {competency}",
     "next": {
       "title": "Ready for the next step",
       "body": "Top 10 are assessed. Check the ranking, then choose who to interview.",
@@ -5407,8 +5459,9 @@
   "value": {
     "loading": "Loading the value dashboard…",
     "headline": "{activeJobs, plural, one {# active job} other {# active jobs}}, {approved, plural, one {# scoring guide approved} other {# scoring guides approved}}, {hires, plural, =0 {no completed hires yet} one {# completed hire} other {# completed hires}}. As of {date, date, fullDate}.",
-    "seeRanked": "See ranked candidates",
+    "seeJobs": "See all jobs",
     "addJob": "Add a job",
+    "about": "about {value}",
     "legend": {
       "title": "How values are labelled",
       "observed": "measured in this workspace",
@@ -5427,7 +5480,9 @@
       "none": "—",
       "meaningLabel": "What it means.",
       "projectionMeaning": "Current rounds point to {fraction, select, quarter {about a quarter of} third {about a third of} half {about half} two_thirds {about two thirds of} three_quarters {about three quarters of} same {about the same as} other {more than}} the typical interview load, but that is an estimate.",
-      "noProjection": "No interview rounds are under way yet, so there is no projection.",
+      "restsOn": "It rests on {interviews, plural, one {# interview} other {# interviews}} on {jobs, plural, one {# job} other {# jobs}} with rounds under way.",
+      "counting": "{state, select, under_way {Interviews are under way} other {Interviews have been held}} on {jobs, plural, one {# job} other {# jobs}}. The projection appears once they are counted.",
+      "noProjection": "No interviews are scheduled on an open job yet, so there is no projection.",
       "illustrative": "The baseline is an illustrative typical figure, not your own history.",
       "own": "The baseline is your own: {source}."
     },
@@ -5465,20 +5520,18 @@
       },
       "definitions": {
         "shortlist_acceptance_rate": "Submitted candidates the hiring owner agreed to interview",
-        "evidence_coverage": "Competencies backed by real work, top 10 per job with an approved scoring guide",
-        "time_to_decision": "Shortlist to go or no-go, median"
+        "evidence_coverage": "Assessed people with at least one competency backed by evidence, every job with an approved scoring guide",
+        "time_to_decision": "Shortlist to go or no-go, median",
+        "candidates_interviewed_per_completed_hire": "Different people interviewed for each hire. Interviews per completed hire counts every interview.",
+        "hiring_manager_hours_per_hire": "The hiring owner’s interview hours for each hire"
       },
       "sample": {
         "shortlist_acceptance_rate": "{n} of {of}",
-        "evidence_coverage": "{n, plural, one {# job} other {# jobs}}",
+        "evidence_coverage": "{n} of {of}",
         "time_to_decision": "{n, plural, one {# decision} other {# decisions}}"
       },
       "projection": "Projection {value}",
       "baseline": "Baseline: {value}",
-      "illustrativeBaseline": {
-        "candidates_interviewed_per_completed_hire": "8 or more",
-        "hiring_manager_hours_per_hire": "about 24 h"
-      },
       "noBaseline": "No baseline recorded",
       "next": {
         "reviewDeclined": "Review the {count} declined",
@@ -5493,17 +5546,7 @@
     },
     "decisions": {
       "title": "Needs a human decision",
-      "lead": "Credalent recommends. You decide.",
-      "pack": "Decide on the Round 2 shortlist",
-      "packDetail": "{job}. Decision pack ready with {count, plural, one {# candidate} other {# candidates}}.",
-      "openPack": "Open decision pack",
-      "scorecard": "Complete a Round {round} scorecard",
-      "scorecardDetail": "{candidate}, {job}.{hasTime, select, true { Interview {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}.} other {}}",
-      "anApplicant": "An applicant",
-      "openScorecard": "Open scorecard",
-      "rubric": "Approve the scoring guide",
-      "rubricDetail": "{job}. {count, plural, one {# competency drafted} other {# competencies drafted}}. Assessment stays paused until the hiring owner approves.",
-      "openRubric": "Open the scoring guide",
+      "lead": "Credalent recommends. You decide. The same list as My desk.",
       "none": "Nothing is waiting on a decision."
     },
     "thin": {
@@ -5514,10 +5557,6 @@
       "draft": "Request evidence",
       "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide."
-    },
-    "jobs": {
-      "title": "Active jobs",
-      "all": "All jobs"
     }
   },
   "insights": {

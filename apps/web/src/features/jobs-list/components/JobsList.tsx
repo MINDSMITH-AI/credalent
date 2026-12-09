@@ -74,16 +74,7 @@ const actionCell = (row: JobRow) => <NextActionButton row={row} />;
  * count of zero reads "0" with no basis chip, since nothing was observed yet. The "Closed" filter is not on the artboard
  * (AIV-P1-206): closed jobs leave every other filter and are listed there.
  */
-export function JobsList({
-  view,
-  canImport = false,
-  filters = true,
-}: {
-  view: JobsListView;
-  canImport?: boolean;
-  /** The client filter and the filter tabs; the overview's Active jobs (AIV-P2-027) lists the open jobs without them. */
-  filters?: boolean;
-}) {
+export function JobsList({ view, canImport = false }: { view: JobsListView; canImport?: boolean }) {
   const t = useTranslations('jobsList');
   const tc = useTranslations('tableCards');
   const agency = view.status === 'ready' && view.clients !== null;
@@ -99,7 +90,7 @@ export function JobsList({
 
   return (
     <div className="flex flex-col gap-4">
-      {filters && view.status === 'ready' && view.clients && view.clients.length > 0 && (
+      {view.status === 'ready' && view.clients && view.clients.length > 0 && (
         <div className="flex max-w-xs flex-col gap-1">
           <Label htmlFor="jobs-client-filter">{t('clientFilter')}</Label>
           <Select
@@ -116,7 +107,7 @@ export function JobsList({
           </Select>
         </div>
       )}
-      {filters && view.status === 'ready' && view.total > 0 && (
+      {view.status === 'ready' && view.total > 0 && (
         <FilterTabs
           label={t('filterLabel')}
           tabs={JOB_FILTERS.map((filter) => ({

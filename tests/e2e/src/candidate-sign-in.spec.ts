@@ -105,8 +105,43 @@ test('Scenario: A recruiter session does not open candidate pages', async ({ pag
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   // The public candidate pages stay signed out for a recruiter.
   await page.goto('/jobs');
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Create free account' })).toBeVisible();
 });
+
+// AIV-P1-348 D-19: /app without a recruiter session redirects to /sign-in, which tells a signed-in candidate where they
+// are and still offers the recruiter sign-in. The detection, with its mutation check, is app/sign-in/page.test.tsx.
+for (const path of ['/app', '/sign-in'])
+  test(`Scenario Outline: A candidate who opens the recruiter door is told so (${path})`, async ({ page }) => {
+    await candidateSignIn(page, 'sara@example.com');
+    await expect(page).toHaveURL(/\/candidates\/me$/);
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/sign-in(\?next=%2Fapp)?$/);
+    await expect(page.getByText('You are signed in as a candidate.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeVisible();
+    // Keyboard: after the skip link and the logo, the notice's link, with a visible focus ring.
+    const link = page.getByRole('link', { name: 'Go to My applications' });
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    expect(await link.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/candidates\/me$/);
+  });
+
+for (const theme of themes) {
+  test(`axe passes on the recruiter sign-in with the candidate notice (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await candidateSignIn(page, 'sara@example.com');
+    await expect(page).toHaveURL(/\/candidates\/me$/);
+    await page.goto('/sign-in');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByText('You are signed in as a candidate.')).toBeVisible();
+    await expectAccessible(page);
+  });
+}
 
 // Every form of it, with its mutation check, is candidateSignIn.test.ts.
 test('Scenario Outline: The return address is safe', async ({ page }) => {

@@ -6,8 +6,9 @@ import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer:
-// Sara Al Qahtani (68%), Arjun Menon (64%), Tarek Mansour (63%), Huda Al Mansoori (61%), Daniel Novak (55%) and Priya
-// Nair (49%); only Sara, Arjun, Huda and Daniel have skill levels written, and nobody is suggested Interview, so the page
+// Sara Al Qahtani (68%), Arjun Menon (64%), Huda Al Mansoori (61%), Daniel Novak (55%) and Maria Santos (31%), then
+// Tarek Mansour, not yet scored (no evidence, AIV-P1-325); Tarek has no skill levels, and
+// nobody is suggested Interview, so the page
 // names no safest pick here (the rule with one is unit- and component-tested: compare.test.ts, Compare.test.tsx). The
 // model is stubbed at the port: ai-fixtures.json answers the trio's trade-offs prompt, and fails the prompt for Arjun and
 // Huda alone with a 503.
@@ -20,13 +21,14 @@ async function compare(page: Page, names: string[]) {
   const job = page.getByRole('link', { name: 'Senior AI Engineer' });
   await hydrated(job); // a click before React has hydrated the link is lost
   await job.click();
-  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
+  // The navigation lands when `next dev` has (re)compiled the route: over 5 s on a CI runner (run 48255859715).
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 30_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
   for (const name of names)
     await expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
   await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Compare' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
   await expectSharedHeader(page, 'Compare candidates', 'Jobs');
 }
 const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
@@ -34,7 +36,7 @@ const row = (page: Page, name: string) => grid(page).getByRole('row', { name: ne
 const lines = (page: Page) => page.getByRole('region', { name: 'What the figures say' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
 const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'];
-const SIX = ['Priya Nair', 'Daniel Novak', 'Huda Al Mansoori', 'Tarek Mansour', 'Arjun Menon', 'Sara Al Qahtani'];
+const SIX = ['Tarek Mansour', 'Maria Santos', 'Daniel Novak', 'Huda Al Mansoori', 'Arjun Menon', 'Sara Al Qahtani'];
 
 test('Scenario: Three compared, one row per competency, with computed stars and recommendation lines', async ({
   page,
@@ -89,12 +91,12 @@ test('Scenario Outline: six candidates show in rank order, and the skill column 
   await expect(grid(page).getByRole('columnheader').getByRole('link')).toHaveText(SIX.toReversed());
   const skill = grid(page).getByRole('rowheader').first();
   const before = await skill.boundingBox();
-  const priya = grid(page).getByRole('link', { name: 'Priya Nair' });
-  await expect(priya).not.toBeInViewport();
+  const tarek = grid(page).getByRole('link', { name: 'Tarek Mansour' });
+  await expect(tarek).not.toBeInViewport();
   await grid(page)
     .locator('xpath=..')
     .evaluate((scroller) => scroller.scrollTo({ left: scroller.scrollWidth }));
-  await expect(priya).toBeInViewport();
+  await expect(tarek).toBeInViewport();
   expect((await skill.boundingBox())?.x).toBe(before?.x);
   // Every rule applies unchanged: Daniel's Cost and reliability is proven 1, below Sara's 2, so the ★ stays hers.
   const cost = row(page, 'Cost and reliability');

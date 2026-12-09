@@ -21,13 +21,16 @@ const props: Omit<JobDetailProps, 'signedIn'> = {
   pay: 'AED 35,000 to 48,000 a month',
   postedDays: 6,
   slug: 'senior-ai-engineer-3f9a1c0b2d4e',
+  description: 'Build the assistant that answers merchant questions in English and Arabic.',
+  contract: 'permanent',
+  workPattern: 'hybrid',
   competencies: [
     {
       name: 'LLM systems in production',
-      evidenceExpected: 'A shipped assistant or RAG system with real users, and their part in it',
+      candidateEvidence: 'An assistant or RAG system you shipped, with real users',
       levelNeeded: 4,
     },
-    { name: 'Product judgement', evidenceExpected: 'A decision they made and why', levelNeeded: 3 },
+    { name: 'Product judgement', candidateEvidence: null, levelNeeded: 3 },
   ],
 };
 const renderDetail = (signedIn = false) =>
@@ -41,13 +44,50 @@ describe('JobDetail (AIV-P3-005)', () => {
   it("shows the job's descriptor, pay and each competency with its evidence and level", () => {
     renderDetail();
     expect(screen.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeDefined();
-    expect(screen.getByText('A BNPL fintech · DIFC, Dubai')).toBeDefined();
+    expect(screen.getByText('A BNPL fintech · DIFC, Dubai · Company not shown')).toBeDefined();
     expect(screen.getByText('AED 35,000 to 48,000 a month')).toBeDefined();
     const needs = within(screen.getByRole('region', { name: 'What this job needs' }));
     const row = within(needs.getAllByRole('listitem')[0] as HTMLElement);
     expect(row.getByRole('heading', { level: 3, name: 'LLM systems in production' })).toBeDefined();
-    expect(row.getByText(/A shipped assistant or RAG system/)).toBeDefined();
+    expect(row.getByText(/An assistant or RAG system you shipped/)).toBeDefined();
     expect(row.getByText('4 of 5')).toBeDefined();
+  });
+
+  // AIV-P1-374: the evidence line speaks to the candidate; with no candidate text it is worded from the name.
+  it('words a competency with no candidate-facing text in the second person, from its name', () => {
+    renderDetail();
+    const needs = within(screen.getByRole('region', { name: 'What this job needs' }));
+    const row = within(needs.getAllByRole('listitem')[1] as HTMLElement);
+    expect(row.getByText(/^Work you can show for Product judgement:/)).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/\bthey\b|\btheir\b/);
+  });
+
+  it('About the job: the description, job family, contract and work pattern; a job with none says so', () => {
+    renderDetail();
+    const about = within(screen.getByRole('region', { name: 'About the job' }));
+    expect(about.getByText(/answers merchant questions/)).toBeDefined();
+    for (const fact of ['AI and LLM engineering', 'Permanent', 'Hybrid']) expect(about.getByText(fact)).toBeDefined();
+    cleanup();
+    render(
+      <IntlProvider {...intl}>
+        <JobDetail {...props} description={null} contract={null} workPattern={null} signedIn={false} />
+      </IntlProvider>,
+    );
+    const bare = within(screen.getByRole('region', { name: 'About the job' }));
+    expect(bare.getByText('The employer has not added more yet.')).toBeDefined();
+    expect(bare.getByText('AI and LLM engineering')).toBeDefined();
+    expect(bare.queryByText('Contract')).toBeNull();
+  });
+
+  it('says the company is not shown, beside the descriptor the employer chose', () => {
+    renderDetail();
+    expect(screen.getByText(/Company not shown/)).toBeDefined();
+  });
+
+  it('one Apply card with one primary button', () => {
+    renderDetail();
+    const card = within(screen.getByRole('complementary', { name: 'Apply' }));
+    expect(card.getByRole('link', { name: 'Apply for this job' })).toBeDefined();
   });
 
   it('states how candidates are judged', () => {
@@ -64,7 +104,7 @@ describe('JobDetail (AIV-P3-005)', () => {
   it('links to the apply form and to no other page: no CV check or Plans until they are built', () => {
     renderDetail();
     expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Apply', '/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
+      ['Apply for this job', '/jobs/senior-ai-engineer-3f9a1c0b2d4e/apply'],
     ]);
   });
 

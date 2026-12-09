@@ -183,7 +183,8 @@ async function calendarFacts(
     const from = clientOf.get(row.jobId);
     return {
       ...row,
-      match: score ? { backed: score.backedScore, upTo: score.upperBound } : null,
+      // AIV-P1-325: a result citing nothing has no match to show.
+      match: score && !score.notYetScored ? { backed: score.backedScore, upTo: score.upperBound } : null,
       client: from && from.ownerId === row.interviewerUserId ? from.client : null,
     };
   };

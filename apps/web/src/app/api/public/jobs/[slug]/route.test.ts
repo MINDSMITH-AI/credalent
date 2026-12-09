@@ -13,7 +13,10 @@ const job: PublicJob = {
   descriptor: 'A BNPL fintech',
   location: 'DIFC, Dubai',
   payBand: { minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' },
-  competencies: [{ name: 'LLM systems in production', evidenceExpected: 'A shipped assistant', levelNeeded: 4 }],
+  description: null,
+  contract: null,
+  workPattern: null,
+  competencies: [{ name: 'LLM systems in production', candidateEvidence: 'An assistant you shipped', levelNeeded: 4 }],
   postedAt: new Date('2026-11-12T09:00:00.000Z'),
 };
 
@@ -39,6 +42,9 @@ describe('GET /api/public/jobs/[slug] (AIV-P3-002)', () => {
       'descriptor',
       'location',
       'payBand',
+      'description',
+      'contract',
+      'workPattern',
       'competencies',
       'postedAt',
     ]);

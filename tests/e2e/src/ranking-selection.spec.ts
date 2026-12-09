@@ -28,7 +28,7 @@ test('Scenario: Compare three, by keyboard', async ({ page }) => {
   await expect(bar(page)).toHaveCount(0);
   await table.getByRole('checkbox', { name: 'Select all 7 shown' }).focus();
   // The three top-ranked rows, one Tab and Space each (the name's link sits between two rows' boxes).
-  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Tarek Mansour']) {
+  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) {
     const box = table.getByRole('checkbox', { name: `Select ${name}` });
     await expect(async () => {
       await page.keyboard.press('Tab');
@@ -57,7 +57,7 @@ test('Scenario: Compare three, by keyboard', async ({ page }) => {
 // AIV-P1-047: Compare takes as many as the recruiter ticks, from two (owner decision 26 Nov 2026).
 test('Scenario: Compare takes two or more, and the selection survives a filter', async ({ page }) => {
   const table = await openRanking(page);
-  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Tarek Mansour', 'Daniel Novak']) await tick(table, name);
+  for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori', 'Daniel Novak']) await tick(table, name);
   await expect(bar(page).getByRole('status')).toHaveText('4 selected');
   await expect(bar(page).getByRole('button', { name: 'Compare' })).toBeEnabled();
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('menon');

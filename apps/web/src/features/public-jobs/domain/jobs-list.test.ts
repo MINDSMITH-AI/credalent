@@ -11,7 +11,10 @@ const job = (title: string, jobType: string, location: string, postedDaysBack: n
     descriptor: 'A synthetic employer',
     location,
     payBand: null,
-    competencies: skills.map((name) => ({ name, evidenceExpected: 'Work', levelNeeded: 4 })),
+    description: null,
+    contract: null,
+    workPattern: null,
+    competencies: skills.map((name) => ({ name, candidateEvidence: 'Work you did', levelNeeded: 4 })),
     postedAt: day(postedDaysBack),
   }) satisfies PublicJob;
 

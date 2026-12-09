@@ -32,6 +32,15 @@ export type Filters = { family: Family | 'all'; city: City | 'all' };
 
 export const PAGE_SIZE = 20;
 
+/**
+ * What a competency's evidence line says to the candidate (AIV-P1-374): its own second-person text, else `fallback`
+ * (worded from the name). The recruiter's third-person text never reaches the candidate site to be shown instead.
+ */
+export const candidateEvidenceText = (
+  c: { name: string; candidateEvidence: string | null },
+  fallback: (name: string) => string,
+) => c.candidateEvidence?.trim() || fallback(c.name);
+
 /** The URL's query, validated (AGENTS.md 3.7): anything unknown falls back to the full first page. */
 export const jobsQuery = z.object({
   q: z.string().trim().max(100).catch(''),

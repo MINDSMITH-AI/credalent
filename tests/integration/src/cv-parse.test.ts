@@ -1123,7 +1123,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
       values (${randomUUID()}, ${w1}, ${candidateId}, ${JOB}, 'assessing', ${NOW.toISOString()})`);
     await admin.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
       backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
-      values (${randomUUID()}, ${w1}, ${candidateId}, ${JOB}, ${randomUUID()}, 40, 60, 2, 4, '[]', 'Medium', '[]',
+      values (${randomUUID()}, ${w1}, ${candidateId}, ${JOB}, ${randomUUID()}, 0, 0, 0, 4, '[]', 'Low', '[]',
       ${NOW.toISOString()})`);
     // Only the parse status, the queued message and the audit entry may change: a write anywhere else would be a
     // decision, a score, a visibility change or a message to someone.

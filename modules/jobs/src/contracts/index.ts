@@ -48,6 +48,7 @@ export {
   jobTypeLabel,
   nameKey,
   offeredJobTypes,
+  offFamily,
   packForJobType,
 } from '../domain/catalogue.ts';
 export type {
@@ -116,6 +117,7 @@ export {
 } from '../domain/job.ts';
 export type {
   Competency,
+  Contract,
   DeadlineKind,
   DeskJob,
   Job,
@@ -133,6 +135,7 @@ export type {
   RubricState,
   RubricStatus,
   RubricVersion,
+  WorkPattern,
 } from '../domain/job.ts';
 export type {
   Connector,

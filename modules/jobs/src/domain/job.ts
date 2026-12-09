@@ -25,6 +25,12 @@ export type DeadlineKind = (typeof DEADLINE_KINDS)[number];
 /** A job's next deadline: a calendar day (`YYYY-MM-DD`, in the workspace's time zone) and what is due on it. */
 export type NextDeadline = { on: string; kind: DeadlineKind };
 
+/** A job's contract and work pattern, shown to candidates (AIV-P1-374). Must list exactly the `job_*_check` values. */
+export const CONTRACTS = ['permanent', 'fixed_term', 'freelance'] as const;
+export type Contract = (typeof CONTRACTS)[number];
+export const WORK_PATTERNS = ['on_site', 'hybrid', 'remote'] as const;
+export type WorkPattern = (typeof WORK_PATTERNS)[number];
+
 /** Integer minor units and an ISO currency (AGENTS.md 3.8). Stored as int4, so at most 2,147,483,647. */
 export type PayBand = { minMinor: number; maxMinor: number; currency: string };
 
@@ -49,6 +55,9 @@ export type Job = {
   publicDescriptor: string | null;
   /** When the job was last published; null until it first is. */
   publishedAt: Date | null;
+  /** Stated on publishing for candidates (AIV-P1-374); null when not stated. */
+  contract: Contract | null;
+  workPattern: WorkPattern | null;
   payBand: PayBand | null;
   /** Demo and test jobs (AGENTS.md 1.1). */
   synthetic: boolean;
@@ -64,7 +73,10 @@ export type Job = {
 
 export type Competency = {
   name: string;
+  /** The recruiter's words, about the candidate in the third person: never shown on the candidate site (AIV-P1-374). */
   evidenceExpected: string;
+  /** The same expectation said to the candidate ("A search system you built"); absent or null shows a fallback. */
+  candidateEvidence?: string | null;
   weightPercent: number;
   levelNeeded: number;
   type: (typeof COMPETENCY_TYPES)[number];
@@ -378,7 +390,12 @@ export type PublicListing = {
   location: string | null;
   // shortcut: a pay band has no period; the candidate site reads it as monthly (UAE norm), until a job states one.
   payBand: PayBand | null;
-  competencies: { name: string; evidenceExpected: string; levelNeeded: number }[];
+  /** "About the job" (AIV-P1-374): the job description; null for a client's job, whose description may name it. */
+  description: string | null;
+  contract: Contract | null;
+  workPattern: WorkPattern | null;
+  /** Candidate-facing text only: the recruiter's `evidenceExpected` never reaches the candidate site (AIV-P1-374). */
+  competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
 };
 
 export const toPublicListing = (job: Job, competencies: readonly Competency[]): PublicListing => ({
@@ -391,9 +408,14 @@ export const toPublicListing = (job: Job, competencies: readonly Competency[]): 
     maxMinor: job.payBand.maxMinor,
     currency: job.payBand.currency,
   },
-  competencies: competencies.map(({ name, evidenceExpected, levelNeeded }) => ({
+  // shortcut: a client's job publishes no description, which an agency's often names the client in (AGENTS.md 1.9);
+  // publish it once a recruiter can write a candidate-facing description for a client's job.
+  description: job.clientId ? null : job.description.trim() || null,
+  contract: job.contract,
+  workPattern: job.workPattern,
+  competencies: competencies.map(({ name, candidateEvidence, levelNeeded }) => ({
     name,
-    evidenceExpected,
+    candidateEvidence: candidateEvidence?.trim() || null,
     levelNeeded,
   })),
 });

@@ -28,6 +28,15 @@ export const hasCount = (page: JobPage): page is 'import' | 'evidence' | 'interv
 
 export const jobPageHref = (jobId: string, page: JobPage) => `/app/jobs/${jobId}/${page}`;
 
+/**
+ * "Evidence found" (AIV-P1-283, AIV-P1-326): the people a job's ranking lists, and of those the ones with a competency
+ * proven at level 1 or above (claims alone count zero, AGENTS.md 1.6). One rule for the job header, Jobs and Value.
+ */
+export const evidenceFound = (rows: readonly { skills: readonly { proven: number }[] }[]) => ({
+  assessed: rows.length,
+  backed: rows.filter((r) => r.skills.some((s) => s.proven > 0)).length,
+});
+
 /** Where a step stands (AIV-P1-279). */
 export type StepState = 'done' | 'current' | 'notStarted';
 

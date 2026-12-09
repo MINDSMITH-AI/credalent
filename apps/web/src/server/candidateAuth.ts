@@ -50,7 +50,10 @@ export const candidateSessionProxy = async (request: NextRequest, event: NextFet
     candidateSecret(),
   );
 
-/** The signed-in candidate's identity user id, or null. Read only by candidate pages, never by recruiter code. */
+/**
+ * The signed-in candidate's identity user id, or null. Read only by candidate pages, never by recruiter code; the recruiter
+ * sign-in page checks only that it is not null, to tell a candidate they are on the recruiter door (AIV-P1-348 D-19).
+ */
 export async function getCandidateSessionUserId(): Promise<string | null> {
   if (!candidateAuthConfigured()) return null;
   return (await auth())?.user?.id || null;

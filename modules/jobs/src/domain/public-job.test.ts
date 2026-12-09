@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicJobJson, slugFor, toPublicJobJson, type PublicJob } from './public-job.ts';
+import { candidateCompetencies, publicJobJson, slugFor, toPublicJobJson, type PublicJob } from './public-job.ts';
 
 const job: PublicJob = {
   slug: 'senior-ai-engineer-3f9a1c',
@@ -8,7 +8,10 @@ const job: PublicJob = {
   descriptor: 'A BNPL fintech',
   location: 'DIFC, Dubai',
   payBand: { minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' },
-  competencies: [{ name: 'LLM systems in production', evidenceExpected: 'A shipped assistant', levelNeeded: 4 }],
+  description: 'Build the assistant that answers merchant questions.',
+  contract: 'permanent',
+  workPattern: 'hybrid',
+  competencies: [{ name: 'LLM systems in production', candidateEvidence: 'An assistant you shipped', levelNeeded: 4 }],
   postedAt: new Date('2026-11-12T09:00:00.000Z'),
 };
 
@@ -29,12 +32,15 @@ describe('the public contract (publicJobJson)', () => {
       'descriptor',
       'location',
       'payBand',
+      'description',
+      'contract',
+      'workPattern',
       'competencies',
       'postedAt',
     ]);
     expect(Object.keys(publicJobJson.shape.competencies.element.shape)).toEqual([
       'name',
-      'evidenceExpected',
+      'candidateEvidence',
       'levelNeeded',
     ]);
   });
@@ -47,5 +53,21 @@ describe('the public contract (publicJobJson)', () => {
     expect(publicJobJson.safeParse({ ...json, workspaceId: 'w1' }).success).toBe(false);
     const weighted = { ...json, competencies: [{ ...job.competencies[0], weightPercent: 25 }] };
     expect(publicJobJson.safeParse(weighted).success).toBe(false);
+  });
+});
+
+// AIV-P1-374: a listing stored before the candidate-facing text holds the recruiter's third-person wording.
+describe('candidateCompetencies', () => {
+  // SAFETY: mutation check: `candidateEvidence ?? null` -> `candidateEvidence ?? evidenceExpected` -> this test failed
+  it('never returns the recruiter text, falling back to null for the page to word', () => {
+    const stored = [
+      { name: 'Retrieval', evidenceExpected: 'A search system they built, and their part in it', levelNeeded: 4 },
+      { name: 'Python', candidateEvidence: 'Code you wrote and kept running', levelNeeded: 3 },
+    ];
+    expect(candidateCompetencies(stored)).toEqual([
+      { name: 'Retrieval', candidateEvidence: null, levelNeeded: 4 },
+      { name: 'Python', candidateEvidence: 'Code you wrote and kept running', levelNeeded: 3 },
+    ]);
+    expect(JSON.stringify(candidateCompetencies(stored))).not.toContain('they built');
   });
 });

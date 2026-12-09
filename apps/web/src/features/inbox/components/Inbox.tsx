@@ -20,9 +20,19 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { VIEWS, reviewsAnswer, rowsInView, type InboxData, type InboxRow, type View } from '../domain/inbox.ts';
+import {
+  reviewsAnswer,
+  rowsInView,
+  shownColumns,
+  shownViews,
+  type InboxData,
+  type InboxRow,
+  type View,
+} from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
+import type { FirstPassView } from '../domain/firstPass.ts';
 import { InboxBulk } from './InboxBulk.tsx';
+import { InboxFirstPass } from './InboxFirstPass.tsx';
 
 // AIV-P1-021: the Inbox, from its artboard (docs/01-design/artboards/Inbox.dc.html). Deviations, each for a later
 // ticket or a rule:
@@ -40,7 +50,9 @@ import { InboxBulk } from './InboxBulk.tsx';
 // - the suggested next step is a link to the person's evidence profile for that job, where its actions are: nothing
 //   is assessed, requested or sent from this table;
 // - "Import candidates" opens Jobs: importing is per job (the Import artboard is a job's page);
-// - no search field and no assistant panel: AIV-P1-049 and AIV-P2-E06, as in the shell.
+// - no search field and no assistant panel: AIV-P1-049 and AIV-P2-E06, as in the shell;
+// - AIV-P1-333: "Run first pass on N" (InboxFirstPass.tsx) sits above the views; a view with nobody in it is not
+//   offered (the open one stays), and a column no shown row draws anything in is not drawn.
 
 export type InboxView =
   | { status: 'loading' }
@@ -66,18 +78,22 @@ const cells: (Omit<DataTableColumn<InboxRow>, 'header'> & { id: keyof Messages['
 ];
 
 /** New applications, one row per person, strongest first pass first. Nobody is rejected or hidden (AGENTS.md 1.5). */
-export function Inbox({ view, bulk }: { view: InboxView; bulk?: InboxBulkView }) {
+export function Inbox({ view, bulk, firstPass }: { view: InboxView; bulk?: InboxBulkView; firstPass?: FirstPassView }) {
   const t = useTranslations('inbox');
   const tc = useTranslations('tableCards');
   const ready = view.status === 'ready' ? view : null;
-  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  const shown = shownColumns(ready?.rows ?? []);
+  const columns = cells
+    .filter((column) => shown.includes(column.id))
+    .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   return (
     <div className="flex flex-col gap-4">
+      {firstPass && <InboxFirstPass firstPass={firstPass} />}
       {bulk && <InboxBulk bulk={bulk} />}
       {ready && ready.data.rows.length > 0 && (
         <FilterTabs
           label={t('viewsLabel')}
-          tabs={VIEWS.map((value) => ({
+          tabs={shownViews(ready.data, ready.view).map((value) => ({
             value,
             label: t(`views.${value}`),
             count: rowsInView(ready.data, value).length,

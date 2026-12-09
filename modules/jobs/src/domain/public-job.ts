@@ -2,7 +2,7 @@
 // public address and posted date. Nothing here may carry a weight, the client's name, a candidate, a score or an id.
 import { z } from 'zod';
 import { CATALOGUE_KEY } from './catalogue.ts';
-import type { PublicListing } from './job.ts';
+import { CONTRACTS, WORK_PATTERNS, type PublicListing } from './job.ts';
 
 export type PublicJob = Omit<PublicListing, 'descriptor'> & {
   /** Always set: a job is published only with one. */
@@ -42,12 +42,30 @@ export const publicJobJson = z.strictObject({
   descriptor: z.string(),
   location: z.string().nullable(),
   payBand: z.strictObject({ minMinor: z.int(), maxMinor: z.int(), currency: z.string().length(3) }).nullable(),
+  description: z.string().nullable(),
+  contract: z.enum(CONTRACTS).nullable(),
+  workPattern: z.enum(WORK_PATTERNS).nullable(),
   competencies: z.array(
-    z.strictObject({ name: z.string(), evidenceExpected: z.string(), levelNeeded: z.int().min(1).max(5) }),
+    z.strictObject({ name: z.string(), candidateEvidence: z.string().nullable(), levelNeeded: z.int().min(1).max(5) }),
   ),
   postedAt: z.iso.datetime(),
 });
 export type PublicJobJson = z.infer<typeof publicJobJson>;
+
+/**
+ * A stored listing's competencies as the candidate site may show them: name, level and the candidate-facing text, or
+ * null for the page's fallback. A listing written before AIV-P1-374 holds the recruiter's `evidenceExpected`; it is
+ * dropped here, never shown in its place.
+ */
+export const candidateCompetencies = (
+  stored: readonly { name: string; levelNeeded: number; candidateEvidence?: string | null }[],
+): PublicListing['competencies'] =>
+  // SAFETY: only these three fields leave; nothing else on a stored competency reaches a candidate (AIV-P1-374).
+  stored.map(({ name, levelNeeded, candidateEvidence }) => ({
+    name,
+    levelNeeded,
+    candidateEvidence: candidateEvidence ?? null,
+  }));
 
 export const toPublicJobJson = (job: PublicJob): PublicJobJson =>
   publicJobJson.parse({ ...job, postedAt: job.postedAt.toISOString() });

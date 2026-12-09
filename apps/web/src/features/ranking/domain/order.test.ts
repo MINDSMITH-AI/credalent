@@ -50,6 +50,7 @@ describe('orderBasis: the rule that ordered the ranking', () => {
     const ranking = ['1', '2'].map((id, i) => ({
       candidateId: `p-${id}`,
       rank: i + 1,
+      notYetScored: false,
       backedScore: 0,
       upperBound: 70 - i,
       verifiedScore: null,

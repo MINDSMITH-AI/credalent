@@ -26,7 +26,11 @@ test('Scenario: the counts, the top 3 and everyone best first, with no verdict w
   await expect(counts).toContainText('Verify first3');
   await expect(counts).toContainText('Best match');
   const top = page.getByRole('region', { name: 'Your top 3' });
-  await expect(top.getByRole('heading', { level: 3 })).toHaveText(['Sara Al Qahtani', 'Arjun Menon', 'Tarek Mansour']);
+  await expect(top.getByRole('heading', { level: 3 })).toHaveText([
+    'Sara Al Qahtani',
+    'Arjun Menon',
+    'Huda Al Mansoori',
+  ]);
   // Sara (68) is strictly ahead of Arjun (64): she is the top pick, named in words beside the highlight.
   await expect(top.getByText('#1 · Top pick')).toBeVisible();
   await expect(top.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' })).toBeVisible();
@@ -47,11 +51,11 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(table).not.toContainText('Verify first');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /^Verify first/ })).toBeChecked();
-  // Each keeps their overall rank: Huda is #4, after Tarek, who is not in this bucket.
+  // Each keeps their overall rank. Tarek, with no evidence, is not yet scored and in Needs evidence (AIV-P1-325).
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('1Sara Al Qahtani');
   await expect(rows.nth(1)).toContainText('2Arjun Menon');
-  await expect(rows.nth(2)).toContainText('4Huda Al Mansoori');
+  await expect(rows.nth(2)).toContainText('3Huda Al Mansoori');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
@@ -69,7 +73,7 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   await table.getByRole('button', { name: /^64% match, Arjun Menon: 64 of 100/ }).focus();
   await page.keyboard.press('Enter');
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Arjun Menon');
-  await expect(panel).toContainText('#2 of 8');
+  await expect(panel).toContainText('#2 of 5'); // ranked among the five with a score (AIV-P1-325)
   await expect(table.getByRole('button', { name: /^64% match, Arjun Menon: 64 of 100/ })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -79,7 +83,8 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   // Each dot names itself; those with no verified figure yet are counted, never silently left out.
   const chart = page.getByRole('region', { name: 'Match against evidence' });
   await expect(chart.getByRole('img', { name: /^Arjun Menon: 64% match, \d+% verified$/ })).toBeVisible();
-  await expect(chart).toContainText('3 candidates have no verified share yet and are not plotted.');
+  // Everyone with a score has a verified share (seed.ts); those with no evidence are not scored (AIV-P1-325).
+  await expect(chart).not.toContainText('not plotted');
   // AIV-P1-385: first names on the dots, each dot a keyboard stop, the zones explained, the top-3 rule stated.
   const dot = chart.getByRole('img', { name: /^Arjun Menon: 64% match/ });
   await expect(dot).toContainText('Arjun');
@@ -100,19 +105,19 @@ test('Scenario: "Invite to interview" changes nothing until a person confirms', 
   await openResults(page);
   await page
     .getByRole('region', { name: 'Your top 3' })
-    .getByRole('button', { name: 'Invite to interview, Tarek Mansour' })
+    .getByRole('button', { name: 'Invite to interview, Huda Al Mansoori' })
     .click();
   const note = page.getByText('Nothing changes until you confirm.');
   await expect(note).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(note).toBeHidden();
-  // Nothing changed: Tarek is still a new application, after a reload too.
+  // Nothing changed: Huda is still in her Round 1, after a reload too.
   await page.reload();
-  const tarek = page
+  const huda = page
     .getByRole('table', { name: 'Ranked candidates' })
     .getByRole('row')
-    .filter({ hasText: 'Tarek Mansour' });
-  await expect(tarek).toContainText('Tarek MansourNew');
+    .filter({ hasText: 'Huda Al Mansoori' });
+  await expect(huda).toContainText('Huda Al MansooriRound 1');
 });
 
 for (const theme of themes) {

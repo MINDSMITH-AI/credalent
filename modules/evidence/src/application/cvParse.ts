@@ -170,6 +170,59 @@ export function cvParseUseCases(
     for (const id of candidateIds)
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, id, jobId)) ?? undefined);
   };
+  /**
+   * A person asks for a candidate's evidence to be assessed for the job while the job runs ("Re-assess", or the Inbox's
+   * first pass): queues `EvidenceMappingRequested.v1` for that candidate and job only, ending a recorded failure too.
+   * The new mapping re-scores through `EvidenceMapped.v1` and makes the first pass; a changed score is audited there.
+   * Audited as the last statement, with `reason`.
+   */
+  // shortcut: no approved-rubric check here; the mapping stores nothing without one, and the ranking and the Inbox offer
+  // this only on rows of a job with an approved version. Read the rubric here if another caller offers it before approval.
+  const queueAssessments = async (
+    ctx: WorkspaceContext,
+    targets: readonly { candidateId: string; jobId: string }[],
+    reason: 're-assess' | 'first-pass',
+  ): Promise<void> => {
+    // Every person is checked before anything is written, so one refusal queues nothing for anyone.
+    for (const { candidateId, jobId } of targets) {
+      const job = await candidateJob(ctx, candidateId, jobId);
+      // SAFETY: a job the candidate never applied to is refused: the mapping checks no application, so it would score
+      // them for it (AGENTS.md 1.3). retryMapping needs no such check: a failure is only recorded for an application.
+      if (!job) throw new EvidenceError('not_found');
+      await authorize(ctx, 'candidate.create', job);
+    }
+    const queued: { candidateId: string; jobId: string; failed: boolean }[] = [];
+    const store = mappingStoreFor(ctx.tx);
+    for (const { candidateId, jobId } of targets) {
+      // The Inbox's first pass leaves a mapping the content filter refused (AIV-P1-167): the same text would be refused
+      // again, so a person reads that CV ("CV needs a look"); nothing is queued or audited for them.
+      if (
+        reason === 'first-pass' &&
+        (await store.failed(ctx.workspaceId, jobId, [candidateId]))[0]?.reason === 'refused'
+      )
+        continue;
+      // For the first pass, ending only a `failed` failure is a second guard behind the skip above: a refused one stays.
+      // shortcut: a re-assess ends a `refused` failure too (AIV-P1-167): a candidate scored before a later mapping was
+      // refused keeps "Re-assess", whose run the filter may refuse again (one request, recorded `refused` again). Pass
+      // 'failed' for it too if the pilot shows recruiters re-assessing refused candidates in vain.
+      const failed = await store.clearFailure(
+        ctx.workspaceId,
+        candidateId,
+        jobId,
+        reason === 'first-pass' ? 'failed' : undefined,
+      );
+      await publishMappingRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId }, now());
+      queued.push({ candidateId, jobId, failed });
+    }
+    for (const { candidateId, jobId, failed } of queued)
+      await audit(ctx, {
+        action: 'evidence.retried',
+        subject: { type: 'candidate', id: candidateId },
+        before: { mappingFailed: failed },
+        // The reason tells a re-assess apart from a "Try again" (AIV-P1-260): one that changes nothing stores no new run.
+        after: { status: 'pending', jobId, reason },
+      });
+  };
   return {
     /** Stores a pending `cv` source for the file and asks the worker to parse it (`evidence.cv.parse`). */
     // shortcut: a member's call is not checked to pass the candidate's own file (files carry no owner link); the
@@ -225,32 +278,12 @@ export function cvParseUseCases(
       });
     },
 
-    /**
-     * A person asks for a candidate's evidence to be assessed again for the job while the job runs: queues
-     * `EvidenceMappingRequested.v1` for that candidate and job only, ending a recorded failure too. The new mapping
-     * re-scores through `EvidenceMapped.v1`, and a changed score is audited there. Audited as the last statement.
-     */
-    // shortcut: no approved-rubric check here; the mapping stores nothing without one, and the ranking offers this only
-    // on rows scored on the approved version. Read the rubric here if another caller offers it before approval.
-    async reassess(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
-      const job = await candidateJob(ctx, candidateId, jobId);
-      // SAFETY: a job the candidate never applied to is refused: the mapping checks no application, so it would score
-      // them for it (AGENTS.md 1.3). retryMapping needs no such check: a failure is only recorded for an application.
-      if (!job) throw new EvidenceError('not_found');
-      await authorize(ctx, 'candidate.create', job);
-      // shortcut: ends a `refused` failure too (AIV-P1-167): a candidate scored before a later mapping was refused keeps
-      // "Re-assess", whose run the filter may refuse again (one request, recorded `refused` again). Pass 'failed' here
-      // if the pilot shows recruiters re-assessing refused candidates in vain.
-      const failed = await mappingStoreFor(ctx.tx).clearFailure(ctx.workspaceId, candidateId, jobId);
-      await publishMappingRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId }, now());
-      await audit(ctx, {
-        action: 'evidence.retried',
-        subject: { type: 'candidate', id: candidateId },
-        before: { mappingFailed: failed },
-        // The reason tells a re-assess apart from a "Try again" (AIV-P1-260): one that changes nothing stores no new run.
-        after: { status: 'pending', jobId, reason: 're-assess' },
-      });
-    },
+    reassess: (ctx: WorkspaceContext, candidateId: string, jobId: string) =>
+      queueAssessments(ctx, [{ candidateId, jobId }], 're-assess'),
+
+    /** "Run first pass on N" (AIV-P1-333): every person checked, then queued, then audited, in the caller's transaction. */
+    runFirstPass: (ctx: WorkspaceContext, targets: readonly { candidateId: string; jobId: string }[]) =>
+      queueAssessments(ctx, targets, 'first-pass'),
 
     /** Each of the job's candidates' CV status (AIV-P1-165); a job-scoped member is checked on each candidate's job. */
     async listCvStatuses(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<CvStatusView[]> {

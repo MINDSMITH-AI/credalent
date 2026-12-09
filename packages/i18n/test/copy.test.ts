@@ -214,9 +214,9 @@ describe('the copy lint (AIV-P1-352)', () => {
       expect(message(key), key).toBe('Create workspace');
     for (const key of ['home.createWorkspace']) expect(message(key), key).toBe('Create your workspace');
     expect(message('signIn.createWorkspace')).toBe('Create a workspace');
-    for (const key of ['candidate.signup.create', 'candidate.signIn.createAccount'])
+    // The candidate header says it too (AIV-P1-348: "Jobs", "Sign in" and "Create free account").
+    for (const key of ['candidate.signup.create', 'candidate.signIn.createAccount', 'candidate.shell.createAccount'])
       expect(message(key), key).toBe('Create free account');
-    expect(message('candidate.shell.createAccount')).toBe('Create account');
   });
 });
 

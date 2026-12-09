@@ -8,7 +8,7 @@ import { AccountMenu, type AccountMenuProps } from './AccountMenu.tsx';
 
 // Deviation from the artboards: no Free CV check, Plans or Portfolio links until those pages exist (AIV-P1-095).
 // Deviation from the artboards: signed in, My applications is a text link and an Account menu holds My applications and
-// Sign out (AIV-P1-335); signed out shows Jobs, Sign in and a Create account button.
+// Sign out (AIV-P1-335); signed out shows Jobs, a "Sign in" link (AIV-P1-348 A-03) and a Create account button.
 // Deviation from the artboards: the footer no longer carries the pay rule; it moved to the Plus band on the home page and
 // the sign-up card, where it sits next to the offer it qualifies. The header and footer are the shared PublicHeader and
 // PublicFooter (AIV-P1-334), with the footer's theme switch passed in as `themeControl` (AIV-P1-355).
@@ -49,7 +49,7 @@ export function CandidateShell({
   const t = useTranslations('candidate.shell');
   const footer = useTranslations('publicShell.footer');
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
-  const links = signedIn ? [...headerLinks, myApplicationsLink] : [...headerLinks, signInLink];
+  const links = signedIn ? [...headerLinks, myApplicationsLink] : headerLinks;
   return (
     <div className="flex min-h-screen flex-col">
       <PublicHeader
@@ -76,6 +76,11 @@ export function CandidateShell({
             </li>
           ))}
         </ul>
+        {!signedIn && (
+          <Link href={signInLink.href} className={`${navLink} self-start md:self-auto`}>
+            {t(signInLink.key)}
+          </Link>
+        )}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
         {signedIn ? (
           <AccountMenu menu={accountMenu} signOutAction={signOutAction} />

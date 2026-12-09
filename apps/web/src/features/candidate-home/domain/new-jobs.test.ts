@@ -9,6 +9,9 @@ const job = (title: string, daysAgo: number): PublicJob => ({
   descriptor: 'A synthetic employer',
   location: 'Dubai',
   payBand: null,
+  description: null,
+  contract: null,
+  workPattern: null,
   competencies: [],
   postedAt: new Date(Date.UTC(2026, 10, 19 - daysAgo)),
 });

@@ -90,7 +90,8 @@ export function SimpleSummary({
       <section aria-label={t('simple.counts')} className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
         <StatTile
           label={t('simple.analysed')}
-          value={String(ranked.length)}
+          // A CV with no evidence to score was analysed too (AIV-P1-325).
+          value={String(rows.filter((row) => row.score || row.noEvidence).length)}
           detail={t('simple.analysedDetail', { skills: competencies })}
           {...tile}
         />

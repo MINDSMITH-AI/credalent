@@ -176,7 +176,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       jobId,
       awaitingRubric: ranking.status === 'awaiting_rubric',
       rows: toCandidateRows(applicants, ranked, (id) => names.get(id), duplicates).map((row) => {
-        const cv = row.score ? undefined : cvs.get(row.personId);
+        // A row with no evidence is assessed: its CV state would wrongly say it is still being read or assessed.
+        const cv = row.score || row.noEvidence ? undefined : cvs.get(row.personId);
         const reassess =
           row.score && mayReassess ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } } : {};
         return withInterview(

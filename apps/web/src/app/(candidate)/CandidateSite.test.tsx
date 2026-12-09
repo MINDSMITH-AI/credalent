@@ -31,7 +31,11 @@ describe('CandidateSite', () => {
     renderSite(false);
     expect(header().getByRole('link', { name: /^Credalent for candidates/ })).toHaveProperty('pathname', '/candidates');
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
-    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'Sign in', 'Create account']);
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Jobs',
+      'Sign in',
+      'Create free account',
+    ]);
     expect(nav.getByRole('link', { name: 'Sign in' })).toHaveProperty('pathname', '/candidates/sign-in');
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'My applications' })).toBeNull();
@@ -43,7 +47,7 @@ describe('CandidateSite', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
     expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'My applications']);
     expect(nav.getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
-    expect(screen.queryByRole('link', { name: 'Create account' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
     expect(nav.getByRole('button', { name: 'Account' }).getAttribute('aria-expanded')).toBe('false');
   });

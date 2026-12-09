@@ -15,7 +15,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-012 and AIV-P1-217, the J3 step "record decisions": a recruiter (not an admin) records a decision for each of
@@ -255,6 +255,8 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
 }) => {
   await openPack(page, recruiter);
   const note = page.getByRole('textbox', { name: 'Note for the hiring owner' });
+  // Typed before hydration, the note is reset to empty and "Save note" stores that.
+  await hydrated(note);
   await note.fill('Sara and Arjun are both free next week. Huda needs a Sunday slot.');
   await page.getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByText('Note saved.')).toBeVisible();
@@ -295,7 +297,9 @@ test('Scenarios: The recruiter saves a note and records what she knows about one
 
   await page.reload();
   await expect(note).toHaveValue('Sara and Arjun are both free next week. Huda needs a Sunday slot.');
-  await page.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' }).click();
+  const edit = page.getByRole('button', { name: 'Edit what you know about Sara Al Qahtani' });
+  await hydrated(edit); // a click before React has hydrated the button is lost
+  await edit.click();
   await expect(dialog.getByRole('textbox', { name: 'Location' })).toHaveValue('Dubai');
   await expect(dialog.getByRole('textbox', { name: 'Languages' })).toHaveValue('English, Arabic');
   // The values stay in the database: none is in the address bar or the browser's storage.

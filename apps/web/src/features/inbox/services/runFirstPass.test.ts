@@ -1,0 +1,78 @@
+import { EvidenceError } from '@credalent/evidence';
+import { log } from '@credalent/observability';
+import { ForbiddenError } from '@credalent/workspaces';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { runFirstPass } from './runFirstPass.ts';
+
+// AIV-P1-333: "Run first pass on N". Evidence is replaced; the per-person role and job checks, the audit and the
+// all-or-nothing refusal are proven on PostgreSQL in tests/integration/src/evidence-mapping.test.ts.
+const OMAR = '0190d4a2-0000-7000-8000-0000000000a1';
+const HUDA = '0190d4a2-0000-7000-8000-0000000000a2';
+const JOB = '0190d4a2-0000-7000-9000-000000001031';
+const ctx = {};
+const evidence = vi.hoisted(() => ({ runFirstPass: vi.fn() }));
+vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
+vi.mock('@/server/workspace', () => ({
+  inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  forbidden: () => {
+    throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
+  },
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('NEXT_')) throw error;
+  },
+}));
+
+beforeEach(() => vi.clearAllMocks());
+
+const targets = [
+  { candidateId: OMAR, jobId: JOB },
+  { candidateId: HUDA, jobId: JOB },
+];
+
+describe('the Inbox "Run first pass on N" action', () => {
+  it('passes the confirmed people and jobs to evidence unchanged, and logs the count only', async () => {
+    const info = vi.spyOn(log, 'info');
+    try {
+      expect(await runFirstPass({ targets })).toEqual({ ok: true });
+      expect(evidence.runFirstPass).toHaveBeenCalledExactlyOnceWith(ctx, targets);
+      expect(info.mock.calls).toEqual([[{ area: 'inbox', 'credalent.intake.applications': 2 }, 'first pass queued']]);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it.each([
+    { targets: [] },
+    { targets: [{ candidateId: OMAR }] },
+    { targets: [{ candidateId: 'not-a-uuid', jobId: JOB }] },
+    { targets: [...targets, targets[0]] },
+    { targets, name: 'Omar Haddad' },
+  ])('an input that is not opaque ids, each person once, is refused before anything runs (%#)', async (input) => {
+    expect(await runFirstPass(input)).toEqual({ ok: false, error: 'invalid' });
+    expect(evidence.runFirstPass).not.toHaveBeenCalled();
+  });
+
+  it('a person no longer on the job is refused, and nothing runs', async () => {
+    evidence.runFirstPass.mockRejectedValueOnce(new EvidenceError('not_found'));
+    expect(await runFirstPass({ targets })).toEqual({ ok: false, error: 'refused' });
+  });
+
+  it('a hiring owner or interviewer gets the 403 page', async () => {
+    evidence.runFirstPass.mockRejectedValueOnce(new ForbiddenError());
+    await expect(runFirstPass({ targets })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('any other failure says it could not start, logging the error name only', async () => {
+    const error = vi.spyOn(log, 'error');
+    try {
+      evidence.runFirstPass.mockRejectedValueOnce(new TypeError('Omar Haddad'));
+      expect(await runFirstPass({ targets })).toEqual({ ok: false, error: 'failed' });
+      expect(error.mock.calls).toEqual([[{ area: 'inbox', 'error.type': 'TypeError' }, 'first pass failed']]);
+    } finally {
+      error.mockRestore();
+    }
+  });
+});

@@ -8,7 +8,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // Qahtani on Senior AI Engineer, with the questions ai-fixtures.json suggests for her gaps (suggested-questions.spec.ts).
 const AP = 'ap@example.com';
 const FIT =
-  '68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 8';
+  '68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 5';
 const THANKS = 'Thanks. This is recorded for this workspace and changes no score.';
 
 async function openSara(page: Page) {

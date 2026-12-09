@@ -6,6 +6,7 @@ import { mayOpen, requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { InboxLead } from '@/features/inbox/components/Inbox.tsx';
 import { InboxClient } from './InboxClient.tsx';
+import { notYetAssessed } from '@/features/inbox/domain/firstPass.ts';
 import { loadInbox } from '@/features/inbox/services/loadInbox.ts';
 
 export const generateMetadata = screenMetadata('inbox');
@@ -19,6 +20,8 @@ export default async function InboxPage() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   // AIV-P1-330: the pool button shows only once the pool screen's flag is on.
   const poolOpen = await mayOpen('pool');
+  // AIV-P1-333: while anyone waits for a first pass, "Run first pass on N" is the one primary action.
+  const firstPassWaits = notYetAssessed(data.rows).length > 0;
   return (
     <>
       <PageHeader
@@ -27,7 +30,7 @@ export default async function InboxPage() {
         actions={
           <>
             {/* Importing is per job: Jobs, where the recruiter picks one. */}
-            <Link href="/app/jobs" className={buttonClassName('primary')}>
+            <Link href="/app/jobs" className={buttonClassName(firstPassWaits ? 'secondary' : 'primary')}>
               <UploadIcon />
               {t('inbox.import')}
             </Link>

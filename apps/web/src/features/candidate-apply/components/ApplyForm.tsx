@@ -6,6 +6,8 @@ import { useId, type ReactNode } from 'react';
 import { CANDIDATE_HOME, signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { badLink, countWord, formatSize, LOCATION_MAX, type ApplyModel } from '../domain/apply.ts';
 import { NAME_MAX } from '@credalent/candidates';
+import type { ApplyCompetency } from '@credalent/jobs';
+import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.ts';
 
 // AIV-P3-008: the apply form, ported from the CApply artboards (docs/01-design/artboards/CApply.dc.html to CApply5):
 // one template, with the job's title and its two heaviest competencies as props. Deviations:
@@ -29,7 +31,7 @@ type Props = {
   /** The job's public slug: where Cancel goes back to. */
   slug: string;
   /** The two competencies the job weighs most, with the evidence expected; never their weights. */
-  competencies: { name: string; evidenceExpected: string }[];
+  competencies: ApplyCompetency[];
   /** The account's verified email: shown only. The application's comes from the session on the server. */
   email: string;
   model: ApplyModel;
@@ -221,7 +223,7 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
                 onChange={(e) => model.onLink(index === 0 ? 0 : 1, e.target.value)}
               />
               <p id={`${id}-link-${index}-hint`} className="text-meta text-text-2">
-                {competency.evidenceExpected}
+                {candidateEvidenceText(competency, (name) => t('linkHintFallback', { name }))}
               </p>
             </div>
           ))}

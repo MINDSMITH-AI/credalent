@@ -32,8 +32,8 @@ const model = (patch: Partial<ApplyModel> = {}): ApplyModel => ({
   ...patch,
 });
 const competencies = [
-  { name: 'LLM systems in production', evidenceExpected: 'A shipped assistant or RAG system with real users' },
-  { name: 'Retrieval and evaluation', evidenceExpected: 'Eval sets and retrieval metrics' },
+  { name: 'LLM systems in production', candidateEvidence: 'An assistant or RAG system you shipped, with real users' },
+  { name: 'Retrieval and evaluation', candidateEvidence: null },
 ];
 const show = (m: ApplyModel) =>
   render(
@@ -54,7 +54,9 @@ describe('ApplyForm', () => {
     show(model());
     const work = within(screen.getByRole('region', { name: '3. Your work' }));
     expect(work.getByLabelText(/LLM systems in production/)).toBeDefined();
-    expect(work.getByText('Eval sets and retrieval metrics')).toBeDefined();
+    expect(work.getByText('An assistant or RAG system you shipped, with real users')).toBeDefined();
+    // AIV-P1-374: no candidate-facing text: worded from the name, in the second person.
+    expect(work.getByText(/^A link to work you did on Retrieval and evaluation/)).toBeDefined();
     expect(work.getAllByRole('textbox')).toHaveLength(2);
     expect(document.body.textContent).not.toMatch(/weight|%/i);
   });

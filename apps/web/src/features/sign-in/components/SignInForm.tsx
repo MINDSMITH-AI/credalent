@@ -11,6 +11,7 @@ import { Button, Checkbox } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpPath } from '../domain/signIn.ts';
 import { AuthPage, type ProofLabels } from './AuthPage.tsx';
 
@@ -41,9 +42,14 @@ type SignInFormProps = {
   labels: SignInFormLabels;
   /** Whether "Continue with Google" is offered: only when the environment has the Google settings (AIV-P0-928). */
   google: boolean;
+  /**
+   * Shown when the browser holds a candidate session (AIV-P1-348 D-19): who they are signed in as and the way to My
+   * applications; the recruiter sign-in below stays offered. Null otherwise.
+   */
+  candidateNotice: { text: string; link: string } | null;
 };
 
-export function SignInForm({ action, next, error, labels: l, google }: SignInFormProps) {
+export function SignInForm({ action, next, error, labels: l, google, candidateNotice }: SignInFormProps) {
   return (
     <AuthPage
       wordmark={l.wordmark}
@@ -57,6 +63,17 @@ export function SignInForm({ action, next, error, labels: l, google }: SignInFor
       {error && (
         <p role="alert" className="text-body text-text">
           {error}
+        </p>
+      )}
+      {candidateNotice && (
+        <p className="rounded-[10px] border border-border bg-surface-subtle p-3.5 text-body text-text">
+          {candidateNotice.text}{' '}
+          <Link
+            href={CANDIDATE_HOME as Route}
+            className="font-semibold text-text underline decoration-1 underline-offset-3"
+          >
+            {candidateNotice.link}
+          </Link>
         </p>
       )}
       <form action={action} className="flex flex-col gap-4">

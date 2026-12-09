@@ -353,7 +353,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await page.goto('/app');
   await expect(page.getByText('Client decisions received: Senior AI Engineer')).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('link', { name: 'Open pack: Senior AI Engineer' }).first().click();
+  await page.getByRole('link', { name: 'Review client decisions: Senior AI Engineer' }).first().click();
   await expect(page.getByText('Client said: Interview').first()).toBeVisible();
   await expect(page.getByText('Client said: Hold')).toBeVisible();
 

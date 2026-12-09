@@ -57,47 +57,57 @@ const ITEMS: YouItem[] = [
     since,
     age: 0,
   },
-  { kind: 'triage', key: 't', job: '', count: 212, since, age: 0 },
+  { kind: 'triage', key: 't', job: '', count: 212, pending: 2, since, age: 0 },
+  { kind: 'roundDone', key: 'd', jobId: 'j1', job: 'Senior AI Engineer', round: 1, since, age: 0 },
 ];
 
 describe('Scenario: The things that need her, one card each', () => {
-  it('"3 ready to interview", "2 waiting on evidence", "1 shortlist to send", then the kept items, each with one action', () => {
+  // AIV-P1-333: every card a title, one line of context and a specific verb; none reads "Open".
+  it('every card has a title, one context line and a specific verb', () => {
     show(ITEMS, {
       clients: [{ shareId: 's1', job: 'Senior AI Engineer', client: 'Dune Logistics', href: '/app/jobs/j1/packs/p9' }],
       answered: [{ requestId: 'q1', candidate: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/x', refused: 1 }],
     });
     const cards = screen.getAllByRole('listitem');
     expect(cards.map((r) => r.textContent)).toEqual([
-      '3ready to interviewQA Automation EngineerInvite all 3',
-      '2waiting on evidenceRequested 2 days agoSend a reminder',
-      '1shortlist to sendFalcon Pay is waitingSend shortlist',
-      'Approve the scoring guideSenior Product Designer. Assessment cannot start.Open',
-      'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00 Gulf time.Open',
-      '212Triage new applications212 new applications across your jobs.Open inbox',
-      'Client decisions received: Senior AI EngineerFrom Dune LogisticsOpen',
-      'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanOpen',
+      'Ready to interviewQA Automation EngineerInvite all 3',
+      'Waiting on evidenceQA Automation Engineer. Requested 2 days ago.Review 2 evidence requests',
+      'Shortlist to sendFalcon Pay is waitingSend shortlist',
+      'Approve the scoring guideSenior Product Designer. Assessment cannot start.Review the scoring guide',
+      'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00 Gulf time.Complete the scorecard',
+      'Not yet assessed2 people in the Inbox with no first pass.Run first pass on 2',
+      'Round 1 completeSenior AI EngineerRecord Round 1 decision',
+      'Client decisions received: Senior AI EngineerFrom Dune LogisticsReview client decisions',
+      'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanReview the answer',
     ]);
+    for (const card of screen.getAllByRole('listitem')) expect(within(card).getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
     // "Invite all 3" opens the ranking’s choose preview for those three: it changes nothing by itself.
     expect(screen.getByRole('link', { name: 'Invite all 3: QA Automation Engineer' }).getAttribute('href')).toBe(
       '/app/jobs/qa/candidates?invite=a-priya,a-daniel,a-hessa',
     );
-    expect(screen.getByRole('link', { name: 'Send a reminder: QA Automation Engineer' }).getAttribute('href')).toBe(
-      '/app/jobs/qa/evidence',
-    );
+    expect(
+      screen.getByRole('link', { name: 'Review 2 evidence requests: QA Automation Engineer' }).getAttribute('href'),
+    ).toBe('/app/jobs/qa/evidence');
     expect(screen.getByRole('link', { name: 'Send shortlist: QA Automation Engineer' }).getAttribute('href')).toBe(
       '/app/jobs/qa/packs/p1',
     );
     expect(
-      screen.getByRole('link', { name: 'Open the Senior Product Designer scoring guide' }).getAttribute('href'),
+      screen.getByRole('link', { name: 'Review the scoring guide: Senior Product Designer' }).getAttribute('href'),
     ).toBe('/app/jobs/j5/rubric');
     expect(
-      screen.getByRole('link', { name: 'Open the round 1 scorecard for Senior AI Engineer' }).getAttribute('href'),
+      screen.getByRole('link', { name: 'Complete the scorecard: round 1, Senior AI Engineer' }).getAttribute('href'),
     ).toBe('/app/interviews/i1');
-    expect(screen.getByRole('link', { name: 'Open inbox' }).getAttribute('href')).toBe('/app/inbox');
-    expect(screen.getByRole('link', { name: 'Open pack: Senior AI Engineer' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Run first pass on 2' }).getAttribute('href')).toBe('/app/inbox');
+    expect(screen.getByRole('link', { name: 'Record Round 1 decision: Senior AI Engineer' }).getAttribute('href')).toBe(
+      '/app/jobs/j1/pack',
+    );
+    expect(screen.getByRole('link', { name: 'Review client decisions: Senior AI Engineer' }).getAttribute('href')).toBe(
       '/app/jobs/j1/packs/p9',
     );
-    expect(screen.getByRole('link', { name: 'Open Sara Al Qahtani’s evidence' }).getAttribute('href')).toBe('/x');
+    expect(screen.getByRole('link', { name: 'Review the answer from Sara Al Qahtani' }).getAttribute('href')).toBe(
+      '/x',
+    );
   });
 
   it('a shortlist for the team’s own job names the job; a request sent today says so', () => {
@@ -106,8 +116,15 @@ describe('Scenario: The things that need her, one card each', () => {
       { ...(ITEMS[1] as YouItem & { kind: 'proof' }), age: 0 },
     ]);
     expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
-      '1shortlist to sendQA Automation EngineerSend shortlist',
-      '2waiting on evidenceRequested todaySend a reminder',
+      'Shortlist to sendQA Automation EngineerSend shortlist',
+      'Waiting on evidenceQA Automation Engineer. Requested today.Review 2 evidence requests',
+    ]);
+  });
+
+  it('with everyone in the Inbox assessed, the triage card asks to review the new applications', () => {
+    show([{ kind: 'triage', key: 't', job: '', count: 212, pending: 0, since, age: 0 }]);
+    expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
+      'Triage new applications212 new applications across your jobs.Review 212 new applications',
     ]);
   });
 

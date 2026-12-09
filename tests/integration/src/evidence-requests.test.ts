@@ -1001,6 +1001,29 @@ describe('Feature: An evidence request whose email is not delivered (AIV-P1-170)
     expect(await delivery(id)).toMatchObject({ failure: 'bounced' });
   });
 
+  // AIV-P1-333 "Roles": the Evidence page's cell "Request evidence" drafts through createDraftRequest.
+  // SAFETY: mutation check: removed `await authorize(ctx, 'candidate.create')` from createDraftRequest -> this test failed
+  // (the hiring owner drafted a request)
+  it('Scenario: A hiring owner cannot draft an evidence request, and nothing is drafted', async () => {
+    await admin.execute(
+      sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${HANA}, 'hiring_owner', 'active') on conflict do nothing`,
+    );
+    const drafts = async () =>
+      (
+        await withWorkspace(app, w1, (tx) =>
+          tx.execute(sql`select id from evidence.request where candidate_id = ${HESSA} and status = 'draft'`),
+        )
+      ).length;
+    const before = await drafts();
+    await expect(
+      workspaces.withWorkspace({ userId: HANA }, w1, (ctx) =>
+        evidence.createDraftRequest(ctx, { candidateId: HESSA, jobId: JOB }),
+      ),
+    ).rejects.toThrow('Forbidden');
+    expect(await drafts()).toBe(before);
+  });
+
   // SAFETY: mutation check: ALTER POLICY request_tenant_isolation USING (true) WITH CHECK (true) -> this test failed (W2 saw W1's undelivered request)
   it("Scenario: Another workspace's failure never reaches mine, even with the repository filter removed", async () => {
     expect(await as(w2, (ctx) => evidence.listUndeliveredRequests(ctx))).toEqual([]);

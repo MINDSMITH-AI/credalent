@@ -125,8 +125,7 @@ test('Scenario: Only the two ways in are offered, and sharing is explained befor
   await expect(page).toHaveURL(/\/candidates\/signup$/);
   await expect(page.getByRole('main')).toContainText(SHARING);
   await expect(page.getByRole('main')).toContainText('Free, with no card needed.');
-  // The header has a Sign in link too (AIV-P1-335): this is the one in the page.
-  await page.locator('#content').getByRole('link', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
 });
 

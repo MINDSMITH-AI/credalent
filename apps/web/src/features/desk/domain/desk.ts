@@ -47,7 +47,13 @@ export type YouItem = Queued &
         scheduledAt: string | null;
         today: boolean;
       }
-    | { kind: 'triage'; count: number }
+    /**
+     * The Inbox's new applications (`count`), and of those the people with no first pass on any of their jobs
+     * (`pending`, as the Inbox's "Run first pass on N" counts them, AIV-P1-333).
+     */
+    | { kind: 'triage'; count: number; pending: number }
+    /** The job's latest interview round has every scorecard in and no decision is recorded yet (AIV-P1-333). */
+    | { kind: 'roundDone'; jobId: string; round: number }
     /**
      * An offer of interview times (AIV-P1-312): chosen (`at`, ISO), or null when its email was not delivered
      * (`undelivered`) or every time is gone or past.
@@ -256,6 +262,19 @@ export function jobCard(
     },
     toInvite,
   };
+}
+
+/**
+ * AIV-P1-333: how many people in the Inbox have no first pass, as the Inbox's "Run first pass on N" counts them: a
+ * person shows under their strongest first pass, so one with a first pass on any of their jobs is not counted, nor one
+ * whose CV needs a look on any of them (`needsLook`, a person's to read). Per Inbox application, `ranked` is whether its
+ * job's ranking lists them, null while the job's scoring guide waits for approval (nothing runs then).
+ */
+export function notYetAssessedCount(
+  applications: readonly { personId: string; ranked: boolean | null; needsLook: boolean }[],
+): number {
+  const left = new Set(applications.filter((a) => a.ranked === true || a.needsLook).map((a) => a.personId));
+  return new Set(applications.filter((a) => a.ranked === false && !left.has(a.personId)).map((a) => a.personId)).size;
 }
 
 /** Oldest first (insights' `oldestFirst`), each with its age on `now` in `timeZone`. */

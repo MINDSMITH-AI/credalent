@@ -352,10 +352,9 @@ describe('Feature: Apply for a job', () => {
       'Test automation design',
       'Defect finding and reporting',
     ]);
-    expect(qaTarget?.competencies[0]).toEqual({
-      name: 'Test automation design',
-      evidenceExpected: 'Evidence for Test automation design',
-    });
+    // AIV-P1-374: the candidate-facing wording only (none stated here, so null); never the recruiter's.
+    expect(qaTarget?.competencies[0]).toEqual({ name: 'Test automation design', candidateEvidence: null });
+    expect(JSON.stringify(qaTarget?.competencies)).not.toContain('Evidence for');
     expect(JSON.stringify(qaTarget?.competencies)).not.toMatch(/weight|%/i);
   });
 
