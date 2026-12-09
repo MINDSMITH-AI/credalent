@@ -3818,7 +3818,7 @@
         "notPlotted": "{count, plural, one {# candidate has} other {# candidates have}} no verified share yet and {count, plural, one {is} other {are}} not plotted.",
         "nothing": "Nothing to plot yet: no one has evidence backing a competency"
       },
-      "everyone": "{count, plural, one {# assessed for this job} other {# assessed for this job}}, best first",
+      "everyone": "{count, number} assessed for this job, highest first",
       "filterLabel": "Show by suggestion",
       "filterAll": "All",
       "bestAt": "Best at {skill}",
@@ -3957,7 +3957,7 @@
     "archived": "Archived",
     "emptyNotAssessed": "No one is assessed for this job yet.",
     "notAssessed": {
-      "count": "{count, plural, one {# not assessed yet} other {# not assessed yet}}",
+      "count": "{count, number} not assessed yet",
       "firstPass": "Run first pass",
       "label": "Not assessed yet"
     },
@@ -3971,7 +3971,7 @@
     },
     "rowMenu": {
       "label": "More actions for {name}",
-      "tooltip": "{reassess, select, true {More actions: show competencies, re-assess} other {More actions: show competencies}}",
+      "tooltip": "{reassess, select, true {More actions: Show competencies, Re-assess} other {More actions: Show competencies}}",
       "show": "Show competencies",
       "showFor": "Show {name}’s competencies"
     }

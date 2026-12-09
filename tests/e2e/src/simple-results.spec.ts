@@ -36,7 +36,7 @@ test('Scenario: the counts, the top 3 and everyone best first, with no verdict w
   await expect(top.getByText('#1 · Top pick')).toBeVisible();
   await expect(top.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' })).toBeVisible();
   // AIV-P1-322: one count, 8, for the heading, the "All" filter, "Select all" and the footer.
-  await expect(page.getByRole('heading', { name: '8 assessed for this job, best first' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Select all 8 shown' })).toBeVisible();
   await expect(page.getByText(/^Showing 8 of 8\./)).toBeVisible();
@@ -82,10 +82,12 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   const panel = page.getByRole('region', { name: 'Selected' });
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Sara Al Qahtani');
   // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, an icon button whose tooltip names it.
-  const menu = table.getByLabel('More actions for Arjun Menon');
+  const menu = table.getByRole('button', { name: 'More actions for Arjun Menon' });
   await menu.focus();
+  await expect(page.getByRole('tooltip')).toBeVisible();
   await expect(page.getByRole('tooltip')).toContainText('Show competencies');
   await page.keyboard.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
   await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).focus();
   await page.keyboard.press('Enter');
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Arjun Menon');

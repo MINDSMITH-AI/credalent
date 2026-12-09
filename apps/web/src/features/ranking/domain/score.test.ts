@@ -34,7 +34,7 @@ describe('formatScore', () => {
     expect(formatScore(t, score)).toEqual(expected);
   });
 
-  // SAFETY: mutation check: scale built from upTo instead of backed -> 'a claim range' failed
+  // SAFETY: mutation check: `scale` built from `upTo` instead of `backed` -> the 'a claim range' case above failed
   it('never prints a percentage, "match" or "best"', async () => {
     const t = await getTranslations('en', 'Asia/Dubai');
     const text = Object.values(formatScore(t, { backed: 68, upTo: 84 })).join(' ');

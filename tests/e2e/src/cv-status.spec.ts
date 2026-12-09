@@ -277,9 +277,17 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
   await openRanking(page);
   // Sara, and Daniel, whom "The ranking and an open profile refresh on their own…" scored above (serial): an admin
   // gets the action on each, in the row's "More actions" menu (AIV-P1-332).
-  await expect(table(page).locator('button[aria-label^="Re-assess "]')).toHaveCount(2);
-  await row(page, 'Sara Al Qahtani').getByLabel('More actions for Sara Al Qahtani').focus();
-  await page.keyboard.press('Enter');
+  for (const name of ['Sara Al Qahtani', 'Daniel Novak']) {
+    const menu = row(page, name).getByRole('button', { name: `More actions for ${name}` });
+    await expect(async () => {
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      await expect(row(page, name).getByRole('button', { name: `Re-assess ${name}’s evidence` })).toBeVisible({
+        timeout: 1000,
+      });
+    }).toPass();
+    if (name === 'Daniel Novak') await page.keyboard.press('Escape');
+  }
   await row(page, 'Sara Al Qahtani').getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'Sara Al Qahtani').getByText(/^Assessing the evidence again/)).toBeVisible();

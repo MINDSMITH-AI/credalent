@@ -32,7 +32,8 @@ import { SentShortlist } from './SentShortlist.tsx';
 // - the title is an h2 under the shared job header's h1 and breadcrumb, which the board draws itself;
 // - step 1's copy reads "until the client chooses Interview and the candidate accepts the introduction", not "until the
 //   client says yes" (AGENTS.md 1.9); each row shows the score as "68 of 100", not the board's 52 px ring (AIV-P1-328: one
-//   notation everywhere), and the suggestion once, as its chip, not also in the line under the name;
+//   notation everywhere), without its claim range: this step lists what the client's page will show, and the stored
+//   shortlist holds the backed score only, and the suggestion once, as its chip, not also in the line under the name;
 // - only Interview and Verify first are listed until "Show everyone", which lists the rest: lower-ranked people stay
 //   reachable (AGENTS.md 1.5); the board lists four and has no such control;
 // - step 2's recipient is the job's hiring owner, "Hiring owner on this job": no job order or its reference

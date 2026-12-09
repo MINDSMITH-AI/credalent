@@ -175,11 +175,11 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   // reads "68 of 100" with "up to 84 if claims hold"; AIV-P1-332: a real next step, and an admin's "Re-assess" in the
   // row's "More actions" menu (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
   await expect(rows.nth(0)).toHaveText(
-    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68 of 100up to 84 if claims hold0% verifiedVerify firstRecord Round 1 decisionShow competenciesRe-assess$/,
+    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68 of 100up to 84 if claims hold0% verifiedVerify firstRecord Round 1 decision$/,
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
-    /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the score: [^.]+\.)?64 of 100up to 76 if claims hold.*Open Round 2Show competenciesRe-assess$/,
+    /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the score: [^.]+\.)?64 of 100up to 76 if claims hold.*Open Round 2$/,
   );
   await expect(rows.nth(2)).toHaveText(/^Select Huda Al Mansoori3Huda Al Mansoori.*61 of 100up to 82 if claims hold/);
   // AIV-P1-325: Tarek has no evidence: no score, after every scored person, still in the table (AIV-P1-322).

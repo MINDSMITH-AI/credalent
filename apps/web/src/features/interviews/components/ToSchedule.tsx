@@ -4,7 +4,9 @@
 // - under "Let Fatima pick a time instead" (TimeOffer.tsx) stand "Choose another time" and "Start interview", which
 //   the list offers on an interview with no time;
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
-// - an interview started, done or cancelled without ever having a time is a record: it has a group of its own.
+// - an interview started, done or cancelled without ever having a time is a record: it has a group of its own;
+// - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
+//   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, IconButton } from '@credalent/ui';
 import { CalendarSearch, Play } from 'lucide-react';

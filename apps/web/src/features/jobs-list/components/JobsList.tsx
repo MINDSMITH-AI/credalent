@@ -176,6 +176,8 @@ function Figure({ value }: { value: number }) {
 }
 
 /** The count assessed and, where My desk reads it, the highest score in the one notation (AIV-P1-328). */
+// shortcut: the score is words, not the bar, so eight columns still fit 1280 px, and a job My desk has no card for (a
+// closed job) shows the count alone; draw the bar and read closed jobs' rankings if pilot recruiters ask for them there.
 function AssessedCell({ row }: { row: JobRow }) {
   const t = useTranslations();
   const top = row.best && formatScore(t, row.best);

@@ -26,6 +26,7 @@ export type NextAction =
  */
 export function nextAction(row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview'>): NextAction | null {
   const { stage, interview } = row;
+  if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool') return null;
   if (row.inPack) return { kind: 'openPack' };
   if (interview?.status === 'in_progress' || interview?.status === 'scorecard_due')
     return { kind: 'openScorecard', interviewId: interview.id };
@@ -33,7 +34,6 @@ export function nextAction(row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' 
     return { kind: 'schedule', round: interview.round, roundName: interview.roundName };
   if (interview?.status === 'scheduled')
     return { kind: 'openRound', interviewId: interview.id, round: interview.round, roundName: interview.roundName };
-  if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool') return null;
   // A Round 2 shortlist is a recorded decision: the next round is scheduled next.
   if (stage === 'round2_shortlist') return { kind: 'schedule', round: (interview?.round ?? 1) + 1, roundName: null };
   if (interview?.status === 'completed')

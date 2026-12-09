@@ -169,7 +169,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
         .map((h) => h.textContent),
     ).toEqual(['#', 'Candidate', 'Score', 'Verified', 'Suggestion', 'Next action', 'Actions']);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold—Not yet availableNeeds evidenceRequest evidenceShow competencies',
+      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold—Not yet availableNeeds evidenceRequest evidence',
     );
     // AIV-P1-165 §9: the other columns are one click away, in the Columns menu.
     await userEvent.click(screen.getByText('Columns'));
@@ -193,7 +193,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
       'Actions',
     ]);
     expect(bodyRows()[0]?.textContent).toBe(
-      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold—Not yet availableNeeds evidence4 of 660% or more1 competencyProduct judgementSun 15 NovRequest evidenceShow competencies',
+      '1Sara Al QahtaniNew68 of 100up to 84 if claims hold—Not yet availableNeeds evidence4 of 660% or more1 competencyProduct judgementSun 15 NovRequest evidence',
     );
     // AIV-P1-043: the name opens the candidate’s profile for this job.
     expect(within(table()).getByRole('link', { name: 'Sara Al Qahtani' }).getAttribute('href')).toBe(
@@ -216,7 +216,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
   it('lists all 8 assessed, one number for each count, and names the one not assessed yet with "Run first pass"', () => {
     showRanking(nine, false, ['compare']);
     expect(bodyRows()).toHaveLength(8);
-    expect(screen.getByRole('heading', { name: '8 assessed for this job, best first' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All 8' })).toBeTruthy();
     expect(within(table()).getByRole('checkbox', { name: 'Select all 8 shown' })).toBeTruthy();
     expect(
@@ -421,7 +421,7 @@ describe('Scenario: Filter by missing evidence', () => {
     showRanking(nine, false, ['compare']);
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'Sara');
     expect(screen.getByText(/^Showing 1 of 8\. Ranking orders your attention/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: '8 assessed for this job, best first' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All 8' })).toBeTruthy();
     expect(within(table()).getByRole('checkbox', { name: 'Select all 1 shown' })).toBeTruthy();
   });
@@ -1356,16 +1356,23 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     const rows = [{ ...nine[0], reassess } as CandidateRow, nine[1] as CandidateRow];
     fake.retry.mockResolvedValueOnce({ ok: false, error: 'refused' });
     showRanking(rows);
-    // Only the row the server gave the action offers it.
+    // AIV-P1-332: in each row's "More actions" menu; only the row the server gave the action offers it.
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Arjun Menon' }));
     expect(screen.queryByRole('button', { name: 'Re-assess Arjun Menon’s evidence' })).toBeNull();
-    const button = screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' });
-    await userEvent.click(button);
+    const menu = screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
+    await userEvent.click(menu);
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
     expect(fake.retry).toHaveBeenCalledWith(reassess);
+    // The choice closes the menu and returns focus to its button.
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(menu);
     expect(await screen.findByText('This could not be re-assessed. Reload the page.')).toBeTruthy();
     expect(screen.queryByText(/^Assessing the evidence again/)).toBeNull();
 
     fake.retry.mockResolvedValueOnce({ ok: true });
-    button.focus();
+    await userEvent.keyboard('{Enter}');
+    screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText(/^Assessing the evidence again/)).toBeTruthy();
     // The score stays where it was until the new assessment lands.
@@ -1381,6 +1388,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
       const before = { ...nine[0], reassess: { kind: 'reassess', candidateId: 'p1', jobId: JOB } } as CandidateRow;
       fake.retry.mockResolvedValueOnce({ ok: true });
       const view = showRanking([before]);
+      await user.click(screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
       await user.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
       expect(await screen.findByText(/^Assessing the evidence again/)).toBeTruthy();
       fake.refresh.mockClear();
@@ -1422,6 +1430,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
       const row = { ...nine[0], reassess: { kind: 'reassess', candidateId: 'p1', jobId: JOB } } as CandidateRow;
       fake.retry.mockResolvedValueOnce({ ok: true });
       showRanking([row]);
+      await user.click(screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
       await user.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
       expect(await screen.findByText(/^Assessing the evidence again/)).toBeTruthy();
       act(() => vi.advanceTimersByTime(REASSESS_WAIT_MS));
@@ -1714,7 +1723,7 @@ describe('Feature: Results in Simple mode (AIV-P1-263)', () => {
     // The first ranked shows until another is chosen.
     expect(panel().textContent).toContain('Priya Nair');
     // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, opened and chosen by keyboard.
-    const menu = within(table()).getByLabelText('More actions for Daniel Novak');
+    const menu = within(table()).getByRole('button', { name: 'More actions for Daniel Novak' });
     menu.focus();
     await userEvent.keyboard('{Enter}');
     within(table()).getByRole('button', { name: 'Show Daniel Novak’s competencies' }).focus();
@@ -1742,5 +1751,29 @@ describe('Feature: Results in Simple mode (AIV-P1-263)', () => {
     expect(screen.queryByRole('region', { name: 'Your top 3' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Match against evidence' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Selected' })).toBeNull();
+  });
+});
+
+// AIV-P1-332: "No action available" and "Keyboard and screen reader" on the ranking.
+describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
+  // SAFETY: mutation check: dropped the anyNext filter from RankingTable's columns -> this test failed (an empty column)
+  it('draws no Next action column when no row has a step', () => {
+    const [sara] = nine;
+    showRanking([{ ...(sara as CandidateRow), stage: 'withdrawn' }]);
+    expect(within(table()).queryByRole('columnheader', { name: 'Next action' })).toBeNull();
+  });
+
+  it('the row menu is a named button with a tooltip; Escape closes it and returns focus', async () => {
+    showRanking(nine);
+    const menu = within(table()).getByRole('button', { name: 'More actions for Sara Al Qahtani' });
+    menu.focus();
+    expect(await screen.findByRole('tooltip')).toBeTruthy();
+    expect(screen.getByRole('tooltip').textContent).toContain('Show competencies');
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
+    screen.getByRole('button', { name: 'Show Sara Al Qahtani’s competencies' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
+    expect(document.activeElement).toBe(menu);
   });
 });

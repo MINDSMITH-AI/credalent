@@ -30,7 +30,6 @@ import {
   ReviewBadge,
   StatusBadge,
   SuccessBanner,
-  Tooltip,
   ValueBasis,
   buttonClassName,
   type DataTableColumn,
@@ -62,6 +61,7 @@ import { MAX_REQUEST, type CompareState } from '../domain/selection.ts';
 import { AddToPack } from './AddToPack.tsx';
 import { ChooseForInterview } from './ChooseForInterview.tsx';
 import { DuplicateActions } from './DuplicateActions.tsx';
+import { RowMenu } from './RowMenu.tsx';
 import { NotYet, ScoreCell } from './ScoreCell.tsx';
 import { StageLine } from './StageLine.tsx';
 
@@ -483,6 +483,7 @@ function NotAssessed({
       <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
         <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
         {/* Before the scoring guide is approved nothing can be assessed: the banner above says so instead. */}
+        {/* shortcut: links to the Inbox, not this job's applicants in it, until the Inbox's own "Run first pass" (AIV-P1-333). */}
         {!view.awaitingRubric && (
           <Link href="/app/inbox" className="font-normal underline underline-offset-3">
             {t('notAssessed.firstPass')}
@@ -855,78 +856,6 @@ export function NextActionCell({
       // The profile holds "Request evidence" with its preview (AIV-P1-264).
       return act(t('next.requestEvidence'), onRequest, profileHref(row.personId, jobId));
   }
-}
-
-/** Closes the row menu a choice was made in and returns focus to its button. */
-function closeMenu(choice: HTMLElement) {
-  const details = choice.closest('details');
-  if (!details) return;
-  details.open = false;
-  details.querySelector('summary')?.focus();
-}
-
-/**
- * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): an icon button whose tooltip names what it holds,
- * opening "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess". A native disclosure keeps
- * its keyboard path; Escape closes it and returns focus to the button.
- */
-function RowMenu({ row, retry, onShow }: { row: CandidateRow; retry?: CvRetryView | undefined; onShow: () => void }) {
-  const t = useTranslations('ranking');
-  if (!row.score) return null;
-  const name = labelName(row, t('unnamed'), t('nameNotRead'));
-  const target = row.reassess;
-  const problem = target && retry?.problemFor(target);
-  return (
-    <span className="flex flex-col items-end gap-1">
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the
-          summary and the buttons inside; the disclosure itself takes no other input */}
-      <details className="relative" onKeyDown={closeOnEscape}>
-        <Tooltip content={t('rowMenu.tooltip', { reassess: String(Boolean(target && retry)) })}>
-          <summary
-            aria-label={t('rowMenu.label', { name })}
-            className={`${buttonClassName('ghost', 'iconOnly')} list-none [&::-webkit-details-marker]:hidden`}
-          >
-            <svg {...icon} className="size-4">
-              <circle cx="5" cy="12" r="1" />
-              <circle cx="12" cy="12" r="1" />
-              <circle cx="19" cy="12" r="1" />
-            </svg>
-          </summary>
-        </Tooltip>
-        <span className="absolute end-0 z-20 mt-1 flex min-w-48 flex-col items-stretch gap-1 rounded-card border border-border bg-surface-raised p-2 shadow-pop">
-          <Button
-            size="compact"
-            variant="ghost"
-            aria-controls="skill-panel"
-            aria-label={t('rowMenu.showFor', { name })}
-            onClick={(event) => {
-              onShow();
-              closeMenu(event.currentTarget);
-            }}
-          >
-            {t('rowMenu.show')}
-          </Button>
-          {/* Re-runs the evidence mapping while the job runs; the score changes only if the new mapping moves it. */}
-          {target && retry && (
-            <Button
-              size="compact"
-              variant="ghost"
-              disabled={retry.pending}
-              aria-label={t('reassessFor', { name })}
-              onClick={(event) => {
-                retry.onRetry(target);
-                closeMenu(event.currentTarget);
-              }}
-            >
-              {t('reassess')}
-            </Button>
-          )}
-        </span>
-      </details>
-      {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
-      {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
-    </span>
-  );
 }
 
 function ScoredCell({ score }: { score: CandidateScore }) {

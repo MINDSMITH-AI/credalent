@@ -221,16 +221,16 @@ export function nextAction(job: JobFacts): NextStep {
 export type PackFacts = { id: string; status: string; links: { active: number; expired: number; revoked: number } };
 export const isShared = (p: PackFacts) => p.links.active + p.links.expired + p.links.revoked > 0;
 
-/**
- * A job's card and its Interview-bucket applications not yet chosen, in rank order: from its ranking rows of current
- * applicants only (a person merged away keeps a result but no application), its applications and its packs.
- */
 /** The highest backed score and its row's claim range; ties go to the ranking's order. */
 const bestOf = (rows: readonly RankingRow[]): ScoreFigures | null => {
   const top = rows.reduce<RankingRow | undefined>((a, r) => (a && a.backedScore >= r.backedScore ? a : r), undefined);
   return top ? { backed: top.backedScore, upTo: top.upperBound, band: top.band } : null;
 };
 
+/**
+ * A job's card and its Interview-bucket applications not yet chosen, in rank order: from its ranking rows of current
+ * applicants only (a person merged away keeps a result but no application), its applications and its packs.
+ */
 export function jobCard(
   job: { id: string; title: string; client: string | null },
   applications: readonly { applicationId: string; personId: string; stage: Stage }[],

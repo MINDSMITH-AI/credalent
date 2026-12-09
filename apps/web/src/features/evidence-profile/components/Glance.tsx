@@ -255,9 +255,10 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
           })}
         </ol>
         <p aria-hidden="true" className="flex justify-between text-meta text-text-2 tabular-nums">
-          <span>{t('ranking.simple.percent', { value: low })}</span>
-          <span>{t('ranking.simple.percent', { value: Math.round((low + 100) / 2) })}</span>
-          <span>{t('ranking.simple.percent', { value: 100 })}</span>
+          {/* The score scale, out of 100: bare numbers, never percentages (AIV-P1-328). */}
+          <span>{low}</span>
+          <span>{Math.round((low + 100) / 2)}</span>
+          <span>{100}</span>
         </p>
       </section>
     </Card>
