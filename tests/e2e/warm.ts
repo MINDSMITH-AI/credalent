@@ -55,6 +55,22 @@ async function openRealProfile(context: BrowserContext) {
   await page.close();
 }
 
+/**
+ * A real job's stage pages: for a made-up id the job layout answers 404 before the stage page itself loads, so the
+ * first test to click through Senior AI Engineer's steps still waited on the compiler (job-header on main, when no
+ * earlier spec in its shard had opened them).
+ */
+async function openRealJobStages(context: BrowserContext) {
+  const page = await context.newPage();
+  await page.goto('/app/jobs', { timeout: 120_000 });
+  const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).getAttribute('href', { timeout: 120_000 });
+  const job = /^\/app\/jobs\/[0-9a-f-]+/.exec(href ?? '')?.[0];
+  if (!job) throw new Error('warm.ts: no Senior AI Engineer link on /app/jobs');
+  for (const stage of ['rubric', 'description', 'import', 'evidence', 'interviews', 'pack'])
+    await page.goto(`${job}/${stage}`, { timeout: 120_000 });
+  await page.close();
+}
+
 /** Signs in through the mocked tenant (the proxy sends a request without a session to sign-in, uncompiled). */
 async function signedIn(context: BrowserContext, baseURL: string, from: string, email: string) {
   const page = await context.newPage();
@@ -97,7 +113,9 @@ export default async function warm(config: FullConfig) {
         open(candidateContext, candidate),
       ]);
       // Best effort: a warm-up only saves compile time, so a click lost before hydration must not fail the shard.
-      await openRealProfile(recruiter).catch(() => undefined);
+      await Promise.all(
+        [openRealProfile(recruiter), openRealJobStages(recruiter)].map((p) => p.catch(() => undefined)),
+      );
     };
     // The candidate site is closed there (AIV-P2-094), so only the recruiter and console pages compile.
     const warmPilot = async () => {

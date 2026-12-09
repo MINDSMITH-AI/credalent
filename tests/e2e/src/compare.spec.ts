@@ -21,13 +21,14 @@ async function compare(page: Page, names: string[]) {
   const job = page.getByRole('link', { name: 'Senior AI Engineer' });
   await hydrated(job); // a click before React has hydrated the link is lost
   await job.click();
-  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
+  // The navigation lands when `next dev` has (re)compiled the route: over 5 s on a CI runner (run 48255859715).
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 30_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
   for (const name of names)
     await expect(() => table.getByRole('checkbox', { name: `Select ${name}` }).check({ timeout: 1000 })).toPass();
   await page.getByRole('region', { name: 'Bulk actions' }).getByRole('button', { name: 'Compare' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible({ timeout: 30_000 });
   await expectSharedHeader(page, 'Compare candidates', 'Jobs');
 }
 const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
