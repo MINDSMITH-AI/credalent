@@ -6,8 +6,15 @@ import { Fragment, type ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
 import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
 
-// The step bar scrolls on one row; the current step is brought into view when it mounts (jsdom has no scrollIntoView).
-const showInBar = (el: HTMLElement | null) => el?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+// The step bar scrolls on one row; the current step is centred in it when it mounts. Only the bar scrolls:
+// scrollIntoView also scrolled the window, so a page scrolled down before it hydrated jumped back up to the bar.
+const showInBar = (el: HTMLElement | null) => {
+  const bar = el?.closest('ol');
+  if (!el || !bar) return;
+  const step = el.getBoundingClientRect();
+  const box = bar.getBoundingClientRect();
+  bar.scrollLeft += step.left - box.left - (box.width - step.width) / 2;
+};
 
 const check = (
   <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
