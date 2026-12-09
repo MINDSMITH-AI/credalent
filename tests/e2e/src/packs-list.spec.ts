@@ -178,7 +178,7 @@ test('Scenario: Every pack in the workspace, newest first, each opening its page
     'Senior AI Engineer',
     SHORTLIST,
     '3 candidates',
-    '17 Nov 2026',
+    '17 November 2026',
     'Not shared yet',
     'Waiting for decisions',
   ]);

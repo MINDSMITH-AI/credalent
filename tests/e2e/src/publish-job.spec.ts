@@ -17,8 +17,8 @@ import { expectRefused, whileDemoted } from './refused.ts';
 async function openRubric(page: Page, title: string) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: title, exact: true }).click();
-  await page.getByRole('link', { name: /^Scoring guide/ }).click();
-  await expect(page).toHaveTitle(`Job and scoring guide · ${title} · Credalent`);
+  await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
+  await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
 }
 
 const publishThis = (page: Page) => page.getByRole('button', { name: 'Publish this job' });
@@ -56,7 +56,7 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   await expect(preview).toContainText(
     'Shown: title, location, pay band, the two competencies and the level each needs.',
   );
-  await expect(preview).toContainText("Hidden: weights, the client's name, other candidates and all scores.");
+  await expect(preview).toContainText('Hidden: weights, the client’s name, other candidates and all scores.');
   await expect(preview).toContainText('Applications arrive in your Inbox.');
   await preview.getByRole('button', { name: 'Cancel' }).focus();
   await page.keyboard.press('Enter');

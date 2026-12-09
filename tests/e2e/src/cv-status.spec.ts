@@ -169,7 +169,7 @@ test.beforeAll(async () => {
 });
 
 const REFUSED_MAPPING =
-  "Not assessed automatically: the AI declined to read this candidate's evidence. Open the evidence and review it yourself.";
+  'Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.';
 const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates' });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
 
@@ -178,7 +178,13 @@ async function openRanking(page: Page) {
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   // The list opens on its first seven rows; this spec checks all eight.
-  await page.getByRole('button', { name: 'Show all 8' }).click();
+  // The button shows before the page hydrates under next dev; click until all eight rows (plus the header) are there.
+  // Not "Reading the CV…": later tests of this serial file have scored that CV, so no row says it any more.
+  await expect(async () => {
+    const showAll = page.getByRole('button', { name: 'Show all 8' });
+    if (await showAll.isVisible()) await showAll.click({ timeout: 2000 });
+    await expect(table(page).getByRole('row')).toHaveCount(9, { timeout: 2000 });
+  }).toPass();
 }
 
 test('Scenario: Each row says its own status, the footer counts every row, a banner counts those in progress', async ({
@@ -188,7 +194,7 @@ test('Scenario: Each row says its own status, the footer counts every row, a ban
   await expect(row(page, 'Reading the CV…')).toHaveCount(1);
   await expect(row(page, 'Could not be read automatically')).toHaveCount(1);
   await expect(row(page, 'We could not read this CV. Try again.')).toHaveCount(1);
-  await expect(row(page, "Waiting for tomorrow's AI allowance")).toHaveCount(1);
+  await expect(row(page, 'Waiting for tomorrow’s AI allowance')).toHaveCount(1);
   await expect(row(page, 'We could not assess this CV. Try again.')).toHaveCount(1);
   // AIV-P1-136: a CV the content filter refused is for a person to read; it stays on the ranking, with no retry.
   await expect(
@@ -269,7 +275,7 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
   // Sara, and Daniel, whom "The ranking and an open profile refresh on their own…" scored above (serial): an admin
   // gets the action on each.
   await expect(table(page).getByRole('button', { name: /^Re-assess / })).toHaveCount(2);
-  await row(page, 'Sara Al Qahtani').getByRole('button', { name: "Re-assess Sara Al Qahtani's evidence" }).focus();
+  await row(page, 'Sara Al Qahtani').getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }).focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'Sara Al Qahtani').getByText(/^Assessing the evidence again/)).toBeVisible();
   // Her score stays until a new assessment lands; no worker runs here.

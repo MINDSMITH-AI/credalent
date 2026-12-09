@@ -10,7 +10,7 @@ const AP = 'ap@example.com';
 async function openRubric(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await page.getByRole('link', { name: /^Scoring guide/ }).click();
+  await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
   await expect(page).toHaveURL(/\/rubric$/);
   return page.url();
 }
@@ -53,7 +53,7 @@ test('Scenario: Approval history and what success means', async ({ page }) => {
   await openRubric(page);
   const history = page.getByRole('listitem').filter({ hasText: /^Version \d/ });
   await expect(history).toHaveText([
-    'Version 2, approved 12 Nov 2026 by Head of Engineering',
+    'Version 2, approved 12 November 2026 by Head of Engineering',
     'Version 1, replaced by a newer version · Product judgement raised from 10% to 15%; Arabic NLP changed to desirable.',
   ]);
   await expect(page.getByText('Editing a weight creates a new version that needs approval again.')).toBeVisible();
@@ -83,7 +83,7 @@ test('Scenario: The rubric shows the anchors; a competency without anchors shows
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'QA Automation Engineer' }).click();
-  await page.getByRole('link', { name: /^Scoring guide/ }).click();
+  await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
   const rows = table(page).getByRole('row');
   const summary = page.getByText('What each level looks like in code');
   await expect(summary).toHaveCount(1);

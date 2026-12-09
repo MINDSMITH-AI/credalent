@@ -473,7 +473,7 @@ describe('Scenario: The attachment is sealed and sent through ACS', () => {
       replyTo: { address: string }[];
       attachments: { name: string; contentType: string; contentInBase64: string }[];
     };
-    expect(body.content.subject).toBe('Round 2 interview: Senior AI Engineer, 3 Dec 2026, 11:00 Gulf time');
+    expect(body.content.subject).toBe('Round 2 interview: Senior AI Engineer, 3 December 2026, 11:00 Gulf time');
     expect(body.replyTo[0]?.address).toBe('ayesha.perera@example.com');
     expect(body.attachments.map((a) => [a.name, a.contentType])).toEqual([['interview.ics', 'text/calendar']]);
     const ics = Buffer.from(body.attachments[0]?.contentInBase64 ?? '', 'base64').toString('utf8');

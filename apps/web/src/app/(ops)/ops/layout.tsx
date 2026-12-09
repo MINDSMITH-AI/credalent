@@ -43,8 +43,6 @@ export default async function OpsLayout({ children }: { children: ReactNode }) {
           home: t('ops.title'),
           overview: t('ops.nav.overview'),
           nav: t('ops.nav.label'),
-          soon: t('ops.nav.soon'),
-          later: t('ops.nav.later'),
           signOut: t('shell.signOut'),
           operator: t('ops.operator'),
           metadataOnly: t('ops.metadataOnly'),

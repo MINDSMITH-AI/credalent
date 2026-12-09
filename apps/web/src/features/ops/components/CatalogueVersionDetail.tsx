@@ -1,7 +1,7 @@
 'use client';
 
 import type { CatalogueChange } from '@credalent/jobs';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import type { VersionRow } from '../domain/catalogueHistory.ts';
@@ -25,7 +25,7 @@ export function CatalogueVersionDetail({
   const t = useTranslations('ops.catalogue.history');
   const timeZone = useTimeZone();
   const facts: [string, ReactNode][] = [
-    [t('columns.publishedAt', { timeZone }), t('publishedAt', { at: summary.publishedAt })],
+    [t('columns.publishedAt', { timeZone: zoneLabel(timeZone) }), t('publishedAt', { at: summary.publishedAt })],
     [t('columns.publishedBy'), <Publisher key="by" row={summary} />],
     [t('columns.reason'), summary.reason],
     [t('columns.changes'), <Changes key="changes" row={summary} />],

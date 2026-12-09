@@ -1,4 +1,4 @@
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { DecisionItem } from '../domain/value.ts';
@@ -73,6 +73,7 @@ function RubricIcon() {
 
 function Item({ item }: { item: DecisionItem }) {
   const t = useTranslations('value.decisions');
+  const timeZone = useTimeZone();
   // The paths are built from opaque ids, which typed routes cannot check.
   const [icon, title, detail, href, action] =
     item.kind === 'pack'
@@ -92,6 +93,7 @@ function Item({ item }: { item: DecisionItem }) {
               job: item.job,
               hasTime: String(item.at !== null),
               at: item.at ?? new Date(0),
+              zone: zoneLabel(timeZone),
             }),
             `/app/interviews/${item.interviewId}`,
             t('openScorecard'),

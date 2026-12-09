@@ -193,7 +193,7 @@ for (const theme of themes)
     ).toBeVisible();
     await expect(actionCards(page)).toHaveText([
       '3ready to interviewQA Automation EngineerInvite all 3',
-      '2waiting on proofRequested 2 days agoSend a reminder',
+      '2waiting on evidenceRequested 2 days agoSend a reminder',
       '1shortlist to sendFalcon Pay is waitingSend shortlist',
     ]);
     const qa = jobCard(page, 'QA Automation Engineer');
@@ -203,7 +203,7 @@ for (const theme of themes)
     // Each bucket says its name and count in words, never colour alone.
     await expect(
       qa.getByRole('img', {
-        name: 'Suggestions across 6 candidates: Interview 3, Verify first 2, Maybe 1, Needs more evidence 0',
+        name: 'Suggestions across 6 candidates: Interview 3, Verify first 2, Maybe 1, Needs evidence 0',
       }),
     ).toBeVisible();
     await expect(qa.getByRole('link', { name: 'Send shortlist: QA Automation Engineer' })).toBeVisible();
@@ -254,9 +254,9 @@ test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend 
   await expect(page.getByRole('main')).not.toContainText('Falcon Pay');
   // A hiring owner adds no CVs and gets no invite, reminder or shortlist cards: the job's action only opens it.
   await expect(page.getByRole('link', { name: 'Open candidates: Staff Backend Engineer' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Ask \d+ for proof)/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Ask \d+ for evidence)/ }),
+  ).toHaveCount(0);
   await expectAccessible(page);
 });
 

@@ -21,6 +21,11 @@ const plus = (day: string, days: number) =>
 const monday = plus(today.toISOString().slice(0, 10), (8 - today.getUTCDay()) % 7 || 7);
 /** A day of this week (0 is Monday), or with more or fewer days of another. */
 const day = (days: number) => plus(monday, days);
+/** "15 Dec", the one day-and-month shape (AIV-P1-353). */
+const dayMonth = (days: number) =>
+  new Intl.DateTimeFormat('en-AE', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${day(days)}T00:00:00Z`),
+  );
 const gulf = (days: number, time: string) => new Date(`${day(days)}T${time}:00+04:00`);
 const MEETING = 'https://teams.microsoft.com/l/meetup-join/synthetic-e2e-calendar';
 const AI = 'Senior AI Engineer';
@@ -301,7 +306,7 @@ test('Scenario: Select an interview', async ({ page }) => {
     panel.getByRole('img', { name: '64 of 100 backed by evidence · up to 78 if claims hold' }),
   ).toBeVisible();
   await expect(panel).toContainText(`${AI} · Round 2`);
-  await expect(panel).toContainText(/Wed, \d+ [A-Z][a-z]{2}, 13:00 to 13:45/);
+  await expect(panel).toContainText(/Wed \d+ [A-Z][a-z]{2}, 13:00 to 13:45/);
   await expect(panel).toContainText('You');
   await expect(panel.getByText('Test in this interview')).toBeVisible();
   await expect(panel.getByRole('listitem').filter({ hasText: 'System design' })).toBeVisible();
@@ -341,7 +346,7 @@ test('Scenario: Reschedule by dragging', async ({ page }) => {
   await drag(page, entry(page, 'Arjun Menon'), 3, '14:00');
   const dialog = page.getByRole('dialog', { name: 'Reschedule Round 2' });
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(3));
-  await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('14:00');
+  await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('14:00');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
   await expect(column(page, 2)).toContainText('Arjun Menon');
@@ -364,7 +369,7 @@ test('Scenario: Schedule from anywhere: the header, an empty time, and dragging'
   await page.mouse.click(empty.x, empty.y);
   await dialog.getByLabel('Candidate').selectOption({ label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(4));
-  await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('11:00');
+  await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('11:00');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   // Dragging: both are known.
@@ -372,7 +377,7 @@ test('Scenario: Schedule from anywhere: the header, an empty time, and dragging'
   await expect(dialog).toContainText(`Anjali Iyer · ${PAYMENTS}`);
   await expect(dialog.getByLabel('Candidate')).toHaveCount(0);
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(3));
-  await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('11:00');
+  await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('11:00');
   await page.keyboard.press('Escape');
   await expect(grid(page).getByText('Anjali Iyer')).toHaveCount(0);
   expect(await inWorkspace(sql`select 1 from interviews.interview where status = 'to_schedule'`)).toHaveLength(2);
@@ -390,9 +395,9 @@ test('Scenario: Find a time, by keyboard', async ({ page }) => {
   await expect(queue(page)).toContainText('Credalent cannot see Outlook or Google calendars.');
   const times = queue(page).getByRole('group', { name: 'Suggested times for Huda Al Mansoori' }).getByRole('button');
   await expect(times).toHaveText([
-    `Tue ${Number(day(1).slice(8))}, 10:00`,
-    `Wed ${Number(day(2).slice(8))}, 10:00`,
-    `Thu ${Number(day(3).slice(8))}, 10:00`,
+    `Tue ${dayMonth(1)}, 10:00`,
+    `Wed ${dayMonth(2)}, 10:00`,
+    `Thu ${dayMonth(3)}, 10:00`,
   ]);
   await expect(grid(page).locator('.calendar-slot')).toHaveCount(3);
   await times.first().focus();
@@ -400,7 +405,7 @@ test('Scenario: Find a time, by keyboard', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await expect(dialog).toContainText('Huda Al Mansoori');
   await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(1));
-  await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('10:00');
+  await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('10:00');
   expect(await stored(ids.huda)).toEqual({ status: 'to_schedule', scheduled_at: null });
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   await dialog.getByRole('button', { name: 'Not now' }).click();
@@ -486,14 +491,14 @@ test.describe('in another browser time zone', () => {
     await page.setViewportSize({ width: 1440, height: 1500 });
     await signIn(page, { email: ayesha });
     await open(page);
-    await expect(page.getByText('Dubai time')).toBeVisible();
+    await expect(page.getByText('Gulf time')).toBeVisible();
     await expect(column(page, 2)).toContainText(/13:00.*Arjun Menon/);
     const at = await entry(page, 'Arjun Menon').boundingBox();
     expect(Math.abs((at?.y ?? 0) - (await pointAt(page, 2, '13:00')).y)).toBeLessThan(8);
     await drag(page, entry(page, 'Arjun Menon'), 3, '09:00');
     const dialog = page.getByRole('dialog', { name: 'Reschedule Round 2' });
     await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(day(3));
-    await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('09:00');
+    await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('09:00');
   });
 });
 
@@ -629,7 +634,7 @@ test('A direct call is still refused', async ({ page, context }) => {
   await selected(page).getByText('More actions').click();
   await selected(page).getByRole('button', { name: 'Reschedule Priya Nair' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reschedule Round 1' });
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('16:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('16:00');
   await dialog.getByRole('button', { name: 'Reschedule', exact: true }).click();
   await expect.poll(() => call).not.toBeNull();
   const sent = call as unknown as { headers: Record<string, string>; body: string };
@@ -662,7 +667,7 @@ test('Month: a day, and a name dropped on it, open the dialog on that day; a pas
     await cell(date).click(corner);
     await dialog.getByLabel('Candidate').selectOption({ label: `Anjali Iyer · ${PAYMENTS} · Round 1` });
     await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(date);
-    await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue('');
+    await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue('');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }
@@ -775,7 +780,7 @@ test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested tim
   const tuesday = column(page, 22);
   await queue(page).getByRole('button', { name: 'Find a time for Anjali Iyer' }).click();
   const times = queue(page).getByRole('group', { name: 'Suggested times for Anjali Iyer' }).getByRole('button');
-  await expect(times.first()).toHaveText(`Tue ${Number(day(22).slice(8))}, 10:00`);
+  await expect(times.first()).toHaveText(`Tue ${dayMonth(22)}, 10:00`);
   await expect(tuesday.locator('[data-entry]')).toHaveCount(2);
   for (const shown of await tuesday
     .locator('[role="button"]')

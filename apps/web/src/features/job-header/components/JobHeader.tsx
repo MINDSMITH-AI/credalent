@@ -2,9 +2,12 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
-import { JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
+import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
+
+// The step bar scrolls on one row; the current step is brought into view when it mounts (jsdom has no scrollIntoView).
+const showInBar = (el: HTMLElement | null) => el?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
 
 const check = (
   <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -38,6 +41,8 @@ export function AddCvsButton({ primary, ...props }: ButtonProps & { primary: boo
 export function JobHeader({
   view,
   current,
+  onDescription = false,
+  onEditDescription,
   ownerAction,
   addCvs,
   jobActions,
@@ -47,7 +52,11 @@ export function JobHeader({
   /** The invitee's name while the job has no hiring owner and an invitation is open (AIV-P1-280). */
   invitedOwner?: string | null;
   current: JobPage | null;
-  /** The hiring-owner controls under the meta line: "Change hiring owner" (AIV-P1-097), "Invite someone new" (AIV-P1-280). */
+  /** The job description page: its own heading and no step marked current (AIV-P1-337). */
+  onDescription?: boolean;
+  /** "Edit" beside the description heading: opens the same edit-details dialog as the header button. */
+  onEditDescription?: () => void;
+  /** The hiring-owner controls inline after the hiring owner's name: "Change hiring owner" (AIV-P1-097), "Invite someone new" (AIV-P1-280). */
   ownerAction?: ReactNode;
   /** The Add CVs dialog and its button, for admins and recruiters only; the add-applicants action checks it again. */
   addCvs?: ReactNode;
@@ -59,18 +68,25 @@ export function JobHeader({
   jobActions?: ReactNode;
 }) {
   const t = useTranslations();
+  const owner = view.hiringOwner
+    ? t('jobHeader.hiringOwner', { name: view.hiringOwner })
+    : invitedOwner
+      ? t('jobHeader.invitedOwner', { name: invitedOwner })
+      : t('jobHeader.noHiringOwner');
+  // The hiring owner's "Change" sits inline after the name, so the meta line never grows a full-width control.
   const meta = [
     view.team,
     view.location,
-    view.hiringOwner
-      ? t('jobHeader.hiringOwner', { name: view.hiringOwner })
-      : invitedOwner
-        ? t('jobHeader.invitedOwner', { name: invitedOwner })
-        : t('jobHeader.noHiringOwner'),
+    <span key="owner" className="inline-flex flex-wrap items-baseline gap-x-2">
+      {owner}
+      {ownerAction}
+    </span>,
     // An agency job ends on its client (Import, Evidence and Calibrate artboards), in-house on the assessed count
     // (Rubric artboard); the artboards disagree, so open question 5 of AIV-P1-100 stands.
     view.client ? t('jobHeader.client', { name: view.client }) : t('jobHeader.assessed', { count: view.assessed }),
   ].filter(Boolean);
+  const marked = onDescription ? null : current;
+  const heading = onDescription ? t('jobHeader.descriptionPage') : current && t(`jobHeader.stages.${current}`);
   return (
     <div className="mb-6">
       <PageHeader
@@ -80,14 +96,29 @@ export function JobHeader({
               {t('shell.nav.jobs')}
             </Link>
             <span aria-hidden="true">{'/'}</span>
-            <span aria-current="page">{view.title}</span>
+            <Link
+              href={jobPageHref(view.jobId, 'rubric') as Route}
+              className="underline underline-offset-2 hover:text-text"
+            >
+              {view.title}
+            </Link>
+            {heading && (
+              <>
+                <span aria-hidden="true">{'/'}</span>
+                <span aria-current="page">{heading}</span>
+              </>
+            )}
           </nav>
         }
         title={view.title}
         description={
-          <div className="flex flex-col gap-1.5">
-            <p>{meta.join(' · ')}</p>
-            {ownerAction}
+          <div className="flex flex-wrap items-baseline gap-x-1">
+            {meta.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && ' · '}
+                <span>{part}</span>
+              </Fragment>
+            ))}
           </div>
         }
         actions={
@@ -103,58 +134,49 @@ export function JobHeader({
         }
       />
       <nav aria-label={t('jobHeader.stagesLabel')}>
-        {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): the artboards (Rubric, Import, Evidence, Candidates,
-            Calibrate) draw each step as a card with a label and a status line ("Approved, version 2", "212 imported",
-            "Top 10 ready"). Each step is one line instead: its state icon, a short label and its count. The scoring
-            guide's version line is gone (the header's chip says its state); "Not started", "Starts after scoring guide
-            approval" and "Done" are read to a screen reader, not drawn; "Top 10 ready" and "Shortlist ready" are a
-            tick. Steps are as wide as their text and wrap whole, where the artboard's cards share the row equally. */}
-        {/* Meta size and tight gaps: the seven fit one row at 1280 px with all three counts shown. */}
-        {/* Where the job stands (AIV-P1-279): its current step draws an ink dot, with its word
-            for a screen reader. */}
-        <ol className="flex flex-wrap gap-1.5">
-          {view.stages.map(({ page, count, state, waits, round }, index) => {
-            const isCurrent = page === current;
+        {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}
+        {/* Every step is numbered and says Done, Current or Not started in words beside its icon (AIV-P1-337); the bar
+            scrolls sideways on one row, so a phone never wraps it. */}
+        <ol className="flex gap-1.5 overflow-x-auto pb-1">
+          {view.stages.map(({ page, count, state, round }, index) => {
+            const isCurrent = page === marked;
             const done = state === 'done';
+            const name = t(`jobHeader.stages.${page}`);
+            const detail = round
+              ? (round.name ?? t('interviews.roundNumber', { n: round.n }))
+              : count > 0 && hasCount(page) && t(`jobHeader.detail.${page}`, { count });
             return (
-              <li key={page}>
+              <li key={page} className="flex-none">
                 <Link
                   href={jobPageHref(view.jobId, page) as Route}
                   aria-current={isCurrent ? 'page' : undefined}
-                  className={`flex h-10 items-center gap-1.5 rounded-control border px-2 text-meta whitespace-nowrap text-text transition-colors duration-120 ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-text bg-surface font-semibold' : 'border-border font-medium'}`}
+                  ref={isCurrent ? showInBar : undefined}
+                  className={`flex min-h-12 items-center gap-2 rounded-control border px-2.5 py-1 text-meta whitespace-nowrap text-text transition-colors duration-120 ease-case motion-reduce:transition-none hover:border-text-3 ${isCurrent ? 'border-text bg-surface' : 'border-border'}`}
                 >
-                  {/* The current stage carries its number, a done one its tick (Candidates artboard). */}
                   <span
                     aria-hidden="true"
                     data-state={state}
-                    className={`grid size-5 flex-none place-items-center rounded-full ${done || isCurrent ? 'bg-action text-on-action' : 'border-[1.5px] border-border-strong'}`}
+                    className={`grid size-5 flex-none place-items-center rounded-full ${done || state === 'current' ? 'bg-action text-on-action' : 'border-[1.5px] border-border-strong'}`}
                   >
-                    {isCurrent ? (
-                      <span className="text-meta font-semibold tabular-nums">{index + 1}</span>
-                    ) : done ? (
-                      check
-                    ) : (
-                      state === 'current' && <span className="size-2 rounded-full bg-text" />
-                    )}
+                    {done ? check : state === 'current' && <span className="size-2 rounded-full bg-on-action" />}
                   </span>
-                  {round
-                    ? t('jobHeader.compact.round', {
-                        round: round.name ?? t('interviews.roundNumber', { n: round.n }),
-                        count,
-                      })
-                    : t(`jobHeader.compact.${page}`, { count })}
-                  {/* The state in words after the visible label (WCAG 2.5.3): never the icon or colour alone. */}
-                  <span className="sr-only">
-                    {' '}
-                    {t(
-                      done
-                        ? 'jobHeader.done'
-                        : state === 'current'
-                          ? 'jobHeader.status.current'
-                          : waits
-                            ? 'jobHeader.status.afterApproval'
+                  <span className="flex flex-col">
+                    <span className={isCurrent ? 'font-semibold' : 'font-medium'}>
+                      {t('jobHeader.numbered', {
+                        n: index + 1,
+                        label: detail ? t('jobHeader.withDetail', { name, detail }) : name,
+                      })}
+                    </span>
+                    {/* The state in words, so it never rests on the icon or colour alone. */}{' '}
+                    <span className="text-text-2">
+                      {t(
+                        done
+                          ? 'jobHeader.done'
+                          : state === 'current'
+                            ? 'jobHeader.status.current'
                             : 'jobHeader.status.notStarted',
-                    )}
+                      )}
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -162,6 +184,20 @@ export function JobHeader({
           })}
         </ol>
       </nav>
+      {heading && (
+        <div className="mt-6 flex flex-wrap items-baseline gap-x-4">
+          <h2 className="font-display text-section text-text">{heading}</h2>
+          {onDescription && onEditDescription && (
+            <button
+              type="button"
+              onClick={onEditDescription}
+              className="cursor-pointer text-body font-semibold text-text underline underline-offset-2"
+            >
+              {t('jobHeader.descriptionEdit')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

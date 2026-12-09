@@ -93,7 +93,7 @@ describe('Scenario: A suspension is applied and audited', () => {
             {
               action: 'workspace.suspended',
               occurredAt: new Date('2026-11-19T05:30:00Z'),
-              reason: 'Pilot ended on 30 Nov 2026',
+              reason: 'Pilot ended on 30 November 2026',
             },
           ]}
         />
@@ -103,7 +103,7 @@ describe('Scenario: A suspension is applied and audited', () => {
     expect(status?.textContent).toBe('Suspended');
     expect(status?.querySelector('svg')).toBeTruthy();
     expect(screen.getByRole('listitem').textContent).toBe(
-      'Suspended on 19 Nov 2026 at 09:30 (Asia/Dubai): Pilot ended on 30 Nov 2026',
+      'Suspended on 19 November 2026 at 09:30 (Gulf time): Pilot ended on 30 November 2026',
     );
   });
 });

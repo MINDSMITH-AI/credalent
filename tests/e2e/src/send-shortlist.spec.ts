@@ -163,6 +163,13 @@ async function openSend(page: Page) {
   await page.goto(`/app/jobs/${jobId}/pack`);
   await expect(page.getByRole('heading', { level: 2, name: 'Send the shortlist to Falcon Pay' })).toBeVisible();
 }
+// The button shows before the page hydrates under next dev; a click that early does nothing, so click until the form opens.
+async function sendAnother(page: Page) {
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Send another shortlist' }).click({ timeout: 2000 });
+    await expect(page.getByRole('button', { name: /^Preview as / })).toBeVisible({ timeout: 2000 });
+  }).toPass();
+}
 const box = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(name) });
 
 test('Scenario: The three steps, ticked by the Interview suggestion, with no contact detail of any candidate', async ({
@@ -228,7 +235,7 @@ test('Scenario: Nothing is shared until she sends from the preview; then the lin
 test('Scenario: Undo send within 30 seconds: the link is revoked and the email cancelled', async ({ page }) => {
   await openSend(page);
   // Its own send, so the 30 seconds start here, whatever the test before took.
-  await page.getByRole('button', { name: 'Send another shortlist' }).click();
+  await sendAnother(page);
   await page.getByRole('button', { name: 'Send to Huda Client' }).click();
   const undo = page.getByRole('button', { name: 'Undo send' });
   await expect(undo).toBeVisible();
@@ -287,7 +294,7 @@ for (const theme of themes) {
   test(`axe passes on "Send the shortlist" and its preview (${theme})`, async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openSend(page);
-    await page.getByRole('button', { name: 'Send another shortlist' }).click();
+    await sendAnother(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Preview as Huda Client' }).click();
@@ -342,8 +349,8 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(first).toContainText('Recommended');
   await expect(first.getByRole('img', { name: /^\d+% match$/ })).toBeVisible();
   await expect(first).toContainText('% verified');
-  await expect(first).toContainText(/\d+ of 1 skills? at your level/);
-  await expect(page.getByText(/What a CV says without proof counts zero\./)).toBeVisible();
+  await expect(first).toContainText(/\d+ of 1 competenc(y|ies) at your level/);
+  await expect(page.getByText(/What a CV says without evidence counts zero\./)).toBeVisible();
   await expect(page.getByText('People decide, nobody is rejected automatically.', { exact: false })).toBeVisible();
   // One Tab stop per person; the arrow keys move between Interview, Not now and Question, with a visible focus ring.
   const group = page.getByRole('radiogroup').first();

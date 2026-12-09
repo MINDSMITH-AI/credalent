@@ -274,7 +274,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await page.getByRole('button', { name: 'Submit scorecard' }).click();
   await page.getByRole('button', { name: 'Confirm and submit' }).click();
   const confirmed = page.getByRole('status').filter({
-    hasText: "Scorecard submitted and logged. Daniel Novak's assessment has been updated.",
+    hasText: 'Scorecard submitted and logged. Daniel Novak’s assessment has been updated.',
   });
   await expect(confirmed).toBeVisible();
   await expectAccessible(page);
@@ -382,7 +382,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   await expectAccessible(page);
   await recording.getByRole('button', { name: 'Record 3 decisions' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toContainText(
-    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]{2} \d{4} and added to the audit trail\./,
+    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]+ \d{4} and added to the audit trail\./,
   );
   expect(await stored()).toMatchObject({ decisions: 3, toCandidates: 0 });
   await expectAccessible(page);
@@ -421,7 +421,7 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   const dialog = await openResults(page);
   const email = dialog.getByRole('region', { name: 'The email' });
   await expect(email).toContainText('Subject: Interview results: Senior AI Engineer');
-  await expect(email).toContainText(/Decisions recorded by .+ on \d{1,2} [A-Z][a-z]{2} \d{4}/);
+  await expect(email).toContainText(/Decisions recorded by .+ on \d{1,2} [A-Z][a-z]+ \d{4}/);
   // In the pack's order, whatever their decision: Daniel's 75 first.
   await expect(email.getByRole('heading', { level: 4 })).toHaveText(NAMES);
   const daniel = email.getByRole('region', { name: 'Daniel Novak' });

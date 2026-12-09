@@ -1,7 +1,7 @@
-import { defaultTimeZone } from '@credalent/i18n';
+import { defaultTimeZone, formatDay } from '@credalent/i18n';
 
 // AIV-P1-149: seed.ts plans the demo interviews on Gulf days counted from its run, and the app labels them from the
-// Gulf day it is read on ("Today, 14:00", "Scorecard due, 2 days"). A run that seeds before Gulf midnight and asserts
+// Gulf day it is read on ("Today, 14:00", "Overdue by 2 days"). A run that seeds before Gulf midnight and asserts
 // after it must expect the next day's labels, so the specs ask here instead of hard-coding the seed day's.
 
 const day = new Intl.DateTimeFormat('en-CA', {
@@ -18,7 +18,7 @@ export const gulfTime = (from: Date, days: number, time: string) =>
   new Date(`${new Date(gulfDay(from) + days * 86_400_000).toISOString().slice(0, 10)}T${time}:00+04:00`);
 
 // The app's date format: `interviews.when.at` in the en-AE locale (packages/i18n).
-const dayAndMonth = new Intl.DateTimeFormat('en-AE', { timeZone: defaultTimeZone, day: 'numeric', month: 'short' });
+const dayAndMonth = { format: (at: Date) => formatDay(at, 'en', defaultTimeZone) };
 
 /**
  * What the app says at `now` about two interviews seed.ts planned at `seededAt`: Daniel Novak's at 14:00 that Gulf day
@@ -31,7 +31,7 @@ export function seededInterviewLabels(
 ) {
   const daysOn = (gulfDay(now) - gulfDay(seededAt)) / 86_400_000;
   return {
-    daniel: `${daysOn === 0 ? 'Today' : dayAndMonth.format(seededAt)}, 14:00`,
-    huda: `Scorecard due, ${2 + daysOn} days`,
+    daniel: `${daysOn === 0 ? 'Today' : dayAndMonth.format(seededAt)}, 14:00 Gulf time`,
+    huda: `Overdue by ${2 + daysOn} days`,
   };
 }

@@ -22,7 +22,7 @@
 //   answered in a disclosure; "Transcribing" itself, the live challenges and the timeline are later tickets;
 // - no Credalent assistant panel: AIV-P2-028 (#142).
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, buttonClassName, Card, PageHeader, StatusBadge } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -34,6 +34,7 @@ type Ready = Extract<ScorecardView, { status: 'ready' }>;
 
 export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardHref: string }) {
   const t = useTranslations();
+  const timeZone = useTimeZone();
   const name = view.candidate ?? t('interviews.unnamed');
   const round = view.roundName ?? t('interviews.roundNumber', { n: view.round });
   const coverage = liveCoverage(view.draft);
@@ -42,7 +43,9 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
   const at = view.scheduledAt && new Date(view.scheduledAt);
   const subtitle = [
     view.job,
-    at ? t(view.today ? 'interviews.when.today' : 'interviews.when.at', { at }) : t('interviews.when.none'),
+    at
+      ? t(view.today ? 'interviews.when.today' : 'interviews.when.at', { at, zone: zoneLabel(timeZone) })
+      : t('interviews.when.none'),
     view.interviewer === null ? t('scorecard.interviewerYou') : t('scorecard.interviewer', { name: view.interviewer }),
   ].join(' · ');
   return (

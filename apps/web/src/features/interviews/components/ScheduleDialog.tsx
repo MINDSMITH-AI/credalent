@@ -12,7 +12,7 @@
 //   interviewer (`guest`, the owner's option (b), 6 Dec 2026) and added to the round once they have signed in;
 // - on an interview that has a time it is "Reschedule" (AIV-P1-310): the date and time only. Its interviewers and link
 //   stay, and have their own actions.
-import { useTranslations } from '@credalent/i18n/react';
+import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { MEETING_URL_MAX } from '@credalent/interviews';
 import { Button, Checkbox, Dialog, DialogFooter, Input, Label, Select } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
@@ -148,7 +148,7 @@ export function ScheduleDialog({
               />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor={`${id}-time`}>{t('schedule.time', { timeZone: view.timeZone })}</Label>
+              <Label htmlFor={`${id}-time`}>{t('schedule.time', { timeZone: zoneLabel(view.timeZone) })}</Label>
               <Input
                 id={`${id}-time`}
                 type="time"

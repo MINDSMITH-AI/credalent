@@ -24,7 +24,7 @@ async function draft(page: Page, title: string) {
 }
 const save = (page: Page) => page.getByRole('button', { name: 'Save job and scoring guide' });
 const SAVED =
-  "Job saved. These competencies are now version 1 of this job's own scoring guide, marked as a draft. Other jobs keep " +
+  'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
   'their own scoring guides.';
 const jobsRow = (page: Page, title: string) =>
   page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });

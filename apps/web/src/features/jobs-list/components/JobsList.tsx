@@ -17,7 +17,7 @@ import {
   Select,
   StatusBadge,
   UploadIcon,
-  ValueBasis,
+  NotAvailable,
   type DataTableColumn,
 } from '@credalent/ui';
 import type { Route } from 'next';
@@ -62,6 +62,7 @@ const cells: (Omit<DataTableColumn<JobRow>, 'header'> & { id: keyof Messages['jo
   { id: 'rubric', cell: (row) => <RubricCell row={row} /> },
   { id: 'nextAction', cell: (row) => <NextActionCell row={row} /> },
 ];
+const BASIS_COLUMNS = new Set(['assessed', 'coverage']);
 // The next action as the row's button, for admins and recruiters.
 const actionCell = (row: JobRow) => <NextActionButton row={row} />;
 
@@ -89,6 +90,8 @@ export function JobsList({
     .map((column) => ({
       ...column,
       header: t(`columns.${column.id}`),
+      // The basis is said once, in the header; the cells hold only the number (AIV-P1-383).
+      ...(BASIS_COLUMNS.has(column.id) && { basis: { kind: 'observed' as const, label: t('observed') } }),
       cell: canImport && column.id === 'nextAction' ? actionCell : column.cell,
     }));
 
@@ -172,30 +175,18 @@ function StageCell({ row }: { row: JobRow }) {
   return t(`jobHeader.stages.${row.step}`);
 }
 
-/** A count with its basis. */
+/** A count; its basis is in the column header. */
 function Figure({ value }: { value: number }) {
   const t = useTranslations('jobsList');
-  // A zero count is shown bare, with no "Observed" chip (AIV-P1-165 §5).
-  if (value === 0) return <span className="tabular-nums">{t('count', { count: 0 })}</span>;
-  return (
-    <span className="inline-flex items-center gap-2 tabular-nums">
-      {t('count', { count: value })}
-      <ValueBasis basis="observed" label={t('observed')} />
-    </span>
-  );
+  return <span className="tabular-nums">{t('count', { count: value })}</span>;
 }
 
-/** "3 of 11 · observed": the assessed candidates with a backed competency; none assessed is "Not yet available". */
+/** "3 of 11": the assessed candidates with a backed competency; none assessed is an em dash (the header says Observed). */
 function CoverageCell({ row }: { row: JobRow }) {
   const t = useTranslations('jobsList');
   if (!row.rubric.approved) return <span className="text-text-2">{t('coverageAfterApproval')}</span>;
-  if (row.assessed === 0) return <ValueBasis basis="not-available" label={t('notYetAvailable')} />;
-  return (
-    <span className="inline-flex items-center gap-2 tabular-nums">
-      {t('backedOf', { backed: row.backed, assessed: row.assessed })}
-      <ValueBasis basis="observed" label={t('observed')} />
-    </span>
-  );
+  if (row.assessed === 0) return <NotAvailable label={t('notYetAvailable')} />;
+  return <span className="tabular-nums">{t('backedOf', { backed: row.backed, assessed: row.assessed })}</span>;
 }
 
 function RubricCell({ row }: { row: JobRow }) {
@@ -225,7 +216,7 @@ function NextActionCell({ row: { nextAction, next } }: { row: JobRow }) {
   const t = useTranslations('jobsList');
   const desk = useTranslations('desk.simple');
   if (next) return 'count' in next ? desk(next.kind, { count: next.count }) : desk(next.kind);
-  if (!nextAction) return <ValueBasis basis="not-available" label={t('notYetAvailable')} />;
+  if (!nextAction) return <NotAvailable label={t('notYetAvailable')} />;
   return nextAction.kind === 'chase_evidence'
     ? t('nextAction.chase_evidence', { count: nextAction.count })
     : t(`nextAction.${nextAction.kind}`);

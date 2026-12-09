@@ -229,7 +229,7 @@ test('Scenario Outline: Who may record: the named hiring owner sees the choices 
   page,
 }) => {
   await openPack(page, owner);
-  await expect(page.getByText("Only the job's recruiters and admins can record decisions.")).toBeVisible();
+  await expect(page.getByText('Only the job’s recruiters and admins can record decisions.')).toBeVisible();
   for (const name of NAMES) {
     await expect(group(page, name).getByRole('radio')).toHaveCount(3);
     for (const radio of await group(page, name).getByRole('radio').all()) {
@@ -341,12 +341,12 @@ test("a pack's own page marks Decision as the current step, with the same outlin
     .getByRole('link')
     .and(page.locator('[aria-current="page"]'));
   await expect(current).toHaveCount(1);
-  await expect(current).toHaveText(/^6Decision/);
+  await expect(current).toHaveText(/^6\. Decision/);
   const look = () =>
     current.evaluate((el) => [getComputedStyle(el).borderTopColor, getComputedStyle(el).backgroundColor]);
   const onPack = await look();
   await page.goto(packPath.replace(/\/packs\/.*$/, '/pack'));
-  await expect(current).toHaveText(/^6Decision/);
+  await expect(current).toHaveText(/^6\. Decision/);
   expect(await look()).toEqual(onPack);
 });
 
@@ -489,7 +489,7 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toHaveText(
-    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]{2} \d{4} and added to the audit trail\. Schedule Round 2 interviews$/,
+    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]+ \d{4} and added to the audit trail\. Schedule Round 2 interviews$/,
   );
   await expect(page.getByRole('link', { name: 'Schedule Round 2 interviews' })).toBeVisible();
   // Three decisions, each audited; no email or message to any candidate.
@@ -513,7 +513,7 @@ test('Scenario: Already decided: the hiring owner reviews them read-only, with t
   await expect(
     page.getByText(
       new RegExp(
-        `^Decisions recorded by ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} on \\d{1,2} [A-Z][a-z]{2} \\d{4}`,
+        `^Decisions recorded by ${name.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')} on \\d{1,2} [A-Z][a-z]+ \\d{4}`,
       ),
     ),
   ).toBeVisible();

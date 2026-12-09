@@ -8,7 +8,7 @@ import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { screenMetadata } from '../../Placeholder.tsx';
-import { JobsHeader } from './JobsHeader.tsx';
+import { JobsHeader, jobsHints } from './JobsHeader.tsx';
 import { JobsListClient } from './JobsListClient.tsx';
 
 export const generateMetadata = screenMetadata('jobs');
@@ -75,9 +75,8 @@ export default async function JobsPage() {
     <>
       <JobsHeader
         title={t('shell.nav.jobs')}
-        lead={t('jobsList.lead')}
         intro={t('jobsList.intro')}
-        moreLabel={t('jobsList.more')}
+        hints={jobsHints(t)}
         add={canAdd ? t('jobsList.add') : null}
       />
       <JobsListClient

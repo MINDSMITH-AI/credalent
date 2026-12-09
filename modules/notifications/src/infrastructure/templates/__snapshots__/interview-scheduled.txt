@@ -8,7 +8,7 @@ Round: Round 2, evidence defence
 When: Thursday 3 December 2026, 11:00 Gulf time
 Length: About 45 minutes
 
-Note: The candidate's details are on the scorecard page, after you sign in.
+Note: The candidate’s details are on the scorecard page, after you sign in.
 
 Open the scorecard:
 https://credalent.example/app/interviews/0190d4a2-0000-7000-9000-000000000060

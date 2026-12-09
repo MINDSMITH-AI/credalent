@@ -18,7 +18,7 @@ import { expectAccessibleInBothThemes, t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP, inDemo } from './demo.ts';
-import { openCard } from './gallery.ts';
+import { hydrated, openCard } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-050, journey J2 (docs/01-design/journeys.md) in two parts, each axe clean in light and dark on every screen.
@@ -83,12 +83,12 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   await page.goto(`/app/jobs/${jobId}/import`);
   await expect(page).toHaveTitle('Add CVs · Senior AI Engineer · Credalent');
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dCandidates/);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\d\. Add CVs/);
   await expectAccessibleInBothThemes(page);
 
   await page.goto(`/app/jobs/${jobId}/evidence`);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\dEvidence/);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\d\. Evidence/);
   await expectAccessibleInBothThemes(page);
 
   // Ranking: Sara first, 68 backed, up to 84 if her claims hold.
@@ -98,7 +98,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(first).toContainText('Sara Al Qahtani');
   await expect(first).toContainText('68');
   await expect(first).toContainText('up to 84 if claims hold');
-  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^4Ranking/);
+  await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^4\. Ranking/);
   await expectAccessibleInBothThemes(page);
 
   // A bulk evidence request opens its preview and Cancel sends nothing: no email is queued.
@@ -120,8 +120,12 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   // Sara's profile: why she ranks there.
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await table(page).getByRole('link', { name: 'Sara Al Qahtani' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani', exact: true })).toBeVisible();
+  const saraLink = table(page).getByRole('link', { name: 'Sara Al Qahtani' });
+  await hydrated(saraLink); // a click before React has hydrated the link is lost
+  await saraLink.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   const glance = page.getByRole('region', { name: t('evidenceProfile.simple.summary') });
   await expect(
     glance.getByRole('img', { name: /68 of 100 backed by evidence · up to 84 if claims hold/ }),
@@ -133,7 +137,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) await tick(page, name);
   await bar(page).getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Candidates compared skill by skill' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Candidates compared competency by competency' })).toBeVisible();
   await expectAccessibleInBothThemes(page);
 
   // All candidates: Sara once, with the same figures.

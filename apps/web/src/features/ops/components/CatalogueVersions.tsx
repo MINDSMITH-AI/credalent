@@ -1,7 +1,7 @@
 'use client';
 
 import type { Messages } from '@credalent/i18n';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { SEED_ACTOR } from '@credalent/jobs';
 import { buttonClassName, DataTable, StatusBadge, type DataTableColumn, type StatusBadgeStatus } from '@credalent/ui';
 import type { Route } from 'next';
@@ -34,7 +34,10 @@ const cells: (Omit<DataTableColumn<VersionRow>, 'header'> & { id: ColumnId })[] 
 export function CatalogueVersions({ rows, page, pageCount }: { rows: VersionRow[]; page: number; pageCount: number }) {
   const t = useTranslations('ops.catalogue.history');
   const timeZone = useTimeZone();
-  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`, { timeZone }) }));
+  const columns = cells.map((column) => ({
+    ...column,
+    header: t(`columns.${column.id}`, { timeZone: zoneLabel(timeZone) }),
+  }));
   const pager = buttonClassName('secondary', 'compact');
   return (
     <DataTable

@@ -109,7 +109,7 @@ describe('Waiting on you is ordered oldest first (AIV-P2-017)', () => {
   });
 });
 
-describe("proofItem: the job's evidence waiting on proof (AIV-P1-266)", () => {
+describe('proofItem: the job’s evidence waiting on evidence (AIV-P1-266)', () => {
   const job = { id: 'j', title: 'QA Automation Engineer' };
   it('counts the requests still with candidates, since the first was sent; drafts and answers are not waiting', () => {
     const requests = [
@@ -149,7 +149,7 @@ describe('Scenario Outline: The next action per job (AIV-P1-266)', () => {
 
   it('reads as the card says it', async () => {
     const t = await getTranslations('en', TZ);
-    expect(t('desk.simple.askProof', { count: 3 })).toBe('Ask 3 for proof');
+    expect(t('desk.simple.askProof', { count: 3 })).toBe('Ask 3 for evidence');
     expect(nextAction({ ...none, verifyFirst: 3 })).toEqual({ kind: 'askProof', count: 3 });
     expect(nextAction({ ...none, shortlistToSend: 'pk1' })).toEqual({ kind: 'sendShortlist', packId: 'pk1' });
     expect(nextAction({ ...none, toInterview: 5 })).toEqual({ kind: 'reviewTop', count: 3 });
@@ -204,7 +204,7 @@ describe('"Things need you today" counts every action card, the kept items too (
   });
 
   // AIV-P1-283 "Needs your action matches My desk": the Jobs list counts the same cards, per job.
-  it("one job's cards: by id where the card has one, else by title, never the Inbox's triage card", () => {
+  it('one job’s cards: by id where the card has one, else by title, never the Inbox’s triage card', () => {
     const ofJob = (kind: YouItem['kind'], jobId: string) => ({ ...item(kind), jobId }) as YouItem;
     const desk = {
       you: [
@@ -238,7 +238,7 @@ const pack = (id: string, active: number) => ({
   links: { active, expired: 0, revoked: 0 },
 });
 
-describe("A job's card: best match, buckets and the people to invite (AIV-P1-266)", () => {
+describe('A job’s card: best match, buckets and the people to invite (AIV-P1-266)', () => {
   const job = { id: 'qa', title: 'QA Automation Engineer', client: 'Falcon Pay' };
   // Priya, Daniel and Hessa: Interview. Ali and Mona: Verify first. Rami was merged away. Noor is chosen already.
   const ranking: JobRanking = {
@@ -275,7 +275,7 @@ describe("A job's card: best match, buckets and the people to invite (AIV-P1-266
       title: 'QA Automation Engineer',
       client: 'Falcon Pay',
       cvs: 9,
-      // The ranking's rows of current applicants (noor has none), as the Jobs list counts "Assessed" (AIV-P1-321).
+      // The ranking’s rows of current applicants (noor has none), as the Jobs list counts "Assessed" (AIV-P1-321).
       assessed: 8,
       best: 82,
       // Hessa is 74 with 40 verified: 54% of the match, so Interview.
@@ -303,7 +303,7 @@ describe("A job's card: best match, buckets and the people to invite (AIV-P1-266
 });
 
 describe('Scenario: My desk lists the request to send again, oldest first (AIV-P1-170)', () => {
-  it("Sara's request, not delivered yesterday, comes before Arjun's of today; one with no job title is left out", () => {
+  it('Sara’s request, not delivered yesterday, comes before Arjun’s of today; one with no job title is left out', () => {
     const rows = [
       { requestId: 'r-arjun', jobId: 'j1', failure: 'failed' as const, failedAt: daysAgo(0), message: 'Hi Arjun,' },
       { requestId: 'r-sara', jobId: 'j1', failure: 'bounced' as const, failedAt: daysAgo(1), message: 'Hi Sara,' },
@@ -334,7 +334,7 @@ describe('Scenario: My desk lists the request to send again, oldest first (AIV-P
   });
 });
 
-// AIV-P1-295: which of the member's own workspaces an empty desk points to.
+// AIV-P1-295: which of the member’s own workspaces an empty desk points to.
 describe('demoWorkspace', () => {
   const own = { id: 'own', name: 'Pilot Hiring Co', synthetic: false, status: 'active' } as const;
   const meridian = { id: 'meridian', name: 'Meridian Talent', synthetic: true, status: 'active' } as const;

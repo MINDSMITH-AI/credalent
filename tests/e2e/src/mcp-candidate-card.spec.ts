@@ -88,7 +88,7 @@ const sara = {
 const PREVIEW_SUMMARY =
   'Request evidence from Sara Al Qahtani for Senior AI Engineer. It asks for:\n' +
   '1. States they built a Gulf Arabic evaluation set. Nothing to inspect yet.\n' +
-  "Sent to the candidate's email on file.\nNothing is sent until you confirm.";
+  'Sent to the candidate’s email on file.\nNothing is sent until you confirm.';
 const preview = {
   content: [{ type: 'text', text: PREVIEW_SUMMARY }],
   structuredContent: {

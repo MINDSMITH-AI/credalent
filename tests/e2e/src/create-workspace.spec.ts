@@ -23,9 +23,9 @@ for (const theme of themes) {
     await signIn(page, { email: `nadia+${theme}-${Date.now()}@example.com` });
     // AIV-P1-165 "Someone with no workspace is offered to create one first": the one primary action, with asking an
     // admin as the secondary line below it.
-    await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
-    const create = page.getByRole('button', { name: 'Create your workspace' });
-    await expect(primaryButtons(page)).toHaveText(['Create your workspace']);
+    await expect(page.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
+    const create = page.getByRole('button', { name: 'Create workspace' });
+    await expect(primaryButtons(page)).toHaveText(['Create workspace']);
     const ask = page.getByText('Joining a team instead? Ask your workspace admin to add you to their workspace.');
     expect((await ask.boundingBox())?.y).toBeGreaterThan((await create.boundingBox())?.y ?? Infinity);
     // AIV-P1-165 "Creating a workspace asks only what it needs": an example mail host pre-fills no company, and both
@@ -70,7 +70,7 @@ for (const theme of themes) {
 test('Scenario: "What do you hire for most?" can be left blank', async ({ page }) => {
   await signIn(page, { email: `nadia+blank-${Date.now()}@example.com` });
   await expect(page.getByLabel('What do you hire for most?')).toHaveValue('');
-  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
 });
 
@@ -82,7 +82,7 @@ test('Scenario: A failed create keeps what I typed', async ({ page }) => {
   await company.evaluate((input) => input.removeAttribute('maxlength'));
   await company.fill('x'.repeat(201));
   await page.getByLabel('What do you hire for most?').selectOption({ label: 'Sales' });
-  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'We could not create your workspace. Try again.' }),
   ).toBeVisible();
@@ -135,7 +135,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     const posts: string[] = [];
     page.on('request', (r) => r.method() === 'POST' && r.headers()['next-action'] && posts.push(r.url()));
-    await page.getByRole('button', { name: 'Create your workspace' }).click();
+    await page.getByRole('button', { name: 'Create workspace' }).click();
 
     // From the keyboard: the select, then the new field, then the button.
     await other.fill('');
@@ -144,7 +144,7 @@ for (const theme of themes) {
     await expect(other).toBeFocused();
     await page.keyboard.type('Clinical research coordinators');
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Create your workspace' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Create workspace' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
     // Exactly one server action ran, and it was the valid submit: the 201-character click sent nothing.
@@ -167,7 +167,7 @@ test('Scenario: "Something else" can be left without text, and a failed create k
   await company.fill('x'.repeat(201));
   await page.getByLabel('What do you hire for most?').selectOption({ label: 'Something else' });
   await page.getByLabel('Tell us what you hire for').fill('Clinical research coordinators');
-  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'We could not create your workspace. Try again.' }),
   ).toBeVisible();
@@ -175,7 +175,7 @@ test('Scenario: "Something else" can be left without text, and a failed create k
   await expect(page.getByLabel('Tell us what you hire for')).toHaveValue('Clinical research coordinators');
   await company.fill('');
   await page.getByLabel('Tell us what you hire for').fill('');
-  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
   expect(await storedFocus(email)).toEqual([{ focus: 'other', other: null }]);
 });
@@ -197,11 +197,11 @@ for (const theme of themes) {
     ])
       await expect(panel.getByRole('listitem').filter({ hasText: point })).toBeVisible();
     expect(await css(panel, 'background-color')).toBe('rgb(29, 25, 34)');
-    const title = page.getByRole('heading', { level: 1, name: 'Create your workspace' });
+    const title = page.getByRole('heading', { level: 1, name: 'Create workspace' });
     expect(await css(title.locator('..').locator('..'), 'max-width')).toBe('472px');
     expect((await page.getByLabel('Company').boundingBox())?.height).toBe(44);
     expect((await page.getByLabel('What do you hire for most?').boundingBox())?.height).toBe(44);
-    expect((await page.getByRole('button', { name: 'Create your workspace' }).boundingBox())?.height).toBe(48);
+    expect((await page.getByRole('button', { name: 'Create workspace' }).boundingBox())?.height).toBe(48);
 
     await page.setViewportSize({ width: 390, height: 800 });
     const [top, form] = [await panel.boundingBox(), await page.getByRole('main').boundingBox()];
@@ -215,14 +215,14 @@ for (const theme of themes) {
 test('Scenario: Creating a second workspace from a stale tab shows the No access page', async ({ page, context }) => {
   const email = `nadia+stale-${Date.now()}@example.com`;
   await signIn(page, { email });
-  await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
   const other = await context.newPage();
   await other.goto('/app');
-  await other.getByRole('button', { name: 'Create your workspace' }).click();
+  await other.getByRole('button', { name: 'Create workspace' }).click();
   await expect(other.getByRole('heading', { level: 1, name: 'Waiting for approval' })).toBeVisible();
 
   const action = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/app'));
-  await page.getByRole('button', { name: 'Create your workspace' }).click();
+  await page.getByRole('button', { name: 'Create workspace' }).click();
   expect((await action).headers()['x-action-redirect']).toBe('/no-access;push');
   await expect(page).toHaveURL(/\/no-access$/);
   await expect(page.getByRole('heading', { level: 1, name: 'You do not have access to this' })).toBeVisible();

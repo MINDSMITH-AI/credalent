@@ -93,8 +93,8 @@ for (const theme of themes) {
     );
     await expect(
       page.getByText(
-        "Left out: 'Candidates must be under 35.' It asks for something other than a skill. Candidates are judged on " +
-          'evidence of their work.',
+        'Left out: “Candidates must be under 35.” It asks for something other than a competency. Candidates are judged ' +
+          'on evidence of their work.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'From your job description · 2 competencies' })).toBeVisible();

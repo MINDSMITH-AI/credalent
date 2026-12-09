@@ -17,7 +17,7 @@ import { expect, test } from './csp.ts';
 import { expectAccessible, focusInView, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
-// AIV-P1-165 (section 9, causes found 1): the bulk bar's "Choose for interview" and "Add to decision pack" on a ranking
+// AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
 // of 30, scrolled as a pilot recruiter scrolls it. This spec has a workspace of its own: Ayesha Perera (admin) and a
 // Senior AI Engineer job with an approved scoring guide and no hiring owner; Maria Santos and Priya Nair assessed at 55, and 28
 // synthetic applicants not yet scored. The bar sits above the table, so a person who ticked rows near the bottom
@@ -145,8 +145,15 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
-  await expect(() => page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 })).toPass();
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31);
+  await showAll(page);
+}
+
+/** Retried until the rows show: a click before React has hydrated is lost, yet finds the button. */
+async function showAll(page: Page) {
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 });
+    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31, { timeout: 1000 });
+  }).toPass();
 }
 
 /** Scrolls down to `name`'s row and ticks it, as a person does. */
@@ -183,7 +190,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
     await page.keyboard.press('Space');
     await expect(box(page, name)).toBeChecked();
   }
-  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
+  await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
   await page.keyboard.press('Enter');
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
   for (const name of ASSESSED)
@@ -234,8 +241,8 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
 });
 
 // SAFETY: mutation check: useChooseController's onPreview also called chooseForInterview (applied on open) -> the
-// "Choose for interview" outline failed (row 25 showed "Round 1, not scheduled yet" after the reload)
-for (const action of ['Choose for interview', 'Add to decision pack']) {
+// "Invite to interview" outline failed (row 25 showed "Round 1, not scheduled yet" after the reload)
+for (const action of ['Invite to interview', 'Add to decision pack']) {
   test(`Scenario Outline: The preview card is visible and focused on a scrolled ranking (${action})`, async ({
     page,
   }) => {
@@ -254,7 +261,7 @@ for (const action of ['Choose for interview', 'Add to decision pack']) {
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) await expect(box(page, name)).toBeChecked();
     // Nothing changed without a confirm (AGENTS.md 1.5): the server's ranking, reloaded, shows no choice and no pack.
     await page.reload();
-    await expect(() => page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 })).toPass();
+    await showAll(page);
     await expect(box(page, ROW_25)).toBeChecked();
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) {
       const row = table(page).getByRole('row').filter({ hasText: name });
@@ -270,7 +277,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openRanking(page);
     await scrollAndTick(page, ROW_25);
-    await clickInBarAtTop(page, 'Choose for interview');
+    await clickInBarAtTop(page, 'Invite to interview');
     await expectPreviewInViewAndFocused(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);

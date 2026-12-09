@@ -232,6 +232,7 @@ export const sample = {
     medium: 'Medium',
     supporting: 'Supporting',
     claim: 'Claim only',
+    none: 'No evidence yet',
     countsAsZero: 'Counts as zero',
   },
   levels: [

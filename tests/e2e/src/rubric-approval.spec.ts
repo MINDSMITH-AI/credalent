@@ -48,7 +48,7 @@ async function addJobAndSend(page: Page, title: string) {
   // Scenario: Send version 1 for approval from Add a job.
   await page.getByRole('button', { name: 'Send scoring guide for approval' }).click();
   await expect(page.getByText(/^Sent to the hiring owner\./)).toHaveText(
-    'Sent to the hiring owner. The job shows in Jobs as "Draft, needs approval", and My desk tells you when it is ' +
+    'Sent to the hiring owner. The job shows in Jobs as “Draft, needs approval”, and My desk tells you when it is ' +
       'approved. Meanwhile you can line up people who already have evidence.',
   );
   await expectAccessible(page);
@@ -113,14 +113,14 @@ for (const theme of themes) {
       'Version 1 is approved. Assessment can now start for this job.',
     );
     await expect(owner.getByRole('listitem').filter({ hasText: /^Version 1/ })).toHaveText(
-      /^Version 1, approved \d{1,2} \w{3} \d{4} by .+$/,
+      /^Version 1, approved \d{1,2} \w+ \d{4} by .+$/,
     );
     await expect(panel.getByRole('button', { name: 'Approve scoring guide' })).toHaveCount(0);
     await owner.context().close();
 
     // The recruiter sees Approved, and the desk item moves to done.
     await page.goto(rubricUrl);
-    await expect(page.getByRole('link', { name: /^Scoring guide/ })).toHaveAccessibleName('Scoring guide Done');
+    await expect(page.getByRole('link', { name: /^1\. Scoring guide/ })).toHaveAccessibleName('1. Scoring guide Done');
     await openDesk(page);
     await expect(deskItem(page, title)).toContainText(`Scoring guide approved${title}, version 1.`);
     await expect(deskItem(page, title)).toContainText('Done');
@@ -186,7 +186,7 @@ test('Scenario: A refused send for approval shows the No access page and sends n
   await page.goto('/app/jobs');
   // A job with a draft opens on its scoring guide; loaded once, so no request is left to render Tariq's lost access.
   await page.getByRole('link', { name: title, exact: true }).click();
-  await expect(page).toHaveTitle(`Job and scoring guide · ${title} · Credalent`);
+  await expect(page).toHaveTitle(`Scoring guide · ${title} · Credalent`);
   const send = page.getByRole('button', { name: 'Send to the hiring owner' });
   await expect(send).toBeVisible();
   await expectRefused(page, 'tariq@example.com', version, () => send.click());

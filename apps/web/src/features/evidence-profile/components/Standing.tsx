@@ -22,14 +22,14 @@ export function Standing({ strength, provenance, under }: Lead & { under?: Lead 
     // SAFETY: a claim is called a claim (AGENTS.md 1.6); its zero is stated once by LimitLine.
     return (
       <>
-        <StrengthMeter strength={strength} label={t(`rubric.strength.${strength}`)} />
+        <StrengthMeter strength={strength} label={t(`evidence.strength.${strength}`)} />
         <span className="text-meta text-text-2">{t('evidence.provenance.claim')}</span>
       </>
     );
   }
   return (
     <>
-      <StrengthMeter strength={strength} label={t(`rubric.strength.${strength}`)} />
+      <StrengthMeter strength={strength} label={t(`evidence.strength.${strength}`)} />
       <ProvenanceTag provenance={provenance} label={t(`evidence.provenance.${provenance}`)} />
     </>
   );

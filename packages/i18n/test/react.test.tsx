@@ -26,7 +26,7 @@ describe('server and client share one config', () => {
       </IntlProvider>,
     );
     const server = (await getTranslations('en', 'Asia/Dubai'))('date.short', { value: lateEvening });
-    expect(client).toBe('18 Nov 2026');
+    expect(client).toBe('18 November 2026');
     expect(server).toBe(client);
   });
 });

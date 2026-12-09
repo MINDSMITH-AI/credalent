@@ -41,7 +41,7 @@ describe('member-invitation template', () => {
         '',
         'You cannot: see other jobs or their candidates. Hiring owners see only the jobs they are given.',
         '',
-        'Note: *Accept the invitation before it expires on 27 Nov 2026.*',
+        'Note: *Accept the invitation before it expires on 27 November 2026.*',
         '',
         'Accept invitation:',
         'https://credalent.example/l/9fK2xQ7mT4vB',
@@ -59,7 +59,7 @@ describe('member-invitation template', () => {
 
   it('renders the HTML: preheader, the role in bold, one button with its copy link, no delete-data link', async () => {
     const { html } = await renderEmail('member-invitation', data, ctx);
-    expect(html).toContain('Accept to see what this role covers. The invitation expires on 27 Nov 2026.');
+    expect(html).toContain('Accept to see what this role covers. The invitation expires on 27 November 2026.');
     expect(html).toContain('as <strong>Hiring owner</strong> for Senior AI Engineer.');
     expect(html).toContain('<strong>You can:</strong>');
     expect(html.match(/class="e-button"/g)).toHaveLength(1);

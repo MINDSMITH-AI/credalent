@@ -8,7 +8,7 @@ import type { WorkspaceRow, WorkspacesListView } from '../domain/workspaces.ts';
 import { WorkspaceDetail } from './WorkspaceDetail.tsx';
 import { WorkspacesList } from './WorkspacesList.tsx';
 
-// AIV-P2-036: the workspaces list and detail, rendered with the console's translations. Synthetic names (personas.md).
+// AIV-P2-036: the workspaces list and detail, rendered with the console’s translations. Synthetic names (personas.md).
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -45,7 +45,7 @@ const ready = (rows: WorkspaceRow[], searched = '', onPage = () => {}, page = 1,
   }) as const;
 
 describe('Scenario: Listing workspaces', () => {
-  it('shows name, type, created date in its stated time zone, members, jobs, AI tokens today, status "Active", plan "Coming soon"', () => {
+  it('shows name, type, created date in its stated time zone, members, jobs, AI tokens today, status "Active", no Plan column', () => {
     list(
       ready([
         row('Demo Hiring Co', { synthetic: true, activeMembers: 3, jobs: 5 }),
@@ -57,22 +57,13 @@ describe('Scenario: Listing workspaces', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Workspace', 'Type', 'Created (Asia/Dubai)', 'Members', 'Jobs', 'AI tokens today', 'Status', 'Plan']);
+    ).toEqual(['Workspace', 'Type', 'Created (Gulf time)', 'Members', 'Jobs', 'AI tokens today', 'Status']);
     const [, demo, gulf] = within(table).getAllByRole('row');
     expect(
       within(demo as HTMLElement)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual([
-      'Demo Hiring CoSynthetic',
-      'In-house team',
-      '19 Nov 2026',
-      '3',
-      '5',
-      '1,500Observed',
-      'Active',
-      'Coming soon',
-    ]);
+    ).toEqual(['Demo Hiring CoSynthetic', 'In-house team', '19 November 2026', '3', '5', '1,500Observed', 'Active']);
     expect(within(gulf as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('Agency');
     // AIV-P2-038 Scenario: Usage not available: the store could not be read for this workspace.
     expect(within(gulf as HTMLElement).getAllByRole('cell')[5]?.textContent).toBe('Not yet available');
@@ -128,9 +119,9 @@ describe('Scenario Outline: States', () => {
     expect(screen.getByText('No workspaces yet.')).toBeTruthy();
   });
 
-  it('the search matches nothing: No workspace matches "zzz".', () => {
+  it('the search matches nothing: No workspace matches “zzz”.', () => {
     list(ready([], 'zzz'));
-    expect(screen.getByText('No workspace matches "zzz".')).toBeTruthy();
+    expect(screen.getByText('No workspace matches “zzz”.')).toBeTruthy();
   });
 
   it('the request is slow: "Loading workspaces…" and a busy table', () => {
@@ -161,11 +152,10 @@ describe('Scenario: Opening a workspace', () => {
     );
     expect(facts).toEqual({
       Type: 'Agency',
-      'Created (Asia/Dubai)': '19 Nov 2026',
+      'Created (Gulf time)': '19 November 2026',
       Members: '4',
       Jobs: '2',
       Status: 'Active',
-      Plan: 'Coming soon',
     });
     expect(screen.getByRole('heading', { level: 2, name: 'Operator actions' })).toBeTruthy();
     expect(screen.getByText('No operator actions yet.')).toBeTruthy();

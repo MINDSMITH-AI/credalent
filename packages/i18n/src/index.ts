@@ -1,4 +1,5 @@
 import { createTranslator } from 'use-intl/core';
+import { zoneLabel } from './zone.ts';
 import en from '../messages/en.json' with { type: 'json' };
 
 // Adding a language (Arabic, AIV-P5-007) is its locale here plus messages/<locale>.json; components do not change.
@@ -10,13 +11,26 @@ export type Money = { amountMinor: number; currency: string };
 export const defaultLocale: Locale = 'en';
 export const defaultTimeZone = 'Asia/Dubai';
 
-// Shared by messages ("{value, date, short}") and formatDate, so both print "18 Nov 2026".
+// The only date and time tokens (AIV-P1-353). Messages name them ("{at, date, weekday} {at, date, dayMonth}", "{at, time,
+// clock}"); an ICU skeleton ("::dMMM") in a message fails packages/i18n/test/copy.test.ts. A date reads "Tue 8 Dec"
+// (weekday + dayMonth; en-AE puts a comma after a weekday that no single token can drop), "8 December 2026" (fullDate)
+// and, on candidate-facing pages and emails, "Tuesday 8 December" (weekdayLong + dayMonthLong). A time is "10:30"
+// (clock) and is always followed by its zone label, see formatDateTime.
 export const formats = {
-  dateTime: { short: { day: 'numeric', month: 'short', year: 'numeric' } },
+  dateTime: {
+    weekday: { weekday: 'short' },
+    weekdayLong: { weekday: 'long' },
+    dayMonth: { day: 'numeric', month: 'short' },
+    dayMonthLong: { day: 'numeric', month: 'long' },
+    fullDate: { day: 'numeric', month: 'long', year: 'numeric' },
+    clock: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  },
 } as const;
 
 // shortcut: dates and numbers always use the UAE region, until workspaces carry a country (KSA becomes <lang>-SA).
 const intlLocale = (locale: Locale) => `${locale}-AE`;
+
+export { emptyValue, zoneLabel } from './zone.ts';
 
 // Only Arabic among the planned languages is written right to left.
 export const dir = (locale: string) => (new Intl.Locale(locale).language === 'ar' ? 'rtl' : 'ltr');
@@ -56,8 +70,22 @@ export async function getTranslations(locale: Locale, timeZone: string) {
   return createTranslator(await intlConfig(locale, timeZone));
 }
 
-export const formatDate = (value: Date, locale: Locale, timeZone: string) =>
-  new Intl.DateTimeFormat(intlLocale(locale), { ...formats.dateTime.short, timeZone }).format(value);
+const dateFormat = (kind: keyof typeof formats.dateTime) => (value: Date, locale: Locale, timeZone: string) =>
+  new Intl.DateTimeFormat(intlLocale(locale), { ...formats.dateTime[kind], timeZone }).format(value);
+const formatWeekday = dateFormat('weekday');
+
+/** "8 December 2026" */
+export const formatDate = dateFormat('fullDate');
+/** "Tue 8 Dec" */
+export const formatDay = (value: Date, locale: Locale, timeZone: string) =>
+  `${formatWeekday(value, locale, timeZone)} ${dateFormat('dayMonth')(value, locale, timeZone)}`;
+
+/** "10:30" */
+export const formatClock = dateFormat('clock');
+
+/** "Thu 10 Dec, 10:30 Gulf time": a time always names its zone. */
+export const formatDateTime = (value: Date, locale: Locale, timeZone: string) =>
+  `${formatDay(value, locale, timeZone)}, ${formatClock(value, locale, timeZone)} ${zoneLabel(timeZone)}`;
 
 /** Money is integer minor units (AGENTS.md 3.8); whole amounts print without decimals ("AED 49"). */
 export function formatMoney({ amountMinor, currency }: Money, locale: Locale) {

@@ -45,7 +45,7 @@ for (const button of ['Continue with email'] as const) {
     // account.
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'My applications' })).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Create account' })).toHaveCount(0);
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Create free account' })).toHaveCount(0);
     expect(await cookie(context, CANDIDATE_COOKIE)).toMatchObject({
       httpOnly: true,
       secure: true,

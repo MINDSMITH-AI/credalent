@@ -5,6 +5,7 @@ import { Button } from './Button.tsx';
 import { Skeleton } from './Card.tsx';
 import { Checkbox } from './Checkbox.tsx';
 import { cx } from './cx.ts';
+import { ValueBasis, type ValueBasisKind } from './ValueBasis.tsx';
 
 /** Built in the feature's component, where headers come from t() (ADR-003 keeps React and i18n out of `domain/`). */
 export type DataTableColumn<Row> = {
@@ -14,6 +15,8 @@ export type DataTableColumn<Row> = {
   sortable?: boolean;
   /** Right-aligned tabular figures; sorts descending first (highest score on top). */
   numeric?: boolean;
+  /** The column's value basis, stated once here so its cells hold only the number (AGENTS.md 1.7, DESIGN.md). */
+  basis?: { kind: ValueBasisKind; label: string };
 };
 
 export type SortDirection = 'ascending' | 'descending';
@@ -244,10 +247,14 @@ export function DataTable<Row>({
                         )}
                       >
                         {column.header}
+                        {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
                         <SortIcon direction={active ? sort?.direction : undefined} />
                       </button>
                     ) : (
-                      column.header
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {column.header}
+                        {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
+                      </span>
                     )}
                   </th>
                 );

@@ -31,7 +31,9 @@ const summary: MemberSummary = {
   ],
   round1: {
     text: 'She defended the design of the merchant assistant.',
-    citations: [{ itemId: id(22), label: 'Scorecard, 2 Dec 2026', quote: 'raw note: talked fast, good', claim: false }],
+    citations: [
+      { itemId: id(22), label: 'Scorecard, 2 December 2026', quote: 'raw note: talked fast, good', claim: false },
+    ],
   },
   recommendation: { action: 'advance', focus: 'Arabic evaluation', citations: [facts] },
 };
@@ -96,7 +98,7 @@ describe('resultsReport', () => {
     expect(textOf({ members: [member(10, 'Sara Al Qahtani')] })).toBe(
       [
         'Interview results: Senior AI Engineer',
-        'Decisions recorded by Ayesha Perera on 7 Dec 2026',
+        'Decisions recorded by Ayesha Perera on 7 December 2026',
         '',
         '',
         'Sara Al Qahtani',
@@ -116,7 +118,7 @@ describe('resultsReport', () => {
         '',
         'Round 1 finding',
         '- She defended the design of the merchant assistant.',
-        '  Source: Scorecard, 2 Dec 2026',
+        '  Source: Scorecard, 2 December 2026',
         '',
         '',
         'Observed: evidence scores are counted from inspected work. A claim counts zero in them.',
@@ -138,7 +140,7 @@ describe('resultsReport', () => {
   it('names the next stage when the job has no next round, and both scores when the score moved', () => {
     expect(textOf({ nextRound: null })).toContain('\nAdvance to the next stage\n');
     const now = { backedScore: 81, cause: null };
-    expect(linesOf({ now })).toContain('81 now · 75 when added on 1 Dec');
+    expect(linesOf({ now })).toContain('81 now · 75 when added on Tue 1 Dec');
     expect(linesOf({ now, added: null })).toContain('81 now · 75 when added');
   });
 
@@ -191,7 +193,7 @@ describe('resultsReport', () => {
       }),
       t,
     );
-    expect(report.recorded).toBe('Decisions recorded on 7 Dec 2026');
+    expect(report.recorded).toBe('Decisions recorded on 7 December 2026');
     expect(resultsText(report)).toContain('- Phone screen · 1 scorecard\n');
     expect(JSON.stringify(report)).not.toContain('@');
   });

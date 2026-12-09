@@ -20,11 +20,12 @@ export type {
 } from '../application/scoreChange.ts';
 export { RATING_TARGET, RATINGS } from '../domain/scoreChange.ts';
 // The pure scoring formula, so the demo seed and its tests compute scores instead of writing them (AIV-P1-109).
-export { assess } from '../domain/assess.ts';
+export { assess, verification, verifiedScore } from '../domain/assess.ts';
 export type { CompetencyState, NoChange, Rating } from '../domain/scoreChange.ts';
 export type {
   Assessment,
   CompetencyResult,
+  Verification,
   Confidence,
   EvidenceLink,
   Level,

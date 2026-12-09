@@ -32,7 +32,7 @@ test('Scenario: Email and password sign-in lands on My desk', async ({ page }) =
   await desk(page);
 });
 
-// The sign-in page's "Create a workspace" link is prefetched; on Azure dev a prefetch that landed after the form was
+// The sign-in page's "Create workspace" link is prefetched; on Azure dev a prefetch that landed after the form was
 // sent replaced the sign-in's state cookie and the callback failed (OAUTH_INVALID_RESPONSE).
 // SAFETY: mutation check: removed the 204 answer from the /signup route and the two prefetch assertions here -> the
 // sign-in ended on /sign-in?error=… instead of My desk, for each header
@@ -56,7 +56,7 @@ for (const headers of [
   });
 
 // The one link to /signup that goes through the Next router, whose fetch gets the 204 and falls back to a navigation.
-test('"Create a workspace" on the sign-in page opens the tenant sign-up', async ({ page }) => {
+test('"Create workspace" on the sign-in page opens the tenant sign-up', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByRole('link', { name: 'Create a workspace' }).click();
   // AIV-P1-349: the branded page first; its button starts the flow.
@@ -83,7 +83,7 @@ test('Scenario: On a shared computer Google always shows the account chooser', a
 
 const newAddress = (name: string) => `${name}.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`;
 const noWorkspace = (page: import('@playwright/test').Page) =>
-  expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+  expect(page.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
 
 test('Scenario: First-time Google sign-in creates the user, and a returning one is the same user', async ({
   page,
@@ -168,7 +168,7 @@ test('Scenario: The page offers only the two ways in and the artboard copy', asy
   await expect(page.getByRole('link', { name: 'Create a workspace' })).toHaveAttribute('href', '/signup');
   await expect(page.getByRole('checkbox', { name: 'Keep me signed in' })).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeVisible();
-  await expect(page.getByText("Next, you'll enter your password on our secure sign-in page.")).toBeVisible();
+  await expect(page.getByText('Next, you’ll enter your password on our secure sign-in page.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   // The password is typed on the tenant's page: no field here, no forgot-password button.
   await expect(page.getByLabel('Email')).toHaveCount(0);

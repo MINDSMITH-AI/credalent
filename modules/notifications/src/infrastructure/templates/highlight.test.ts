@@ -67,9 +67,9 @@ describe('emails highlight what the recipient must do', () => {
     const data = { role: 'recruiter' as const, scope: null, expiresAt: new Date('2026-11-27T08:00:00Z'), link };
     const { html, text } = await renderEmail('member-invitation', data, ctx('Layla Haddad'));
     expect(highlights(html)).toEqual([
-      { run: 'Accept the invitation before it expires on 27 Nov 2026.', underlined: true },
+      { run: 'Accept the invitation before it expires on 27 November 2026.', underlined: true },
     ]);
-    expect(text).toContain('Note: *Accept the invitation before it expires on 27 Nov 2026.*');
+    expect(text).toContain('Note: *Accept the invitation before it expires on 27 November 2026.*');
   });
 
   it('the rubric approved email, with nothing required, has no highlight', async () => {

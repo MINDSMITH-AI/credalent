@@ -1,32 +1,39 @@
 import { buttonClassName, PageHeader, Tooltip } from '@credalent/ui';
-import { Info } from 'lucide-react';
 import Link from 'next/link';
+
+type HintKey = 'jobsList.guideLabel' | 'jobsList.guideHint' | 'jobsList.observedLabel' | 'jobsList.observedHint';
+
+/** The two definitions the one-line intro points at (AIV-P1-383), reachable by keyboard. */
+export const jobsHints = (t: (key: HintKey) => string) => [
+  { label: t('jobsList.guideLabel'), text: t('jobsList.guideHint') },
+  { label: t('jobsList.observedLabel'), text: t('jobsList.observedHint') },
+];
 
 /** The Jobs heading, shared by the page, its loading skeleton and its error state. */
 export function JobsHeader({
   title,
-  lead,
   intro,
-  moreLabel,
+  hints,
   add,
 }: {
   title: string;
-  lead: string;
   intro: string;
-  moreLabel: string;
+  hints: { label: string; text: string }[];
   add: string | null;
 }) {
   return (
     <PageHeader
       title={title}
       description={
-        <span className="inline-flex items-center gap-1.5">
-          {lead}
-          <Tooltip content={intro}>
-            <button type="button" aria-label={moreLabel} className="rounded-control text-text-2 hover:text-text">
-              <Info aria-hidden className="size-4" />
-            </button>
-          </Tooltip>
+        <span className="flex flex-wrap items-center gap-x-3">
+          {intro}
+          {hints.map(({ label, text }) => (
+            <Tooltip key={label} content={text}>
+              <button type="button" className="cursor-pointer rounded-xs text-text underline underline-offset-2">
+                {label}
+              </button>
+            </Tooltip>
+          ))}
         </span>
       }
       actions={

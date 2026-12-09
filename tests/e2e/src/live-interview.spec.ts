@@ -208,7 +208,7 @@ test('Scenario: A Zoom link given in the schedule dialog opens the call in Zoom'
   await page.getByRole('button', { name: 'Schedule Priya Nair' }).click();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
   await dialog.getByLabel('Meeting link (optional)').fill(ZOOM);
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();

@@ -121,10 +121,10 @@ for (const theme of themes)
     const rows = table(page).getByRole('row');
     await expect(rows.nth(1)).toContainText('Claude');
     await expect(rows.nth(1)).toContainText(
-      /connected 3 Dec 2026 · last used \d{1,2} \w{3} \d{4}, \d{2}:\d{2} \(Asia\/Dubai\)/,
+      /connected 3 December 2026 · last used \d{1,2} \w+ \d{4}, \d{2}:\d{2} \(Gulf time\)/,
     );
     await expect(rows.nth(2)).toContainText('ChatGPT');
-    await expect(rows.nth(2)).toContainText('connected 4 Dec 2026 · last used ');
+    await expect(rows.nth(2)).toContainText('connected 4 December 2026 · last used ');
     // Each "Disconnect" is a real button named for its app.
     await expect(disconnect(page, 'Claude')).toHaveJSProperty('tagName', 'BUTTON');
     await expect(disconnect(page, 'ChatGPT')).toBeVisible();

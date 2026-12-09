@@ -1362,7 +1362,7 @@ describe('Feature: Spent AI budget delays CV parsing instead of failing it (AIV-
     }
     expect(new Set(first.settled)).toEqual(new Set(['complete']));
     expect(first.view?.status).toBe('waiting');
-    expect(en.evidence.cvStatus['waiting']).toBe("Waiting for tomorrow's AI allowance");
+    expect(en.evidence.cvStatus['waiting']).toBe('Waiting for tomorrow’s AI allowance');
     expect(scheduled).toHaveLength(1);
     expect(scheduled[0]).toMatchObject({ queue: EVIDENCE_QUEUE, at: new Date('2026-11-21T00:05:00.000Z') });
     expect(scheduled[0]?.envelope.type).toBe(CvParseRequestedV1.type);

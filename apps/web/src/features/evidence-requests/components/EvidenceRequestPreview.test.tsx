@@ -70,7 +70,7 @@ describe('Feature: Ask for a public repository when the GitHub profile on a CV c
         .map((li) => li.textContent),
     ).toEqual(['A public repository of your own work']);
     expect(within(items).queryByRole('checkbox')).toBeNull();
-    expect(document.body.textContent).toContain("Asks for a public repository of the candidate's own work.");
+    expect(document.body.textContent).toContain('Asks for a public repository of the candidate’s own work.');
     expect(document.body.textContent).not.toContain('Nothing rests on a claim for this job');
   });
 
@@ -106,7 +106,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(order).toEqual(['Send request', 'See what Sara will see', 'Cancel']);
   });
 
-  it("Scenario: Sara's preview: not sent yet, her drafted message editable, and a link to copy where sending is off", async () => {
+  it('Scenario: Sara’s preview: not sent yet, her drafted message editable, and a link to copy where sending is off', async () => {
     const v = view([person('Sara Al Qahtani', 'Hi Sara,')], { canSend: false });
     show(v);
     const card = screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
@@ -277,7 +277,7 @@ describe('Feature: Send evidence requests after the preview', () => {
   });
 });
 
-describe("Feature: Send an evidence request yourself when Credalent's email is off (AIV-P1-204)", () => {
+describe('Feature: Send an evidence request yourself when Credalent’s email is off (AIV-P1-204)', () => {
   const sara = person('Sara Al Qahtani', 'Hi Sara, could you share the cost dashboard?');
 
   it('Scenario: The preview offers to copy a link instead of a disabled send', async () => {

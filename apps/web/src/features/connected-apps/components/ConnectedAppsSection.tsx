@@ -9,7 +9,7 @@
 // - "Disconnect" asks in a plain Dialog, not the preview-confirm card: it is the member's own change, not the
 //   assistant's or a bulk action (DESIGN.md).
 
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, DataTable, Dialog, DialogFooter, type DataTableColumn } from '@credalent/ui';
 import { useRef, type ReactNode } from 'react';
 import type { ConnectedApp, ConnectedAppsView } from '../domain/connectedApps.ts';
@@ -21,7 +21,11 @@ function AppCell({ app }: { app: ConnectedApp }) {
     <div className="flex flex-col">
       <span className="font-semibold text-text">{app.name}</span>
       <span className="text-meta text-text-2">
-        {t('detail', { connectedAt: new Date(app.connectedAt), lastUsedAt: new Date(app.lastUsedAt), timeZone })}
+        {t('detail', {
+          connectedAt: new Date(app.connectedAt),
+          lastUsedAt: new Date(app.lastUsedAt),
+          timeZone: zoneLabel(timeZone),
+        })}
       </span>
     </div>
   );

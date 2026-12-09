@@ -277,6 +277,19 @@ export function verifiedScore(a: Pick<Assessment, 'competencies'>): number | nul
   return score(a.competencies, (c) => c.verifiedLevel ?? 0);
 }
 
+/** What a competency rests on, in the two trust words and no others: Verified (a second independent source), Inspected (work we looked at), a claim (counts zero), or nothing. */
+export type Verification = 'verified' | 'inspected' | 'claim' | 'none';
+
+/**
+ * The one field both the "verified" figure and the "Confirmed by a second source" tag read (AIV-P1-323): a competency
+ * is verified exactly when `verifiedLevel` is above 0, which is what `verifiedScore` counts. AGENTS.md 1.6.
+ */
+export function verification(c: Pick<CompetencyResult, 'verifiedLevel' | 'proven' | 'claimItemIds'>): Verification {
+  if ((c.verifiedLevel ?? 0) > 0) return 'verified';
+  if (c.proven.level > 0) return 'inspected';
+  return c.claimItemIds.length > 0 ? 'claim' : 'none';
+}
+
 /** The result without verified levels, to compare a fresh assessment with a result stored before they were kept. */
 export const withoutVerified = (a: Assessment): Assessment => ({
   ...a,

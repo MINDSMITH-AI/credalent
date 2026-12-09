@@ -165,7 +165,7 @@ test('Scenario: The invitation carries the interview page link, and the candidat
   await expect(() => page.getByRole('button', { name: 'Schedule Daniel Novak' }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(at(0, 14).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('14:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('14:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   const card = dialog.getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
   await expect(card).toContainText('Open your interview page');

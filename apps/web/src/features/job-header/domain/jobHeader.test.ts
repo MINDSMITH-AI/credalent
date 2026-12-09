@@ -28,9 +28,9 @@ const none: Omit<JobFacts, 'approved'> = {
 };
 const view = (h: JobHeader, facts: Partial<JobFacts> = {}, client: string | null = null) =>
   jobHeaderView(h, null, null, client, { ...none, ...facts });
-/** [count, waits] per step. */
+/** The count per step. */
 const steps = (h: JobHeader, assessed = 0, imported = 0) =>
-  Object.fromEntries(view(h, { assessed, imported }).stages.map((s) => [s.page, [s.count, s.waits]]));
+  Object.fromEntries(view(h, { assessed, imported }).stages.map((s) => [s.page, s.count]));
 const doneSteps = (v: ReturnType<typeof view>) => v.stages.filter((s) => s.state === 'done').map((s) => s.page);
 
 describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
@@ -64,28 +64,26 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     const h = approvedVersion
       ? header({ approved: version(approvedVersion, 'approved') })
       : header({ latest: version(1, 'draft') });
-    const waits = !approvedVersion;
     // People can be brought in before approval; nothing is assessed or ranked until then.
     expect(steps(h, assessed, imported)).toEqual({
-      rubric: [0, false],
-      import: [imported, false],
-      evidence: [assessed, waits],
-      candidates: [0, waits],
-      interviews: [0, false],
-      pack: [0, false],
+      rubric: 0,
+      import: imported,
+      evidence: assessed,
+      candidates: 0,
+      interviews: 0,
+      pack: 0,
     });
   });
 
-  it('an approved version stays in force while a newer one waits for approval: nothing waits', () => {
+  it('an approved version stays in force while a newer one waits for approval: nothing is held back', () => {
     const h = header({ approved: version(2, 'approved'), latest: version(3, 'awaiting_approval') });
-    expect(steps(h)).toMatchObject({ evidence: [0, false], candidates: [0, false] });
+    expect(steps(h)).toMatchObject({ evidence: 0, candidates: 0 });
     expect(view(h).rubric).toEqual({ approved: true, latest: 'awaiting_approval' });
   });
 
   it('a draft rubric: the scoring guide is current, evidence and ranking start after approval', () => {
     const v = view(header({ latest: version(1, 'draft') }));
     expect(v.rubric).toEqual({ approved: false, latest: 'draft' });
-    expect(v.stages.filter((s) => s.waits).map((s) => s.page)).toEqual(['evidence', 'candidates']);
     expect(v.stages.map((s) => s.state)).toEqual([
       'current',
       'notStarted',
@@ -97,7 +95,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
   });
 
   it('people assessed before the scoring guide lost its approval are not counted, nor tick Evidence or Ranking', () => {
-    expect(steps(header({ latest: version(1, 'draft') }), 3, 3).evidence).toEqual([0, true]);
+    expect(steps(header({ latest: version(1, 'draft') }), 3, 3).evidence).toEqual(0);
     expect(doneSteps(view(header({ latest: version(1, 'draft') }), { assessed: 3, imported: 3 }))).toEqual(['import']);
   });
 
@@ -109,7 +107,6 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       page: 'interviews',
       count: 1,
       state: 'done',
-      waits: false,
       round: { n: 1, name: 'Round 1' },
     });
   });

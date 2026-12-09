@@ -212,7 +212,7 @@ test('Scenario: The longer draft stays a draft the recruiter decides on', async 
   await draftLong(page, title);
   await expect(
     page.getByText(
-      'Competencies are the skills and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.',
+      'Competencies are the competencies and knowledge the job needs. Keep, edit or remove each, and add the suggestions that apply. Nothing is saved until you choose Save job and scoring guide.',
     ),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Remove Bug Reporting' }).click();
@@ -245,7 +245,7 @@ test('Scenario: Before drafting', async ({ page }) => {
   await fill(page, 'Senior AI Engineer', DESCRIPTION);
   await expect(
     page.getByText(
-      'Choose Draft competencies. Competencies are the skills and knowledge the job needs. Credalent reads the description for Senior AI Engineer, drafts the competencies it ' +
+      'Choose Draft competencies. Competencies are the competencies and knowledge the job needs. Credalent reads the description for Senior AI Engineer, drafts the competencies it ' +
         'states, and suggests the ones it leaves out, such as knowledge of your industry or market.',
     ),
   ).toBeVisible();
@@ -294,7 +294,7 @@ for (const theme of themes) {
     await fill(page, 'Senior AI Engineer', DESCRIPTION, 'karim@example.com');
     await draftButton(page).click();
     await expect(page.getByRole('alert').filter({ hasText: 'AI allowance' })).toHaveText(
-      "This workspace has used today's AI allowance. You can add competencies yourself, or draft them tomorrow.",
+      'This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.',
     );
     await expect(page.getByRole('button', { name: 'Add competency' })).toBeVisible();
     await expectAccessible(page);

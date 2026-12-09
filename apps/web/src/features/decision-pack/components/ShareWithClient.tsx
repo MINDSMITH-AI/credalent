@@ -1,6 +1,6 @@
 'use client';
 
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, Chip, Input, Label, PreviewConfirmCard } from '@credalent/ui';
 import { useId } from 'react';
 import type { ClientLinks, ShareView } from '../domain/pack.ts';
@@ -167,7 +167,9 @@ export function ClientSaid({ links, candidateId }: { links: ClientLinks; candida
         <span className="text-body text-text">
           {[
             t('willJoin', { client: said.link.clientName }),
-            ...said.times.map((time) => t('suits', { start: new Date(time.start), end: new Date(time.end), timeZone })),
+            ...said.times.map((time) =>
+              t('suits', { start: new Date(time.start), end: new Date(time.end), timeZone: zoneLabel(timeZone) }),
+            ),
           ].join(' · ')}
         </span>
       )}

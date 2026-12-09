@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { JobsList } from '@/features/jobs-list/components/JobsList.tsx';
-import { JobsHeader } from './JobsHeader.tsx';
+import { JobsHeader, jobsHints } from './JobsHeader.tsx';
 
 export default async function JobsLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -8,9 +8,8 @@ export default async function JobsLoading() {
     <>
       <JobsHeader
         title={t('shell.nav.jobs')}
-        lead={t('jobsList.lead')}
         intro={t('jobsList.intro')}
-        moreLabel={t('jobsList.more')}
+        hints={jobsHints(t)}
         add={t('jobsList.add')}
       />
       <JobsList view={{ status: 'loading' }} />

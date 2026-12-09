@@ -131,7 +131,7 @@ describe('Schedule dialog', () => {
     expect(within(dialog).getByRole('alert').textContent).toBe('Choose an interviewer');
     await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2020-01-01');
-    await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+    await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toBe('Choose a future time');
     expect(schedule).not.toHaveBeenCalled();
@@ -151,10 +151,10 @@ describe('Schedule dialog', () => {
     const dialog = screen.getByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
-    await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:30');
+    await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toContain(
-      'Lina Haddad already has an interview at this time (21 Nov, 11:00)',
+      'Lina Haddad already has an interview at this time (Sat 21 Nov, 11:00)',
     );
     expect(schedule).toHaveBeenLastCalledWith({
       interviewId: daniel.id,
@@ -176,7 +176,7 @@ describe('Schedule dialog', () => {
 const fill = async (dialog: HTMLElement, link: string) => {
   await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
   await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
-  await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+  await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
   await userEvent.type(within(dialog).getByLabelText('Meeting link (optional)'), link);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
 };
@@ -214,7 +214,7 @@ const saved = async (send: Send) => {
   const dialog = screen.getByRole('dialog');
   await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
   await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
-  await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+  await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
   return within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
 };
@@ -268,7 +268,7 @@ describe('Schedule dialog: the invitation preview (AIV-P2-090)', () => {
 /** Picks 23 Nov at 11:00 in the Reschedule dialog and saves. */
 const save = async (dialog: HTMLElement) => {
   fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2099-11-23' } });
-  fireEvent.change(within(dialog).getByLabelText('Time (Asia/Dubai)'), { target: { value: '11:00' } });
+  fireEvent.change(within(dialog).getByLabelText('Time (Gulf time)'), { target: { value: '11:00' } });
   await userEvent.click(within(dialog).getByRole('button', { name: 'Reschedule' }));
 };
 
@@ -291,7 +291,7 @@ describe('Reschedule', () => {
   it('opens on the booked time with no interviewer or link to change, and posts the old and the new time', async () => {
     const move = vi.fn(async (): Promise<ScheduleResult> => ({ ok: true }));
     const dialog = await open(move);
-    expect(dialog.textContent).toContain('Booked for Fri, 20 Nov, 14:00 with Rami Panel.');
+    expect(dialog.textContent).toContain('Booked for Fri 20 Nov, 14:00 with Rami Panel.');
     expect(dialog.textContent).toContain('All 2 interviewers in this round move together.');
     expect(within(dialog).queryByLabelText('Interviewer')).toBeNull();
     expect(within(dialog).queryByLabelText('Meeting link (optional)')).toBeNull();
@@ -331,8 +331,8 @@ describe('Reschedule', () => {
     );
     await save(dialog);
     const warning = within(dialog).getByRole('alert').textContent;
-    expect(warning).toContain('Lina Haddad already has an interview at this time (23 Nov, 11:00).');
-    expect(warning).toContain('An interviewer already has an interview at this time (23 Nov, 11:30).');
+    expect(warning).toContain('Lina Haddad already has an interview at this time (Mon 23 Nov, 11:00).');
+    expect(warning).toContain('An interviewer already has an interview at this time (Mon 23 Nov, 11:30).');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
     expect(dialog.textContent).toContain(
       'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
@@ -385,7 +385,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     const dialog = screen.getByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
-    await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+    await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     return within(dialog).getByRole('region', { name: 'Preview: invitation to Daniel Novak' });
   };
@@ -481,7 +481,7 @@ describe('Schedule dialog: copy the interview link when email is off (AIV-P1-307
     const dialog = screen.getByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText('Interviewer'), LINA);
     await userEvent.type(within(dialog).getByLabelText('Date'), '2099-12-03');
-    await userEvent.type(within(dialog).getByLabelText('Time (Asia/Dubai)'), '11:00');
+    await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:00');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Scheduled. Nobody has been contacted.')).toBeTruthy();

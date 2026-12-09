@@ -16,7 +16,7 @@
 // - Columns carry the rubric's competency names ("LLM systems in production"), not the artboard's short names: the
 //   rubric has no short name. "needs N" sits on the same line: DataTable headers are text.
 // - The shared StrengthMeter puts its segments beside the word, not above it.
-// - A competency with nothing cited reads "No evidence", a gap like Claim: calling it a claim would invent one.
+// - A competency with nothing cited reads "No evidence yet", drawn apart from a claim: calling it a claim would invent one.
 // - "Ready for the next step" says "Top 10 are assessed", not "assessed and checked" (authorship checks are AIV-P1-106),
 //   and shows only once ten candidates are ranked and every one has something backed (AIV-P1-278). Its line says
 //   "Check the ranking, then choose who to interview", not "Calibrate…": Calibrate is blocked in the pilot (AIV-P1-279, AIV-P2-071).
@@ -195,8 +195,9 @@ function NameCell({ row }: { row: EvidenceRow }) {
 /** The strength word, linked to that competency's evidence on the candidate's profile for this job (AIV-P1-045). */
 function StrengthCell({ row, jobId, column }: { row: EvidenceRow; jobId: string; column: EvidenceColumn }) {
   const t = useTranslations('jobEvidence');
+  const tStrength = useTranslations('evidence.strength');
   const strength = row.cells[column.competencyId] ?? null;
-  const word = t(`strength.${strength ?? 'none'}`);
+  const word = tStrength(strength ?? 'none');
   return (
     // profileHref builds the path from opaque ids, which typed routes cannot check.
     <Link
@@ -204,8 +205,8 @@ function StrengthCell({ row, jobId, column }: { row: EvidenceRow; jobId: string;
       aria-label={t('cell', { name: row.name ?? t('unnamed'), competency: column.name, strength: word })}
       className="inline-flex min-h-10 items-center rounded-control px-1 hover:bg-surface-subtle"
     >
-      {/* A claim and nothing cited are both a gap: no segment filled, neutral ink (AGENTS.md 1.6). */}
-      <StrengthMeter strength={strength ?? 'claim'} label={word} />
+      {/* A claim draws a hatched segment, nothing cited an empty meter with a dash: both zero, neutral ink (AGENTS.md 1.6). */}
+      <StrengthMeter strength={strength ?? 'none'} label={word} />
     </Link>
   );
 }
