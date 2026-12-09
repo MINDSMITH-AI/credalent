@@ -82,7 +82,7 @@
   "ranking-compare-trust.spec.ts": 64,
   "ranking-export.spec.ts": 16,
   "ranking-selection.spec.ts": 37,
-  "ranking-stage-chart.spec.ts": 93,
+  "ranking-stage-chart.spec.ts": 101,
   "record-decisions.spec.ts": 59,
   "round-plans.spec.ts": 19,
   "rubric-approval.spec.ts": 45,
