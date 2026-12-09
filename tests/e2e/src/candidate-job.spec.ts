@@ -79,13 +79,13 @@ test('Scenario Outline: Evidence expected speaks to the candidate', async ({ pag
   }
 });
 
-test('Scenario: About the role, and a job whose employer added no description', async ({ page }) => {
+test('Scenario: About the job, and a job whose employer added no description', async ({ page }) => {
   await open(page, 'Senior AI Engineer');
-  const about = page.getByRole('region', { name: 'About the role' });
+  const about = page.getByRole('region', { name: 'About the job' });
   await expect(about).toContainText('Build the assistant that answers customer and merchant questions');
   for (const fact of ['AI and LLM engineering', 'Permanent', 'Hybrid']) await expect(about).toContainText(fact);
   await open(page, 'Senior Software Engineer, Banking');
-  const bare = page.getByRole('region', { name: 'About the role' });
+  const bare = page.getByRole('region', { name: 'About the job' });
   await expect(bare).toContainText('The employer has not added more yet.');
   await expect(bare).toContainText('Software engineering');
 });

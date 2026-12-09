@@ -62,9 +62,9 @@ describe('JobDetail (AIV-P3-005)', () => {
     expect(document.body.textContent).not.toMatch(/\bthey\b|\btheir\b/);
   });
 
-  it('About the role: the description, job family, contract and work pattern; a job with none says so', () => {
+  it('About the job: the description, job family, contract and work pattern; a job with none says so', () => {
     renderDetail();
-    const about = within(screen.getByRole('region', { name: 'About the role' }));
+    const about = within(screen.getByRole('region', { name: 'About the job' }));
     expect(about.getByText(/answers merchant questions/)).toBeDefined();
     for (const fact of ['AI and LLM engineering', 'Permanent', 'Hybrid']) expect(about.getByText(fact)).toBeDefined();
     cleanup();
@@ -73,7 +73,7 @@ describe('JobDetail (AIV-P3-005)', () => {
         <JobDetail {...props} description={null} contract={null} workPattern={null} signedIn={false} />
       </IntlProvider>,
     );
-    const bare = within(screen.getByRole('region', { name: 'About the role' }));
+    const bare = within(screen.getByRole('region', { name: 'About the job' }));
     expect(bare.getByText('The employer has not added more yet.')).toBeDefined();
     expect(bare.getByText('AI and LLM engineering')).toBeDefined();
     expect(bare.queryByText('Contract')).toBeNull();

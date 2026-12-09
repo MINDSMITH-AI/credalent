@@ -8,7 +8,8 @@ import { candidateEvidenceText } from '../domain/jobs-list.ts';
 // - No "Free CV check" or Plus gap-report cards until their tickets ship (AIV-P1-095).
 // - "You need a free account to apply." beside Apply, by owner decision (AIV-P3-016).
 // - Apply sits in a card at the side that stays in view, a bar fixed at the bottom on phones (AIV-P1-374), instead of
-//   the header button the artboard draws; "The job" is "About the role", with the job family, contract and pattern.
+//   the header button the artboard draws. "The job" is "About the job" (not the ticket's "About the role": the glossary
+//   never says "role" for a job, AIV-P1-350), with the job family, contract and pattern.
 // - The employer line says "Company not shown": every listing names the employer by its descriptor only (AIV-P1-015).
 
 export type JobDetailProps = {
@@ -24,7 +25,7 @@ export type JobDetailProps = {
   slug: string;
   /** Signed out, the page says applying needs a free account (AIV-P3-016). */
   signedIn: boolean;
-  /** "About the role": null when the employer added none. */
+  /** "About the job": null when the employer added none. */
   description: string | null;
   contract: Contract | null;
   workPattern: WorkPattern | null;

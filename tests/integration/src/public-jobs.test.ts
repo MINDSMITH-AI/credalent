@@ -135,7 +135,7 @@ describe('Feature: Public read model of published jobs', () => {
       descriptor: 'A BNPL fintech',
       location: 'DIFC, Dubai',
       payBand: { minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' },
-      // AIV-P1-374: "About the role", from the team's own job.
+      // AIV-P1-374: "About the job", from the team's own job.
       description: 'Senior AI Engineer, synthetic.',
       contract: 'permanent',
       workPattern: 'hybrid',

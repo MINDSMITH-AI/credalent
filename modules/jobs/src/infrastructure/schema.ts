@@ -260,7 +260,7 @@ export const publicJob = jobs
       payMinMinor: integer('pay_min_minor'),
       payMaxMinor: integer('pay_max_minor'),
       payCurrency: text('pay_currency'),
-      // "About the role" (AIV-P1-374): checked by the job table's own constraints when written.
+      // "About the job" (AIV-P1-374): checked by the job table's own constraints when written.
       description: text(),
       contract: text({ enum: CONTRACTS }),
       workPattern: text('work_pattern', { enum: WORK_PATTERNS }),

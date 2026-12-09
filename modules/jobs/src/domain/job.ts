@@ -390,7 +390,7 @@ export type PublicListing = {
   location: string | null;
   // shortcut: a pay band has no period; the candidate site reads it as monthly (UAE norm), until a job states one.
   payBand: PayBand | null;
-  /** "About the role" (AIV-P1-374): the job description; null for a client's job, whose description may name it. */
+  /** "About the job" (AIV-P1-374): the job description; null for a client's job, whose description may name it. */
   description: string | null;
   contract: Contract | null;
   workPattern: WorkPattern | null;
