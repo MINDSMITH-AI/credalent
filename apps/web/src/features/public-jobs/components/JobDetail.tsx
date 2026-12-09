@@ -1,6 +1,15 @@
 import { useTranslations } from '@credalent/i18n/react';
+import type { Contract, WorkPattern } from '@credalent/jobs';
 import { Button, buttonClassName, LevelMeter } from '@credalent/ui';
 import Link from 'next/link';
+import { candidateEvidenceText } from '../domain/jobs-list.ts';
+
+// Ported from CJob.dc.html … CJob5.dc.html (AIV-P3-005, AIV-P1-374). Deviations:
+// - No "Free CV check" or Plus gap-report cards until their tickets ship (AIV-P1-095).
+// - "You need a free account to apply." beside Apply, by owner decision (AIV-P3-016).
+// - Apply sits in a card at the side that stays in view, a bar fixed at the bottom on phones (AIV-P1-374), instead of
+//   the header button the artboard draws; "The job" is "About the role", with the job family, contract and pattern.
+// - The employer line says "Company not shown": every listing names the employer by its descriptor only (AIV-P1-015).
 
 export type JobDetailProps = {
   title: string;
@@ -15,72 +24,114 @@ export type JobDetailProps = {
   slug: string;
   /** Signed out, the page says applying needs a free account (AIV-P3-016). */
   signedIn: boolean;
-  competencies: { name: string; evidenceExpected: string; levelNeeded: number }[];
+  /** "About the role": null when the employer added none. */
+  description: string | null;
+  contract: Contract | null;
+  workPattern: WorkPattern | null;
+  /** The candidate-facing wording only (AIV-P1-374); null words a fallback, never the recruiter's text. */
+  competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
 };
 
 const section = 'font-display text-section tracking-tight';
+const card = 'flex flex-col gap-3 rounded-card border border-border bg-surface p-6 shadow-1';
 
 export function JobDetail(props: JobDetailProps) {
   const t = useTranslations();
   const { title, descriptor, location, jobTypeLabel, pay, postedDays, slug, signedIn, competencies } = props;
+  const { description, contract, workPattern } = props;
+  const facts = [
+    [t('candidate.job.family'), jobTypeLabel],
+    ...(contract ? [[t('candidate.job.contractLabel'), t(`candidate.job.contracts.${contract}`)]] : []),
+    ...(workPattern ? [[t('candidate.job.patternLabel'), t(`candidate.job.patterns.${workPattern}`)]] : []),
+  ];
   return (
-    <article className="max-w-3xl">
-      <div className="flex min-w-0 flex-col gap-8">
-        <header className="flex flex-col gap-2">
-          <h1 className="font-display text-title tracking-tight">{title}</h1>
-          <p className="text-text-2">
-            {location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor}
-          </p>
-          <p className="flex flex-wrap gap-x-4 text-meta text-text-2">
-            <span>{jobTypeLabel}</span>
-            <span>{pay}</span>
-            <span>{t('candidate.jobs.posted', { days: postedDays })}</span>
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href={`/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>
-              {t('candidate.job.apply')}
-            </Link>
-            {!signedIn && <p className="text-text-2">{t('candidate.job.accountNeeded')}</p>}
-          </div>
-        </header>
+    // Room under the content for the bar fixed at the bottom on phones, so it never hides the last lines.
+    <article className="flex flex-col gap-8 pb-32 lg:pb-0">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-display text-title tracking-tight">{title}</h1>
+        <p className="text-text-2">
+          {t('candidate.job.companyHidden', {
+            employer: location ? t('candidate.jobs.descriptorAndLocation', { descriptor, location }) : descriptor,
+          })}
+        </p>
+        <p className="flex flex-wrap gap-x-4 text-meta text-text-2">
+          <span>{jobTypeLabel}</span>
+          <span>{pay}</span>
+          <span>{t('candidate.jobs.posted', { days: postedDays })}</span>
+        </p>
+      </header>
 
-        <section aria-labelledby="needs" className="flex flex-col gap-3">
-          <h2 id="needs" className={section}>
-            {t('candidate.job.needsTitle')}
-          </h2>
-          <p className="text-text-2">{t('candidate.job.needsIntro')}</p>
-          <ul className="divide-y divide-border rounded-card border border-border bg-surface">
-            {competencies.map((c, i) => (
-              <li key={i} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                <div className="min-w-0">
-                  <h3 className="text-card text-text">{c.name}</h3>
-                  <p className="mt-1 text-text-2">
-                    <span className="sr-only">{t('candidate.job.evidence')} </span>
-                    {c.evidenceExpected}
-                  </p>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-col gap-6 lg:flex-[7]">
+          <section aria-labelledby="about" className={card}>
+            <h2 id="about" className={section}>
+              {t('candidate.job.aboutTitle')}
+            </h2>
+            {description ? (
+              <p className="max-w-[68ch] text-body whitespace-pre-line">{description}</p>
+            ) : (
+              <p className="text-text-2">{t('candidate.job.noDescription')}</p>
+            )}
+            <dl className="flex flex-wrap gap-x-8 gap-y-2">
+              {facts.map(([term, value]) => (
+                <div key={term} className="flex flex-col">
+                  <dt className="text-meta text-text-2">{term}</dt>
+                  <dd>{value}</dd>
                 </div>
-                <p className="shrink-0">
-                  <span className="sr-only">{t('candidate.job.levelLabel')} </span>
-                  <LevelMeter level={c.levelNeeded} label={t('candidate.job.level', { level: c.levelNeeded })} />
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
+              ))}
+            </dl>
+          </section>
 
-        <section aria-labelledby="judged" className="flex flex-col gap-3">
-          <h2 id="judged" className={section}>
-            {t('candidate.job.judgedTitle')}
+          <section aria-labelledby="needs" className="flex flex-col gap-3">
+            <h2 id="needs" className={section}>
+              {t('candidate.job.needsTitle')}
+            </h2>
+            <p className="text-text-2">{t('candidate.job.needsIntro')}</p>
+            <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+              {competencies.map((c, i) => (
+                <li key={i} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                  <div className="min-w-0">
+                    <h3 className="text-card text-text">{c.name}</h3>
+                    <p className="mt-1 text-text-2">
+                      <span className="sr-only">{t('candidate.job.evidence')} </span>
+                      {candidateEvidenceText(c, (name) => t('candidate.job.evidenceFallback', { name }))}
+                    </p>
+                  </div>
+                  <p className="shrink-0">
+                    <span className="sr-only">{t('candidate.job.levelLabel')} </span>
+                    <LevelMeter level={c.levelNeeded} label={t('candidate.job.level', { level: c.levelNeeded })} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="judged" className="flex flex-col gap-3">
+            <h2 id="judged" className={section}>
+              {t('candidate.job.judgedTitle')}
+            </h2>
+            <ul className="flex list-disc flex-col gap-1.5 ps-5 text-text">
+              <li>{t('candidate.job.judgedWork')}</li>
+              <li>{t('candidate.job.judgedClaims')}</li>
+              <li>{t('candidate.job.judgedPerson')}</li>
+            </ul>
+          </section>
+        </div>
+
+        {/* One primary button: in view at the side on wide screens, a bar fixed at the bottom on phones. */}
+        <aside
+          aria-labelledby="apply-card"
+          className="fixed inset-x-0 bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-surface p-4 shadow-1 lg:sticky lg:top-6 lg:inset-x-auto lg:bottom-auto lg:flex-[4] lg:gap-3 lg:rounded-card lg:border lg:p-6"
+        >
+          <h2 id="apply-card" className="sr-only lg:not-sr-only lg:font-display lg:text-section">
+            {t('candidate.job.applyTitle')}
           </h2>
-          <ul className="flex list-disc flex-col gap-1.5 ps-5 text-text">
-            <li>{t('candidate.job.judgedWork')}</li>
-            <li>{t('candidate.job.judgedClaims')}</li>
-            <li>{t('candidate.job.judgedPerson')}</li>
-          </ul>
-        </section>
+          <Link href={`/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>
+            {t('candidate.job.apply')}
+          </Link>
+          {!signedIn && <p className="text-meta text-text-2">{t('candidate.job.accountNeeded')}</p>}
+        </aside>
       </div>
-      {/* Deviations from the CJob artboard: no CV check or Plus gap-report cards until their tickets ship (AIV-P1-095);
-          "You need a free account to apply." beside Apply, by owner decision (AIV-P3-016). */}
     </article>
   );
 }

@@ -9,7 +9,8 @@ BEGIN
     -- Revoke first, so this file is the whole set: a column taken off the list loses its grant.
     REVOKE ALL ON jobs.public_job FROM aivera_public;
     GRANT USAGE ON SCHEMA jobs TO aivera_public;
-    GRANT SELECT (slug, title, job_type, descriptor, location, pay_min_minor, pay_max_minor, pay_currency,
+    GRANT SELECT (slug, title, job_type, descriptor, location, pay_min_minor, pay_max_minor, pay_currency, description,
+      contract, work_pattern,
       competencies, posted_at, open, paused, workspace_id) ON jobs.public_job TO aivera_public;
   END IF;
 END $$;

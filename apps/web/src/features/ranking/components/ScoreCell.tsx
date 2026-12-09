@@ -40,6 +40,8 @@ export function ScoreCell({
       <span className="inline-flex flex-wrap items-center gap-2">
         {t('ranking.notScored')}
         <NotYet />
+        {/* AIV-P1-325: assessed, but nothing cited, so no match is shown. */}
+        {row.noEvidence && <span className="text-meta text-text-2">{t('ranking.noEvidence')}</span>}
       </span>
     );
   const target = row.reassess;

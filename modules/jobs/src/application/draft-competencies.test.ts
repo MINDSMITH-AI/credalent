@@ -381,6 +381,42 @@ describe('Scenario: Server validation follows the catalogue (AIV-P2-044)', () =>
   });
 });
 
+// Feature: Seeded jobs ask for competencies that belong to their family (AIV-P1-373).
+describe('Scenario: Drafting does not add off-family competencies', () => {
+  const types = CATALOGUE_V1.jobTypes;
+  // SAFETY: mutation check: `inFamily` -> `() => true` in draft-competencies.ts -> this test failed (other families kept)
+  it.each(types.map((t, i) => [t.key, i] as const))('a %s draft keeps its own family only', async (jobType, i) => {
+    const own = types[i]?.starterCompetencies ?? [];
+    const others = types.filter((t) => t.key !== jobType).map((t) => t.starterCompetencies[0] ?? '');
+    const [first] = answer.competencies;
+    const named = (name: string) => ({ ...first, name });
+    const [suggestion] = answer.suggestions;
+    const completion = {
+      ...answer,
+      competencies: [...own.slice(0, 2), ...others].map(named),
+      suggestions: [own[2] ?? '', types[(i + 1) % types.length]?.starterCompetencies[1] ?? ''].map((name) => ({
+        ...suggestion,
+        name,
+      })),
+    };
+    const draft = await setup(completion).drafting.draftCompetencies(workspaceId, { ...input, jobType }, CATALOGUE_V1);
+    expect(draft.competencies.map((c) => c.name)).toEqual(own.slice(0, 2));
+    expect(draft.suggestions.map((c) => c.name)).toEqual([own[2]]);
+    expect(draft.competencies.map((c) => c.weightPercent).reduce((sum, w) => sum + w, 0)).toBe(100);
+  });
+
+  it('keeps a competency the catalogue does not know: the description stated it', async () => {
+    const [first] = answer.competencies;
+    const sales = { ...answer, competencies: [{ ...first, name: 'Arabic client meetings' }], suggestions: [] };
+    const draft = await setup(sales).drafting.draftCompetencies(
+      workspaceId,
+      { ...input, jobType: 'sales' },
+      CATALOGUE_V1,
+    );
+    expect(draft.competencies.map((c) => c.name)).toEqual(['Arabic client meetings']);
+  });
+});
+
 describe('Scenario: The guard drops only what it must and the draft stands (AIV-P1-152)', () => {
   const proxyLine = 'Should have worked in a product company.';
   const withProxy = {

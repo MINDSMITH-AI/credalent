@@ -126,30 +126,44 @@ afterAll(async () => {
 describe('Feature: Public read model of published jobs', () => {
   it('Scenario: Publishing a job creates its public listing', async () => {
     expect(await listed()).toEqual([]);
-    await as((ctx) => jobs.publishJob(ctx, sae, { publicDescriptor: 'A BNPL fintech' }));
+    await as((ctx) =>
+      jobs.publishJob(ctx, sae, { publicDescriptor: 'A BNPL fintech', contract: 'permanent', workPattern: 'hybrid' }),
+    );
     const [job] = await publicJobs.listPublicJobs();
     expect(job).toMatchObject({
       title: 'Senior AI Engineer',
       descriptor: 'A BNPL fintech',
       location: 'DIFC, Dubai',
       payBand: { minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' },
+      // AIV-P1-374: "About the role", from the team's own job.
+      description: 'Senior AI Engineer, synthetic.',
+      contract: 'permanent',
+      workPattern: 'hybrid',
       postedAt: NOW,
     });
     expect(job?.slug).toMatch(/^senior-ai-engineer-[0-9a-f]{12}$/);
     expect(job?.competencies).toHaveLength(6);
+    // AIV-P1-374: the candidate-facing text only; this rubric states none, so the page words a fallback.
     expect(job?.competencies[0]).toEqual({
       name: 'LLM systems in production',
-      evidenceExpected: 'A shipped system with real users, and their part in it',
+      candidateEvidence: null,
       levelNeeded: 4,
     });
   });
 
-  it('Scenario: Hidden fields never leave the server', async () => {
+  // SAFETY: mutation check: toPublicJob returned the stored competencies as is -> this test failed (recruiter text read)
+  it("Scenario: Hidden fields never leave the server, the recruiter's rubric wording included (AIV-P1-374)", async () => {
     const found = await publicJobs.findPublicJob(await slugOf('Senior AI Engineer'));
     if (!found?.open) throw new Error('expected an open job');
     const json = JSON.stringify(toPublicJobJson(found.job));
-    for (const hidden of ['weight', 'workspace', sae, demo, 'client', 'score', 'candidate', 'Ships.'])
+    for (const hidden of ['weight', 'workspace', sae, demo, 'client', 'score', 'candidate"', 'Ships.', 'their part'])
       expect(json).not.toContain(hidden);
+    // A listing written before AIV-P1-374 holds the recruiter's wording in its stored competencies: still never read.
+    await admin.execute(sql`update jobs.public_job set competencies = jsonb_build_array(jsonb_build_object('name', 'Old',
+      'evidenceExpected', 'Something they kept running', 'levelNeeded', 3)) where job_id = ${sae}`);
+    const old = await publicJobs.findPublicJob(await slugOf('Senior AI Engineer'));
+    expect(old?.open && old.job.competencies).toEqual([{ name: 'Old', candidateEvidence: null, levelNeeded: 3 }]);
+    await as((ctx) => jobs.publishJob(ctx, sae, { publicDescriptor: 'A BNPL fintech' }));
   });
 
   it('Scenario: Pay band not disclosed', async () => {
@@ -205,7 +219,8 @@ describe('Feature: Public read model of published jobs', () => {
   it("aivera_public's only privileges are SELECT on public_job's public columns and the portal_token, pack_share, time_offers and candidate_links lookup columns", async () => {
     const reach = await admin.execute<{ what: string }>(sql`
       with public_columns(name) as (values ('slug'), ('title'), ('job_type'), ('descriptor'), ('location'),
-        ('pay_min_minor'), ('pay_max_minor'), ('pay_currency'), ('competencies'), ('posted_at'), ('open'), ('paused'),
+        ('pay_min_minor'), ('pay_max_minor'), ('pay_currency'), ('description'), ('contract'), ('work_pattern'),
+        ('competencies'), ('posted_at'), ('open'), ('paused'),
         ('workspace_id'))
       select 'table ' || n.nspname || '.' || c.relname as what
         from pg_class c join pg_namespace n on n.oid = c.relnamespace

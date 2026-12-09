@@ -6,8 +6,9 @@ import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer:
-// Sara Al Qahtani (68%), Arjun Menon (64%), Tarek Mansour (63%), Huda Al Mansoori (61%), Daniel Novak (55%) and Priya
-// Nair (49%); only Sara, Arjun, Huda and Daniel have skill levels written, and nobody is suggested Interview, so the page
+// Sara Al Qahtani (68%), Arjun Menon (64%), Huda Al Mansoori (61%) and Daniel Novak (55%), then Tarek Mansour and Priya
+// Nair, not yet scored (no evidence, AIV-P1-325); only Sara, Arjun, Huda and Daniel have skill levels written, and
+// nobody is suggested Interview, so the page
 // names no safest pick here (the rule with one is unit- and component-tested: compare.test.ts, Compare.test.tsx). The
 // model is stubbed at the port: ai-fixtures.json answers the trio's trade-offs prompt, and fails the prompt for Arjun and
 // Huda alone with a 503.
@@ -34,7 +35,7 @@ const row = (page: Page, name: string) => grid(page).getByRole('row', { name: ne
 const lines = (page: Page) => page.getByRole('region', { name: 'What the figures say' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
 const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'];
-const SIX = ['Priya Nair', 'Daniel Novak', 'Huda Al Mansoori', 'Tarek Mansour', 'Arjun Menon', 'Sara Al Qahtani'];
+const SIX = ['Priya Nair', 'Tarek Mansour', 'Daniel Novak', 'Huda Al Mansoori', 'Arjun Menon', 'Sara Al Qahtani'];
 
 test('Scenario: Three compared, one row per competency, with computed stars and recommendation lines', async ({
   page,

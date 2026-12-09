@@ -23,8 +23,8 @@ import {
 import { InterviewError } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import { createIdentity } from '@credalent/identity/composition';
-import { JobError } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { JobError, offFamily } from '@credalent/jobs';
+import { createApprovedRubricReads, createCatalogueReads, createJobs } from '@credalent/jobs/composition';
 import { SeedAdminEmailInvalid, seedDemo, SEED_ISSUER } from '@credalent/seed';
 import { CANDIDATES, EVIDENCE, INDUSTRY_JOBS, PACK } from '@credalent/seed/cast';
 import { ForbiddenError, WorkspaceError } from '@credalent/workspaces';
@@ -456,6 +456,47 @@ describe('Scenario: Seeding a fresh database', () => {
       const sara = candidates.find((c) => c.name === 'Sara Al Qahtani');
       expect([sara?.latest?.backedScore, sara?.latest?.upperBound]).toEqual([75, 100]);
     });
+  });
+
+  // AIV-P1-325, AIV-P1-373: the seed audit query. Claims count zero, and every number rests on items that exist.
+  it('Scenario: The seed is clean: no score without cited evidence, and every cited id is a seeded evidence item', async () => {
+    expect(
+      await count(sql`select count(*) as n from assessment.result r
+        where (r.backed_score > 0 or r.upper_bound > 0)
+          and not jsonb_path_exists(r.competencies, '$[*] ? (@.proven.itemIds.size() > 0 || @.claimItemIds.size() > 0)')`),
+    ).toBe(0);
+    expect(
+      await count(sql`select count(*) as n from assessment.result r
+        where jsonb_path_exists(r.competencies, '$[*] ? (@.proven.level > 0 && @.proven.itemIds.size() == 0)')`),
+    ).toBe(0);
+    // Every proven or claimed citation names an evidence item the seed recorded for that candidate.
+    expect(
+      await count(sql`select count(*) as n from assessment.result r,
+          jsonb_path_query(r.competencies, '$[*].proven.itemIds[*]') cited
+        where not exists (select 1 from evidence.item i
+          where i.id = (cited #>> '{}')::uuid and i.candidate_id = r.candidate_id)`),
+    ).toBe(0);
+    expect(
+      await count(sql`select count(*) as n from assessment.result r,
+          jsonb_path_query(r.competencies, '$[*].claimItemIds[*]') cited
+        where not exists (select 1 from evidence.item i
+          where i.id = (cited #>> '{}')::uuid and i.candidate_id = r.candidate_id)`),
+    ).toBe(0);
+    expect(await count(sql`select count(*) as n from assessment.result where backed_score > 0`)).toBeGreaterThan(0);
+  });
+
+  it('Scenario Outline: Each job lists only competencies of its family (AIV-P1-373)', async () => {
+    const catalogue = await createCatalogueReads(app).getPublishedCatalogue();
+    const rows = await admin.execute<{ title: string; job_type: string; name: string }>(sql`select j.title, j.job_type,
+        c.name from jobs.job j join jobs.rubric_version v on v.job_id = j.id join jobs.competency c on c.rubric_version_id = v.id
+      where j.workspace_id = ${workspaceId}`);
+    expect(rows.length).toBeGreaterThan(0);
+    // SAFETY: mutation check: QA Automation Engineer seeded as a sales job in cast.ts -> this test failed (its QA starters)
+    expect(rows.filter((r) => offFamily(catalogue, r.job_type, r.name)).map((r) => `${r.title}: ${r.name}`)).toEqual(
+      [],
+    );
+    const engineering = ['software_engineering', 'qa_test_automation', 'ai_llm_engineering', 'devops_sre', 'data_ml'];
+    expect(rows.filter((r) => r.name === 'Testing and quality' && !engineering.includes(r.job_type))).toEqual([]);
   });
 
   // SAFETY: mutation check: removed authorize(ctx, 'workspace.settings') in purgeSyntheticApplications -> this test failed (resolved)

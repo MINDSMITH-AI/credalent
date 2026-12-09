@@ -22,9 +22,11 @@ import {
 import {
   COMPETENCY_ORIGINS,
   COMPETENCY_TYPES,
+  CONTRACTS,
   DEADLINE_KINDS,
   JOB_STAGES,
   RUBRIC_STATUSES,
+  WORK_PATTERNS,
   type PublicListing,
 } from '../domain/job.ts';
 import { CATALOGUE_STATUSES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
@@ -73,6 +75,9 @@ export const job = jobs
       // How the candidate site names the employer; never the client's name (AIV-P1-015).
       publicDescriptor: text('public_descriptor'),
       publishedAt: timestamp('published_at', { withTimezone: true }),
+      // Stated on publishing, for candidates (AIV-P1-374); null when not stated.
+      contract: text({ enum: CONTRACTS }),
+      workPattern: text('work_pattern', { enum: WORK_PATTERNS }),
       payMinMinor: integer('pay_min_minor'),
       payMaxMinor: integer('pay_max_minor'),
       payCurrency: text('pay_currency'),
@@ -105,6 +110,9 @@ export const job = jobs
         'job_stage_before_close_check',
         sql`${t.stageBeforeClose} is null or (${t.stage} = 'closed' and ${t.stageBeforeClose} in ('defining_rubric', 'collecting_evidence', 'round_1', 'decision'))`,
       ),
+      // Must list exactly CONTRACTS and WORK_PATTERNS.
+      check('job_contract_check', sql`${t.contract} in ('permanent', 'fixed_term', 'freelance')`),
+      check('job_work_pattern_check', sql`${t.workPattern} in ('on_site', 'hybrid', 'remote')`),
       check(
         'job_pay_band_check',
         sql`(${t.payMinMinor} is null and ${t.payMaxMinor} is null and ${t.payCurrency} is null) or (0 <= ${t.payMinMinor} and ${t.payMinMinor} <= ${t.payMaxMinor} and ${t.payCurrency} ~ '^[A-Z]{3}$')`,
@@ -194,6 +202,8 @@ export const competency = jobs
       rubricVersionId: uuid('rubric_version_id').notNull(),
       name: text().notNull(),
       evidenceExpected: text('evidence_expected').notNull(),
+      // The same expectation in the candidate's second person (AIV-P1-374); null shows the candidate site's fallback.
+      candidateEvidence: text('candidate_evidence'),
       weightPercent: integer('weight_percent').notNull(),
       levelNeeded: integer('level_needed').notNull(),
       type: text({ enum: COMPETENCY_TYPES }).notNull(),
@@ -250,6 +260,11 @@ export const publicJob = jobs
       payMinMinor: integer('pay_min_minor'),
       payMaxMinor: integer('pay_max_minor'),
       payCurrency: text('pay_currency'),
+      // "About the role" (AIV-P1-374): checked by the job table's own constraints when written.
+      description: text(),
+      contract: text({ enum: CONTRACTS }),
+      workPattern: text('work_pattern', { enum: WORK_PATTERNS }),
+      // Rows written before AIV-P1-374 hold the recruiter's `evidenceExpected`; reads keep only candidate fields.
       competencies: jsonb().$type<PublicListing['competencies']>().notNull(),
       postedAt: timestamp('posted_at', { withTimezone: true }).notNull(),
       open: boolean().notNull(),

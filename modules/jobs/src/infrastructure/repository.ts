@@ -24,6 +24,7 @@ const toJob = ({
 const competencyColumns = {
   name: competency.name,
   evidenceExpected: competency.evidenceExpected,
+  candidateEvidence: competency.candidateEvidence,
   weightPercent: competency.weightPercent,
   levelNeeded: competency.levelNeeded,
   type: competency.type,
@@ -116,12 +117,14 @@ export function jobStore(tx: Tx): JobStore {
         );
       return row ?? null;
     },
-    competencies(workspaceId, versionId) {
-      return tx
+    async competencies(workspaceId, versionId) {
+      const rows = await tx
         .select(competencyColumns)
         .from(competency)
         .where(and(eq(competency.workspaceId, workspaceId), eq(competency.rubricVersionId, versionId)))
         .orderBy(asc(competency.position));
+      // Only when stated (AIV-P1-374), so a rubric without candidate-facing text reads as it did before.
+      return rows.map(({ candidateEvidence, ...c }) => (candidateEvidence === null ? c : { ...c, candidateEvidence }));
     },
     competencyNames(workspaceId, versionId) {
       return tx
@@ -235,6 +238,9 @@ export function jobStore(tx: Tx): JobStore {
         payMinMinor: listing.payBand?.minMinor ?? null,
         payMaxMinor: listing.payBand?.maxMinor ?? null,
         payCurrency: listing.payBand?.currency ?? null,
+        description: listing.description,
+        contract: listing.contract,
+        workPattern: listing.workPattern,
         competencies: listing.competencies,
         postedAt,
         open: true,
@@ -306,6 +312,8 @@ export async function approvedRubric(
   id: string;
   competencies: (Pick<Competency, 'name' | 'evidenceExpected' | 'weightPercent' | 'levelNeeded' | 'type'> & {
     id: string;
+    /** The candidate-facing wording (AIV-P1-374), or null; only the candidate site reads it. */
+    candidateEvidence: string | null;
     /** The domain pack that seeded it (AIV-P1-064), or null; the first pass asks a QA job for automation code (AIV-P1-020). */
     packKey: string | null;
   })[];
@@ -365,6 +373,7 @@ async function readApproved(tx: Tx, workspaceId: string, jobId: string) {
       id: competency.id,
       name: competency.name,
       evidenceExpected: competency.evidenceExpected,
+      candidateEvidence: competency.candidateEvidence,
       weightPercent: competency.weightPercent,
       levelNeeded: competency.levelNeeded,
       type: competency.type,

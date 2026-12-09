@@ -26,7 +26,11 @@ test('Scenario: the counts, the top 3 and everyone best first, with no verdict w
   await expect(counts).toContainText('Verify first3');
   await expect(counts).toContainText('Best match');
   const top = page.getByRole('region', { name: 'Your top 3' });
-  await expect(top.getByRole('heading', { level: 3 })).toHaveText(['Sara Al Qahtani', 'Arjun Menon', 'Tarek Mansour']);
+  await expect(top.getByRole('heading', { level: 3 })).toHaveText([
+    'Sara Al Qahtani',
+    'Arjun Menon',
+    'Huda Al Mansoori',
+  ]);
   // Sara (68) is strictly ahead of Arjun (64): she is the top pick, named in words beside the highlight.
   await expect(top.getByText('#1 · Top pick')).toBeVisible();
   await expect(top.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' })).toBeVisible();
@@ -47,11 +51,11 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(table).not.toContainText('Verify first');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /^Verify first/ })).toBeChecked();
-  // Each keeps their overall rank: Huda is #4, after Tarek, who is not in this bucket.
+  // Each keeps their overall rank. Tarek, with no evidence, is not yet scored (AIV-P1-325) and in no bucket.
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('1Sara Al Qahtani');
   await expect(rows.nth(1)).toContainText('2Arjun Menon');
-  await expect(rows.nth(2)).toContainText('4Huda Al Mansoori');
+  await expect(rows.nth(2)).toContainText('3Huda Al Mansoori');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');

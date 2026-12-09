@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db/client';
 import { and, desc, eq } from 'drizzle-orm';
-import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
+import { candidateCompetencies, type PublicJob, type PublicJobLookup } from '../domain/public-job.ts';
 import { jobTitle } from './repository.ts';
 import { publicJob } from './schema.ts';
 
@@ -14,14 +14,18 @@ const columns = {
   payMinMinor: publicJob.payMinMinor,
   payMaxMinor: publicJob.payMaxMinor,
   payCurrency: publicJob.payCurrency,
+  description: publicJob.description,
+  contract: publicJob.contract,
+  workPattern: publicJob.workPattern,
   competencies: publicJob.competencies,
   postedAt: publicJob.postedAt,
 };
 
 type Row = { [K in keyof typeof columns]: (typeof publicJob.$inferSelect)[K] };
 
-const toPublicJob = ({ payMinMinor, payMaxMinor, payCurrency, ...row }: Row): PublicJob => ({
+const toPublicJob = ({ payMinMinor, payMaxMinor, payCurrency, competencies, ...row }: Row): PublicJob => ({
   ...row,
+  competencies: candidateCompetencies(competencies),
   payBand:
     payMinMinor !== null && payMaxMinor !== null && payCurrency !== null
       ? { minMinor: payMinMinor, maxMinor: payMaxMinor, currency: payCurrency }

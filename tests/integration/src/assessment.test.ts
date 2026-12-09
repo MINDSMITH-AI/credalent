@@ -395,6 +395,110 @@ describe('Claims-only candidates rank in tied bands (AIV-P1-244)', () => {
   });
 });
 
+// Feature: A match is only shown from cited evidence (AIV-P1-325).
+/** A job with an approved two-competency rubric in the workspace, and its rubric as assessment reads it. */
+const approvedJob = (workspaceId: string) =>
+  as(ALEX, workspaceId, async (ctx) => {
+    const jobs = createJobs(workspaces, audit, () => NOW);
+    const job = await jobs.createJob(ctx, {
+      title: 'Senior AI Engineer',
+      jobType: 'ai_llm_engineering',
+      description: 'Senior AI Engineer, synthetic job for the cited-evidence guard.',
+      synthetic: true,
+    });
+    const saved = await jobs.saveRubric(ctx, job.id, {
+      successStatement: 'Ships reliable work.',
+      competencies: [60, 40].map((weightPercent, i) => ({
+        name: `Competency ${i + 1}`,
+        evidenceExpected: `Evidence of competency ${i + 1}`,
+        weightPercent,
+        levelNeeded: 3,
+        type: 'mandatory' as const,
+        origin: 'from_description' as const,
+      })),
+    });
+    const sent = await jobs.submitRubric(ctx, saved.id);
+    await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+    const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, workspaceId, job.id);
+    if (!rubric) throw new Error('The rubric was not approved.');
+    return { jobId: job.id, rubric: { versionId: rubric.id, competencies: rubric.competencies } };
+  });
+const assessOn = (workspaceId: string, jobId: string, rubric: RubricInput, candidateId: string) =>
+  as(ALEX, workspaceId, async (ctx) =>
+    assessment.assessCandidate(ctx, {
+      candidateId,
+      jobId,
+      rubric,
+      evidence: await evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
+    }),
+  );
+const realWork = (candidateId: string, jobId: string, competencyId: string): RecordEvidenceInput => {
+  const input = harness(competencyId, 4);
+  return {
+    ...input,
+    candidateId,
+    items: input.items.map((item) => ({ ...item, competencies: [{ jobId, competencyId, level: 4 }] })),
+  };
+};
+const insertResult = (workspaceId: string, backed: number, competencies: unknown[]) =>
+  withWorkspace(app, workspaceId, (tx) =>
+    tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
+          backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
+        values (${crypto.randomUUID()}, ${workspaceId}, ${crypto.randomUUID()}, ${JOB}, ${RUBRIC.versionId}, ${backed},
+          ${backed}, 0, 2, '[]'::jsonb, 'Low', ${JSON.stringify(competencies)}::jsonb, ${NOW.toISOString()})`),
+  );
+
+describe('A match is only shown from cited evidence (AIV-P1-325)', () => {
+  // SAFETY: mutation check: removed result_cited_check from migration 0018 -> this test failed (the 63 was stored)
+  it('An uncited score is refused: the write is rejected and nothing is stored', async () => {
+    const count = async () =>
+      (
+        await withWorkspace(app, w1, (tx) =>
+          tx.execute<{ n: number }>(sql`select count(*)::int as n from assessment.result`),
+        )
+      )[0]?.n;
+    const before = await count();
+    await expect(insertResult(w1, 63, [])).rejects.toThrow(/result_cited_check/);
+    const uncited = {
+      competencyId: RETRIEVAL,
+      weightPercent: 60,
+      levelNeeded: 4,
+      mandatory: true,
+      proven: { level: 3, itemIds: [] },
+      claimedLevel: 3,
+      claimItemIds: [],
+    };
+    await expect(insertResult(w1, 0, [uncited])).rejects.toThrow(/result_cited_check/);
+    expect(await count()).toBe(before);
+  });
+
+  it('No evidence means no match: listed after every scored person, "Not yet scored"; another workspace changes nothing', async () => {
+    const tarek = crypto.randomUUID();
+    const arjun = crypto.randomUUID();
+    const { jobId, rubric } = await approvedJob(w1);
+    const [first] = rubric.competencies;
+    await as(ALEX, w1, (ctx) => evidence.recordEvidence(ctx, realWork(arjun, jobId, first?.id ?? '')));
+    // Tarek first, so neither the clock nor the order assessed puts Arjun ahead.
+    expect((await assessOn(w1, jobId, rubric, tarek)).backedScore).toBe(0);
+    await assessOn(w1, jobId, rubric, arjun);
+    const ranking = () => as(ALEX, w1, (ctx) => assessment.listRanking(ctx, jobId));
+    const before = await ranking();
+    if (before.status !== 'ranked') throw new Error('Not ranked');
+    expect(before.rows.map((r) => [r.candidateId, r.rank, r.notYetScored, r.backedScore, r.meetsNeed])).toEqual([
+      [arjun, 1, false, 60, 1],
+      [tarek, 2, true, 0, 0],
+    ]);
+
+    // Scenario: Two workspaces. W2 scores the same person id with evidence on its own job.
+    const other = await approvedJob(w2);
+    await as(ALEX, w2, (ctx) =>
+      evidence.recordEvidence(ctx, realWork(tarek, other.jobId, other.rubric.competencies[0]?.id ?? '')),
+    );
+    expect((await assessOn(w2, other.jobId, other.rubric, tarek)).backedScore).toBe(60);
+    expect(await ranking()).toEqual(before);
+  });
+});
+
 describe("My desk's rankings for every job (AIV-P1-266)", () => {
   const FAISAL = '0190d4a2-0000-7000-8000-0000000fa15a';
   let falcon: string;

@@ -176,9 +176,11 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
     /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?64%up to 76 if claims holdRe-assess/,
   );
-  await expect(rows.nth(2)).toHaveText(
-    /^Select Tarek Mansour3Tarek MansourNew(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?63%up to 80 if claims hold/,
-  );
+  await expect(rows.nth(2)).toHaveText(/^Select Huda Al Mansoori3Huda Al Mansoori.*61%up to 82 if claims hold/);
+  // AIV-P1-325: Tarek has no evidence: no match, after every scored person, still listed.
+  const tarek = rows.filter({ hasText: 'Tarek Mansour' });
+  await expect(tarek).toContainText('Not yet scoredNot yet availableNo evidence to score yet');
+  await expect(tarek).not.toContainText('%');
   await expect(page.getByText(`8 of 9 assessed. ${FAIRNESS}`)).toBeVisible();
 });
 
