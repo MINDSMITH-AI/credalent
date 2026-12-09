@@ -414,11 +414,11 @@ describe('second factor (AIV-P1-396)', () => {
     ]);
   });
 
-  // Scenario: Google sign-in cannot open the console: a Google token never proves a second factor.
-  it('a Google sign-in is marked and proves no second factor, whatever its claims say', async () => {
-    const token = await signInWith('google', { amr: ['mfa'] });
-    expect(token).toMatchObject({ google: true });
-    expect(token).not.toHaveProperty('mfaAt');
+  // Scenario: A Google sign-in counts as the second factor (ADR-012 point 10, amended 9 Dec 2026).
+  // SAFETY: mutation check: set mfaAt back to null for Google in the jwt callback -> this test failed
+  it('a Google sign-in is marked and counts as the second factor at sign-in, whatever its claims say', async () => {
+    const token = await signInWith('google', {});
+    expect(token).toMatchObject({ google: true, mfaAt: token?.['signedInAt'] });
   });
 
   // Scenario: The browser cannot learn who is an operator.

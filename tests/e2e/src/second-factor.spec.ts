@@ -3,11 +3,13 @@ import { signIn } from './auth.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-396 (ADR-012 point 10): the console and admin settings need a second factor that the tenant's ID token proves
-// (`amr` lists "mfa"); the mocked tenant's "Second factor" box plays the tenant's MFA policy (tests/e2e/mock-oidc.ts).
+// (`amr` lists "mfa"), or a Google sign-in, which counts as one (amended 9 Dec 2026); the mocked tenant's "Second
+// factor" box plays the tenant's MFA policy (tests/e2e/mock-oidc.ts).
 // Synthetic people only (docs/00-product/personas.md): Pia Platform is an operator, Alex is admin of "Demo Hiring Co".
 
 const PIA = 'pia.platform@example.com';
-const MFA_COPY = 'Sign in again with your password and a second factor, such as a code sent to your email.';
+const MFA_COPY =
+  'Sign in again with Google, or with your password and a second factor, such as a code sent to your email.';
 
 async function expectStepUp(page: Page, next: string) {
   await expect(page).toHaveURL(`/sign-in?next=${encodeURIComponent(next)}&error=mfa_required`);
@@ -47,6 +49,14 @@ for (const path of ['/app/settings', '/app/settings/members'])
     await signIn(page, { email: 'alex@example.com' });
     await expect(page).toHaveURL(/\/app\/settings$/);
   });
+
+// ADR-012 point 10, amended 9 Dec 2026: a Google sign-in counts as the second factor for admin settings too.
+test('Scenario: An admin signed in with Google opens workspace settings', async ({ page }) => {
+  await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter', button: 'Continue with Google' });
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto('/app/settings/members');
+  await expect(page).toHaveURL(/\/app\/settings\/members$/);
+});
 
 // AIV-P1-398 with AIV-P1-396: "Sign out everywhere" stays within reach of an admin whose second factor is missing.
 test('an admin without a second factor still reaches Sign out everywhere', async ({ page }) => {

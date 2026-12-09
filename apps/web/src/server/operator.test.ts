@@ -2,7 +2,6 @@ import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyStatusChange,
-  consoleRefusal,
   dashboardReads,
   getCatalogueVersion,
   getWorkspaceFacts,
@@ -176,22 +175,18 @@ describe('platformOperator', () => {
     await expect(platformOperator()).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops&error=mfa_required');
   });
 
-  // Scenario: Google sign-in cannot open the console (AIV-P1-396).
-  // SAFETY: mutation check: removed the google check from platformOperator -> this test failed
-  it('an operator signed in with Google gets 403, and the 403 page says why', async () => {
+  // Scenario: An operator signed in with Google opens the console (ADR-012 point 10, amended 9 Dec 2026).
+  // SAFETY: mutation check: put back `if (proof?.google) forbidden()` in platformOperator -> this test failed
+  it('an operator signed in with Google opens the console', async () => {
     session.mockResolvedValue(THEO);
     operatorSession.mockResolvedValue({ ...MFA, google: true });
-    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
-    expect(await consoleRefusal()).toBe('google');
+    await expect(platformOperator()).resolves.toMatchObject({ userId: THEO });
   });
 
-  it('the 403 page gives the usual copy to anyone else', async () => {
+  it('a Google sign-in is no way in for someone not on the list', async () => {
     session.mockResolvedValue(ALEX);
     operatorSession.mockResolvedValue({ ...MFA, operator: false, google: true });
-    expect(await consoleRefusal()).toBeNull();
-    session.mockResolvedValue(PIA);
-    operatorSession.mockResolvedValue(MFA);
-    expect(await consoleRefusal()).toBeNull();
+    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 
   // A non-operator is refused before the flag is read: the other order would send them to sign in, round and round.

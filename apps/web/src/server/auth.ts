@@ -379,8 +379,9 @@ export function authConfig(
           return { ...token, lastSeen: now, ...(due && { checkedAt: now }) };
         }
         const google = account?.provider === 'google';
-        // Only our tenant's token can prove a second factor (AIV-P1-396); Google's never counts for the console.
-        const mfaAt = google ? null : secondFactorAt(profile, auth.mfaAcr, now);
+        // Owner decision (ADR-012 point 10, amended 9 Dec 2026): a Google sign-in counts as the second factor, trusting
+        // Google's own 2-Step Verification, which its token does not show; the tenant's token must prove one.
+        const mfaAt = google ? now : secondFactorAt(profile, auth.mfaAcr, now);
         return {
           sub: user.id,
           remember,

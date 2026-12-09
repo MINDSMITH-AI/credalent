@@ -9,7 +9,6 @@ import { workspaceGate } from '@/features/shell/services/request.ts';
 import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { getSessionUserId } from '@/server/auth';
-import { consoleRefusal } from '@/server/operator';
 import { currentMembership, getWorkspaces } from '@/server/workspace';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,11 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
 // the workspace takes no new work: suspended (AIV-P2-037), waiting for approval or not approved (AIV-P2-039).
 // A signed-in recruiter gets a way forward; anyone else is not told to ask a workspace admin (AIV-P1-346).
 export default async function Forbidden() {
-  const [gate, t, userId, refusal] = await Promise.all([
+  const [gate, t, userId] = await Promise.all([
     workspaceGate(),
     getTranslations(defaultLocale, defaultTimeZone),
     getSessionUserId().catch(() => null),
-    consoleRefusal().catch(() => null),
   ]);
   const member = userId ? await currentMembership().catch(() => null) : null;
   const mine = userId
@@ -40,10 +38,7 @@ export default async function Forbidden() {
     <StatusPage
       code="403"
       title={gate?.title ?? t('access.forbiddenTitle')}
-      body={
-        gate?.body ??
-        (refusal === 'google' ? t('access.consoleNeedsMfa') : t(member ? 'access.forbidden' : 'access.forbiddenGuest'))
-      }
+      body={gate?.body ?? t(member ? 'access.forbidden' : 'access.forbiddenGuest')}
     >
       {!userId && <SignInLink label={t('access.signIn')} />}
       {userId && (
