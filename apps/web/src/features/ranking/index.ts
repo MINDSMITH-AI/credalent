@@ -2,6 +2,8 @@
 // suggestion badge, for Compare in Simple mode (AIV-P1-265).
 export { MeetsNeedCell, NextActionCell, SuggestionBadge } from './components/RankingTable.tsx';
 export { ScoreCell } from './components/ScoreCell.tsx';
+// One score notation on every page, "68 of 100, up to 84" (AIV-P1-328).
+export { Score } from './components/Score.tsx';
 export { StageLine } from './components/StageLine.tsx';
 // "Add to decision pack" with its preview-confirm, for Compare's "Add these to a decision pack" (AIV-P1-165 §10).
 export { AddToPack } from './components/AddToPack.tsx';

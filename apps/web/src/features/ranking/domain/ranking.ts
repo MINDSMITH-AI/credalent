@@ -170,6 +170,8 @@ export type RankingData = {
   awaitingRubric: boolean;
   rows: CandidateRow[];
   bulkActions: BulkActionId[];
+  /** Admins and recruiters, who may download the whole ranking as CSV (`ranking.export`, AIV-P1-209). */
+  canExport?: true;
   /** The job's undecided packs, for members who may add to one (AIV-P2-010). */
   packs?: PackChoice[];
   /** The job's title, which an evidence request's message (AIV-P1-038) and a new pack's default name (AIV-P1-290) use. */
@@ -257,7 +259,7 @@ export function tiedRank(
   return tie.to > tie.from ? { rank: tie.from, tiedTo: tie.to } : { rank };
 }
 
-/** The first rows shown before "Show all N" (Candidates artboard). */
+/** The first rows shown before "Show all N" (Candidates artboard), on the Evidence matrix. */
 export const FIRST_ROWS = 7;
 
 export type RankingFilters = {

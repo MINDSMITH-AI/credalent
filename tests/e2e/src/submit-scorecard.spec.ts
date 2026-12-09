@@ -218,7 +218,7 @@ for (const theme of themes) {
     await radio.focus();
     await page.keyboard.press('Space');
     await note.fill(NOTE);
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('Evidence score 55 to 75, out of 100.');
+    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
     await expect(rateOne).toHaveCount(0);
     await expect(
       page.getByRole('radiogroup', { name: /^Your assessment ?: Cost and reliability$/ }).getByRole('radio', {
@@ -235,7 +235,7 @@ for (const theme of themes) {
     });
     await notRecommended.focus();
     await page.keyboard.press('Space');
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('Evidence score 55 to 75, out of 100.');
+    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
 
     // Scenario: Failure leaves nothing half done: the submit never reaches the server.
     await page.route('**/*', (route) =>

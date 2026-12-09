@@ -186,7 +186,7 @@ async function openPack(page: Page, email: string) {
 const record = (page: Page) => page.getByRole('button', { name: 'Record decisions', exact: true });
 
 // AIV-P1-267: the Add CVs step of the pilot path. All three CVs are assessed, so the page shows its done summary; every
-// match is 0 (claims count zero), so all three need more evidence and no best match is named.
+// score is 0 (claims count zero), so all three need more evidence and no highest score is named.
 test('Scenario: The done summary counts the suggestions and decides nothing; "See the results" opens Results', async ({
   page,
 }) => {
@@ -196,7 +196,7 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   await expect(page.getByRole('img', { name: 'Suggestions across 3 candidates' })).toBeVisible();
   for (const word of ['Interview 0', 'Verify first 0', 'Maybe 0', 'Needs evidence 3'])
     await expect(page.getByText(word, { exact: true })).toBeVisible();
-  await expect(page.getByText('No single best match yet')).toBeVisible();
+  await expect(page.getByText('No single highest score yet')).toBeVisible();
   // The page contacts, moves and rejects nobody: its one action is to add more CVs.
   await expect(page.getByRole('main').getByRole('button', { name: 'Add more CVs' })).toBeVisible();
   await page.getByRole('link', { name: 'See the results' }).click();
@@ -232,7 +232,7 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
     'Grouped by the “up to” score, which rests on claims, in bands of 20 points, then by who applied first. Every candidate stays in the list.',
   );
   const rule = page.locator('p').filter({ hasText: 'Candidates with only claims are grouped in bands of 20 points' });
-  const basis = page.getByText('Evidence scores and needed levels met are counted from inspected work.');
+  const basis = page.getByText('Scores and needed levels met are counted from inspected work.');
   for (const hidden of [order, rule, basis]) await expect(hidden).toBeHidden();
   // The order label states the rule actually used: claims, in bands of 20 points on a one-competency guide
   // (AIV-P1-244), under "How this is ordered", opened from the keyboard.
@@ -316,7 +316,7 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const table = await openRanking(page);
-    await table.getByRole('link', { name: 'Maria Santos' }).click();
+    await table.getByRole('link', { name: 'Maria Santos', exact: true }).click();
     await expect(page.getByRole('region', { name: 'At a glance' }).locator('button.bg-action')).toHaveText([
       'Request evidence',
     ]);
@@ -354,7 +354,7 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
     ['Maria Santos', 'Claims only', '60–79'],
   ] as const) {
     await expect(row(name).getByRole('cell').nth(1)).toHaveText(rank);
-    await expect(row(name)).toContainText(`0%up to ${range} if claims hold`);
+    await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);
   }
   await expect(page.getByText('All read against the one competency')).toBeVisible();
   const top = page.getByRole('region', { name: 'Your top 3' });

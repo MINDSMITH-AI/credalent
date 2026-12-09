@@ -19,7 +19,7 @@ async function openProfile(page: Page, name: string) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
-  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name }).focus();
+  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name, exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

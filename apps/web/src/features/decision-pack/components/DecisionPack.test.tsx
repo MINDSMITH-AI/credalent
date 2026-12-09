@@ -275,19 +275,19 @@ describe('DecisionPack', () => {
       ]),
     );
     const top = screen.getByRole('region', { name: 'Summary' });
-    expect(top.textContent).toContain('In order of evidence score, highest first.');
+    expect(top.textContent).toContain('In order of the score backed by evidence, highest first.');
     const rows = within(top)
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(rows).toEqual([
-      'Daniel Novak · 55 of 100 backed by evidence · up to 78 if claims holdHighest evidence score in this pack.Strength: Checked evidence on the heaviest competencies; 412 of 460 commits in her eval harness. · Source: llm-eval-harnessRisk: Cost reduction and Arabic work are claims with nothing to inspect. · Source: CV · Claim, not yet shown in work',
+      'Daniel Novak · 55 of 100 backed by evidence · up to 78 if claims holdHighest score in this pack.Strength: Checked evidence on the heaviest competencies; 412 of 460 commits in her eval harness. · Source: llm-eval-harnessRisk: Cost reduction and Arabic work are claims with nothing to inspect. · Source: CV · Claim, not yet shown in work',
       expect.stringContaining(
-        'Priya Nair · 49 of 100 backed by evidence · up to 77 if claims hold6 points below Daniel Novak on evidence score.',
+        'Priya Nair · 49 of 100 backed by evidence · up to 77 if claims hold6 points below Daniel Novak.',
       ),
       expect.stringContaining(
-        'Maria Santos · 31 of 100 backed by evidence · up to 69 if claims hold18 points below Priya Nair on evidence score.',
+        'Maria Santos · 31 of 100 backed by evidence · up to 69 if claims hold18 points below Priya Nair.',
       ),
-      'Rami Panel · 31 of 100 backed by evidence · up to 40 if claims holdLevel with Maria Santos on evidence score. Listed in the order they joined the pack.Preparing summary',
+      'Rami Panel · 31 of 100 backed by evidence · up to 40 if claims holdLevel with Maria Santos. Listed in the order they joined the pack.Preparing summary',
     ]);
     // The cards follow in the same order; the summary links nowhere, so each name is one link (its card's).
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(

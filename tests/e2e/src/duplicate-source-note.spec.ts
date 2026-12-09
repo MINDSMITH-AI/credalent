@@ -41,6 +41,9 @@ const designNote = `Fallback design note\n${Array.from(
   (_, i) => `Release ${i + 1} routed ${i * 13 + 30} refund questions to a person when the answer cited nothing.`,
 ).join(' ')}`;
 
+const glanceScore = (page: Page) =>
+  page.getByRole('region', { name: 'At a glance' }).getByRole('img', { name: / of 100 backed by evidence/ });
+
 test.beforeAll(async () => {
   const stamp = Date.now();
   creator = `ayesha+duplicates-${stamp}@example.com`;
@@ -171,7 +174,8 @@ for (const theme of themes)
     await signIn(page, { email: creator });
     await openProfile(page, 'Omar Al Suwaidi');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const score = await page.getByText(/ of 100 backed by evidence/).textContent();
+    // The At-a-glance score, named in full (AIV-P1-328): the one read before and after opening the flag.
+    const score = await glanceScore(page).getAttribute('aria-label');
     // In ink with an icon, never highlighted and never a status colour.
     const title = note(page).getByText('Also submitted by another applicant', { exact: true });
     await expect(title.locator('svg[aria-hidden="true"]')).toHaveCount(1);
@@ -193,7 +197,7 @@ for (const theme of themes)
     ).toBeVisible();
     // Opening the flag changed nothing: Omar's score reads as before.
     await openProfile(page, 'Omar Al Suwaidi');
-    await expect(page.getByText(/ of 100 backed by evidence/)).toHaveText(score ?? '');
+    await expect(glanceScore(page)).toHaveAccessibleName(score ?? '');
   });
 
 test('Scenario: A candidate with no flag shows no note', async ({ page }) => {

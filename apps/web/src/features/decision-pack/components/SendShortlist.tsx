@@ -31,8 +31,9 @@ import { SentShortlist } from './SentShortlist.tsx';
 // Deviations, each with its reason:
 // - the title is an h2 under the shared job header's h1 and breadcrumb, which the board draws itself;
 // - step 1's copy reads "until the client chooses Interview and the candidate accepts the introduction", not "until the
-//   client says yes" (AGENTS.md 1.9); each row shows the match as a figure, not the board's 52 px ring (MatchRing has one
-//   size), and the suggestion once, as its chip, not also in the line under the name;
+//   client says yes" (AGENTS.md 1.9); each row shows the score as "68 of 100", not the board's 52 px ring (AIV-P1-328: one
+//   notation everywhere), without its claim range: this step lists what the client's page will show, and the stored
+//   shortlist holds the backed score only, and the suggestion once, as its chip, not also in the line under the name;
 // - only Interview and Verify first are listed until "Show everyone", which lists the rest: lower-ranked people stay
 //   reachable (AGENTS.md 1.5); the board lists four and has no such control;
 // - step 2's recipient is the job's hiring owner, "Hiring owner on this job": no job order or its reference
@@ -278,8 +279,7 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
               label={
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1 py-2">
                   <span className="font-mono text-section font-bold text-text">
-                    {t('ranking.simple.percent', { value: r.match })}
-                    <span className="sr-only"> {t('ranking.simple.matchUnit')}</span>
+                    {t('score.ofHundred', { score: r.match })}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-semibold text-text">{r.name ?? t('ranking.unnamed')}</span>

@@ -50,11 +50,11 @@ describe('ScoreHistory', () => {
       'LLM systems in production: Supporting to Medium. Walked through the refusal path.',
     );
     expect(round?.textContent).toContain('Cost and reliability: no change. Could not produce figures in the call.');
-    expect(round?.textContent).toContain('Evidence score 55 to 67, out of 100.');
+    expect(round?.textContent).toContain('From 55 to 67 of 100 backed by evidence.');
     expect(assessed?.textContent).toContain('Evidence assessed · 10 November 2026');
-    expect(assessed?.textContent).toContain('First assessment. Evidence score 55 of 100.');
+    expect(assessed?.textContent).toContain('First assessment: 55 of 100 backed by evidence.');
     // The profile names nobody; the Audit trail does.
-    expect(screen.queryByText(/by /)).toBeNull();
+    expect(screen.queryByText(/by (?!evidence)/)).toBeNull();
   });
 
   // AIV-P1-172 "A score moves only with an audited cause": the history names it.
@@ -73,7 +73,7 @@ describe('ScoreHistory', () => {
     };
     wrap(<ScoreHistory steps={[step as HistoryView[number]]} title="History" headingId="history" />);
     expect(screen.getByRole('listitem').textContent).toBe(
-      `Evidence assessed · 12 November 2026${line}Evidence score 55 to 49, out of 100.`,
+      `Evidence assessed · 12 November 2026${line}From 55 to 49 of 100 backed by evidence.`,
     );
   });
 

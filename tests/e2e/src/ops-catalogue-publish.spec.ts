@@ -38,8 +38,8 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   const id = Date.now().toString(36);
   const added = `Insurance ${id}`;
   await page.goto('/ops/master-data/industry-packs');
-  await page.getByRole('button', { name: 'Add a pack' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a pack' });
+  await page.getByRole('button', { name: 'Add a kit' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a kit' });
   await dialog.getByLabel('Key').fill(`insurance_${id}`);
   await dialog.getByLabel('English label').fill(added);
   await dialog.getByRole('button', { name: 'Save' }).click();
@@ -47,7 +47,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(row(page, added)).toContainText('Live');
 
   await page.getByRole('button', { name: `Edit ${added}` }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit pack' });
+  const edit = page.getByRole('dialog', { name: 'Edit kit' });
   await edit.getByLabel('English label').fill(`${added} and insurtech`);
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();

@@ -121,7 +121,7 @@ describe('resultsReport', () => {
         '  Source: Scorecard, 2 December 2026',
         '',
         '',
-        'Observed: evidence scores are counted from inspected work. A claim counts zero in them.',
+        'Observed: scores are counted from inspected work. A claim counts zero in them.',
         'Ranking orders attention. A person made every decision here.',
       ].join('\n'),
     );

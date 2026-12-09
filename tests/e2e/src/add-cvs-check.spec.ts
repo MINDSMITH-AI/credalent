@@ -128,7 +128,7 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
   // Both people are listed, unnamed until the worker reads their CVs (it does not run in this harness).
-  await expect(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link')).toHaveText([
+  await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText([
     'Unnamed applicant',
     'Unnamed applicant',
   ]);
@@ -148,7 +148,7 @@ test("Scenario: An earlier person's CV warns but does not block (J2 Playwright s
   await dialog.getByRole('button', { name: 'Add 1 CV' }).click();
   await expect(dialog.getByText(/^1 person added to Senior AI Engineer\./)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link')).toHaveText(['Tarek Mansour']);
+  await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText(['Tarek Mansour']);
 });
 
 for (const theme of themes) {

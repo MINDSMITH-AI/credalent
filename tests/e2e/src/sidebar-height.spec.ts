@@ -52,7 +52,7 @@ for (const theme of themes) {
       await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
       await page
         .getByRole('table', { name: 'Ranked candidates' })
-        .getByRole('link', { name: 'Sara Al Qahtani' })
+        .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
         .click();
       await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}/);
       await expectFullHeight(page);

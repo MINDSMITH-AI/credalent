@@ -32,8 +32,9 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     'Head of Engineering',
     // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
     /^Round \d$/,
-    // A count is the bare number; the Assessed header carries Observed (AIV-P1-383).
-    /^\d+$/,
+    // A count is the bare number; the Assessed header carries Observed (AIV-P1-383). AIV-P1-328: under it, the highest
+    // score in the one notation.
+    /^\d+Highest \d+ of 100(up to \d+ if claims hold)?$/,
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
     /^(—Not yet available|\d+ of \d+)$/,
     'Approved',
@@ -55,8 +56,8 @@ test('Scenario: A job without an approved scoring guide is not assessed', async 
     'Design Director',
     // AIV-P1-283: the job header's current step, not the stored "Writing the scoring guide".
     'Scoring guide',
-    // AIV-P1-165: a zero count is "0", with no "Observed" chip.
-    '0',
+    // AIV-P1-165: a zero count is "0", with no "Observed" chip; AIV-P1-328: no score, and it says why.
+    '0No one assessed yet',
     'Starts after scoring guide approval',
     'Draft, needs approval',
     'Approve the scoring guide',
@@ -137,6 +138,8 @@ for (const theme of themes) {
 test('Scenario: A hiring owner sees only granted jobs, with the same stage and counts', async ({ page, context }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
+  // Read once the row is drawn: read straight after the navigation it came back empty (run 48262049437).
+  await expect(row(page, 'Senior AI Engineer')).toHaveCount(1);
   // Stage, Assessed and Evidence found; the hiring owner's Next action is read, not a button.
   const cells = (p: Page) =>
     row(p, 'Senior AI Engineer')

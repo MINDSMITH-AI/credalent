@@ -3,15 +3,20 @@
 // - the legend reads "Solid: proven by evidence", not "Solid: verified": a proven level may rest on submitted work,
 //   and "verified" here means independently corroborated (owner decision 1, 5 Dec 2026);
 // - each bar is the shared NeedLevelBar (solid proven, hatched from the CV, tick the need), named in words;
-// - "Invite to interview" opens the shared choose-for-interview preview, offered only to members the server allows.
+// - "Invite to interview" opens the shared choose-for-interview preview, offered only to members the server allows; it
+//   is secondary, as the page's one primary button is "Compare top 3" (AIV-P1-332);
+// - the score is the shared ScoreWithUncertainty, "68 of 100 backed by evidence · up to 84 if claims hold", not the
+//   board's match ring (AIV-P1-328: one notation everywhere).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, MatchRing, NeedLevelBar, buttonClassName } from '@credalent/ui';
+import { Button, NeedLevelBar, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
-import { scored, verifiedPercent } from '../domain/simple.ts';
+import { scoreOf } from '../domain/score.ts';
+import { assessedRows, scored, verifiedPercent } from '../domain/simple.ts';
+import { Score } from './Score.tsx';
 import { NotYet } from './ScoreCell.tsx';
 import { SuggestionBadge } from './RankingTable.tsx';
 
@@ -40,7 +45,7 @@ export function SkillPanel({
       {!row ? (
         <p className="text-body text-text-2">{t('ranking.simple.panel.none')}</p>
       ) : (
-        <Selected row={row} total={ranked.length} jobId={jobId} onInvite={onInvite} />
+        <Selected row={row} total={assessedRows(rows).length} jobId={jobId} onInvite={onInvite} />
       )}
     </section>
   );
@@ -63,22 +68,9 @@ function Selected({
   const percent = verifiedPercent(score);
   // A claims-only row states its band's range and tied positions, as in the table (AIV-P1-277).
   const { band, tiedTo } = score;
-  const caption =
-    score.upperBound <= score.backedScore
-      ? t('score.backed', { backed: score.backedScore })
-      : band
-        ? t('score.backedUpToBandCompact', { backed: score.backedScore, from: band.from, to: band.to })
-        : t('score.backedUpToCompact', { backed: score.backedScore, upTo: score.upperBound });
   return (
     <>
-      <div className="flex items-center gap-4">
-        <MatchRing
-          value={score.backedScore}
-          label={caption}
-          unit={t('ranking.simple.matchUnit')}
-          percentSign={t('ranking.simple.percentSign')}
-          unavailableLabel={t('score.unavailable')}
-        />
+      <div className="flex flex-col gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-meta text-text-2">
             {tiedTo
@@ -90,6 +82,7 @@ function Selected({
           <h3 className="font-display text-card font-bold text-text">{name}</h3>
           <SuggestionBadge score={score} />
         </div>
+        <Score score={scoreOf(score)} />
       </div>
       <dl className="grid grid-cols-2 gap-3">
         <div className="flex flex-col">
@@ -132,7 +125,11 @@ function Selected({
       <p className="text-meta text-text-2">{t('ranking.simple.panel.legend')}</p>
       <div className="flex flex-wrap gap-2">
         {onInvite && (
-          <Button aria-label={t('ranking.simple.inviteFor', { name })} onClick={() => onInvite(row.id)}>
+          <Button
+            variant="secondary"
+            aria-label={t('ranking.simple.inviteFor', { name })}
+            onClick={() => onInvite(row.id)}
+          >
             {t('ranking.simple.invite')}
           </Button>
         )}

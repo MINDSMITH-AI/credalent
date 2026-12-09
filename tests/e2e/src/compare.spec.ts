@@ -44,12 +44,12 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   await compare(page, TRIO);
   await expect(page).toHaveTitle('Compare candidates · Credalent');
   await expect(page.getByText('One row per competency. ★ marks who is strongest on it.')).toBeVisible();
-  // Each column: the match, the name and the suggestion.
+  // Each column: the name, the suggestion and the score in the one notation (AIV-P1-328).
   await expect(grid(page).getByRole('columnheader')).toHaveText([
     'Competency',
-    '68%matchSara Al QahtaniVerify first',
-    '64%matchArjun MenonVerify first',
-    '61%matchHuda Al MansooriVerify first',
+    /^Sara Al QahtaniVerify first68 of 100 backed by evidence · up to \d+ if claims hold$/,
+    /^Arjun MenonVerify first64 of 100 backed by evidence · up to \d+ if claims hold$/,
+    /^Huda Al MansooriVerify first61 of 100 backed by evidence · up to \d+ if claims hold$/,
   ]);
   // Heaviest skill first, each with its weight and need.
   await expect(grid(page).getByRole('rowheader').first()).toHaveText('LLM systems in productionweight 25% · needs 4');

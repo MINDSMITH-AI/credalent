@@ -62,8 +62,9 @@ export function ClientGlance({
         <ul className="mt-2 flex flex-col">
           {members.map((m) => (
             <li key={m.candidateId} className="flex items-center gap-2.5 border-t border-border py-2.5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full font-mono text-meta font-bold text-text ring-4 ring-text ring-inset">
-                {tr('ranking.simple.percent', { value: m.match })}
+              {/* One notation, "68 of 100" (AIV-P1-328), not a percentage in a ring. */}
+              <span className="shrink-0 font-mono text-meta font-bold text-text tabular-nums">
+                {tr('score.ofHundred', { score: m.match })}
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-meta font-bold text-text">{m.name ?? tr('ranking.unnamed')}</span>

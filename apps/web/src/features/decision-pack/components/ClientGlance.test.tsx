@@ -32,3 +32,34 @@ describe('Pack preview date', () => {
     expect(date.className).toContain('whitespace-nowrap');
   });
 });
+
+// AIV-P1-328: one notation on the Send shortlist preview, never "82%".
+describe('The score on the preview', () => {
+  it('reads "82 of 100", with no percentage beside it', () => {
+    render(
+      <IntlProvider {...intl}>
+        <ClientGlance
+          workspace="Falcon Pay"
+          client={null}
+          job="QA Engineer"
+          answerBy="2026-12-10"
+          members={[
+            {
+              candidateId: 'p1',
+              name: 'Priya Nair',
+              match: 82,
+              verified: null,
+              atLevel: { met: 7, of: 11 },
+              strengths: [],
+              gap: null,
+            },
+          ]}
+          branding={{ accent: null, logoSrc: null } as unknown as BrandingView}
+        />
+      </IntlProvider>,
+    );
+    const item = screen.getByText('Priya Nair').closest('li') as HTMLElement;
+    expect(item.textContent).toContain('82 of 100');
+    expect(item.textContent).not.toMatch(/\d%/);
+  });
+});

@@ -4,7 +4,9 @@
 // - under "Let Fatima pick a time instead" (TimeOffer.tsx) stand "Choose another time" and "Start interview", which
 //   the list offers on an interview with no time;
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
-// - an interview started, done or cancelled without ever having a time is a record: it has a group of its own.
+// - an interview started, done or cancelled without ever having a time is a record: it has a group of its own;
+// - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
+//   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, IconButton } from '@credalent/ui';
 import { CalendarSearch, Play } from 'lucide-react';
@@ -88,7 +90,6 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
           className={`flex min-w-0 flex-1 items-center gap-2.5 ${draggable ? 'cursor-grab touch-pan-y' : ''}`}
           {...(draggable && { 'data-person': row.id })}
         >
-          <Match row={row} size="row" />
           <span className="min-w-0 flex-1">
             <b className="block">{name}</b>
             <span className="block text-meta text-text-2">
@@ -96,6 +97,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 ? c('joins', { round, client: row.ownerJoin.client })
                 : c('planned', { round, at: new Date(row.plannedAt) })}
             </span>
+            <Match row={row} />
           </span>
         </div>
         {schedule ? (
@@ -164,12 +166,12 @@ function Record({ row }: { row: InterviewRow }) {
   const c = useTranslations('interviews.calendar');
   return (
     <li className="flex flex-wrap items-center gap-2.5 border-t border-border py-3">
-      <Match row={row} size="row" />
       <span className="min-w-0 flex-1">
         <b className="block">{row.candidate ?? t('unnamed')}</b>
         <span className="block text-meta text-text-2">
           {c('meta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
         </span>
+        <Match row={row} />
       </span>
       <RowAction row={row} />
       <PlanOutcome row={row} />

@@ -315,6 +315,8 @@ test('Scenario: Select an interview', async ({ page }) => {
   await expect(
     panel.getByRole('img', { name: '64 of 100 backed by evidence · up to 78 if claims hold' }),
   ).toBeVisible();
+  // AIV-P1-328: the visible score is the one notation, never a bare "64" ring.
+  await expect(panel).toContainText('64 of 100up to 78 if claims hold');
   await expect(panel).toContainText(`${AI} · Round 2`);
   await expect(panel).toContainText(/Wed \d+ [A-Z][a-z]{2}, 13:00 to 13:45/);
   await expect(panel).toContainText('You');

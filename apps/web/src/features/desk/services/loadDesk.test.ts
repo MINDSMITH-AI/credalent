@@ -155,7 +155,7 @@ describe('loadDesk per role', () => {
         client: 'Falcon Pay',
         cvs: 3,
         assessed: 2,
-        best: 82,
+        best: { backed: 82 },
         counts: { interview: 1, verifyFirst: 1, maybe: 0, moreEvidence: 0 },
         next: { kind: 'sendShortlist', packId: 'pk1' },
       },

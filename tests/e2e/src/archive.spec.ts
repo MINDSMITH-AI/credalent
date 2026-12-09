@@ -117,9 +117,11 @@ test('Scenario: Archive one person after a preview, by keyboard; the profile say
   await row.getByRole('link', { name: HALA }).click();
   await expect(page.getByRole('heading', { level: 1, name: HALA })).toBeVisible();
   await expect(page.getByText('Archived', { exact: true })).toBeVisible();
-  // The job's ranking keeps her, with the icon and the word.
+  // The job's ranking keeps her, with the icon and the word: in the table, or named under it while not assessed.
   await page.getByRole('link', { name: 'Back to the Senior AI Engineer ranking' }).click();
-  await expect(personRow(page, HALA)).toContainText('Archived');
+  await expect(
+    page.locator('tr, li').filter({ has: page.getByRole('link', { name: HALA, exact: true }) }),
+  ).toContainText('Archived');
   await page.goto('/app/candidates?view=all');
   await hydrated(page.getByLabel('Search by name or email'));
   await restoreAll(page, 1);

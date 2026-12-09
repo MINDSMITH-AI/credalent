@@ -156,7 +156,7 @@ async function rankedRow(page: Page, theme: string) {
     .getByRole('table', { name: 'Ranked candidates' })
     .getByRole('row')
     .filter({ hasText: `Daniel Novak ${theme}` });
-  await expect(row).toContainText('55%up to 75 if claims hold');
+  await expect(row).toContainText('55 of 100up to 75 if claims hold');
   const text = await row.textContent();
   await tab.close();
   return text;
@@ -196,7 +196,7 @@ for (const theme of themes) {
     // Scenario: Before any rating.
     await expect(
       effect(page).getByText(
-        'Rate Retrieval and evaluation to preview how the evidence score would change. Nothing is applied until you submit.',
+        'Rate Retrieval and evaluation to preview how the score would change. Nothing is applied until you submit.',
       ),
     ).toBeVisible();
     await expect(
@@ -211,14 +211,14 @@ for (const theme of themes) {
       page,
       'No change',
       'Retrieval and evaluation stays at Supporting.',
-      'Evidence score stays 55 of 100.',
+      'Stays at 55 of 100 backed by evidence.',
     );
     await page.keyboard.press('ArrowRight');
     await expectEffect(
       page,
       'Evidence strengthened',
       'Retrieval and evaluation: Supporting to Medium.',
-      'Evidence score 55 to 75, out of 100.',
+      'From 55 to 75 of 100 backed by evidence.',
     );
     await expect(effect(page).getByText('Before: Observed')).toBeVisible();
     await expect(effect(page).getByText('After: Projection')).toBeVisible();
@@ -233,7 +233,7 @@ for (const theme of themes) {
       page,
       'Evidence strengthened',
       'Retrieval and evaluation: Supporting to Medium.',
-      'Evidence score 55 to 75, out of 100.',
+      'From 55 to 75 of 100 backed by evidence.',
     );
     await page.keyboard.press('ArrowRight');
     await expect(radio(page, 'Not shown')).toBeChecked();
@@ -241,7 +241,7 @@ for (const theme of themes) {
       page,
       'Evidence weakened',
       'Retrieval and evaluation: Supporting to Claim only.',
-      'Evidence score stays 55 of 100.',
+      'Stays at 55 of 100 backed by evidence.',
     );
     // AIV-P1-274, "The preview says what would lift a Not shown".
     await expect(
@@ -257,11 +257,11 @@ for (const theme of themes) {
     );
     await page.keyboard.press('ArrowLeft');
     await expect(radio(page, 'Strongly shown')).toBeChecked();
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('Evidence score 55 to 75, out of 100.');
+    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
     await draftSaved;
     await page.reload();
     await expect(radio(page, 'Strongly shown')).toBeChecked();
-    await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('evidence score 55');
+    await expect(page.getByRole('list', { name: 'Interview rounds' })).toContainText('55 of 100 backed by evidence');
     expect(await rankedRow(page, theme)).toBe(ranked);
     expect(await auditEntries()).toBe(audits);
 

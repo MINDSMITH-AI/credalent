@@ -137,7 +137,7 @@ describe('CandidateProfile: CV facts in the summary', () => {
     const summary = screen.getByRole('region', { name: 'At a glance' });
     const career = within(summary).getByText('Current position on the CV: Test Automation Lead · Mar 2019 – Present.');
     within(summary).getByText('Positions listed run from 2015 to the present.');
-    within(summary).getByText('From the CV, not verified. A claim: it counts zero in the evidence score.');
+    within(summary).getByText('From the CV, not verified. A claim: it counts zero in the score.');
     // The Fit card under "Full detail" no longer repeats them: its first line is the status.
     expect(within(fitOf()).queryByText(/Current position on the CV/)).toBeNull();
     expect(fitOf().children[1]?.textContent).toBe('On paper only · nothing inspected yet');
@@ -755,7 +755,7 @@ describe('CandidateProfile: competency by competency', () => {
     expect(card.getByText('Claim only')).toBeTruthy();
     expect(card.getByText('To check in interview')).toBeTruthy();
     expect(card.getByText(/^Limit:/).parentElement?.textContent).toBe(
-      'Limit: A claim, not inspected work. It counts zero in the evidence score.',
+      'Limit: A claim, not inspected work. It counts zero in the score.',
     );
     expect(card.getByText('States they built a Gulf Arabic evaluation set.')).toBeTruthy();
     // The one highlighted text on the page is the cited excerpt: not the claim, a limit, a source or the note.
@@ -833,7 +833,7 @@ describe('CandidateProfile: competency by competency', () => {
     );
     // One limit line, not two.
     expect(card.getAllByText(/^Limit:/).map((el) => el.parentElement?.textContent)).toEqual([
-      'Limit: A claim, not inspected work. It counts zero in the evidence score.',
+      'Limit: A claim, not inspected work. It counts zero in the score.',
     ]);
     expect(marks()).toEqual([]);
   });

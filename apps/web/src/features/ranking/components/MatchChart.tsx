@@ -12,7 +12,9 @@
 // - the filled dots are the top 3 with a score (`topThree`), and a top-3 person not plotted is named under the chart;
 // - the two zones are explained under the chart, and an empty Interview zone says why (the artboard draws neither);
 // - with every match 0 the card reads "Nothing to plot yet: no one has evidence backing a skill" and draws no axes
-//   (AIV-P1-277); the board draws no empty state.
+//   (AIV-P1-277); the board draws no empty state;
+// - the score axis and the dots read "68 of 100 backed by evidence", not "68% match" (AIV-P1-328: one notation), and
+//   the table under it gives each score as "68 of 100"; the verified share stays a percentage, as it is a share.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
@@ -27,6 +29,7 @@ const firstName = (name: string, named: boolean) => (named ? (name.split(/\s+/)[
 export function MatchChart({ rows }: { rows: CandidateRow[] }) {
   const t = useTranslations('ranking');
   const tc = useTranslations('tableCards');
+  const s = useTranslations('score');
   const top = new Set(topThree(rows).map((row) => row.id));
   const all = scored(rows).map((row) => ({
     id: row.id,
@@ -139,7 +142,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
                 </text>
                 {Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => low + i * 10).map((v) => (
                   <text key={`x${v}`} x={x(v)} y={H - 16} textAnchor="middle" className="fill-text-2">
-                    {t('simple.percent', { value: v })}
+                    {v}
                   </text>
                 ))}
                 {[0, 20, 40, 60, 80, 100].map((v) => (
@@ -245,9 +248,9 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
                   <th scope="row" className="py-1 text-start font-normal">
                     {p.name}
                   </th>
-                  <td className="py-1 text-end tabular-nums">{t('simple.percent', { value: p.match })}</td>
+                  <td className="py-1 text-end tabular-nums">{s('ofHundred', { score: p.match })}</td>
                   <td className="py-1 text-end tabular-nums">{t('simple.percent', { value: p.verified })}</td>
-                  <td className="py-1 text-end tabular-nums">{t('simple.percent', { value: p.upTo })}</td>
+                  <td className="py-1 text-end tabular-nums">{s('ofHundred', { score: p.upTo })}</td>
                 </tr>
               ))}
             </tbody>

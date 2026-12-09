@@ -238,7 +238,7 @@ for (const theme of themes) {
       await expect(claim.getByText('Supporting', { exact: true })).toBeVisible();
       await expect(claim.getByText('Claim, not yet shown in work', { exact: true })).toHaveCount(1);
       await expect(claim.getByText(/^Limit:/)).toHaveCount(1);
-      await expect(claim.getByText('A claim, not inspected work. It counts zero in the evidence score.')).toBeVisible();
+      await expect(claim.getByText('A claim, not inspected work. It counts zero in the score.')).toBeVisible();
       // SAFETY: a claim's words are never highlighted (AGENTS.md 1.6).
       await expect(claim.locator('mark')).toHaveCount(0);
       for (const card of await page.getByRole('article').all())
@@ -353,8 +353,8 @@ test('Scenario: Invite to interview from the profile, then schedule and start th
     await page.keyboard.press('Space');
     await expect(notShown).toBeChecked({ timeout: 500 });
   }).toPass();
-  // A claim already counts zero, so weakening it leaves the evidence score where it was.
-  await expect(page.getByText(/^Evidence score stays \d+ of 100\.$/)).toBeVisible();
+  // A claim already counts zero, so weakening it leaves the score where it was.
+  await expect(page.getByText(/^Stays at \d+ of 100 backed by evidence\.$/)).toBeVisible();
   await page
     .getByRole('region', { name: /^Retrieval and evaluation/ })
     .getByLabel('What you saw or heard')
