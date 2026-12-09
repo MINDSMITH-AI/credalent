@@ -79,11 +79,11 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   // Sara alone is suggested Interview and strictly ahead: the safest pick; the other two ★ holders get a line each.
   await expect(lines(page)).toContainText('Sara Al Qahtani is the safest pick');
   await expect(lines(page)).toContainText(
-    `${sara.backed - arjun.backed} points ahead on match, and ${sara.verifiedPercent}% of it is verified. Strongest on 3 of 6 competencies.`,
+    `${sara.backed - arjun.backed} points ahead on score, and ${sara.verifiedPercent}% of it is verified. Strongest on 3 of 6 competencies.`,
   );
   await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
   await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');
-  await expect(lines(page)).toContainText('Stronger than Sara Al Qahtani there.');
+  await expect(lines(page)).toContainText('Stronger than Sara Al Qahtani there. Suggestion: needs evidence.');
   // "Change selection" goes back to the ranking with the same three still ticked.
   await page.getByRole('link', { name: 'Change selection' }).click();
   await expect(page.getByRole('region', { name: 'Bulk actions' }).getByRole('status')).toHaveText('3 selected');
