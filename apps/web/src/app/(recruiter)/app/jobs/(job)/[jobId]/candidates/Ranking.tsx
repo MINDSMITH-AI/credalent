@@ -11,6 +11,7 @@ import { MatchChart } from '@/features/ranking/components/MatchChart.tsx';
 import { RankingTable } from '@/features/ranking/components/RankingTable.tsx';
 import { SimpleSummary } from '@/features/ranking/components/SimpleSummary.tsx';
 import { SkillPanel } from '@/features/ranking/components/SkillPanel.tsx';
+import { StageChart } from '@/features/ranking/components/StageChart.tsx';
 import { scoredAtOf, type RankingData } from '@/features/ranking/domain/ranking.ts';
 import { parseSelected } from '@/features/ranking/domain/selection.ts';
 import { firstUnbacked } from '@/features/ranking/domain/simple.ts';
@@ -70,10 +71,11 @@ export function Ranking({
     });
 
   // AIV-P1-263, board S.3: the counts and top 3, the chart beside the selected candidate's panel, then the table.
+  // The "Who is ahead" card of Candidates.dc.html (AIV-P1-035) sits above the table; S.3 draws none.
   // Deviation: the board runs the panel beside the table too; here it sits beside the chart only, so the table keeps
   // its full width and has no sideways scroll at 1280 (AIV-P1-165 §9).
   return (
-    <div className="flex flex-col gap-6 self-stretch">
+    <div className="flex min-w-0 flex-col gap-6 self-stretch">
       {!data.awaitingRubric && data.rows.length > 0 && (
         <SimpleSummary
           jobId={data.jobId}
@@ -94,6 +96,8 @@ export function Ranking({
           </aside>
         </div>
       )}
+      {/* The table's own rows and filters. With nobody assessed it says so, as the table does; "filters match nobody" needs someone assessed. */}
+      {!data.awaitingRubric && <StageChart rows={view.rows} filtered={view.filtered && view.assessed > 0} />}
       <RankingTable
         view={view}
         duplicates={duplicates}

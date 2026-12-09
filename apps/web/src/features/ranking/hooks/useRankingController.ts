@@ -62,6 +62,9 @@ export function useRankingController({
     assessed: assessed.length,
     /** Not assessed yet: named under the table with "Run first pass", never dropped (AGENTS.md 1.5). */
     notAssessed: rows.filter((row) => !row.score && !row.noEvidence),
+    /** A search or filter is set, so an empty chart says the filters match nobody (AIV-P1-035). */
+    filtered:
+      filters.query.trim() !== '' || filters.stage !== '' || filters.missing !== '' || filters.suggestion !== '',
     assessing,
     /** Simple mode (AIV-P1-263): each suggestion's count over every scored row, for the filter and the summary. */
     counts: suggestionCounts(rows),
