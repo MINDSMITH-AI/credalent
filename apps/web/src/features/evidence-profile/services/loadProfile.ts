@@ -132,8 +132,7 @@ export async function loadProfile(
     if (ranking.status === 'awaiting_rubric')
       return { ...base, fit: { status: 'awaiting_rubric' }, ...none, cv: cv(false) };
     const row = ranking.rows.find((r) => r.candidateId === candidateId);
-    // AIV-P1-325: a result citing nothing is not a score: no rank, match or status line.
-    if (!row || row.notYetScored) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
+    if (!row) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
     const latest = await getAssessment().getLatestAssessment(ctx, candidateId, job);
     // The ranking row is the latest result on the approved version; a result on another version names no claims and
     // cites no evidence here.
@@ -149,20 +148,24 @@ export async function loadProfile(
     const duplicates = seesFiles
       ? await duplicatesOf(ctx, candidateId, job, new Map(applicants.map((a) => [a.personId, a.displayName] as const)))
       : undefined;
-    const fit: Fit = {
-      status: 'scored',
-      rank: row.rank,
-      backedScore: row.backedScore,
-      upperBound: row.upperBound,
-      meetsNeed: row.meetsNeed,
-      competencyCount: row.competencyCount,
-      // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
-      ranked: ranking.rows.filter((r) => !r.notYetScored).length,
-      // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
-      openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
-      // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
-      glance: glanceStatus(row, ranking.rows),
-    };
+    // AIV-P1-325: a result citing nothing is assessed but not a score: no rank, match or status line, and no CV status
+    // (its assessment is done). Its rows below still say "No evidence is cited for this competency yet".
+    const fit: Fit = row.notYetScored
+      ? { status: 'not_scored' }
+      : {
+          status: 'scored',
+          rank: row.rank,
+          backedScore: row.backedScore,
+          upperBound: row.upperBound,
+          meetsNeed: row.meetsNeed,
+          competencyCount: row.competencyCount,
+          // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
+          ranked: ranking.rows.filter((r) => !r.notYetScored).length,
+          // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
+          openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
+          // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
+          glance: glanceStatus(row, ranking.rows),
+        };
     return {
       ...base,
       fit,

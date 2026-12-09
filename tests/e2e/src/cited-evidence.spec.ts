@@ -41,9 +41,28 @@ for (const theme of themes)
 
 test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6', async ({ page }) => {
   const table = await openRanking(page);
+  // On the Ranking: his side panel counts 1 of 6, and exactly one of its bars (Python, 5 against 3) is at the need.
+  await expect(() => table.getByRole('button', { name: /^64% match, Arjun Menon/ }).click({ timeout: 1000 })).toPass();
+  const panel = page.getByRole('region', { name: 'Selected' });
+  await expect(panel).toContainText('competencies at the need1 / 6');
+  await expect(panel).toContainText('Python service engineering5 / 3');
   await table.getByRole('link', { name: 'Arjun Menon' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible({ timeout: 30_000 });
   await expect(
     page.locator('section:has(> #fit)').getByText('Inspected work meets the need on 1 of 6', { exact: true }),
   ).toBeVisible();
+});
+
+test("Scenario: Tarek's profile says Not yet scored, with no CV status and every competency short of evidence", async ({
+  page,
+}) => {
+  const table = await openRanking(page);
+  await page.getByRole('button', { name: 'Show all 9' }).click();
+  await table.getByRole('link', { name: 'Tarek Mansour' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tarek Mansour' })).toBeVisible({ timeout: 30_000 });
+  const fit = page.locator('section:has(> #fit)');
+  await expect(fit).toContainText('Not yet scored');
+  // His assessment is done: no "Reading the CV" or "Assessing" status.
+  await expect(fit).not.toContainText(/Reading|Assessing|Not started/);
+  await expect(page.getByText('No evidence is cited for this competency yet.').first()).toBeVisible();
 });

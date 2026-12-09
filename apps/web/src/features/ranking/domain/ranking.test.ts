@@ -17,6 +17,7 @@ import {
   topRanked,
   type CandidateRow,
 } from './ranking.ts';
+import { suggestionCounts } from './simple.ts';
 
 // AIV-P1-034. Synthetic cast only (docs/00-product/personas.md).
 const at = new Date('2026-11-14T08:00:00.000Z');
@@ -87,6 +88,24 @@ describe('toCandidateRows', () => {
       ['Arjun Menon', 15, false],
       ['Tarek Mansour', null, true],
     ]);
+  });
+
+  // SAFETY: mutation check: dropped `row.noEvidence ? bucket === 'moreEvidence'` in filterRows -> this test failed
+  it('a row with no evidence needs evidence: in that bucket, its count and every missing-evidence filter', () => {
+    const listed = toCandidateRows(
+      [applicant(5, 'Tarek Mansour'), applicant(2, 'Arjun Menon')],
+      [
+        { ...ranked(5, 2, 0, 0, []), notYetScored: true },
+        { ...ranked(2, 1, 64, 76, []), verifiedScore: 23 },
+      ],
+      () => undefined,
+    );
+    const shown = (filters: Partial<typeof NO_FILTERS>) =>
+      filterRows(listed, { ...NO_FILTERS, ...filters }).map((r) => r.name);
+    expect(shown({ suggestion: 'moreEvidence' })).toEqual(['Tarek Mansour']);
+    expect(shown({ suggestion: 'verifyFirst' })).not.toContain('Tarek Mansour');
+    expect(shown({ missing: 'Retrieval and evaluation' })).toContain('Tarek Mansour');
+    expect(suggestionCounts(listed).moreEvidence).toBe(1);
   });
 
   it('ranked rows come in rank order, then everyone not yet scored, so nobody drops out of the list', () => {

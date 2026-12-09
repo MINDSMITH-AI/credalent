@@ -288,14 +288,17 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
 }
 
 /** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
+/** How many hold a place, as the page counts them: a result citing no evidence holds none (AIV-P1-325). */
+const scoredCount = (ranking: RankRead[]) => ranking.filter((r) => !r.notYetScored).length;
+
 /** Where a claims-only band sits in the whole ranking; a band of one reads as its own position, like the ranking page (`tiedRank`). */
 function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
   const ranks = ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to).map((r) => r.rank);
   const first = Math.min(...ranks);
   const last = Math.max(...ranks);
   return first === last
-    ? `(position ${first} of ${ranking.length}); `
-    : `(positions ${first} to ${last} of ${ranking.length}), listed in application order, not ranked within the band; `;
+    ? `(position ${first} of ${scoredCount(ranking)}); `
+    : `(positions ${first} to ${last} of ${scoredCount(ranking)}), listed in application order, not ranked within the band; `;
 }
 
 function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[]) {
@@ -308,7 +311,7 @@ function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking
   return [
     band
       ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${placeOf(band, ranking)}${basis}`
-      : `${key}: ranked ${row.rank} of ${ranking.length}, ${basis}`,
+      : `${key}: ranked ${row.rank} of ${scoredCount(ranking)}, ${basis}`,
     `Meets the need on ${row.meetsNeed} of ${row.competencyCount} competencies; confidence ${row.confidence}.`,
     ...(gaps.length ? [`To check in interview: ${gaps.join(', ')}.`] : []),
   ].join(' ');

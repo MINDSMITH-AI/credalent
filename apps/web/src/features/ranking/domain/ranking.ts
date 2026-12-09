@@ -286,8 +286,10 @@ export function filterRows(rows: CandidateRow[], { query, stage, missing, sugges
       // The file name stands in for an unread name in the search, as on the row's secondary line.
       (!q || (row.fileName ?? row.name ?? '').toLocaleLowerCase().includes(q)) &&
       (!stage || row.stage === stage) &&
-      (!missing || (row.score !== null && lacks(row.score, missing))) &&
-      (!bucket || (row.score !== null && suggestion(row.score) === bucket)),
+      // A row with no evidence to score lacks every competency and needs evidence (AIV-P1-325).
+      (!missing || row.noEvidence || (row.score !== null && lacks(row.score, missing))) &&
+      (!bucket ||
+        (row.noEvidence ? bucket === 'moreEvidence' : row.score !== null && suggestion(row.score) === bucket)),
   );
 }
 

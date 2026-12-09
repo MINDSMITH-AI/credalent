@@ -870,8 +870,13 @@ export function jobsUseCases({
       await audit(ctx, {
         action: 'job.published',
         subject: { type: 'job', id: job.id },
-        before: { published: job.published, publicDescriptor: job.publicDescriptor },
-        after: { published: true, publicDescriptor },
+        before: {
+          published: job.published,
+          publicDescriptor: job.publicDescriptor,
+          contract: job.contract,
+          workPattern: job.workPattern,
+        },
+        after: { published: true, publicDescriptor, ...stated },
       });
     },
 

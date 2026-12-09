@@ -285,6 +285,18 @@ describe('Scenario: claims-only candidates are described by their tied band (AIV
     expect(sent(t)).not.toContain('C1: ranked');
   });
 
+  it('counts the places among those with a score, as the page does (AIV-P1-325)', async () => {
+    const t = setup({
+      ranking: async () => whole.map((r, i) => (i === 9 ? { ...r, notYetScored: true } : r)),
+      people: async () => named,
+      person: async (_c, id) => named.find((p) => p.id === id) ?? null,
+    });
+    await t
+      .use(answer({}))
+      .ask(ctx, asked('Where does this candidate rank?', { page: 'candidates', jobId: JOB, candidateId: ids[0] }));
+    expect(sent(t)).toContain('C1: ranked 1 of 9,');
+  });
+
   it('a candidate with a backed score above 0 keeps the positional line', async () => {
     const t = withRanking();
     await t

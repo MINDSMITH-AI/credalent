@@ -197,7 +197,14 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'candidate', cell: (row) => <NameCell row={row} /> },
   { id: 'score', cell: (row) => <ScoreCell row={row} /> },
   { id: 'verified', cell: scored((s) => <VerifiedCell score={s} />) },
-  { id: 'suggestion', cell: scored((s) => <SuggestionBadge score={s} />) },
+  {
+    id: 'suggestion',
+    // A row with no evidence to score reads "Needs evidence", as its bucket counts it (AIV-P1-325).
+    cell: (row) =>
+      row.score || row.noEvidence ? (
+        <SuggestionBadge score={row.score ?? { backedScore: 0, verifiedScore: null }} />
+      ) : null,
+  },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'confidence', cell: scored((s) => <ConfidenceCell score={s} />) },
   { id: 'missing', cell: scored((s) => <MissingCell score={s} />) },
