@@ -5,12 +5,15 @@ import { AP } from './demo.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-357: below 640 px the recruiter tables are cards (the shared DataTable `stackBelow`); at 1280 px they are the
-// same tables as before. AP's workspace "Demo" has the Senior AI Engineer job with seven ranked candidates (seed.ts);
+// same tables as before. AP's workspace "Demo" has the Senior AI Engineer job with eight candidates in its ranking (seed.ts);
 // Rania's "Inbox Co" has the Inbox artboard's applicants (inbox.spec.ts); AP is the admin of "Demo", so Settings
 // members lists at least AP. The gallery's stacked state is in gallery.spec.ts.
 
 const RANIA = 'rania.inbox@example.com';
 const cards = (page: Page) => page.locator('li[data-card]');
+// Not the stage chart's screen-reader table (AIV-P1-035): it holds the chart's figures, not rows of a list.
+const tables = (page: Page) =>
+  page.getByRole('table').filter({ hasNot: page.getByText('The chart as a table', { exact: true }) });
 const noSideScroll = (page: Page) =>
   expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -43,12 +46,12 @@ for (const theme of themes) {
         await page.setViewportSize({ width: 1280, height: 800 });
         await signIn(page, { email });
         await page.goto(path(path.length > 0 ? await jobId(page) : ''));
-        await expect(page.getByRole('table').first()).toBeVisible();
+        await expect(tables(page).first()).toBeVisible();
         await expect(cards(page)).toHaveCount(0);
 
         await page.setViewportSize({ width: 390, height: 800 });
         await expect(cards(page).filter({ hasText: title }).first()).toBeVisible();
-        await expect(page.getByRole('table')).toHaveCount(0);
+        await expect(tables(page)).toHaveCount(0);
         await noSideScroll(page);
         if (action) {
           // The row action is a button of at least 44 px, inside the viewport.
@@ -68,14 +71,13 @@ for (const theme of themes) {
       await signIn(page, { email: AP });
       const id = await jobId(page);
       await page.goto(`/app/jobs/${id}/candidates`);
-      await expect(cards(page)).toHaveCount(7);
-      // The match, its basis in the button's name and the claim range in words, on the card (AGENTS.md 1.6, 1.7): the
-      // simple table's score is "Match 68%" with "up to 84 if claims hold" beside it (ScoreCell).
+      await expect(cards(page)).toHaveCount(8);
+      // The score, its basis and the claim range in words, on the card (AGENTS.md 1.6, 1.7): one notation, "85 of 100
+      // backed by evidence · up to 95 if claims hold" (AIV-P1-328).
       const score = cards(page)
         .first()
-        .getByRole('button', { name: /: \d+ of 100 backed by evidence/ });
+        .getByRole('img', { name: /^\d+ of 100 backed by evidence · up to \d+(–\d+)? if claims hold$/ });
       await expect(score).toBeVisible();
-      await expect(cards(page).first()).toContainText(/up to \d+(–\d+)? if claims hold/);
       for (const name of ['Sara Al Qahtani', 'Arjun Menon']) {
         const box = page.getByRole('checkbox', { name: `Select ${name}` });
         await expect(async () => {

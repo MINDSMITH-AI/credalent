@@ -93,10 +93,12 @@ const routes: Entry[] = [
   at('/ops/quality', 'operator', '/ops/quality'),
 ];
 
-/** The routes screens.md names: every backticked path, without its query. Prose paths (files, packages) do not start with "/app" etc. */
+/** The routes screens.md names: every backticked path, without its query. A prose path may write the job id as <id>: the same route. Prose paths (files, packages) do not start with "/app" etc. */
 function screenRoutes() {
   const text = readFileSync(join(import.meta.dirname, '../../../docs/01-design/screens.md'), 'utf8');
-  const found = [...text.matchAll(/`(\/[^`\s]*)`/g)].map((m) => (m[1] ?? '').split('?')[0] ?? '');
+  const found = [...text.matchAll(/`(\/[^`\s]*)`/g)].map((m) =>
+    ((m[1] ?? '').split('?')[0] ?? '').replace('/jobs/<id>/', '/jobs/[jobId]/'),
+  );
   return [...new Set(found.filter((p) => p !== '' && !p.startsWith('/Volumes')))];
 }
 

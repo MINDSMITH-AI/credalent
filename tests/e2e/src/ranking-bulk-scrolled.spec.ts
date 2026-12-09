@@ -217,7 +217,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
     const rows = await withWorkspace(db, workspaceId, (tx) =>
       tx.execute<{ action: string; actor_id: string; occurred_at: Date }>(
         sql`select action, actor_id, occurred_at from audit.entry
-          where action in ('pack.created', 'pack.member_added') order by occurred_at`,
+          where action in ('pack.created', 'pack.member_added') order by occurred_at, seq`,
       ),
     );
     expect(rows.map((r) => r.action)).toEqual(['pack.created', 'pack.member_added', 'pack.member_added']);
