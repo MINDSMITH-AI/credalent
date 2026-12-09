@@ -491,7 +491,7 @@ test.describe('in another browser time zone', () => {
     await page.setViewportSize({ width: 1440, height: 1500 });
     await signIn(page, { email: ayesha });
     await open(page);
-    await expect(page.getByText('Gulf time')).toBeVisible();
+    await expect(page.getByText('Gulf time', { exact: true })).toBeVisible();
     await expect(column(page, 2)).toContainText(/13:00.*Arjun Menon/);
     const at = await entry(page, 'Arjun Menon').boundingBox();
     expect(Math.abs((at?.y ?? 0) - (await pointAt(page, 2, '13:00')).y)).toBeLessThan(8);
