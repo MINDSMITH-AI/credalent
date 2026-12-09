@@ -1038,6 +1038,22 @@ describe('AIV-P1-051: workspace settings with approved defaults', () => {
     expect([...(await app.execute(sql`select * from workspaces.settings`))]).toEqual([]);
   });
 
+  // AIV-P1-398: the session limits are read (sessionLimits in apps/web/src/server/workspace.ts) as getSettings inside
+  // withWorkspace, so each workspace's own row answers and a non-member never reaches it.
+  // RLS itself on workspaces.settings is proven by "Another workspace's settings are invisible at the database".
+  // SAFETY: mutation check: dropped the active-member check from withWorkspace -> this test failed
+  // (the non-member was not refused with ForbiddenError)
+  it("Scenario: Session settings are read from the session's workspace, for a member only", async () => {
+    const [a, b] = [(await newWorkspace('Session A')).id, (await newWorkspace('Session B')).id];
+    await as(ALEX, a, (ctx) => workspaces.updateSettings(ctx, { sessionIdleHours: 2, sessionMaxDays: 5 }));
+    await as(ALEX, b, (ctx) => workspaces.updateSettings(ctx, { sessionIdleHours: 6, sessionMaxDays: 10 }));
+    const limits = (id: string) =>
+      as(ALEX, id, (ctx) => workspaces.getSettings(ctx)).then((s) => [s.sessionIdleHours, s.sessionMaxDays]);
+    expect(await limits(a)).toEqual([2, 5]);
+    expect(await limits(b)).toEqual([6, 10]);
+    await expect(as(RECRUITER, a, (ctx) => workspaces.getSettings(ctx))).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   // The rule that issued links keep their expiry is tested where links are issued (AIV-P2-013): here, a read returns
   // the value in force at the time of the call, and nothing is cached.
   it('Scenario: A change applies going forward only (getSettings reads at call time)', async () => {

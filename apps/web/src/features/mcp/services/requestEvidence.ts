@@ -12,13 +12,19 @@ import {
 } from '@/features/evidence-requests/domain/request';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
-import { getJobs } from '@/server/jobs';
+import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { McpRefusal, mcpOrigin as origin, mcpWriteTool } from '@/server/mcp';
 import { requestEmail } from '@/server/evidenceRequestEmail';
 import { getNotifications, senderFor } from '@/server/notifications';
 import { getCandidates } from '@/server/people';
 import { getWorkspaces } from '@/server/workspace';
-import { requestEvidenceInput, requestEvidenceOutput, requestEvidenceResult } from '../domain/evidenceRequest';
+import { citationOf } from '../domain/assessment';
+import {
+  repeatsClaim,
+  requestEvidenceInput,
+  requestEvidenceOutput,
+  requestEvidenceResult,
+} from '../domain/evidenceRequest';
 import type { McpClient } from '../domain/tools';
 
 // request_evidence (AIV-P1-235): the app's "Request evidence" and its send (AIV-P1-038, AIV-P1-039) from ChatGPT or
@@ -64,7 +70,8 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
     throw error;
   }
   if (request.status !== 'draft') throw new McpRefusal('mcp.evidenceRequest.alreadySent', { candidate, link });
-  const claims = claimGroups(request.items).map((group) => group.claim);
+  const groups = claimGroups(request.items);
+  const claims = groups.map((group) => group.claim);
   const listedProfile = request.listedProfile !== null;
   const confirmLogin = !!request.loginSourceId;
   const text: MessageText = (key, values) => t(`evidenceRequests.message.${key}`, values);
@@ -88,10 +95,32 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   // maybe from interview notes, and is never sent as it stands, saved or not.
   if (sendsTemplateUnedited(message, templateAsk(text, job.title, claims)))
     throw new McpRefusal('mcp.evidenceRequest.unedited', { link });
+  // SAFETY: a message repeating 5 words of a claim is refused before anything is saved, in the preview and the confirm.
+  if (repeatsClaim(message, claims)) throw new McpRefusal('mcp.evidenceRequest.quotes', { link });
   if (request.message === null)
     await getEvidence().saveRequestMessage(ctx, request.id, message, { client, tool: TOOL });
   const policy = followUpPolicy(await getWorkspaces().getSettings(ctx));
-  const shown = { candidate, title: job.title, claims, listedProfile, confirmLogin, message, policy, link };
+  // The items in Credalent's words: competency names and the source's citation; the claim itself stays in Credalent.
+  const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+  const names = new Map(rubric?.competencies.map((c) => [c.id, c.name] as const));
+  const stored = await getEvidence().listEvidenceForCandidate(ctx, candidateId, jobId);
+  const shownGroups = groups.map(({ itemId, competencyIds }) => {
+    const item = stored.find((i) => i.id === itemId);
+    return {
+      competencies: competencyIds.flatMap((id) => names.get(id) ?? []),
+      citation: item ? citationOf(t, origin(), jobId, item) : null,
+    };
+  });
+  const shown = {
+    candidate,
+    title: job.title,
+    groups: shownGroups,
+    listedProfile,
+    confirmLogin,
+    message,
+    policy,
+    link,
+  };
   return { t, shown, request, job, email, address };
 }
 

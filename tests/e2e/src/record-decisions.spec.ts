@@ -362,7 +362,8 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openPack(page, zaid);
-    // Space chooses the focused option, repeated until the page has hydrated.
+    // Space chooses the focused option. A choice made before React hydrates is cleared by hydration, so wait for it.
+    await hydrated(group(page, 'Sara Al Qahtani').getByRole('radio', { name: 'Hold' }));
     for (const name of NAMES) {
       const hold = group(page, name).getByRole('radio', { name: 'Hold' });
       await expect(async () => {
@@ -420,7 +421,8 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   // Nothing is chosen for anyone at first: Credalent's recommendation decides nothing.
   for (const name of NAMES)
     for (const radio of await group(page, name).getByRole('radio').all()) await expect(radio).not.toBeChecked();
-  // Space chooses the focused option; arrow keys would move within the group.
+  // Space chooses the focused option; arrow keys would move within the group. Hydration clears an earlier choice.
+  await hydrated(group(page, 'Sara Al Qahtani').getByRole('radio', { name: 'Advance to Round 2' }));
   for (const name of NAMES.slice(0, 2)) {
     const advance = group(page, name).getByRole('radio', { name: 'Advance to Round 2' });
     await expect(async () => {

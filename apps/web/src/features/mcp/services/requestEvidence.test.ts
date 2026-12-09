@@ -14,6 +14,7 @@ const REQUEST = '0190d4a2-0000-7000-9000-000000002570';
 const ORIGIN = 'https://app.credalent.example';
 const PROFILE = `${ORIGIN}/app/candidates/${SARA}?job=${JOB}`;
 const UNCONFIRMED = 'This preview has expired or changed. Ask me to prepare it again.';
+const QUOTES = `This message repeats the candidate’s own words, which Credalent does not show here. Read and send it in Credalent: ${PROFILE}`;
 const REFUSED = 'You do not have access to this. Ask your workspace admin.';
 const EMAIL_OFF = 'Email is off for this workspace. Open the request in Credalent to copy the candidate’s link:';
 
@@ -48,6 +49,7 @@ const evidence = vi.hoisted(() => ({
   createDraftRequest: vi.fn(),
   draftRequestMessage: vi.fn(),
   saveRequestMessage: vi.fn(),
+  listEvidenceForCandidate: vi.fn(),
   sendRequests: vi.fn(),
 }));
 const fake = vi.hoisted(() => ({ outbound: true, queueEmail: vi.fn(), person: vi.fn(), applicants: vi.fn() }));
@@ -56,6 +58,9 @@ vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ getJob: async () => ({ id: JOB, clientId: null, title: 'Senior AI Engineer' }) }),
+  getApprovedRubricReads: () => ({
+    approvedRubric: async () => ({ id: 'rv1', competencies: [{ id: 'c1', name: 'Evaluation design' }] }),
+  }),
 }));
 // AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record’s); `fake.person`'s emails
 // stand for that list, and her own record is never read for an address.
@@ -93,7 +98,7 @@ beforeEach(() => {
     id: REQUEST,
     status: 'draft',
     message: null,
-    items: [{ id: 'i1', claim: 'Designed the evaluation harness for the retrieval system', competencyId: 'c1' }],
+    items: [{ itemId: 'i1', claim: 'Designed the evaluation harness for the retrieval system', competencyId: 'c1' }],
     listedProfile: null,
     loginSourceId: null,
   };
@@ -115,6 +120,13 @@ beforeEach(() => {
       return true;
     },
   );
+  evidence.listEvidenceForCandidate.mockResolvedValue([
+    {
+      id: 'i1',
+      candidateId: SARA,
+      source: { kind: 'cv', label: 'cv-1.pdf', capturedAt: new Date('2026-11-10T08:00:00Z') },
+    },
+  ]);
   fake.applicants.mockResolvedValue([{ applicationId: 'a1', personId: SARA, displayName: 'Sara Al Qahtani' }]);
   fake.person.mockResolvedValue({ id: SARA, emails: ['sara.al.qahtani@example.com'] });
   evidence.getOpenRequest.mockImplementation(async () => (draft.value.id ? draft.value : null));
@@ -123,7 +135,7 @@ beforeEach(() => {
     await inWorkspace(async () => null);
     return {
       request: draft.value,
-      drafted: { phrases: ['how you designed the evaluation harness'], examples: ['a design note', 'a repository'] },
+      drafted: { phrases: ['the evaluation harness you described'], examples: ['a design note', 'a repository'] },
     };
   });
   evidence.saveRequestMessage.mockImplementation(async (_c: object, _id: string, message: string) => {
@@ -143,12 +155,12 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     expect(text(result)).toBe(
       [
         'Request evidence from Sara Al Qahtani for Senior AI Engineer. It asks for:',
-        '1. Designed the evaluation harness for the retrieval system',
+        `1. Evaluation design · CV claim · nothing to inspect · counts zero · CV · cv-1.pdf · 2026-11-10 · ${PROFILE}#evidence-i1`,
         'The message the candidate will read:',
         'Hi Sara,',
         '',
-        'To complete your assessment for Senior AI Engineer, could you share anything that shows (1) how you designed ' +
-          'the evaluation harness, for example a design note or a repository?',
+        'To complete your assessment for Senior AI Engineer, could you share anything that shows (1) the evaluation ' +
+          'harness you described, for example a design note or a repository?',
         '',
         'A link or file is fine. Please remove anything confidential to your employer.',
         'Follow up automatically after 2 days, at most twice',
@@ -156,6 +168,15 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
         'Nothing is sent until you confirm.',
       ].join('\n'),
     );
+    // SAFETY: mutation check: `...shown.claims` put back into the items -> this test failed
+    expect(JSON.stringify(result)).not.toContain('evaluation harness for the retrieval');
+    expect((result.structuredContent as { items: unknown[] }).items).toEqual([
+      {
+        competencies: ['Evaluation design'],
+        text: 'CV claim · nothing to inspect · counts zero',
+        citation: { kind: 'CV', label: 'cv-1.pdf', date: '2026-11-10', link: `${PROFILE}#evidence-i1` },
+      },
+    ]);
     expect(confirmationOf(result)).toBeDefined();
     expect(evidence.sendRequests).not.toHaveBeenCalled();
     expect(fake.queueEmail).not.toHaveBeenCalled();
@@ -245,6 +266,32 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     expect(text(preview)).toBe(UNEDITED);
     expect(confirmationOf(preview)).toBeUndefined();
     expect(evidence.sendRequests).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: the repeatsClaim check removed from `prepared` -> the three rows below failed;
+  // moved after saveRequestMessage -> the "saved message is unchanged" assertion failed
+  it.each([
+    ['preview', 'built a Gulf Arabic evaluation set'],
+    ['preview, case and punctuation', 'BUILT a Gulf-Arabic evaluation set!'],
+    ['confirm', 'built a Gulf Arabic evaluation set'],
+  ])('Scenario Outline: a message repeating the candidate’s words is refused: %s', async (kind, words) => {
+    const claim = 'States they built a Gulf Arabic evaluation set. Nothing to inspect yet.';
+    draft.value = { ...draft.value, message: 'Hi Sara, thanks', items: [{ itemId: 'i1', claim, competencyId: 'c1' }] };
+    const saved = `Hi Sara, please share how you ${words} and what it showed.`;
+    draft.value = { ...draft.value, message: saved };
+    // A confirmation from an earlier preview, bound to the message now saved (the confirm re-reads and re-checks it).
+    const confirmationId =
+      kind === 'confirm'
+        ? await workspaces.prepareConfirmation(ctx, 'request_evidence', { ...input, message: saved })
+        : null;
+    const result = await call(confirmationId ? { ...input, confirmationId } : input);
+    expect(text(result)).toBe(QUOTES);
+    expect(confirmationOf(result)).toBeUndefined();
+    expect(evidence.sendRequests).not.toHaveBeenCalled();
+    expect(evidence.saveRequestMessage).not.toHaveBeenCalled();
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(draft.value.message).toBe(saved);
+    expect(JSON.stringify(result)).not.toMatch(/Gulf|Arabic/);
   });
 
   it('sends a request with no claim to quote (the listed GitHub profile only) on the template, as the app does', async () => {

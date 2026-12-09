@@ -13,6 +13,7 @@ import {
 import { InvalidCitation } from '../src/citations.ts';
 import { fakeProvider, type AiProvider } from '../src/providers.ts';
 import { serviceTasks, type AiService } from '../src/service.ts';
+import { costMicros as estimateCostMicros } from '../src/config.ts';
 import { hardGates, runners, taskThresholds, type Runner } from './config.ts';
 import {
   identifiersOf,
@@ -85,8 +86,11 @@ export type TaskReport = {
   thresholds: Record<Metric, number>;
   /** Per case group: cases passed of the group's cases (failures are their ids), against the group's minimum. */
   groups: (Ratio & { group: string; label: string; min: number })[];
-  /** A live run's input plus output tokens, the task's runner and the judges grading it, against its cap (AIV-P1-211). */
-  tokens?: { spent: number; cap: number };
+  /**
+   * A live run's input plus output tokens, the task's runner and the judges grading it, against its cap (AIV-P1-211);
+   * `costMicros`: the list-price estimate of those calls in USD micros (AIV-P2-031).
+   */
+  tokens?: { spent: number; cap: number; costMicros: number };
   /** `--repeat`'s spreads (AIV-P1-160), on a task's last repeat only: reported, never gated. */
   spreads?: CaseSpread[];
 };
@@ -730,10 +734,18 @@ export function tokenTotals(reports: TaskReport[]) {
   if (!live.length) return undefined;
   return {
     total: live.reduce((sum, tokens) => sum + tokens.spent, 0),
+    costMicros: live.reduce((sum, tokens) => sum + tokens.costMicros, 0),
     cap: live.reduce((sum, tokens) => sum + tokens.cap, 0),
     starved: reports.flatMap((report) => report.cases).filter((result) => result.error === 'BudgetExceeded').length,
   };
 }
+
+/**
+ * The results file's cost: integer USD micros, not cents, because one call costs a fraction of a cent; a list-price
+ * estimate like the telemetry's, never billing. Null (not yet available, never 0) without tokens.
+ */
+export const evalCost = (totals: ReturnType<typeof tokenTotals>) =>
+  totals ? { amountMicros: totals.costMicros, currency: 'USD' } : null;
 
 /**
  * The summary as a Markdown table: each rate against its threshold, a live run's tokens, and the failing cases by id;
@@ -758,6 +770,9 @@ export function summaryTable(reports: TaskReport[]): string {
     ...(totals
       ? [`Token budget spent: ${totals.total} of ${totals.cap} tokens; ${totals.starved} cases did not run`, '']
       : []),
+    // AIV-P2-031: a recorded run has no token counts, so its cost is not yet available, never $0.
+    `Estimated cost (list price): ${totals ? `$${(totals.costMicros / 1_000_000).toFixed(4)}` : 'not yet available'}`,
+    '',
     `| Task | Cases | ${metrics.map((metric) => labels[metric]).join(' | ')} | Tokens | Result |`,
     `| --- | --: | ${metrics.map(() => '--:').join(' | ')} | --: | --- |`,
     ...rows,
@@ -883,11 +898,17 @@ function liveTask(task: string, { provider, service, caps }: LiveRun) {
   const cap = caps[task];
   if (cap === undefined) throw new Error(`No live token cap for ${task} in evals/config.ts`);
   let spent = 0;
+  let costMicros = 0;
   const budget: TokenBudgetStore = {
     spentToday: async () => ({ spent, limit: cap }),
     add: async (_workspaceId, _day, tokens) => void (spent += tokens),
   };
-  const ai = createAiClient({ provider, budget, service });
+  const ai = createAiClient({
+    provider,
+    budget,
+    service,
+    onUsage: (deployment, usage) => void (costMicros += estimateCostMicros(deployment, usage)),
+  });
   const judge = liveJudge(ai);
   const suggestionJudge = liveSuggestionJudge(ai);
   const answer: Answer = async (name, golden) => {
@@ -901,7 +922,7 @@ function liveTask(task: string, { provider, service, caps }: LiveRun) {
     matcher: liveMatcher(ai),
     suggestionJudge,
     judgeVerdict: liveJudgeVerdict(judge, suggestionJudge, liveMatch(ai)),
-    tokens: (): TaskReport['tokens'] => ({ spent, cap }),
+    tokens: (): TaskReport['tokens'] => ({ spent, cap, costMicros }),
   };
 }
 

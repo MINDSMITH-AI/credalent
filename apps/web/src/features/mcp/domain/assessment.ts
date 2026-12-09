@@ -19,8 +19,8 @@ const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · 
 /** Every number states its basis (AGENTS.md 1.7): a stored assessment is observed; none yet is not yet available. */
 const basis = z.enum(['observed', 'not_yet_available']);
 
-const citationOutput = z.object({ kind: z.string(), label: z.string(), date: z.iso.date(), link: z.url() });
-type Citation = z.output<typeof citationOutput>;
+export const citationOutput = z.object({ kind: z.string(), label: z.string(), date: z.iso.date(), link: z.url() });
+export type Citation = z.output<typeof citationOutput>;
 
 // The day in the workspace's time zone (AGENTS.md 3.9), as YYYY-MM-DD.
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: defaultTimeZone });
@@ -29,7 +29,7 @@ const profileLink = (origin: string, candidateId: string, jobId: string) =>
   `${origin}${profileHref(candidateId, jobId)}`;
 
 /** A cited item as a reference: its source's kind, label and date, and a link to the item on the profile. */
-function citationOf(t: T, origin: string, jobId: string, item: EvidenceItemView): Citation {
+export function citationOf(t: T, origin: string, jobId: string, item: EvidenceItemView): Citation {
   return {
     kind: t(`evidence.duplicate.kind.${item.source.kind}`),
     label: item.source.label,
@@ -38,7 +38,7 @@ function citationOf(t: T, origin: string, jobId: string, item: EvidenceItemView)
   };
 }
 
-const citationText = (c: Citation) => joined(c.kind, c.label, c.date, c.link);
+export const citationText = (c: Citation) => joined(c.kind, c.label, c.date, c.link);
 
 const scoreOutput = z.object({ backed: z.number().int(), upTo: z.number().int(), basis, text: z.string() });
 const scoreOf = (t: T, backed: number, upTo: number) => ({
