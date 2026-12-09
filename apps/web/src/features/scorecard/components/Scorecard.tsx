@@ -31,6 +31,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LimitLine, Standing } from '@/features/evidence-profile';
+import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domain/scorecard.ts';
 
 // AIV-P2-004: the Interview artboard (docs/01-design/artboards/Interview.dc.html): breadcrumb, title, subtitle and "Save
@@ -464,7 +465,11 @@ function Rounds({ view, submitted }: { view: Ready; submitted: boolean }) {
           <span className="font-semibold text-text">{t('scorecard.assessed')}</span>
           <span className="flex flex-wrap items-center gap-2 text-meta text-text-2">
             {view.assessed
-              ? t('scorecard.assessedOn', { at: new Date(view.assessed.at), score: view.assessed.backedScore })
+              ? t('scorecard.assessedOn', {
+                  at: new Date(view.assessed.at),
+                  // One notation (AIV-P1-328): "68 of 100 backed by evidence · up to 84 if claims hold".
+                  score: formatScore(t, scoreOf(view.assessed)).caption,
+                })
               : t('scorecard.notAssessedYet')}
             {view.assessed ? (
               <ValueBasis basis="observed" label={t('ranking.observed')} />

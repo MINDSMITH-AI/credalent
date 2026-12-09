@@ -333,7 +333,7 @@ test('Scenarios: With no pack yet the Decision tab starts the shortlist, and the
 
 test('Scenario: Preview, then add, by keyboard; then add to the existing pack', async ({ page }) => {
   const table = await openRanking(page);
-  await table.getByRole('checkbox', { name: 'Select all 5 shown' }).focus();
+  await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) {
     const box = table.getByRole('checkbox', { name: `Select ${name}` });
     await expect(async () => {
@@ -351,7 +351,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
     preview(page).getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toHaveCount(3);
   await expect(preview(page)).toContainText('Nothing changes until you confirm.');
-  await expect(row(page, 'Sara Al Qahtani')).not.toContainText('In shortlist pack');
+  await expect(row(page, 'Sara Al Qahtani')).not.toContainText('Open decision pack');
   // Focus moved into the preview: Tab reaches the pack choice, its name, the reason (AIV-P1-165), then Confirm.
   await page.keyboard.press('Tab');
   await expect(preview(page).getByRole('radio', { name: 'New pack' })).toBeFocused();
@@ -373,22 +373,20 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await expect(page.getByText('3 candidates added to Round 2 shortlist.')).toBeVisible();
   // The rows say so once the server refresh after Confirm has arrived.
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'])
-    await expect(row(page, name)).toContainText('In shortlist pack');
+    // AIV-P1-332: their next step is the pack, where the decision is recorded.
+    await expect(row(page, name)).toContainText('Open decision pack');
   // AIV-P1-149 Scenario: A confirmed bulk action clears the selection for good, the refresh included.
   await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => !url.searchParams.has('selected'));
-  // Candidates outside the pack stay visible, unchanged: Daniel at 55, Maria not yet scored.
-  for (const name of ['Daniel Novak', 'Maria Santos']) {
-    await expect(row(page, name)).toBeVisible();
-    await expect(row(page, name)).not.toContainText('In shortlist pack');
-  }
+  // Candidates outside the pack stay visible, unchanged: Daniel at 55, Maria not yet scored, named under the table.
+  await expect(row(page, 'Daniel Novak')).not.toContainText('Open decision pack');
   await expect(
-    row(page, 'Daniel Novak').getByRole('button', {
-      name: /^55% match, Daniel Novak: 55 of 100 backed by evidence · up to \d+ if claims hold\. Show their competencies$/,
-    }),
+    row(page, 'Daniel Novak').getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toBeVisible();
-  await expect(row(page, 'Maria Santos')).toContainText('Not started: no CV was added');
+  await expect(page.getByRole('list', { name: 'Not assessed yet' })).toContainText(
+    /Maria Santos.*Not started: no CV was added/,
+  );
 
   // Add to an existing pack: Daniel joins the undecided one, offered first. The new bulk action starts from him alone
   // ("Add 1"), never from the three just added (AGENTS.md 1.5).
@@ -492,10 +490,10 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   // says they are level (the order by evidence score is proven in pack.test.ts and loadPack.test.ts).
   const top = page.getByRole('region', { name: 'Summary' });
   await expect(top.getByRole('listitem')).toHaveText([
-    /^Sara Al Qahtani · 55 of 100 backed by evidence · up to \d+ if claims holdHighest evidence score in this pack\.Strength: The candidate authored 301 of 340 commits in rag-service\. · Source: rag-serviceRisk: Retrieval and evaluation rests on a claim with nothing to inspect\. · Source: CV · Claim, not yet shown in work$/,
-    /^Arjun Menon · 55 of 100 backed by evidence · up to \d+ if claims holdLevel with Sara Al Qahtani on evidence score\. Listed in the order they joined the pack\.Summary unavailable$/,
-    /^Huda Al Mansoori · .*Level with Arjun Menon on evidence score\./,
-    /^Daniel Novak · .*Level with Huda Al Mansoori on evidence score\./,
+    /^Sara Al Qahtani · 55 of 100 backed by evidence · up to \d+ if claims holdHighest score in this pack\.Strength: The candidate authored 301 of 340 commits in rag-service\. · Source: rag-serviceRisk: Retrieval and evaluation rests on a claim with nothing to inspect\. · Source: CV · Claim, not yet shown in work$/,
+    /^Arjun Menon · 55 of 100 backed by evidence · up to \d+ if claims holdLevel with Sara Al Qahtani\. Listed in the order they joined the pack\.Summary unavailable$/,
+    /^Huda Al Mansoori · .*Level with Arjun Menon\./,
+    /^Daniel Novak · .*Level with Huda Al Mansoori\./,
   ]);
   // No decision is chosen: the recommendation decides nothing, and the choices are the hiring owner's (AIV-P2-012).
   await expect(page.locator('[aria-pressed="true"], [aria-checked="true"], input:checked')).toHaveCount(0);
@@ -833,11 +831,11 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   await openPreview(page);
   const list = candidates(page);
   await expect(
-    list.getByText('In order of evidence score. A claim counts zero until someone can inspect it.'),
+    list.getByText('In order of the score backed by evidence. A claim counts zero until someone can inspect it.'),
   ).toBeVisible();
   const cards = list.getByRole('region');
   await expect(cards).toHaveCount(4);
-  await expect(cards.first()).toContainText(/^1.+Highest evidence score in this pack/);
+  await expect(cards.first()).toContainText(/^1.+Highest score in this pack/);
   for (const i of [1, 2, 3]) await expect(cards.nth(i)).toContainText(new RegExp(`^${i + 1}.+Level with `));
   const sara = list.getByRole('region', { name: 'Sara Al Qahtani' });
   await expect(
@@ -1021,16 +1019,16 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openRanking(page);
-    await tick(page, 'Maria Santos');
+    // AIV-P1-322: the table lists the assessed only, so the preview opens on Daniel, already in the pack above.
+    await tick(page, 'Daniel Novak');
     await bar(page).getByRole('button', { name: 'Add to decision pack' }).click();
-    await expect(preview(page)).toContainText('Not yet scored, so not added');
+    await expect(preview(page)).toContainText('Nothing changes until you confirm.');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await preview(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(preview(page)).toHaveCount(0);
-    await expect(row(page, 'Maria Santos')).not.toContainText('In shortlist pack');
     // Cancel keeps the selection (AIV-P1-149).
-    await expect(row(page, 'Maria Santos').getByRole('checkbox')).toBeChecked();
+    await expect(row(page, 'Daniel Novak').getByRole('checkbox')).toBeChecked();
     await expect(bar(page).getByRole('status')).toHaveText('1 selected');
   });
 }
@@ -1062,8 +1060,8 @@ for (const theme of themes) {
     const table = await openRanking(page);
     // Hydrated: a tick and its undo both took. From here one key press is one tick, with no retry to hide a lost one.
     // click(), not uncheck(): the mutation check must reach the held refresh, and uncheck() fails the old code here.
-    await tick(page, 'Maria Santos');
-    await table.getByRole('checkbox', { name: 'Select Maria Santos' }).click();
+    await tick(page, 'Daniel Novak');
+    await table.getByRole('checkbox', { name: 'Select Daniel Novak' }).click();
     await expect(bar(page)).toHaveCount(0);
 
     const held = Promise.withResolvers<void>();
@@ -1085,7 +1083,7 @@ for (const theme of themes) {
       // The router Next exposes on the page: the same refresh a confirmed bulk action or a merge starts.
       await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
       await held.promise;
-      await table.getByRole('checkbox', { name: 'Select all 5 shown' }).focus();
+      await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
       const sara = table.getByRole('checkbox', { name: 'Select Sara Al Qahtani' });
       await expect(async () => {
         await page.keyboard.press('Tab');

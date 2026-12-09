@@ -61,13 +61,15 @@ export default async function JobsPage() {
     const read = facts.get(job.id);
     if (!read) return [];
     const progress = jobProgress(job.rubric.approved, read, desk ? needsYouFor(desk, job) : 0);
+    const card = desk?.jobs?.find((each) => each.jobId === job.id);
     return [
       toJobRow(
         job,
         progress,
         owners.get(job.hiringOwnerUserId ?? '') ?? null,
         clientName.get(job.clientId ?? '') ?? null,
-        desk?.jobs?.find((card) => card.jobId === job.id)?.next ?? null,
+        card?.next ?? null,
+        card?.best,
       ),
     ];
   });

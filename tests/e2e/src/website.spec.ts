@@ -220,6 +220,21 @@ test.describe('content never waits for a reveal', () => {
       expect(await revealOpacities(page)).toEqual(['1']);
       await expect(page.getByRole('heading', { level: 1, name: 'Hire on evidence, not claims.' })).toBeVisible();
     });
+
+    // AIV-P1-328 "The website prints the final number": the server-rendered card reads its final figures.
+    test('the hero card reads 72 and "72 backed by evidence · up to 85"', async ({ page }) => {
+      await page.goto('/');
+      await expect(count(page)).toHaveText('72');
+      await expect(card(page).getByText('72 backed by evidence · up to 85 if her open claim holds')).toBeVisible();
+    });
+  });
+
+  test.describe('motion allowed, the hero card', () => {
+    test.use({ reducedMotion: 'no-preference' });
+    test('only the bar animates: the number reads 72 from the first frame', async ({ page }) => {
+      await page.goto('/');
+      await expect(count(page)).toHaveText('72', { timeout: 500 });
+    });
   });
 });
 

@@ -114,7 +114,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview as Huda Client' }));
     const dialog = screen.getByRole('dialog', { name: 'Preview as Huda Client' });
     expect(dialog.textContent).toContain(note);
-    for (const text of ['Priya Nair', '82%', '72% verified', 'Daniel Novak', 'Hessa Al Mazrouei'])
+    for (const text of ['Priya Nair', '82 of 100', '72% verified', 'Daniel Novak', 'Hessa Al Mazrouei'])
       expect(dialog.textContent).toContain(text);
     expect(dialog.textContent).not.toContain('Fatima');
     expect(fake.send).not.toHaveBeenCalled();

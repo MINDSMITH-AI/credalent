@@ -278,7 +278,7 @@ describe('A job’s card: best match, buckets and the people to invite (AIV-P1-2
       cvs: 9,
       // The ranking’s rows of current applicants (noor has none), as the Jobs list counts "Assessed" (AIV-P1-321).
       assessed: 8,
-      best: 82,
+      best: { backed: 82, upTo: 82 },
       // Hessa is 74 with 40 verified: 54% of the match, so Interview.
       counts: { interview: 4, verifyFirst: 2, maybe: 1, moreEvidence: 1 },
       next: { kind: 'sendShortlist', packId: 'pk1' },

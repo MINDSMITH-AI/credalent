@@ -7,9 +7,8 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
-import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { MeetsNeedCell, NextActionCell, ScoreCell, StageLine } from '@/features/ranking';
-import { chosenOrDecided } from '@/features/ranking/domain/choose.ts';
+import { nextAction } from '@/features/ranking/domain/nextAction.ts';
 import { ALL_JOBS, type PeopleData, type PersonRow } from '../domain/people.ts';
 
 // AIV-P1-048: Candidates (all jobs), from the People artboard (docs/01-design/artboards/People.dc.html).
@@ -18,11 +17,12 @@ import { ALL_JOBS, type PeopleData, type PersonRow } from '../domain/people.ts';
 //   and a link to nothing is not shipped; the cards come with the first of them;
 // - the stage is the current interview round ("Round 1 on 20 Nov", "Round 1 today, 14:00", "Round 1 complete",
 //   AIV-P2-007), else the application's intake stage ("New"), not the artboard's "Evidence assessed";
-// - "Next step" is the ranked table's next action ("In shortlist pack", "Open scorecard", "Schedule Round 1", the
-//   chosen stage), and "Invite to Round 1" for an assessed person with no interview yet, which opens the job's ranking;
-//   "Guide ready" waits for the interview guide (AIV-P2-003) and "Waiting on client for slots" for client slots, so a
-//   scheduled round says "Chosen for interview" (the chosen stage); "In shortlist pack" is text, not a link to the pack: the shared cell
-//   serves the ranked table too, which links packs from its success line;
+// - "Next step" is the ranked table's next action, one rule (`nextAction`, AIV-P1-332): "Record Round 1 decision",
+//   "Open Round 2", "Invite to interview", "Request evidence" and the rest, each a link to where it is done (Invite opens
+//   the job's ranking with its preview, Request evidence the profile, where its preview is); never a "Not yet
+//   available" chip. The column is not drawn when no row has a step. "Guide ready" waits for the interview guide
+//   (AIV-P2-003) and "Waiting on client for slots" for client slots;
+// - the score is "68 of 100" with "up to 84 if claims hold", as on every page (AIV-P1-328);
 // - a person's other jobs open under the "In N jobs" chip in their row (a native disclosure), not as rows of their own,
 //   and give each job's backed score and claim range as one line of text, not a second score bar per job;
 // - every row is shown, not the first 8: pilot workspaces list tens of people (the footer counts them all);
@@ -40,7 +40,7 @@ const cells: (Omit<DataTableColumn<PersonRow>, 'header'> & { id: keyof Messages[
   { id: 'job', cell: (row) => <JobCell row={row} /> },
   { id: 'score', cell: (row) => <ScoreCell row={row.job.row} /> },
   { id: 'meetsNeed', cell: (row) => <MeetsNeedCell score={row.job.row.score} /> },
-  { id: 'nextStep', cell: (row) => <NextStepCell row={row} /> },
+  { id: 'nextStep', cell: (row) => <NextActionCell row={row.job.row} jobId={row.job.jobId} links /> },
 ];
 
 const jobsLink = (chunks: ReactNode) => (
@@ -53,7 +53,11 @@ const jobsLink = (chunks: ReactNode) => (
 export function People({ view }: { view: PeopleView }) {
   const t = useTranslations('people');
   const ready = view.status === 'ready' ? view : null;
-  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  // No row with a step: the column is not drawn (AIV-P1-332).
+  const anyNext = ready?.rows.some((row) => nextAction(row.job.row) !== null) ?? false;
+  const columns = cells
+    .filter((column) => column.id !== 'nextStep' || anyNext)
+    .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   return (
     <div className="flex flex-col gap-4">
       {ready && ready.data.people.length > 0 && (
@@ -143,25 +147,5 @@ function JobCell({ row }: { row: PersonRow }) {
         <StageLine row={row.job.row} />
       </span>
     </>
-  );
-}
-
-/**
- * The ranked table's next action; for an assessed person with no interview, pack or decision yet, "Invite to Round 1",
- * which opens the job's ranking, where "Choose for interview" is (AIV-P1-114). Nobody is contacted from either.
- */
-function NextStepCell({ row }: { row: PersonRow }) {
-  const t = useTranslations('people');
-  const { row: candidate, jobId } = row.job;
-  if (candidate.inPack || candidate.interview || chosenOrDecided(candidate.stage))
-    return <NextActionCell row={candidate} />;
-  return (
-    // jobPageHref builds the path from the job id, which typed routes cannot check.
-    <Link
-      href={jobPageHref(jobId, 'candidates') as Route}
-      className="font-semibold text-text underline underline-offset-2"
-    >
-      {t('invite')}
-    </Link>
   );
 }

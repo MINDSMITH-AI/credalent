@@ -1,6 +1,7 @@
 import type { DeskJob, RubricState } from '@credalent/jobs';
 import type { NextStep } from '@/features/desk/domain/desk.ts';
 import { currentStep, type JobPage, type ReadFacts } from '@/features/job-header/domain/jobHeader.ts';
+import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
 
 /** Where a job stands and what waits on the member (AIV-P1-283): the same facts and step as the job header's. */
 export type JobProgress = {
@@ -29,6 +30,11 @@ export type JobRow = Pick<DeskJob, 'id' | 'title' | 'team' | 'location' | 'stage
      * same count of people (AIV-P1-321); null before approval, when the scoring guide's step is the action.
      */
     next?: NextStep | null;
+    /**
+     * The highest score among its assessed people, from My desk's job card, in the one notation (AIV-P1-328); null with
+     * no one assessed; absent where My desk has no card for the job (a closed job, a paused workspace).
+     */
+    best?: ScoreFigures | null;
   };
 
 /** A job's progress from the facts the job header reads (`loadJobFacts`), so the two never disagree (AIV-P1-283). */
@@ -46,6 +52,7 @@ export const toJobRow = (
   hiringOwner: string | null,
   client: string | null,
   next: NextStep | null = null,
+  best?: ScoreFigures | null,
 ): JobRow => ({
   id: job.id,
   title: job.title,
@@ -59,6 +66,7 @@ export const toJobRow = (
   client,
   clientId: client === null ? null : job.clientId,
   next: job.rubric.approved ? next : null,
+  ...(best !== undefined && { best }),
 });
 
 export const JOB_FILTERS = ['all', 'needsAction', 'rubricNotApproved', 'closed'] as const;

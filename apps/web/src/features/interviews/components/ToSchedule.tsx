@@ -88,7 +88,6 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
           className={`flex min-w-0 flex-1 items-center gap-2.5 ${draggable ? 'cursor-grab touch-pan-y' : ''}`}
           {...(draggable && { 'data-person': row.id })}
         >
-          <Match row={row} size="row" />
           <span className="min-w-0 flex-1">
             <b className="block">{name}</b>
             <span className="block text-meta text-text-2">
@@ -96,6 +95,7 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 ? c('joins', { round, client: row.ownerJoin.client })
                 : c('planned', { round, at: new Date(row.plannedAt) })}
             </span>
+            <Match row={row} />
           </span>
         </div>
         {schedule ? (
@@ -164,12 +164,12 @@ function Record({ row }: { row: InterviewRow }) {
   const c = useTranslations('interviews.calendar');
   return (
     <li className="flex flex-wrap items-center gap-2.5 border-t border-border py-3">
-      <Match row={row} size="row" />
       <span className="min-w-0 flex-1">
         <b className="block">{row.candidate ?? t('unnamed')}</b>
         <span className="block text-meta text-text-2">
           {c('meta', { round: row.roundName ?? t('roundNumber', { n: row.round }), job: row.job })}
         </span>
+        <Match row={row} />
       </span>
       <RowAction row={row} />
       <PlanOutcome row={row} />

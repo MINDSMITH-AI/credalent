@@ -4,13 +4,15 @@
 // - "More actions" holds what the list offers and the artboard does not draw (start, meeting link, interviewers);
 // - the "More actions" interview actions are icon buttons, their words in a tooltip and the name, as in the list (AIV-P1-319);
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
-// - the ring's number is the evidence score; its accessible name adds the "up to" range (AGENTS.md 1.6).
+// - the score is the shared ScoreWithUncertainty, "49 of 100" with "up to 60 if claims hold", under the name, not the
+//   artboard's ring (AIV-P1-328: one notation everywhere).
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, MatchRing, buttonClassName } from '@credalent/ui';
+import { Button, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { ConsentLines } from '@/features/interview-consent';
+import { Score } from '@/features/ranking';
 import { dayIn, isRunning, untilStart, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
 import { scorecardHref, startable, type InterviewRow } from '../domain/interviews.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
@@ -18,20 +20,13 @@ import { ArrowIcon, ClockIcon, LinkIcon, PeopleIcon, SearchIcon } from './Calend
 import { PanelActions, RowActions } from './InterviewsList.tsx';
 import { RemindMe } from './TimeOffer.tsx';
 
-/** The evidence score as a ring, for who may see it; nothing otherwise. */
-export function Match({ row, size }: { row: InterviewRow; size: 'card' | 'row' }) {
-  const t = useTranslations();
+/** The score in the one notation, "49 of 100, up to 60" (AIV-P1-328), for who may see it; nothing otherwise. */
+export function Match({ row }: { row: InterviewRow }) {
   if (!row.match) return null;
-  const { backed, upTo } = row.match;
   return (
-    <MatchRing
-      size={size}
-      value={backed}
-      label={upTo > backed ? t('score.backedUpToCompact', { backed, upTo }) : t('score.backed', { backed })}
-      unit={t('ranking.simple.matchUnit')}
-      percentSign={t('ranking.simple.percentSign')}
-      unavailableLabel={t('score.unavailable')}
-    />
+    <span className="mt-1 flex">
+      <Score compact score={row.match} />
+    </span>
   );
 }
 
@@ -73,14 +68,12 @@ function Chosen({
   const tests = [...new Set(entry.rows.flatMap((row) => row.competencies))];
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <Match row={first} size="card" />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="text-card font-bold">{first.candidate ?? t('unnamed')}</h3>
-          <span className="text-meta text-text-2">
-            {c('job', { job: first.job, round: first.roundName ?? t('roundNumber', { n: first.round }) })}
-          </span>
-        </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h3 className="text-card font-bold">{first.candidate ?? t('unnamed')}</h3>
+        <span className="text-meta text-text-2">
+          {c('job', { job: first.job, round: first.roundName ?? t('roundNumber', { n: first.round }) })}
+        </span>
+        <Match row={first} />
       </div>
       <p className="flex gap-2 font-semibold">
         <span className="flex h-lh items-center">

@@ -235,7 +235,7 @@ describe('get_ranking', () => {
         text: '90 of 100 backed by evidence · up to 95 if claims hold',
       },
       reason: {
-        text: 'Largest part of the evidence score: LLM systems, backed at 4 of 5.',
+        text: 'Largest part of the score: LLM systems, backed at 4 of 5.',
         claim: false,
         citation: {
           kind: 'Repository',

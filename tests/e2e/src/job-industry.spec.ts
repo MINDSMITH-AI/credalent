@@ -28,7 +28,7 @@ async function draft(page: Page, title: string, description: string, location: s
   await page.getByRole('button', { name: 'Draft competencies' }).click();
 }
 const packTable = (page: Page, industry: string) =>
-  page.getByRole('table', { name: `Suggestions from the ${industry} pack` });
+  page.getByRole('table', { name: `Suggestions from the ${industry} kit` });
 const rowOf = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
 const SAVED =
   'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
@@ -54,7 +54,7 @@ for (const theme of themes) {
         .getByRole('row')
         .filter({ hasText: name })
         .getByRole('cell');
-      await expect(cells.nth(0)).toContainText('From the Payments and fintech pack');
+      await expect(cells.nth(0)).toContainText('From the Payments and fintech kit');
       // AIV-P1-289: unticked, out of the scoring guide until the recruiter adds it.
       await expect(cells.nth(1)).toHaveText('');
       await expect(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();

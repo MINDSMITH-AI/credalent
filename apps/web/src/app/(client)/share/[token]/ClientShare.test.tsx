@@ -109,7 +109,7 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     expect(screen.getByText('Hi Huda, here are the 3 strongest of 21 for the QA role.')).toBeTruthy();
     const priya = card('Priya Nair');
     expect(priya.textContent).toContain('Recommended');
-    expect(within(priya).getByRole('img', { name: '82% match' })).toBeTruthy();
+    expect(within(priya).getByRole('img', { name: '82 of 100 backed by evidence' })).toBeTruthy();
     for (const text of ['72% verified', '7 of 11 competencies at your level', 'Automated test suites, inspected'])
       expect(priya.textContent).toContain(text);
     expect(priya.textContent).toContain('CI test runs, from the CV');

@@ -43,14 +43,14 @@ const show = (rows: CandidateRow[]) =>
   );
 
 describe('Scenario: Chart names', () => {
-  it('labels each dot with a first name, makes it a keyboard stop and lists name, match and up-to in a table', () => {
+  it('labels each dot with a first name, makes it a keyboard stop and lists name, score and up-to in a table', () => {
     show([row(1, 'Sara Haddad', 80, 60, 90), row(2, 'Arjun Menon', 64, 30, 70)]);
-    const dot = screen.getByRole('img', { name: 'Sara Haddad: 80% match, 75% verified' });
+    const dot = screen.getByRole('img', { name: 'Sara Haddad: 80 of 100 backed by evidence, 75% verified' });
     expect(dot.getAttribute('tabindex')).toBe('0');
     expect(within(dot).getByText('Sara')).toBeTruthy();
     expect(screen.queryByText('SH')).toBeNull();
     const table = screen.getByRole('table');
-    expect(within(table).getByRole('row', { name: 'Sara Haddad 80% 75% 90%' })).toBeTruthy();
+    expect(within(table).getByRole('row', { name: 'Sara Haddad 80 of 100 75% 90 of 100' })).toBeTruthy();
   });
 
   it('draws the claim range hatched, never solid', () => {

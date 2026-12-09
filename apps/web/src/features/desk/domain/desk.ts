@@ -1,8 +1,9 @@
-import type { JobRanking } from '@credalent/assessment';
+import type { JobRanking, RankingRow } from '@credalent/assessment';
 import { ageInDays, oldestFirst } from '@credalent/insights';
 import { chosenOrDecided, type Stage } from '@credalent/intake';
 import type { RubricApproval, RubricToApprove } from '@credalent/jobs';
 import type { MyWorkspace } from '@credalent/workspaces';
+import type { ScoreFigures } from '@/features/ranking/domain/score.ts';
 import { SUGGESTIONS, suggestion, type Suggestion } from '@/features/ranking/domain/simple.ts';
 
 // My desk in Simple mode (AIV-P1-266, board S.1; before it AIV-P2-016 to AIV-P2-018). The age and order rules are the
@@ -125,8 +126,8 @@ export type JobCard = {
   cvs: number;
   /** Of those, the people with a current assessment: the ranking's count, as the Jobs list shows it (AIV-P1-321). */
   assessed: number;
-  /** The highest backed score among its applicants ("82% best"); null with nobody assessed. */
-  best: number | null;
+  /** The highest backed score among its applicants, with its claim range ("82 of 100", AIV-P1-328); null with nobody assessed. */
+  best: ScoreFigures | null;
   counts: Record<Suggestion, number>;
   next: NextStep;
 };
@@ -224,6 +225,12 @@ export const isShared = (p: PackFacts) => p.links.active + p.links.expired + p.l
  * A job's card and its Interview-bucket applications not yet chosen, in rank order: from its ranking rows of current
  * applicants only (a person merged away keeps a result but no application), its applications and its packs.
  */
+/** The highest backed score and its row's claim range; ties go to the ranking's order. */
+const bestOf = (rows: readonly RankingRow[]): ScoreFigures | null => {
+  const top = rows.reduce<RankingRow | undefined>((a, r) => (a && a.backedScore >= r.backedScore ? a : r), undefined);
+  return top ? { backed: top.backedScore, upTo: top.upperBound, band: top.band } : null;
+};
+
 export function jobCard(
   job: { id: string; title: string; client: string | null },
   applications: readonly { applicationId: string; personId: string; stage: Stage }[],
@@ -250,7 +257,7 @@ export function jobCard(
       client: job.client,
       cvs: applications.length,
       assessed: rows.length,
-      best: rows.length ? Math.max(...rows.map((r) => r.backedScore)) : null,
+      best: bestOf(rows),
       counts,
       next: nextAction({
         shortlistToSend: ready.find((p) => !isShared(p))?.id ?? null,

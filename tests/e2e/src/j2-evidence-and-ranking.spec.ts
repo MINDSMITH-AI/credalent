@@ -339,7 +339,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await ranking();
   await expect(maria()).toBeVisible();
   // Her cost claim counts zero: 60 backed, up to 100 if it holds, third.
-  await expect(maria()).toContainText(/^Select Maria Santos3Maria Santos.*60%up to 100 if claims hold/s);
+  await expect(maria()).toContainText(/^Select Maria Santos3Maria Santos.*60 of 100up to 100 if claims hold/s);
 
   const portal = await page.context().newPage();
   await portal.goto(portalPath(token));
@@ -373,7 +373,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   // The ranking moved, and her profile shows the new evidence as sent by her.
   await ranking();
   // Her link is evidence of medium strength: 100 backed, no claim left, first.
-  await expect(maria()).toContainText(/^Select Maria Santos1Maria Santos.*100%Re-assess/s);
+  await expect(maria()).toContainText(/^Select Maria Santos1Maria Santos.*100 of 100.*Re-assess/s);
   await expect(maria()).not.toContainText('up to');
   await expectAccessibleInBothThemes(page);
   await maria().getByRole('link', { name: 'Maria Santos' }).click();

@@ -2,8 +2,11 @@
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
 // Deviations from Simple mode's board S.3 (AIV-P1-263, docs/01-design/artboards/SimpleResults.dc.html):
-// - the Match cell is "82%" with "up to N if claims hold" under it, a button that opens the side panel, not the board's
-//   figure beside a thin bar: the claim range stays in words (AGENTS.md 1.6) and a bar would repeat the panel's ring;
+// - the Score cell is the shared ScoreWithUncertainty, "68 of 100", its bar and "up to 84 if claims hold" (AIV-P1-328),
+//   not the board's "82%": one notation on every page. It holds no button (AIV-P1-332): "Show competencies", which
+//   opens the side panel, and "Re-assess" are in the row's "More actions" menu, an icon button with a tooltip;
+// - the page's one primary button is "Compare top 3" (or, with no top 3, "Request evidence"); every row's next step is
+//   secondary (AIV-P1-332, DESIGN.md: one primary per view);
 // - the Verified cell is "72% verified" in words, not the board's five-segment meter: a meter of a percentage reads as
 //   a rating, and the words say the same with no second encoding to keep in step;
 // - the row keeps its cited reason line, the other columns behind "Columns" (AIV-P1-165) and the claims-only bands
@@ -27,6 +30,7 @@ import {
   ReviewBadge,
   StatusBadge,
   SuccessBanner,
+  Tooltip,
   ValueBasis,
   buttonClassName,
   type DataTableColumn,
@@ -48,7 +52,8 @@ import {
   type HideableColumn,
   type RankingFilters,
 } from '../domain/ranking.ts';
-import { chosenOrDecided, type ChooseView } from '../domain/choose.ts';
+import type { ChooseView } from '../domain/choose.ts';
+import { nextAction } from '../domain/nextAction.ts';
 import { saysNothingInspected, type Glance } from '../domain/glance.ts';
 import { SUGGESTIONS, bestAt, suggestion, verifiedPercent, type Suggestion } from '../domain/simple.ts';
 import { packHref, type PackView } from '../domain/pack.ts';
@@ -86,12 +91,10 @@ import { StageLine } from './StageLine.tsx';
 //   else the application's intake stage ("New"), not the artboard's "Evidence assessed";
 // - "Last review" is "Last scored" (owner's decision): when the stored result last changed (an unchanged re-run stores nothing), in the workspace time zone
 //   named in the header (AGENTS.md 3.9); it becomes "Last review" with scorecards (AIV-P2-006, #120);
-// - "Next action" says "In shortlist pack" while they are in an undecided pack (AIV-P2-010), which comes after the
-//   interview in J3 and so wins, then "Open scorecard" for an interview under way or overdue and "Schedule Round 1" for
-//   one with no time (AIV-P2-007) (the artboard's "Round 1 today, 14:00: Open scorecard" waits until it is started),
-//   else "Chosen for interview" once a person chose them (AIV-P1-114), otherwise "Not
-//   yet available": evidence requests (AIV-P1-039, #103) and the interview guide (AIV-P2-003, "Guide ready") are not
-//   built yet, and no value is invented (AGENTS.md 1.7);
+// - "Next action" is the shared `nextAction` (AIV-P1-332), the same step Candidates shows: "Open decision pack",
+//   "Open scorecard", "Schedule Round 1", "Open Round 2", "Record Round 1 decision", "Invite to interview" or "Request
+//   evidence", never a "Not yet available" chip. Invite and Request evidence open their previews (nothing changes until
+//   a person confirms); the column is not drawn when no row has a step;
 // - "Stage: all" and "Missing evidence: any" are native selects, and the Columns menu a disclosure of checkboxes: no
 //   menu or popover component exists in @credalent/ui, and a native control keeps its keyboard path; Escape closes it
 //   and returns focus to "Columns" (AIV-P1-165 §17);
@@ -110,19 +113,20 @@ import { StageLine } from './StageLine.tsx';
 //   the full explanation (the long intro, the band rule and the scores' basis) opens under "How this is ordered", a
 //   native disclosure, closed until opened (AIV-P1-255, owner's word, 4 Dec 2026). The artboard draws the intro as a
 //   paragraph under the title and no basis line;
-// - candidates not yet assessed stay listed after the ranked ones (AGENTS.md 1.5), each saying where its CV is with an
-//   icon and a word ("Reading the CV…", "We could not read this CV. Try again." with a secondary "Try again",
-//   AIV-P1-165 §7 and AIV-P1-134), or "Not yet scored" when nothing is known of a CV; an unnamed applicant shows the
-//   CV's file name; "Assessing N CVs" sits above the table while any CV is read or assessed, and the footer counts
-//   every row ("5 of 6 assessed");
+// - the table lists every assessed candidate, with no "Show all" cut, so the heading ("8 assessed for this job"),
+//   "Select all", the chart's "of N" and the footer ("Showing 8 of 8") use one number each (AIV-P1-322). Candidates not
+//   yet assessed are named under the table, "1 not assessed yet" with "Run first pass", each saying where its CV is
+//   with an icon and a word ("Reading the CV…", "We could not read this CV. Try again." with a secondary "Try again",
+//   AIV-P1-165 §7 and AIV-P1-134), or "Not yet scored" (AGENTS.md 1.5: nobody drops out); an unnamed applicant shows
+//   the CV's file name; "Assessing N CVs" sits above the table while any CV is read or assessed;
 // - that line sits under the stages, not under the title: the job header is shared by every job page (AIV-P1-011);
 // - when every assessed candidate's backed score is 0, the line is the "Not verified" tag and its sentence, saying the
 //   order rests on claims, and the disclosure states that rule (AIV-P1-165 §9, AIV-P1-255; owner decision (a), 28 Nov:
 //   claims still count zero): the artboard draws no such state;
 // - no Credalent assistant panel: the assistant is AIV-P2-028 (#142);
 // - admins and recruiters see a row's duplicates under the name (AIV-P1-018; deviations in DuplicateActions.tsx).
-// - admins and recruiters get a secondary "Re-assess" under a scored row's score (AIV-P1-201, owner request 30 Nov 2026),
-//   which the artboard does not draw; the row keeps its score and says it is being assessed again.
+// - admins and recruiters get "Re-assess" in a scored row's "More actions" menu (AIV-P1-201, AIV-P1-332), which the
+//   artboard does not draw; the row keeps its score and says it is being assessed again.
 // - candidates whose evidence score is 0 are grouped under "Claims only · up to N–M" band headings, read "Tied #4–6"
 //   (or "Claims only" when alone in their band) and "up to N–M" in place of one rank and an exact "up to"
 //   (AIV-P1-277), and are listed in application order (AIV-P1-160 option A, AIV-P1-244); the band width and its
@@ -137,20 +141,19 @@ export type RankingTableView =
       status: 'ready';
       jobId: string;
       awaitingRubric: boolean;
-      /** Every applicant, before filters. */
+      /** Every applicant, assessed or not, before filters. */
       total: number;
       /** The rule that really ordered the rows: 'claims' when every backed score is 0 (AIV-P1-165 §9). */
       orderBasis: 'backed' | 'claims' | 'none';
       /** A claims-only row's band, for the rule line and its width (AIV-P1-244); null when no backed score is 0. */
       claimsBand: CandidateScore['band'];
-      /** Rows matching the filters and how many of them are assessed: "5 of 6 assessed" (AIV-P1-165 §7). */
-      matching: number;
+      /** Every assessed candidate: the table's whole, "Showing N of {assessed}" (AIV-P1-322). */
       assessed: number;
+      /** Applicants not assessed yet, named under the table (AGENTS.md 1.5). */
+      notAssessed: CandidateRow[];
       /** Every row whose CV is being read or assessed: "Assessing N CVs". */
       assessing: number;
-      /** A search or filter is set, so the counts are of the matching rows only. */
-      filtered: boolean;
-      /** The rows shown: the first 7 matching until "Show all". */
+      /** The assessed rows the filters match, in rank order. */
       rows: CandidateRow[];
       filters: RankingFilters;
       onFiltersChange: (change: Partial<RankingFilters>) => void;
@@ -159,7 +162,6 @@ export type RankingTableView =
       onPanelChange: (personId: string) => void;
       stages: Stage[];
       missingChoices: string[];
-      onShowAll: () => void;
       hidden: HideableColumn[];
       onToggleColumn: (column: HideableColumn) => void;
       /** "Compare top 3": the comparison of the three highest ranked; null while it is not offered. */
@@ -207,13 +209,10 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   { id: 'missing', cell: scored((s) => <MissingCell score={s} />) },
   // shortcut: "Last scored" is the latest assessment; rename it "Last review" and add scorecards with AIV-P2-006 (#120).
   { id: 'lastScored', cell: scored((s) => <ScoredCell score={s} />) },
-  // shortcut: only packs and "Chosen for interview" so far; evidence requests (AIV-P1-039) and later rounds
-  // (AIV-P2-007) add theirs.
-  {
-    id: 'nextAction',
-    cell: (row) =>
-      row.score || row.inPack || row.interview || chosenOrDecided(row.stage) ? <NextActionCell row={row} /> : null,
-  },
+  // The component gives it the job and the previews (AIV-P1-332).
+  { id: 'nextAction', cell: () => null },
+  // "More actions": "Show competencies" and "Re-assess" (AIV-P1-332); the component gives it the panel and retry.
+  { id: 'actions', cell: () => null },
 ];
 
 /**
@@ -241,12 +240,30 @@ export function RankingTable({
   const timeZone = useTimeZone();
   const ready = view.status === 'ready' ? view : null;
   const selection = ready?.selection;
+  // One preview at a time, so the view never has two Confirm buttons (AGENTS.md 4: one primary button per view).
+  const previews = { choose, pack, request };
+  const openPreview = (action: 'choose' | 'pack' | 'request', ids: readonly string[]) => {
+    for (const other of ['choose', 'pack', 'request'] as const) if (other !== action) previews[other]?.onCancel();
+    previews[action]?.onPreview(ids);
+  };
+  const rows = ready?.rows ?? [];
+  // No row with a step: the column is not drawn (AIV-P1-332).
+  const anyNext = rows.some((row) => nextAction(row) !== null);
   const columns = cells
     .filter((column) => !(ready && isHideable(column.id) && ready.hidden.includes(column.id)))
+    .filter((column) => column.id !== 'nextAction' || anyNext)
     .map((column) => ({
       ...column,
       ...(column.id === 'candidate' && ready && { cell: nameCell(ready.jobId, duplicates) }),
-      ...(column.id === 'score' && ready && { cell: scoreCell(retry, ready) }),
+      ...(column.id === 'nextAction' &&
+        ready && {
+          cell: nextCell(
+            ready.jobId,
+            choose && ((row) => openPreview('choose', [row.id])),
+            request && ((row) => openPreview('request', [row.id])),
+          ),
+        }),
+      ...(column.id === 'actions' && ready && { cell: actionsCell(retry, ready.onPanelChange) }),
       // The date column names the workspace time zone it shows (AGENTS.md 3.9).
       header:
         column.id === 'lastScored' ? t('lastScoredIn', { timeZone: zoneLabel(timeZone) }) : t(`columns.${column.id}`),
@@ -297,16 +314,16 @@ export function RankingTable({
         </p>
       )}
       {duplicates && <SuccessBanner>{duplicates.done && t(`duplicates.done.${duplicates.done}`)}</SuccessBanner>}
-      {ready && ready.total > 0 && (
+      {ready && ready.assessed > 0 && (
         <>
-          <h2 className="font-display text-section text-text">{t('simple.everyone')}</h2>
+          <h2 className="font-display text-section text-text">{t('simple.everyone', { count: ready.assessed })}</h2>
           {/* AIV-P1-263: each bucket narrows the list shown; every row keeps its overall rank and nothing changes. */}
           <FilterTabs
             label={t('simple.filterLabel')}
             value={ready.filters.suggestion}
             onValueChange={(value) => ready.onFiltersChange({ suggestion: SUGGESTIONS.find((s) => s === value) ?? '' })}
             tabs={[
-              { value: '', label: t('simple.filterAll'), count: ready.total },
+              { value: '', label: t('simple.filterAll'), count: ready.assessed },
               ...SUGGESTIONS.map((s) => ({ value: s, label: t(`suggestion.${s}`), count: ready.counts[s] })),
             ]}
           />
@@ -380,15 +397,8 @@ export function RankingTable({
                 ]
               : []),
           ]}
-          // Compare changes nothing: it opens the comparison of the selected candidates. The others open their previews,
-          // one at a time, so the view never has two Confirm buttons (AGENTS.md 4: one primary button per view).
-          onPreview={({ action, ids }) => {
-            if (action === 'compare') return selection.onCompare();
-            const previews = { choose, pack, request };
-            for (const other of ['choose', 'pack', 'request'] as const)
-              if (other !== action) previews[other]?.onCancel();
-            previews[action]?.onPreview(ids);
-          }}
+          // Compare changes nothing: it opens the comparison of the selected candidates. The others open their previews.
+          onPreview={({ action, ids }) => (action === 'compare' ? selection.onCompare() : openPreview(action, ids))}
         />
       )}
       {ready && ready.assessing > 0 && (
@@ -399,7 +409,7 @@ export function RankingTable({
       <DataTable
         caption={t('caption')}
         columns={columns}
-        rows={ready?.rows ?? []}
+        rows={rows}
         getRowId={(row) => row.id}
         // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it.
         group={{
@@ -410,7 +420,7 @@ export function RankingTable({
           selection: {
             selectedIds: selection.selectedIds,
             onSelectedIdsChange: selection.onSelectedIdsChange,
-            allLabel: t('bulk.selectAll', { count: ready?.rows.length ?? 0 }),
+            allLabel: t('bulk.selectAll', { count: rows.length }),
             rowLabel: (row: CandidateRow) =>
               t('bulk.selectRow', {
                 name: labelName(row, t('unnamed'), t('nameNotReadFile', { file: row.fileName ?? '' })),
@@ -418,10 +428,12 @@ export function RankingTable({
           },
         })}
         emptyMessage={
-          ready && ready.total > 0 ? (
+          ready && ready.assessed > 0 ? (
             t('emptyFiltered')
           ) : ready?.awaitingRubric ? (
             t('emptyNoGuide')
+          ) : ready && ready.total > 0 ? (
+            t('emptyNotAssessed')
           ) : (
             <>
               {t('empty')}{' '}
@@ -435,26 +447,59 @@ export function RankingTable({
         }
         loading={view.status === 'loading'}
         loadingLabel={t('loading')}
-        {...(ready &&
-          ready.matching > 0 && {
-            footer: (
-              <>
-                <span>
-                  {t('footer', { assessed: ready.assessed, total: ready.matching, filtered: String(ready.filtered) })}
-                </span>
-                {ready.rows.length < ready.matching && (
-                  <Button size="compact" onClick={ready.onShowAll}>
-                    {t('showAll', { count: ready.matching })}
-                  </Button>
-                )}
-              </>
-            ),
-          })}
+        {...(ready && ready.assessed > 0 && { footer: t('footer', { shown: rows.length, assessed: ready.assessed }) })}
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
       />
+      {ready && ready.notAssessed.length > 0 && (
+        <NotAssessed rows={ready.notAssessed} view={ready} duplicates={duplicates} retry={retry} />
+      )}
     </div>
+  );
+}
+
+/**
+ * "1 not assessed yet" and "Run first pass" (AIV-P1-322): the applicants the ranking does not hold yet, each named with
+ * where its CV is and, where a person can act, "Try again". Nobody silently drops out (AGENTS.md 1.5).
+ */
+function NotAssessed({
+  rows,
+  view,
+  duplicates,
+  retry,
+}: {
+  rows: CandidateRow[];
+  view: Extract<RankingTableView, { status: 'ready' }>;
+  duplicates?: DuplicatesView | undefined;
+  retry?: CvRetryView | undefined;
+}) {
+  const t = useTranslations('ranking');
+  return (
+    <section
+      aria-labelledby="not-assessed"
+      className="flex flex-col gap-2 rounded-card border border-border bg-surface-subtle px-3.5 py-3"
+    >
+      <h2 id="not-assessed" className="flex flex-wrap items-center gap-x-3 text-body text-text">
+        <span className="font-semibold">{t('notAssessed.count', { count: rows.length })}</span>
+        {/* Before the scoring guide is approved nothing can be assessed: the banner above says so instead. */}
+        {!view.awaitingRubric && (
+          <Link href="/app/inbox" className="font-normal underline underline-offset-3">
+            {t('notAssessed.firstPass')}
+          </Link>
+        )}
+      </h2>
+      <ul aria-label={t('notAssessed.label')} className="flex flex-col divide-y divide-border">
+        {rows.map((row) => (
+          <li key={row.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-2 text-body">
+            <span>
+              <NameCell row={row} jobId={view.jobId} duplicates={duplicates} />
+            </span>
+            <ScoreCell row={row} retry={retry} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -580,20 +625,18 @@ function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
 const nameCell = (jobId: string, duplicates?: DuplicatesView) => (row: CandidateRow) => (
   <NameCell row={row} jobId={jobId} duplicates={duplicates} />
 );
-// The match opens the row in the side panel (AIV-P1-263), by mouse or by Enter.
-const scoreCell =
-  (
-    retry: CvRetryView | undefined,
-    panel: Pick<Extract<RankingTableView, { status: 'ready' }>, 'panelId' | 'onPanelChange'>,
-  ) =>
-  (row: CandidateRow) => (
-    <ScoreCell
-      row={row}
-      retry={retry}
-      shown={panel.panelId === row.personId}
-      onShow={() => panel.onPanelChange(row.personId)}
-    />
-  );
+type RowAct = ((row: CandidateRow) => void) | undefined;
+const nextCell = (jobId: string, onInvite: RowAct, onRequest: RowAct) => (row: CandidateRow) => (
+  <NextActionCell
+    row={row}
+    jobId={jobId}
+    onInvite={onInvite && (() => onInvite(row))}
+    onRequest={onRequest && (() => onRequest(row))}
+  />
+);
+const actionsCell = (retry: CvRetryView | undefined, onShow: (personId: string) => void) => (row: CandidateRow) => (
+  <RowMenu row={row} retry={retry} onShow={() => onShow(row.personId)} />
+);
 
 function NameCell({
   row,
@@ -750,29 +793,140 @@ function MissingCell({ score }: { score: CandidateScore }) {
   );
 }
 
-export function NextActionCell({ row }: { row: CandidateRow }) {
+/**
+ * The row's next step (AIV-P1-332), from the shared `nextAction`: the ranking and Candidates show the same one. Invite
+ * and Request evidence are buttons that open their previews where the page holds them (`onInvite`, `onRequest`), links
+ * to where they are done with `links` (Candidates), and words alone for a member who may not take them.
+ */
+export function NextActionCell({
+  row,
+  jobId,
+  onInvite,
+  onRequest,
+  links = false,
+}: {
+  row: CandidateRow;
+  jobId: string;
+  onInvite?: (() => void) | undefined;
+  onRequest?: (() => void) | undefined;
+  links?: boolean;
+}) {
   const t = useTranslations('ranking');
-  if (row.inPack) return <span>{t('pack.inPack')}</span>;
-  // AIV-P2-007: an interview under way or overdue opens its scorecard; one with no time is scheduled on Interviews.
-  const { interview } = row;
-  if (interview?.status === 'in_progress' || interview?.status === 'scorecard_due')
-    return (
-      // scorecardHref builds the path from the interview id, which typed routes cannot check.
-      <Link
-        href={scorecardHref(interview.id) as Route}
-        className="font-semibold text-text underline underline-offset-2"
-      >
-        {t('openScorecard')}
-      </Link>
+  const next = nextAction(row);
+  if (!next) return null;
+  const name = labelName(row, t('unnamed'), t('nameNotRead'));
+  const round = (n: number, roundName: string | null) => roundName ?? t('roundNumber', { n });
+  // Each href is built from opaque ids, which typed routes cannot check.
+  const link = (href: string, label: string) => (
+    <Link
+      href={href as Route}
+      aria-label={t('next.for', { action: label, name })}
+      className="font-semibold whitespace-nowrap text-text underline underline-offset-2"
+    >
+      {label}
+    </Link>
+  );
+  // SAFETY: a state change only opens its preview; nothing changes until a person confirms (AGENTS.md 1.5).
+  const act = (label: string, onClick: (() => void) | undefined, href: string) =>
+    onClick ? (
+      <Button size="compact" aria-label={t('next.for', { action: label, name })} onClick={onClick}>
+        {label}
+      </Button>
+    ) : links ? (
+      link(href, label)
+    ) : (
+      <span>{label}</span>
     );
-  if (interview?.status === 'to_schedule')
-    return (
-      <Link href="/app/interviews" className="font-semibold text-text underline underline-offset-2">
-        {t('scheduleRound', { round: interview.roundName ?? t('roundNumber', { n: interview.round }) })}
-      </Link>
-    );
-  // Chosen for interview, or past Round 1 by the hiring owner's decision (AIV-P2-012): the stage is the next action's state.
-  return chosenOrDecided(row.stage) ? <span>{t(`stages.${row.stage}`)}</span> : <NotYet />;
+  switch (next.kind) {
+    case 'openPack':
+      return link(jobPageHref(jobId, 'pack'), t('next.openPack'));
+    case 'openScorecard':
+      return link(scorecardHref(next.interviewId), t('openScorecard'));
+    case 'schedule':
+      return link('/app/interviews', t('scheduleRound', { round: round(next.round, next.roundName) }));
+    case 'openRound':
+      return link(scorecardHref(next.interviewId), t('next.openRound', { round: round(next.round, next.roundName) }));
+    case 'recordDecision':
+      return link(jobPageHref(jobId, 'pack'), t('next.recordDecision', { round: round(next.round, next.roundName) }));
+    case 'invite':
+      // The ranking's ?invite= opens the choose preview for this application (AIV-P1-266).
+      return act(t('next.invite'), onInvite, `${jobPageHref(jobId, 'candidates')}?invite=${row.id}`);
+    case 'requestEvidence':
+      // The profile holds "Request evidence" with its preview (AIV-P1-264).
+      return act(t('next.requestEvidence'), onRequest, profileHref(row.personId, jobId));
+  }
+}
+
+/** Closes the row menu a choice was made in and returns focus to its button. */
+function closeMenu(choice: HTMLElement) {
+  const details = choice.closest('details');
+  if (!details) return;
+  details.open = false;
+  details.querySelector('summary')?.focus();
+}
+
+/**
+ * "More actions" (AIV-P1-332, as AIV-P1-319 did for interviews): an icon button whose tooltip names what it holds,
+ * opening "Show competencies" (the side panel) and, for admins and recruiters, "Re-assess". A native disclosure keeps
+ * its keyboard path; Escape closes it and returns focus to the button.
+ */
+function RowMenu({ row, retry, onShow }: { row: CandidateRow; retry?: CvRetryView | undefined; onShow: () => void }) {
+  const t = useTranslations('ranking');
+  if (!row.score) return null;
+  const name = labelName(row, t('unnamed'), t('nameNotRead'));
+  const target = row.reassess;
+  const problem = target && retry?.problemFor(target);
+  return (
+    <span className="flex flex-col items-end gap-1">
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the
+          summary and the buttons inside; the disclosure itself takes no other input */}
+      <details className="relative" onKeyDown={closeOnEscape}>
+        <Tooltip content={t('rowMenu.tooltip', { reassess: String(Boolean(target && retry)) })}>
+          <summary
+            aria-label={t('rowMenu.label', { name })}
+            className={`${buttonClassName('ghost', 'iconOnly')} list-none [&::-webkit-details-marker]:hidden`}
+          >
+            <svg {...icon} className="size-4">
+              <circle cx="5" cy="12" r="1" />
+              <circle cx="12" cy="12" r="1" />
+              <circle cx="19" cy="12" r="1" />
+            </svg>
+          </summary>
+        </Tooltip>
+        <span className="absolute end-0 z-20 mt-1 flex min-w-48 flex-col items-stretch gap-1 rounded-card border border-border bg-surface-raised p-2 shadow-pop">
+          <Button
+            size="compact"
+            variant="ghost"
+            aria-controls="skill-panel"
+            aria-label={t('rowMenu.showFor', { name })}
+            onClick={(event) => {
+              onShow();
+              closeMenu(event.currentTarget);
+            }}
+          >
+            {t('rowMenu.show')}
+          </Button>
+          {/* Re-runs the evidence mapping while the job runs; the score changes only if the new mapping moves it. */}
+          {target && retry && (
+            <Button
+              size="compact"
+              variant="ghost"
+              disabled={retry.pending}
+              aria-label={t('reassessFor', { name })}
+              onClick={(event) => {
+                retry.onRetry(target);
+                closeMenu(event.currentTarget);
+              }}
+            >
+              {t('reassess')}
+            </Button>
+          )}
+        </span>
+      </details>
+      {problem && <output className="text-meta text-text-2">{t(`reassessProblem.${problem}`)}</output>}
+      {target && retry?.queuedFor(target) && <output className="text-meta text-text-2">{t('reassessQueued')}</output>}
+    </span>
+  );
 }
 
 function ScoredCell({ score }: { score: CandidateScore }) {

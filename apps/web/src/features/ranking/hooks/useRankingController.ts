@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useLiveRefresh } from '@/features/evidence-profile';
 import { claimsBandOf, orderBasis } from '../domain/order.ts';
 import {
-  FIRST_ROWS,
   HIDDEN_BY_DEFAULT,
   NO_FILTERS,
   filterRows,
@@ -22,8 +21,9 @@ import { scored, suggestionCounts } from '../domain/simple.ts';
 import { replaceSelectedInUrl } from '../services/selectionUrl.ts';
 
 /**
- * The ranked table's search, filters, Columns menu and "Show all". The rows arrive whole from the server; filtering
- * and the first-7 cut happen here. The selection (AIV-P1-036) is client state, read from the URL once and mirrored to
+ * The ranked table's search, filters and Columns menu. The rows arrive whole from the server; filtering happens here.
+ * The table lists every assessed candidate and the not yet assessed are named apart, so each count is one number
+ * (AIV-P1-322): the heading, "Select all", the chart's "of N" and the footer's "Showing N of M". The selection (AIV-P1-036) is client state, read from the URL once and mirrored to
  * it, so it survives the filters, "Show all" and a reload; it is offered only when the server allows a bulk action.
  */
 // shortcut: filters live in state, not the URL; move them to the URL if recruiters ask to link a filtered ranking.
@@ -34,12 +34,12 @@ export function useRankingController({ jobId, awaitingRubric, rows, bulkActions,
   const [picked, setPicked] = useState(useSearchParams().get('selected'));
   const selectedIds = parseSelected(picked, rows);
   const [filters, setFilters] = useState<RankingFilters>(NO_FILTERS);
-  const [showAll, setShowAll] = useState(false);
   const [hidden, setHidden] = useState<HideableColumn[]>([...HIDDEN_BY_DEFAULT]);
   const [panelId, setPanelId] = useState<string | null>(null);
   const top = bulkActions.includes('compare') ? topRanked(rows) : null;
-  const matching = filterRows(rows, filters);
-  const shown = showAll ? matching : matching.slice(0, FIRST_ROWS);
+  // A row with no evidence to score was assessed too (AIV-P1-325): it is in the table, "Not yet scored".
+  const assessed = rows.filter((row) => row.score || row.noEvidence);
+  const shown = filterRows(assessed, filters);
   const assessing = inProgress(rows);
   // While a CV is read or assessed, the page refreshes itself until it is scored (AIV-P1-165 §7).
   useLiveRefresh(assessing > 0);
@@ -51,12 +51,10 @@ export function useRankingController({ jobId, awaitingRubric, rows, bulkActions,
     // Of every row, not the filtered ones: the banner is about how the whole ranking was ordered (AIV-P1-165 §9).
     orderBasis: orderBasis(rows),
     claimsBand: claimsBandOf(rows),
-    matching: matching.length,
-    // A row with no evidence to score was assessed too (AIV-P1-325).
-    assessed: matching.filter((row) => row.score || row.noEvidence).length,
+    assessed: assessed.length,
+    /** Not assessed yet: named under the table with "Run first pass", never dropped (AGENTS.md 1.5). */
+    notAssessed: rows.filter((row) => !row.score && !row.noEvidence),
     assessing,
-    filtered:
-      filters.query.trim() !== '' || filters.stage !== '' || filters.missing !== '' || filters.suggestion !== '',
     /** Simple mode (AIV-P1-263): each suggestion's count over every scored row, for the filter and the summary. */
     counts: suggestionCounts(rows),
     /** The person the side panel shows: the one chosen, else the first scored; null with nobody scored. */
@@ -65,10 +63,9 @@ export function useRankingController({ jobId, awaitingRubric, rows, bulkActions,
     rows: shown,
     filters,
     onFiltersChange: (change: Partial<RankingFilters>) => setFilters({ ...filters, ...change }),
-    stages: stageOptions(rows),
+    stages: stageOptions(assessed),
     // Every competency of the approved rubric, not only those someone misses (AIV-P1-278).
     missingChoices: competencies ?? missingOptions(rows),
-    onShowAll: () => setShowAll(true),
     hidden,
     onToggleColumn: (column: HideableColumn) =>
       setHidden(hidden.includes(column) ? hidden.filter((c) => c !== column) : [...hidden, column]),
@@ -83,7 +80,7 @@ export function useRankingController({ jobId, awaitingRubric, rows, bulkActions,
               setPicked(ids.join(','));
               replaceSelectedInUrl(ids);
             },
-            /** Selected rows the filters or the first-7 cut do not show: the bar says so. */
+            /** Selected rows the filters do not show: the bar says so. */
             notShown: selectedIds.filter((id) => !shown.some((row) => row.id === id)).length,
             compare: bulkActions.includes('compare') ? compareState(selectedIds.length) : null,
             // compareHref builds the path from opaque ids, which typed routes cannot check.

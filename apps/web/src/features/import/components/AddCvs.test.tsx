@@ -147,11 +147,11 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     expect(status?.textContent).toBe('Reading 21 CVs…13 done');
     const scored = screen.getByRole('region', { name: 'Just scored' });
     expect([...scored.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'Tarek Mansour57%',
-      'Sneha Kulkarni56%',
-      'Hala Saleh55%',
-      'Omar Al Suwaidi50%',
-      'Kristine Dela Cruz50%',
+      'Tarek Mansour57 of 100',
+      'Sneha Kulkarni56 of 100',
+      'Hala Saleh55 of 100',
+      'Omar Al Suwaidi50 of 100',
+      'Kristine Dela Cruz50 of 100',
     ]);
     expect(screen.queryByText('Drop all the CVs here')).toBeNull();
   });
@@ -168,7 +168,7 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     for (const word of ['Interview 3', 'Verify first 2', 'Maybe 6', 'Needs evidence 10'])
       expect(screen.getByText(word)).toBeTruthy();
     expect(screen.getByText('Ready to interview').parentElement?.textContent).toContain('3');
-    expect(screen.getByText('82%')).toBeTruthy();
+    expect(screen.getByText('82 of 100')).toBeTruthy();
     expect(screen.getByText('Priya Nair')).toBeTruthy();
     // Every figure says it is observed (AGENTS.md 1.7).
     expect(screen.getAllByText('Observed')).toHaveLength(4);

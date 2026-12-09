@@ -203,12 +203,12 @@ for (const theme of themes) {
     await expect(steps).toHaveCount(2);
     await expect(steps.first()).toContainText(/^Round 1 · \d{1,2} [A-Z][a-z]+ \d{4}/);
     await expect(steps.first()).toContainText(`Retrieval and evaluation: Supporting to Medium. ${NOTE}`);
-    await expect(steps.first()).toContainText('Evidence score 55 to 75, out of 100.');
+    await expect(steps.first()).toContainText('From 55 to 75 of 100 backed by evidence.');
     // Scenario: Re-assessing without change adds no history entry: the two re-assessments that changed nothing are not listed.
     await expect(steps.filter({ hasText: 'unchanged' })).toHaveCount(0);
     // Scenario: No history yet, as it was before the interview: only "Evidence assessed" with the first backed score.
     await expect(steps.last()).toContainText('Evidence assessed');
-    await expect(steps.last()).toContainText('First assessment. Evidence score 55 of 100.');
+    await expect(steps.last()).toContainText('First assessment: 55 of 100 backed by evidence.');
 
     const jobs = region(page, 'Across your jobs');
     await expect(jobs).toContainText('One profile, however many jobs they apply to. They applied to 3 of your 3.');
@@ -228,7 +228,7 @@ for (const theme of themes) {
       /· \d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2} \([^)]+\) · by you/,
     );
     await expect(trail.getByRole('listitem').first()).toContainText(NOTE);
-    await expect(trail.getByRole('listitem').first()).toContainText('Evidence score 55 to 75, out of 100.');
+    await expect(trail.getByRole('listitem').first()).toContainText('From 55 to 75 of 100 backed by evidence.');
     await expect(trail.getByRole('listitem')).toHaveCount(2);
     await expect(trail.getByRole('listitem').last()).toContainText('· by you');
     await expectAccessible(page);

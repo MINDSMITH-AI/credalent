@@ -28,19 +28,24 @@ const QA: JobCard = {
   client: 'Falcon Pay',
   cvs: 21,
   assessed: 11,
-  best: 82,
+  best: { backed: 82, upTo: 90 },
   counts: { interview: 3, verifyFirst: 2, maybe: 6, moreEvidence: 10 },
   next: { kind: 'sendShortlist', packId: 'p1' },
 };
 
 const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
 
-describe('Scenario: Her jobs, each with its best match and one next action', () => {
-  it('"82% best", "Falcon Pay · 21 CVs", "3 to interview · 2 to verify" and "Send shortlist"', () => {
+describe('Scenario: Her jobs, each with its highest score and one next action', () => {
+  it('"82 of 100 · up to 90", "Falcon Pay · 21 CVs", "3 to interview · 2 to verify" and "Send shortlist"', () => {
     show([QA]);
     const card = screen.getByRole('heading', { level: 3 }).closest('li') as HTMLElement;
     expect(within(card).getByRole('heading', { level: 3 }).textContent).toBe('QA Automation Engineer');
-    expect(within(card).getByRole('img', { name: '82% best' })).toBeTruthy();
+    // AIV-P1-328: one notation, never "82% best".
+    expect(
+      within(card).getByRole('img', { name: '82 of 100 backed by evidence · up to 90 if claims hold' }),
+    ).toBeTruthy();
+    expect(card.textContent).toContain('Highest score');
+    expect(card.textContent).not.toMatch(/%|best/);
     expect(card.textContent).toContain('Falcon Pay · 21 CVs · 11 assessed');
     expect(card.textContent).toContain('3 to interview · 2 to verify');
     expect(

@@ -257,7 +257,7 @@ export function tiedRank(
   return tie.to > tie.from ? { rank: tie.from, tiedTo: tie.to } : { rank };
 }
 
-/** The first rows shown before "Show all N" (Candidates artboard). */
+/** The first rows shown before "Show all N" (Candidates artboard), on the Evidence matrix. */
 export const FIRST_ROWS = 7;
 
 export type RankingFilters = {

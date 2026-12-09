@@ -141,11 +141,9 @@ async function openSara(page: Page) {
   return url.pathname + url.search;
 }
 
-/** Opens Maria Santos's profile by keyboard: she ranks eighth, below the rows the table shows first. */
+/** Opens Maria Santos's profile by keyboard: she ranks eighth, in the table with every assessed candidate. */
 async function openMaria(page: Page) {
   await openRanking(page);
-  await page.getByRole('button', { name: 'Show all 9' }).focus();
-  await page.keyboard.press('Enter');
   await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: 'Maria Santos' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Maria Santos' })).toBeVisible();
@@ -180,9 +178,7 @@ for (const theme of themes) {
     await expect(page.getByText(FIT, { exact: true })).toBeVisible();
     // The bar's text equivalent is the same line.
     await expect(page.getByRole('img', { name: FIT })).toBeVisible();
-    await expect(
-      page.getByText('Evidence scores and needed levels met are counted from inspected work.'),
-    ).toBeVisible();
+    await expect(page.getByText('Scores and needed levels met are counted from inspected work.')).toBeVisible();
 
     // "Why they are ranked here" (AIV-P1-033): numbers from the snapshot, the cited words highlighted with their source.
     await expect(page.getByRole('heading', { level: 3, name: 'Why they are ranked here' })).toBeVisible();
@@ -391,9 +387,7 @@ for (const theme of themes) {
     const arabic = await openCard(page, 'Arabic and bilingual NLP');
     await expect(arabic.getByText('Claim only', { exact: true })).toBeVisible();
     await expect(arabic.getByText('To check in interview')).toBeVisible();
-    await expect(
-      arabic.getByText('Limit: A claim, not inspected work. It counts zero in the evidence score.'),
-    ).toBeVisible();
+    await expect(arabic.getByText('Limit: A claim, not inspected work. It counts zero in the score.')).toBeVisible();
     await expect(
       arabic.getByText('States they built a Gulf Arabic evaluation set. Nothing to inspect yet.'),
     ).toBeVisible();
@@ -712,7 +706,7 @@ for (const theme of themes)
 // SAFETY: mutation check: EvidenceCards rendered the suffix for every link chip -> this test failed (Sara's chip said "from the GitHub profile in the CV")
 // AIV-P1-264, board S.4: "Candidate at a glance" on Sara, the seeded job's top pick (68, strictly ahead of Arjun's 64).
 // Seeded with no verified share (seed.ts), so her suggestion is "Verify first": the top pick's "Interview" line, the
-// board's 21 applicants and its "82% match" are proven on the board's own figures in Glance.test.tsx.
+// board's 21 applicants and its "82 of 100" are proven on the board's own figures in Glance.test.tsx.
 const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 
 for (const theme of themes) {
@@ -727,10 +721,11 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     const summary = page.getByRole('region', { name: 'At a glance' });
-    // The ring is the backed score only, named with its claim range (AGENTS.md 1.6).
+    // One notation (AIV-P1-328): the backed score with its claim range, never "68%" (AGENTS.md 1.6).
     await expect(
       summary.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' }),
-    ).toContainText('68%');
+    ).toContainText('68 of 100 backed by evidence · up to 84 if claims hold');
+    await expect(summary).not.toContainText('68%');
     await expect(summary).toContainText('#1 of 5'); // ranked among the five with a score (AIV-P1-325)
     await expect(summary.getByText('Verify first', { exact: true })).toBeVisible();
     await expect(
@@ -746,13 +741,13 @@ for (const theme of themes) {
       /below what the job needs$/,
     ]);
 
-    // Where Sara stands: every assessed candidate by match, her dot in ink and named, never the highlighter.
+    // Where Sara stands: every assessed candidate by score, her dot in ink and named, never the highlighter.
     const where = page.getByRole('region', { name: 'Where Sara Al Qahtani stands' });
-    // The five with a score; those with no evidence have no match to plot (AIV-P1-325).
-    const plot = where.getByRole('list', { name: /^5 candidates by match/ });
+    // The five with a score; those with no evidence have no score to plot (AIV-P1-325).
+    const plot = where.getByRole('list', { name: /^5 candidates by score/ });
     await expect(plot.getByRole('listitem')).toHaveCount(5);
     const self = plot.locator('[data-self]');
-    await expect(self.getByText('Sara Al Qahtani, 68% match, top pick')).toBeVisible();
+    await expect(self.getByText('Sara Al Qahtani, 68 of 100, top pick')).toBeVisible();
     await expect(self.locator('.bg-hl')).toHaveCount(0);
     expect(await css(self.locator('span[aria-hidden="true"]'), 'background-color')).toBe(
       await css(page.locator('h1'), 'color'),

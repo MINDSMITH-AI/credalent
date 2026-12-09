@@ -23,10 +23,15 @@
 // - "All read against the N skills" counts the scored rows' competencies, and the approved scoring guide's while
 //   nobody is scored, so it never reads 0 while the assessment runs (AIV-P1-277);
 // - "Invite to interview" opens the shared choose-for-interview preview (AIV-P1-114): nobody is contacted and nothing
-//   changes until a person confirms with a reason; it is offered only to members the server allows.
+//   changes until a person confirms with a reason; it is offered only to members the server allows;
+// - each card's score is the shared ScoreWithUncertainty, "68 of 100 backed by evidence · up to 84 if claims hold", not
+//   the board's match ring, and "Best match" reads "Highest score", "68 of 100" (AIV-P1-328: one notation everywhere);
+//   the top pick's card keeps the ink outline on the surface, not an ink fill, so its bar reads as on the other cards;
+// - "Compare top 3" is the page's one primary button, or with no top 3 "Request evidence"; while a preview is open its
+//   Confirm is, and both are secondary (AIV-P1-332, DESIGN.md: one primary per view).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, MatchRing, StatTile, buttonClassName } from '@credalent/ui';
+import { Button, StatTile, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
@@ -41,7 +46,9 @@ import {
   topThree,
   verifiedPercent,
 } from '../domain/simple.ts';
+import { scoreOf } from '../domain/score.ts';
 import { SuggestionBadge } from './RankingTable.tsx';
+import { Score } from './Score.tsx';
 
 const TOP = 3;
 
@@ -52,6 +59,7 @@ export function SimpleSummary({
   onInvite,
   onRequestEvidence,
   skills,
+  primary = true,
 }: {
   jobId: string;
   /** Every applicant, in rank order. */
@@ -63,8 +71,11 @@ export function SimpleSummary({
   onRequestEvidence?: (() => void) | undefined;
   /** The approved rubric's competency count, read while nobody is scored yet (AIV-P1-277: never 0 while assessing). */
   skills?: number | undefined;
+  /** False while a preview is open: its Confirm is then the view's one primary button. */
+  primary?: boolean;
 }) {
   const t = useTranslations('ranking');
+  const s = useTranslations('score');
   const ranked = scored(rows);
   const counts = suggestionCounts(rows);
   const pick = topPick(rows);
@@ -81,7 +92,7 @@ export function SimpleSummary({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="max-w-[72ch] text-body text-text-2">{t('simple.lead', { count: ranked.length })}</p>
         {compareTopHref && (
-          <Link href={compareTopHref} className={buttonClassName('secondary')}>
+          <Link href={compareTopHref} className={buttonClassName(primary ? 'primary' : 'secondary')}>
             {t('compareTop', { count: TOP })}
           </Link>
         )}
@@ -109,7 +120,7 @@ export function SimpleSummary({
         />
         <StatTile
           label={t('simple.best')}
-          value={best ? t('simple.percent', { value: best.score.backedScore }) : null}
+          value={best ? s('ofHundred', { score: best.score.backedScore }) : null}
           detail={best ? nameOf(best) : t('simple.noBest')}
           {...tile}
         />
@@ -124,7 +135,7 @@ export function SimpleSummary({
             <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface-subtle px-3.5 py-3">
               <p className="text-body text-text">{t('simple.noTopThree')}</p>
               {onRequestEvidence && (
-                <Button variant="secondary" onClick={onRequestEvidence}>
+                <Button variant={primary && !compareTopHref ? 'primary' : 'secondary'} onClick={onRequestEvidence}>
                   {/* More than one preview takes: the button says it asks the first ones only (AIV-P1-277). */}
                   {ranked.length > asked ? t('simple.requestFirst', { count: asked }) : t('bulk.request')}
                 </Button>
@@ -167,14 +178,10 @@ function TopCard({
   const { score } = row;
   const percent = verifiedPercent(score);
   const lack = gap(score.skills);
-  const caption =
-    score.upperBound > score.backedScore
-      ? t('score.backedUpToCompact', { backed: score.backedScore, upTo: score.upperBound })
-      : t('score.backed', { backed: score.backedScore });
   return (
     <li
-      className={`flex flex-col gap-4 rounded-card border p-5 shadow-1 ${
-        isPick ? 'border-text bg-text text-on-action' : 'border-border bg-surface text-text'
+      className={`flex flex-col gap-4 rounded-card border bg-surface p-5 text-text shadow-1 ${
+        isPick ? 'border-text ring-1 ring-text' : 'border-border'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -188,20 +195,14 @@ function TopCard({
         </span>
         <SuggestionBadge score={score} />
       </div>
-      <div className="flex items-center gap-4">
-        <MatchRing
-          value={score.backedScore}
-          label={caption}
-          unit={t('ranking.simple.matchUnit')}
-          percentSign={t('ranking.simple.percentSign')}
-          unavailableLabel={t('score.unavailable')}
-        />
+      <div className="flex flex-col gap-2">
+        <h3 className="font-display text-card font-bold">{name}</h3>
+        <Score score={scoreOf(score)} />
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="font-display text-card font-bold">{name}</h3>
-          <span className="text-meta opacity-80">
+          <span className="text-meta text-text-2">
             {t('ranking.simple.meets', { meets: score.meetsNeed, count: score.competencyCount })}
           </span>
-          <span className="text-meta opacity-80">
+          <span className="text-meta text-text-2">
             {percent === null
               ? t('ranking.simple.verifiedUnavailable')
               : t('ranking.simple.verifiedShare', { percent })}
