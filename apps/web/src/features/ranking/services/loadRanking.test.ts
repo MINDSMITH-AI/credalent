@@ -129,6 +129,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
   });
 
   // SAFETY: mutation check: set `mayReassess` to true for every role -> this test failed (a hiring owner got "Re-assess")
+  // SAFETY: mutation check: set `canExport` for every role -> this test failed (a hiring owner was offered "Export CSV")
   it.each(['hiring_owner', 'interviewer'])(
     'a %s sees each status, with no "Try again", no "Re-assess" and no file name',
     async (role) => {
@@ -137,6 +138,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       const data = await loadRanking(JOB);
       if (!data || data === 'notFound') throw new Error('no ranking');
       expect(data.rows.every((row) => !row.cv?.retry && !row.reassess && !row.fileName)).toBe(true);
+      expect(data.canExport).toBeUndefined();
       expect(data.rows.find((r) => r.personId === 'p4')?.cv?.state).toBe('failed');
       expect(fake.fileNames).not.toHaveBeenCalled();
     },
@@ -199,6 +201,7 @@ describe('loadRanking', () => {
       awaitingRubric: true,
       rows: [{ id: 'a1', personId: 'p1', name: 'Sara Al Qahtani', stage: 'new', score: null }],
       bulkActions: ['compare', 'chooseForInterview', 'addToPack', 'requestEvidence'],
+      canExport: true,
       packs: [],
       jobTitle: 'Senior AI Engineer',
     });

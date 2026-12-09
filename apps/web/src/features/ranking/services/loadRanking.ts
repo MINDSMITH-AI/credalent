@@ -186,6 +186,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         );
       }),
       bulkActions,
+      ...(mayReassess && { canExport: true as const }),
       ...(bulkActions.includes('addToPack') && { packs }),
       ...(jobTitle !== undefined && { jobTitle }),
       ...(competencies && { competencies }),

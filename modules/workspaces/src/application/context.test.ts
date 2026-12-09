@@ -100,6 +100,8 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   // SAFETY: mutation check: re-added hiring_owner to decision.record -> this matrix failed (AIV-P1-217)
   'decision.record': ['YYY', 'YYY', '---', '---'],
   'audit.export': ['YYY', 'YYY', '---', '---'],
+  // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this matrix failed (AIV-P1-209)
+  'ranking.export': ['YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to insights.view -> this matrix failed (AIV-P2-024)
   'insights.view': ['YYY', 'YYY', '---', '---'],
   'insights.baseline': ['YYY', 'YYY', '---', '---'],
@@ -167,6 +169,7 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'evidence.matrix',
     'evidence_request.view',
     'audit.export',
+    'ranking.export',
     'insights.view',
     'file.download',
     'member.self',

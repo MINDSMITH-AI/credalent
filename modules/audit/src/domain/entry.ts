@@ -150,6 +150,8 @@ export const ACTIONS = [
   // file ("email-match") or the code emailed there ("code"). The link's id and the method, never the account id, an
   // email or a name (ADR-009); in no recruiter view or export.
   'candidate_accounts.application_linked',
+  // AIV-P1-209: a member downloaded a job's ranking as CSV; the number of rows in the file, never a name or a score.
+  'ranking.exported',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -470,6 +470,13 @@
       "when": 1796762164374,
       "tag": "0066_application_linked_action",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796786296234,
+      "tag": "0067_ranking_exported_action",
+      "breakpoints": true
     }
   ]
 }

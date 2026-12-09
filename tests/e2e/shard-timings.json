@@ -80,6 +80,7 @@
   "ranking-bands.spec.ts": 52,
   "ranking-bulk-scrolled.spec.ts": 35,
   "ranking-compare-trust.spec.ts": 64,
+  "ranking-export.spec.ts": 16,
   "ranking-selection.spec.ts": 37,
   "record-decisions.spec.ts": 59,
   "round-plans.spec.ts": 19,
