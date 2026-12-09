@@ -70,8 +70,13 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await expect(page).toHaveURL(/\/candidates\/me$/);
 
   // Candidate sign-out ends only the candidate session.
-  await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
-  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+  // Retried until React has hydrated and the menu opens.
+  const signOut = page.getByRole('banner').getByRole('button', { name: 'Sign out' });
+  await expect(async () => {
+    await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
+    await expect(signOut).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await signOut.click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   await page.goto('/candidates/me');
@@ -120,7 +125,8 @@ test('Scenario: Only the two ways in are offered, and sharing is explained befor
   await expect(page).toHaveURL(/\/candidates\/signup$/);
   await expect(page.getByRole('main')).toContainText(SHARING);
   await expect(page.getByRole('main')).toContainText('Free, with no card needed.');
-  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  // The header has a Sign in link too (AIV-P1-335): this is the one in the page.
+  await page.locator('#content').getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
 });
 
@@ -143,8 +149,13 @@ test("Scenario: A recruiter's email becomes the same login on the candidate site
   await expect(fullName(page)).toHaveValue('nadia');
   await expect(page.getByRole('main')).not.toContainText('Nadia Freelance');
   await expect(page.locator('body')).not.toContainText(/Nadia Freelance|workspace/i);
-  await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
-  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+  // Retried until React has hydrated and the menu opens.
+  const signOut = page.getByRole('banner').getByRole('button', { name: 'Sign out' });
+  await expect(async () => {
+    await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
+    await expect(signOut).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await signOut.click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
   expect((await cookie(context, RECRUITER_COOKIE))?.value).toBe(recruiter?.value);
