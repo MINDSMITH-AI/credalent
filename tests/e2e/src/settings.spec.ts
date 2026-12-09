@@ -87,7 +87,15 @@ test.beforeAll(async () => {
 
 async function openFromSidebar(page: Page, email: string) {
   await signIn(page, { email });
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings', exact: true }).click();
+  const link = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings', exact: true });
+  // On a phone the sidebar sits behind the top bar's Menu button (AIV-P1-358); retried until React has hydrated.
+  const menu = page.getByRole('banner').getByRole('button', { name: 'Open menu' });
+  if (await menu.isVisible())
+    await expect(async () => {
+      if (!(await link.isVisible())) await menu.click();
+      await expect(link).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  await link.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings', exact: true })).toBeVisible();
 }
 const sectionsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings sections' });
@@ -141,8 +149,7 @@ test('Scenario: Members actions are icon buttons with tooltips and names, and th
   await expect(table.getByRole('columnheader', { name: 'Edit' })).toHaveCount(0);
   await expect(table.getByRole('button', { name: /^Edit [a-z.0-9]+@/ })).toHaveCount(0);
   const head = table.getByRole('row').filter({ hasText: 'Head of Engineering' });
-  const headEmail = `settings.head.${stamp}@example.com`;
-  const roleButton = head.getByRole('button', { name: `Change the role of ${headEmail}` });
+  const roleButton = head.getByRole('button', { name: 'Change the role of Hana Owner' });
   await expect(head.getByRole('button')).toHaveCount(3);
   await expect(async () => {
     await roleButton.blur();

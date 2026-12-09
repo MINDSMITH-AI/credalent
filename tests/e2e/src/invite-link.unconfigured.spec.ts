@@ -78,9 +78,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
   await rami.close();
 
   // A lost link is replaced and the old one stops working.
-  await row(page, email)
-    .getByRole('button', { name: `Make a new link for ${email}` })
-    .click();
+  await row(page, email).getByRole('button', { name: 'Make a new link for h***@example.com' }).click();
   const table = page.getByRole('region', { name: 'Members and roles' });
   const field = table.getByRole('textbox', { name: 'Invitation link', exact: true });
   await expect(field).toHaveValue(/\/invite\?token=/);
