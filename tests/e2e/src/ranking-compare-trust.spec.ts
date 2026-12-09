@@ -329,7 +329,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
     'Competency',
     /^Sara Al QahtaniMaybe60 of 100 backed by evidence/,
     /^Arjun MenonNeeds evidence45 of 100 backed by evidence/,
-    'Maria SantosNeeds evidence0 of 100 backed by evidence · up to 40 if claims hold',
+    'Maria SantosNeeds evidence0 of 100 backed by evidence · up to 40–59 if claims hold',
   ]);
   // Maria's score is her backed score, 0, with the claim range in words (AGENTS.md 1.6, AIV-P1-328).
   await expect(

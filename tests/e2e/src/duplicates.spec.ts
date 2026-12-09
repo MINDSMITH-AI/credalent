@@ -139,7 +139,8 @@ test.beforeAll(async () => {
 });
 
 const cv = (n: number) => [{ type: 'cv_hash' as const, value: n.toString(16).padStart(64, '0') }];
-const row = (table: Locator, text: string) => table.getByRole('row').filter({ hasText: text });
+// A table row, or, while not assessed, its line under the table (AIV-P1-322): the duplicate notes are on both.
+const row = (table: Locator, text: string) => table.page().locator('tbody tr, li').filter({ hasText: text });
 
 for (const theme of themes) {
   test(`Scenario: A likely duplicate needs a person: "Merge?" previews by keyboard, nothing merges (${theme})`, async ({
@@ -156,7 +157,7 @@ for (const theme of themes) {
     const omar = row(table, 'Omar Alsuwaidi');
     await expect(omar).toContainText('Possible duplicate of Omar Al Suwaidi.');
     // The earlier record would stay, so only the newer one asks.
-    await expect(table.getByText(/^Possible duplicate of/)).toHaveCount(1);
+    await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(1);
 
     const merge = omar.getByRole('button', { name: 'Merge?' });
     await merge.focus();
@@ -233,7 +234,7 @@ for (const theme of themes) {
     const table = page.getByRole('table', { name: 'Ranked candidates' });
     const lukas = row(table, 'Lukas Schmidt');
     await expect(lukas).toContainText('Possible duplicate of Lukas Schmidt from “QA Automation Engineer”.');
-    await expect(table.getByText(/^Possible duplicate of/)).toHaveCount(3);
+    await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(3);
     // Scenario: Nothing merges without a person.
     await lukas.getByRole('button', { name: 'Merge?' }).click();
     const card = page.getByRole('dialog', { name: 'Preview: merge Lukas Schmidt into Lukas Schmidt' });
@@ -242,6 +243,6 @@ for (const theme of themes) {
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(card).toBeHidden();
-    await expect(table.getByText(/^Possible duplicate of/)).toHaveCount(3);
+    await expect(page.getByText(/^Possible duplicate of/)).toHaveCount(3);
   });
 }

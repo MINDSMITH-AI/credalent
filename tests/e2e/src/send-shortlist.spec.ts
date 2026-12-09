@@ -347,7 +347,7 @@ test('Scenario: The client page shows the note, the cards and what the numbers m
   await expect(page.getByText('One click on each tells me who to book.')).toBeVisible();
   const first = page.getByRole('article').first();
   await expect(first).toContainText('Recommended');
-  await expect(first.getByRole('img', { name: /^\d+% match$/ })).toBeVisible();
+  await expect(first.getByRole('img', { name: /^\d+ of 100 backed by evidence$/ })).toBeVisible();
   await expect(first).toContainText('% verified');
   await expect(first).toContainText(/\d+ of 1 competenc(y|ies) at your level/);
   await expect(page.getByText(/What a CV says without evidence counts zero\./)).toBeVisible();

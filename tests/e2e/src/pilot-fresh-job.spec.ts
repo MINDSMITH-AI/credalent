@@ -232,7 +232,7 @@ test('Scenario: When every evidence score is 0, one plain banner says so, and ev
     'Grouped by the “up to” score, which rests on claims, in bands of 20 points, then by who applied first. Every candidate stays in the list.',
   );
   const rule = page.locator('p').filter({ hasText: 'Candidates with only claims are grouped in bands of 20 points' });
-  const basis = page.getByText('Evidence scores and needed levels met are counted from inspected work.');
+  const basis = page.getByText('Scores and needed levels met are counted from inspected work.');
   for (const hidden of [order, rule, basis]) await expect(hidden).toBeHidden();
   // The order label states the rule actually used: claims, in bands of 20 points on a one-competency guide
   // (AIV-P1-244), under "How this is ordered", opened from the keyboard.
@@ -316,7 +316,7 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const table = await openRanking(page);
-    await table.getByRole('link', { name: 'Maria Santos' }).click();
+    await table.getByRole('link', { name: 'Maria Santos', exact: true }).click();
     await expect(page.getByRole('region', { name: 'At a glance' }).locator('button.bg-action')).toHaveText([
       'Request evidence',
     ]);

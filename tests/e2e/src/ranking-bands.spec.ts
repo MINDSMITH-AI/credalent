@@ -308,8 +308,8 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
     'Imran Qureshi',
   ]);
   expect(await named(band(page, '10–19').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
-  // The first seven show; no band header sits above the backed candidates.
-  expect(await named(boxes(page))).toEqual(ORDER.slice(0, 7));
+  // Every assessed candidate shows (AIV-P1-322); no band header sits above the backed candidates.
+  expect(await named(boxes(page))).toEqual(ORDER);
   await expect(table(page).getByRole('rowgroup').nth(1).getByRole('rowheader')).toHaveCount(0);
   // The # column: a shared band reads its first and last positions; one alone in its band reads "Claims only" (AIV-P1-277).
   for (const [name, rank] of [
@@ -329,8 +329,8 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
 const SHORT = 'Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.';
 const INTRO =
-  'Ranked by evidence score, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.';
-const BASIS = 'Evidence scores and needed levels met are counted from inspected work.';
+  'Ranked by the score backed by evidence, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.';
+const BASIS = 'Scores and needed levels met are counted from inspected work.';
 const how = (page: Page) => page.locator('summary').filter({ hasText: 'How this is ordered' });
 const stages = (page: Page) => page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link');
 

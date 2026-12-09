@@ -19,24 +19,19 @@ test('Scenario: The hero states the promise', async ({ page }) => {
 });
 
 // SAFETY: mutation check: removed aria-label={l.scoreName} from the score -> this test failed (no img with that name)
-test('Scenario: The score animates to its final values, under one unchanging name', async ({ page }) => {
+// AIV-P1-328 (D-23): the bar animates, the number never counts: it reads 72 before, during and after the intro.
+test('Scenario: Only the bar animates; the score reads its final value under one unchanging name', async ({ page }) => {
   // A short phone screen puts the card well below the fold, so the intro always waits for the scroll: no race.
   await page.setViewportSize({ width: 390, height: 480 });
   await page.goto('/');
   // Hydrated and waiting below the fold; scrolling earlier would show the final card before the intro could start.
   await expect(card(page)).toHaveAttribute('data-stage', 'ready');
+  await expect(count(page)).toHaveText('72');
   await card(page).scrollIntoViewIfNeeded();
   const score = page.getByRole('img', { name: scoreName });
-  const seen = new Set<number>();
-  await expect
-    .poll(async () => {
-      seen.add(Number(await count(page).textContent()));
-      await expect(score).toHaveAccessibleName(scoreName);
-      return seen.has(72) && seen.size > 1;
-    })
-    .toBe(true);
-  // It counted: some value below 72 was on screen before the final one.
-  expect([...seen].some((n) => n < 72)).toBe(true);
+  await expect(card(page)).toHaveAttribute('data-stage', 'play');
+  await expect(count(page)).toHaveText('72');
+  await expect(score).toHaveAccessibleName(scoreName);
   await expect(card(page).getByText('72 backed by evidence · up to 85 if her open claim holds')).toBeVisible();
   await expect(card(page).locator('mark')).toContainText('wrote 148 of 171 test cases');
 });

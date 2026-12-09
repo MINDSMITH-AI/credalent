@@ -126,14 +126,14 @@ async function openRanking(page: Page) {
 async function openSara(page: Page) {
   await openRanking(page);
   const ranked = page.getByRole('table', { name: 'Ranked candidates' });
-  // AIV-P1-263: the ranking row shows her match as a button; the status line stays on her Fit card.
+  // AIV-P1-328: the ranking row shows her score in the one notation; the status line stays on her Fit card.
   await expect(
     ranked
       .getByRole('row')
       .filter({ hasText: 'Sara Al Qahtani' })
-      .getByRole('button', { name: /backed by evidence/ }),
+      .getByRole('img', { name: /backed by evidence/ }),
   ).toBeVisible();
-  await ranked.getByRole('link', { name: 'Sara Al Qahtani' }).focus();
+  await ranked.getByRole('link', { name: 'Sara Al Qahtani', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible({ timeout: 30_000 });
   await expectSharedHeader(page, 'Sara Al Qahtani', 'Candidates');
@@ -536,7 +536,7 @@ for (const theme of themes) {
     await expect(note.getByRole('button')).toHaveCount(0);
     await expect(note.getByRole('link')).toHaveCount(0);
     // Her score is the seeded one, as the ranking lists it with the note in place (add-applicants.spec.ts).
-    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 /)).toBeVisible();
+    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 /).first()).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -622,7 +622,7 @@ for (const theme of themes)
     await expect(claim.locator('mark')).toHaveCount(0);
     await expect(claim.getByRole('link')).toHaveCount(0);
     // The claim counts zero: her score is the seeded one.
-    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 /)).toBeVisible();
+    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 /).first()).toBeVisible();
     // The login stays on the page: the address carries opaque ids only (AGENTS.md 1.2).
     expect(page.url()).not.toContain('maria-santos');
     await expectAccessible(page);

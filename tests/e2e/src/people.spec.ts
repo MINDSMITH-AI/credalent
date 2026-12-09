@@ -26,7 +26,7 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   await expect(sara).toContainText('68');
   await expect(sara).toContainText('up to 84 if claims hold');
   await expect(sara).toContainText('4 of 6');
-  await expect(sara.getByRole('link', { name: 'Sara Al Qahtani' })).toHaveAttribute(
+  await expect(sara.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveAttribute(
     'href',
     /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,
   );
@@ -170,7 +170,7 @@ test('Scenario: Search: finds by name, and the text is in no URL or browser stor
 test('Scenario: A profile opens from All people', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/candidates?view=all');
-  await personRow(page, 'Sara Al Qahtani').getByRole('link', { name: 'Sara Al Qahtani' }).click();
+  await personRow(page, 'Sara Al Qahtani').getByRole('link', { name: 'Sara Al Qahtani', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
 });
 

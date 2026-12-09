@@ -1763,6 +1763,20 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     expect(within(table()).queryByRole('columnheader', { name: 'Next action' })).toBeNull();
   });
 
+  // SAFETY: mutation check: nextCell given no onInvite (the step read as words, opening nothing) -> this test failed
+  it('Scenario: A state change is previewed: "Invite to interview" for Priya opens the preview, nothing is sent', async () => {
+    const priya = scoredRow(1, 'Priya Nair', 82, 92, []);
+    showRanking(
+      [{ ...priya, score: { ...(priya.score as NonNullable<CandidateRow['score']>), verifiedScore: 59 } }],
+      false,
+      ['chooseForInterview'],
+    );
+    await userEvent.click(within(table()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
+    expect(await screen.findByText('Nothing changes until you confirm.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: /^Preview: / }).textContent).toContain('Priya Nair');
+    expect(fake.choose).not.toHaveBeenCalled();
+  });
+
   it('the row menu is a named button with a tooltip; Escape closes it and returns focus', async () => {
     showRanking(nine);
     const menu = within(table()).getByRole('button', { name: 'More actions for Sara Al Qahtani' });

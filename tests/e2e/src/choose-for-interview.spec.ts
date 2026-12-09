@@ -22,6 +22,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // yet scored. The scores follow the scoring formula, not the ticket's illustrative 55 and 49.
 
 let creator: string;
+/** Omar's application: he is not assessed, so not in the table (AIV-P1-322); a selection in the URL still holds him. */
+let omarApplication = '';
 
 const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
   name,
@@ -67,7 +69,7 @@ test.beforeAll(async () => {
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
       for (const [i, name] of ['Daniel Novak', 'Priya Nair', 'Omar Al Suwaidi', 'Maria Santos'].entries()) {
-        const { personId } = await receiveConfirmed(intake, ctx, {
+        const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
             displayName: name,
@@ -77,6 +79,7 @@ test.beforeAll(async () => {
           source: 'linkedin',
           fileIds: [crypto.randomUUID()],
         });
+        if (name === 'Omar Al Suwaidi') omarApplication = applicationId;
         if (i > 1) continue;
         for (const [competencyName, level, kind] of [
           ['Python service engineering', 5, 'repository'],
@@ -256,11 +259,11 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const table = await openRanking(page);
-    // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
+    await page.goto(`${new URL(page.url()).pathname}?selected=${omarApplication}`);
+    await expect(bar(page).getByRole('status')).toHaveText('1 selected · 1 not shown in the table');
     await expect(() =>
-      table.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' }).check({ timeout: 1000 }),
+      bar(page).getByRole('button', { name: 'Invite to interview' }).click({ timeout: 1000 }),
     ).toPass();
-    await bar(page).getByRole('button', { name: 'Invite to interview' }).click();
     await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
     await expect(preview(page)).not.toContainText('No evidence gap');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -271,8 +274,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     await preview(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(preview(page)).toHaveCount(0);
-    await expect(table.getByRole('row').filter({ hasText: 'Omar Al Suwaidi' })).not.toContainText(
-      'Chosen for interview',
-    );
+    await expect(table).not.toContainText('Omar Al Suwaidi');
+    await expect(page.getByRole('list', { name: 'Not assessed yet' })).not.toContainText('Chosen for interview');
   });
 }

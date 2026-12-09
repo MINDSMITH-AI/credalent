@@ -314,7 +314,7 @@ for (const theme of themes)
       .getByRole('table', { name: 'Ranked candidates' })
       .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Request evidence' }).click();
+    await page.getByRole('button', { name: 'Request evidence', exact: true }).click();
     const preview = page.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
     await expect(preview).toBeVisible();
     await preview.getByRole('link', { name: 'See what Sara will see' }).focus();

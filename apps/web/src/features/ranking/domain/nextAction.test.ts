@@ -95,6 +95,10 @@ describe('nextAction', () => {
     ).toEqual(expected);
   });
 
+  it('asks for evidence from someone assessed with no evidence to score (AIV-P1-325)', () => {
+    expect(nextAction({ stage: 'assessing', score: null, noEvidence: true })).toEqual({ kind: 'requestEvidence' });
+  });
+
   // SAFETY: mutation check: returned { kind: 'invite' } for every assessed row -> 'Omar Haddad, needs evidence' failed
   it('never invites on thin evidence: it asks for evidence first (a gap, never a rejection)', () => {
     expect(nextAction({ stage: 'assessing', score: score(0, null) })).toEqual({ kind: 'requestEvidence' });

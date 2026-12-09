@@ -306,9 +306,9 @@ test('Scenario: The ranking is keyboard operable: search, the filters and Column
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('checkbox', { name: 'Score' })).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Score', exact: true })).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(table.getByRole('columnheader', { name: 'Score' })).toHaveCount(0);
+  await expect(table.getByRole('columnheader', { name: 'Score', exact: true })).toHaveCount(0);
 });
 
 test('Scenario: "Add CVs" opens the dialog over the ranking with Enter (AIV-P1-101, AIV-P1-165)', async ({ page }) => {
@@ -329,7 +329,7 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: AP });
-    await expect(bodyRows(await openCandidates(page))).toHaveCount(7);
+    await expect(bodyRows(await openCandidates(page))).toHaveCount(8);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await page.getByText('Columns', { exact: true }).click();

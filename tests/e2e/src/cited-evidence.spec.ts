@@ -25,15 +25,15 @@ for (const theme of themes)
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const table = await openRanking(page);
-    await page.getByRole('button', { name: 'Show all 9' }).click();
+    // Every assessed person is in the table, those with no evidence too (AIV-P1-322).
     const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
     const tarek = rows.filter({ hasText: 'Tarek Mansour' });
     await expect(tarek).toContainText('Not yet scored');
     await expect(tarek).toContainText('No evidence to score yet');
-    await expect(tarek).not.toContainText('% match');
+    await expect(tarek).not.toContainText(' of 100');
     // Still listed, after everyone with a match.
     const names = await rows.evaluateAll((all) => all.map((row) => row.textContent ?? ''));
-    const lastScored = names.findLastIndex((text) => /\d+%/.test(text));
+    const lastScored = names.findLastIndex((text) => /\d+ of 100/.test(text));
     expect(names.findIndex((text) => text.includes('Tarek Mansour'))).toBeGreaterThan(lastScored);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
@@ -42,11 +42,15 @@ for (const theme of themes)
 test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6', async ({ page }) => {
   const table = await openRanking(page);
   // On the Ranking: his side panel counts 1 of 6, and exactly one of its bars (Python, 5 against 3) is at the need.
-  await expect(() => table.getByRole('button', { name: /^64% match, Arjun Menon/ }).click({ timeout: 1000 })).toPass();
+  // AIV-P1-332: "Show competencies" is in his row's "More actions" menu.
+  await expect(async () => {
+    await table.getByRole('button', { name: 'More actions for Arjun Menon' }).click({ timeout: 1000 });
+    await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).click({ timeout: 1000 });
+  }).toPass();
   const panel = page.getByRole('region', { name: 'Selected' });
   await expect(panel).toContainText('competencies at the need1 / 6');
   await expect(panel).toContainText('Python service engineering5 / 3');
-  await table.getByRole('link', { name: 'Arjun Menon' }).click();
+  await table.getByRole('link', { name: 'Arjun Menon', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible({ timeout: 30_000 });
   await expect(
     page.locator('section:has(> #fit)').getByText('Inspected work meets the need on 1 of 6', { exact: true }),
@@ -57,8 +61,7 @@ test("Scenario: Tarek's profile says Not yet scored, with no CV status and every
   page,
 }) => {
   const table = await openRanking(page);
-  await page.getByRole('button', { name: 'Show all 9' }).click();
-  await table.getByRole('link', { name: 'Tarek Mansour' }).click();
+  await table.getByRole('link', { name: 'Tarek Mansour', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Tarek Mansour' })).toBeVisible({ timeout: 30_000 });
   const fit = page.locator('section:has(> #fit)');
   await expect(fit).toContainText('Not yet scored');

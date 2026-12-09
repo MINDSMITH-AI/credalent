@@ -24,7 +24,9 @@ export type NextAction =
  * The row's next step, or null when there is none for a person to take here: not assessed yet (the Inbox's first pass),
  * withdrawn, in the talent pool, or not advanced after their round.
  */
-export function nextAction(row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview'>): NextAction | null {
+export function nextAction(
+  row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' | 'interview' | 'noEvidence'>,
+): NextAction | null {
   const { stage, interview } = row;
   if (stage === 'not_advanced' || stage === 'withdrawn' || stage === 'in_pool') return null;
   if (row.inPack) return { kind: 'openPack' };
@@ -40,7 +42,8 @@ export function nextAction(row: Pick<CandidateRow, 'stage' | 'score' | 'inPack' 
     return { kind: 'recordDecision', round: interview.round, roundName: interview.roundName };
   // Chosen for interview (AIV-P1-114), no round booked yet.
   if (stage === 'interview') return { kind: 'schedule', round: 1, roundName: null };
-  if (!row.score) return null;
+  // Assessed with no evidence to score (AIV-P1-325): the gap to close is evidence, never a rejection.
+  if (!row.score) return row.noEvidence ? { kind: 'requestEvidence' } : null;
   const s = suggestion(row.score);
   return s === 'interview' || s === 'maybe' ? { kind: 'invite' } : { kind: 'requestEvidence' };
 }

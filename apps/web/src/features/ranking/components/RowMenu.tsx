@@ -27,6 +27,8 @@ export function RowMenu({
   const name = labelName(row, t('unnamed'), t('nameNotRead'));
   const target = row.reassess;
   const problem = target && retry?.problemFor(target);
+  // Nothing to hold: no score to show competencies for, and no re-assess for this member.
+  const empty = !row.score && !(target && retry);
   const close = () => {
     setOpen(false);
     button.current?.focus();
@@ -36,6 +38,7 @@ export function RowMenu({
     event.stopPropagation();
     close();
   };
+  if (empty) return null;
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape bubbles up from the menu's buttons
     <span className="flex flex-col items-end gap-1" onKeyDown={onKeyDown}>
@@ -57,18 +60,20 @@ export function RowMenu({
       />
       {open && (
         <span id={id} className="flex min-w-44 flex-col items-stretch gap-1 rounded-card border border-border p-1">
-          <Button
-            size="compact"
-            variant="ghost"
-            aria-controls="skill-panel"
-            aria-label={t('rowMenu.showFor', { name })}
-            onClick={() => {
-              onShow();
-              close();
-            }}
-          >
-            {t('rowMenu.show')}
-          </Button>
+          {row.score && (
+            <Button
+              size="compact"
+              variant="ghost"
+              aria-controls="skill-panel"
+              aria-label={t('rowMenu.showFor', { name })}
+              onClick={() => {
+                onShow();
+                close();
+              }}
+            >
+              {t('rowMenu.show')}
+            </Button>
+          )}
           {/* Re-runs the evidence mapping while the job runs; the score changes only if the new mapping moves it. */}
           {target && retry && (
             <Button

@@ -171,7 +171,10 @@ for (const theme of themes)
     await signIn(page, { email: creator });
     await openProfile(page, 'Omar Al Suwaidi');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const score = await page.getByText(/ of 100 backed by evidence/).textContent();
+    const score = await page
+      .getByText(/ of 100 backed by evidence/)
+      .first()
+      .textContent();
     // In ink with an icon, never highlighted and never a status colour.
     const title = note(page).getByText('Also submitted by another applicant', { exact: true });
     await expect(title.locator('svg[aria-hidden="true"]')).toHaveCount(1);

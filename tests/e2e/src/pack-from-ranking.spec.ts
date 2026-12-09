@@ -509,7 +509,7 @@ test('AIV-P2-011 Scenarios: the role and its weights, a card citing its evidence
   // From her name, the stop before her card's sources. From the top of the page Tab crosses the sidebar, the job's
   // stages and the pack's actions first, and toPass waits up to a second between tries: about 20 s of this test's 30 s,
   // and past them on a slow runner (run 45926230699, retried).
-  await sara.getByRole('link', { name: 'Sara Al Qahtani' }).focus();
+  await sara.getByRole('link', { name: 'Sara Al Qahtani', exact: true }).focus();
   await expect(async () => {
     await page.keyboard.press('Tab');
     await expect(source).toBeFocused({ timeout: 250 });
