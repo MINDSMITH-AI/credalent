@@ -72,7 +72,9 @@ const pad = 'min-w-0 p-[clamp(28px,5vw,64px)]';
 /** The SignIn and SignUp artboards: the ink panel with the promise, the form on the right (stacks when narrow). */
 export function AuthPage({ wordmark, headline, panelLead, points, proof, title, lead, children }: AuthPageProps) {
   return (
-    <div className="flex min-h-screen flex-wrap bg-bg text-text">
+    // Stacked below 780 px (both columns' widths): the ink panel is then a slim band holding the logo, so on a phone the
+    // form is above the fold (AIV-P1-348 A-20); the headline, lead and points join it from 640 px.
+    <div className="flex min-h-screen flex-col bg-bg text-text min-[780px]:flex-row">
       {/* An ink panel: dark tokens in either theme, as on the website's pilot band. */}
       <aside
         data-theme="dark"
@@ -81,7 +83,7 @@ export function AuthPage({ wordmark, headline, panelLead, points, proof, title, 
             'linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px)',
           backgroundSize: '44px 44px',
         }}
-        className={`${pad} flex flex-[5_1_360px] flex-col gap-10 bg-surface text-text`}
+        className={`${pad} flex flex-none flex-col gap-10 bg-surface text-text min-[780px]:flex-[5_1_360px]`}
       >
         <Link
           href="/"
@@ -96,13 +98,13 @@ export function AuthPage({ wordmark, headline, panelLead, points, proof, title, 
           />
           {wordmark}
         </Link>
-        <div className="my-auto flex flex-col gap-6">
+        <div className="my-auto hidden flex-col gap-6 sm:flex">
           <p className="max-w-[14ch] font-display text-[clamp(30px,3.6vw,48px)] leading-[1.08] font-bold tracking-[-0.03em]">
             {headline}
           </p>
-          {panelLead && <p className="hidden max-w-[44ch] sm:block text-[18px] leading-7 text-text-2">{panelLead}</p>}
+          {panelLead && <p className="max-w-[44ch] text-[18px] leading-7 text-text-2">{panelLead}</p>}
           {proof && <Proof {...proof} />}
-          <ul className="hidden max-w-[40ch] flex-col sm:flex gap-3.5 text-[16px] leading-6 text-text-2">
+          <ul className="flex max-w-[40ch] flex-col gap-3.5 text-[16px] leading-6 text-text-2">
             {points.map((point) => (
               <li key={point} className="flex items-start gap-3">
                 {/* Light tokens keep the check the bright highlighter on the ink panel (CHome does the same). */}
@@ -119,7 +121,7 @@ export function AuthPage({ wordmark, headline, panelLead, points, proof, title, 
         id="content"
         tabIndex={-1}
         style={{ backgroundImage: 'radial-gradient(var(--border) 1px,transparent 1px)', backgroundSize: '22px 22px' }}
-        className={`${pad} flex flex-[6_1_420px] items-center justify-center`}
+        className={`${pad} flex flex-1 items-center justify-center min-[780px]:flex-[6_1_420px]`}
       >
         <div className="flex w-full max-w-118 flex-col gap-6 rounded-[22px] border border-border bg-surface p-[clamp(24px,4vw,40px)] shadow-pop">
           <div className="flex flex-col gap-2">

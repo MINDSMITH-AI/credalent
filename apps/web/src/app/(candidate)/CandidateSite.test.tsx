@@ -27,11 +27,16 @@ const signOut = vi.fn(async () => undefined);
 const header = () => within(screen.getByRole('banner'));
 
 describe('CandidateSite', () => {
-  it('shows the candidate navigation and Create account when signed out', () => {
+  it('shows the candidate navigation, Sign in and Create free account when signed out (AIV-P1-348)', () => {
     renderSite(false);
     expect(header().getByRole('link', { name: /^Credalent for candidates/ })).toHaveProperty('pathname', '/candidates');
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
-    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'Create account']);
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Jobs',
+      'Sign in',
+      'Create free account',
+    ]);
+    expect(nav.getByRole('link', { name: 'Sign in' })).toHaveProperty('pathname', '/candidates/sign-in');
     expect(screen.queryByRole('link', { name: 'My applications' })).toBeNull();
   });
 
@@ -39,7 +44,8 @@ describe('CandidateSite', () => {
   it('shows My applications in place of Create account when signed in (AIV-P3-012)', () => {
     renderSite(true);
     expect(header().getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
-    expect(screen.queryByRole('link', { name: 'Create account' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
     expect(header().getByRole('button', { name: 'Sign out' })).toBeDefined();
   });
 

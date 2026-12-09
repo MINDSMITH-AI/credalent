@@ -139,7 +139,8 @@
         "menu": "Menu",
         "jobs": "Jobs"
       },
-      "createAccount": "Create account",
+      "signIn": "Sign in",
+      "createAccount": "Create free account",
       "myApplications": "My applications",
       "footer": {
         "jobs": "Jobs",
@@ -598,6 +599,8 @@
     "google": "Continue with Google",
     "newHere": "New to Credalent?",
     "createWorkspace": "Create a workspace",
+    "candidateNotice": "You are signed in as a candidate. To hire, sign in as a recruiter below.",
+    "goToMyApplications": "Go to My applications",
     "errors": {
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",

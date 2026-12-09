@@ -119,7 +119,7 @@ test('Scenario: Only the two ways in are offered, and sharing is explained befor
   await expect(page).toHaveURL(/\/candidates\/signup$/);
   await expect(page.getByRole('main')).toContainText(SHARING);
   await expect(page.getByRole('main')).toContainText('Free, with no card needed.');
-  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
 });
 

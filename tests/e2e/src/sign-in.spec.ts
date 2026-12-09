@@ -314,12 +314,17 @@ for (const theme of themes) {
 }
 
 // AIV-P1-068: the ink panel stacks above the form at phone width, with no sideways scroll. Like the artboard, the two
-// columns sit side by side while both fit (about 780 px and up).
-test('the sign-in page stacks at phone width with no horizontal scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.goto('/sign-in');
-  const panel = await page.getByRole('complementary').boundingBox();
-  const form = await page.getByRole('main').boundingBox();
-  expect(panel && form && panel.y + panel.height <= form.y).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
+// columns sit side by side while both fit (about 780 px and up). AIV-P1-348 A-20: on a phone the panel is a slim band of
+// at most 120 px on both sign-in pages, and the primary button is in view without scrolling.
+for (const path of ['/sign-in', '/candidates/sign-in'])
+  test(`Scenario: The panel is slim on a phone (${path})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    const panel = await page.getByRole('complementary').boundingBox();
+    const form = await page.getByRole('main').boundingBox();
+    expect(panel && form && panel.y + panel.height <= form.y).toBe(true);
+    expect(panel?.height).toBeLessThanOrEqual(120);
+    await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expectAccessible(page);
+  });
