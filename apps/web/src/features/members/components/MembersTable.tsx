@@ -92,7 +92,7 @@ function RowActions({ row, action, pending, open }: RowActionsProps) {
               variant="ghost"
               disabled={pending}
               label={t('newLink')}
-              aria-label={t('newLinkFor', { email: row.email })}
+              aria-label={t('newLinkFor', { person: row.label })}
               icon={<Link2 aria-hidden="true" className={iconClass} />}
             />
           </form>
@@ -105,7 +105,7 @@ function RowActions({ row, action, pending, open }: RowActionsProps) {
             variant="ghost"
             disabled={pending}
             label={t('revoke')}
-            aria-label={t('revokeFor', { email: row.email })}
+            aria-label={t('revokeFor', { person: row.label })}
             icon={<X aria-hidden="true" className={iconClass} />}
           />
         </form>
@@ -116,7 +116,7 @@ function RowActions({ row, action, pending, open }: RowActionsProps) {
       <IconButton
         variant="ghost"
         label={t('changeRole')}
-        aria-label={t('changeRoleFor', { email: row.email })}
+        aria-label={t('changeRoleFor', { person: row.label })}
         icon={<Pencil aria-hidden="true" className={iconClass} />}
         onClick={open('role')}
       />
@@ -124,7 +124,7 @@ function RowActions({ row, action, pending, open }: RowActionsProps) {
         <IconButton
           variant="ghost"
           label={t('editJobs')}
-          aria-label={t('editJobsFor', { email: row.email })}
+          aria-label={t('editJobsFor', { person: row.label })}
           icon={<Briefcase aria-hidden="true" className={iconClass} />}
           onClick={open('jobs')}
         />
@@ -133,7 +133,7 @@ function RowActions({ row, action, pending, open }: RowActionsProps) {
         <IconButton
           variant="ghost"
           label={t('remove')}
-          aria-label={t('removeFor', { email: row.email })}
+          aria-label={t('removeFor', { person: row.label })}
           icon={<Trash2 aria-hidden="true" className={iconClass} />}
           onClick={open('remove')}
         />
@@ -206,13 +206,13 @@ export function MembersTable(props: MembersTableProps) {
           onOpenChange={(next) => !next && onCloseDialog()}
           onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
-          title={t('roleDialog.title', { email: open.email })}
+          title={t('roleDialog.title', { person: open.label })}
         >
           <form action={action} className="flex flex-col gap-4 pb-4">
             {error}
             <Hidden name="intent" value="role" />
             <Hidden name="userId" value={open.id} />
-            <Select name="role" defaultValue={open.role} aria-label={t('actions.roleFor', { email: open.email })}>
+            <Select name="role" defaultValue={open.role} aria-label={t('actions.roleFor', { person: open.label })}>
               {ROLES.map((r) => (
                 <option key={r} value={r}>
                   {t(`roles.${r}`)}
@@ -236,7 +236,7 @@ export function MembersTable(props: MembersTableProps) {
           onOpenChange={(next) => !next && onCloseDialog()}
           onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
-          title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { email: open.email })}
+          title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { person: open.label })}
           description={dialog.kind === 'remove' ? t('removeDialog.body') : undefined}
         >
           <form action={action} className="flex flex-col gap-4">

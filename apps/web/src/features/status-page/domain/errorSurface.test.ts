@@ -1,6 +1,8 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { intlConfig } from '@credalent/i18n';
-import { clientErrorReport, CRASH_STRINGS, errorDigest, routeTemplate } from './errorSurface.ts';
+import { clientErrorReport, CRASH_STRINGS, errorDigest, ROUTE_SEGMENTS, routeTemplate } from './errorSurface.ts';
 
 const ok = (route: string) => clientErrorReport.safeParse({ surface: 'site', route }).success;
 
@@ -29,7 +31,13 @@ describe('the browser error report', () => {
   it('refuses a route that is not a template of plain words', () => {
     expect(ok('/candidates/me')).toBe(true);
     expect(ok('/app/jobs/[id]/rubric')).toBe(true);
-    for (const bad of ['/candidates/me?token=abc', '/app/jobs/9f1c2d3e', '/u/sara@example.com', 'https://x.example/'])
+    for (const bad of [
+      '/candidates/me?token=abc',
+      '/app/jobs/9f1c2d3e',
+      '/u/sara@example.com',
+      '/app/jobs/senior-engineer',
+      'https://x.example/',
+    ])
       expect(ok(bad)).toBe(false);
   });
 
@@ -41,19 +49,31 @@ describe('the browser error report', () => {
 });
 
 describe('routeTemplate', () => {
-  // SAFETY: mutation check: returned the pathname unchanged -> this test failed (the job id and token stayed in)
+  // SAFETY: mutation check: returned the pathname unchanged -> this test failed (the job id and token stayed in); kept every lowercase word -> the slug case failed
   it('keeps plain words and turns every value segment into [id]; never a query or fragment', () => {
     expect(routeTemplate('/candidates/me')).toBe('/candidates/me');
     expect(routeTemplate('/app/jobs/6f1c2d3e-aaaa-4bbb-8ccc-0123456789ab/rubric?email=sara@example.com#x')).toBe(
       '/app/jobs/[id]/rubric',
     );
     expect(routeTemplate('/')).toBe('/');
-    expect(routeTemplate('/p/Xk9_Tok3n')).toBe('/p/[id]');
+    expect(routeTemplate('/p/Xk9_Tok3n')).toBe('/[id]/[id]');
+    expect(routeTemplate('/jobs/senior-engineer')).toBe('/jobs/[id]');
   });
 
   it('always yields something the report schema accepts', () => {
     for (const p of ['/', '/a/B/c1/é/%20', '/' + 'x'.repeat(300)])
       expect(clientErrorReport.safeParse({ surface: 'site', route: routeTemplate(p) }).success).toBe(true);
+  });
+});
+
+describe('ROUTE_SEGMENTS', () => {
+  it('has every literal folder name under src/app, so a new route cannot be reported as [id] by mistake', () => {
+    const root = fileURLToPath(new URL('../../../app', import.meta.url));
+    const names = readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isDirectory() && /^[a-z][a-z-]*$/.test(e.name))
+      .map((e) => e.name);
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.filter((n) => !ROUTE_SEGMENTS.has(n))).toEqual([]);
   });
 });
 

@@ -33,7 +33,6 @@ export function AccountMenu({ menu: { open, id, root, button, toggle, close }, s
         variant="secondary"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-haspopup="true"
         onClick={toggle}
       >
         {t('account')}

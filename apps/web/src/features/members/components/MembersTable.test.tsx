@@ -29,6 +29,7 @@ const ROWS: MemberRow[] = [
     id: 'u1',
     name: 'Layla Haddad',
     email: 'layla.haddad@example.com',
+    label: 'Layla Haddad',
     role: 'admin',
     title: null,
     access: [],
@@ -39,6 +40,7 @@ const ROWS: MemberRow[] = [
     id: 'u2',
     name: null,
     email: 'head.of.engineering@example.com',
+    label: 'h***@example.com',
     role: 'hiring_owner',
     title: 'Head of Engineering',
     jobIds: ['j1', 'j2'],
@@ -50,6 +52,7 @@ const ROWS: MemberRow[] = [
     kind: 'invitation',
     name: null,
     email: 'cpo.payments@example.com',
+    label: 'c***@example.com',
     role: 'hiring_owner',
     title: 'CPO, Payments',
     access: ['Senior Product Manager, Payments'],
@@ -62,6 +65,7 @@ const ROWS: MemberRow[] = [
     kind: 'invitation',
     name: null,
     email: 'daniel.reyes@example.com',
+    label: 'd***@example.com',
     role: 'interviewer',
     title: null,
     access: ['Senior AI Engineer'],
@@ -126,25 +130,25 @@ describe('Members and roles: the table', () => {
 
   it('a member row has icon buttons named for the person: role, jobs for job-scoped roles, remove but not for self', () => {
     render(<Table />);
-    expect(names('layla.haddad@example.com')).toEqual(['Change the role of layla.haddad@example.com']);
+    expect(names('layla.haddad@example.com')).toEqual(['Change the role of Layla Haddad']);
     expect(names('head.of.engineering@example.com')).toEqual([
-      'Change the role of head.of.engineering@example.com',
-      'Edit jobs for head.of.engineering@example.com',
-      'Remove head.of.engineering@example.com',
+      'Change the role of h***@example.com',
+      'Edit jobs for h***@example.com',
+      'Remove h***@example.com',
     ]);
-    expect(names('cpo.payments@example.com')).toEqual(['Revoke the invitation for cpo.payments@example.com']);
+    expect(names('cpo.payments@example.com')).toEqual(['Revoke the invitation for c***@example.com']);
     expect(names('daniel.reyes@example.com')).toEqual([
-      'Make a new link for daniel.reyes@example.com',
-      'Revoke the invitation for daniel.reyes@example.com',
+      'Make a new link for d***@example.com',
+      'Revoke the invitation for d***@example.com',
     ]);
   });
 
   it('the icon buttons open the role, jobs and remove dialogs', async () => {
     const onOpenDialog = vi.fn();
     render(<Table onOpenDialog={onOpenDialog} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Change the role of head.of.engineering@example.com' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Edit jobs for head.of.engineering@example.com' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Remove head.of.engineering@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Change the role of h***@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit jobs for h***@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove h***@example.com' }));
     expect(onOpenDialog.mock.calls).toEqual([
       [{ kind: 'role', id: 'u2' }],
       [{ kind: 'jobs', id: 'u2' }],
@@ -154,8 +158,8 @@ describe('Members and roles: the table', () => {
 
   it('the role dialog holds only the role form', () => {
     render(<Table dialog={{ kind: 'role', id: 'u2' }} />);
-    const dialog = screen.getByRole('dialog', { name: 'Change the role of head.of.engineering@example.com' });
-    expect(within(dialog).getByLabelText('Role for head.of.engineering@example.com')).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Change the role of h***@example.com' });
+    expect(within(dialog).getByLabelText('Role for h***@example.com')).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /Remove|Edit jobs/ })).toBeNull();
   });
 

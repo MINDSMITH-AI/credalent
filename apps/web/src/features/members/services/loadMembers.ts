@@ -1,5 +1,5 @@
 import 'server-only';
-import { personLabel } from '@credalent/identity';
+import { maskEmail, personLabel } from '@credalent/identity';
 import { invitationState, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
@@ -46,6 +46,7 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
         kind: 'member',
         name: user ? personLabel(user) : null,
         email: user?.email ?? '',
+        label: user ? personLabel(user) : '',
         role: m.role,
         title: m.title,
         jobIds,
@@ -63,6 +64,7 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
     kind: 'invitation',
     name: i.name,
     email: i.email,
+    label: i.name?.trim() || maskEmail(i.email),
     role: i.role,
     title: i.title,
     jobIds: i.jobIds,

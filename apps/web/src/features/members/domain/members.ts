@@ -14,6 +14,8 @@ export type MemberRow = {
   /** The member's display name; null for an invitation, or when the account has none. */
   name: string | null;
   email: string;
+  /** How the row names the person in labels and dialogs: the display name, else a masked email, never the raw address. */
+  label: string;
   role: Role;
   title: string | null;
   jobIds: string[];

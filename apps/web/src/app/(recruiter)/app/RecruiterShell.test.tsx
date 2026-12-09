@@ -380,6 +380,15 @@ describe('Recruiter app shell', () => {
     expect(document.activeElement).toBe(menu);
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(signOutButton);
+    // Focus left on the page behind the open menu is sent back in: Tab to the first stop, Shift+Tab to the last.
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('banner').querySelector('a[href], button:not([disabled])'));
+    outside.focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(signOutButton);
+    outside.remove();
     vi.restoreAllMocks();
   });
 
