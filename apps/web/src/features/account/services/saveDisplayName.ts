@@ -25,6 +25,8 @@ export const saveDisplayName = workspaceAction(
         after: { field: 'displayName' },
       },
     );
+    // shortcut: the display name is global to the person, but this audit entry lands only in the workspace where it was
+    // changed; other workspaces' trails do not show it. Upgrade when a per-person audit view exists.
     revalidatePath('/app', 'layout');
     return displayName.trim();
   },

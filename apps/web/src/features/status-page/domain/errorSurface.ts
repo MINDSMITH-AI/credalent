@@ -20,15 +20,101 @@ const DIGEST = /^[A-Za-z0-9]{1,32}$/;
 const ROUTE = /^\/(?:(?:[a-z][a-z-]*|\[id\])(?:\/(?:[a-z][a-z-]*|\[id\]))*)?$/;
 
 /**
- * The page's route with every segment that is not a plain lowercase word turned into [id], so no id, token, email or
- * query reaches the report (AGENTS 1.2). shortcut: a value that is itself a lowercase word (a job slug) stays; it is
- * public copy, not a person field. Move to the framework's route template if Next exposes it to error boundaries.
+ * The literal folder names under apps/web/src/app (errorSurface.test.ts walks the tree, so the list cannot drift). Only
+ * these may appear in a reported route; any other segment is a value (an id, token or slug) and is never reported.
+ */
+export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
+  'account',
+  'acs-email',
+  'api',
+  'app',
+  'apply',
+  'approvals',
+  'audit',
+  'auth',
+  'authorize',
+  'branding',
+  'candidate-auth',
+  'candidates',
+  'client-error',
+  'clients',
+  'compare',
+  'consent',
+  'crash',
+  'delete',
+  'description',
+  'dev',
+  'evaluations',
+  'evidence',
+  'export',
+  'files',
+  'fonts',
+  'gallery',
+  'health',
+  'i',
+  'import',
+  'inbox',
+  'industry-packs',
+  'integrations',
+  'interviews',
+  'invite',
+  'job-types',
+  'jobs',
+  'l',
+  'link',
+  'live',
+  'logo',
+  'master-data',
+  'mcp',
+  'mcp-widgets',
+  'me',
+  'members',
+  'new',
+  'no-access',
+  'oauth',
+  'oauth-authorization-server',
+  'oauth-protected-resource',
+  'ops',
+  'pack',
+  'packs',
+  'pick',
+  'pool',
+  'preview',
+  'public',
+  'quality',
+  'r',
+  'ready',
+  'register',
+  'requests',
+  'revoke',
+  'rounds',
+  'rubric',
+  'settings',
+  'share',
+  'sheet',
+  'sign-in',
+  'signup',
+  'start',
+  'token',
+  'upload',
+  'value',
+  'versions',
+  'webhooks',
+  'workspaces',
+]);
+
+/**
+ * The page's route with every segment that is not one of the app's own route names turned into [id], so no id, token,
+ * slug, email or query reaches the report (AGENTS 1.2). shortcut: a value that happens to equal a route name stays; it
+ * is public copy, not a person field. Move to the framework's route template if Next exposes it to error boundaries.
  */
 export function routeTemplate(pathname: string): string {
   const path = pathname.split(/[?#]/)[0] ?? '';
   const segments = path.split('/').filter(Boolean).slice(0, 8);
-  return '/' + segments.map((s) => (/^[a-z][a-z-]*$/.test(s) && s.length <= 40 ? s : '[id]')).join('/');
+  return '/' + segments.map((s) => (ROUTE_SEGMENTS.has(s) ? s : '[id]')).join('/');
 }
+
+const knownRoute = (route: string) => route.split('/').every((s) => !s || s === '[id]' || ROUTE_SEGMENTS.has(s));
 
 /**
  * What the browser tells the server about a crash (AGENTS 1.2): an opaque digest, the surface and the route template, nothing else. Strict,
@@ -37,7 +123,7 @@ export function routeTemplate(pathname: string): string {
 export const clientErrorReport = z.strictObject({
   digest: z.string().regex(DIGEST).optional(),
   surface: z.enum(ERROR_SURFACES),
-  route: z.string().max(200).regex(ROUTE),
+  route: z.string().max(200).regex(ROUTE).refine(knownRoute),
 });
 export type ClientErrorReport = z.infer<typeof clientErrorReport>;
 

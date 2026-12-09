@@ -36,4 +36,20 @@ describe('ActionsMenu', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Compare' }));
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('Escape outside the menu leaves it open, and a press outside closes it', async () => {
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Menu onOther={vi.fn()} />
+      </>,
+    );
+    const button = screen.getByRole('button', { name: 'Actions' });
+    await userEvent.click(button);
+    screen.getByRole('button', { name: 'Elsewhere' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
 });

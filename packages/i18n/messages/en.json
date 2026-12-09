@@ -1411,8 +1411,7 @@
         "rejected": "Not approved"
       },
       "synthetic": "Synthetic",
-      "identity": "ID {id} · Created by {creator}",
-      "noCreator": "— Not recorded",
+      "identity": "ID {id}",
       "createdOn": "{value, date, fullDate}",
       "count": "{count, number}",
       "empty": "No workspaces yet.",
@@ -2829,17 +2828,17 @@
       "empty": "No members yet."
     },
     "actions": {
-      "changeRoleFor": "Change the role of {email}",
-      "roleFor": "Role for {email}",
+      "changeRoleFor": "Change the role of {person}",
+      "roleFor": "Role for {person}",
       "changeRole": "Change role",
       "editJobs": "Edit jobs",
-      "editJobsFor": "Edit jobs for {email}",
+      "editJobsFor": "Edit jobs for {person}",
       "remove": "Remove",
-      "removeFor": "Remove {email}",
+      "removeFor": "Remove {person}",
       "newLink": "Make a new link",
-      "newLinkFor": "Make a new link for {email}",
+      "newLinkFor": "Make a new link for {person}",
       "revoke": "Revoke",
-      "revokeFor": "Revoke the invitation for {email}",
+      "revokeFor": "Revoke the invitation for {person}",
       "cancel": "Cancel",
       "close": "Close"
     },
@@ -2848,11 +2847,11 @@
       "failed": "That change did not go through. Try again."
     },
     "jobsDialog": {
-      "title": "Jobs for {email}",
+      "title": "Jobs for {person}",
       "save": "Save jobs"
     },
     "removeDialog": {
-      "title": "Remove {email}?",
+      "title": "Remove {person}?",
       "body": "They lose access to this workspace from the next page they open. Their job access is removed too.",
       "confirm": "Remove member"
     },
@@ -2935,7 +2934,7 @@
       "linked": "{role} · link copied, not emailed"
     },
     "roleDialog": {
-      "title": "Change the role of {email}"
+      "title": "Change the role of {person}"
     },
     "roleGuide": {
       "title": "What each role can do",

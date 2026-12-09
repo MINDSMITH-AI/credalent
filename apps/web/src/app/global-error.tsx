@@ -14,6 +14,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="en">
       <body className="bg-bg text-text">
+        {/* React 19 hoists this meta into head. */}
         <meta name="robots" content="noindex" />
         <header className="px-[clamp(20px,4vw,40px)] py-5">
           <Logo wordmark={CRASH_STRINGS.wordmark} />

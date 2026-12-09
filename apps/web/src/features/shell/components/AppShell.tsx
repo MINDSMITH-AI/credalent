@@ -175,19 +175,29 @@ export function AppShell({
     if (!navOpen) return;
     const close = (e: KeyboardEvent) => {
       if (e.key === 'Tab' && !window.matchMedia('(min-width: 1024px)').matches) {
-        const stops = [headerRef.current, navRef.current]
+        const roots = [headerRef.current, navRef.current];
+        const stops = roots
           .flatMap((root) => [
-            ...(root?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])') ?? []),
+            ...(root?.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+            ) ?? []),
           ])
           .filter((el) => el.offsetParent !== null);
         const [first, last] = [stops[0], stops.at(-1)];
-        const wrapTo = e.shiftKey
-          ? document.activeElement === first
+        const active = document.activeElement;
+        // Focus outside both roots (the page behind) is sent into the menu, to its first stop (last on Shift+Tab).
+        const outside = !roots.some((root) => root?.contains(active));
+        const wrapTo = outside
+          ? e.shiftKey
             ? last
-            : null
-          : document.activeElement === last
-            ? first
-            : null;
+            : first
+          : e.shiftKey
+            ? active === first
+              ? last
+              : null
+            : active === last
+              ? first
+              : null;
         if (wrapTo) {
           e.preventDefault();
           wrapTo.focus();

@@ -90,7 +90,6 @@ const catalogue = vi.hoisted(() => ({
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaceDirectory: () => ({
     getSummary: async () => summary,
-    creatorOf: async () => PIA,
     listSummaries: (search: unknown) => listSummaries(search),
     listStatuses: () => listStatuses(),
     listPending: () => listPending(),
@@ -352,8 +351,6 @@ describe('listWorkspaceFacts sorted by AI (AIV-P2-051)', () => {
     });
     const { total, rows } = await listWorkspaceFacts({ query: '', offset: 1, limit: 2, status: 'active' }, 'ai');
     expect([total, rows.map((r) => r.id)]).toEqual([4, ['a', 'd']]);
-    // AIV-P1-390 (D-32): every row says who created the workspace, by display name.
-    expect(rows.map((r) => r.creator)).toEqual([users[PIA]?.displayName, users[PIA]?.displayName]);
     expect(listSummaries).toHaveBeenCalledWith({
       query: '',
       offset: 0,

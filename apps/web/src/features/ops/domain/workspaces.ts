@@ -32,23 +32,10 @@ export type WorkspaceSearch = z.infer<typeof workspaceSearchSchema>;
 export type WorkspaceRow = WorkspaceSummary & {
   jobs: number;
   ai: AiTokenUse | null;
-  /** Who created it, as the list shows them (see `creatorLabel`); null when unknown or not read. */
-  creator?: string | null;
 };
 
 /** The last 8 characters of an opaque id (a UUID v7's first ones are its time): tells same-named workspaces apart. */
 export const shortId = (id: string) => id.slice(-8);
-
-/**
- * The creator as the list shows them: their display name, else their email with the local part masked ("p••••@example.com"),
- * never a login handle and never the whole address.
- */
-export const creatorLabel = ({ displayName, email }: { displayName: string | null; email: string }) => {
-  const name = displayName?.trim();
-  if (name) return name;
-  const [local = '', domain = ''] = email.split('@');
-  return `${local.slice(0, 1)}••••@${domain}`;
-};
 
 /** One page of the list, with the search that produced it. */
 export type WorkspacePage = { search: WorkspaceSearch; total: number; rows: WorkspaceRow[] };

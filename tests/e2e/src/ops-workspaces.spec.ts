@@ -54,8 +54,8 @@ test('Scenario: Listing workspaces', async ({ page }) => {
   }
   await search(page, 'Demo Hiring Co');
   await expect(rowOf(page, 'Demo Hiring Co').getByRole('cell')).toHaveText([
-    // The second line tells same-named workspaces apart: a short id and the creator (D-32).
-    /^Demo Hiring CoSyntheticID [0-9a-f]{8} · Created by .+$/,
+    // The second line tells same-named workspaces apart: a short id (the creator stays off the list, ADR-012 point 6).
+    /^Demo Hiring CoSyntheticID [0-9a-f]{8}$/,
     'In-house team',
     /\d{4}$/,
     '3',

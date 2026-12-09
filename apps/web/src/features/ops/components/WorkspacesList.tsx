@@ -34,7 +34,7 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: Co
  * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
  * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
  * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
- * screens are not built); the row's second line adds the short id and the creator (D-32).
+ * screens are not built); the row's second line adds the short id.
  */
 export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');
@@ -149,10 +149,8 @@ function NameCell({ row }: { row: WorkspaceRow }) {
         {row.name}
       </Link>
       {row.synthetic && <SyntheticBadge className="ms-2" />}
-      {/* Two workspaces can share a name: the short id and the creator tell them apart (D-32). */}
-      <span className="mt-0.5 block text-meta text-text-2">
-        {t('identity', { id: shortId(row.id), creator: row.creator ?? t('noCreator') })}
-      </span>
+      {/* Two workspaces can share a name: the short id tells them apart. No creator here: ADR-012 point 6. */}
+      <span className="mt-0.5 block text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>
     </>
   );
 }
