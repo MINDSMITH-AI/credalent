@@ -300,6 +300,8 @@ for (const theme of themes) {
 
     // The ranking reads the new snapshot; "Do not recommend" changed no stage and he is still listed.
     await confirmed.getByRole('link', { name: 'See the ranking' }).click();
+    // The first visit to the ranking in a shard compiles it under `next dev`: wait for the navigation, not 5 s of assertion.
+    await page.waitForURL(/\/app\/jobs\/[^/]+\/candidates/, { timeout: 60_000 });
     const row = page
       .getByRole('table', { name: 'Ranked candidates' })
       .getByRole('row')
