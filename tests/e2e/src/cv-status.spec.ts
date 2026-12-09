@@ -277,7 +277,8 @@ test('Scenario: "Re-assess" on a scored row, by keyboard, queues a new assessmen
   await openRanking(page);
   // Sara, and Daniel, whom "The ranking and an open profile refresh on their own…" scored above (serial): an admin
   // gets the action on each, in the row's "More actions" menu (AIV-P1-332).
-  for (const name of ['Sara Al Qahtani', 'Daniel Novak']) {
+  // Daniel's menu first and closed again: a menu closes when focus leaves it, so Sara's stays open for Re-assess.
+  for (const name of ['Daniel Novak', 'Sara Al Qahtani']) {
     const menu = row(page, name).getByRole('button', { name: `More actions for ${name}` });
     await expect(async () => {
       await menu.focus();

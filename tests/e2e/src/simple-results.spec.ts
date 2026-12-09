@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
 
 // AIV-P1-263: Results in Simple mode (board S.3) on the seeded Senior AI Engineer job, as AP, admin of "Demo"
 // (seed.ts). The thresholds and tie rules are unit-tested (features/ranking/domain/simple.test.ts) and the page's
@@ -85,6 +85,7 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Sara Al Qahtani');
   // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, an icon button whose tooltip names it.
   const menu = table.getByRole('button', { name: 'More actions for Arjun Menon' });
+  await hydrated(menu);
   await menu.focus();
   // Radix keeps a hidden copy for the tooltip role; the drawn bubble is the visible one.
   await expect(page.locator('[data-side]').filter({ hasText: 'More actions: Show competencies' })).toBeVisible();

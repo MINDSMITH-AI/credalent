@@ -259,13 +259,9 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const table = await openRanking(page);
-    // Omar is not assessed, so not in the table (AIV-P1-322): this checks the preview's not-scored branch only, through
-    // a selection in the URL, as My desk's "Invite all" builds one.
-    await page.goto(`${new URL(page.url()).pathname}?selected=${omarApplication}`);
-    await expect(bar(page).getByRole('status')).toHaveText('1 selected · 1 not shown in the table');
-    await expect(() =>
-      bar(page).getByRole('button', { name: 'Invite to interview' }).click({ timeout: 1000 }),
-    ).toPass();
+    // Omar is not assessed, so not in the table (AIV-P1-322): My desk's "Invite all" link (`?invite=`) still opens the
+    // preview for him, which is the preview's not-scored branch.
+    await page.goto(`${new URL(page.url()).pathname}?invite=${omarApplication}`);
     await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
     await expect(preview(page)).not.toContainText('No evidence gap');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

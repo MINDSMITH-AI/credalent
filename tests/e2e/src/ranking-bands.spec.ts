@@ -521,7 +521,7 @@ for (const theme of themes) {
       /#evidence-[0-9a-f-]{36}$/,
     );
     // Everyone is still listed in the same order, and reading the ranking wrote nothing.
-    expect(await named(boxes(page))).toEqual(ORDER.slice(0, 7));
+    expect(await named(boxes(page))).toEqual(ORDER);
     await expectAccessible(page);
     // 200% zoom (half the viewport): the suggestion overlaps neither the name nor the match.
     await page.setViewportSize({ width: 640, height: 400 });

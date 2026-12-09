@@ -2,7 +2,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { blobUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-019, AIV-P1-165: the Add CVs dialog, opened by "Add CVs" in the job header over the ranking, as AP, admin of
 // "Demo" (seed.ts). This spec covers the dialog itself and adds nothing to Demo; upload, check and confirm end to end, in
@@ -226,7 +226,9 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
     /^Select Maria Santos5Maria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.31 of 100up to 69 if claims hold/,
   );
   // Sara, Arjun and Huda are Verify first (seed.ts).
-  await page.getByRole('radio', { name: /^Verify first/ }).click();
+  const verifyFirst = page.getByRole('radio', { name: /^Verify first/ });
+  await hydrated(verifyFirst);
+  await page.getByRole('radiogroup', { name: 'Show by suggestion' }).locator('label', { has: verifyFirst }).click();
   await expect(rows).toHaveCount(3);
   await expect(page.getByText(`Showing 3 of 8. ${FAIRNESS}`)).toBeVisible();
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
