@@ -45,4 +45,39 @@ describe('POST /api/client-error', () => {
     expect(statuses.at(-1)).toBe(429);
     expect(statuses[0]).toBe(204);
   });
+
+  // SAFETY: mutation check: read the whole body with request.text() and compared text.length -> the chunked and multi-byte tests failed
+  it('refuses an oversize body by declared length, by streamed bytes and by multi-byte size, and reads none of it', async () => {
+    const { POST } = await import('./route');
+    const headers = { 'x-forwarded-for': '203.0.113.20' };
+    const declared = await POST(
+      new Request('http://x/api/client-error', {
+        method: 'POST',
+        body: '{}',
+        headers: { ...headers, 'content-length': '5000' },
+      }),
+    );
+    expect(declared.status).toBe(413);
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(100).fill(120));
+        if (pulled > 50) controller.close();
+      },
+    });
+    const chunked = await POST(
+      new Request('http://x/api/client-error', {
+        method: 'POST',
+        body: stream,
+        headers,
+        duplex: 'half',
+      } as RequestInit),
+    );
+    expect(chunked.status).toBe(413);
+    expect(pulled).toBeLessThan(10);
+    // 130 characters of two bytes each: under the cap as characters, over it as bytes.
+    expect((await post('é'.repeat(130), '203.0.113.21')).status).toBe(413);
+    expect((await post(JSON.stringify({ surface: 'site' }), '203.0.113.22')).status).toBe(204);
+  });
 });

@@ -30,4 +30,6 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 }
 
 // Every page, but not the probes (the platform needs their real answer), Next's assets or the brand files.
-export const config = { matcher: ['/((?!api/health|api/ready|_next/|brand/|icon\\.png).*)'] };
+export const config = {
+  matcher: ['/((?!api/health(?:/|$)|api/ready(?:/|$)|_next/|brand/|icon\\.png$|favicon\\.ico$).*)'],
+};
