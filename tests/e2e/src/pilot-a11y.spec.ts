@@ -295,8 +295,16 @@ test('Scenario: The sidebar runs the full page height on a long ranking at 1280 
   await expect(page.getByRole('list', { name: t('ranking.notAssessed.label') }).getByRole('listitem')).toHaveCount(
     OTHERS.length,
   );
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // Scroll again until the page rests at its very end: the cards above can still grow after the first scroll.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const end = document.documentElement.scrollHeight;
+        window.scrollTo(0, end);
+        return window.scrollY > 0 && window.scrollY + window.innerHeight >= end - 1;
+      }),
+    )
+    .toBe(true);
   const nav = page.getByRole('navigation', { name: t('shell.nav.label') });
   const box = await nav.boundingBox();
   expect(box?.y).toBe(0);
