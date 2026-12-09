@@ -1,6 +1,8 @@
+import { assess, type Assessment } from '@credalent/assessment';
 import { createAudit } from '@credalent/audit/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
+import { createApprovedRubricReads } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { type Locator, type Page } from '@playwright/test';
 import { sql, type SQL } from 'drizzle-orm';
@@ -123,6 +125,8 @@ let workspaceId: string;
 let rami: string;
 let hassan: string;
 const ids = { priya: '', huda: '', arjun: '' };
+/** Arjun's and Priya's assessment, as beforeAll stores it. */
+let scored: Assessment;
 
 async function inWorkspace(query: SQL) {
   const db = createDb(databaseUrl, { max: 1 });
@@ -210,20 +214,28 @@ test.beforeAll(async () => {
         from jobs.competency c where c.rubric_version_id = i.rubric_version_id) where id = ${arjun}`);
       await tx.execute(sql`insert into interviews.guides (interview_id, workspace_id, status, gaps, created_at)
         values (${arjun}, ${workspaceId}, 'no_gaps', '[]'::jsonb, now())`);
+      // AIV-P1-073: their result is what assess() gives submitted work at the first competency's need and a claim on
+      // the rest, so no score is typed; it cites that (synthetic) item, as a score must (AIV-P1-325).
+      const rubric = await createApprovedRubricReads().approvedRubric(tx, workspaceId, jobs.get(AI) ?? '');
+      if (!rubric) throw new Error(`${AI} has no approved rubric.`);
+      scored = assess(
+        { versionId: rubric.id, competencies: rubric.competencies },
+        rubric.competencies.map((c, k) => ({
+          itemId: crypto.randomUUID(),
+          competencyId: c.id,
+          level: c.levelNeeded,
+          ...(k === 0
+            ? ({ strength: 'medium', provenance: 'submitted' } as const)
+            : ({ strength: 'supporting', provenance: 'claim' } as const)),
+        })),
+      );
       await tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
           backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
-        select gen_random_uuid(), i.workspace_id, i.candidate_id, i.job_id, i.rubric_version_id, 64, 78, 1, 2,
-          '[]'::jsonb, 'High',
-          -- AIV-P1-325: a score cites its evidence, so the first competency rests on one (synthetic) item.
-          jsonb_build_array(jsonb_build_object('competencyId', c.id, 'weightPercent', c.weight_percent,
-            'levelNeeded', c.level_needed, 'mandatory', true, 'proven',
-            jsonb_build_object('level', c.level_needed, 'itemIds', jsonb_build_array(gen_random_uuid())),
-            'claimedLevel', c.level_needed, 'claimItemIds', '[]'::jsonb, 'verifiedLevel', 0)),
-          now()
-        from interviews.interview i
-          join lateral (select id, weight_percent, level_needed from jobs.competency
-            where rubric_version_id = i.rubric_version_id order by position limit 1) c on true
-        where i.id in (${arjun}, ${priya})`);
+        select gen_random_uuid(), workspace_id, candidate_id, job_id, rubric_version_id, ${scored.backedScore},
+          ${scored.upperBound}, ${scored.meetsNeed}, ${scored.competencyCount},
+          ${JSON.stringify(scored.missingCritical)}::jsonb, ${scored.confidence},
+          ${JSON.stringify(scored.competencies)}::jsonb, now()
+        from interviews.interview where id in (${arjun}, ${priya})`);
     });
     const jobId = jobs.get(AI) ?? '';
     await workspaces.withWorkspace({ userId: created.creatorUserId }, workspaceId, async (ctx) => {
@@ -313,10 +325,12 @@ test('Scenario: Select an interview', async ({ page }) => {
   const panel = selected(page);
   await expect(panel.getByRole('heading', { name: 'Arjun Menon' })).toBeVisible();
   await expect(
-    panel.getByRole('img', { name: '64 of 100 backed by evidence · up to 78 if claims hold' }),
+    panel.getByRole('img', {
+      name: `${scored.backedScore} of 100 backed by evidence · up to ${scored.upperBound} if claims hold`,
+    }),
   ).toBeVisible();
-  // AIV-P1-328: the visible score is the one notation, never a bare "64" ring.
-  await expect(panel).toContainText('64 of 100up to 78 if claims hold');
+  // AIV-P1-328: the visible score is the one notation, never a bare number ring.
+  await expect(panel).toContainText(`${scored.backedScore} of 100up to ${scored.upperBound} if claims hold`);
   await expect(panel).toContainText(`${AI} · Round 2`);
   await expect(panel).toContainText(/Wed \d+ [A-Z][a-z]{2}, 13:00 to 13:45/);
   await expect(panel).toContainText('You');
@@ -627,7 +641,9 @@ test('Scenario: No more than before', async ({ page, context }) => {
   await expect(page.getByText('Anjali Iyer')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Schedule|Reschedule|Find a time/ })).toHaveCount(0);
   await entry(page, 'Priya Nair').click();
-  await expect(selected(page).getByRole('img', { name: /^64 of 100 backed by evidence/ })).toBeVisible();
+  await expect(
+    selected(page).getByRole('img', { name: new RegExp(`^${scored.backedScore} of 100 backed by evidence`) }),
+  ).toBeVisible();
   await expect(selected(page)).toContainText('Teams meeting link saved');
   await expect(selected(page).getByRole('link', { name: /Join/ })).toHaveCount(0);
 });

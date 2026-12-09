@@ -6,14 +6,14 @@ import { Fragment, type ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
 import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
 
-// The step bar scrolls on one row; the current step is centred in it when it mounts. Scrolls the bar only, never the
-// page, and jumps rather than animates, so reduced motion needs no special case (AIV-P1-358).
+// The step bar scrolls on one row; the current step is centred in it when it mounts. Only the bar scrolls:
+// scrollIntoView also scrolled the window, so a page scrolled down before it hydrated jumped back up to the bar.
 const showInBar = (el: HTMLElement | null) => {
   const bar = el?.closest('ol');
   if (!el || !bar) return;
-  const a = el.getBoundingClientRect();
-  const b = bar.getBoundingClientRect();
-  bar.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+  const step = el.getBoundingClientRect();
+  const box = bar.getBoundingClientRect();
+  bar.scrollLeft += step.left - box.left - (box.width - step.width) / 2;
 };
 
 const check = (

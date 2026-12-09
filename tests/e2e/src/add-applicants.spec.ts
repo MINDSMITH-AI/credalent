@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { blobUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
 
@@ -136,7 +137,8 @@ test('Scenario: The add button waits for the confirmation: an unticked box, with
 });
 
 // AIV-P1-034: the ranked candidates, replacing AIV-P1-086's plain list. seed.ts files nine applicants on Senior AI
-// Engineer and writes an assessment result for eight, as personas.md scores them; Youssef Aziz is not assessed yet.
+// Engineer and stores the assessment of eight, as assess() computes it from their evidence; Youssef Aziz is not
+// assessed yet.
 async function openCandidates(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
@@ -172,16 +174,30 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   // her seeded Round 1, held four days ago (AIV-P2-007), not her intake stage.
   // AIV-P1-165 §9: under the stage, one line on what the rank rests on (ranking-compare-trust.spec.ts reads it word
   // for word); the table opens on four columns, so no "High", missing evidence or date here. AIV-P1-328: the score
-  // reads "68 of 100" with "up to 84 if claims hold"; AIV-P1-332: a real next step, and an admin's "Re-assess" in the
+  // reads "N of 100" with "up to M if claims hold"; AIV-P1-332: a real next step, and an admin's "Re-assess" in the
   // row's "More actions" menu (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
+  // AIV-P1-073: each score as seed.ts stored it, computed by assess() from the seeded evidence.
+  const [sara, arjun, huda] = await Promise.all([
+    seededScore('Sara Al Qahtani'),
+    seededScore('Arjun Menon'),
+    seededScore('Huda Al Mansoori'),
+  ]);
   await expect(rows.nth(0)).toHaveText(
-    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68 of 100up to 84 if claims hold0% verifiedVerify firstRecord Round 1 decision$/,
+    new RegExp(
+      String.raw`^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge` +
+        `${scoreText(sara).cell}${sara.verifiedPercent}% verifiedInterviewRecord Round 1 decision$`,
+    ),
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
-    /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the score: [^.]+\.)?64 of 100up to 76 if claims hold.*Open Round 2$/,
+    new RegExp(
+      String.raw`^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the score: [^.]+\.)?` +
+        `${scoreText(arjun).cell}.*Open Round 2$`,
+    ),
   );
-  await expect(rows.nth(2)).toHaveText(/^Select Huda Al Mansoori3Huda Al Mansoori.*61 of 100up to 82 if claims hold/);
+  await expect(rows.nth(2)).toHaveText(
+    new RegExp(String.raw`^Select Huda Al Mansoori3Huda Al Mansoori.*` + scoreText(huda).cell),
+  );
   // AIV-P1-325: Tarek has no evidence: no score, after every scored person, still in the table (AIV-P1-322).
   const tarek = rows.filter({ hasText: 'Tarek Mansour' });
   await expect(tarek).toContainText('Not yet scored');
@@ -222,18 +238,21 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   const table = await openCandidates(page);
   const rows = bodyRows(table);
   await expect(rows).toHaveCount(8);
-  await expect(rows.nth(4)).toHaveText(
-    /^Select Maria Santos5Maria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.31 of 100up to 69 if claims hold/,
+  await expect(rows.nth(3)).toHaveText(
+    new RegExp(
+      String.raw`^Select Maria Santos4Maria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.` +
+        scoreText(await seededScore('Maria Santos')).cell,
+    ),
   );
-  // Sara, Arjun and Huda are Verify first (seed.ts).
-  const verifyFirst = page.getByRole('radio', { name: /^Verify first/ });
-  await hydrated(verifyFirst);
-  await page.getByRole('radiogroup', { name: 'Show by suggestion' }).locator('label', { has: verifyFirst }).click();
-  await expect(rows).toHaveCount(3);
-  await expect(page.getByText(`Showing 3 of 8. ${FAIRNESS}`)).toBeVisible();
+  // Everyone but Sara needs evidence on what assess() stored, those not yet scored included (seed.ts, AIV-P1-325).
+  const needsEvidence = page.getByRole('radio', { name: /^Needs evidence/ });
+  await hydrated(needsEvidence);
+  await page.getByRole('radiogroup', { name: 'Show by suggestion' }).locator('label', { has: needsEvidence }).click();
+  await expect(rows).toHaveCount(7);
+  await expect(page.getByText(`Showing 7 of 8. ${FAIRNESS}`)).toBeVisible();
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
-  await expect(table.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
+  await expect(table.getByRole('checkbox', { name: 'Select all 7 shown' })).toBeVisible();
 });
 
 test('Scenario: Filter by missing evidence', async ({ page }) => {
@@ -242,13 +261,14 @@ test('Scenario: Filter by missing evidence', async ({ page }) => {
   await page
     .getByRole('combobox', { name: 'Missing evidence' })
     .selectOption({ label: 'Missing evidence: Retrieval and evaluation' });
-  // AIV-P1-278: missing evidence on a competency is proven below its need, so Daniel and Maria are listed too.
+  // AIV-P1-278: missing evidence on a competency is proven below its need, so everyone but Sara (backed at 5, the job
+  // needs 4) is listed, in rank order; then those not yet scored (AIV-P1-325).
   await expect(bodyRows(table)).toHaveText([
     /^Select Arjun Menon2Arjun Menon/,
     /^Select Huda Al Mansoori3Huda Al Mansoori/,
-    /^Select Daniel Novak4Daniel Novak/,
-    /^Select Maria Santos5Maria Santos/,
-    // AIV-P1-325: with no evidence at all, every competency is missing evidence; newest application first.
+    /^Select Maria Santos4Maria Santos/,
+    /^Select Daniel Novak5Daniel Novak/,
+    // With no evidence at all, every competency is missing evidence; newest application first.
     /^Select Tarek MansourTarek Mansour/,
     /^Select Omar Al SuwaidiOmar Al Suwaidi/,
     /^Select Priya NairPriya Nair/,

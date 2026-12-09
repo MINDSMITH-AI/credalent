@@ -11,18 +11,22 @@ import { sql } from 'drizzle-orm';
 import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { fitLine, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { css, expectAccessible, hydrated, openCard, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-043, a step of J2: the top of the candidate evidence profile. AP's workspace "Demo" (seed.ts) ranks Sara Al
-// Qahtani first of eight on Senior AI Engineer, 68 up to 84, with two competencies resting on claims; the harness has no
-// model answer for the explanation, so it is the template, marked "Summary written from the evidence". A second workspace of
-// this spec's own holds a Sara who applied to a job with no approved rubric, so no seeded count changes.
+// Qahtani first of eight on Senior AI Engineer, at the score assess() stored from her seeded evidence (AIV-P1-073: read
+// from the database, never typed here), with Arabic NLP resting on a claim; the harness has no model answer for the
+// explanation, so it is the template, marked "Summary written from the evidence". A second workspace of this spec's own
+// holds a Sara who applied to a job with no approved rubric, so no seeded count changes.
 const AP = 'ap@example.com';
-const FIT =
-  '68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 5';
+const SARA = 'Sara Al Qahtani';
+const fit = () => fitLine(SARA, 'rank 1 of 5');
+/** Maria's fit line up to her rank: other specs assess people in "Demo", so her rank may move. */
+const mariaFit = async () => new RegExp(`^${await fitLine('Maria Santos')} · rank \\d+ of \\d+$`);
 
 let creator: string;
 let unassessed: string; // the profile's path in this spec's own workspace
@@ -141,7 +145,7 @@ async function openSara(page: Page) {
   return url.pathname + url.search;
 }
 
-/** Opens Maria Santos's profile by keyboard: she ranks eighth, in the table with every assessed candidate. */
+/** Opens Maria Santos's profile by keyboard: in the table with every assessed candidate, wherever other specs move her rank. */
 async function openMaria(page: Page) {
   await openRanking(page);
   await page
@@ -177,17 +181,18 @@ for (const theme of themes) {
     });
     await expect(glance).toBeVisible();
     await expect(glance.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-    await expect(page.locator('section:has(> #fit)').getByText('68', { exact: true })).toBeVisible();
-    await expect(page.getByText(FIT, { exact: true })).toBeVisible();
+    const score = await seededScore(SARA);
+    await expect(page.locator('section:has(> #fit)').getByText(String(score.backed), { exact: true })).toBeVisible();
+    await expect(page.getByText(await fit(), { exact: true })).toBeVisible();
     // The bar's text equivalent is the same line.
-    await expect(page.getByRole('img', { name: FIT })).toBeVisible();
+    await expect(page.getByRole('img', { name: await fit() })).toBeVisible();
     await expect(page.getByText('Scores and needed levels met are counted from inspected work.')).toBeVisible();
 
     // "Why they are ranked here" (AIV-P1-033): numbers from the snapshot, the cited words highlighted with their source.
     await expect(page.getByRole('heading', { level: 3, name: 'Why they are ranked here' })).toBeVisible();
     await expect(page.getByRole('listitem').filter({ hasText: 'of the weight' })).toHaveText([
       'Two competencies carrying 45% of the weight are backed by work that was independently checked.',
-      'Two competencies carrying 25% of the weight still rest on claims: Arabic and bilingual NLP, and Product judgement.',
+      'One competency carrying 10% of the weight still rests on claims: Arabic and bilingual NLP.',
     ]);
     const cited = page.getByRole('listitem').filter({ hasText: 'The cited work behind LLM systems in production' });
     await expect(cited.locator('mark')).toHaveText('cited evidence authored 412 of 460 commits');
@@ -230,7 +235,7 @@ for (const theme of themes) {
     await expectAccessible(page);
   });
 
-  // AIV-P1-044, a step of J2: "Against what the job needs". Sara's seeded levels (seed.ts, saraCompetencies) are not
+  // AIV-P1-044, a step of J2: "Against what the job needs". Sara's seeded levels (seed.ts, saraEvidence) are not
   // the Candidate artboard's: here Cost and reliability meets its need and Product judgement is the gap beside Arabic
   // NLP. The ticket's own rows are proven on the artboard's levels in AgainstNeed.test.tsx.
   test(`Scenarios: Sara's competencies, Summary count, Screen reader text: against what the job needs, axe passes (${theme})`, async ({
@@ -275,7 +280,8 @@ for (const theme of themes) {
         'At the needed level',
         'backed 2, claimed 2, job needs 2',
       ],
-      ['Product judgement', 'Backed 2 of 5 · job needs 3', '1 short, claimed', 'backed 2, claimed 4, job needs 3'],
+      // Shown by her submitted repository alone, with no claim beyond it.
+      ['Product judgement', 'Backed 2 of 5 · job needs 3', '1 short', 'backed 2, claimed 2, job needs 3'],
       // AIV-P1-257: only her word from the Round 1 notes is cited, so nothing was inspected: no "2 short, claimed".
       [
         'Arabic and bilingual NLP',
@@ -302,13 +308,13 @@ for (const theme of themes) {
     ).toHaveCount(6);
     await expect(
       section.getByText(
-        'Solid is backed, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
+        'Solid is backed, striped is claimed, and the tall line is the level the job needs. 1 of the 2 gaps would close if their claims hold.',
       ),
     ).toBeVisible();
     // AIV-P1-257: "Not inspected yet" is the neutral chip; a shortfall in inspected work keeps the warning tone.
     const chip = (text: string) => section.getByText(text, { exact: true });
     expect(await css(chip('Not inspected yet · claimed'), 'background-color')).not.toBe(
-      await css(chip('1 short, claimed'), 'background-color'),
+      await css(chip('1 short'), 'background-color'),
     );
     // The highlighter marks cited evidence only: none of it here.
     await expect(section.locator('mark')).toHaveCount(0);
@@ -350,9 +356,13 @@ for (const theme of themes) {
     await expect(cards.getByText(/^Limit:/)).toHaveCount(0);
     const retrieval = page.getByRole('article', { name: /^Retrieval and evaluation/ });
     await expect(retrieval.getByText('Strong', { exact: true })).toBeVisible();
-    // AIV-P1-323: Sara's verified level is 0 (seed.ts), so a corroborated item reads as sent, never "Confirmed by a second source".
-    await expect(retrieval.getByText('Sent by the candidate')).toBeVisible();
-    await expect(retrieval.getByText('Confirmed by a second source')).toHaveCount(0);
+    // AIV-P1-323: "Confirmed by a second source" only where assess() stored a verified level: Retrieval rests on a
+    // corroborated item (seed.ts), Python on submitted work alone. A corroborated item with no verified level reading
+    // as sent is unit-tested (evidenceCards.test.ts): the computed seed cannot store one.
+    await expect(retrieval.getByText('Confirmed by a second source')).toBeVisible();
+    const python = page.getByRole('article', { name: /^Python service engineering/ });
+    await expect(python.getByText('Sent by the candidate')).toBeVisible();
+    await expect(python.getByText('Confirmed by a second source')).toHaveCount(0);
     await expectAccessible(page);
 
     // "Opening a competency shows its quotes, sources and limit", by keyboard: Tab from the first toggle reaches the
@@ -400,7 +410,9 @@ for (const theme of themes) {
     // A mixed card, as imported data gives (AGENTS.md 1.6): the row is labelled by its strongest proven item; the
     // submitted repository and the CV claim each carry their own strength and tag, and the claim is not highlighted.
     const product = await openCard(page, 'LLM systems in production');
-    await expect(product.getByText('Confirmed by a second source')).toHaveCount(0);
+    // The card is labelled by its checked repository, which carries the verified level assess() stored: confirmed once,
+    // on the card, never on the submitted item or the claim.
+    await expect(product.getByText('Confirmed by a second source')).toHaveCount(1);
     const submitted = product.getByRole('listitem').filter({ hasText: 'contract tests on every endpoint' });
     await expect(submitted.getByText('Medium', { exact: true })).toBeVisible();
     await expect(submitted.getByText('Sent by the candidate')).toBeVisible();
@@ -535,12 +547,8 @@ for (const theme of themes) {
     // It offers no action.
     await expect(note.getByRole('button')).toHaveCount(0);
     await expect(note.getByRole('link')).toHaveCount(0);
-    // Her score is the seeded one, as the ranking lists it with the note in place (add-applicants.spec.ts).
-    await expect(
-      page
-        .getByRole('region', { name: 'At a glance' })
-        .getByRole('img', { name: /^31 of 100 backed by evidence · up to 69 / }),
-    ).toBeVisible();
+    // Her score is the stored one, as the ranking lists it with the note in place (add-applicants.spec.ts).
+    await expect(page.getByText(await mariaFit())).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -568,7 +576,7 @@ for (const theme of themes) {
     ]);
     await expect(retrieval.getByText(/^Limit: Authorship unclear: no GitHub login supplied\. /)).toBeVisible();
     // The chip changes no score, strength or tag: the seeded fit, Medium at most, the read's own provenance.
-    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 if claims hold · /)).toBeVisible();
+    await expect(page.getByText(await mariaFit())).toBeVisible();
     await expect(retrieval.getByText('Medium', { exact: true })).toBeVisible();
     await expect(retrieval.getByText('Strong', { exact: true })).toHaveCount(0);
     await expect(retrieval.getByText('Sent by the candidate')).toBeVisible();
@@ -625,12 +633,8 @@ for (const theme of themes)
     await expect(claim).not.toContainText(/verified|corroborated|from the GitHub profile in the CV/i);
     await expect(claim.locator('mark')).toHaveCount(0);
     await expect(claim.getByRole('link')).toHaveCount(0);
-    // The claim counts zero: her score is the seeded one.
-    await expect(
-      page
-        .getByRole('region', { name: 'At a glance' })
-        .getByRole('img', { name: /^31 of 100 backed by evidence · up to 69 / }),
-    ).toBeVisible();
+    // The claim counts zero: her score is the stored one.
+    await expect(page.getByText(await mariaFit())).toBeVisible();
     // The login stays on the page: the address carries opaque ids only (AGENTS.md 1.2).
     expect(page.url()).not.toContain('maria-santos');
     await expectAccessible(page);
@@ -715,9 +719,9 @@ for (const theme of themes)
 
 // AIV-P1-118: a repository the candidate linked directly keeps the artboard's plain chip.
 // SAFETY: mutation check: EvidenceCards rendered the suffix for every link chip -> this test failed (Sara's chip said "from the GitHub profile in the CV")
-// AIV-P1-264, board S.4: "Candidate at a glance" on Sara, the seeded job's top pick (68, strictly ahead of Arjun's 64).
-// Seeded with no verified share (seed.ts), so her suggestion is "Verify first": the top pick's "Interview" line, the
-// board's 21 applicants and its "82 of 100" are proven on the board's own figures in Glance.test.tsx.
+// AIV-P1-264, board S.4: "Candidate at a glance" on Sara, the seeded job's top pick, strictly ahead of Arjun. Her
+// checked repository verifies most of her match (seed.ts), so her suggestion is the top pick's "Interview" line; "Verify
+// first", the board's 21 applicants and its "82 of 100" are proven on the board's own figures in Glance.test.tsx.
 const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 
 for (const theme of themes) {
@@ -732,18 +736,18 @@ for (const theme of themes) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     const summary = page.getByRole('region', { name: 'At a glance' });
-    // One notation (AIV-P1-328): the backed score with its claim range, never "68%" (AGENTS.md 1.6).
-    await expect(
-      summary.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' }),
-    ).toContainText('68 of 100 backed by evidence · up to 84 if claims hold');
-    await expect(summary).not.toContainText('68%');
+    const score = await seededScore(SARA);
+    // One notation (AIV-P1-328): the backed score with its claim range, never "N%" (AGENTS.md 1.6).
+    const label = `${score.backed} of 100 backed by evidence · up to ${score.upTo} if claims hold`;
+    await expect(summary.getByRole('img', { name: label })).toContainText(label);
+    await expect(summary).not.toContainText(`${score.backed}%`);
     await expect(summary).toContainText('#1 of 5'); // ranked among the five with a score (AIV-P1-325)
-    await expect(summary.getByText('Verify first', { exact: true })).toBeVisible();
+    await expect(summary.getByText('Interview', { exact: true })).toBeVisible();
     await expect(
-      summary.getByText('Request evidence from Sara Al Qahtani first. A strong match, little of it verified.'),
+      summary.getByText('Interview Sara Al Qahtani. Strongest match, and most of it is verified.'),
     ).toBeVisible();
-    await expect(summary).toContainText('0% verified');
-    await expect(summary).toContainText('4/6 competencies at need');
+    await expect(summary).toContainText(`${score.verifiedPercent}% verified`);
+    await expect(summary).toContainText(`${score.meets}/${score.count} competencies at need`);
 
     const why = page.getByRole('region', { name: 'Why' });
     await expect(why.getByRole('listitem')).toHaveText([
@@ -758,8 +762,32 @@ for (const theme of themes) {
     const plot = where.getByRole('list', { name: /^5 candidates by score/ });
     await expect(plot.getByRole('listitem')).toHaveCount(5);
     const self = plot.locator('[data-self]');
-    await expect(self.getByText('Sara Al Qahtani, 68 of 100, top pick')).toBeVisible();
-    await expect(self.locator('.bg-hl')).toHaveCount(0);
+    // The name a sighted user reads (the dot's own name is for a screen reader): inside the plot's width, over the dot's
+    // centre and above it, at 390 px as on a desk (AIV-P1-073).
+    const shown = where
+      .locator('[aria-hidden="true"]')
+      .getByText(`Sara Al Qahtani, ${score.backed} of 100, top pick`, { exact: true });
+    const viewport = page.viewportSize();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(shown).toBeVisible();
+      const [name, strip, dot, intro] = await Promise.all([
+        shown.boundingBox(),
+        plot.boundingBox(),
+        self.locator('span[aria-hidden="true"]').boundingBox(),
+        where.locator('p').first().boundingBox(),
+      ]);
+      if (!name || !strip || !dot || !intro) throw new Error('The name, strip, dot or intro has no box');
+      expect(name.y).toBeGreaterThanOrEqual(intro.y + intro.height - 0.5); // never over the intro line
+      expect(name.x).toBeGreaterThanOrEqual(strip.x - 0.5);
+      expect(name.x + name.width).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
+      expect(name.x).toBeLessThanOrEqual(dot.x + dot.width / 2);
+      expect(name.x + name.width).toBeGreaterThanOrEqual(dot.x + dot.width / 2);
+      expect(name.y + name.height).toBeLessThanOrEqual(strip.y + 0.5);
+    }
+    if (viewport) await page.setViewportSize(viewport);
+    // No highlighter anywhere in the region, the visible name above the strip included.
+    await expect(where.locator('.bg-hl, .text-hl')).toHaveCount(0);
     expect(await css(self.locator('span[aria-hidden="true"]'), 'background-color')).toBe(
       await css(page.locator('h1'), 'color'),
     );
@@ -785,7 +813,7 @@ for (const theme of themes) {
 
     // Full detail keeps the fit line with the stored upper bound, and the page's URL carries opaque ids only.
     const detail = page.getByRole('region', { name: 'Full detail' });
-    await expect(detail.getByText(FIT, { exact: true })).toBeVisible();
+    await expect(detail.getByText(await fit(), { exact: true })).toBeVisible();
     expect(new URL(page.url()).pathname + new URL(page.url()).search).not.toMatch(/sara|qahtani/i);
     await expectAccessible(page);
 

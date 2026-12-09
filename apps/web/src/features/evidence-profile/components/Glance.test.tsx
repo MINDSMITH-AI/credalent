@@ -140,6 +140,25 @@ describe('Scenario: A claim is shown as from the CV and counts zero', () => {
   });
 });
 
+/** The viewed candidate's visible name above the strip: how much its two spacers grow, and whether it may wrap. */
+function nameRow(board: CandidateRow[], personId: string, name: string) {
+  const { container, unmount } = show(<WhereTheyStand rows={board} personId={personId} name={name} />);
+  // The row just above the strip, in the flow.
+  const above = container.querySelector('ol')?.previousElementSibling;
+  const [before, label, after] = [...(above?.children ?? [])].map((el) => el as HTMLElement);
+  if (!before || !label || !after) throw new Error('No name row above the strip');
+  expect(label.textContent).toContain(name);
+  const shown = {
+    before: Number(before.style.flexGrow),
+    after: Number(after.style.flexGrow),
+    wraps:
+      ['min-w-0', 'break-words'].every((c) => label.classList.contains(c)) &&
+      !label.classList.contains('whitespace-nowrap'),
+  };
+  unmount();
+  return shown;
+}
+
 describe('Scenario: Where they stand and what to ask', () => {
   // SAFETY: mutation check: the viewed dot given `bg-hl` -> this test failed
   it('plots all 21 by score, the viewed candidate in ink and named with the score, never the highlighter', () => {
@@ -150,19 +169,43 @@ describe('Scenario: Where they stand and what to ask', () => {
     const self = plot.querySelector('[data-self]') as HTMLElement;
     const dot = self.querySelector('span[aria-hidden="true"]') as HTMLElement;
     expect(dot.className).toContain('bg-text');
-    expect(self.outerHTML).not.toMatch(/bg-hl|--hl|text-hl/);
-    // Visible, not only to assistive technology.
-    expect(within(self).getByText('Priya Nair, 82 of 100, top pick').className).not.toContain('sr-only');
+    // The whole region, the visible name above the strip included.
+    expect(screen.getByRole('region', { name: 'Where Priya Nair stands' }).outerHTML).not.toMatch(/bg-hl|--hl|text-hl/);
+    // Visible, not only to assistive technology: the dot is named for a screen reader, and the name is shown above it.
+    expect(within(self).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
+    expect(where.getAllByText('Priya Nair, 82 of 100, top pick', { ignore: '.sr-only' })).toHaveLength(1);
     where.getByText('Karim Nasser, 28 of 100');
+  });
+
+  // AIV-P1-073: at 85 of 100 a name centred on its dot ran past a 390 px phone (page-gutters.spec.ts). jsdom has no
+  // layout, so the spacers are read: growing by the dot's share each side keeps the name over its dot and inside the
+  // strip. Checked to fail with the old name centred on the dot put back.
+  it('the viewed name sits between spacers that grow by its share of the strip, and wraps if it must', () => {
+    const near = (shown: ReturnType<typeof nameRow>, before: number) => {
+      expect(shown.before).toBeCloseTo(before);
+      expect(shown.after).toBeCloseTo(1 - before);
+      expect(shown.wraps).toBe(true);
+    };
+    near(nameRow(rows, 'p-21', 'Karim Nasser'), 0.1); // 28 on a strip from 20: near its start
+    near(nameRow(rows, 'p-6', 'Anna Schmidt'), 0.4875); // 59: the middle
+    near(nameRow(rows, 'p-1', 'Priya Nair'), 0.775); // 82: near its end
+    // The boundary: a full score's name ends with the strip.
+    const full = rows.map((r) =>
+      r.personId === 'p-1' && r.score ? { ...r, score: { ...r.score, backedScore: 100 } } : r,
+    );
+    near(nameRow(full, 'p-1', 'Priya Nair'), 1);
   });
 
   it("another candidate's page: their dot is ink, the top pick is named, and no dot is yellow", () => {
     show(<WhereTheyStand rows={rows} personId="p-2" name="Fatima Al Hammadi" />);
     const plot = screen.getByRole('list', { name: /candidates by score/ });
     const self = plot.querySelector('[data-self]') as HTMLElement;
-    expect(within(self).getByText('Fatima Al Hammadi, 75 of 100').className).not.toContain('sr-only');
+    expect(within(self).getByText('Fatima Al Hammadi, 75 of 100')).toBeTruthy();
+    expect(screen.getAllByText('Fatima Al Hammadi, 75 of 100', { ignore: '.sr-only' })).toHaveLength(1);
     expect((self.querySelector('span[aria-hidden="true"]') as HTMLElement).className).toContain('bg-text');
-    expect(plot.querySelectorAll('.bg-hl')).toHaveLength(0);
+    expect(screen.getByRole('region', { name: 'Where Fatima Al Hammadi stands' }).outerHTML).not.toMatch(
+      /bg-hl|--hl|text-hl/,
+    );
     expect(within(plot).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
   });
 

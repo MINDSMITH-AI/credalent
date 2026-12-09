@@ -1,4 +1,5 @@
 import { createAiClient, fakeProvider } from '@credalent/ai';
+import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { CandidateAccountError } from '@credalent/candidate-accounts';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
@@ -37,6 +38,21 @@ const line = (text: string, quote = text) => ({
   text,
   claim: false,
   citations: [{ itemId: crypto.randomUUID(), quote, start: 0, end: quote.length }],
+});
+
+/** An unchecked evidence item, before it is linked to a competency (AIV-P1-073). */
+type Item = { excerpt: string; provenance: 'claim' | 'submitted'; strength: 'supporting' | 'medium'; limit: string };
+const submittedWork = (excerpt: string): Item => ({
+  excerpt,
+  provenance: 'submitted',
+  strength: 'medium',
+  limit: 'Their own work, with no second source.',
+});
+const cvClaim = (excerpt: string): Item => ({
+  excerpt,
+  provenance: 'claim',
+  strength: 'supporting',
+  limit: 'A claim until a document or a second source supports it.',
 });
 
 /** The demo interviews count from this instant's Gulf day (AIV-P2-002); the specs read it to know that day (AIV-P1-149). */
@@ -423,13 +439,13 @@ export default async function seed() {
     await as((ctx) => jobs.changeStage(ctx, sae, 'round_1'));
     // AIV-P1-086: applicants received 14 Nov, a minute apart, as "Add applicants" files them (this harness has no Blob
     // storage, so not through the dialog), for the Candidates tab. AIV-P1-034: the seven Senior AI Engineer candidates
-    // of personas.md and Tarek Mansour ("in 2 jobs") carry its scores; Youssef Aziz, an Inbox arrival, is not assessed.
-    // The worker never runs in this harness, so these rows are hand-written into assessment.result, not produced by
-    // assessCandidate: their `competencies` are empty and they have no score.changed audit entry. Missing critical
-    // evidence lists only rubric v2's mandatory competencies, as assessment does (owner's decision, #98's Gherkin).
-    // AIV-P1-043: Sara's row alone carries competencies and two evidence items, for her profile's open claims and
-    // "Why they are ranked here". AIV-P1-045: a third item, her Arabic NLP claim from the Round 1 notes, for the
-    // claim-only evidence card; and Maria Santos's CV carries an "Unusual content in this source" note (AIV-P1-070).
+    // of personas.md and Tarek Mansour ("in 2 jobs") are assessed; Youssef Aziz, an Inbox arrival, is not.
+    // AIV-P1-073: each gets evidence linked at a level, and assessCandidate stores what assess() computes from it, as
+    // the worker would: no score is typed here, and specs read the stored result (demo.ts `seededScore`). Priya, Omar
+    // and Tarek have no evidence yet, so their results cite nothing and hold no score ("Not yet scored", AIV-P1-325).
+    // AIV-P1-043, AIV-P1-045: Sara's items carry a CV line on LLM systems in production (below her proven level, so not
+    // open) and her one open claim, Arabic NLP from the Round 1 notes; Maria Santos's CV carries an "Unusual content in
+    // this source" note (AIV-P1-070).
     let received: Date;
     // Merging wired as in the app, so an arrival proving two records are one person merges them (AIV-P1-018).
     const candidates = createCandidates(workspaces, undefined, {
@@ -447,37 +463,26 @@ export default async function seed() {
       if (!found) throw new Error(`No competency "${name}" on the Senior AI Engineer rubric.`);
       return found.id;
     };
-    // [name, source, backed, up to, meets the need (of 6), confidence, missing critical evidence]; null: not assessed.
-    // AIV-P1-325: "meets the need" is what each row's cited competencies show (the bars). Priya, Omar and Tarek have no
-    // evidence seeded, so their rows cite nothing and score nothing: "Not yet scored". The backed and "up to" figures of
-    // the others are still hand-written and do not follow from their few cited items; AIV-P1-073 computes them.
-    const nothing = [
-      'LLM systems in production',
-      'Retrieval and evaluation',
-      'Python service engineering',
-      'Product judgement',
-    ];
-    const cast: [string, Source, ...([number, number, number, string, string[]] | [null])][] = [
-      ['Sara Al Qahtani', 'linkedin', 68, 84, 4, 'High', ['Product judgement']],
-      ['Arjun Menon', 'referral', 64, 76, 1, 'High', ['Retrieval and evaluation']],
-      ['Huda Al Mansoori', 'email', 61, 82, 1, 'Medium', ['Retrieval and evaluation']],
-      ['Daniel Novak', 'linkedin', 55, 78, 0, 'Medium', ['Product judgement']],
-      ['Priya Nair', 'careers_page', 0, 0, 0, 'Low', nothing],
-      ['Omar Al Suwaidi', 'referral', 0, 0, 0, 'Low', nothing],
-      [
-        'Maria Santos',
-        'linkedin',
-        31,
-        69,
-        0,
-        'Low',
-        ['LLM systems in production', 'Python service engineering', 'Product judgement'],
-      ],
-      ['Tarek Mansour', 'referral', 0, 0, 0, 'Low', nothing],
-      ['Youssef Aziz', 'whatsapp', null],
+    const cast: [string, Source][] = [
+      ['Sara Al Qahtani', 'linkedin'],
+      ['Arjun Menon', 'referral'],
+      ['Huda Al Mansoori', 'email'],
+      ['Daniel Novak', 'linkedin'],
+      ['Priya Nair', 'careers_page'],
+      ['Omar Al Suwaidi', 'referral'],
+      ['Maria Santos', 'linkedin'],
+      ['Tarek Mansour', 'referral'],
+      ['Youssef Aziz', 'whatsapp'],
     ];
     const evidence = createEvidence(workspaces, createAudit(db));
-    for (const [i, [name, source, ...score]] of cast.entries()) {
+    let assessedAt: Date; // set before each assessment below
+    const assessment = createAssessment(
+      workspaces,
+      createAudit(db, () => assessedAt),
+      jobs,
+      () => assessedAt,
+    );
+    for (const [i, [name, source]] of cast.entries()) {
       received = new Date(Date.UTC(2026, 10, 14, 8, i));
       const { personId } = await as((ctx) =>
         receiveConfirmed(intake, ctx, {
@@ -513,48 +518,45 @@ export default async function seed() {
               fileIds: [crypto.randomUUID()],
             }),
           );
-      const [backed, upTo, meets, confidence, missing] = score;
-      if (name === 'Youssef Aziz') await youssefClaims(personId);
-      if (backed === null) continue;
-      const daniel = name === 'Daniel Novak' ? await danielScorecard(personId) : null;
-      const results =
-        name === 'Sara Al Qahtani'
-          ? await saraCompetencies(personId)
-          : name === 'Arjun Menon'
-            ? await oneCheckedCompetency(personId, 'arjun', 'queue-library', 'Python service engineering')
-            : name === 'Huda Al Mansoori'
-              ? await oneCheckedCompetency(personId, 'huda', 'arabic-ocr', 'Arabic and bilingual NLP')
-              : name === 'Maria Santos'
-                ? await mariaProfileRepositories(personId)
-                : daniel
-                  ? daniel.results
-                  : // AIV-P1-325: no evidence, so every competency proven 0 and citing nothing, as assess() stores it.
-                    rubric.competencies.map((c) => ({
-                      competencyId: c.id,
-                      weightPercent: c.weightPercent,
-                      levelNeeded: c.levelNeeded,
-                      mandatory: c.type === 'mandatory',
-                      proven: { level: 0, itemIds: [] as string[] },
-                      claimedLevel: 0,
-                      claimItemIds: [] as string[],
-                    }));
-      if (name === 'Maria Santos') await mariaCvNote(personId);
-      // AIV-P1-263: each listed competency's verified level, as assess() keeps it: Arjun's and Huda's one checked item
-      // is corroborated, so verified at its proven level; Sara's and Maria's items are submitted or claims and Daniel's
-      // come from his interview, so none is verified. Rows with no competencies listed have no verified figure.
-      const verified = results.map((c) => ({
-        ...c,
-        verifiedLevel: name === 'Arjun Menon' || name === 'Huda Al Mansoori' ? c.proven.level : 0,
-      }));
-      const resultId = crypto.randomUUID();
+      if (name === 'Youssef Aziz') {
+        await youssefClaims(personId);
+        continue;
+      }
+      const gaps = name === 'Daniel Novak' ? await danielScorecard(personId) : null;
+      if (name === 'Sara Al Qahtani') await saraEvidence(personId);
+      if (name === 'Arjun Menon')
+        await oneCheckedCompetency(personId, 'arjun', 'queue-library', 'Python service engineering');
+      if (name === 'Huda Al Mansoori')
+        await oneCheckedCompetency(personId, 'huda', 'arabic-ocr', 'Arabic and bilingual NLP');
+      if (name === 'Maria Santos') {
+        await mariaProfileRepositories(personId);
+        await mariaCvNote(personId);
+      }
+      assessedAt = new Date(Date.UTC(2026, 10, 14, 10, i));
+      const stored = await as(async (ctx) =>
+        assessment.assessCandidate(ctx, {
+          candidateId: personId,
+          jobId: sae,
+          rubric: { versionId: rubric.id, competencies: rubric.competencies },
+          evidence: await evidence.listEvidenceForCandidate(ctx, personId, sae),
+        }),
+      );
+      // AIV-P2-006: a document Daniel sent after his assessment, which the worker (never run here) has not scored, so
+      // his scorecard cannot preview a rating yet (scorecard.spec.ts). It is submitted work, not a claim to request.
+      if (name === 'Daniel Novak')
+        await record(
+          personId,
+          'document',
+          'Search service runbook (PDF)',
+          submittedWork('Wrote the on-call runbook.'),
+          {
+            competency: 'Python service engineering',
+            level: 2,
+          },
+        );
       await withWorkspace(db, workspaceId, async (tx) => {
-        await tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
-            backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
-          values (${resultId}, ${workspaceId}, ${personId}, ${sae}, ${rubric.id}, ${backed}, ${upTo}, ${meets},
-            6, ${JSON.stringify(missing.map(competency))}::jsonb, ${confidence}, ${JSON.stringify(verified)}::jsonb,
-            ${new Date(Date.UTC(2026, 10, 14, 10, i)).toISOString()})`);
         // AIV-P1-105: Omar's request went out on 10 Nov and he has not replied ("Sent 10 Nov · no reply" on Evidence).
-        // No contract records "quiet" before the follow-up worker (AIV-P1-040), so it is hand-written, as the scores are.
+        // No contract records "quiet" before the follow-up worker (AIV-P1-040), so it is hand-written.
         if (name === 'Omar Al Suwaidi')
           await tx.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by, message,
               status, sent_at, created_at)
@@ -562,10 +564,10 @@ export default async function seed() {
               'Synthetic evidence request.', 'quiet', '2026-11-10T06:00:00.000Z', '2026-11-10T05:00:00.000Z')`);
         // AIV-P2-004: the questions his scorecard shows, stored as "Suggest interview questions" stores them
         // (AIV-P1-113). The scorecard page asks no model, so no ai-fixtures.json answer exists for them.
-        if (daniel)
+        if (gaps)
           await tx.execute(sql`insert into assessment.suggested_questions
               (result_id, workspace_id, prompt_version, gaps, created_at)
-            values (${resultId}, ${workspaceId}, 'assessment.suggestQuestions@2', ${JSON.stringify(daniel.gaps)}::jsonb,
+            values (${stored.id}, ${workspaceId}, 'assessment.suggestQuestions@2', ${JSON.stringify(gaps)}::jsonb,
               '2026-11-15T08:00:00.000Z')`);
       });
     }
@@ -573,7 +575,7 @@ export default async function seed() {
     // AIV-P2-002: the Interviews list, on days counted from this run as tools/seed counts them: Daniel's Round 1 today
     // and in progress, Priya's in two days, Arjun's Round 2 with the Head of Engineering in three, Huda's two days ago
     // with no scorecard ("Overdue by 2 days"), and Sara's four days ago, completed. No contract completes an
-    // interview until the scorecard (AIV-P2-004), so Sara's status is hand-written, as the scores above are.
+    // interview until the scorecard (AIV-P2-004), so Sara's status is hand-written.
     // AIV-P1-220: Arjun's has a stored guide ("No open gaps"), hand-written as the worker would store it, so "Guide
     // ready" sits beside "Start interview" and the Interviews axe test reaches it.
     const interviews = createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication);
@@ -653,140 +655,108 @@ export default async function seed() {
         );
     }
 
+    /** One unchecked source with one item linked to one competency at a level; returns the item's id. */
+    function record(
+      personId: string,
+      kind: 'cv' | 'document' | 'repository',
+      label: string,
+      item: Item,
+      link: { competency: string; level: number },
+    ) {
+      return as(async (ctx) => {
+        const { itemIds } = await evidence.recordEvidence(ctx, {
+          candidateId: personId,
+          source: {
+            kind,
+            label,
+            url: null,
+            blobFileId: null,
+            capturedAt: new Date('2026-11-12T08:00:00.000Z'),
+            checkedAt: null,
+            checkMethod: null,
+          },
+          items: [
+            {
+              ...item,
+              excerptSpan: null,
+              competencies: [{ jobId: sae, competencyId: competency(link.competency), level: link.level }],
+            },
+          ],
+          synthetic: true,
+        });
+        return itemIds[0] ?? '';
+      });
+    }
+
     /**
      * AIV-P2-004: what Daniel's Round 1 scorecard tests, as the Interview artboard draws it. "Retrieval and
      * evaluation" rests on a CV line (a claim, stored Supporting, "Claim awaiting validation"); "Cost and reliability"
-     * on an incident review he submitted, proven below the job's need. Both are gaps, each with two stored questions.
-     * His seeded scores (55, up to 78) are hand-written, as every row's are, and do not follow from these two.
+     * on an incident review he submitted, proven below the job's need. Both are gaps, each with two stored questions,
+     * returned for his result. His scores are what assess() computes from these two.
      */
     async function danielScorecard(personId: string) {
-      const record = (
-        kind: 'cv' | 'document',
-        label: string,
-        item: { excerpt: string; provenance: 'claim' | 'submitted'; strength: 'supporting' | 'medium'; limit: string },
-        link: { competency: string; level: number },
-      ) =>
-        as(async (ctx) => {
-          const { itemIds } = await evidence.recordEvidence(ctx, {
-            candidateId: personId,
-            source: {
-              kind,
-              label,
-              url: null,
-              blobFileId: null,
-              capturedAt: new Date('2026-11-12T08:00:00.000Z'),
-              checkedAt: null,
-              checkMethod: null,
-            },
-            items: [
-              {
-                ...item,
-                excerptSpan: null,
-                competencies: [{ jobId: sae, competencyId: competency(link.competency), level: link.level }],
-              },
-            ],
-            synthetic: true,
-          });
-          return itemIds[0] ?? '';
-        });
-      const cvLine = await record(
-        'cv',
-        'CV',
-        {
-          excerpt: 'raised answer accuracy from 71% to 88%',
-          provenance: 'claim',
-          strength: 'supporting',
-          limit: 'A claim until a document or a second source supports it.',
-        },
-        { competency: 'Retrieval and evaluation', level: 4 },
-      );
+      const cvLine = await record(personId, 'cv', 'CV', cvClaim('raised answer accuracy from 71% to 88%'), {
+        competency: 'Retrieval and evaluation',
+        level: 4,
+      });
       const review = await record(
+        personId,
         'document',
         'Incident review, March (PDF)',
         {
-          excerpt: 'rolled back the index change and restored search within the hour',
-          provenance: 'submitted',
-          strength: 'medium',
+          ...submittedWork('rolled back the index change and restored search within the hour'),
           limit: 'Shows the fix, not his part in the on-call response.',
         },
         { competency: 'Cost and reliability', level: 1 },
       );
-      const result = (
-        name: string,
-        proven: { level: number; itemIds: string[] },
-        claimed: number,
-        claims: string[],
-      ) => {
-        const found = rubric?.competencies.find((r) => r.name === name);
-        return {
-          competencyId: competency(name),
-          weightPercent: found?.weightPercent,
-          levelNeeded: found?.levelNeeded,
-          mandatory: found?.type === 'mandatory',
-          proven,
-          claimedLevel: claimed,
-          claimItemIds: claims,
-        };
-      };
-      return {
-        results: [
-          result('Retrieval and evaluation', { level: 0, itemIds: [] }, 4, [cvLine]),
-          result('Cost and reliability', { level: 1, itemIds: [review] }, 1, []),
-        ],
-        gaps: [
-          {
-            competencyId: competency('Retrieval and evaluation'),
-            questions: [
-              question(
-                'How was the 71% measured, on which questions, and who built that set?',
-                'Names the question set, who built it and how answers were judged.',
-                'Gives the number again with no account of how it was measured.',
-                cvLine,
-                'from 71% to 88%',
-              ),
-              question(
-                'What did you change between 71% and 88%, and what did you try that did not work?',
-                'Describes specific changes, including one that was dropped and why.',
-                'Lists tools without saying what each changed.',
-                cvLine,
-                'raised answer accuracy',
-              ),
-            ],
-          },
-          {
-            competencyId: competency('Cost and reliability'),
-            questions: [
-              question(
-                'In the March incident, what did you do in the first thirty minutes?',
-                'Gives their own actions in order, and what they decided.',
-                'Describes what the team did, not their part in it.',
-                review,
-                'rolled back the index change',
-              ),
-              question(
-                'What would you watch to catch it earlier next time?',
-                'Names a signal and the threshold they would alert on.',
-                'Says more monitoring, with no signal named.',
-                review,
-                'restored search within the hour',
-              ),
-            ],
-          },
-        ],
-      };
+      return [
+        {
+          competencyId: competency('Retrieval and evaluation'),
+          questions: [
+            question(
+              'How was the 71% measured, on which questions, and who built that set?',
+              'Names the question set, who built it and how answers were judged.',
+              'Gives the number again with no account of how it was measured.',
+              cvLine,
+              'from 71% to 88%',
+            ),
+            question(
+              'What did you change between 71% and 88%, and what did you try that did not work?',
+              'Describes specific changes, including one that was dropped and why.',
+              'Lists tools without saying what each changed.',
+              cvLine,
+              'raised answer accuracy',
+            ),
+          ],
+        },
+        {
+          competencyId: competency('Cost and reliability'),
+          questions: [
+            question(
+              'In the March incident, what did you do in the first thirty minutes?',
+              'Gives their own actions in order, and what they decided.',
+              'Describes what the team did, not their part in it.',
+              review,
+              'rolled back the index change',
+            ),
+            question(
+              'What would you watch to catch it earlier next time?',
+              'Names a signal and the threshold they would alert on.',
+              'Says more monitoring, with no signal named.',
+              review,
+              'restored search within the hour',
+            ),
+          ],
+        },
+      ];
     }
 
     /**
-     * Sara's levels on rubric v2, as her seeded row reads (meets the need on 4 of 6, Product judgement missing): two
-     * competencies proven by an independently checked repository, two by submitted work, two resting on claims.
-     */
-    /**
      * AIV-P1-047: the Compare artboard's other two candidates. Each has one competency proven at level 5 by a
-     * repository checked by commit history, and nothing cited for the rest; their seeded scores (64 up to 76, 61 up to
-     * 82) are hand-written, as every row's are.
+     * repository checked by commit history, and nothing cited for the rest.
      */
     async function oneCheckedCompetency(personId: string, owner: string, label: string, checked: string) {
-      const { itemIds } = await as((ctx) =>
+      await as((ctx) =>
         evidence.recordEvidence(ctx, {
           candidateId: personId,
           source: {
@@ -811,33 +781,26 @@ export default async function seed() {
           synthetic: true,
         }),
       );
-      return (rubric?.competencies ?? []).map((c) => ({
-        competencyId: c.id,
-        weightPercent: c.weightPercent,
-        levelNeeded: c.levelNeeded,
-        mandatory: c.type === 'mandatory',
-        proven: c.name === checked ? { level: 5, itemIds } : { level: 0, itemIds: [] },
-        claimedLevel: c.name === checked ? 5 : 0,
-        claimItemIds: [],
-      }));
     }
 
-    async function saraCompetencies(personId: string) {
-      // [competency, proven, claimed, the repository whose item proves it]
-      const levels: [string, number, number, string | null][] = [
-        ['LLM systems in production', 5, 5, 'llm-eval-harness'],
-        ['Retrieval and evaluation', 5, 5, 'llm-eval-harness'],
-        ['Python service engineering', 3, 3, 'fastapi-ml-serve'],
-        ['Cost and reliability', 2, 2, 'fastapi-ml-serve'],
-        ['Arabic and bilingual NLP', 0, 4, null],
-        ['Product judgement', 2, 4, 'fastapi-ml-serve'],
+    /**
+     * Sara's evidence on rubric v2: two competencies shown by an independently checked repository, four by submitted
+     * work, Arabic NLP by a Round 1 claim alone, and a CV line and role on LLM systems in production.
+     */
+    async function saraEvidence(personId: string) {
+      // [competency, level, the repository whose item shows it]
+      const levels: [string, number, string][] = [
+        ['LLM systems in production', 5, 'llm-eval-harness'],
+        ['Retrieval and evaluation', 5, 'llm-eval-harness'],
+        ['Python service engineering', 3, 'fastapi-ml-serve'],
+        ['Cost and reliability', 2, 'fastapi-ml-serve'],
+        ['Product judgement', 2, 'fastapi-ml-serve'],
       ];
-      const items = new Map<string, string>();
       for (const [label, excerpt, provenance, strength] of [
         ['llm-eval-harness', 'authored 412 of 460 commits', 'corroborated', 'strong'],
         ['fastapi-ml-serve', 'contract tests on every endpoint', 'submitted', 'medium'],
       ] as const) {
-        const { itemIds } = await as((ctx) =>
+        await as((ctx) =>
           evidence.recordEvidence(ctx, {
             candidateId: personId,
             source: {
@@ -858,7 +821,7 @@ export default async function seed() {
                 limit: 'Shows the tooling, not how results changed product decisions.',
                 competencies: [
                   ...levels
-                    .filter(([, , , source]) => source === label)
+                    .filter(([, , source]) => source === label)
                     .map(([c, level]) => ({ jobId: sae, competencyId: competency(c), level })),
                   // The submitted repository also shows LLM systems in production, below the checked one's level:
                   // the mixed card further down cites both.
@@ -871,10 +834,9 @@ export default async function seed() {
             synthetic: true,
           }),
         );
-        items.set(label, itemIds[0] ?? '');
       }
       // The Candidate artboard's claim-only card: stated in Round 1, nothing to inspect yet.
-      const claim = await as((ctx) =>
+      await as((ctx) =>
         evidence.recordEvidence(ctx, {
           candidateId: personId,
           source: {
@@ -902,7 +864,7 @@ export default async function seed() {
       // A mixed card, as imported data gives: LLM systems in production rests on the checked repository and the
       // submitted one, and a CV line, stored as the CV parse and mapping store a claim (Supporting, "Claim awaiting validation").
       // AIV-P1-251: and a CV role, with its dates as their own span, as the CV parse stores them (a claim, its own limit).
-      const cvClaim = await as((ctx) =>
+      const cv = await as((ctx) =>
         evidence.recordEvidence(ctx, {
           candidateId: personId,
           source: {
@@ -936,31 +898,12 @@ export default async function seed() {
         }),
       );
       // recordEvidence takes no dates (a person records none); the CV parse writes them on the role's item.
-      const roleItem = cvClaim.itemIds[1];
+      const roleItem = cv.itemIds[1];
       if (!roleItem) throw new Error('The CV role item was not seeded.');
       await withWorkspace(db, workspaceId, (tx) =>
         tx.execute(sql`update evidence.item set date_excerpt = 'Jun 2020 - Aug 2023', date_excerpt_span = 'page 1'
           where id = ${roleItem}`),
       );
-      return levels.map(([c, proven, claimedLevel, source]) => {
-        const found = rubric?.competencies.find((r) => r.name === c);
-        return {
-          competencyId: competency(c),
-          weightPercent: found?.weightPercent,
-          levelNeeded: found?.levelNeeded,
-          mandatory: found?.type === 'mandatory',
-          proven: {
-            level: proven,
-            itemIds: [
-              ...(source ? [items.get(source)] : []),
-              ...(c === 'LLM systems in production' ? [items.get('fastapi-ml-serve')] : []),
-            ],
-          },
-          claimedLevel,
-          claimItemIds:
-            c === 'Arabic and bilingual NLP' ? claim.itemIds : c === 'LLM systems in production' ? cvClaim.itemIds : [],
-        };
-      });
     }
 
     /**
@@ -968,21 +911,20 @@ export default async function seed() {
      * read two of its repositories with no GitHub login. The worker never runs here (no GitHub call), so each read is
      * written as it stores one: the profile link as CV parsing stores it (`evidence.profile_expansion`, expanded), each
      * repository's source and authorship item, checked by commit history, and its `evidence.repository_read` row with
-     * `via = 'cv_profile'`. Her "Retrieval and evaluation" rests on both; her seeded scores (31, up to 69) are
-     * hand-written, as every row's are. Her CV's text is not stored here, so the link is the expansion row alone.
+     * `via = 'cv_profile'`. Her "Retrieval and evaluation" rests on both. Her CV's text is not stored here, so the link
+     * is the expansion row alone.
      * AIV-P1-179: her CV lists a second profile, github.com/maria-santos-credalent-example, that GitHub does not know,
      * so its expansion settled `not_expandable`: the profile shows it as a claim, "GitHub profile listed, not readable
      * yet", which changes none of her scores.
      */
     async function mariaProfileRepositories(personId: string) {
       const checked = new Date('2026-11-12T08:00:00.000Z');
-      const itemIds: string[] = [];
       for (const [name, authored, total] of [
         ['rag-notebook', 30, 35],
         ['vector-cache', 18, 22],
       ] as const) {
         const url = `https://github.com/maria-credalent-example/${name}`;
-        const { sourceId, itemIds: ids } = await as((ctx) =>
+        const { sourceId } = await as((ctx) =>
           evidence.recordEvidence(ctx, {
             candidateId: personId,
             source: {
@@ -1010,7 +952,6 @@ export default async function seed() {
             synthetic: true,
           }),
         );
-        itemIds.push(...ids);
         await withWorkspace(db, workspaceId, (tx) =>
           tx.execute(sql`insert into evidence.repository_read (workspace_id, source_id, candidate_id, url, github_login,
               emails, via, status, total_commits, authored_commits, generated_only_commits, generated_checked,
@@ -1026,18 +967,6 @@ export default async function seed() {
             (${workspaceId}, ${crypto.randomUUID()}, ${personId}, 'maria-santos-credalent-example', true,
               'not_expandable', 0)`),
       );
-      const found = rubric?.competencies.find((r) => r.name === 'Retrieval and evaluation');
-      return [
-        {
-          competencyId: competency('Retrieval and evaluation'),
-          weightPercent: found?.weightPercent,
-          levelNeeded: found?.levelNeeded,
-          mandatory: found?.type === 'mandatory',
-          proven: { level: 2, itemIds },
-          claimedLevel: 2,
-          claimItemIds: [],
-        },
-      ];
     }
 
     /**
@@ -1370,8 +1299,9 @@ export default async function seed() {
    * AIV-P1-021: "Inbox Co", the Inbox artboard's applicants (personas.md "Inbox arrivals", plus Tarek Mansour in two
    * jobs) on five jobs with approved rubrics, each with the first pass the worker would store, and 24 synthetic
    * applicants the worker has not reached yet (no first pass), so "Show more" has a second page. Arrivals are an hour
-   * apart, counted back from this run, so the header names a weekday. The worker never runs in this harness: results
-   * and first passes are hand-written, as the Senior AI Engineer scores above are.
+   * apart, counted back from this run, so the header names a weekday. The worker never runs in this harness: first
+   * passes are hand-written, and each result is a typed zero row that cites nothing, so it holds no score (AIV-P1-325):
+   * the Inbox reads the first pass.
    */
   async function seedInbox(recruiter: string) {
     const workspaceId = await workspaceOf('Inbox Co', recruiter);

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { seededInterviewLabels } from '../gulfDay.ts';
 import { signIn } from './auth.ts';
+import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { css, expectAccessible, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
@@ -11,7 +12,8 @@ import { expectSharedHeader } from './pageHeader.ts';
 // no model: ai-fixtures.json has no answer for it.
 const AP = 'ap@example.com';
 const NOTE = 'Walked through the 200-question set he built';
-const SCORE = 'Sat 14 Nov · 55 of 100 backed by evidence · up to 78 if claims hold';
+/** Daniel's score as seed.ts stored it, assessed 14 Nov, in the one notation (AIV-P1-073: read, never typed). */
+const score = async () => `Sat 14 Nov · ${scoreText(await seededScore('Daniel Novak')).caption}`;
 const WAITS = 'Submitting needs the preview of your ratings, which is unavailable now.';
 
 /** Opens Daniel's scorecard from the Interviews list. */
@@ -58,7 +60,7 @@ test('Scenario: Scorecard shows what to test', async ({ page }) => {
     page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Interviews/ }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('list', { name: 'Interview rounds' }).getByRole('listitem')).toHaveText([
-    `Evidence assessed${SCORE}Observed`,
+    `Evidence assessed${await score()}Observed`,
     'Round 1Current round',
     'Round 2If shortlisted',
     'Round 3If shortlisted',
@@ -166,8 +168,8 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   await expect(ratingRadio(page, 'Cost and reliability')).toBeDisabled();
   await expect(card(page, 'Cost and reliability').getByText('Not assessed in this round · stays a gap')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Recommend for the Round 2 shortlist' })).toBeChecked();
-  // Daniel's evidence score is still 55, here and on the ranking; his stage is as it was.
-  await expect(page.getByText(SCORE)).toBeVisible();
+  // Daniel's evidence score is still the stored one, here and on the ranking; his stage is as it was.
+  await expect(page.getByText(await score())).toBeVisible();
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   const ranked = page
@@ -176,12 +178,14 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
     .filter({ hasText: 'Daniel Novak' });
   // AIV-P2-007: the line under his name is his round, still under way: the scorecard draft changed nothing.
   await expect(ranked).toContainText('Daniel NovakRound 1 in progress');
-  await expect(ranked).toContainText('55 of 100up to 78 if claims hold');
+  const daniel = await seededScore('Daniel Novak');
+  await expect(ranked).toContainText(scoreText(daniel).cell);
 });
 
-// The seeded scores are hand-written (seed.ts), so the assessment cannot preview a rating of Daniel's: it reads them as
-// evidence not yet scored. "Submit needs every competency rated or marked" is submit-scorecard.spec.ts, on a workspace
-// of its own whose scores the assessment computed; the seeded interview stays open for the tests after this one.
+// A document Daniel sent after his assessment is not scored yet (seed.ts: the worker never runs here), so the
+// assessment cannot preview a rating of his: "New evidence is still being scored". "Submit needs every competency rated
+// or marked" is submit-scorecard.spec.ts, on a workspace of its own whose scores the assessment computed; the seeded
+// interview stays open for the tests after this one.
 test('Scenario: Submit waits for a preview of the ratings, and says why', async ({ page }) => {
   await signIn(page, { email: AP });
   await openScorecard(page);
@@ -190,7 +194,7 @@ test('Scenario: Submit waits for a preview of the ratings, and says why', async 
   await expect(page.getByText(WAITS)).toBeVisible();
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveAccessibleDescription(WAITS);
-  await expect(page.getByText(SCORE)).toBeVisible();
+  await expect(page.getByText(await score())).toBeVisible();
 });
 
 test('Scenario: Only the assigned interviewer or an admin edits: a hiring owner on the job reads it and changes nothing', async ({
