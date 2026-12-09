@@ -1,7 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { blobUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { seededScore } from './demo.ts';
+import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
 
@@ -145,9 +145,6 @@ async function openCandidates(page: Page) {
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
-/** A ranking row's score and range, from a stored result; no range when no claim would lift it (AIV-P1-328). */
-const match = (s: { backed: number; upTo: number }) =>
-  s.upTo > s.backed ? `${s.backed} of 100up to ${s.upTo} if claims hold` : `${s.backed} of 100`;
 const bodyRows = (table: Locator) => table.getByRole('row').filter({ has: table.page().getByRole('cell') });
 const FAIRNESS = 'Ranking orders your attention. Nobody is rejected automatically.';
 
@@ -188,18 +185,18 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   await expect(rows.nth(0)).toHaveText(
     new RegExp(
       String.raw`^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge` +
-        `${match(sara)}${sara.verifiedPercent}% verifiedInterviewRecord Round 1 decision$`,
+        `${scoreText(sara).cell}${sara.verifiedPercent}% verifiedInterviewRecord Round 1 decision$`,
     ),
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
     new RegExp(
       String.raw`^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the score: [^.]+\.)?` +
-        `${match(arjun)}.*Open Round 2$`,
+        `${scoreText(arjun).cell}.*Open Round 2$`,
     ),
   );
   await expect(rows.nth(2)).toHaveText(
-    new RegExp(String.raw`^Select Huda Al Mansoori3Huda Al Mansoori.*` + match(huda)),
+    new RegExp(String.raw`^Select Huda Al Mansoori3Huda Al Mansoori.*` + scoreText(huda).cell),
   );
   // AIV-P1-325: Tarek has no evidence: no score, after every scored person, still in the table (AIV-P1-322).
   const tarek = rows.filter({ hasText: 'Tarek Mansour' });
@@ -244,7 +241,7 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await expect(rows.nth(3)).toHaveText(
     new RegExp(
       String.raw`^Select Maria Santos4Maria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.` +
-        match(await seededScore('Maria Santos')),
+        scoreText(await seededScore('Maria Santos')).cell,
     ),
   );
   // Everyone but Sara needs evidence on what assess() stored, those not yet scored included (seed.ts, AIV-P1-325).

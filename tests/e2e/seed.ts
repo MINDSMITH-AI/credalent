@@ -1300,8 +1300,8 @@ export default async function seed() {
    * jobs) on five jobs with approved rubrics, each with the first pass the worker would store, and 24 synthetic
    * applicants the worker has not reached yet (no first pass), so "Show more" has a second page. Arrivals are an hour
    * apart, counted back from this run, so the header names a weekday. The worker never runs in this harness: first
-   * passes are hand-written, and each result cites no item, so it holds no score (AIV-P1-325, AIV-P1-073: no score is
-   * typed): the Inbox reads the first pass.
+   * passes are hand-written, and each result is a typed zero row that cites nothing, so it holds no score (AIV-P1-325):
+   * the Inbox reads the first pass.
    */
   async function seedInbox(recruiter: string) {
     const workspaceId = await workspaceOf('Inbox Co', recruiter);

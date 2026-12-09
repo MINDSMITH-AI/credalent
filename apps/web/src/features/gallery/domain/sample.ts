@@ -23,7 +23,9 @@ const checked = (n: string, person: string, check: Partial<NonNullable<CvRow['ch
 
 export type SampleRow = { id: string; name: string; job: string; backed: number; upTo: number };
 
-// AIV-P1-073: a named persona shows the score assess() gives them in the demo seed (personas.md, cast.test.ts).
+// AIV-P1-073: a named persona shows the score assess() gives them in the demo seed, the figures tools/seed/src/cast.test.ts
+// asserts in "Sara scores 75 up to 100, Arjun 70 up to 85, Huda 70 up to 100…": change both together (no package may
+// import an app, so nothing checks this copy).
 export const rows: SampleRow[] = [
   { id: 'c1', name: 'Sara Al Qahtani', job: 'Senior AI Engineer', backed: 75, upTo: 100 },
   { id: 'c2', name: 'Arjun Menon', job: 'Senior AI Engineer', backed: 70, upTo: 85 },

@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { seededScore } from './demo.ts';
+import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { css, expectAccessible, hydrated, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
@@ -37,9 +37,6 @@ const lines = (page: Page) => page.getByRole('region', { name: 'What the figures
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
 const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'] as const;
 const SIX = ['Tarek Mansour', 'Daniel Novak', 'Maria Santos', 'Huda Al Mansoori', 'Arjun Menon', 'Sara Al Qahtani'];
-/** A column's score caption in the one notation (AIV-P1-328), with no range when no claim would lift it. */
-const caption = (s: { backed: number; upTo: number }) =>
-  `${s.backed} of 100 backed by evidence` + (s.upTo > s.backed ? ` · up to ${s.upTo} if claims hold` : '');
 
 test('Scenario: Three compared, one row per competency, with computed stars and recommendation lines', async ({
   page,
@@ -52,9 +49,9 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   // verifies most of her match.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
     'Competency',
-    `Sara Al QahtaniInterview${caption(sara)}`,
-    `Arjun MenonNeeds evidence${caption(arjun)}`,
-    `Huda Al MansooriNeeds evidence${caption(huda)}`,
+    `Sara Al QahtaniInterview${scoreText(sara).caption}`,
+    `Arjun MenonNeeds evidence${scoreText(arjun).caption}`,
+    `Huda Al MansooriNeeds evidence${scoreText(huda).caption}`,
   ]);
   // Heaviest skill first, each with its weight and need.
   await expect(grid(page).getByRole('rowheader').first()).toHaveText('LLM systems in productionweight 25% · needs 4');

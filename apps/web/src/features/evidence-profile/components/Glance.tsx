@@ -221,8 +221,15 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
   const points = scored(rows);
   const pick = topPick(rows);
   const low = Math.max(0, Math.floor((Math.min(100, ...points.map((p) => p.score.backedScore)) - 1) / 10) * 10);
-  const at = (match: number) => `${((match - low) / (100 - low)) * 100}%`;
+  /** Where a match sits along the strip, from 0 (its start) to 1 (its end). */
+  const share = (match: number) => (match - low) / (100 - low);
   const self = points.find((p) => p.personId === personId);
+  const selfAt = self ? share(self.score.backedScore) : 0;
+  const labelOf = (p: (typeof points)[number]) =>
+    t(p.personId === pick ? 'evidenceProfile.simple.dotTop' : 'evidenceProfile.simple.dot', {
+      name: rowName(p, t('ranking.unnamed'), t('ranking.nameNotRead')),
+      match: p.score.backedScore,
+    });
   // The viewed candidate's dot is drawn last, so it sits above any dot at the same match.
   const ordered = [...points.filter((p) => p !== self), ...(self ? [self] : [])];
   return (
@@ -238,22 +245,13 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
         >
           <li aria-hidden="true" className="absolute inset-x-0 top-2 h-0.5 bg-border-strong" />
           {ordered.map((p) => {
-            const dotName = rowName(p, t('ranking.unnamed'), t('ranking.nameNotRead'));
-            const label = t(p.personId === pick ? 'evidenceProfile.simple.dotTop' : 'evidenceProfile.simple.dot', {
-              name: dotName,
-              match: p.score.backedScore,
-            });
             const isSelf = p === self;
-            const f = (p.score.backedScore - low) / (100 - low);
-            // Near either end the name starts or ends at its dot, so it never runs past the strip (a 390 px phone).
-            const anchor =
-              f > 2 / 3 ? 'end-0' : f < 1 / 3 ? 'start-0' : 'start-1/2 -translate-x-1/2 rtl:translate-x-1/2';
             return (
               <li
                 key={p.id}
                 data-self={isSelf || undefined}
                 className="absolute top-0 -translate-x-1/2 rtl:translate-x-1/2"
-                style={{ insetInlineStart: at(p.score.backedScore) }}
+                style={{ insetInlineStart: `${share(p.score.backedScore) * 100}%` }}
               >
                 {/* SAFETY: the viewed candidate is ink, never the highlighter, and no dot is yellow alone. */}
                 <span
@@ -262,18 +260,20 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
                     isSelf ? 'size-4.5 bg-text' : 'mt-0.75 size-3 bg-surface'
                   }`}
                 />
-                {isSelf ? (
-                  <span
-                    className={`absolute bottom-full mb-1.5 text-meta font-semibold whitespace-nowrap text-text ${anchor}`}
-                  >
-                    {label}
-                  </span>
-                ) : (
-                  <span className="sr-only">{label}</span>
-                )}
+                <span className="sr-only">{labelOf(p)}</span>
               </li>
             );
           })}
+          {self && (
+            // The viewed candidate's name, shown above the strip between two spacers that grow by its dot's share of
+            // the strip: the name always covers its dot and stays inside the strip, and one wider than the strip wraps
+            // (AIV-P1-073: a centred name ran past a 390 px phone). Logical flex, so right to left mirrors it.
+            <li aria-hidden="true" className="absolute inset-x-0 bottom-full mb-1.5 flex items-end">
+              <span style={{ flexGrow: selfAt }} />
+              <span className="text-meta font-semibold text-text">{labelOf(self)}</span>
+              <span style={{ flexGrow: 1 - selfAt }} />
+            </li>
+          )}
         </ol>
         <p aria-hidden="true" className="flex justify-between text-meta text-text-2 tabular-nums">
           {/* The score scale, out of 100: bare numbers, never percentages (AIV-P1-328). */}
