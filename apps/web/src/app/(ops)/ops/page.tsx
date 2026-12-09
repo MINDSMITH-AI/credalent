@@ -17,7 +17,7 @@ export default async function OpsHomePage() {
   const [t, reads] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), dashboardReads()]);
   return (
     <>
-      <PageHeader title={t('ops.title')} description={t('ops.signedIn')} />
+      <PageHeader title={t('ops.nav.overview')} />
       <OpsDashboard {...dashboardView(reads, new Date())} />
     </>
   );

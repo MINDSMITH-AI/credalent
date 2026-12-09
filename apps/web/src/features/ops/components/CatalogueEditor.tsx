@@ -10,7 +10,7 @@ import {
   type DataTableColumn,
   type StatusBadgeStatus,
 } from '@credalent/ui';
-import { Archive, Pencil, Plus } from 'lucide-react';
+import { Archive, Check, Copy, Pencil, Plus } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -299,9 +299,22 @@ export function PackDetail({ draft, pack, view }: { draft: DraftModel; pack: Pac
   const editable = pack.status === 'retired' ? undefined : view;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        {keyText(pack.key)}
+      {/* The internal key is meta, not a heading: a label, the key and a copy button (D-25). */}
+      <div className="flex flex-wrap items-center gap-2 text-meta text-text-2">
         <EntryStatusBadge status={pack.status} />
+        <span>{t('editor.keyLabel')}</span>
+        {keyText(pack.key)}
+        <IconButton
+          label={t(view.copiedKey === pack.key ? 'editor.keyCopied' : 'editor.copyKey', { key: pack.key })}
+          icon={
+            view.copiedKey === pack.key ? (
+              <Check aria-hidden="true" className="size-4" />
+            ) : (
+              <Copy aria-hidden="true" className="size-4" />
+            )
+          }
+          onClick={() => view.onCopyKey(pack.key)}
+        />
       </div>
       <List
         title={t('columns.competencies')}

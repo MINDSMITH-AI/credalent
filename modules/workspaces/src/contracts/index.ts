@@ -137,6 +137,8 @@ export interface WorkspaceDirectory {
   listSummaries(search: DirectorySearch): Promise<{ total: number; summaries: WorkspaceSummary[] }>;
   /** One workspace's facts; null when there is no such workspace. */
   getSummary(workspaceId: string): Promise<WorkspaceSummary | null>;
+  /** The workspace's creator (its first admin) as an opaque user id; null when there is none. */
+  creatorOf(workspaceId: string): Promise<string | null>;
   /** Workspaces waiting for approval, oldest first, each with its creator's opaque user id (AIV-P2-039). */
   listPending(): Promise<PendingApproval[]>;
   /** Every workspace's opaque id, status and created date, for the console home's counts (AIV-P2-051). */

@@ -38,8 +38,8 @@ async function openWorkspace(page: Page, name: string) {
 
 test('Scenario: Use is shown as observed', async ({ page }) => {
   const row = await openWorkspace(page, 'Demo Hiring Co');
-  await expect(table(page).getByRole('columnheader').nth(5)).toHaveText('AI tokens today');
-  await expect(row.getByRole('cell').nth(5)).toHaveText('1,500Observed');
+  await expect(table(page).getByRole('columnheader').nth(5)).toHaveText('AI tokens todayObserved');
+  await expect(row.getByRole('cell').nth(5)).toHaveText('1,500');
   await row.getByRole('link').click();
 
   await expect(page.getByRole('heading', { level: 2, name: 'AI token use' })).toBeVisible();
@@ -48,8 +48,8 @@ test('Scenario: Use is shown as observed', async ({ page }) => {
   const days = page.getByRole('table', { name: 'AI tokens, last 7 UTC days' }).getByRole('row');
   await expect(days).toHaveCount(8);
   const today = new Date().toISOString().slice(0, 10);
-  await expect(days.nth(1).getByRole('cell')).toHaveText([today, '1,500', 'Observed']);
-  for (let i = 1; i <= 7; i++) await expect(days.nth(i).getByRole('cell').nth(2)).toHaveText('Observed');
+  await expect(days.nth(1).getByRole('cell')).toHaveText([today, '1,500']);
+  await expect(days.first().getByRole('columnheader')).toHaveText(['Day (UTC)', 'TokensObserved']);
 });
 
 test('Scenario: Setting an override, the bounds and a reset, by keyboard', async ({ page }) => {

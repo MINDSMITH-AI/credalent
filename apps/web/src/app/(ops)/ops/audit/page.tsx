@@ -1,9 +1,10 @@
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@credalent/i18n';
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
 import { AuditLog } from '@/features/ops/components/AuditLog.tsx';
-import { auditHref, auditParamsSchema, auditQuery, toEntryQuery } from '@/features/ops/domain/audit.ts';
+import { auditHref, auditParamsSchema, toEntryQuery } from '@/features/ops/domain/audit.ts';
 import { PageHeader } from '@credalent/ui';
+import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 import { listPlatformAudit, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,27 +19,33 @@ export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'
   await platformOperator();
   const raw = await searchParams;
   const params = auditParamsSchema.parse(raw);
-  // The parsed parameters keep their raw values, so a count that differs means an empty (an unset GET form field),
-  // repeated, malformed or unknown one: drop it, so the URL carries only the filters that are set.
-  if (Object.keys(raw).length !== new URLSearchParams(auditQuery(params)).size) redirect(auditHref(params) as Route);
-  const [t, { rows, nextCursor, operators }] = await Promise.all([
+  // Every given parameter must be one the page keeps, as written: an empty (an unset GET form field), repeated, malformed
+  // or unknown one is dropped, and a day typed as "8 December 2026" becomes its ISO day, so the URL is the canonical one.
+  const kept = params as Record<string, string | undefined>;
+  if (!Object.entries(raw).every(([key, value]) => value !== '' && value === kept[key]))
+    redirect(auditHref(params) as Route);
+  const [t, utc, { rows, nextCursor, operators }] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
+    intlConfig(defaultLocale, 'UTC'),
     listPlatformAudit(toEntryQuery(params)),
   ]);
   return (
     <>
       <PageHeader title={t('ops.audit.title')} description={t('ops.audit.description')} />
-      <AuditLog
-        filters={{ params, operators }}
-        table={{
-          status: 'ready',
-          rows,
-          filtered: Object.values(params).some(Boolean),
-          // shortcut: a log of exactly 50, 100… entries offers "Next page" to an empty last page (keyset paging has no
-          // count); add a look-ahead row to the read when operators find it confusing.
-          nextHref: nextCursor && auditHref({ ...params, cursor: nextCursor }),
-        }}
-      />
+      {/* The log is bucketed by UTC day, so its times and day filters read in UTC, stated beside them (AIV-P1-353). */}
+      <RootIntl {...utc}>
+        <AuditLog
+          filters={{ params, operators }}
+          table={{
+            status: 'ready',
+            rows,
+            filtered: Object.values(params).some(Boolean),
+            // shortcut: a log of exactly 50, 100… entries offers "Next page" to an empty last page (keyset paging has no
+            // count); add a look-ahead row to the read when operators find it confusing.
+            nextHref: nextCursor && auditHref({ ...params, cursor: nextCursor }),
+          }}
+        />
+      </RootIntl>
     </>
   );
 }

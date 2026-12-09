@@ -1,7 +1,7 @@
 'use client';
 
 import type { Messages } from '@credalent/i18n';
-import { useTranslations } from '@credalent/i18n/react';
+import { emptyValue, useTranslations } from '@credalent/i18n/react';
 import { DataTable, StatTile, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import type { QualityView, Rate, VersionRow, WorkspaceRow } from '../domain/quality.ts';
 
@@ -64,18 +64,16 @@ export function QualityReport({ view }: { view: QualityView }) {
   );
 }
 
-/** A rate cell: the percent with its basis marker, or the words for too few or none. */
+/** A rate cell: the percent (its basis is in the column header), or the words for too few or none. */
 function RateCell({ rate }: { rate: Rate }) {
   const t = useTranslations('ops.quality');
   if (rate.kind === 'none') return <ValueBasis basis="not-available" label={t('notAvailable')} />;
   if (rate.kind === 'few') return <TooFew />;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="tabular-nums">{t('percent', { value: rate.value })}</span>
-      <ValueBasis basis="observed" label={t('observed')} />
-    </span>
-  );
+  return <span className="tabular-nums">{t('percent', { value: rate.value })}</span>;
 }
+
+/** The rest of a row that says "Too few to show" once: nothing is shown here, and nothing is missing. */
+const Withheld = () => <span aria-hidden="true">{emptyValue}</span>;
 
 function TooFew() {
   const t = useTranslations('ops.quality');
@@ -110,22 +108,40 @@ function ReasonsCell({ row }: { row: VersionRow }) {
 
 type VersionColumn = keyof Messages['ops']['quality']['versions']['columns'];
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const versionCells: (Omit<DataTableColumn<VersionRow>, 'header'> & { id: VersionColumn })[] = [
-  { id: 'version', cell: (row) => <VersionCell row={row} /> },
-  { id: 'deployment', cell: (row) => <DeploymentCell row={row} /> },
-  { id: 'count', numeric: true, cell: (row) => (row.total === null ? <TooFew /> : row.total) },
-  { id: 'helpful', cell: (row) => <RateCell rate={row.helpful} /> },
-  { id: 'notHelpful', cell: (row) => <RateCell rate={row.notHelpful} /> },
-  { id: 'corrected', cell: (row) => <RateCell rate={row.corrected} /> },
-  { id: 'reasons', cell: (row) => <ReasonsCell row={row} /> },
-];
+const versionCells: (Omit<DataTableColumn<VersionRow>, 'header' | 'basis'> & { id: VersionColumn; observed?: true })[] =
+  [
+    { id: 'version', cell: (row) => <VersionCell row={row} /> },
+    { id: 'deployment', cell: (row) => <DeploymentCell row={row} /> },
+    { id: 'count', numeric: true, cell: (row) => (row.total === null ? <TooFew /> : row.total) },
+    {
+      id: 'helpful',
+      observed: true,
+      cell: (row) => (row.total === null ? <Withheld /> : <RateCell rate={row.helpful} />),
+    },
+    {
+      id: 'notHelpful',
+      observed: true,
+      cell: (row) => (row.total === null ? <Withheld /> : <RateCell rate={row.notHelpful} />),
+    },
+    {
+      id: 'corrected',
+      observed: true,
+      cell: (row) => (row.total === null ? <Withheld /> : <RateCell rate={row.corrected} />),
+    },
+    { id: 'reasons', cell: (row) => (row.total === null ? <Withheld /> : <ReasonsCell row={row} />) },
+  ];
 
 function Versions({ rows }: { rows: VersionRow[] }) {
   const t = useTranslations('ops.quality.versions');
+  const tq = useTranslations('ops.quality');
   return (
     <DataTable
       caption={t('caption')}
-      columns={versionCells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
+      columns={versionCells.map(({ observed, ...column }) => ({
+        ...column,
+        header: t(`columns.${column.id}`),
+        ...(observed && { basis: { kind: 'observed' as const, label: tq('observed') } }),
+      }))}
       rows={rows}
       getRowId={(row) => row.key}
       emptyMessage={t('empty')}
@@ -133,25 +149,33 @@ function Versions({ rows }: { rows: VersionRow[] }) {
   );
 }
 
-// A small workspace's row shows its name and "Too few to show" in every figure, never a number.
+// A small workspace's row shows its name and "Too few to show" once, in its signals cell, never a number.
 const figure = (row: WorkspaceRow, pick: (shown: Extract<WorkspaceRow, { few: false }>) => Rate) =>
-  row.few ? <TooFew /> : <RateCell rate={pick(row)} />;
+  row.few ? <Withheld /> : <RateCell rate={pick(row)} />;
 
 type WorkspaceColumn = keyof Messages['ops']['quality']['workspaces']['columns'];
-const workspaceCells: (Omit<DataTableColumn<WorkspaceRow>, 'header'> & { id: WorkspaceColumn })[] = [
+const workspaceCells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & {
+  id: WorkspaceColumn;
+  observed?: true;
+})[] = [
   { id: 'workspace', cell: (row) => row.name },
   { id: 'signals', numeric: true, cell: (row) => (row.few ? <TooFew /> : row.signals) },
-  { id: 'helpful', cell: (row) => figure(row, (r) => r.helpful) },
-  { id: 'corrected', cell: (row) => figure(row, (r) => r.corrected) },
-  { id: 'confirming', cell: (row) => figure(row, (r) => r.confirming) },
+  { id: 'helpful', observed: true, cell: (row) => figure(row, (r) => r.helpful) },
+  { id: 'corrected', observed: true, cell: (row) => figure(row, (r) => r.corrected) },
+  { id: 'confirming', observed: true, cell: (row) => figure(row, (r) => r.confirming) },
 ];
 
 function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
   const t = useTranslations('ops.quality.workspaces');
+  const tq = useTranslations('ops.quality');
   return (
     <DataTable
       caption={t('caption')}
-      columns={workspaceCells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }))}
+      columns={workspaceCells.map(({ observed, ...column }) => ({
+        ...column,
+        header: t(`columns.${column.id}`),
+        ...(observed && { basis: { kind: 'observed' as const, label: tq('observed') } }),
+      }))}
       rows={rows}
       getRowId={(row) => row.id}
       emptyMessage={t('empty')}

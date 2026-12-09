@@ -245,4 +245,7 @@ export type EditorViewModel = {
   /** After a stale save: closes the form and loads the latest draft. */
   onReload: () => void;
   onRetire: (packKey: string, position?: number) => Promise<void>;
+  /** Copies an entry's internal key; `copiedKey` is the key just copied, for the button's "Copied" (AIV-P1-390). */
+  copiedKey: string | null;
+  onCopyKey: (key: string) => void;
 };

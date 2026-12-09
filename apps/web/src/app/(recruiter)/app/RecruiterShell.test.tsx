@@ -367,6 +367,22 @@ describe('Recruiter app shell', () => {
     expect(document.activeElement).toBe(menu);
   });
 
+  // SAFETY: mutation check: removed the Tab wrap in AppShell -> this test failed (focus left the menu for the page)
+  it('Tab stays inside the opened menu: after the last control it returns to the menu button, and back', async () => {
+    // jsdom has no layout, so every element reads as hidden; say they are all drawn.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    renderShell();
+    const menu = screen.getByRole('button', { name: 'Open menu' });
+    await userEvent.click(menu);
+    const signOutButton = within(sidebar()).getByRole('button', { name: 'Sign out' });
+    signOutButton.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(menu);
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(signOutButton);
+    vi.restoreAllMocks();
+  });
+
   it('switches the theme on <html> at once and stores it in the cookie', async () => {
     renderShell();
     await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));

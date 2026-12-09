@@ -33,11 +33,11 @@ async function openMasterData(page: Page, path = '') {
 
 test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
   await openMasterData(page);
-  await expect(page).toHaveTitle('Master data · Credalent operations');
+  await expect(page).toHaveTitle('Competency library · Credalent operations');
   await expect(
-    page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
+    page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Competency library' }),
   ).toBeVisible();
-  const lists = page.getByRole('table', { name: 'Master data' });
+  const lists = page.getByRole('table', { name: 'Competency library' });
   for (const [name, count] of [
     ['Job types', '10'],
     ['Industry packs', '8'],

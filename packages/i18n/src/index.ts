@@ -30,7 +30,7 @@ export const formats = {
 // shortcut: dates and numbers always use the UAE region, until workspaces carry a country (KSA becomes <lang>-SA).
 const intlLocale = (locale: Locale) => `${locale}-AE`;
 
-export { emptyValue, zoneLabel } from './zone.ts';
+export { emptyValue, parseFullDate, zoneLabel } from './zone.ts';
 
 // Only Arabic among the planned languages is written right to left.
 export const dir = (locale: string) => (new Intl.Locale(locale).language === 'ar' ? 'rtl' : 'ltr');

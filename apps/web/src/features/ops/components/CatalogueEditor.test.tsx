@@ -102,6 +102,8 @@ const viewModel = (patch: Partial<EditorViewModel> = {}): EditorViewModel => ({
   onSave: vi.fn(async () => {}),
   onClose: vi.fn(),
   onReload: vi.fn(),
+  copiedKey: null,
+  onCopyKey: vi.fn(),
   onRetire: vi.fn(async () => {}),
   ...patch,
 });

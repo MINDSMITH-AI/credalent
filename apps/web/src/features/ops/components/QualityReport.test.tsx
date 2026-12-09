@@ -71,8 +71,12 @@ describe('QualityReport', () => {
     expect(row.textContent).toContain('18%');
     expect(row.textContent).toContain('10%');
     expect(row.textContent).toContain('Wrong competency: 5');
-    expect(within(row).getAllByText('Observed')).toHaveLength(3);
+    // Observed once per column, in the header (AIV-P1-390, D-26), not in each cell.
+    expect(within(row).queryByText('Observed')).toBeNull();
+    expect(versions.getAllByText('Observed')).toHaveLength(3);
     const workspaces = within(screen.getByRole('table', { name: 'AI quality signals by workspace' }));
-    expect(workspaces.getByRole('row', { name: /Sample Logistics LLC/ }).textContent).toContain('Too few to show');
+    // A small workspace says it once, in its signals cell; the other figures are withheld, not repeated.
+    const small = workspaces.getByRole('row', { name: /Sample Logistics LLC/ });
+    expect(small.textContent?.match(/Too few to show/g)).toHaveLength(1);
   });
 });

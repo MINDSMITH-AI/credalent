@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { copyKey } from '../services/copyKey.ts';
 import {
   competencyFormFor,
   jobTypeFormFor,
@@ -35,6 +36,7 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
   const [jobTypeForm, setJobTypeForm] = useState<JobTypeForm | null>(null);
   const [error, setError] = useState<Refusal | null>(null);
   const [pending, setPending] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const open = (pack: PackForm | null, competency: CompetencyForm | null, jobType: JobTypeForm | null = null) => {
     setPackForm(pack);
@@ -64,6 +66,12 @@ export function useCatalogueEditorController(draft: DraftModel): EditorViewModel
     jobTypeForm,
     error,
     pending,
+    copiedKey,
+    onCopyKey: (key) =>
+      void copyKey(key).then(
+        () => setCopiedKey(key),
+        () => setCopiedKey(null),
+      ),
     onAddPack: () => open(newPackForm(), null),
     onEditPack: (pack) => open(packFormFor(pack), null),
     onPackChange: (patch) => setPackForm((form) => form && { ...form, ...patch }),

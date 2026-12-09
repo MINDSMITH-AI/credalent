@@ -7,6 +7,10 @@
 // avatar. The workspace, "Synthetic demo data", theme and assistant controls open under it with the menu, so nothing
 // loses reachability; from 768 px up the bar is as before. Nothing here is recruiter-only: a later operator console is
 // composed through this frame with its own screens, search and assistant.
+// AIV-P1-335: the operator console is composed through this same frame: `operator` replaces the recruiter sections with
+// its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Deviations from AOverview: no
+// "Billing and plans", "Moderation", "System health" or "Privacy requests" items (their screens are not built), no
+// "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
@@ -14,12 +18,31 @@ import { Button } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import type { Route } from 'next';
 import type { NavigationEntry, ScreenId } from '../domain/navigation.ts';
 import type { Member, SwitcherOption, Theme } from '../domain/shell.ts';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.tsx';
 
+/** The operator console's navigation and identity (AIV-P1-335): its sections replace the recruiter ones. */
+export type OperatorFrame = {
+  /** Where the logo links, and the line under it ("Platform admin"). */
+  home: Route;
+  title: string;
+  /** The navigation landmark's name. */
+  navLabel: string;
+  /** `icon` is the inside of a 24 px, 1.75 stroke svg. */
+  items: readonly { id: string; href: Route; label: string; icon: ReactNode }[];
+  activeId: string | undefined;
+  /** The signed-in operator's own name and email only: the list of operators is never shown (ADR-012 point 1). */
+  who: { name: string; email: string; initials: string };
+  /** The standing reminder that the console holds platform metadata only (ADR-012 point 7). */
+  notice: string;
+};
+
 export type AppShellProps = {
-  member: Member;
+  /** The signed-in member; absent for the operator console, which has no workspace. */
+  member?: Member | undefined;
+  operator?: OperatorFrame | undefined;
   /** The map entries this member may open. */
   screens: readonly NavigationEntry[];
   /** A section's count beside its name: Interviews is the member's ongoing interviews. None, or zero, shows no count. */
@@ -53,6 +76,9 @@ const navLink =
   'flex h-10 items-center gap-2.5 rounded-control px-2.5 font-medium text-text-2 pointer-coarse:min-h-11 ' +
   'transition-colors duration-120 ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
   'aria-[current=page]:bg-action aria-[current=page]:font-semibold aria-[current=page]:text-on-action';
+
+const avatar =
+  'grid size-9 place-items-center rounded-full border border-border bg-surface-subtle text-meta font-semibold text-text-2 pointer-coarse:size-11';
 
 const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true };
 
@@ -117,6 +143,7 @@ export function AppShell({
   interviewsDue,
   clients,
   workspaces,
+  operator,
   switcherOpen,
   onToggleSwitcher,
   onCloseSwitcher,
@@ -136,14 +163,37 @@ export function AppShell({
   const navId = useId();
   const menuRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   // The opened menu takes focus, so keyboard users land in it rather than behind it.
   useEffect(() => {
     if (navOpen) listRef.current?.querySelector('a')?.focus();
   }, [navOpen]);
   // Escape closes the opened menu and returns focus to its button.
+  // Tab stays inside the opened menu (the bar and the navigation) until it is closed; the page behind is not reached.
   useEffect(() => {
     if (!navOpen) return;
     const close = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && !window.matchMedia('(min-width: 1024px)').matches) {
+        const stops = [headerRef.current, navRef.current]
+          .flatMap((root) => [
+            ...(root?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])') ?? []),
+          ])
+          .filter((el) => el.offsetParent !== null);
+        const [first, last] = [stops[0], stops.at(-1)];
+        const wrapTo = e.shiftKey
+          ? document.activeElement === first
+            ? last
+            : null
+          : document.activeElement === last
+            ? first
+            : null;
+        if (wrapTo) {
+          e.preventDefault();
+          wrapTo.focus();
+        }
+        return;
+      }
       if (e.key !== 'Escape') return;
       onCloseNav();
       menuRef.current?.focus();
@@ -161,7 +211,10 @@ export function AppShell({
     // Under 1024px the grid falls away: header, then the opened menu, then the page stack in one column.
     // Printed, only the page is: no top bar or sidebar (AIV-P1-165).
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] print:block">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-3 lg:col-start-2 print:hidden">
+      <header
+        ref={headerRef}
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-3 lg:col-start-2 print:hidden"
+      >
         <Button
           variant="ghost"
           ref={menuRef}
@@ -176,7 +229,10 @@ export function AppShell({
           </svg>
           {t('nav.menu')}
         </Button>
-        <Link href="/app" className="flex min-h-11 items-center gap-2 font-display text-section text-text md:hidden">
+        <Link
+          href={operator?.home ?? '/app'}
+          className="flex min-h-11 items-center gap-2 font-display text-section text-text md:hidden"
+        >
           <Image
             src="/brand/credalent-mark.png"
             alt=""
@@ -186,23 +242,27 @@ export function AppShell({
           />
           {t('wordmark')}
         </Link>
-        <search className="max-md:ms-auto max-md:flex-none md:min-w-0 md:flex-1 md:basis-64 md:max-w-md">
-          {search}
-        </search>
+        {search && (
+          <search className="max-md:ms-auto max-md:flex-none md:min-w-0 md:flex-1 md:basis-64 md:max-w-md">
+            {search}
+          </search>
+        )}
         {/* Under 768 px the avatar stays in the bar and this group is the row under it, shown with the opened menu. */}
         <div className="contents md:ms-auto md:flex md:flex-wrap md:items-center md:gap-2">
           <div
             className={`${navOpen ? 'flex' : 'max-md:hidden'} flex-wrap items-center gap-2 max-md:order-last max-md:basis-full max-md:pb-2`}
           >
-            <WorkspaceSwitcher
-              name={member.workspace.name}
-              options={workspaces}
-              open={switcherOpen}
-              onToggle={onToggleSwitcher}
-              onClose={onCloseSwitcher}
-              onSwitch={onSwitchWorkspace}
-            />
-            {member.workspace.synthetic && (
+            {member && (
+              <WorkspaceSwitcher
+                name={member.workspace.name}
+                options={workspaces}
+                open={switcherOpen}
+                onToggle={onToggleSwitcher}
+                onClose={onCloseSwitcher}
+                onSwitch={onSwitchWorkspace}
+              />
+            )}
+            {member?.workspace.synthetic && (
               <span className="inline-flex h-7 items-center gap-1.5 rounded-tag border border-info-border bg-info-bg px-2 text-meta font-semibold text-info-text">
                 <svg {...icon} className="size-4">
                   <circle cx="12" cy="12" r="9" />
@@ -224,15 +284,25 @@ export function AppShell({
             {/* AIV-P2-029: after the theme toggle, beside the avatar, as the artboards place it. */}
             {assistant}
           </div>
-          {/* AIV-P1-228: the avatar opens the member's account page (connected apps); it looks as before. */}
-          <Link
-            href="/app/account"
-            aria-current={activeId === 'account' ? 'page' : undefined}
-            className="grid size-9 place-items-center rounded-full border border-border bg-surface-subtle text-meta font-semibold text-text-2 hover:text-text pointer-coarse:size-11"
-          >
-            <span aria-hidden="true">{member.initials}</span>
-            <span className="sr-only">{t('account', { name: member.name })}</span>
-          </Link>
+          {/* AIV-P1-228: the avatar opens the member's account page (connected apps); it looks as before. The operator has
+              no account page: the avatar only says who is acting. */}
+          {member ? (
+            <Link
+              href="/app/account"
+              aria-current={activeId === 'account' ? 'page' : undefined}
+              className={`${avatar} hover:text-text ${search ? '' : 'max-md:ms-auto'}`}
+            >
+              <span aria-hidden="true">{member.initials}</span>
+              <span className="sr-only">{t('account', { name: member.name })}</span>
+            </Link>
+          ) : (
+            operator && (
+              <span className={`${avatar} max-md:ms-auto`}>
+                <span aria-hidden="true">{operator.who.initials}</span>
+                <span className="sr-only">{t('account', { name: operator.who.name })}</span>
+              </span>
+            )
+          )}
         </div>
       </header>
       {/* The sidebar's panel down the whole page (AIV-P1-292): the sticky nav fills the viewport, this fills the column
@@ -242,14 +312,15 @@ export function AppShell({
         className="hidden border-e border-border bg-surface lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block print:hidden"
       />
       <nav
+        ref={navRef}
         id={navId}
-        aria-label={t('nav.label')}
+        aria-label={operator?.navLabel ?? t('nav.label')}
         className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
       >
         <Link
-          href="/app"
+          href={operator?.home ?? '/app'}
           onClick={onCloseNav}
-          className="flex h-10 items-center gap-2.5 px-2.5 font-display text-section text-text pointer-coarse:min-h-11"
+          className={`flex items-center gap-2.5 px-2.5 font-display text-section text-text pointer-coarse:min-h-11 ${operator ? 'min-h-10' : 'h-10'}`}
         >
           <Image
             src="/brand/credalent-mark.png"
@@ -258,9 +329,29 @@ export function AppShell({
             height={30}
             className="rounded-lg ring-1 ring-border-strong"
           />
-          {t('wordmark')}
+          {operator ? (
+            <span className="flex flex-col leading-tight">
+              {t('wordmark')}
+              <span className="font-sans text-meta font-normal text-text-2">{operator.title}</span>
+            </span>
+          ) : (
+            t('wordmark')
+          )}
         </Link>
         <ul ref={listRef} className="flex flex-col gap-0.5">
+          {operator?.items.map(({ id, href, label, icon: itemIcon }) => (
+            <li key={id}>
+              <Link
+                href={href}
+                onClick={onCloseNav}
+                aria-current={id === operator.activeId ? 'page' : undefined}
+                className={navLink}
+              >
+                <svg {...navIcon}>{itemIcon}</svg>
+                {label}
+              </Link>
+            </li>
+          ))}
           {sections.map(({ id, path }) => (
             <li key={id}>
               <Link
@@ -313,6 +404,17 @@ export function AppShell({
           </div>
         )}
         <div className="mt-auto border-t border-border pt-3">
+          {operator && (
+            <div className="mb-3 flex flex-col gap-3">
+              <p className="px-2.5 text-meta text-text-2">{operator.notice}</p>
+              <p className="flex min-w-0 flex-col rounded-control bg-surface-subtle p-2.5">
+                <span className="truncate text-body font-semibold text-text">{operator.who.name}</span>
+                <span className="truncate text-meta text-text-2" title={operator.who.email}>
+                  {operator.who.email}
+                </span>
+              </p>
+            </div>
+          )}
           {foot.map(({ id, path }) => (
             <Link
               key={id}
@@ -342,7 +444,7 @@ export function AppShell({
         className="w-full px-[clamp(1rem,3vw,2rem)] pt-6 pb-14 lg:col-start-2"
       >
         {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
-        {member.workspace.status === 'suspended' && (
+        {member?.workspace.status === 'suspended' && (
           <p className="mb-6 flex max-w-none items-start gap-2 rounded-card border border-warn-border bg-warn-bg p-4 text-body text-warn-text">
             <svg {...icon} className="mt-0.5 size-5 shrink-0">
               <rect x="7" y="5" width="3" height="14" rx="1" />

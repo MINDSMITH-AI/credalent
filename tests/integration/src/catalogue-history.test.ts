@@ -21,7 +21,7 @@ const dbCli = join(repo, 'packages', 'db', 'src', 'cli.ts');
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
 const NOW = new Date('2026-11-21T09:00:00.000Z');
 const REASON = 'Add insurance pack for the pilot client';
-const SEED_REASON = 'Catalogue version 1 from code (AIV-P1-004, AIV-P1-061)';
+const SEED_REASON = 'Catalogue version 1 from the code catalogue';
 const LEDGER = 'Ledger and double-entry accounting';
 
 let container: StartedPostgreSqlContainer;

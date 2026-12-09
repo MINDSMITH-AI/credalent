@@ -7,6 +7,7 @@ import {
   formatDate,
   formatDateTime,
   formatDay,
+  parseFullDate,
   zoneLabel,
   formatAmount,
   formatMoney,
@@ -48,7 +49,15 @@ describe('plurals and formats in en-AE', () => {
     expect(formatDateTime(at, 'en', 'Asia/Dubai')).toBe('Thu 10 Dec, 10:30 Gulf time');
     expect(formatDateTime(at, 'en', 'Europe/London')).toBe('Thu 10 Dec, 06:30 London time');
     expect(zoneLabel('America/New_York')).toBe('New York time');
+    expect(zoneLabel('UTC')).toBe('UTC');
     expect(emptyValue).toBe('—');
+  });
+
+  it('reads back a day typed as the full-date token, and nothing else', () => {
+    expect(parseFullDate('8 December 2026')).toBe('2026-12-08');
+    expect(parseFullDate(' 1 dec 2026 ')).toBe('2026-12-01');
+    for (const text of ['31 February 2026', '8 Decembre 2026', '2026-12-08', '8/12/2026', ''])
+      expect(parseFullDate(text), text).toBeNull();
   });
 
   it('money.monthlyRange reads "AED 35,000 to 48,000 a month" (a pay band, AIV-P3-005)', async () => {

@@ -22,6 +22,8 @@ export function directoryUseCases({ listIds, readSummary, readCreator, readStatu
   const getSummary = readSummary;
   return {
     getSummary,
+    /** The workspace's creator's opaque user id, for the list's "Created by" (AIV-P1-390); null when there is none. */
+    creatorOf: readCreator,
     async listPending(): Promise<PendingApproval[]> {
       // shortcut: reads every workspace, as listSummaries does; fine up to a few hundred (ADR-012 point 6).
       const all = await Promise.all((await listIds()).map(getSummary));

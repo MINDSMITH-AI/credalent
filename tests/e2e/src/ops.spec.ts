@@ -10,8 +10,9 @@ const PIA = 'pia.platform@example.com';
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name);
 
 async function expectConsole(page: Page) {
-  await expect(page.getByRole('heading', { level: 1, name: 'Credalent operations' })).toBeVisible();
-  await expect(page.getByText('Signed in as a Credalent operator.')).toBeVisible();
+  // AIV-P1-390 (D-24): the heading is the page's own name, not the sidebar's; the operator is named once, in the sidebar.
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  await expect(page.getByText('Signed in as a Credalent operator.')).toHaveCount(0);
   await expect(page).toHaveTitle('Credalent operations');
 }
 
@@ -30,12 +31,12 @@ test('Scenario: An operator opens the console', async ({ page, context }) => {
   expect(response?.status()).toBe(200);
   await expectConsole(page);
   await expect(page.getByRole('navigation', { name: 'Operations' })).toContainText('Workspaces');
-  // AIV-P2-052: who is acting: her name (the mock tenant names her "pia.platform"), her email and the Operator tag,
-  // above Sign out; never a list of operators (Theo is not shown), and never in the title or the URL.
+  // AIV-P2-052: who is acting: her name (the mock tenant names her "pia.platform") and her email, above Sign out;
+  // never a list of operators (Theo is not shown), and never in the title or the URL.
   const nav = page.getByRole('navigation', { name: 'Operations' });
+  await expect(nav).toContainText('Platform admin');
   await expect(nav).toContainText('pia.platform');
   await expect(nav).toContainText(PIA);
-  await expect(nav).toContainText('Operator');
   await expect(nav).not.toContainText(/theo\.platform/i);
   await expect(page).not.toHaveTitle(/example\.com/);
   expect(page.url()).not.toContain('example.com');
@@ -147,7 +148,7 @@ test('Scenario: No operator email reaches URLs', async ({ page }) => {
   expect(urls.filter((url) => /pia\.platform|example\.com/i.test(decodeURIComponent(url)))).toEqual([]);
 });
 
-test('the keyboard path: skip link to the page, then Overview, Workspaces, Approvals, Master data, Audit log, Scoring quality, Sign out and the theme', async ({
+test('the keyboard path: skip link to the page, the theme, then Overview, Workspaces, Approvals, Competency library, Audit log, Scoring quality and Sign out', async ({
   page,
 }) => {
   await signIn(page, { email: PIA });
@@ -159,6 +160,10 @@ test('the keyboard path: skip link to the page, then Overview, Workspaces, Appro
   await expect(page.locator('main#content')).toBeFocused();
   await page.goto('/ops');
   await expectConsole(page);
+  // The shared shell: the bar's theme switch comes first, then the sidebar's logo link, then its sections.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Overview', exact: true })).toBeFocused();
@@ -168,16 +173,13 @@ test('the keyboard path: skip link to the page, then Overview, Workspaces, Appro
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Approvals', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Master data', exact: true })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Competency library', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Audit log', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Scoring quality', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/sign-in/);
   // Signing out also ended the console's once-per-session marker.

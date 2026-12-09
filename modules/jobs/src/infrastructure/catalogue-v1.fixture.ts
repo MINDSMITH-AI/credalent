@@ -7,5 +7,5 @@ export const CATALOGUE_V1 = {
   status: 'published',
   publishedAt: new Date('2026-11-20T00:00:00Z'),
   publishedBy: 'system:seed',
-  reason: 'Catalogue version 1 from code (AIV-P1-004, AIV-P1-061)',
+  reason: 'Catalogue version 1 from the code catalogue',
 } as CatalogueVersion;
