@@ -75,7 +75,7 @@ export function Ranking({
   // Deviation: the board runs the panel beside the table too; here it sits beside the chart only, so the table keeps
   // its full width and has no sideways scroll at 1280 (AIV-P1-165 §9).
   return (
-    <div className="flex flex-col gap-6 self-stretch">
+    <div className="flex min-w-0 flex-col gap-6 self-stretch">
       {!data.awaitingRubric && data.rows.length > 0 && (
         <SimpleSummary
           jobId={data.jobId}
