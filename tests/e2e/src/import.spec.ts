@@ -150,7 +150,7 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
   await openFromJobs(page, 'Senior AI Engineer', false);
   await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.getByText(/^Done\. \d+ CVs in \d+ (minutes?|hours?|days?)\.$/)).toBeVisible();
-  // Sara, Arjun and Huda: strong matches with little of them independently checked (as on Results).
+  // Sara, Arjun and Huda: strong matches with little of them verified (as on Results).
   await expect(page.getByText('Verify first 3', { exact: true })).toBeVisible();
   await expect(page.getByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toHaveCount(0);
   await page.getByRole('link', { name: 'See the results' }).click();

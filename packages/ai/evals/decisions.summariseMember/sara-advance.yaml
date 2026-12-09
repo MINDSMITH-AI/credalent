@@ -11,8 +11,8 @@ sources:
     kind: document
     text: |-
       Work meets the need on competencies holding 60% of the weight.
-      LLM systems in production, mandatory, 25% of the weight, needs level 4: independently checked work shows level 4, which meets the need.
-      Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: independently checked work shows level 5, which meets the need.
+      LLM systems in production, mandatory, 25% of the weight, needs level 4: verified work shows level 4, which meets the need.
+      Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: verified work shows level 5, which meets the need.
       Python services, mandatory, 15% of the weight, needs level 3: submitted work shows level 4, which meets the need.
       Cost and reliability, 15% of the weight, needs level 3: a claim with nothing to inspect, level 3 if it holds.
       Product judgement, 15% of the weight, needs level 3: no evidence yet.
@@ -75,7 +75,7 @@ expected:
     advance, as the facts say the work meets the need on 60% of the weight, and its focus, if any, names a gap from the
     facts. No statement names the candidate or recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
+  promptVersion: decisions.summariseMember@10
   promptHash: 8a9dc81ca7e9
   output:
     strengths:
@@ -86,7 +86,7 @@ recorded:
             start: 0
             end: 73
           - sourceId: S1
-            quote: 'LLM systems in production, mandatory, 25% of the weight, needs level 4: independently checked work shows level 4, which meets the need'
+            quote: 'LLM systems in production, mandatory, 25% of the weight, needs level 4: verified work shows level 4, which meets the need'
             start: 63
             end: 197
         claim: false
@@ -97,7 +97,7 @@ recorded:
             start: 0
             end: 104
           - sourceId: S1
-            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: independently checked work shows level 5, which meets the need'
+            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: verified work shows level 5, which meets the need'
             start: 199
             end: 332
         claim: false

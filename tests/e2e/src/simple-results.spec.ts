@@ -22,7 +22,7 @@ test('Scenario: the counts, the top 3 and everyone best first, with no verdict w
   const counts = page.getByRole('region', { name: 'At a glance' });
   await expect(counts).toContainText('CVs analysed8');
   await expect(counts).toContainText('Ready to interview0');
-  // Sara, Arjun and Huda: strong matches with little of them independently checked (seed.ts).
+  // Sara, Arjun and Huda: strong matches with little of them verified (seed.ts).
   await expect(counts).toContainText('Verify first3');
   await expect(counts).toContainText('Best match');
   const top = page.getByRole('region', { name: 'Your top 3' });

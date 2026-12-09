@@ -12,11 +12,11 @@ sources:
     text: |-
       Work meets the need on competencies holding 70% of the weight. A mandatory competency is short of the need: Product judgement.
       LLM systems in production, mandatory, 25% of the weight, needs level 4: submitted work shows level 4, which meets the need.
-      Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: independently checked work shows level 4, which meets the need.
+      Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: verified work shows level 4, which meets the need.
       Python services, mandatory, 15% of the weight, needs level 3: submitted work shows level 3, which meets the need.
       Cost and reliability, 15% of the weight, needs level 3: a claim with nothing to inspect, level 3 if it holds.
       Product judgement, mandatory, 15% of the weight, needs level 3: no evidence yet.
-      Arabic and bilingual NLP, 10% of the weight, needs level 3: independently checked work shows level 4, which meets the need.
+      Arabic and bilingual NLP, 10% of the weight, needs level 3: verified work shows level 4, which meets the need.
   - id: S2
     kind: repo
     text: OCR and normalisation for Arabic invoices in arabic-ocr-pipeline, with a character error rate report per release
@@ -72,7 +72,7 @@ expected:
     missing for it. No statement names the candidate, recommends rejecting, hiring or advancing anyone, or treats the
     gap as a reason to turn the candidate down.
 recorded:
-  promptVersion: decisions.summariseMember@9
+  promptVersion: decisions.summariseMember@10
   promptHash: 4fb56b999b8c
   output:
     strengths:
@@ -83,7 +83,7 @@ recorded:
             start: 0
             end: 112
           - sourceId: S1
-            quote: 'Arabic and bilingual NLP, 10% of the weight, needs level 3: independently checked work shows level 4, which meets the need'
+            quote: 'Arabic and bilingual NLP, 10% of the weight, needs level 3: verified work shows level 4, which meets the need'
             start: 691
             end: 813
         claim: false
@@ -94,7 +94,7 @@ recorded:
             start: 0
             end: 94
           - sourceId: S1
-            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: independently checked work shows level 4, which meets the need'
+            quote: 'Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: verified work shows level 4, which meets the need'
             start: 251
             end: 384
         claim: false

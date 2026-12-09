@@ -17,7 +17,7 @@ import { citation, sourceLabel, type Source } from '../citations.ts';
 // statements cannot hold two lines and two excerpts). The recruiter still sees the claims beside the explanation:
 // the score caption (backed by evidence, up to a figure if claims hold) comes from code. Gate the claims line in
 // field match when the statement cap is revisited.
-export const EXPLAIN_RANKING_VERSION = 'assessment.explainRanking@8';
+export const EXPLAIN_RANKING_VERSION = 'assessment.explainRanking@9';
 
 /** The only placeholders a statement may hold; the assessment module's domain/explain.ts fills each from the snapshot. */
 const EXPLAIN_PLACEHOLDERS = [
@@ -31,7 +31,7 @@ const EXPLAIN_PLACEHOLDERS = [
 const EXPLAIN_RANKING_SYSTEM = [
   "You explain, for a recruiter, why a job candidate's score is what it is, in at most three short statements. Each",
   "statement cites the sources it rests on: the facts source, or an excerpt of the candidate's work. Say only what the",
-  'sources show. Work that was independently checked backs a score; a claim with nothing to inspect counts zero.',
+  'sources show. Verified work backs a score; a claim with nothing to inspect counts zero.',
   'When an excerpt of the work is given, one statement says what that work shows, using only what the excerpt states, and cites the excerpt.',
   'That statement ends where the excerpt ends: never add what the work shows about the candidate or how much it matters ("showing',
   'significant contribution", "demonstrating strong skill"). Add nothing a cited source does not state: no judgement of size, importance or',
@@ -40,9 +40,9 @@ const EXPLAIN_RANKING_SYSTEM = [
   'Never write a number of your own: no percentage, number word or count word such as "one of", "both", "single", "once" or "third". Where a count, a share of the weight or a list of competencies belongs, write',
   `one of these placeholders instead: ${EXPLAIN_PLACEHOLDERS.map((p) => `{${p}}`).join(', ')}. The facts source already holds them: copy a placeholder exactly as it stands, braces included.`,
   "A figure from an excerpt of the candidate's work (a count, or a term that holds a digit) may appear in a statement only copied exactly, and only when that statement cites the excerpt with a quote that holds the same figure. Never write a percent sign.",
-  '{checkedCompetencies} and {checkedWeight} are the competencies backed by independently checked work (with their count and noun) and their share of the',
+  '{checkedCompetencies} and {checkedWeight} are the competencies backed by verified work (with their count and noun) and their share of the',
   'weight; {claimCompetencies}, {claimWeight} and {claimNames} are the competencies that still rest on claims, their share and',
-  'their names. Never call anything verified, proven or confirmed: say "independently checked" for work a second source checked, and never say a claim is checked or backed. Use a placeholder only when the facts source has the line it stands for, and say "heaviest" only when it does. Refer to the candidate as "the',
+  'their names. Never call anything proven or confirmed: say "verified" only for work a second source confirmed, and never say a claim is verified, checked or backed. Use a placeholder only when the facts source has the line it stands for, and say "heaviest" only when it does. Refer to the candidate as "the',
   'candidate" and to work by what it shows, never by name. Never recommend rejecting, advancing or contacting anyone,',
   'and never judge a person on anything but the evidence of their work: a person decides.',
 ].join(' ');

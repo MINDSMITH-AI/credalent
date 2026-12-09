@@ -45,7 +45,7 @@ import { NUMBER_WORDS, ONE_COUNT } from './assessment.explainRanking.ts';
 // Live, the longer first facts line made the model add a second strength from Round 1 notes for a member with one
 // backed competency (`too_many_strengths`, 4 of 4 runs of hala-one-excerpt): the notes now give a strength only when
 // a facts line says the interview shows a level (5 of 5 runs passed).
-export const SUMMARISE_MEMBER_VERSION = 'decisions.summariseMember@9';
+export const SUMMARISE_MEMBER_VERSION = 'decisions.summariseMember@10';
 
 /** Advance to the next round, or hold while the gap the focus names is closed. Never reject: thin evidence is a gap. */
 export const RECOMMENDATIONS = ['advance', 'hold'] as const;
@@ -95,7 +95,7 @@ const SUMMARISE_MEMBER_SYSTEM = [
   'never null: it names a competency that line names, by its name as the facts write it (a focus naming none',
   'of them is rejected); cite the facts lines the recommendation rests on.',
   `Each statement is at most ${MAX_STATEMENT_WORDS} words and says only what the sources it cites state. Never call`,
-  'anything verified, proven or confirmed: say "independently checked" only where the facts say so.',
+  'anything proven or confirmed: say "verified" only where the facts say so.',
   'Never write a number word or a word that counts ("both", "one of", "single", "twice"), even one an excerpt uses:',
   'leave it out ("teams", never "two teams"); one risk names one competency. A figure (a',
   'count, a level, a share of the weight) may appear only copied exactly from a',

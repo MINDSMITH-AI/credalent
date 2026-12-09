@@ -21,7 +21,7 @@ export type ExplainSource = {
 export type Facts = {
   /** Placeholder to the text that replaces it; a placeholder with no entry has no fact behind it. */
   values: Record<string, string>;
-  /** How many competencies rest on independently checked work, and how many on claims. */
+  /** How many competencies rest on verified work, and how many on claims. */
   counts: { checked: number; claims: number };
   /** The checked competencies are the heaviest of the rubric: the only case a statement may say "heaviest". */
   heaviest: boolean;
@@ -79,14 +79,14 @@ export function citedLead({ competencies }: Pick<Assessment, 'competencies'>): C
     : null;
 }
 
-/** Independently checked: a corroborated item among those the proven level cites (AGENTS.md 1.6). */
+/** Verified: a corroborated item among those the proven level cites (AGENTS.md 1.6). */
 export const isChecked = (
   c: Assessment['competencies'][number],
   byId: ReadonlyMap<string, Pick<EvidenceItemView, 'provenance'>>,
 ): boolean => c.proven.level > 0 && c.proven.itemIds.some((id) => byId.get(id)?.provenance === 'corroborated');
 
 /**
- * Facts from the latest snapshot: the weight resting on independently checked work (a corroborated item among those the
+ * Facts from the latest snapshot: the weight resting on verified work (a corroborated item among those the
  * proven level cites), the weight still resting on claims (a claimed level above the proven one), and the cited items.
  * `names` are the approved rubric's competency names by id.
  */
@@ -112,7 +112,7 @@ export function factsOf(
       Math.min(...checked.map((c) => c.weightPercent)) >= Math.max(...others.map((c) => c.weightPercent));
     const noun = checked.length === 1 ? 'competency' : 'competencies';
     lines.push(
-      `Independently checked work backs ${heaviest ? `the heaviest ${noun}` : `${checked.length === 1 ? 'this' : 'these'} ${noun}`}: ${listText(checked.map(nameOf))}, {checkedWeight} of the weight.`,
+      `Verified work backs ${heaviest ? `the heaviest ${noun}` : `${checked.length === 1 ? 'this' : 'these'} ${noun}`}: ${listText(checked.map(nameOf))}, {checkedWeight} of the weight.`,
     );
   }
   if (claims.length > 0) {
@@ -162,16 +162,16 @@ export const fill = (text: string, values: Readonly<Record<string, string>>): st
   resolve(text, values)?.replace(/^\s*\p{L}/u, (c) => c.toUpperCase()) ?? null;
 
 const HEAVIEST = /\b(?:heaviest|largest share|most weighted|biggest)\b/i;
-// Rule 1.6: nothing is called verified or proven (only a second independent source "checks"), and a claim is never
-// described as checked, backed or supported.
-const OVERSTATES = /\bverif|\bproven\b|\bconfirm/i;
-const CLAIM_CREDIT = /\b(?:back(?:s|ed|ing)?|check(?:s|ed)?|support(?:s|ed)?)\b/i;
+// Rule 1.6: nothing is called proven or confirmed, "verified" is for a second independent source only, and a claim is never
+// described as checked, backed, supported or verified.
+const OVERSTATES = /\bproven\b|\bconfirm/i;
+const CLAIM_CREDIT = /\b(?:back(?:s|ed|ing)?|check(?:s|ed)?|support(?:s|ed)?|verif\w*)\b/i;
 
 /**
  * Whether a model statement may be shown, judged on `raw`, the model's own words with its placeholders unfilled (a
  * filled-in competency name such as "Test and verification" is a server fact, not the model's claim): it says "heaviest"
- * only when the facts do and not of a claim, never calls anything verified, proven or confirmed, and never says a claim
- * is checked, backed or supported.
+ * only when the facts do and not of a claim, never calls anything proven or confirmed, and never says a claim
+ * is checked, backed, supported or verified.
  */
 // shortcut: a competency name the model writes out literally, instead of through its placeholder, is not checked here;
 // the live judge's rubric ("says only what its source shows") is the backstop. Check names against the rubric if it slips.
@@ -217,8 +217,8 @@ export function templateStatements(facts: Facts): ExplanationStatement[] {
     factLines.filter((l) => l.startsWith(prefix)).flatMap((l) => citationOf(factSource, l, facts.values) ?? []);
   return [
     ...statement(
-      `{checkedCompetencies} carrying {checkedWeight} of the weight ${facts.counts.checked === 1 ? 'is' : 'are'} backed by work that was independently checked.`,
-      stated('Independently'),
+      `{checkedCompetencies} carrying {checkedWeight} of the weight ${facts.counts.checked === 1 ? 'is' : 'are'} backed by verified work.`,
+      stated('Verified'),
     ),
     ...(first
       ? [

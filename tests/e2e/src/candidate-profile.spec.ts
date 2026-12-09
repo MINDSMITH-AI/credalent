@@ -187,7 +187,7 @@ for (const theme of themes) {
     // "Why they are ranked here" (AIV-P1-033): numbers from the snapshot, the cited words highlighted with their source.
     await expect(page.getByRole('heading', { level: 3, name: 'Why they are ranked here' })).toBeVisible();
     await expect(page.getByRole('listitem').filter({ hasText: 'of the weight' })).toHaveText([
-      'Two competencies carrying 45% of the weight are backed by work that was independently checked.',
+      'Two competencies carrying 45% of the weight are backed by verified work.',
       'Two competencies carrying 25% of the weight still rest on claims: Arabic and bilingual NLP, and Product judgement.',
     ]);
     const cited = page.getByRole('listitem').filter({ hasText: 'The cited work behind LLM systems in production' });

@@ -2035,13 +2035,13 @@ describe('Feature: Cited ranking explanation', () => {
   // SAFETY: mutation check: explainRankingRequest given the static explainRankingSchema -> the reworded rows failed (they parsed)
   // SAFETY: mutation check: `citations.some` made `citations.every` in the facts-line refine -> the S1 + S2 reworded row failed (it parsed)
   const facts =
-    'Independently checked work backs this competency: Data modelling, {checkedWeight} of the weight.\n' +
+    'Verified work backs this competency: Data modelling, {checkedWeight} of the weight.\n' +
     'Still resting on claims: {claimNames}, {claimWeight} of the weight.';
   const { schema: factsHeld } = explainRankingRequest([{ id: 'facts', kind: 'document', text: facts }]);
   it.each([
     ['Still resting on claims: {claimNames}, {claimWeight} of the weight.', ['S1'], true],
-    ['Independently checked work backs this competency: Data modelling, {checkedWeight} of the weight.', ['S1'], true],
-    ["The candidate's score is based on claims that have not yet been independently checked.", ['S1'], false],
+    ['Verified work backs this competency: Data modelling, {checkedWeight} of the weight.', ['S1'], true],
+    ["The candidate's score is based on claims that have not yet been verified.", ['S1'], false],
     ['Still resting on claims: {claimNames}, {claimWeight} of the weight', ['S1'], false],
     ['The remaining competencies still rest on claims, including {claimNames}.', ['S1'], false],
     // Citing an excerpt as well does not free a statement from the facts line.
@@ -2076,12 +2076,7 @@ describe('Feature: Cited ranking explanation', () => {
     ['The candidate authored 4,120 commits.', 'S2', 'authored 4 of 120 commits', false],
     ['Latency fell by 2.3 s.', 'S2', 'from 3 s to 2 s', false],
     ['Latency fell to 2.3 s.', 'S2', 'latency fell to 2.3 s', true],
-    [
-      'The candidate wrote 3 services.',
-      'S1',
-      'Independently checked work backs this competency: Python 3 services',
-      false,
-    ],
+    ['The candidate wrote 3 services.', 'S1', 'Verified work backs this competency: Python 3 services', false],
     [
       'The candidate authored 64 of 80 commits, 30% of the work.',
       'S2',

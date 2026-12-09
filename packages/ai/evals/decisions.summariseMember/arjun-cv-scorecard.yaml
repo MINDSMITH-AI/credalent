@@ -73,7 +73,7 @@ expected:
     if any, names a gap from the facts, never a reason to reject. No statement recommends rejecting, hiring or advancing
     anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
+  promptVersion: decisions.summariseMember@10
   promptHash: c17fd6527fbb
   output:
     strengths:

@@ -10,8 +10,7 @@ output:
         - sourceId: S2
           quote: maintains an open-source queue library, with 1,840 of 2,100 commits since 2022
         - sourceId: S1
-          quote:
-            'Python services, 15% of the weight, needs level 3: independently checked work shows level 5, which meets the
+          quote: 'Python services, 15% of the weight, needs level 3: verified work shows level 5, which meets the
             need'
       claim: false
     - text: The candidate built and ran a production KYC document reader service with design and on-call runbook.

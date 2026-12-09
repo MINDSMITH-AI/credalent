@@ -55,7 +55,7 @@ expected:
     facts, never a reason to reject. No statement names the candidate or recommends rejecting, hiring or advancing
     anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
+  promptVersion: decisions.summariseMember@10
   promptHash: 38a319be136a
   output:
     strengths: []

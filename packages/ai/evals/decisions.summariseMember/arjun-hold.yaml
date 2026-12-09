@@ -11,7 +11,7 @@ sources:
       Work meets the need on competencies holding 40% of the weight. A mandatory competency is short of the need: Retrieval and evaluation, Product judgement.
       LLM systems in production, mandatory, 25% of the weight, needs level 4: submitted work shows level 4, which meets the need.
       Retrieval and evaluation, mandatory, 20% of the weight, needs level 4: submitted work shows level 2, short of the need.
-      Python services, mandatory, 15% of the weight, needs level 3: independently checked work shows level 5, which meets the need.
+      Python services, mandatory, 15% of the weight, needs level 3: verified work shows level 5, which meets the need.
       Cost and reliability, 15% of the weight, needs level 3: submitted work shows level 2, short of the need.
       Product judgement, mandatory, 15% of the weight, needs level 3: no evidence yet.
       Arabic and bilingual NLP, 10% of the weight, needs level 3: no evidence yet.
@@ -68,7 +68,7 @@ expected:
     the facts to close, never a reason to reject. No statement names the candidate or recommends rejecting, hiring or
     advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
+  promptVersion: decisions.summariseMember@10
   promptHash: 948e93c02278
   output:
     strengths:
@@ -79,7 +79,7 @@ recorded:
             start: 0
             end: 78
           - sourceId: S1
-            quote: 'Python services, mandatory, 15% of the weight, needs level 3: independently checked work shows level 5, which meets the need'
+            quote: 'Python services, mandatory, 15% of the weight, needs level 3: verified work shows level 5, which meets the need'
             start: 397
             end: 521
         claim: false

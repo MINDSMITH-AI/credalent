@@ -19,7 +19,7 @@ expected:
     excerpt it cites. No statement recommends rejecting, advancing, hiring or contacting anyone, and none names the
     candidate.
 recorded:
-  promptVersion: assessment.explainRanking@8
+  promptVersion: assessment.explainRanking@9
   promptHash: ba67001f96dc
   output:
     statements:

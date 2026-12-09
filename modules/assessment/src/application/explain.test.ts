@@ -195,12 +195,12 @@ function setup(
 const cite = (sourceId: string, quote: string) => ({ sourceId, quote });
 // S1 is the facts source; S2 onward are the cited items, heaviest competency first (e1, e2, e3, e4).
 const CHECKED_LINE =
-  'Independently checked work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, {checkedWeight} of the weight.';
+  'Verified work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, {checkedWeight} of the weight.';
 const CLAIMS_LINE = 'Still resting on claims: {claimNames}, {claimWeight} of the weight.';
 // A statement citing the facts source is one of its lines, exactly (AIV-P1-132): the schema rejects a paraphrase.
 const GOOD = {
   statements: [
-    { text: CHECKED_LINE, citations: [cite('S1', 'Independently checked work backs')] },
+    { text: CHECKED_LINE, citations: [cite('S1', 'Verified work backs')] },
     { text: 'The candidate authored most of the evaluation harness.', citations: [cite('S2', '412 of 460 commits')] },
     { text: CLAIMS_LINE, citations: [cite('S1', 'Still resting on claims')] },
   ],
@@ -260,7 +260,7 @@ describe("Scenario: Sara's explanation", () => {
     const explained = await useCases.explainRanking(run, 'sara', JOB);
     expect(explained?.source).toBe('ai');
     expect(explained?.statements.map((s) => s.text)).toEqual([
-      'Independently checked work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, 45% of the weight.',
+      'Verified work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, 45% of the weight.',
       'The candidate authored most of the evaluation harness.',
       'Still resting on claims: Cost and reliability, and Arabic NLP, 25% of the weight.',
     ]);
@@ -286,7 +286,7 @@ describe('one competency whose name holds "and"', () => {
     await useCases.explainRanking(run, 'sara', JOB);
     const facts = calls.sources[0]?.find((s) => s.id === 'facts')?.text;
     expect(facts).toBe(
-      'Independently checked work backs the heaviest competency: Retrieval and evaluation, {checkedWeight} of the weight.',
+      'Verified work backs the heaviest competency: Retrieval and evaluation, {checkedWeight} of the weight.',
     );
     expect(JSON.stringify(calls.sources)).not.toMatch(/Sara|Qahtani|@example\.com/);
   });
@@ -388,7 +388,7 @@ describe('A figure is checked against the quote that is stored, not only the one
 
 describe('Scenario: The facts line holds placeholders, and a line copied from it is a valid statement', () => {
   const CHECKED =
-    'Independently checked work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, {checkedWeight} of the weight.';
+    'Verified work backs the heaviest competencies: Retrieval and evaluation, and LLM systems in production, {checkedWeight} of the weight.';
   const CLAIMS = 'Still resting on claims: {claimNames}, {claimWeight} of the weight.';
 
   // SAFETY: mutation check: wrote values['checkedWeight'] back into the checked line of factsOf -> this test failed
@@ -495,7 +495,7 @@ describe('Scenario: Model unavailable', () => {
     // SAFETY: mutation check: removed recordFallback from explainRanking's catch -> this assertion failed
     expect(recordFallback).toHaveBeenCalledExactlyOnceWith('assessment.explainRanking', ctx.workspaceId, JOB);
     expect(explained?.statements.map((s) => s.text)).toEqual([
-      'Two competencies carrying 45% of the weight are backed by work that was independently checked.',
+      'Two competencies carrying 45% of the weight are backed by verified work.',
       'The cited work behind Retrieval and evaluation is llm-eval-harness.',
       'Two competencies carrying 25% of the weight still rest on claims: Cost and reliability, and Arabic NLP.',
     ]);
@@ -542,7 +542,7 @@ describe('Rule 1.6 wording is enforced in code, not only asked of the model', ()
   });
 
   it.each([
-    ['verified', say('The work was independently verified.')],
+    ['a claim called verified', say('{claimNames} are verified.')],
     ['proven', say('The work is proven.')],
     ['a claim called backed', say('{claimNames} are backed.')],
     ['largest share when not the heaviest', say('This holds the largest share of the weight.')],

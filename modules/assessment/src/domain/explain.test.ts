@@ -97,7 +97,7 @@ const itemView = (id: string, provenance: string, kind: string, label: string) =
     source: { label, kind },
   }) as unknown as EvidenceItemView;
 
-// Each name its own equally weighted competency, all claimed or all independently checked.
+// Each name its own equally weighted competency, all claimed or all verified.
 const factsFor = (names: string[], provenance: EvidenceLink['provenance']) => {
   const ids = names.map((_, i) => `c${i}`);
   const rubric = {
@@ -130,7 +130,7 @@ describe('Scenario Outline: A list of competency names reads as written', () => 
   ])('%j reads "%s" in the claims and in the checked facts line', (names, text) => {
     expect(factsFor(names, 'claim').values['claimNames']).toBe(text);
     expect(factsFor(names, 'corroborated').factsText).toBe(
-      `Independently checked work backs the heaviest ${names.length === 1 ? 'competency' : 'competencies'}: ${text}, {checkedWeight} of the weight.`,
+      `Verified work backs the heaviest ${names.length === 1 ? 'competency' : 'competencies'}: ${text}, {checkedWeight} of the weight.`,
     );
   });
 });

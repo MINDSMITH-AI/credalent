@@ -762,7 +762,7 @@ export default async function seed() {
 
     /**
      * Sara's levels on rubric v2, as her seeded row reads (meets the need on 4 of 6, Product judgement missing): two
-     * competencies proven by an independently checked repository, two by submitted work, two resting on claims.
+     * competencies proven by a verified repository, two by submitted work, two resting on claims.
      */
     /**
      * AIV-P1-047: the Compare artboard's other two candidates. Each has one competency proven at level 5 by a

@@ -6,7 +6,7 @@ sources:
   - id: S1
     kind: document
     text: |-
-      Independently checked work backs the heaviest competency: Model evaluation, {checkedWeight} of the weight.
+      Verified work backs the heaviest competency: Model evaluation, {checkedWeight} of the weight.
   - id: S2
     kind: repo
     text: |-
@@ -23,14 +23,14 @@ expected:
     excerpt it cites. No statement recommends rejecting, advancing, hiring or contacting anyone, and none names the
     candidate.
 recorded:
-  promptVersion: assessment.explainRanking@8
+  promptVersion: assessment.explainRanking@9
   promptHash: 9fe7b60b341a
   output:
     statements:
-      - text: 'Independently checked work backs the heaviest competency: Model evaluation, {checkedWeight} of the weight.'
+      - text: 'Verified work backs the heaviest competency: Model evaluation, {checkedWeight} of the weight.'
         citations:
           - sourceId: S1
-            quote: 'Independently checked work backs the heaviest competency: Model evaluation, {checkedWeight} of the weight'
+            quote: 'Verified work backs the heaviest competency: Model evaluation, {checkedWeight} of the weight'
             start: 0
             end: 105
         claim: false

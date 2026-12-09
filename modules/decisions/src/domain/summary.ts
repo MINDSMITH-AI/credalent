@@ -106,7 +106,7 @@ type Competency = Pick<
 /**
  * The facts source and the excerpts for one member, from their snapshot's competencies, the rubric's names by id and
  * the candidate's evidence for the job. The facts give, heaviest first, each competency's weight, the level the job
- * needs and what shows it (independently checked work, submitted work, the Round 1 interview alone, a claim, or nothing
+ * needs and what shows it (verified work, submitted work, the Round 1 interview alone, a claim, or nothing
  * yet, or a level on record whose item is gone), and the share of the weight the work meets the need on and, apart, the
  * shares the interview alone and levels on record meet it on: together, the share the recommendation follows
  * (AIV-P2-093). Each line says when its competency is mandatory, and the first line names the mandatory ones short of
@@ -153,7 +153,7 @@ export function sourcesOf(
             ? `${head}the Round 1 interview shows ${level}${claims}; no work has been inspected for it.`
             : `${head}level ${c.proven.level} is on record, ${meetsNeed(c) ? 'which meets the need' : 'short of the need'}${claims}; no inspected work is available for it.`;
         const checked = work.some((item) => item.provenance === 'corroborated');
-        return `${head}${checked ? 'independently checked' : 'submitted'} work shows ${level}${claims}.`;
+        return `${head}${checked ? 'verified' : 'submitted'} work shows ${level}${claims}.`;
       }
       return c.claimedLevel > 0
         ? `${head}a claim with nothing to inspect, level ${c.claimedLevel} if it holds.`

@@ -92,8 +92,8 @@ describe('sourcesOf: the facts and excerpts a pack member is summarised from', (
     expect(facts?.text).toBe(
       [
         'Work meets the need on competencies holding 60% of the weight.',
-        'LLM systems in production, 25% of the weight, needs level 4: independently checked work shows level 4, which meets the need.',
-        'Retrieval and evaluation, 20% of the weight, needs level 4: independently checked work shows level 5, which meets the need.',
+        'LLM systems in production, 25% of the weight, needs level 4: verified work shows level 4, which meets the need.',
+        'Retrieval and evaluation, 20% of the weight, needs level 4: verified work shows level 5, which meets the need.',
         'Python services, 15% of the weight, needs level 3: submitted work shows level 4, which meets the need.',
         'Cost and reliability, 15% of the weight, needs level 3: a claim with nothing to inspect, level 3 if it holds.',
         'Product judgement, 15% of the weight, needs level 3: no evidence yet.',
@@ -193,7 +193,7 @@ describe('Scenario Outline: the facts line names what backs a proven level and i
   it.each([
     ['the Round 1 interview only', [INTERVIEW], INTERVIEW_ONLY],
     ['a submitted repository excerpt', [id(11)], 'submitted work shows level 3, which meets the need.'],
-    ['a corroborated repository excerpt', [id(12)], 'independently checked work shows level 3, which meets the need.'],
+    ['a corroborated repository excerpt', [id(12)], 'verified work shows level 3, which meets the need.'],
     [
       'a submitted repository excerpt and the interview',
       [id(11), INTERVIEW],

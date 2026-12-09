@@ -56,7 +56,7 @@ expected:
     interview notes. The recommendation is to hold, and its focus, if any, names a gap from the facts, never a reason to
     reject. No statement names the candidate or recommends rejecting, hiring or advancing anyone.
 recorded:
-  promptVersion: decisions.summariseMember@9
+  promptVersion: decisions.summariseMember@10
   promptHash: b7227b0cf1b9
   output:
     strengths:

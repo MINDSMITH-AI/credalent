@@ -345,7 +345,7 @@ describe("Scenario: Sara's fit", () => {
     const explanation = typeof profile === 'string' ? null : profile.explanation;
     expect(explanation?.source).toBe('template');
     expect(explanation?.statements.map((s) => s.text)).toEqual([
-      'Three competencies carrying 60% of the weight are backed by work that was independently checked.',
+      'Three competencies carrying 60% of the weight are backed by verified work.',
       'The cited work behind LLM systems in production is merchant-help-assistant.',
       'Two competencies carrying 25% of the weight still rest on claims: Cost and reliability, and Arabic and bilingual NLP.',
     ]);
