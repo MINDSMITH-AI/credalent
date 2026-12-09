@@ -1,3 +1,5 @@
+import { defaultLocale, defaultTimeZone, intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { StageChart } from '@/features/ranking/components/StageChart.tsx';
@@ -60,12 +62,14 @@ const rows = [
   row(6, 'Blair Sample', 0, 67, { band: { from: 60, to: 70 } }),
 ];
 
-export default function StageChartDev() {
+export default async function StageChartDev() {
   if (process.env.NODE_ENV !== 'development') notFound();
   return (
     <main id="content" tabIndex={-1} className="p-6">
       <h1 className="sr-only">{String(metadata.title)}</h1>
-      <StageChart rows={rows} filtered={false} />
+      <IntlProvider {...await intlConfig(defaultLocale, defaultTimeZone)}>
+        <StageChart rows={rows} filtered={false} />
+      </IntlProvider>
     </main>
   );
 }

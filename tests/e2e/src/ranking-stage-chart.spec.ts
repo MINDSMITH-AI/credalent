@@ -108,7 +108,7 @@ for (const theme of themes) {
     await page.goto('/dev/stage-chart');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
-    await expect(chart.getByRole('img').first()).toBeVisible({ timeout: 60_000 });
+    await expect(chart.getByRole('img').first()).toBeVisible();
     await expectAccessible(page);
     await expect(chart).toHaveScreenshot(`stage-chart-${theme}.png`);
   });
