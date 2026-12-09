@@ -95,10 +95,7 @@ test('every old catalogue address redirects permanently, query string kept', asy
 
 test('the keyboard path: from the lists into a pack, then Delete asks once more', async ({ page }) => {
   await openMasterData(page);
-  await page
-    .getByRole('navigation', { name: 'Master data lists' })
-    .getByRole('link', { name: 'Industry packs' })
-    .focus();
+  await page.getByRole('table', { name: 'Competency library' }).getByRole('link', { name: 'Industry packs' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/ops/master-data/industry-packs');
   await page.getByRole('link', { name: 'Payments and fintech' }).focus();
