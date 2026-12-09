@@ -388,7 +388,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
         );
       })}
       {view.onAdd && (
-        <Button size="compact" className="self-start" onClick={view.onAdd}>
+        <Button size="compact" className={`self-start ${WRAP_ON_PHONE}`} onClick={view.onAdd}>
           {t('addCopy')}
         </Button>
       )}
