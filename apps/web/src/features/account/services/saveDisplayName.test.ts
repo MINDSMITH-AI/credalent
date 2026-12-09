@@ -18,6 +18,7 @@ vi.mock('@credalent/observability', () => ({
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => fake.userId,
   getIdentity: () => ({ setDisplayName: fake.setDisplayName }),
+  sessionProof: async () => ({ mfaAt: 1 }),
 }));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));

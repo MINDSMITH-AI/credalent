@@ -11,7 +11,11 @@ vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),
 }));
-vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'u1', getIdentity: () => ({}) }));
+vi.mock('@/server/auth', () => ({
+  getSessionUserId: async () => 'u1',
+  getIdentity: () => ({}),
+  sessionProof: async () => ({ mfaAt: 1 }),
+}));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({
