@@ -1,11 +1,12 @@
 'use client';
 
+import { withReportedError } from '@/features/status-page/hooks/withReportedError.tsx';
 import { useTranslations } from '@credalent/i18n/react';
 import { DeskStatus } from '@/features/desk/components/DeskStatus.tsx';
 import { PageHeader } from '@credalent/ui';
 
 // The error itself is not shown or logged here: its message may carry data; the server log has it by digest.
-export default function DeskError({ retry }: { error: unknown; retry: () => void }) {
+export default withReportedError('recruiter', function DeskError({ retry }: { error: unknown; retry: () => void }) {
   const t = useTranslations();
   return (
     <>
@@ -13,4 +14,4 @@ export default function DeskError({ retry }: { error: unknown; retry: () => void
       <DeskStatus state={{ status: 'error', onRetry: retry }} />
     </>
   );
-}
+});

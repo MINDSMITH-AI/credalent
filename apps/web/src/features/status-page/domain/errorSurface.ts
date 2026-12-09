@@ -16,14 +16,28 @@ export const ERROR_ACTIONS: Record<ErrorSurface, { key: ActionKey; href: string 
 };
 
 const DIGEST = /^[A-Za-z0-9]{1,32}$/;
+// A route template: lowercase literal segments, or [id] where a segment was a value (an id, token or slug with digits).
+const ROUTE = /^\/(?:(?:[a-z][a-z-]*|\[id\])(?:\/(?:[a-z][a-z-]*|\[id\]))*)?$/;
 
 /**
- * What the browser tells the server about a crash (AGENTS 1.2): an opaque digest and the surface, nothing else. Strict,
- * so a field added by mistake is refused, never logged. The surface is the route group; no URL, query or message.
+ * The page's route with every segment that is not a plain lowercase word turned into [id], so no id, token, email or
+ * query reaches the report (AGENTS 1.2). shortcut: a value that is itself a lowercase word (a job slug) stays; it is
+ * public copy, not a person field. Move to the framework's route template if Next exposes it to error boundaries.
+ */
+export function routeTemplate(pathname: string): string {
+  const path = pathname.split(/[?#]/)[0] ?? '';
+  const segments = path.split('/').filter(Boolean).slice(0, 8);
+  return '/' + segments.map((s) => (/^[a-z][a-z-]*$/.test(s) && s.length <= 40 ? s : '[id]')).join('/');
+}
+
+/**
+ * What the browser tells the server about a crash (AGENTS 1.2): an opaque digest, the surface and the route template, nothing else. Strict,
+ * so a field added by mistake is refused, never logged. The route is a template (routeTemplate); no URL, query or message.
  */
 export const clientErrorReport = z.strictObject({
   digest: z.string().regex(DIGEST).optional(),
   surface: z.enum(ERROR_SURFACES),
+  route: z.string().max(200).regex(ROUTE),
 });
 export type ClientErrorReport = z.infer<typeof clientErrorReport>;
 
@@ -34,4 +48,9 @@ export function errorDigest(error: unknown): string | undefined {
 }
 
 /** The crash page's words, static because global-error.tsx has no translation load; kept equal to en.json `errors` by test. */
-export const CRASH_STRINGS = { title: 'Something went wrong on our side', reference: 'Reference', retry: 'Try again' };
+export const CRASH_STRINGS = {
+  wordmark: 'Credalent',
+  title: 'Something went wrong on our side',
+  reference: 'Reference',
+  retry: 'Try again',
+};

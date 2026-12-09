@@ -1,11 +1,12 @@
 'use client';
 
+import { withReportedError } from '@/features/status-page/hooks/withReportedError.tsx';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, PageHeader } from '@credalent/ui';
 
 // Add a job could not load, most often the catalogue read (AIV-P2-044): no job type list from code is shown instead.
 // The error itself is not shown or logged here: its message may carry data; the server log has it by digest.
-export default function NewJobError({ retry }: { error: unknown; retry: () => void }) {
+export default withReportedError('recruiter', function NewJobError({ retry }: { error: unknown; retry: () => void }) {
   const t = useTranslations('jobNew');
   return (
     <>
@@ -16,4 +17,4 @@ export default function NewJobError({ retry }: { error: unknown; retry: () => vo
       </div>
     </>
   );
-}
+});

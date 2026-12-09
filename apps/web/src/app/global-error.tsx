@@ -1,6 +1,7 @@
 'use client';
 
 import './globals.css';
+import { Logo } from '@credalent/ui';
 import { CRASH_STRINGS } from '@/features/status-page/domain/errorSurface.ts';
 import { useReportedError } from '@/features/status-page/hooks/useReportedError.ts';
 
@@ -13,11 +14,11 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="en">
       <body className="bg-bg text-text">
-        <main
-          id="content"
-          tabIndex={-1}
-          className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6"
-        >
+        <meta name="robots" content="noindex" />
+        <header className="px-[clamp(20px,4vw,40px)] py-5">
+          <Logo wordmark={CRASH_STRINGS.wordmark} />
+        </header>
+        <main id="content" tabIndex={-1} className="mx-auto flex max-w-md flex-col gap-4 px-6 py-10">
           <p className="font-mono text-meta text-text-2">{'500'}</p>
           <h1 className="font-display text-title tracking-tight text-balance">{CRASH_STRINGS.title}</h1>
           {digest && (

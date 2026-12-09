@@ -44,6 +44,8 @@ describe('unavailableResponse', () => {
     expect(html).toContain('We are back shortly');
     expect(html).toContain('href="https://status.credalent.example"');
     expect(html).toContain('Try again');
+    expect(html).toContain('<svg');
+    expect(html).toContain('name="robots" content="noindex"');
   });
 
   it('is JSON for the API', async () => {
