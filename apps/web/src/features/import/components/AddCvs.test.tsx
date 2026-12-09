@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AddCvsView } from '../domain/addCvs.ts';
 import { AddCvs } from './AddCvs.tsx';
 
-// AIV-P1-267: Add CVs in Simple mode (board S.2) from plain props, with the board's figures. The figures themselves are
+// AIV-P1-267: Add CVs in Simple mode (board S.2) from plain props, with the board’s figures. The figures themselves are
 // unit-tested in domain/addCvs.test.ts. Synthetic cast only (docs/00-product/personas.md).
 afterEach(cleanup);
 
@@ -108,7 +108,7 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'What happens to each CV' })).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      '1Read against the 11 skills of this job',
+      '1Read against the 11 competencies of this job',
       '2Links to work opened and checked',
       '3Duplicates merged or flagged for you',
       '4One match number and one suggestion',
@@ -165,7 +165,7 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     show(done);
     expect(screen.getByText('Done. 21 CVs in 3 minutes.').parentElement?.textContent).toContain('Observed');
     expect(screen.getByRole('img', { name: 'Suggestions across 21 candidates' })).toBeTruthy();
-    for (const word of ['Interview 3', 'Verify first 2', 'Maybe 6', 'Needs more evidence 10'])
+    for (const word of ['Interview 3', 'Verify first 2', 'Maybe 6', 'Needs evidence 10'])
       expect(screen.getByText(word)).toBeTruthy();
     expect(screen.getByText('Ready to interview').parentElement?.textContent).toContain('3');
     expect(screen.getByText('82%')).toBeTruthy();
@@ -187,7 +187,7 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
     expect(screen.getByRole('link', { name: 'Open the scoring guide' }).getAttribute('href')).toBe(
       '/app/jobs/j1/rubric',
     );
-    expect(screen.getByText('Read against the skills of this job')).toBeTruthy();
+    expect(screen.getByText('Read against the competencies of this job')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
   });
 

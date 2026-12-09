@@ -1,7 +1,7 @@
 'use client';
 
 import type { Messages } from '@credalent/i18n';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { DataTable, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import type { PendingRow } from '../domain/workspaces.ts';
@@ -27,7 +27,10 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
 export function ApprovalsList({ rows, failed }: { rows: Row[]; failed?: { onRetry: () => void } }) {
   const t = useTranslations('ops.approvals');
   const timeZone = useTimeZone();
-  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`, { timeZone }) }));
+  const columns = cells.map((column) => ({
+    ...column,
+    header: t(`columns.${column.id}`, { timeZone: zoneLabel(timeZone) }),
+  }));
   return (
     <DataTable
       caption={t('caption')}

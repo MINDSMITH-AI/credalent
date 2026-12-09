@@ -133,7 +133,7 @@ test('Scenario: The rubric page of a job with a public listing has no "View publ
   await signIn(page, { email: 'employer@example.com' });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer', exact: true }).click();
-  await page.getByRole('link', { name: /^Scoring guide/ }).click();
+  await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
   await expect(page.getByText('Published', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'View public listing' })).toHaveCount(0);
@@ -147,9 +147,7 @@ test('Scenario: Workspace sign-up and invitations stay open', async ({ page }) =
   expect((await page.goto('/sign-in'))?.status()).toBe(200);
 });
 
-test('Scenario: An operator lands on /ops; the Plan cells read "Coming soon" and no console page shows a price', async ({
-  page,
-}) => {
+test('Scenario: An operator lands on /ops; no Plan column or price shows on any console page', async ({ page }) => {
   await signInOperator(page, PIA);
   const paths = await hrefsIn(page, 'Operations');
   expect(paths).toContain('/ops/workspaces');
@@ -162,16 +160,16 @@ test('Scenario: An operator lands on /ops; the Plan cells read "Coming soon" and
     .filter({ has: page.getByRole('cell') });
   await expect(rows.first()).toBeVisible();
   // Rows keep arriving after the first paints, so assert on content, not a count taken mid-load.
-  const planCells = rows.locator('td:nth-child(8)');
-  await expect(planCells.first()).toHaveText('Coming soon');
-  await expect(planCells.filter({ hasNotText: /^Coming soon$/ })).toHaveCount(0);
+  // AIV-P1-331: the Plan column is gone until recruiter pricing (AIV-P5-013); nothing says "Coming soon" in its place.
+  await expect(page.getByRole('table', { name: 'Workspaces' }).getByRole('columnheader', { name: 'Plan' })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('table', { name: 'Workspaces' })).not.toContainText('Coming soon');
   await expectAccessibleInBothThemes(page);
 
   await rows.first().getByRole('link').first().click();
   await expect(page).toHaveURL(/\/ops\/workspaces\/[0-9a-f-]{36}$/);
-  await expect(page.locator('dt', { hasText: /^Plan$/ }).locator('xpath=following-sibling::dd')).toHaveText(
-    'Coming soon',
-  );
+  await expect(page.locator('dt', { hasText: /^Plan$/ })).toHaveCount(0);
   await expectNoPriceOrCandidateLink(page, new URL(page.url()).pathname);
 });
 
@@ -180,14 +178,7 @@ test('Scenario: Nothing links into the closed candidate site from the website, a
 }) => {
   await expectNoPriceOrCandidateLink(page, '/');
   await expect(page.getByRole('link', { name: 'For candidates' })).toHaveCount(0);
-  for (const name of [
-    'Skip to content',
-    'Credalent home',
-    'How it works',
-    'Jobs we cover',
-    'Why trust it',
-    'Sign in',
-  ]) {
+  for (const name of ['Skip to content', 'Credalent home', 'How it works', 'Job families', 'Why trust it', 'Sign in']) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name, exact: true }).first()).toBeFocused();
   }

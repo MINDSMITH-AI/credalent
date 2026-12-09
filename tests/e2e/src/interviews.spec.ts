@@ -12,7 +12,7 @@ import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 // seededInterviewLabels: a run across Gulf midnight reads the next day's (AIV-P1-149). Nadia's workspace has none.
 const AP = 'ap@example.com';
 const EMPTY =
-  'No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Choose for interview”.';
+  'No interviews yet. To invite candidates to interview, open a job’s ranking, tick them and choose “Invite to interview”.';
 
 const row = (page: Page, candidate: string) => page.getByRole('row').filter({ hasText: candidate });
 
@@ -59,7 +59,7 @@ test('Scenario: Ongoing interviews', async ({ page }) => {
     'Arjun MenonSenior AI Engineer',
     'Round 2',
     'Head of Engineering',
-    /^\d{1,2} [A-Z][a-z]{2}, 11:00$/,
+    /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 11:00 Gulf time$/,
     'Scheduled',
     'Retrieval and evaluation',
     // The rest are icon buttons (AIV-P1-319); a scheduled round takes more interviewers (AIV-P1-281).
@@ -102,7 +102,7 @@ test('Scenario: Open a scorecard (the link), by keyboard', async ({ page }) => {
   await page.goto('/app/interviews?show=list');
   const open = row(page, 'Daniel Novak').getByRole('link', { name: 'Open scorecard' });
   await expect(open).toHaveAttribute('href', /^\/app\/interviews\/[0-9a-f-]{36}$/);
-  // Daniel's "Open scorecard", Arjun's "Guide ready" and Huda's overdue "Scorecard due, 2 days"; Daniel's row is first.
+  // Daniel's "Open scorecard", Arjun's "Guide ready" and Huda's overdue "Overdue by 2 days"; Daniel's row is first.
   await expect(page.getByRole('table', { name: 'Interviews' }).getByRole('link')).toHaveCount(3);
   // Tab moves on from the tabs into the table; when the table is wider than its box, the box is a stop on the way.
   await page.getByRole('radio', { name: 'Ongoing 4' }).focus();

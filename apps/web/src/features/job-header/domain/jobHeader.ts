@@ -12,7 +12,7 @@ export type JobPage = (typeof JOB_PAGES)[number];
 /**
  * The stage a route segment belongs to, so every job page has one: a pack's own page (`packs/[packId]`, AIV-P2-010) is
  * under Decision, an evidence request's preview (`requests/[requestId]`) under Evidence, and the job description, linked
- * from the rubric page (AIV-P1-100), under Job and scoring guide.
+ * from the rubric page (AIV-P1-100), under Scoring guide.
  */
 const SEGMENT_STAGE = new Map<string | null, JobPage>([
   ['packs', 'pack'],
@@ -21,6 +21,10 @@ const SEGMENT_STAGE = new Map<string | null, JobPage>([
 ]);
 export const parseJobPage = (segment: string | null): JobPage | null =>
   SEGMENT_STAGE.get(segment) ?? JOB_PAGES.find((page) => page === segment) ?? null;
+
+/** The steps whose label carries a count ("Add CVs · 11"). */
+export const hasCount = (page: JobPage): page is 'import' | 'evidence' | 'interviews' =>
+  page === 'import' || page === 'evidence' || page === 'interviews';
 
 export const jobPageHref = (jobId: string, page: JobPage) => `/app/jobs/${jobId}/${page}`;
 
@@ -145,15 +149,13 @@ export type JobHeaderView = {
   ownerChange: OwnerChange | null;
   rubric: RubricState;
   /**
-   * One line per step (AIV-P1-255). `count` fills the step's compact label ("Candidates · 11"; 0 draws the label
-   * alone). `state` is `jobSteps`'s (AIV-P1-279); `waits`: a step not started that starts after scoring guide approval,
-   * said in words to a screen reader. `round`: the Interviews step is named after the job's latest round ("Round 1").
+   * One line per step (AIV-P1-255). `count` is the step's detail ("Add CVs · 11"; 0 draws the name alone). `state` is
+   * `jobSteps`'s (AIV-P1-279). `round`: the Interviews step's detail is the job's latest round ("Interviews · Round 1").
    */
   stages: {
     page: JobPage;
     count: number;
     state: StepState;
-    waits: boolean;
     round: { n: number; name: string | null } | null;
   }[];
 };
@@ -192,7 +194,6 @@ export function jobHeaderView(
       page,
       count: counts[page] ?? 0,
       state: states[page],
-      waits: !f.approved && states[page] === 'notStarted' && (page === 'evidence' || page === 'candidates'),
       round: page === 'interviews' && f.round ? { n: f.round.n, name: f.round.name } : null,
     })),
   };

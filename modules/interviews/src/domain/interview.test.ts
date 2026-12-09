@@ -57,11 +57,11 @@ describe('Scenario: Scorecard becomes due when the time passes', () => {
   const listedOn = new Date('2026-11-18T05:00:00.000Z'); // 18 Nov, 09:00 in Dubai: under two full days later
 
   // SAFETY: mutation check: made effectiveStatus return the stored status -> this test failed (scheduled)
-  it('Anjali Iyer\'s Round 1 on 16 Nov, listed on 18 Nov: "Scorecard due, 2 days"', () => {
+  it('Anjali Iyer\'s Round 1 on 16 Nov, listed on 18 Nov: "Overdue by 2 days"', () => {
     const status = effectiveStatus({ status: 'scheduled', scheduledAt: anjaliRound1 }, listedOn);
     expect(t(`interviews.status.${status}`)).toBe('Scorecard due');
     expect(t('interviews.scorecardDueFor', { days: scorecardDueDays(anjaliRound1, listedOn, 'Asia/Dubai') })).toBe(
-      'Scorecard due, 2 days',
+      'Overdue by 2 days',
     );
   });
 

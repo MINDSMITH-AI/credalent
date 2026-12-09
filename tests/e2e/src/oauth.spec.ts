@@ -288,10 +288,7 @@ test('Scenario: A tampered request after "Use another account" still ends at not
 });
 
 // SAFETY: mutation check: /signup redirected to DESK again -> this test failed (it landed on /app)
-test('Scenario Outline: "Create a workspace" keeps a consent in progress through sign-up', async ({
-  page,
-  baseURL,
-}) => {
+test('Scenario Outline: "Create workspace" keeps a consent in progress through sign-up', async ({ page, baseURL }) => {
   await page.goto(authorizeUrl(baseURL ?? ''));
   await expect(page).toHaveURL(/\/sign-in\?next=%2Foauth%2Fconsent/);
   await page.getByRole('link', { name: 'Create a workspace' }).click();

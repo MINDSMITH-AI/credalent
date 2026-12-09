@@ -38,20 +38,18 @@ test('Scenario: Listing workspaces', async ({ page }) => {
   await expect(table(page).getByRole('columnheader')).toHaveText([
     'Workspace',
     'Type',
-    'Created (Asia/Dubai)',
+    'Created (Gulf time)',
     'Members',
     'Jobs',
     'AI tokens today',
     'Status',
-    'Plan',
   ]);
   for (const name of ['Demo Hiring Co', 'Gulf Talent Partners', 'Nadia Freelance']) {
     await search(page, name);
     const cells = rowOf(page, name).getByRole('cell');
-    await expect(cells.nth(2)).toHaveText(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    await expect(cells.nth(2)).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
     await expect(cells.nth(5)).toHaveText(/^[\d,]+Observed$/);
     await expect(cells.nth(6)).toHaveText('Active');
-    await expect(cells.nth(7)).toHaveText('Coming soon');
   }
   await search(page, 'Demo Hiring Co');
   await expect(rowOf(page, 'Demo Hiring Co').getByRole('cell')).toHaveText([
@@ -62,7 +60,6 @@ test('Scenario: Listing workspaces', async ({ page }) => {
     /^\d+$/,
     '1,500Observed',
     'Active',
-    'Coming soon',
   ]);
 });
 
@@ -84,7 +81,7 @@ test('Scenario: Searching by name', async ({ page }) => {
 test('Scenario Outline: States: the search matches nothing', async ({ page }) => {
   await openList(page);
   await search(page, 'zzz');
-  await expect(table(page)).toContainText('No workspace matches "zzz".');
+  await expect(table(page)).toContainText('No workspace matches “zzz”.');
 });
 
 test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {
@@ -110,11 +107,10 @@ test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {
     'AI tokens today',
     'Daily AI budget',
     'Type',
-    'Created (Asia/Dubai)',
+    'Created (Gulf time)',
     'Members',
     'Jobs',
     'Status',
-    'Plan',
   ]);
   await expect(facts).toHaveText([
     '0 of 2,000,000Observed',
@@ -124,7 +120,6 @@ test('Scenario: Opening a workspace, by keyboard', async ({ page }) => {
     '4',
     '2',
     'Active',
-    'Coming soon',
   ]);
   await expect(page.getByText('No operator actions yet.')).toBeVisible();
   // The "ops.workspace_viewed" entry is written by the page on the server ([id]/page.test.tsx) into the insert-only

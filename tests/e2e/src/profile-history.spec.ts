@@ -201,7 +201,7 @@ for (const theme of themes) {
 
     const steps = region(page, 'Interview history and score changes').getByRole('listitem');
     await expect(steps).toHaveCount(2);
-    await expect(steps.first()).toContainText(/^Round 1 · \d{1,2} \w{3} \d{4}/);
+    await expect(steps.first()).toContainText(/^Round 1 · \d{1,2} [A-Z][a-z]+ \d{4}/);
     await expect(steps.first()).toContainText(`Retrieval and evaluation: Supporting to Medium. ${NOTE}`);
     await expect(steps.first()).toContainText('Evidence score 55 to 75, out of 100.');
     // Scenario: Re-assessing without change adds no history entry: the two re-assessments that changed nothing are not listed.
@@ -225,7 +225,7 @@ for (const theme of themes) {
     await page.goto(`/app/interviews/${interviewId}`);
     const trail = region(page, 'Audit trail');
     await expect(trail.getByRole('listitem').first()).toContainText(
-      /· \d{1,2} \w{3} \d{4}, \d{2}:\d{2} \([^)]+\) · by you/,
+      /· \d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2} \([^)]+\) · by you/,
     );
     await expect(trail.getByRole('listitem').first()).toContainText(NOTE);
     await expect(trail.getByRole('listitem').first()).toContainText('Evidence score 55 to 75, out of 100.');

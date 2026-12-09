@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ResendView, YouItem } from '../domain/desk.ts';
 import { ActionCards } from './ActionCards.tsx';
 
-// AIV-P1-266: My desk's action cards, with the items AIV-P2-017 kept (AIV-P1-084's rubrics to approve, AIV-P1-170's
+// AIV-P1-266: My desk’s action cards, with the items AIV-P2-017 kept (AIV-P1-084's rubrics to approve, AIV-P1-170's
 // requests not delivered). Synthetic job titles and names.
 
 afterEach(cleanup);
@@ -61,7 +61,7 @@ const ITEMS: YouItem[] = [
 ];
 
 describe('Scenario: The things that need her, one card each', () => {
-  it('"3 ready to interview", "2 waiting on proof", "1 shortlist to send", then the kept items, each with one action', () => {
+  it('"3 ready to interview", "2 waiting on evidence", "1 shortlist to send", then the kept items, each with one action', () => {
     show(ITEMS, {
       clients: [{ shareId: 's1', job: 'Senior AI Engineer', client: 'Dune Logistics', href: '/app/jobs/j1/packs/p9' }],
       answered: [{ requestId: 'q1', candidate: 'Sara Al Qahtani', job: 'Senior AI Engineer', href: '/x', refused: 1 }],
@@ -69,15 +69,15 @@ describe('Scenario: The things that need her, one card each', () => {
     const cards = screen.getAllByRole('listitem');
     expect(cards.map((r) => r.textContent)).toEqual([
       '3ready to interviewQA Automation EngineerInvite all 3',
-      '2waiting on proofRequested 2 days agoSend a reminder',
+      '2waiting on evidenceRequested 2 days agoSend a reminder',
       '1shortlist to sendFalcon Pay is waitingSend shortlist',
       'Approve the scoring guideSenior Product Designer. Assessment cannot start.Open',
-      'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00.Open',
+      'Round 1 scorecard: Daniel NovakSenior AI Engineer. Interview today at 14:00 Gulf time.Open',
       '212Triage new applications212 new applications across your jobs.Open inbox',
       'Client decisions received: Senior AI EngineerFrom Dune LogisticsOpen',
       'Sara Al Qahtani answered your evidence requestSenior AI Engineer1 file was rejected by the malware scanOpen',
     ]);
-    // "Invite all 3" opens the ranking's choose preview for those three: it changes nothing by itself.
+    // "Invite all 3" opens the ranking’s choose preview for those three: it changes nothing by itself.
     expect(screen.getByRole('link', { name: 'Invite all 3: QA Automation Engineer' }).getAttribute('href')).toBe(
       '/app/jobs/qa/candidates?invite=a-priya,a-daniel,a-hessa',
     );
@@ -100,14 +100,14 @@ describe('Scenario: The things that need her, one card each', () => {
     expect(screen.getByRole('link', { name: 'Open Sara Al Qahtani’s evidence' }).getAttribute('href')).toBe('/x');
   });
 
-  it("a shortlist for the team's own job names the job; a request sent today says so", () => {
+  it('a shortlist for the team’s own job names the job; a request sent today says so', () => {
     show([
       { ...(ITEMS[2] as YouItem & { kind: 'pack' }), client: null },
       { ...(ITEMS[1] as YouItem & { kind: 'proof' }), age: 0 },
     ]);
     expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
       '1shortlist to sendQA Automation EngineerSend shortlist',
-      '2waiting on proofRequested todaySend a reminder',
+      '2waiting on evidenceRequested todaySend a reminder',
     ]);
   });
 
@@ -130,7 +130,7 @@ it('a candidate who chose an interview time, and one whose offered times are gon
     { ...offer, key: 'c', interviewId: 'i3', candidate: 'Daniel Novak', at: null, undelivered: true },
   ]);
   expect(screen.getAllByRole('listitem').map((r) => r.textContent)).toEqual([
-    'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed, 9 Dec, 10:00.Open interviews',
+    'Huda Al Mansoori chose an interview timeSenior AI Engineer. Booked for Wed 9 Dec, 10:00 Gulf time.Open interviews',
     'Offer an applicant new interview timesSenior AI Engineer. The times you offered are no longer available.Open interviews',
     'Offer Daniel Novak new interview timesSenior AI Engineer. The email with the times was not delivered.Open interviews',
   ]);

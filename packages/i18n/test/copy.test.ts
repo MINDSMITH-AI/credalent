@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json' with { type: 'json' };
+import bannedWords from '../src/bannedWords.json' with { type: 'json' };
+import copyAllow from '../src/copyAllow.json' with { type: 'json' };
+import { lintCopy } from '../src/copyLint.ts';
 
 // Product voice rules for every user-facing message (AIV-P2-066, PRODUCT.md, AGENTS.md 1.7).
 const flatten = (o: object, prefix = ''): [string, string][] =>
@@ -71,6 +74,24 @@ describe('the message catalogue', () => {
     expect(matching((text) => /\b20\d\d\b/.test(text))).toEqual([]);
   });
 
+  // AIV-P1-323: two trust words, "Inspected" and "Verified", and the DESIGN.md provenance labels in the app and on the site.
+  it('uses the provenance labels and trust words of DESIGN.md: never "Independently corroborated" or "Candidate-submitted"', () => {
+    expect(matching((text) => /independently|corroborated|candidate-submitted/i.test(text))).toEqual([]);
+  });
+
+  // AIV-P1-324: one strength vocabulary, defined once under evidence.strength.
+  it('names a strength in one place: evidence.strength', () => {
+    expect(
+      messages.filter(([key]) => /(^|\.)strength\.(strong|medium|supporting|claim|none)$/.test(key)).map(([k]) => k),
+    ).toEqual([
+      'evidence.strength.strong',
+      'evidence.strength.medium',
+      'evidence.strength.supporting',
+      'evidence.strength.claim',
+      'evidence.strength.none',
+    ]);
+  });
+
   it('uses no semicolons, as the design canvas does: a full stop or a comma instead', () => {
     expect(matching((text) => text.includes(';'))).toEqual([]);
   });
@@ -138,5 +159,59 @@ describe('the message catalogue', () => {
 describe('Value dashboard jargon (AIV-P1-327)', () => {
   it('uses plain words: no internal jargon or "n/a" in any message', () => {
     expect(matching((text) => /North Star|Pilot pass line|\bn\/a\b/i.test(text))).toEqual([]);
+  });
+});
+
+describe('the copy lint (AIV-P1-352)', () => {
+  const banned = [{ word: 'rubric', use: 'scoring guide' }];
+  const run = (value: string, allowed: { key: string; word: string; reason: string }[] = []) =>
+    lintCopy({ a: { b: value } }, banned, allowed);
+
+  // SAFETY: mutation check: the banned-word branch removed from lintCopy -> this test failed
+  it('names the key, the banned word and the term to use', () => {
+    expect(run('Approve the rubric.').errors).toEqual(['a.b: "rubric" is banned, say "scoring guide"']);
+  });
+
+  it.each(["don't", 'a "word"'])('fails on straight quotes: %s', (value) => {
+    expect(run(value).errors).toEqual([expect.stringContaining('a.b: straight quote')]);
+  });
+
+  it('passes ICU escapes, plural blocks and tag attributes', () => {
+    const value = "It''s {n, plural, one {# job} other {# jobs}} '{'x'}' <a href=\"/x\">link</a>";
+    expect(run(value).errors).toEqual([]);
+  });
+
+  it('passes an explicit exception and prints its reason', () => {
+    const result = run('Approve the rubric.', [{ key: 'a.b', word: 'rubric', reason: 'quoted route name' }]);
+    expect(result).toEqual({ errors: [], notes: ['a.b: "rubric" allowed, quoted route name'] });
+  });
+
+  it('passes on the production catalogue with no exclusions', () => {
+    expect(lintCopy(en, bannedWords, copyAllow)).toEqual({ errors: [], notes: [] });
+    expect(copyAllow).toEqual([]);
+  });
+
+  it('keeps one sign-up label per side', () => {
+    // Recruiter side: the buttons say "Create workspace"; the sign-in link and the branded page (AIV-P1-349) say "Create a workspace" and "Create your workspace".
+    for (const key of ['home.nav.createWorkspace', 'access.noWorkspaceTitle', 'signup.submit'])
+      expect(message(key), key).toBe('Create workspace');
+    for (const key of ['home.createWorkspace']) expect(message(key), key).toBe('Create your workspace');
+    expect(message('signIn.createWorkspace')).toBe('Create a workspace');
+    for (const key of ['candidate.signup.create', 'candidate.signIn.createAccount'])
+      expect(message(key), key).toBe('Create free account');
+    expect(message('candidate.shell.createAccount')).toBe('Create account');
+  });
+});
+
+// AIV-P1-353: one date and time format. A message names a token (day, fullDate, clock, weekday, weekdayLong) from
+// packages/i18n/src/index.ts, never an ICU skeleton ("::dMMM") or the built-in short and medium styles.
+// SAFETY: mutation check: put "{at, date, ::dMMM}" in desk.scorecardContext -> this test failed
+describe('dates and times in messages', () => {
+  it('use only the named tokens, never a skeleton', () => {
+    expect(matching((text) => /\{\w+, (date|time), (::|short|medium|long)/.test(text))).toEqual([]);
+  });
+
+  it('never name the zone as UTC-less IANA text', () => {
+    expect(matching((text) => /Asia\/Dubai|Europe\//.test(text))).toEqual([]);
   });
 });

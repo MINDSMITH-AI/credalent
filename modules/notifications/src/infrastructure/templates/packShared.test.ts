@@ -42,7 +42,7 @@ describe('pack-shared template', () => {
         '',
         'For each candidate you will see what their work proves against the 6 competencies, and what still rests on their word.',
         '',
-        '*The link works until 1 Dec 2026.* Ask the recruiter for a new one after that.',
+        '*The link works until 1 December 2026.* Ask the recruiter for a new one after that.',
         '',
         'Note: Credalent recommends. You decide. No candidate is contacted from the shortlist page.',
         '',

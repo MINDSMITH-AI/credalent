@@ -76,15 +76,15 @@ for (const theme of themes) {
       'theo.platform',
       'Workspace opened',
       link,
-      'None',
-      'None',
+      '— Not recorded',
+      '— Not recorded',
     ]);
     await expect(rows(page).nth(1).getByRole('cell')).toHaveText([
       /\(UTC\)$/,
       'pia.platform',
       'Approved',
       link,
-      'None',
+      '— Not recorded',
       'Status: Waiting for approval → Active',
     ]);
     await expectAccessible(page);

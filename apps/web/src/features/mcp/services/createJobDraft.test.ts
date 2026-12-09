@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createJobDraft, listJobTypes } from './jobs.ts';
 
 // AIV-P1-230: create_job_draft and list_job_types through the real `mcpWriteTool` and `mcpTool` guards. The workspaces
-// module (its confirmations a map here), the jobs module and the model are stand-ins; the confirmation's single use, its
+// module (its confirmations a map here), the jobs module and the model are stand-ins; the confirmation’s single use, its
 // expiry, its user binding, row-level security and the audit entry run on PostgreSQL in
 // tests/integration/src/mcp-create-job.test.ts. Synthetic cast (personas.md).
 const AYESHA = '0190d4a2-0000-7000-8000-00000000e229';
@@ -141,7 +141,7 @@ describe('Scenario: The first call previews and changes nothing', () => {
     expect(workspaces.prepareConfirmation).toHaveBeenCalledWith(expect.anything(), 'create_job_draft', input);
   });
 
-  it("names an agency's client in the preview", async () => {
+  it('names an agency’s client in the preview', async () => {
     const result = await call({ ...input, clientId: FALCON_PAY, team: 'Platform', location: 'Dubai' });
     expect(text(result)).toContain('Platform Engineer · Software engineering · Platform · Dubai · Falcon Pay');
   });
@@ -155,7 +155,7 @@ describe('Scenario: The first call previews and changes nothing', () => {
     [
       'a client that is not one of the workspace’s',
       { ...input, clientId: '0190d4a2-0000-7000-8000-00000000f0ff' },
-      "That client is not one of this workspace's clients.",
+      'That client is not one of this workspace’s clients.',
     ],
   ])('refuses %s with a sentence, and records no preview', async (_case, args, sentence) => {
     const result = await call(args);
@@ -281,7 +281,7 @@ describe('Scenario Outline: A confirmation that does not match changes nothing',
     expect(jobs.createJob).not.toHaveBeenCalled();
   });
 
-  it("another user's confirmationId", async () => {
+  it('another user’s confirmationId', async () => {
     const confirmationId = await preview();
     const result = await call({ ...input, confirmationId }, ZAID);
     expect(text(result)).toBe(UNCONFIRMED);
@@ -314,7 +314,7 @@ describe('list_job_types', () => {
 });
 
 describe('Scenario: No tool approves a rubric', () => {
-  // Every tool's name is on this list (`ToolName`), so a tool that approved, edited or published would be named here.
+  // Every tool’s name is on this list (`ToolName`), so a tool that approved, edited or published would be named here.
   it('no MCP tool approves, edits or publishes a scoring guide', () => {
     expect(
       LISTED['credalent.mcp.tool'].filter((name) => /approve|rubric|guide|weight|publish|edit/.test(name)),

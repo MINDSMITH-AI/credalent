@@ -12,16 +12,16 @@ test('the seed plans its interviews on the Gulf day, not the UTC day', () => {
   expect(gulfTime(new Date('2026-11-26T20:10:00.000Z'), 0, '14:00').toISOString()).toBe('2026-11-27T10:00:00.000Z');
 });
 
-test('at 23:55 Gulf time on the seed day: "Today, 14:00" and "Scorecard due, 2 days"', () => {
+test('at 23:55 Gulf time on the seed day: "Today, 14:00" and "Overdue by 2 days"', () => {
   expect(seededInterviewLabels(new Date('2026-11-26T19:55:00.000Z'), seededAt)).toEqual({
-    daniel: 'Today, 14:00',
-    huda: 'Scorecard due, 2 days',
+    daniel: 'Today, 14:00 Gulf time',
+    huda: 'Overdue by 2 days',
   });
 });
 
-test('at 00:01 Gulf time the next day: the dated label and "Scorecard due, 3 days"', () => {
+test('at 00:01 Gulf time the next day: the dated label and "Overdue by 3 days"', () => {
   expect(seededInterviewLabels(new Date('2026-11-26T20:01:00.000Z'), seededAt)).toEqual({
-    daniel: '26 Nov, 14:00',
-    huda: 'Scorecard due, 3 days',
+    daniel: 'Thu 26 Nov, 14:00 Gulf time',
+    huda: 'Overdue by 3 days',
   });
 });

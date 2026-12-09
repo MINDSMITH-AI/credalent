@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, openCard, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, openCard, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -115,8 +115,11 @@ const profileAnswer = (requestId: string) =>
 /** Opens Senior AI Engineer's ranking from the Jobs list. */
 async function openRanking(page: Page) {
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  const job = page.getByRole('link', { name: 'Senior AI Engineer' });
+  await hydrated(job); // a click before React has hydrated the link is lost
+  await job.click();
+  // `next dev` compiles a route's real-data chunks on the first visit, which outlasts 5 s on a CI runner.
+  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 30_000 });
 }
 
 /** Opens Sara's profile from the ranking by keyboard and returns its path with the query. */
@@ -132,7 +135,7 @@ async function openSara(page: Page) {
   ).toBeVisible();
   await ranked.getByRole('link', { name: 'Sara Al Qahtani' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible({ timeout: 30_000 });
   await expectSharedHeader(page, 'Sara Al Qahtani', 'Candidates');
   const url = new URL(page.url());
   return url.pathname + url.search;
@@ -219,7 +222,7 @@ for (const theme of themes) {
     const summary = page.getByRole('region', { name: 'At a glance' });
     await expect(summary.getByText(/^The assessment is not ready yet\./)).toBeVisible();
     await expect(summary.getByRole('img')).toHaveCount(0);
-    await expect(summary.getByText(/^(Interview|Verify first|Maybe|Needs more evidence)$/)).toHaveCount(0);
+    await expect(summary.getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/)).toHaveCount(0);
     // No score and no explanation are shown for a job that assesses nobody yet.
     await expect(page.getByText(/backed by evidence/)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Why they are ranked here' })).toHaveCount(0);
@@ -324,7 +327,7 @@ for (const theme of themes) {
     await signIn(page, { email: AP });
     await openSara(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 2, name: 'The proof behind it' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'The evidence behind it' })).toBeVisible();
     await expect(page.getByText('Highlighted text is the exact evidence the assessment rests on.')).toBeVisible();
     // Ordered by weight; the three at 15% keep the scoring guide's order.
     await expect(page.getByRole('article').getByRole('heading', { level: 3 })).toHaveText([
@@ -348,7 +351,9 @@ for (const theme of themes) {
     await expect(cards.getByText(/^Limit:/)).toHaveCount(0);
     const retrieval = page.getByRole('article', { name: /^Retrieval and evaluation/ });
     await expect(retrieval.getByText('Strong', { exact: true })).toBeVisible();
-    await expect(retrieval.getByText('Confirmed by a second source')).toBeVisible();
+    // AIV-P1-323: Sara's verified level is 0 (seed.ts), so a corroborated item reads as sent, never "Confirmed by a second source".
+    await expect(retrieval.getByText('Sent by the candidate')).toBeVisible();
+    await expect(retrieval.getByText('Confirmed by a second source')).toHaveCount(0);
     await expectAccessible(page);
 
     // "Opening a competency shows its quotes, sources and limit", by keyboard: Tab from the first toggle reaches the
@@ -374,7 +379,7 @@ for (const theme of themes) {
     await expect(retrieval.locator('mark')).toHaveText('cited evidence authored 412 of 460 commits');
     await expect(retrieval.getByRole('list', { name: 'Sources' }).getByRole('listitem')).toHaveText([
       'code.credalent.example/…/llm-eval-harness (opens in a new tab)',
-      'Commit history, checked 12 Nov 2026',
+      'Commit history, checked 12 November 2026',
     ]);
     const source = retrieval.getByRole('link', { name: /llm-eval-harness/ });
     await expect(source).toHaveAttribute('href', 'https://code.credalent.example/sara/llm-eval-harness');
@@ -398,7 +403,7 @@ for (const theme of themes) {
     // A mixed card, as imported data gives (AGENTS.md 1.6): the row is labelled by its strongest proven item; the
     // submitted repository and the CV claim each carry their own strength and tag, and the claim is not highlighted.
     const product = await openCard(page, 'LLM systems in production');
-    await expect(product.getByText('Confirmed by a second source')).toHaveCount(1);
+    await expect(product.getByText('Confirmed by a second source')).toHaveCount(0);
     const submitted = product.getByRole('listitem').filter({ hasText: 'contract tests on every endpoint' });
     await expect(submitted.getByText('Medium', { exact: true })).toBeVisible();
     await expect(submitted.getByText('Sent by the candidate')).toBeVisible();
@@ -556,9 +561,9 @@ for (const theme of themes) {
     const retrieval = await openCard(page, 'Retrieval and evaluation');
     await expect(retrieval.getByRole('list', { name: 'Sources' }).getByRole('listitem')).toHaveText([
       'github.com/…/rag-notebook · from the GitHub profile in the CV (opens in a new tab)',
-      'Commit history, checked 12 Nov 2026',
+      'Commit history, checked 12 November 2026',
       'github.com/…/vector-cache · from the GitHub profile in the CV (opens in a new tab)',
-      'Commit history, checked 12 Nov 2026',
+      'Commit history, checked 12 November 2026',
     ]);
     await expect(retrieval.getByText(/^Limit: Authorship unclear: no GitHub login supplied\. /)).toBeVisible();
     // The chip changes no score, strength or tag: the seeded fit, Medium at most, the read's own provenance.
@@ -647,7 +652,7 @@ for (const theme of themes)
     await expect(page.getByText('Nothing rests on a claim for this job, so there is nothing to request.')).toHaveCount(
       0,
     );
-    await expect(card).toContainText("Asks for a public repository of the candidate's own work.");
+    await expect(card).toContainText('Asks for a public repository of the candidate’s own work.');
     await expect(card.getByRole('textbox', { name: 'Message' })).toHaveValue(
       /could you share a link to a public repository of your own work\?/,
     );
@@ -729,15 +734,15 @@ for (const theme of themes) {
     await expect(summary).toContainText('#1 of 8');
     await expect(summary.getByText('Verify first', { exact: true })).toBeVisible();
     await expect(
-      summary.getByText('Ask Sara Al Qahtani for proof first. A strong match, little of it independently checked.'),
+      summary.getByText('Ask Sara Al Qahtani for evidence first. A strong match, little of it verified.'),
     ).toBeVisible();
     await expect(summary).toContainText('0% verified');
-    await expect(summary).toContainText('4/6 skills at need');
+    await expect(summary).toContainText('4/6 competencies at need');
 
     const why = page.getByRole('region', { name: 'Why' });
     await expect(why.getByRole('listitem')).toHaveText([
-      'LLM systems in production, proven',
-      'Retrieval and evaluation, proven',
+      'LLM systems in production, inspected',
+      'Retrieval and evaluation, inspected',
       /below what the job needs$/,
     ]);
 
@@ -763,8 +768,8 @@ for (const theme of themes) {
       }),
     ).toBeVisible();
 
-    // The proof behind it: each competency's cited items with their provenance; nothing is called verified.
-    const proof = page.getByRole('region', { name: 'The proof behind it' });
+    // The evidence behind it: each competency's cited items with their provenance; nothing is called verified.
+    const proof = page.getByRole('region', { name: 'The evidence behind it' });
     await expect(proof.getByRole('article').first()).toBeVisible();
     await expect(proof.getByText(/\bverified\b/i)).toHaveCount(0);
 

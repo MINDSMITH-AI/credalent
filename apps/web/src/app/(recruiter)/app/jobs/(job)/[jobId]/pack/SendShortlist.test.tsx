@@ -170,7 +170,7 @@ describe('Feature: Send the shortlist to the client in Simple mode', () => {
         decision: { state: 'recorded', packId: id(7), by: 'Layla Haddad', at: new Date('2026-12-05T08:00:00Z') },
       }),
     );
-    expect(screen.getByText(/Decisions recorded by Layla Haddad on 5 Dec 2026/)).toBeTruthy();
+    expect(screen.getByText(/Decisions recorded by Layla Haddad on 5 December 2026/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Record decision' })).toBeNull();
   });
 

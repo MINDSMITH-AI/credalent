@@ -316,7 +316,7 @@ export function getCandidateEvidenceResult(
           const strength = item.provenance === 'claim' || item.provenance === 'awaiting-defence' ? 'claim' : stored;
           return {
             provenance: t(`evidence.provenance.${provenance}`),
-            strength: t(`rubric.strength.${strength}`),
+            strength: t(`evidence.strength.${strength}`),
             provenanceKind: provenance,
             strengthKind: strength,
             counts,
@@ -326,7 +326,7 @@ export function getCandidateEvidenceResult(
                 : joined(
                     citation.kind,
                     citation.label,
-                    t(`rubric.strength.${strength}`),
+                    t(`evidence.strength.${strength}`),
                     t(`evidence.provenance.${provenance}`),
                   ),
             citation,

@@ -80,8 +80,8 @@ describe('Rows', () => {
       'QA Automation EngineerQuality · Dubai, hybrid',
       'Not assigned',
       'Interviews',
-      '11Observed',
-      '3 of 11Observed',
+      '11',
+      '3 of 11',
       'Approved',
       'Chase 2 evidence requests',
     ]);
@@ -90,11 +90,21 @@ describe('Rows', () => {
 
   // AIV-P1-283 "Evidence found and its basis".
   it.each([
-    [0, 0, 'Not yet available'],
-    [11, 0, '0 of 11Observed'],
-    [11, 3, '3 of 11Observed'],
+    [0, 0, '—Not yet available'],
+    [11, 0, '0 of 11'],
+    [11, 3, '3 of 11'],
   ])('%i assessed, %i with a backed competency: Evidence found reads "%s"', (assessed, backed, shown) => {
     expect(cellsOf(qa({ assessed, backed }))[4]).toBe(shown);
+  });
+
+  // AIV-P1-383 "Basis in the header": the marker sits once on the Assessed and Evidence found headers, never in a cell.
+  // SAFETY: mutation check: dropped the basis from the column map -> this test failed
+  it('states Observed once in the Assessed and Evidence found headers, not in any cell', () => {
+    cellsOf(qa({}));
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers).toContain('AssessedObserved');
+    expect(headers).toContain('Evidence foundObserved');
+    expect(within(screen.getAllByRole('row')[1] as HTMLElement).queryByText('Observed')).toBeNull();
   });
 
   it('a latest interview round names the stage, a closed job reads "Closed", every step done "Decisions recorded"', () => {

@@ -127,7 +127,7 @@ test('Scenario: Schedule Round 1 with a panel, invite a guest, add an interviewe
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByRole('checkbox', { name: hudaOption }).check();
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('10:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('10:00');
 
   // Scenario (option b): a guest interviewer is invited for this job only, and signs in before joining the round.
   await dialog.getByRole('button', { name: 'Invite a guest interviewer' }).click();

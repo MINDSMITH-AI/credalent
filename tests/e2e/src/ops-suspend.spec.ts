@@ -79,7 +79,7 @@ for (const theme of themes) {
     await expect(statusFact(page)).toHaveText('Suspended');
     await expect(statusFact(page).locator('svg')).toBeVisible();
     await expect(suspendedEntry(page)).toHaveText(
-      /^Suspended on \d{1,2} [A-Z][a-z]{2} \d{4} at \d{2}:\d{2} \(Asia\/Dubai\): Pilot ended on 30 Nov 2026$/,
+      /^Suspended on \d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2} \(Gulf time\): Pilot ended on 30 Nov 2026$/,
     );
     await expectAccessible(page);
 
@@ -108,7 +108,7 @@ for (const theme of themes) {
     await expect(again).toBeHidden();
     await expect(statusFact(page)).toHaveText('Active');
     await expect(history(page)).toHaveText([
-      /^Approved on \d{1,2} [A-Z][a-z]{2} \d{4} at \d{2}:\d{2} \(Asia\/Dubai\)$/,
+      /^Approved on \d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2} \(Gulf time\)$/,
       /^Suspended on .*: Pilot ended on 30 Nov 2026$/,
       /^Reactivated on .*: Pilot extended to 31 Dec 2026$/,
     ]);

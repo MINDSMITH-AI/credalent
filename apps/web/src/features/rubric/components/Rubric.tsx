@@ -39,6 +39,7 @@ type Props = {
 export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: Props) {
   const t = useTranslations('rubric');
   const ta = useTranslations('access');
+  const tEvidence = useTranslations('evidence');
   const successId = useId();
   const rubric = state.status === 'ready' ? state.rubric : null;
   const editing = editor?.editing ? editor : null;
@@ -151,7 +152,7 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
                 {STRENGTHS.map((s) => (
                   <div key={s} className="flex flex-col gap-0.5">
                     <dt>
-                      <StrengthMeter strength={s} label={t(`strength.${s}`)} />
+                      <StrengthMeter strength={s} label={tEvidence(`strength.${s}`)} />
                     </dt>
                     <dd className="text-meta text-text-2">{t(`strengthMeaning.${s}`)}</dd>
                   </div>

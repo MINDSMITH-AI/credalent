@@ -1,6 +1,6 @@
 'use client';
 
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, StatusBadge, ValueBasis, type StatusBadgeStatus } from '@credalent/ui';
 import { Play } from 'lucide-react';
 import type { CatalogueEvalViewModel, EvalView } from '../domain/catalogueEval.ts';
@@ -37,7 +37,9 @@ export function CatalogueEval({ eval: model }: { eval: CatalogueEvalViewModel })
         <output className="flex flex-wrap items-center gap-3">
           <EvalStatusBadge status={view.status} />
           {(view.status === 'passed' || view.status === 'failed') && (
-            <span className="text-meta text-text-2">{t('ranAt', { at: view.finishedAt, timeZone })}</span>
+            <span className="text-meta text-text-2">
+              {t('ranAt', { at: view.finishedAt, timeZone: zoneLabel(timeZone) })}
+            </span>
           )}
         </output>
         {view.status !== 'passed' && view.status !== 'failed' && (

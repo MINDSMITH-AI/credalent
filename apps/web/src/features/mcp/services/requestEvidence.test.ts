@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestEvidence } from './requestEvidence.ts';
 
 // AIV-P1-235: request_evidence through the real `mcpWriteTool` guard. The modules are stand-ins (the confirmations a
-// map); the send's single use, its email in the transaction and the `evidence_request.sent` entry with `via: connector`
+// map); the send’s single use, its email in the transaction and the `evidence_request.sent` entry with `via: connector`
 // run on PostgreSQL in tests/integration/src/evidence-requests.test.ts ("From the assistant"). Synthetic cast (personas.md).
 const AYESHA = '0190d4a2-0000-7000-8000-00000000e250';
 const MERIDIAN = '0190d4a2-0000-7000-8000-00000000c250';
@@ -15,7 +15,7 @@ const ORIGIN = 'https://app.credalent.example';
 const PROFILE = `${ORIGIN}/app/candidates/${SARA}?job=${JOB}`;
 const UNCONFIRMED = 'This preview has expired or changed. Ask me to prepare it again.';
 const REFUSED = 'You do not have access to this. Ask your workspace admin.';
-const EMAIL_OFF = "Email is off for this workspace. Open the request in Credalent to copy the candidate's link:";
+const EMAIL_OFF = 'Email is off for this workspace. Open the request in Credalent to copy the candidate’s link:';
 
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'recruiter' as string, tx: {} };
 const caller = {
@@ -57,7 +57,7 @@ vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: 
 vi.mock('@/server/jobs', () => ({
   getJobs: () => ({ getJob: async () => ({ id: JOB, clientId: null, title: 'Senior AI Engineer' }) }),
 }));
-// AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record's); `fake.person`'s emails
+// AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record’s); `fake.person`'s emails
 // stand for that list, and her own record is never read for an address.
 vi.mock('@/server/people', () => ({
   getCandidates: () => ({ contactEmails: async () => ((await fake.person()) as { emails: string[] }).emails }),
@@ -152,7 +152,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
         '',
         'A link or file is fine. Please remove anything confidential to your employer.',
         'Follow up automatically after 2 days, at most twice',
-        "Sent to the candidate's email on file.",
+        'Sent to the candidate’s email on file.',
         'Nothing is sent until you confirm.',
       ].join('\n'),
     );
@@ -198,7 +198,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
 
   // SAFETY: mutation check: the emailOff refusal removed from `prepared` -> the "outbound email is off" row failed
   it.each([
-    ["the workspace's outbound email is off", () => (fake.outbound = false)],
+    ['the workspace’s outbound email is off', () => (fake.outbound = false)],
     ['Sara has no email on file', () => fake.person.mockResolvedValue({ id: SARA, emails: [] })],
   ])('Scenario Outline: When Credalent cannot email: %s', async (_condition, given) => {
     const preview = await call(input);
@@ -224,7 +224,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
     });
   });
 
-  const UNEDITED = `This message still quotes the candidate's claims word for word, so Credalent will not send it as it stands. Write it in Credalent: ${PROFILE}`;
+  const UNEDITED = `This message still quotes the candidate’s claims word for word, so Credalent will not send it as it stands. Write it in Credalent: ${PROFILE}`;
 
   it('never sends the template unedited: with no drafted message it points to Credalent', async () => {
     evidence.draftRequestMessage.mockResolvedValue({ request: draft.value, drafted: null });

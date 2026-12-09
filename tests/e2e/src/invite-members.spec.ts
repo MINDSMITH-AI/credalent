@@ -65,7 +65,7 @@ test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ 
   await inviteDialog(page).getByLabel("All of Dune Logistics' jobs").check();
   await send(page);
   await expect(
-    page.getByText(/^Invitation sent to faisal@example\.com\. It expires on \d{1,2} \w{3} \d{4}\.$/),
+    page.getByText(/^Invitation sent to faisal@example\.com\. It expires on \d{1,2} [A-Z][a-z]+ \d{4}\.$/),
   ).toBeVisible();
   await closeInvite(page);
   // seed.ts invited Faisal too: the newest invitation is listed first.
@@ -303,7 +303,7 @@ test('removing a member asks first, then takes them off the list and out of the 
   await expect(memberRow(page, 'lina@example.com')).toHaveCount(0);
 
   await lina.goto('/app/jobs');
-  await expect(lina.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
+  await expect(lina.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
   await expect(lina.getByRole('heading', { level: 1, name: 'Jobs' })).toHaveCount(0);
   await lina.close();
 });

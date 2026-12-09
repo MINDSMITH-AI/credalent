@@ -46,7 +46,7 @@ const looks: Record<Provenance, { chip: string; icon: ReactNode }> = {
 
 export type ProvenanceTagProps = {
   provenance: Provenance;
-  /** The words, e.g. "Independently corroborated", from i18n. */
+  /** The words, e.g. "Confirmed by a second source", from i18n. */
   label: string;
 };
 

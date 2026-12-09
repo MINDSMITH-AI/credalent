@@ -55,8 +55,8 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('radio', { name: /^Needs more evidence/ })).toBeChecked();
-  for (const row of await rows.all()) await expect(row).toContainText('Needs more evidence');
+  await expect(page.getByRole('radio', { name: /^Needs evidence/ })).toBeChecked();
+  for (const row of await rows.all()) await expect(row).toContainText('Needs evidence');
   await page.keyboard.press('ArrowRight');
   await expect(rows).toHaveCount(7);
 });
@@ -77,7 +77,7 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   // Each skill bar is named in words: proven, from the CV and the need.
   await expect(panel.getByRole('img', { name: /: \d proven, .*need \d$/ }).first()).toBeVisible();
   // Each dot names itself; those with no verified figure yet are counted, never silently left out.
-  const chart = page.getByRole('region', { name: 'Match against proof' });
+  const chart = page.getByRole('region', { name: 'Match against evidence' });
   await expect(chart.getByRole('img', { name: /^Arjun Menon: 64% match, \d+% verified$/ })).toBeVisible();
   await expect(chart).toContainText('3 candidates have no verified share yet and are not plotted.');
   // AIV-P1-385: first names on the dots, each dot a keyboard stop, the zones explained, the top-3 rule stated.
@@ -120,7 +120,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: AP });
     await openResults(page);
-    const chart = page.getByRole('region', { name: 'Match against proof' });
+    const chart = page.getByRole('region', { name: 'Match against evidence' });
     await expect(chart.getByRole('img').first()).toBeVisible();
     // With the table alternative open, so axe reads the dots, the zones and the table in this theme.
     await chart.locator('summary').click();

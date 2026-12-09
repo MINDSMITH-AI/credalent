@@ -1,7 +1,7 @@
 'use client';
 
 import type { Strength } from '@credalent/evidence';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
 import type { Actor, HistoryView } from '../domain/history.ts';
 
@@ -51,9 +51,9 @@ export function ScoreHistory({
   const score = (from: number | null, to: number) =>
     from === null ? t('first', { to }) : from === to ? t('unchanged', { to }) : t('moved', { from, to });
   const timeZone = useTimeZone();
-  const tRubric = useTranslations('rubric');
+  const tEvidence = useTranslations('evidence');
   const tInterviews = useTranslations('interviews');
-  const strength = (value: Strength | null) => (value ? tRubric(`strength.${value}`) : t('noStrength'));
+  const strength = (value: Strength | null) => tEvidence(`strength.${value ?? 'none'}`);
   return (
     <Card>
       <section aria-labelledby={headingId} className="flex flex-col gap-3.5">
@@ -74,7 +74,9 @@ export function ScoreHistory({
                     ? (step.round.roundName ?? tInterviews('roundNumber', { n: step.round.round }))
                     : t('interview')}{' '}
                 <span className="font-normal text-text-2 tabular-nums">
-                  {withActor ? t('atTime', { at: new Date(step.at), timeZone }) : t('at', { at: new Date(step.at) })}
+                  {withActor
+                    ? t('atTime', { at: new Date(step.at), timeZone: zoneLabel(timeZone) })
+                    : t('at', { at: new Date(step.at) })}
                   {withActor && <> {by(step.actor)}</>}
                 </span>
               </span>

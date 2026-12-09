@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BulkActionBar, type BulkAction } from './BulkActionBar.tsx';
 import { DataTable, type DataTableColumn, type DataTableSort } from './DataTable.tsx';
 import { FilterTabs } from './FilterTabs.tsx';
+import { NotAvailable } from './ValueBasis.tsx';
 
 // Synthetic cast: docs/00-product/personas.md (Inbox arrivals).
 type Application = { id: string; name: string; backed: number; needsAction: boolean; rubricApproved: boolean };
@@ -459,5 +460,36 @@ describe('DataTable footer', () => {
     const container = screen.getByRole('button', { name: 'Show all' }).parentElement;
     expect(container?.className).toContain('justify-between');
     expect(container?.children).toHaveLength(2);
+  });
+});
+
+// AIV-P1-383: the value basis is stated once, in the column header; an empty cell is an em dash.
+// SAFETY: mutation check: stopped rendering column.basis in the header -> this test failed
+describe('a column that states its value basis', () => {
+  it('shows the marker with an icon and word in the header only, and an empty cell as an em dash with its words', () => {
+    render(
+      <DataTable
+        caption="Jobs"
+        columns={[
+          { id: 'job', header: 'Job', cell: (r: { job: string; n: number | null }) => r.job },
+          {
+            id: 'n',
+            header: 'Assessed',
+            basis: { kind: 'observed', label: 'Observed' },
+            cell: (r) => (r.n === null ? <NotAvailable label="Not yet available" /> : r.n),
+          },
+        ]}
+        rows={[
+          { job: 'QA Automation Engineer', n: 11 },
+          { job: 'Staff Backend Engineer', n: null },
+        ]}
+        getRowId={(r) => r.job}
+        emptyMessage="None"
+      />,
+    );
+    expect(screen.getByRole('columnheader', { name: 'AssessedObserved' })).toBeTruthy();
+    const [, first, second] = screen.getAllByRole('row');
+    expect(within(first as HTMLElement).queryByText('Observed')).toBeNull();
+    expect((second as HTMLElement).textContent).toBe('Staff Backend Engineer—Not yet available');
   });
 });

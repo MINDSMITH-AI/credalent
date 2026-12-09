@@ -1,7 +1,7 @@
 'use client';
 
 import { JOIN_TIMES_MAX, type TimeRange } from '@credalent/decisions';
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Checkbox, Input, Label } from '@credalent/ui';
 import { useId } from 'react';
 import type { JoinDraft } from '../domain/client.ts';
@@ -38,7 +38,7 @@ export function JoinFields({
         {t('sent')}
         {sent.times.map((time) => (
           <span key={time.start} className="block text-meta text-text-2">
-            {t('suits', { start: new Date(time.start), end: new Date(time.end), timeZone })}
+            {t('suits', { start: new Date(time.start), end: new Date(time.end), timeZone: zoneLabel(timeZone) })}
           </span>
         ))}
       </p>
@@ -54,7 +54,9 @@ export function JoinFields({
       />
       {join.willJoin && (
         <fieldset className="flex flex-col gap-2" aria-describedby={toFix ? `${id}-fix` : undefined}>
-          <legend className="mb-1 text-meta font-semibold text-text">{t('times', { name, timeZone })}</legend>
+          <legend className="mb-1 text-meta font-semibold text-text">
+            {t('times', { name, timeZone: zoneLabel(timeZone) })}
+          </legend>
           {join.times.map((time, i) => (
             // The rows are only added, never reordered, so the index is stable.
             // oxlint-disable-next-line react/no-array-index-key

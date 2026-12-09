@@ -10,7 +10,7 @@ import {
   type DataTableColumn,
   type StatusBadgeStatus,
 } from '@credalent/ui';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Archive, Pencil, Plus } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
@@ -104,7 +104,7 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
         onClick={() => (confirming ? onDelete() : setConfirming(true))}
         onBlur={() => setConfirming(false)}
       >
-        {confirming ? t('confirmRemove') : <Trash2 aria-hidden="true" className="size-4" />}
+        {confirming ? t('confirmRemove') : <Archive aria-hidden="true" className="size-4" />}
       </Button>
     </div>
   );

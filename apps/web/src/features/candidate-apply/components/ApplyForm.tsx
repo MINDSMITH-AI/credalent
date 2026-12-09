@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Checkbox, Chip, FilePicker, Input, Label } from '@credalent/ui';
+import { Button, buttonClassName, Checkbox, FilePicker, Input, Label } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId, type ReactNode } from 'react';
@@ -9,9 +9,7 @@ import { NAME_MAX } from '@credalent/candidates';
 
 // AIV-P3-008: the apply form, ported from the CApply artboards (docs/01-design/artboards/CApply.dc.html to CApply5):
 // one template, with the job's title and its two heaviest competencies as props. Deviations:
-// - the Plus tag is a neutral chip, not the highlighter: DESIGN.md keeps the highlighter for cited evidence, and a Plus
-//   teaser is not evidence; the teasers show no price and "See an example" links nowhere until the tailored CV exists
-//   (AIV-P4-013), and the second teaser waits for portfolio attach (AIV-P4-018);
+// - no Plus rows until Plus can be bought (AIV-P1-331); the tailored CV (AIV-P4-013) and portfolio attach (AIV-P4-018) bring them back;
 // - the CV picker is the shared FilePicker, whose progress, status and error lines the artboard does not draw; it is
 //   a drop zone with a selected-file row (AIV-P1-376), which the artboard does not draw;
 // - optional fields carry the word "Optional" and Send stays disabled until the consent box is ticked, with the reason
@@ -198,7 +196,6 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             error={cvError}
             onSelect={([file]) => file && model.onFile(file)}
           />
-          <PlusTeaser text={t('plusCv')} />
         </section>
         <section aria-labelledby={`${id}-work`} className={card}>
           <h2 id={`${id}-work`} className={sectionTitle}>
@@ -229,7 +226,6 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
             </div>
           ))}
           {errors.workLinks && <Message id={`${id}-links-error`}>{t(`errors.${errors.workLinks}`)}</Message>}
-          <PlusTeaser text={t('plusEvidence')} />
         </section>
         <div className="flex flex-col gap-1.5">
           <Checkbox
@@ -257,17 +253,6 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
         </div>
       </form>
     </div>
-  );
-}
-
-/** A Plus-only row, shown as a teaser: no price, nothing to press (the shared chip, ink not the highlighter). */
-function PlusTeaser({ text }: { text: string }) {
-  const t = useTranslations('candidate.apply');
-  return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3">
-      <Chip>{t('plus')}</Chip>
-      <span>{text}</span>
-    </p>
   );
 }
 

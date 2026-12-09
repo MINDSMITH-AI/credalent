@@ -1,10 +1,10 @@
 import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 
-// AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per skill, the
+// AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
 // strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer:
 // Sara Al Qahtani (68%), Arjun Menon (64%), Tarek Mansour (63%), Huda Al Mansoori (61%), Daniel Novak (55%) and Priya
 // Nair (49%); only Sara, Arjun, Huda and Daniel have skill levels written, and nobody is suggested Interview, so the page
@@ -17,7 +17,9 @@ const AP = 'ap@example.com';
 async function compare(page: Page, names: string[]) {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
+  const job = page.getByRole('link', { name: 'Senior AI Engineer' });
+  await hydrated(job); // a click before React has hydrated the link is lost
+  await job.click();
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
@@ -27,20 +29,22 @@ async function compare(page: Page, names: string[]) {
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
   await expectSharedHeader(page, 'Compare candidates', 'Jobs');
 }
-const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared skill by skill' });
+const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
 const row = (page: Page, name: string) => grid(page).getByRole('row', { name: new RegExp(`^${name}`) });
 const lines = (page: Page) => page.getByRole('region', { name: 'What the figures say' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
 const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'];
 const SIX = ['Priya Nair', 'Daniel Novak', 'Huda Al Mansoori', 'Tarek Mansour', 'Arjun Menon', 'Sara Al Qahtani'];
 
-test('Scenario: Three compared, one row per skill, with computed stars and recommendation lines', async ({ page }) => {
+test('Scenario: Three compared, one row per competency, with computed stars and recommendation lines', async ({
+  page,
+}) => {
   await compare(page, TRIO);
   await expect(page).toHaveTitle('Compare candidates · Credalent');
-  await expect(page.getByText('One row per skill. ★ marks who is strongest on it.')).toBeVisible();
+  await expect(page.getByText('One row per competency. ★ marks who is strongest on it.')).toBeVisible();
   // Each column: the match, the name and the suggestion.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
-    'Skill',
+    'Competency',
     '68%matchSara Al QahtaniVerify first',
     '64%matchArjun MenonVerify first',
     '61%matchHuda Al MansooriVerify first',
@@ -58,12 +62,12 @@ test('Scenario: Three compared, one row per skill, with computed stars and recom
       .getByRole('img', { name: /^Arabic and bilingual NLP: 0 proven/ }),
   ).toBeVisible();
   await expect(arabic.getByRole('img', { name: 'Strongest' })).toHaveCount(1);
-  await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one skill's best level is below the need: no ★ (AIV-P1-386)
+  await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one competency’s best level is below the need: no ★ (AIV-P1-386)
   // The overall row: skills won and the verified share.
   await expect(row(page, 'Overall').getByRole('cell')).toHaveText([
-    'Strongest on 3 skills0% verified',
-    'Strongest on 1 skill23% verified',
-    'Strongest on 1 skill16% verified',
+    'Strongest on 3 competencies0% verified',
+    'Strongest on 1 competency23% verified',
+    'Strongest on 1 competency16% verified',
   ]);
   // Nobody is suggested Interview: no safest pick; the first two ★ holders, in rank order, get a line each.
   await expect(lines(page)).not.toContainText('safest pick');
@@ -242,7 +246,7 @@ for (const theme of themes) {
     // The page, the date prepared and "Confidential", in ink.
     const heading = page.getByRole('heading', { level: 1, name: 'Compare candidates' });
     expect(await css(heading, 'color')).toBe('rgb(27, 23, 32)');
-    await expect(page.getByText(/^Prepared \d{1,2} [A-Z][a-z]{2} \d{4} · Confidential$/)).toBeVisible();
+    await expect(page.getByText(/^Prepared \d{1,2} [A-Z][a-z]+ \d{4} · Confidential$/)).toBeVisible();
     // Every candidate, the lines, the trade-offs, and every citation and value-basis marker shown on screen.
     for (const name of TRIO)
       await expect(grid(page).getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();

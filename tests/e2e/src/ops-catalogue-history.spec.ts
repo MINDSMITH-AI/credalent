@@ -18,7 +18,7 @@ test('Scenario: The list shows each version with its reason: the last row is ver
   await expect(page).toHaveURL('/ops/master-data/versions');
   await expect(page).toHaveTitle('Master data versions');
   const table = page.getByRole('table', { name: 'Published master data versions' });
-  await expect(table.getByRole('columnheader', { name: 'Published (Asia/Dubai)' })).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: 'Published (Gulf time)' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('ops.catalogue'); // AIV-P1-371: no raw message key
   const last = table.getByRole('row').last();
   await expect(last).toContainText('Version 1');
@@ -26,7 +26,7 @@ test('Scenario: The list shows each version with its reason: the last row is ver
   await expect(last).toContainText(SEED_REASON);
   await expect(last).toContainText('First version');
   await expect(last).toContainText('No eval run');
-  await expect(last).toContainText(/\d{1,2} \w{3} \d{4} \d{2}:\d{2}/);
+  await expect(last).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4} \d{2}:\d{2}/);
 
   // Scenario: A version's detail, read-only: version 1 has nothing before it and no edit controls.
   await last.getByRole('link', { name: 'Version 1' }).focus();

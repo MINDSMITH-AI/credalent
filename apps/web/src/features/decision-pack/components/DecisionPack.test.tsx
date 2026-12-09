@@ -42,7 +42,7 @@ const sara: MemberSummary = {
     citations: [
       {
         itemId: NOTE,
-        label: "Interviewer's scorecard, 18 Nov 2026",
+        label: "Interviewer's scorecard, 18 November 2026",
         quote: 'defended the merchant assistant',
         claim: false,
       },
@@ -129,7 +129,7 @@ describe('DecisionPack', () => {
         member('p2', 'Arjun Menon', { status: 'preparing' }),
       ]),
     );
-    expect(screen.getByText('Added by Ayesha Perera on 25 Nov 2026')).toBeTruthy();
+    expect(screen.getByText('Added by Ayesha Perera on 25 November 2026')).toBeTruthy();
     expect(screen.getAllByText(/^Added by/)).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Arjun Menon' })).toBeTruthy();
     // AIV-P1-116: the branded preview of this pack.
@@ -151,7 +151,7 @@ describe('DecisionPack', () => {
     };
     show(page([youssef]));
     const card = screen.getByRole('region', { name: 'Youssef Aziz' });
-    expect(within(card).getByText(/^31 now · 0 when added on \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    expect(within(card).getByText(/^31 now · 0 when added on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
     expect(within(card).getByText('Changed by: Round 1 scorecard')).toBeTruthy();
     const results = within(card).getByRole('list', { name: 'Interview results' });
     expect(results.textContent).toBe(
@@ -212,7 +212,7 @@ describe('DecisionPack', () => {
     );
     const profile = `/app/candidates/p1?job=${JOB}`;
     expect(
-      ['Source: llm-eval-harness', 'Source: CV', "Source: Interviewer's scorecard, 18 Nov 2026"].map((name) =>
+      ['Source: llm-eval-harness', 'Source: CV', "Source: Interviewer's scorecard, 18 November 2026"].map((name) =>
         within(card).getByRole('link', { name }).getAttribute('href'),
       ),
     ).toEqual([`${profile}#evidence-${REPO}`, `${profile}#evidence-${CV}`, `${profile}#evidence-${NOTE}`]);

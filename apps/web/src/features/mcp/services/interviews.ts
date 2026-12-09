@@ -43,7 +43,7 @@ import {
 // the app's own contract call, audited with `via: connector`; reads that name candidates are audited
 // `connector.tool_called` (ADR-021 point 5).
 
-// shortcut: workspaces carry no time zone yet, so times are in the default (Gulf Standard Time), as on every page;
+// shortcut: workspaces carry no time zone yet, so times are in the default (Gulf time), as on every page;
 // read the workspace's once it has one.
 const TZ = defaultTimeZone;
 const translations = () => getTranslations(defaultLocale, defaultTimeZone);

@@ -105,12 +105,12 @@ test('the keyboard path: from the lists into a pack, then Delete asks once more'
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Payments and fintech' })).toBeVisible();
   const name = 'Idempotent payment APIs and retries';
-  await page.getByRole('button', { name: `Delete ${name}` }).focus();
+  await page.getByRole('button', { name: `Retire ${name}` }).focus();
   await page.keyboard.press('Enter');
   // Focus stays on the button; moving away cancels, so nothing is deleted.
-  await expect(page.getByRole('button', { name: `Confirm delete ${name}` })).toBeFocused();
+  await expect(page.getByRole('button', { name: `Confirm retire ${name}` })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: `Delete ${name}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Retire ${name}` })).toBeVisible();
 });
 
 test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
@@ -123,7 +123,7 @@ test('Scenario Outline: Fairness is enforced on save', async ({ page }) => {
   for (const [i, starter] of ['Cloud IAM', 'Network policy', 'Audit logging', 'Ex-Big Four experience'].entries())
     await dialog.getByLabel(`Starter competency ${i + 1}`).fill(starter);
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText('A competency is a skill with evidence, never an employer.');
+  await expect(dialog.getByRole('alert')).toHaveText('A competency is something evidence can show, never an employer.');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(entry(page, 'Cloud security')).toHaveCount(0);
 });

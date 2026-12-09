@@ -39,7 +39,7 @@ export function ListedProfiles({
                   {t(`candidateProfile.listedProfile.${claim.status === 'pending' ? 'pendingTitle' : 'title'}`)}
                 </h3>
                 {/* SAFETY: a claim is called a claim and never verified (AGENTS.md 1.6). */}
-                <ProvenanceTag provenance="claim" label={t('rubric.strength.claim')} />
+                <ProvenanceTag provenance="claim" label={t('evidence.strength.claim')} />
               </div>
               <p className="text-body text-text">{t('rubric.strengthMeaning.claim')}</p>
               {claim.login && (

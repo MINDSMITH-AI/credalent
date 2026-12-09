@@ -1,9 +1,10 @@
 import { useTranslations } from '@credalent/i18n/react';
 import type { SettingsSectionId } from '../domain/settings.ts';
 
+// No colour transition: the marked link moves as the page scrolls, and a fade in flight reads as low contrast to axe.
 const link =
   'flex min-h-10 items-center rounded-control px-3.5 text-body font-semibold text-text-2 pointer-coarse:min-h-11 ' +
-  'transition-colors duration-120 ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
+  'hover:bg-surface-subtle hover:text-text ' +
   'aria-[current=true]:bg-action aria-[current=true]:text-on-action';
 
 /** "Settings sections" (AIV-P1-108): a link to each section on the page, the one in view marked `aria-current`. */

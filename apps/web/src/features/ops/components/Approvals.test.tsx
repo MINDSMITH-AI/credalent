@@ -36,12 +36,12 @@ describe('Scenario: The operator approves (the list)', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Workspace', 'Type', 'Created (Asia/Dubai)', 'Waiting', 'Creator', 'Decision']);
+    ).toEqual(['Workspace', 'Type', 'Created (Gulf time)', 'Waiting', 'Creator', 'Decision']);
     expect(
       within(table)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['Nadia Freelance', 'In-house team', '19 Nov 2026', '1 day', 'nadia@example.com', 'Approve']);
+    ).toEqual(['Nadia Freelance', 'In-house team', '19 November 2026', '1 day', 'nadia@example.com', 'Approve']);
   });
 });
 

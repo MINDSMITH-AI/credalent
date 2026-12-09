@@ -37,8 +37,8 @@ describe('Scenario Outline: Every value carries its basis', () => {
 });
 
 const provenances: [Provenance, string][] = [
-  ['corroborated', 'Independently corroborated'],
-  ['submitted', 'Candidate-submitted'],
+  ['corroborated', 'Confirmed by a second source'],
+  ['submitted', 'Sent by the candidate'],
   ['interviewer', "Interviewer's word"],
   ['claim', 'Claim awaiting validation'],
   ['contradictory', 'Contradictory'],
@@ -81,6 +81,7 @@ const strengths: [Strength, string, number][] = [
   ['medium', 'Medium', 2],
   ['supporting', 'Supporting', 1],
   ['claim', 'Claim only', 0],
+  ['none', 'No evidence yet', 0],
 ];
 
 describe('Scenario: Strength is neutral ink', () => {
@@ -90,7 +91,7 @@ describe('Scenario: Strength is neutral ink', () => {
       <StrengthMeter strength={strength} label={label} countsAsZeroLabel="Counts as zero" />,
     );
     expect(screen.getByText(label)).toBeTruthy();
-    const segments = [...container.querySelectorAll('[aria-hidden="true"] > span')];
+    const segments = [...container.querySelectorAll('[aria-hidden="true"] > span:not([data-dash])')];
     expect(segments).toHaveLength(3);
     expect(segments.filter((s) => tokenClass(s, 'bg') !== '')).toHaveLength(on);
     expect(classesUnder(container).filter((c) => /-(ok|warn|err|info)-/.test(c))).toEqual([]);
@@ -103,6 +104,18 @@ describe('Scenario: Strength is neutral ink', () => {
     expect(
       contrast(resolveColour(filled, theme) ?? '', resolveColour('bg-surface', theme) ?? ''),
     ).toBeGreaterThanOrEqual(3);
+  });
+
+  // SAFETY: mutation check: the claim's `score-hatch` class removed -> this test failed (a claim drew the same empty meter as nothing)
+  it('AIV-P1-324: a claim draws a hatched segment and nothing cited an empty meter with a dash, so they differ', () => {
+    const claim = render(<StrengthMeter strength="claim" label="Claim only" />).container;
+    const none = render(<StrengthMeter strength="none" label="No evidence yet" />).container;
+    expect(claim.querySelectorAll('.score-hatch')).toHaveLength(1);
+    expect(claim.textContent).toBe('Claim only');
+    expect(none.querySelectorAll('.score-hatch')).toHaveLength(0);
+    expect(none.querySelector('[data-dash]')).not.toBeNull();
+    expect(claim.querySelector('[data-dash]')).toBeNull();
+    expect(none.textContent).toContain('No evidence yet');
   });
 
   it('"Claim only" can show "Counts as zero", other strengths never do', () => {

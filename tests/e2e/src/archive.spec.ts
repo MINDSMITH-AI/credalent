@@ -112,7 +112,7 @@ test('Scenario: Archive one person after a preview, by keyboard; the profile say
 
   await show(page, 'Archived');
   const row = personRow(page, HALA);
-  await expect(row).toContainText(/Archived by Ayesha Perera on \d{1,2} \w{3} \d{4}: Moved abroad/);
+  await expect(row).toContainText(/Archived by Ayesha Perera on \d{1,2} [A-Z][a-z]+ \d{4}: Moved abroad/);
   // The profile still opens, with the icon and the word.
   await row.getByRole('link', { name: HALA }).click();
   await expect(page.getByRole('heading', { level: 1, name: HALA })).toBeVisible();

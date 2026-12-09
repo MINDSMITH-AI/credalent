@@ -45,13 +45,13 @@ describe('ScoreHistory', () => {
     wrap(<ScoreHistory steps={HISTORY} title="Interview history and score changes" headingId="history" />);
     expect(screen.getByRole('heading', { level: 2, name: 'Interview history and score changes' })).toBeDefined();
     const [round, assessed] = screen.getAllByRole('listitem');
-    expect(round?.textContent).toContain('Round 1 · 14 Nov 2026');
+    expect(round?.textContent).toContain('Round 1 · 14 November 2026');
     expect(round?.textContent).toContain(
       'LLM systems in production: Supporting to Medium. Walked through the refusal path.',
     );
     expect(round?.textContent).toContain('Cost and reliability: no change. Could not produce figures in the call.');
     expect(round?.textContent).toContain('Evidence score 55 to 67, out of 100.');
-    expect(assessed?.textContent).toContain('Evidence assessed · 10 Nov 2026');
+    expect(assessed?.textContent).toContain('Evidence assessed · 10 November 2026');
     expect(assessed?.textContent).toContain('First assessment. Evidence score 55 of 100.');
     // The profile names nobody; the Audit trail does.
     expect(screen.queryByText(/by /)).toBeNull();
@@ -73,7 +73,7 @@ describe('ScoreHistory', () => {
     };
     wrap(<ScoreHistory steps={[step as HistoryView[number]]} title="History" headingId="history" />);
     expect(screen.getByRole('listitem').textContent).toBe(
-      `Evidence assessed · 12 Nov 2026${line}Evidence score 55 to 49, out of 100.`,
+      `Evidence assessed · 12 November 2026${line}Evidence score 55 to 49, out of 100.`,
     );
   });
 
@@ -85,7 +85,7 @@ describe('ScoreHistory', () => {
   it('Audit trail: says who made each change', () => {
     wrap(<ScoreHistory steps={HISTORY} title="Audit trail" headingId="audit-trail" withActor />);
     const [round, assessed] = screen.getAllByRole('listitem');
-    expect(round?.textContent).toContain('· 14 Nov 2026, 13:00 (Asia/Dubai) · by Lina Haddad');
+    expect(round?.textContent).toContain('· 14 November 2026, 13:00 (Gulf time) · by Lina Haddad');
     expect(assessed?.textContent).toContain('· by Credalent');
   });
 

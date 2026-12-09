@@ -62,7 +62,7 @@ async function schedule(page: Page, name: Name, time: Date) {
   await expect(() => page.getByRole('button', { name: `Schedule ${name}` }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(time.toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill(`${String(time.getUTCHours() + 4).padStart(2, '0')}:00`);
+  await dialog.getByLabel('Time (Gulf time)').fill(`${String(time.getUTCHours() + 4).padStart(2, '0')}:00`);
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   return dialog.getByRole('region', { name: `Preview: invitation to ${name}` });
 }

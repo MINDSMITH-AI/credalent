@@ -151,7 +151,7 @@ async function schedule(page: import('@playwright/test').Page, name: string, tim
   await expect(() => page.getByRole('button', { name: `Schedule ${name}` }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill(time);
+  await dialog.getByLabel('Time (Gulf time)').fill(time);
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   return dialog.getByRole('region', { name: `Preview: invitation to ${name}` });
 }
@@ -269,9 +269,9 @@ for (const theme of themes)
     await open.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Reschedule Round 1' });
-    await expect(dialog.getByLabel('Time (Asia/Dubai)')).toHaveValue(from);
+    await expect(dialog.getByLabel('Time (Gulf time)')).toHaveValue(from);
     await expectAccessible(page);
-    await dialog.getByLabel('Time (Asia/Dubai)').fill(to);
+    await dialog.getByLabel('Time (Gulf time)').fill(to);
     await page.keyboard.press('Enter');
     const card = dialog.getByRole('region', { name: 'Preview: invitation to Arjun Menon' });
     await expect(card).toContainText('An invitation you already sent shows the old time.');

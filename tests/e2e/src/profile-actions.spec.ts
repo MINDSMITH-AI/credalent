@@ -195,7 +195,7 @@ for (const theme of themes) {
     await expect(page).toHaveTitle('Senior AI Engineer: Interviews · Credalent');
     await expect(
       page.getByText(
-        'No candidate is chosen for interview yet. On the ranking, tick the candidates to interview and choose “Choose for interview”. Nobody is contacted.',
+        'No candidate is invited to interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('table', { name: 'Interviews' })).toHaveCount(0);
@@ -324,7 +324,7 @@ test('Scenario: Invite to interview from the profile, then schedule and start th
   await expect(() => daniel.getByRole('button', { name: 'Schedule Daniel Novak' }).click({ timeout: 1000 })).toPass();
   const dialog = page.getByRole('dialog', { name: 'Schedule Round 1' });
   await dialog.getByLabel('Date').fill(new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
   await dialog.getByRole('button', { name: 'Not now' }).click();
@@ -445,7 +445,7 @@ for (const theme of themes) {
     await signIn(page, { email: creator });
     await openProfile(page, 'Maria Santo');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const dialog = page.getByRole('dialog', { name: "Correct the candidate's name" });
+    const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
     await expect(async () => {
       await page.getByRole('button', { name: 'Correct name' }).click({ timeout: 1000 });
       await expect(dialog).toBeVisible({ timeout: 1000 });
@@ -466,7 +466,7 @@ for (const theme of themes) {
 test('Scenario: The recruiter can correct a name, audited, by keyboard', async ({ page }) => {
   await signIn(page, { email: creator });
   await openProfile(page, 'Maria Santo');
-  const dialog = page.getByRole('dialog', { name: "Correct the candidate's name" });
+  const dialog = page.getByRole('dialog', { name: 'Correct the candidate’s name' });
   const open = page.getByRole('button', { name: 'Correct name' });
   await expect(async () => {
     await open.focus();

@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ConsentLines } from './ConsentLines.tsx';
 
-// AIV-P1-200: what the people who run the interview read of the candidate's answers. Synthetic cast only.
+// AIV-P1-200: what the people who run the interview read of the candidate’s answers. Synthetic cast only.
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
@@ -18,7 +18,7 @@ const lines = (consent: Parameters<typeof ConsentLines>[0]['consent']) => {
       <ConsentLines consent={consent} scheduledAt="2026-12-08T10:00:00.000Z" />
     </IntlProvider>,
   );
-  return within(screen.getByRole('list', { name: "Candidate's answers" }));
+  return within(screen.getByRole('list', { name: 'Candidate’s answers' }));
 };
 
 describe('ConsentLines', () => {
