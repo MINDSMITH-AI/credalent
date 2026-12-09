@@ -8,9 +8,9 @@ import { expect, test } from './csp.ts';
 // `window.mcpHost` is declared in mcp-ranking-widget.spec.ts.
 
 const ORIGIN = 'https://app.credalent.example';
-const SARA = '00000000-0000-4000-8000-000000000001';
+const YARA = '00000000-0000-4000-8000-000000000001';
 const JOB = '0d3c1b52-7a4e-4f61-9b2a-5c8e7d6f1a20';
-const PROFILE = `${ORIGIN}/app/candidates/${SARA}?job=${JOB}`;
+const PROFILE = `${ORIGIN}/app/candidates/${YARA}?job=${JOB}`;
 const cite = (kind: string, label: string, anchor: string) => ({
   kind,
   label,
@@ -18,13 +18,16 @@ const cite = (kind: string, label: string, anchor: string) => ({
   link: `${PROFILE}#evidence-item-${anchor}`,
 });
 
-/** Sara Al Qahtani's get_candidate_evidence result for "Senior AI Engineer", as the tool returns it. */
-const sara = {
+/**
+ * A get_candidate_evidence result for "Senior AI Engineer", as the tool returns it. A fixture name, not a persona, beside
+ * made-up figures (AIV-P1-073: a persona shows only what assess() computes for them).
+ */
+const yara = {
   content: [{ type: 'text', text: 'evidence' }],
   structuredContent: {
-    candidateId: SARA,
+    candidateId: YARA,
     jobId: JOB,
-    name: 'Sara Al Qahtani',
+    name: 'Yara Haddad',
     state: 'assessed',
     basis: 'observed',
     score: { backed: 36, upTo: 64, basis: 'observed', text: '36 of 100 backed by evidence · up to 64 if claims hold' },
@@ -86,15 +89,15 @@ const sara = {
   },
 };
 const PREVIEW_SUMMARY =
-  'Request evidence from Sara Al Qahtani for Senior AI Engineer. It asks for:\n' +
+  'Request evidence from Yara Haddad for Senior AI Engineer. It asks for:\n' +
   '1. States they built a Gulf Arabic evaluation set. Nothing to inspect yet.\n' +
   'Sent to the candidate’s email on file.\nNothing is sent until you confirm.';
 const preview = {
   content: [{ type: 'text', text: PREVIEW_SUMMARY }],
   structuredContent: {
-    candidate: 'Sara Al Qahtani',
+    candidate: 'Yara Haddad',
     items: ['States they built a Gulf Arabic evaluation set. Nothing to inspect yet.'],
-    message: 'Hi Sara, could you share the evaluation set you described?',
+    message: 'Hi Yara, could you share the evaluation set you described?',
     followUp: 'Follow up automatically after 2 days, at most twice',
     link: PROFILE,
     summary: PREVIEW_SUMMARY,
@@ -120,8 +123,8 @@ const cardFrame = (page: Page): Frame => {
 
 test('Scenario: The card shows scores, provenance, strength and gaps', async ({ page }) => {
   const card = await openCard(page, 'light');
-  await deliver(page, sara);
-  await expect(card.getByRole('heading', { name: 'Sara Al Qahtani' })).toBeVisible();
+  await deliver(page, yara);
+  await expect(card.getByRole('heading', { name: 'Yara Haddad' })).toBeVisible();
   await expect(card.getByRole('img', { name: '36 of 100 backed by evidence · up to 64 if claims hold' })).toBeVisible();
   await expect(card.getByText('Observed', { exact: true })).toBeVisible();
   const evaluation = card
@@ -155,14 +158,14 @@ test('Scenario: The card shows scores, provenance, strength and gaps', async ({ 
 
 test('Scenario: Request evidence goes through the preview tool', async ({ page }) => {
   const card = await openCard(page, 'light');
-  await deliver(page, sara);
+  await deliver(page, yara);
   await card.getByRole('button', { name: 'Request evidence' }).click();
   // SAFETY: mutation check: the card passed a confirmationId on its call -> this test failed
   await expect
     .poll(() => sent(page, 'tools/call'))
     .toEqual([
       expect.objectContaining({
-        params: { name: 'request_evidence', arguments: { candidateId: SARA, jobId: JOB } },
+        params: { name: 'request_evidence', arguments: { candidateId: YARA, jobId: JOB } },
       }),
     ]);
   const [call] = await sent(page, 'tools/call');
@@ -183,11 +186,11 @@ test('Scenario: Request evidence goes through the preview tool', async ({ page }
 
 test('a refused request shows why, and no preview', async ({ page }) => {
   const card = await openCard(page, 'light');
-  await deliver(page, sara);
+  await deliver(page, yara);
   await card.getByRole('button', { name: 'Request evidence' }).click();
   await expect.poll(async () => (await sent(page, 'tools/call')).length).toBe(1);
   const [call] = await sent(page, 'tools/call');
-  const why = 'Sara Al Qahtani already has a request sent for this job. Open it in Credalent: ' + PROFILE;
+  const why = 'Yara Haddad already has a request sent for this job. Open it in Credalent: ' + PROFILE;
   await page.evaluate(([id, result]) => window.mcpHost?.answer(id, result), [
     call?.id ?? 0,
     { isError: true, content: [{ type: 'text', text: why }] },
@@ -199,8 +202,8 @@ test('a refused request shows why, and no preview', async ({ page }) => {
 for (const theme of themes)
   test(`Scenario Outline: Accessible in both themes (${theme})`, async ({ page }) => {
     const card = await openCard(page, theme);
-    await deliver(page, sara);
-    await expect(card.getByRole('heading', { name: 'Sara Al Qahtani' })).toBeVisible();
+    await deliver(page, yara);
+    await expect(card.getByRole('heading', { name: 'Yara Haddad' })).toBeVisible();
     await expect(card.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
 
@@ -236,7 +239,7 @@ test('Scenario: Not assessed yet', async ({ page }) => {
   await deliver(page, {
     content: [{ type: 'text', text: 'reading' }],
     structuredContent: {
-      ...sara.structuredContent,
+      ...yara.structuredContent,
       state: 'reading',
       basis: 'not_yet_available',
       score: null,
@@ -260,8 +263,8 @@ test('the card holds no secret and stores nothing', async ({ page }) => {
   for (const secret of [/access_token/i, /refresh_token/i, /Bearer /, /@example\.com/])
     expect(html).not.toMatch(secret);
   expect(html).toContain("connect-src 'none'");
-  await deliver(page, sara);
-  await expect(card.getByRole('heading', { name: 'Sara Al Qahtani' })).toBeVisible();
+  await deliver(page, yara);
+  await expect(card.getByRole('heading', { name: 'Yara Haddad' })).toBeVisible();
   expect(
     await cardFrame(page).evaluate(async () => ({
       local: localStorage.length,

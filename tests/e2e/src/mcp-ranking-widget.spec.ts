@@ -20,19 +20,9 @@ declare global {
 
 const JOB = '0d3c1b52-7a4e-4f61-9b2a-5c8e7d6f1a20';
 const ORIGIN = 'https://app.credalent.example';
-const CAST = [
-  'Sara Al Qahtani',
-  'Arjun Menon',
-  'Huda Al Mansoori',
-  'Tarek Mansour',
-  'Rana Malik',
-  'Daniel Novak',
-  'Priya Nair',
-  'Omar Al Suwaidi',
-  'Maria Santos',
-];
 const id = (rank: number) => `00000000-0000-4000-8000-${String(rank).padStart(12, '0')}`;
-const nameOf = (rank: number) => CAST[rank - 1] ?? `Candidate ${rank}`;
+// AIV-P1-073: no persona's name beside a made-up score; the seeded personas' scores are what assess() computes.
+const nameOf = (rank: number) => `Candidate ${rank}`;
 
 /** One ranked candidate as get_ranking returns it: lower ranks have lower backed scores, down to 0. */
 const candidate = (rank: number) => {
@@ -118,7 +108,7 @@ test('Scenario: The widget shows the ranking with scores, bases and sources', as
   await expect(widget.getByText('20 of 25 assessed')).toBeVisible();
   await expect(widget.getByText('Observed', { exact: true })).toBeVisible();
   const first = rows(widget).first();
-  await expect(first).toContainText('1Sara Al Qahtani');
+  await expect(first).toContainText('1Candidate 1');
   await expect(
     first.getByRole('img', { name: '76 of 100 backed by evidence · up to 88 if claims hold' }),
   ).toBeVisible();
@@ -137,7 +127,7 @@ test('Scenario: The widget shows the ranking with scores, bases and sources', as
     );
   }
   // "Open in Credalent" asks the host to open the deep link.
-  await first.getByRole('link', { name: 'Open in Credalent: Sara Al Qahtani' }).click();
+  await first.getByRole('link', { name: 'Open in Credalent: Candidate 1' }).click();
   await expect
     .poll(() => sent(page, 'ui/open-link'))
     .toEqual([expect.objectContaining({ params: { url: `${ORIGIN}/app/candidates/${id(1)}?job=${JOB}` } })]);

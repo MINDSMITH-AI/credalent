@@ -1,21 +1,21 @@
 import { type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
+import { seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { css, expectAccessible, hydrated, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 
 // AIV-P1-047, Simple mode AIV-P1-265 (board S.5): compare the candidates ticked on the ranking, one row per competency, the
-// strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer:
-// Sara Al Qahtani (68%), Arjun Menon (64%), Huda Al Mansoori (61%), Daniel Novak (55%) and Maria Santos (31%), then
-// Tarek Mansour, not yet scored (no evidence, AIV-P1-325); Tarek has no skill levels, and
-// nobody is suggested Interview, so the page
-// names no safest pick here (the rule with one is unit- and component-tested: compare.test.ts, Compare.test.tsx). The
-// model is stubbed at the port: ai-fixtures.json answers the trio's trade-offs prompt, and fails the prompt for Arjun and
-// Huda alone with a 503.
+// strongest marked ★, computed lines, then the trade-offs. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer,
+// ranked Sara Al Qahtani, Arjun Menon, Huda Al Mansoori, Maria Santos and Daniel Novak, with the scores assess() stored
+// from their seeded evidence (AIV-P1-073: read from the database, never typed here), then Tarek Mansour, not yet scored
+// (no evidence, AIV-P1-325). Sara alone is suggested Interview, so she is the safest pick (its other cases are unit- and
+// component-tested: compare.test.ts, Compare.test.tsx). The model is stubbed at the port: ai-fixtures.json answers the
+// trio's trade-offs prompt, and fails the prompt for Arjun and Huda alone with a 503.
 const AP = 'ap@example.com';
 
 /** Ticks the named candidates on Senior AI Engineer's ranking and opens their comparison from the bulk bar. */
-async function compare(page: Page, names: string[]) {
+async function compare(page: Page, names: readonly string[]) {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   const job = page.getByRole('link', { name: 'Senior AI Engineer' });
@@ -35,21 +35,26 @@ const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compare
 const row = (page: Page, name: string) => grid(page).getByRole('row', { name: new RegExp(`^${name}`) });
 const lines = (page: Page) => page.getByRole('region', { name: 'What the figures say' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
-const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'];
-const SIX = ['Tarek Mansour', 'Maria Santos', 'Daniel Novak', 'Huda Al Mansoori', 'Arjun Menon', 'Sara Al Qahtani'];
+const TRIO = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'] as const;
+const SIX = ['Tarek Mansour', 'Daniel Novak', 'Maria Santos', 'Huda Al Mansoori', 'Arjun Menon', 'Sara Al Qahtani'];
+/** A column's score caption in the one notation (AIV-P1-328), with no range when no claim would lift it. */
+const caption = (s: { backed: number; upTo: number }) =>
+  `${s.backed} of 100 backed by evidence` + (s.upTo > s.backed ? ` · up to ${s.upTo} if claims hold` : '');
 
 test('Scenario: Three compared, one row per competency, with computed stars and recommendation lines', async ({
   page,
 }) => {
   await compare(page, TRIO);
+  const [sara, arjun, huda] = await Promise.all([seededScore(TRIO[0]), seededScore(TRIO[1]), seededScore(TRIO[2])]);
   await expect(page).toHaveTitle('Compare candidates · Credalent');
   await expect(page.getByText('One row per competency. ★ marks who is strongest on it.')).toBeVisible();
-  // Each column: the name, the suggestion and the score in the one notation (AIV-P1-328).
+  // Each column: the name, the suggestion and the score in the one notation (AIV-P1-328). Sara's checked repository
+  // verifies most of her match.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
     'Competency',
-    /^Sara Al QahtaniVerify first68 of 100 backed by evidence · up to \d+ if claims hold$/,
-    /^Arjun MenonVerify first64 of 100 backed by evidence · up to \d+ if claims hold$/,
-    /^Huda Al MansooriVerify first61 of 100 backed by evidence · up to \d+ if claims hold$/,
+    `Sara Al QahtaniInterview${caption(sara)}`,
+    `Arjun MenonNeeds evidence${caption(arjun)}`,
+    `Huda Al MansooriNeeds evidence${caption(huda)}`,
   ]);
   // Heaviest skill first, each with its weight and need.
   await expect(grid(page).getByRole('rowheader').first()).toHaveText('LLM systems in productionweight 25% · needs 4');
@@ -65,18 +70,20 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   ).toBeVisible();
   await expect(arabic.getByRole('img', { name: 'Strongest' })).toHaveCount(1);
   await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one competency’s best level is below the need: no ★ (AIV-P1-386)
-  // The overall row: skills won and the verified share.
+  // The overall row: competencies won and the verified share.
   await expect(row(page, 'Overall').getByRole('cell')).toHaveText([
-    'Strongest on 3 competencies0% verified',
-    'Strongest on 1 competency23% verified',
-    'Strongest on 1 competency16% verified',
+    `Strongest on 3 competencies${sara.verifiedPercent}% verified`,
+    `Strongest on 1 competency${arjun.verifiedPercent}% verified`,
+    `Strongest on 1 competency${huda.verifiedPercent}% verified`,
   ]);
-  // Nobody is suggested Interview: no safest pick; the first two ★ holders, in rank order, get a line each.
-  await expect(lines(page)).not.toContainText('safest pick');
-  await expect(lines(page)).toContainText('Pick Sara Al Qahtani if LLM systems in production matters most');
+  // Sara alone is suggested Interview and strictly ahead: the safest pick; the other two ★ holders get a line each.
+  await expect(lines(page)).toContainText('Sara Al Qahtani is the safest pick');
+  await expect(lines(page)).toContainText(
+    `${sara.backed - arjun.backed} points ahead on match, and ${sara.verifiedPercent}% of it is verified. Strongest on 3 of 6 competencies.`,
+  );
   await expect(lines(page)).toContainText('Pick Arjun Menon if Python service engineering matters most');
-  await expect(lines(page)).toContainText('The strongest of those compared there. Suggestion: verify first.');
-  await expect(lines(page)).not.toContainText('Huda Al Mansoori');
+  await expect(lines(page)).toContainText('Pick Huda Al Mansoori if Arabic and bilingual NLP matters most');
+  await expect(lines(page)).toContainText('Stronger than Sara Al Qahtani there.');
   // "Change selection" goes back to the ranking with the same three still ticked.
   await page.getByRole('link', { name: 'Change selection' }).click();
   await expect(page.getByRole('region', { name: 'Bulk actions' }).getByRole('status')).toHaveText('3 selected');
@@ -163,9 +170,13 @@ test('Scenario: Trade-offs cite evidence, asked for by keyboard', async ({ page 
   await expect(work).toContainText('Cited evidence for Sara Al Qahtani:');
   await expect(work.locator('mark')).toHaveText('cited evidence authored 412 of 460 commits');
   await expect(work).toContainText('Source: llm-eval-harness');
+  // The gap between the highest and lowest stored backed score (whether claims could change it is unit-tested).
+  const backed = (await Promise.all(TRIO.map((name) => seededScore(name)))).map((s) => s.backed);
   await expect(tradeoffs(page)).toContainText(
-    '7 points separate the 3 candidates. If the open claims hold, they can change this order.',
+    `${Math.max(...backed) - Math.min(...backed)} points separate the 3 candidates.`,
   );
+  // No one's claim range reaches the top backed score, so claims could not change the order.
+  await expect(tradeoffs(page)).not.toContainText('If the open claims hold, they can change this order.');
   await work.getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
   expect(new URL(page.url()).hash).toMatch(/^#evidence-[0-9a-f-]{36}$/);
