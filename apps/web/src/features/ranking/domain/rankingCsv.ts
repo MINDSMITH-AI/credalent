@@ -1,4 +1,7 @@
 // A job's ranking as CSV (AIV-P1-209): every candidate in ranking order, the numbers and bases the page shows. Pure.
+// Two figures differ from the page on purpose: a one-row claims-only band shows its number here where the page says
+// "Claims only"; and the missing count holds every missing competency the ranking names, where the page leaves out ids
+// the approved guide no longer lists when the guide is newer than the ranking (the file's figure is the fuller one).
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import type { getTranslations } from '@credalent/i18n';
 import { cell } from '@/features/audit-trail/domain/auditCsv.ts';
@@ -53,7 +56,11 @@ export function rankingCsv(t: T, { exportedAt, guideVersion, rows }: RankingExpo
     [t('ranking.export.intro')],
     ...rows.map(({ name, stage, score }) => [
       // A claims-only band reads "3–5", as on screen: never a single rank its order does not hold.
-      score ? (score.tiedTo ? `${score.rank}–${score.tiedTo}` : String(score.rank)) : na,
+      score
+        ? score.tiedTo
+          ? t('ranking.export.tied', { from: score.rank, to: score.tiedTo })
+          : String(score.rank)
+        : na,
       name && name !== UNNAMED_APPLICANT ? name : t('ranking.unnamed'),
       score ? String(score.backedScore) : na,
       score ? String(score.upperBound) : na,

@@ -3739,6 +3739,7 @@
       "button": "Export CSV",
       "hint": "Every candidate in ranking order, whatever the filters show. No contact details.",
       "intro": "Ranking orders attention. Nobody is rejected by it.",
+      "tied": "{from}–{to}",
       "columns": {
         "rank": "Rank",
         "candidate": "Candidate",

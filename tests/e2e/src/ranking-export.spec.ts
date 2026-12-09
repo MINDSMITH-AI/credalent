@@ -3,11 +3,12 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db/client';
 import { createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { approvedWorkspace } from './workspaces.ts';
+import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-209: "Export CSV" on the ranking of AP's workspace "Demo" (seed.ts), Senior AI Engineer. The file holds every
 // candidate the page lists, in ranking order, with no contact detail. Scores are not asserted: the seed's figures move;
@@ -29,8 +30,7 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
     if (await showAll.isVisible()) await showAll.click({ timeout: 1000 });
     await expect(rows).toHaveCount(total, { timeout: 1000 });
   }).toPass();
-  const onPage = total;
-  expect(onPage).toBeGreaterThan(0);
+  expect(total).toBeGreaterThan(0);
 
   const link = page.getByRole('link', { name: 'Export CSV' });
   await expect(link).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]{36}\/ranking\/export$/);
@@ -45,35 +45,48 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   const lines = text.split('\r\n').slice(0, -1);
   expect(lines[0]).toMatch(/^"Rank","Candidate",/);
   expect(lines[1]).toBe('"Ranking orders attention. Nobody is rejected by it."');
-  expect(lines.length - 2).toBe(onPage);
+  expect(lines.length - 2).toBe(total);
   expect(text).not.toMatch(/@|\+\d{6}/);
 });
 
-// Scenario: A job with no candidates still offers Export CSV, and the file holds the header and the intro line only.
-test('Scenario: An empty job offers Export CSV, by keyboard, with the header and the intro line only', async ({
-  page,
-}) => {
+// A workspace of its own: a job with no applicants, and a hiring owner granted that job, so the refusal below is the
+// export's own and not the job scope's.
+let admin: string;
+let owner: string;
+let jobId: string;
+test.beforeAll(async () => {
   const stamp = Date.now();
-  const email = `ayesha+rankexport-${stamp}@example.com`;
-  const made = await approvedWorkspace(email, `Ranking export ${stamp}`);
+  admin = `ayesha+rankexport-${stamp}@example.com`;
+  owner = `hassan+rankexport-${stamp}@example.com`;
+  const made = await approvedWorkspace(admin, `Ranking export ${stamp}`);
   const db = createDb(databaseUrl, { max: 1 });
-  let jobId = '';
   try {
+    const ownerId = await syntheticUser(db, owner);
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
+      await ctx.tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${made.workspaceId}, ${ownerId}, 'hiring_owner', 'active')`,
+      );
       ({ id: jobId } = await jobs.createJob(ctx, {
         title: 'Senior AI Engineer',
         jobType: 'ai_llm_engineering',
         description: 'Synthetic e2e job with no applicants.',
         synthetic: true,
       }));
+      await workspaces.grantJobAccess(ctx, { userId: ownerId, jobId });
     });
   } finally {
     await db.$client.end();
   }
-  await signIn(page, { email });
+});
+
+// Scenario: A job with no candidates still offers Export CSV, and the file holds the header and the intro line only.
+test('Scenario: An empty job offers Export CSV, by keyboard, with the header and the intro line only', async ({
+  page,
+}) => {
+  await signIn(page, { email: admin });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   const link = page.getByRole('link', { name: 'Export CSV' });
   await expect(link).toBeVisible();
@@ -85,15 +98,14 @@ test('Scenario: An empty job offers Export CSV, by keyboard, with the header and
   expect(text.split('\r\n').slice(0, -1)).toHaveLength(2);
 });
 
-// Scenario: A hiring owner cannot export the ranking. The interviewer's refusal is on PostgreSQL (audit-trail-pilot).
-test('Scenario: A hiring owner has no Export CSV, and the address is the 403 page', async ({ page, context }) => {
-  await signIn(page, { email: 'ap@example.com' });
-  await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  const path = await page.getByRole('link', { name: 'Export CSV' }).getAttribute('href');
-  expect(path).toMatch(/^\/app\/jobs\/[0-9a-f-]{36}\/ranking\/export$/);
-  await context.clearCookies({ name: '__Host-credalent-session' });
-  await signIn(page, { email: 'hana.owner@example.com' });
-  await page.goto(path ?? '');
+// Scenario: A hiring owner granted the job has no Export CSV, and the address is the 403 page. The interviewer's
+// refusal is on PostgreSQL (audit-trail-pilot).
+test('Scenario: A hiring owner on the job has no Export CSV, and the address is the 403 page', async ({ page }) => {
+  await signIn(page, { email: owner });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  // They see the job, so what follows is the export's own refusal.
+  await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveCount(0);
+  await page.goto(`/app/jobs/${jobId}/ranking/export`);
   await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
 });

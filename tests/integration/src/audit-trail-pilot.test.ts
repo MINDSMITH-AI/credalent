@@ -78,7 +78,10 @@ const trailOf = (id: string, userId = ZAID, workspaceId = w1): Promise<JobTrailE
   });
 const trail = () => trailOf(jobId);
 
-/** The ranking export as exportRanking.ts runs it (AIV-P1-209): authorised on the job, then audited; null for no job. */
+/**
+ * The ranking export's authorise-then-audit steps, as exportRanking.ts runs them (AIV-P1-209); null for no job. A copy:
+ * the real service's "job id and row count only, written last" is proven in the route's test (route.test.ts).
+ */
 const exportRanking = (userId: string, id: string, workspaceId = w1) =>
   as(userId, workspaceId, async (ctx) => {
     const job = await jobs.getJob(ctx, id);
@@ -477,7 +480,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
   });
 });
 
-// AIV-P1-209: the ranking export's refusals and its audit entry, on a job of its own.
+// AIV-P1-209: on PostgreSQL, the refusals of `ranking.export` and that the audit table accepts the new action.
 describe('Scenario: The ranking export is job-scoped and audited (AIV-P1-209)', () => {
   let rankJob: string;
   beforeAll(async () => {
@@ -495,11 +498,11 @@ describe('Scenario: The ranking export is job-scoped and audited (AIV-P1-209)', 
   });
 
   // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this test failed (they were let through)
-  it("is refused to the job's hiring owner and an interviewer, and audits the job id and row count only", async () => {
+  it("is refused to the job's hiring owner and an interviewer, and the audit table takes the entry for a recruiter", async () => {
     for (const userId of [HASSAN, RAMI]) await expect(exportRanking(userId, rankJob)).rejects.toThrow(ForbiddenError);
     expect(await exported()).toHaveLength(0);
     await exportRanking(ZAID, rankJob);
-    // The job id and the row count only: no name, no score.
+    // The new action passes the CHECK constraint (migration 0067).
     expect(await exported()).toEqual([{ actor_id: ZAID, subject_id: rankJob, after: { rows: 3 } }]);
   });
 

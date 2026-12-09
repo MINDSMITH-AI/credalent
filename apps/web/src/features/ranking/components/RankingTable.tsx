@@ -9,8 +9,6 @@
 //   secondary (AIV-P1-332, DESIGN.md: one primary per view);
 // - the Verified cell is "72% verified" in words, not the board's five-segment meter: a meter of a percentage reads as
 //   a rating, and the words say the same with no second encoding to keep in step;
-// - "Export CSV" (AIV-P1-209) sits beside Columns; the Candidates artboard draws no export. It is a plain link and always
-//   exports the whole ranking, whatever the filters show;
 // - the row keeps its cited reason line, the other columns behind "Columns" (AIV-P1-165) and the claims-only bands
 //   (AIV-P1-244), which the board does not draw.
 
@@ -69,6 +67,8 @@ import { StageLine } from './StageLine.tsx';
 
 // AIV-P1-034: the ranked candidates table, from the Candidates artboard (docs/01-design/artboards/Candidates.dc.html).
 // Deviations, each for a later ticket or a rule:
+// - AIV-P1-209: "Export CSV" sits beside Columns; the artboard draws no export. It is a plain link and always exports
+//   the whole ranking, whatever the filters show;
 // - AIV-P2-140: an archived person's name carries the shared Archived chip (icon and word); no artboard draws it;
 // - AIV-P1-256 (owner's word, 4 Dec 2026): the candidate cell shows one status line under the stage line (the shared
 //   StatusBadge: icon, words and colour), the same as on the profile's Fit card; the artboard draws none. When it says

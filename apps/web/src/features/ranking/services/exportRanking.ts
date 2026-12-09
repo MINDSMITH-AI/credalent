@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { WorkspaceContext } from '@credalent/workspaces';
