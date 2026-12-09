@@ -89,7 +89,13 @@ export function GlanceSummary({
         <h2 id="glance" className="sr-only">
           {t('evidenceProfile.simple.summary')}
         </h2>
-        {!score ? (
+        {!score && row?.noEvidence ? (
+          // AIV-P1-325: assessed, nothing cited: no match, and the suggestion the Ranking gives it.
+          <p className="flex flex-[1_1_320px] flex-wrap items-center gap-2 text-body text-text">
+            <ReviewBadge review="moreEvidence" label={t('ranking.suggestion.moreEvidence')} />
+            {t('ranking.noEvidence')}
+          </p>
+        ) : !score ? (
           <p className="flex flex-[1_1_320px] flex-wrap items-center gap-2 text-body text-text">
             {t('evidenceProfile.simple.notReady')}
             <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />

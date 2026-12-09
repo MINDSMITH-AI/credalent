@@ -148,19 +148,24 @@ export async function loadProfile(
     const duplicates = seesFiles
       ? await duplicatesOf(ctx, candidateId, job, new Map(applicants.map((a) => [a.personId, a.displayName] as const)))
       : undefined;
-    const fit: Fit = {
-      status: 'scored',
-      rank: row.rank,
-      backedScore: row.backedScore,
-      upperBound: row.upperBound,
-      meetsNeed: row.meetsNeed,
-      competencyCount: row.competencyCount,
-      ranked: ranking.rows.length,
-      // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
-      openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
-      // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
-      glance: glanceStatus(row, ranking.rows),
-    };
+    // AIV-P1-325: a result citing nothing is assessed but not a score: no rank, match or status line, and no CV status
+    // (its assessment is done). Its rows below still say "No evidence is cited for this competency yet".
+    const fit: Fit = row.notYetScored
+      ? { status: 'not_scored' }
+      : {
+          status: 'scored',
+          rank: row.rank,
+          backedScore: row.backedScore,
+          upperBound: row.upperBound,
+          meetsNeed: row.meetsNeed,
+          competencyCount: row.competencyCount,
+          // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
+          ranked: ranking.rows.filter((r) => !r.notYetScored).length,
+          // Claims that widen "up to": a CV line counted on another competency is one claim, not two (AIV-P1-285).
+          openClaims: results.filter((c) => (c.countedLevel ?? c.claimedLevel) > c.proven.level).length,
+          // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
+          glance: glanceStatus(row, ranking.rows),
+        };
     return {
       ...base,
       fit,

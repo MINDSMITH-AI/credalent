@@ -27,6 +27,8 @@ export type RankRead = {
   confidence: string;
   gaps: string[];
   leadItemId: string | null;
+  /** The result cites no evidence (AIV-P1-325): no rank or match to state. */
+  notYetScored?: boolean;
 };
 export type CompetencyRead = { competencyId: string; provenLevel: number; claimedLevel: number };
 export type EvidenceRead = {
@@ -285,6 +287,9 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   }
 }
 
+/** How many hold a place, as the page counts them: a result citing no evidence holds none (AIV-P1-325). */
+const scoredCount = (ranking: RankRead[]) => ranking.filter((r) => !r.notYetScored).length;
+
 /** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
 /** Where a claims-only band sits in the whole ranking; a band of one reads as its own position, like the ranking page (`tiedRank`). */
 function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
@@ -292,11 +297,13 @@ function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
   const first = Math.min(...ranks);
   const last = Math.max(...ranks);
   return first === last
-    ? `(position ${first} of ${ranking.length}); `
-    : `(positions ${first} to ${last} of ${ranking.length}), listed in application order, not ranked within the band; `;
+    ? `(position ${first} of ${scoredCount(ranking)}); `
+    : `(positions ${first} to ${last} of ${scoredCount(ranking)}), listed in application order, not ranked within the band; `;
 }
 
 function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[]) {
+  // SAFETY: no evidence cited, so no rank, match or meets-need figure is stated (AIV-P1-325, AGENTS.md 1.6).
+  if (row.notYetScored) return `${key}: not yet scored, no evidence to score yet.`;
   const gaps = row.gaps.map((id) => names.get(id)).filter(Boolean);
   const { band } = row;
   // A claims-only candidate is described by its tied band, never by a position inside it (AIV-P1-253, ADR-006 point 8).
@@ -304,7 +311,7 @@ function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking
   return [
     band
       ? `${key}: claims only, in the band up to ${band.from}–${band.to} of the "up to" score ${placeOf(band, ranking)}${basis}`
-      : `${key}: ranked ${row.rank} of ${ranking.length}, ${basis}`,
+      : `${key}: ranked ${row.rank} of ${scoredCount(ranking)}, ${basis}`,
     `Meets the need on ${row.meetsNeed} of ${row.competencyCount} competencies; confidence ${row.confidence}.`,
     ...(gaps.length ? [`To check in interview: ${gaps.join(', ')}.`] : []),
   ].join(' ');

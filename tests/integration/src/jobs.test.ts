@@ -629,24 +629,27 @@ describe('Feature: Publish a job on the candidate site', () => {
     );
     const listing = await as(RANA, demo, (ctx) => jobs.getPublicListing(ctx, sae()));
     expect(listing?.payBand).toEqual({ minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' });
-    const approved = await rows<{ name: string; evidenceExpected: string; levelNeeded: number }>(
+    const approved = await rows<{ name: string; candidateEvidence: string | null; levelNeeded: number }>(
       ALEX,
       demo,
-      sql`select c.name, c.evidence_expected as "evidenceExpected", c.level_needed as "levelNeeded"
+      sql`select c.name, c.candidate_evidence as "candidateEvidence", c.level_needed as "levelNeeded"
         from jobs.competency c join jobs.rubric_version v on v.id = c.rubric_version_id
         where v.job_id = ${sae()} and v.status = 'approved' order by c.position`,
     );
     expect(listing?.competencies).toEqual(approved);
     expect(Object.keys(listing ?? {}).toSorted()).toEqual([
       'competencies',
+      'contract',
+      'description',
       'descriptor',
       'jobType',
       'location',
       'payBand',
       'title',
+      'workPattern',
     ]);
     for (const c of listing?.competencies ?? [])
-      expect(Object.keys(c)).toEqual(['name', 'evidenceExpected', 'levelNeeded']);
+      expect(Object.keys(c)).toEqual(['name', 'candidateEvidence', 'levelNeeded']);
   });
 
   it('Scenario: A job without an approved rubric cannot be published', async () => {
@@ -682,7 +685,8 @@ describe('Feature: Publish a job on the candidate site', () => {
       action: 'job.published',
       actor: { type: 'user', id: RANA },
       occurredAt: NOW,
-      after: { published: true, publicDescriptor: 'A BNPL fintech' },
+      // AIV-P1-374: contract and work pattern are audited with the publication.
+      after: { published: true, publicDescriptor: 'A BNPL fintech', contract: null, workPattern: null },
     });
     // AIV-P1-015: JobPublished.v1 in the same transaction, and the header's "View public listing" slug.
     expect(await listingEvents(sae())).toEqual(['JobPublished.v1']);

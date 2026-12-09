@@ -354,6 +354,8 @@ describe('toPublicListing (AIV-P1-015)', () => {
     published: true,
     publicDescriptor: 'A BNPL fintech',
     publishedAt: new Date('2026-11-12T09:00:00.000Z'),
+    contract: 'permanent',
+    workPattern: 'hybrid',
     payBand: { minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' },
     synthetic: true,
     createdBy: '0190d4a2-0000-7000-8000-000000000005',
@@ -364,6 +366,7 @@ describe('toPublicListing (AIV-P1-015)', () => {
   };
 
   // SAFETY: mutation check: added `weightPercent` to the competency mapping in toPublicListing -> this test failed
+  // SAFETY: mutation check: `description: job.clientId ? null : …` -> `description: job.description` -> this test failed
   it('keeps only the allow-listed fields: no weight, client, description, ids or workspace', () => {
     const listing = toPublicListing(job, rubric([60, 40], 4));
     expect(listing).toEqual({
@@ -372,16 +375,38 @@ describe('toPublicListing (AIV-P1-015)', () => {
       descriptor: 'A BNPL fintech',
       location: 'DIFC, Dubai',
       payBand: { minMinor: 3_500_000, maxMinor: 4_800_000, currency: 'AED' },
+      // A client's job: its description may name the client, so none is published.
+      description: null,
+      contract: 'permanent',
+      workPattern: 'hybrid',
       competencies: [
-        { name: 'Competency 1', evidenceExpected: 'A repository or a document', levelNeeded: 4 },
-        { name: 'Competency 2', evidenceExpected: 'A repository or a document', levelNeeded: 4 },
+        { name: 'Competency 1', candidateEvidence: null, levelNeeded: 4 },
+        { name: 'Competency 2', candidateEvidence: null, levelNeeded: 4 },
       ],
     });
-    // Nothing private survives anywhere in the object, at any depth.
+    // Nothing private survives anywhere in the object, at any depth: no recruiter wording either (AIV-P1-374).
     const text = JSON.stringify(listing);
-    for (const hidden of [job.id, job.workspaceId, job.clientId, 'Falcon Pay', 'weight', 'AI platform']) {
+    for (const hidden of [
+      job.id,
+      job.workspaceId,
+      job.clientId,
+      'Falcon Pay',
+      'weight',
+      'AI platform',
+      'A repository',
+    ]) {
       expect(text).not.toContain(hidden);
     }
+  });
+
+  it("publishes the team's own job description and the candidate-facing evidence text (AIV-P1-374)", () => {
+    const own = { ...job, clientId: null, description: 'Build the assistant merchants ask.' };
+    const competencies = rubric([60, 40], 4).map((c, i) =>
+      i ? c : { ...c, candidateEvidence: 'A search system you built' },
+    );
+    const listing = toPublicListing(own, competencies);
+    expect(listing.description).toBe('Build the assistant merchants ask.');
+    expect(listing.competencies.map((c) => c.candidateEvidence)).toEqual(['A search system you built', null]);
   });
 
   it('validPublicDescriptor trims, and refuses blank or over 80 characters', () => {

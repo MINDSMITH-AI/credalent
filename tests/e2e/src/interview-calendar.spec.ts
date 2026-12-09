@@ -212,8 +212,18 @@ test.beforeAll(async () => {
         values (${arjun}, ${workspaceId}, 'no_gaps', '[]'::jsonb, now())`);
       await tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
           backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
-        select gen_random_uuid(), workspace_id, candidate_id, job_id, rubric_version_id, 64, 78, 1, 2, '[]'::jsonb, 'High',
-          '[]'::jsonb, now() from interviews.interview where id in (${arjun}, ${priya})`);
+        select gen_random_uuid(), i.workspace_id, i.candidate_id, i.job_id, i.rubric_version_id, 64, 78, 1, 2,
+          '[]'::jsonb, 'High',
+          -- AIV-P1-325: a score cites its evidence, so the first competency rests on one (synthetic) item.
+          jsonb_build_array(jsonb_build_object('competencyId', c.id, 'weightPercent', c.weight_percent,
+            'levelNeeded', c.level_needed, 'mandatory', true, 'proven',
+            jsonb_build_object('level', c.level_needed, 'itemIds', jsonb_build_array(gen_random_uuid())),
+            'claimedLevel', c.level_needed, 'claimItemIds', '[]'::jsonb, 'verifiedLevel', 0)),
+          now()
+        from interviews.interview i
+          join lateral (select id, weight_percent, level_needed from jobs.competency
+            where rubric_version_id = i.rubric_version_id order by position limit 1) c on true
+        where i.id in (${arjun}, ${priya})`);
     });
     const jobId = jobs.get(AI) ?? '';
     await workspaces.withWorkspace({ userId: created.creatorUserId }, workspaceId, async (ctx) => {

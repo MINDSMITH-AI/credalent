@@ -11,7 +11,10 @@ import type { BulkActionId } from './selection.ts';
  * An assessed candidate's figures, with the missing critical competencies and the competencies a Round 1 interview
  * should investigate (AIV-P1-114) by name.
  */
-export type CandidateScore = Omit<RankingRow, 'candidateId' | 'missingCritical' | 'gaps' | 'cited' | 'skills'> & {
+export type CandidateScore = Omit<
+  RankingRow,
+  'candidateId' | 'notYetScored' | 'missingCritical' | 'gaps' | 'cited' | 'skills'
+> & {
   missing: string[];
   investigate: string[];
   /** Each competency the rubric names, in the result's order (Simple mode's skill bars, AIV-P1-263). */
@@ -47,8 +50,10 @@ export type CandidateRow = {
   personId: string;
   name: string | null;
   stage: Stage;
-  /** Null until the candidate is assessed: "Not yet scored", basis "Not yet available" (AGENTS.md 1.7). */
+  /** Null until the candidate is assessed, or while nothing is cited: "Not yet scored", "Not yet available" (1.7). */
   score: CandidateScore | null;
+  /** Assessed, but no evidence item cited (AIV-P1-325): "No evidence to score yet", listed after the scored. */
+  noEvidence?: true;
   duplicates?: RowDuplicates;
   /** Archived (AIV-P2-140): the row keeps its rank and score with the "Archived" badge; never left out of a ranking. */
   archived?: true;
@@ -201,7 +206,9 @@ export function toCandidateRows(
     };
     const r = scores.get(a.personId);
     if (!r) return { ...base, score: null };
-    const { candidateId: _, missingCritical, gaps, cited, skills, ...figures } = r;
+    // SAFETY: a result citing nothing shows no match and sorts after the scored (AIV-P1-325, AGENTS.md 1.6).
+    if (r.notYetScored) return { ...base, score: null, noEvidence: true };
+    const { candidateId: _, notYetScored: _none, missingCritical, gaps, cited, skills, ...figures } = r;
     const competency = cited && competencyName(cited.competencyId);
     // SAFETY: `claim` passes through as the snapshot has it, so a claim's line is always labelled a claim.
     const reason = cited && competency && { competency, itemId: cited.itemId, level: cited.level, claim: cited.claim };
@@ -279,8 +286,10 @@ export function filterRows(rows: CandidateRow[], { query, stage, missing, sugges
       // The file name stands in for an unread name in the search, as on the row's secondary line.
       (!q || (row.fileName ?? row.name ?? '').toLocaleLowerCase().includes(q)) &&
       (!stage || row.stage === stage) &&
-      (!missing || (row.score !== null && lacks(row.score, missing))) &&
-      (!bucket || (row.score !== null && suggestion(row.score) === bucket)),
+      // A row with no evidence to score lacks every competency and needs evidence (AIV-P1-325).
+      (!missing || row.noEvidence || (row.score !== null && lacks(row.score, missing))) &&
+      (!bucket ||
+        (row.noEvidence ? bucket === 'moreEvidence' : row.score !== null && suggestion(row.score) === bucket)),
   );
 }
 

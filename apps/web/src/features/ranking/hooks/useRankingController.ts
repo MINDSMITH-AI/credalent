@@ -52,7 +52,8 @@ export function useRankingController({ jobId, awaitingRubric, rows, bulkActions,
     orderBasis: orderBasis(rows),
     claimsBand: claimsBandOf(rows),
     matching: matching.length,
-    assessed: matching.filter((row) => row.score).length,
+    // A row with no evidence to score was assessed too (AIV-P1-325).
+    assessed: matching.filter((row) => row.score || row.noEvidence).length,
     assessing,
     filtered:
       filters.query.trim() !== '' || filters.stage !== '' || filters.missing !== '' || filters.suggestion !== '',

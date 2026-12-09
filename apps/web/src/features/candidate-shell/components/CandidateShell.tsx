@@ -4,9 +4,10 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
-import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink } from '../domain/links.ts';
+import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink, signInLink } from '../domain/links.ts';
 
-// Deviation from the artboards: no Free CV check, Plans or Portfolio links until those pages exist (AIV-P1-095).
+// Deviation from the artboards: a "Sign in" link before "Create free account" when signed out (AIV-P1-348 A-03), which
+// the artboards do not draw. Deviation from the artboards: no Free CV check, Plans or Portfolio links until those pages exist (AIV-P1-095).
 // Deviation from the artboards: the footer no longer carries the pay rule; it moved to the Plus band on the home page and
 // the sign-up card, where it sits next to the offer it qualifies. The header and footer are the shared PublicHeader and
 // PublicFooter (AIV-P1-334), with the footer's theme switch passed in as `themeControl` (AIV-P1-355).
@@ -71,6 +72,11 @@ export function CandidateShell({
             </li>
           ))}
         </ul>
+        {!signedIn && (
+          <Link href={signInLink.href} className={`${navLink} self-start md:self-auto`}>
+            {t(signInLink.key)}
+          </Link>
+        )}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
         <Link
           href={account.href as Route}

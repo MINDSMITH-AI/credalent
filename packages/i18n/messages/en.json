@@ -139,7 +139,8 @@
         "menu": "Menu",
         "jobs": "Jobs"
       },
-      "createAccount": "Create account",
+      "signIn": "Sign in",
+      "createAccount": "Create free account",
       "myApplications": "My applications",
       "footer": {
         "jobs": "Jobs",
@@ -196,8 +197,26 @@
       "allJobs": "See all jobs",
       "failed": "We could not load this job. Try again.",
       "retry": "Try again",
-      "apply": "Apply",
-      "accountNeeded": "You need a free account to apply."
+      "apply": "Apply for this job",
+      "accountNeeded": "You need a free account to apply.",
+      "applyTitle": "Apply",
+      "companyHidden": "{employer} · Company not shown",
+      "aboutTitle": "About the job",
+      "noDescription": "The employer has not added more yet.",
+      "family": "Job family",
+      "contractLabel": "Contract",
+      "patternLabel": "Work pattern",
+      "contracts": {
+        "permanent": "Permanent",
+        "fixed_term": "Fixed term",
+        "freelance": "Freelance"
+      },
+      "patterns": {
+        "on_site": "On site",
+        "hybrid": "Hybrid",
+        "remote": "Remote"
+      },
+      "evidenceFallback": "Work you can show for {name}: something you built, ran or delivered, with a link, a document or a reference."
     },
     "apply": {
       "pageTitle": "Apply for {title}",
@@ -229,6 +248,7 @@
       "work": "3. Your work",
       "workIntro": "Link the work that best shows the two competencies this job weighs most. A link the recruiter can open counts for more than a line on a CV.",
       "linkPlaceholder": "https://",
+      "linkHintFallback": "A link to work you did on {name}: something you built, ran or delivered.",
       "consent": "I agree that the hiring team for this job may review what I share. I can ask for it to be deleted.",
       "send": "Send application",
       "sending": "Sending…",
@@ -579,6 +599,8 @@
     "google": "Continue with Google",
     "newHere": "New to Credalent?",
     "createWorkspace": "Create a workspace",
+    "candidateNotice": "You are signed in as a candidate. To hire, sign in as a recruiter below.",
+    "goToMyApplications": "Go to My applications",
     "errors": {
       "unverifiedEmail": "Verify your email to continue.",
       "emailNotConfirmed": "We could not confirm this email. Use the sign-in you used before.",
@@ -2479,6 +2501,7 @@
       "needsApproval": "Publish after the scoring guide is approved.",
       "previewTitle": "Preview: what candidates will see",
       "shown": "Shown: title, location, pay band, {count, plural, =1 {the one competency and the level it needs} =2 {the two competencies and the level each needs} =3 {the three competencies and the level each needs} =4 {the four competencies and the level each needs} =5 {the five competencies and the level each needs} =6 {the six competencies and the level each needs} =7 {the seven competencies and the level each needs} =8 {the eight competencies and the level each needs} =9 {the nine competencies and the level each needs} =10 {the ten competencies and the level each needs} other {the # competencies and the level each needs}}.",
+      "shownDescription": "Also shown: the job description, as “About the job” (not on a client’s job, where it may name the client), and the contract and work pattern when stated.",
       "hidden": "Hidden: weights, the client’s name, other candidates and all scores.",
       "inbox": "Applications arrive in your Inbox.",
       "descriptorLabel": "How candidates see the employer",
@@ -3824,6 +3847,7 @@
     "noneMissing": "None",
     "scoredOn": "{value, date, weekday} {value, date, dayMonth}",
     "notScored": "Not yet scored",
+    "noEvidence": "No evidence to score yet",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",

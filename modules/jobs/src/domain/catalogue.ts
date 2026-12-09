@@ -120,6 +120,20 @@ export function packForJobType(catalogue: CatalogueContent, key: string, jobType
 }
 
 /**
+ * Whether the catalogue places a competency in other job families only (AIV-P1-373): another job type's starter, or a
+ * pack competency that does not apply to `jobType`, and none of this job type's own. A name the catalogue does not
+ * know is not off-family: the description stated it and the recruiter reviews it.
+ */
+export function offFamily(catalogue: CatalogueContent, jobType: string, name: string): boolean {
+  const key = nameKey(name);
+  const starters = (t: CatalogueJobType) => t.starterCompetencies.some((s) => nameKey(s) === key);
+  const inPacks = (applies: (appliesTo: readonly string[]) => boolean) =>
+    catalogue.packs.some((p) => p.competencies.some((c) => nameKey(c.name) === key && applies(c.appliesTo)));
+  const own = catalogue.jobTypes.some((t) => t.key === jobType && starters(t)) || inPacks((a) => a.includes(jobType));
+  return !own && (catalogue.jobTypes.some(starters) || inPacks(() => true));
+}
+
+/**
  * Whether a competency is named as one of the catalogue's regional hints, retired ones too, without case or extra spaces.
  * shortcut: a hint the recruiter renamed is no longer recognised; store the hint's region if a rubric editor shows that
  * renaming is used to make one mandatory.

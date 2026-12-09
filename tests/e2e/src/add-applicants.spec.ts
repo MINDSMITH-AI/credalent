@@ -176,9 +176,12 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
     /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?64%up to 76 if claims holdRe-assess/,
   );
-  await expect(rows.nth(2)).toHaveText(
-    /^Select Tarek Mansour3Tarek MansourNew(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?63%up to 80 if claims hold/,
-  );
+  await expect(rows.nth(2)).toHaveText(/^Select Huda Al Mansoori3Huda Al Mansoori.*61%up to 82 if claims hold/);
+  // AIV-P1-325: Tarek has no evidence: no match, after every scored person, still listed.
+  const tarek = rows.filter({ hasText: 'Tarek Mansour' });
+  await expect(tarek).toContainText('Not yet scored');
+  await expect(tarek).toContainText('No evidence to score yet');
+  await expect(tarek).not.toContainText('%');
   await expect(page.getByText(`8 of 9 assessed. ${FAIRNESS}`)).toBeVisible();
 });
 
@@ -207,11 +210,11 @@ test('Scenario: Show all', async ({ page }) => {
   await page.getByRole('button', { name: 'Show all 9' }).click();
   const rows = bodyRows(table);
   await expect(rows).toHaveCount(9);
-  await expect(rows.nth(7)).toHaveText(
-    /^Select Maria Santos8Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, backed at 2 of 5\.31%up to 69 if claims hold/,
+  await expect(rows.nth(4)).toHaveText(
+    /^Select Maria Santos5Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, backed at 2 of 5\.31%up to 69 if claims hold/,
   );
   // Not assessed yet and still listed: nobody drops out of the ranking (AGENTS.md 1.5).
-  await expect(rows.nth(8)).toHaveText(/^Select Youssef AzizYoussef AzizNewNot started: no CV was added/);
+  await expect(rows.nth(5)).toHaveText(/^Select Youssef AzizYoussef AzizNewNot started: no CV was added/);
   await expect(page.getByText(`8 of 9 assessed. ${FAIRNESS}`)).toBeVisible();
 });
 
@@ -224,9 +227,13 @@ test('Scenario: Filter by missing evidence', async ({ page }) => {
   // AIV-P1-278: missing evidence on a competency is proven below its need, so Daniel and Maria are listed too.
   await expect(bodyRows(table)).toHaveText([
     /^Select Arjun Menon2Arjun Menon/,
-    /^Select Huda Al Mansoori4Huda Al Mansoori/,
-    /^Select Daniel Novak5Daniel Novak/,
-    /^Select Maria Santos8Maria Santos/,
+    /^Select Huda Al Mansoori3Huda Al Mansoori/,
+    /^Select Daniel Novak4Daniel Novak/,
+    /^Select Maria Santos5Maria Santos/,
+    // AIV-P1-325: with no evidence at all, every competency is missing evidence; newest application first.
+    /^Select Tarek MansourTarek Mansour/,
+    /^Select Omar Al SuwaidiOmar Al Suwaidi/,
+    /^Select Priya NairPriya Nair/,
   ]);
 });
 

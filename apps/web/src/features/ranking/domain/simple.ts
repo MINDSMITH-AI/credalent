@@ -37,10 +37,14 @@ export function suggestion(score: Figures): Suggestion {
 type Scored = CandidateRow & { score: CandidateScore };
 export const scored = (rows: readonly CandidateRow[]): Scored[] => rows.filter((r): r is Scored => r.score !== null);
 
-/** How many scored rows each suggestion has. */
+/** How many rows each suggestion has: a row with no evidence to score needs evidence most of all (AIV-P1-325). */
 export const suggestionCounts = (rows: readonly CandidateRow[]) =>
   Object.fromEntries(
-    SUGGESTIONS.map((s) => [s, scored(rows).filter((r) => suggestion(r.score) === s).length]),
+    SUGGESTIONS.map((s) => [
+      s,
+      scored(rows).filter((r) => suggestion(r.score) === s).length +
+        (s === 'moreEvidence' ? rows.filter((r) => r.noEvidence).length : 0),
+    ]),
   ) as Record<Suggestion, number>;
 
 /**

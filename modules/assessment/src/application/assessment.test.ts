@@ -108,10 +108,10 @@ describe("only the assessed candidate's evidence reaches the score", () => {
   });
 });
 
-/** A stored result assessed on 1–30 November 2026. */
+/** A stored result assessed on 1–30 November 2026; it cites one claim, so its figures are shown (AIV-P1-325). */
 const result = (candidateId: string, rubricVersionId: string, backed: number, upper: number, november: number) =>
   ({
-    ...assess(RUBRIC, []),
+    ...assess(RUBRIC, [{ itemId: 'claim', competencyId: 'c-llm', level: 1, strength: 'claim', provenance: 'claim' }]),
     rubricVersionId,
     backedScore: backed,
     upperBound: upper,
@@ -178,6 +178,44 @@ describe('The ranking of a job', () => {
       ['omar', 100],
       ['daniel', 83],
     ]);
+  });
+});
+
+// AIV-P1-325: a match, a meets-need count or a rank position only from cited evidence.
+const nothing = (candidateId: string, backed: number, november: number): StoredAssessment => ({
+  ...result(candidateId, 'rubric-v2', backed, backed, november),
+  ...assess(RUBRIC, []),
+  // A stored row's own figures, as a hand-written seed row had them: none rests on a cited item.
+  backedScore: backed,
+  upperBound: backed,
+  meetsNeed: 2,
+});
+
+describe('A match is only shown from cited evidence (AIV-P1-325)', () => {
+  // SAFETY: mutation check: `notYetScored: !scored` -> `false` and figures kept -> this test failed (Tarek 63, first)
+  it('returns notYetScored for a result citing nothing, with no figure, after every scored row', () => {
+    const rows = rank([nothing('tarek', 63, 1), work('arjun', 4, 0, 2)], 'rubric-v2');
+    expect(rows.map((r) => [r.rank, r.candidateId, r.notYetScored])).toEqual([
+      [1, 'arjun', false],
+      [2, 'tarek', true],
+    ]);
+    expect(rows[1]).toMatchObject({ backedScore: 0, upperBound: 0, meetsNeed: 0, band: null, cited: null, gaps: [] });
+  });
+
+  // SAFETY: mutation check: meetsNeed read r.meetsNeed again -> this test failed (2, not 1)
+  it('counts "meets the need" from the same rows as the bars', () => {
+    const arjun = { ...work('arjun', 4, 0, 1), meetsNeed: 2 };
+    const [row] = rank([arjun], 'rubric-v2');
+    expect(row?.meetsNeed).toBe(1);
+    expect(row?.skills.filter((s) => s.proven >= s.levelNeeded).map((s) => s.competencyId)).toEqual(['c-llm']);
+  });
+
+  it('a candidate with claims only is scored: backed 0, "up to" from the claims', () => {
+    const claims = {
+      ...result('priya', 'rubric-v2', 0, 0, 1),
+      ...assess(RUBRIC, [{ itemId: 'c1', competencyId: 'c-llm', level: 4, strength: 'claim', provenance: 'claim' }]),
+    };
+    expect(rank([claims], 'rubric-v2')[0]).toMatchObject({ notYetScored: false, backedScore: 0, upperBound: 50 });
   });
 });
 

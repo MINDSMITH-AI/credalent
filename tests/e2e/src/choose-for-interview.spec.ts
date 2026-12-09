@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-114, a step of J3: the recruiter chooses who to interview from the ranking, after a preview, and finds them on
@@ -123,7 +123,9 @@ test.beforeAll(async () => {
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
+  const job = page.getByRole('link', { name: 'Senior AI Engineer' });
+  await hydrated(job); // a click before React has hydrated the link is lost
+  await job.click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.

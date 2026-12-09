@@ -17,6 +17,7 @@ import {
   topRanked,
   type CandidateRow,
 } from './ranking.ts';
+import { suggestionCounts } from './simple.ts';
 
 // AIV-P1-034. Synthetic cast only (docs/00-product/personas.md).
 const at = new Date('2026-11-14T08:00:00.000Z');
@@ -31,6 +32,7 @@ const applicant = (n: number, displayName: string | null, stage: ApplicationList
 const ranked = (n: number, rank: number, backed: number, upTo: number, missing: string[]): RankingRow => ({
   candidateId: `p${n}`,
   rank,
+  notYetScored: false,
   backedScore: backed,
   upperBound: upTo,
   verifiedScore: null,
@@ -72,6 +74,39 @@ describe('toCandidateRows', () => {
     );
     expect(archived[0]).toMatchObject({ name: 'Maria Santos', archived: true, score: { rank: 1, backedScore: 68 } });
     expect(rows.some((r) => 'archived' in r)).toBe(false);
+  });
+
+  // SAFETY: mutation check: dropped the `notYetScored` branch in toCandidateRows -> this test failed (Tarek scored, first)
+  it('a result citing nothing reads "Not yet scored", after every scored person, still listed (AIV-P1-325)', () => {
+    const tarek = { ...ranked(5, 1, 0, 0, []), notYetScored: true };
+    const listed = toCandidateRows(
+      [applicant(5, 'Tarek Mansour'), applicant(2, 'Arjun Menon')],
+      [tarek, { ...ranked(2, 2, 15, 15, []) }],
+      () => undefined,
+    );
+    expect(listed.map((r) => [r.name, r.score?.backedScore ?? null, r.noEvidence ?? false])).toEqual([
+      ['Arjun Menon', 15, false],
+      ['Tarek Mansour', null, true],
+    ]);
+  });
+
+  // SAFETY: mutation check: dropped `row.noEvidence ? bucket === 'moreEvidence'` in filterRows -> this test failed
+  // (the missing-filter and count branches are asserted here too)
+  it('a row with no evidence needs evidence: in that bucket, its count and every missing-evidence filter', () => {
+    const listed = toCandidateRows(
+      [applicant(5, 'Tarek Mansour'), applicant(2, 'Arjun Menon')],
+      [
+        { ...ranked(5, 2, 0, 0, []), notYetScored: true },
+        { ...ranked(2, 1, 64, 76, []), verifiedScore: 23 },
+      ],
+      () => undefined,
+    );
+    const shown = (filters: Partial<typeof NO_FILTERS>) =>
+      filterRows(listed, { ...NO_FILTERS, ...filters }).map((r) => r.name);
+    expect(shown({ suggestion: 'moreEvidence' })).toEqual(['Tarek Mansour']);
+    expect(shown({ suggestion: 'verifyFirst' })).not.toContain('Tarek Mansour');
+    expect(shown({ missing: 'Retrieval and evaluation' })).toContain('Tarek Mansour');
+    expect(suggestionCounts(listed).moreEvidence).toBe(1);
   });
 
   it('ranked rows come in rank order, then everyone not yet scored, so nobody drops out of the list', () => {

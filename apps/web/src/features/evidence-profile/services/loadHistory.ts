@@ -101,13 +101,14 @@ export async function loadRoles(candidateId: string): Promise<RolesView | null> 
       const fit: RoleFit =
         ranking.status === 'awaiting_rubric'
           ? { status: 'awaiting_rubric' }
-          : row
+          : row && !row.notYetScored
             ? // A claims-only row reads its band's positions, as on the ranking (AIV-P1-277).
               {
                 status: 'scored',
                 ...pick(row),
                 ...tiedRank(row, bandPositions(ranking.rows)),
-                ranked: ranking.rows.length,
+                // Ranked among those with a score: a result citing nothing holds no place (AIV-P1-325).
+                ranked: ranking.rows.filter((r) => !r.notYetScored).length,
               }
             : { status: 'not_scored' };
       applied.push({ jobId: job.id, title: job.title, fit });

@@ -1,6 +1,6 @@
 import { draftCompetenciesRequest, draftWithoutProxies, type AiClient, type Citation } from '@credalent/ai';
 import { log } from '@credalent/observability';
-import { offeredJobTypes, type CatalogueVersion } from '../domain/catalogue.ts';
+import { offeredJobTypes, offFamily, type CatalogueVersion } from '../domain/catalogue.ts';
 import { JobError, newSuggestions, rebalanceWeights, roundWeightsToFives, type Competency } from '../domain/job.ts';
 
 // "Draft competencies" (AIV-P1-008, ADR-006): the model drafts the competencies the job description states, and
@@ -70,7 +70,11 @@ export function competencyDrafting(ai: Pick<AiClient, 'generateStructured'>) {
       // The prompt forbids a proxy (a kind of employer, a school, years on their own); code enforces it too
       // (AIV-P1-152), before the weights are scaled, so the kept ones still total 100.
       const { draft, dropped } = draftWithoutProxies(answer, input.description);
-      const { competencies, suggestions, refused, leftOut } = draft;
+      // SAFETY: a competency the catalogue keeps for other job families never joins this job's draft (AIV-P1-373).
+      const inFamily = (c: { name: string }) => !offFamily(catalogue, input.jobType, c.name);
+      const { refused, leftOut } = draft;
+      const competencies = draft.competencies.filter(inFamily);
+      const suggestions = draft.suggestions.filter(inFamily);
       // The count, the task and its prompt only: never a name or a quote (AGENTS.md 1.2).
       if (dropped)
         log.warn(
