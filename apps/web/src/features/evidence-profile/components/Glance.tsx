@@ -245,7 +245,7 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
             // share of the strip: it covers its dot and stays within the strip's width, and a long name wraps onto more
             // lines, pushing the strip down rather than over the text above (AIV-P1-073: a centred name ran past a
             // 390 px phone). Logical flex, so right to left mirrors it.
-            <div aria-hidden="true" className="mx-2 flex items-end">
+            <div aria-hidden="true" className="mx-2 flex">
               <span style={{ flexGrow: selfAt }} />
               <span className="min-w-0 text-meta font-semibold break-words text-text">{labelOf(self)}</span>
               <span style={{ flexGrow: 1 - selfAt }} />

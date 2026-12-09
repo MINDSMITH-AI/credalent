@@ -151,7 +151,9 @@ function nameRow(board: CandidateRow[], personId: string, name: string) {
   const shown = {
     before: Number(before.style.flexGrow),
     after: Number(after.style.flexGrow),
-    wraps: !label.className.includes('whitespace-nowrap') && label.className.includes('break-words'),
+    wraps:
+      ['min-w-0', 'break-words'].every((c) => label.classList.contains(c)) &&
+      !label.classList.contains('whitespace-nowrap'),
   };
   unmount();
   return shown;
@@ -167,7 +169,8 @@ describe('Scenario: Where they stand and what to ask', () => {
     const self = plot.querySelector('[data-self]') as HTMLElement;
     const dot = self.querySelector('span[aria-hidden="true"]') as HTMLElement;
     expect(dot.className).toContain('bg-text');
-    expect(self.outerHTML).not.toMatch(/bg-hl|--hl|text-hl/);
+    // The whole region, the visible name above the strip included.
+    expect(screen.getByRole('region', { name: 'Where Priya Nair stands' }).outerHTML).not.toMatch(/bg-hl|--hl|text-hl/);
     // Visible, not only to assistive technology: the dot is named for a screen reader, and the name is shown above it.
     expect(within(self).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
     expect(where.getAllByText('Priya Nair, 82 of 100, top pick', { ignore: '.sr-only' })).toHaveLength(1);
@@ -200,7 +203,9 @@ describe('Scenario: Where they stand and what to ask', () => {
     expect(within(self).getByText('Fatima Al Hammadi, 75 of 100')).toBeTruthy();
     expect(screen.getAllByText('Fatima Al Hammadi, 75 of 100', { ignore: '.sr-only' })).toHaveLength(1);
     expect((self.querySelector('span[aria-hidden="true"]') as HTMLElement).className).toContain('bg-text');
-    expect(plot.querySelectorAll('.bg-hl')).toHaveLength(0);
+    expect(screen.getByRole('region', { name: 'Where Fatima Al Hammadi stands' }).outerHTML).not.toMatch(
+      /bg-hl|--hl|text-hl/,
+    );
     expect(within(plot).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
   });
 

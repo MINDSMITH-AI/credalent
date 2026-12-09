@@ -771,12 +771,14 @@ for (const theme of themes) {
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(shown).toBeVisible();
-      const [name, strip, dot] = await Promise.all([
+      const [name, strip, dot, intro] = await Promise.all([
         shown.boundingBox(),
         plot.boundingBox(),
         self.locator('span[aria-hidden="true"]').boundingBox(),
+        where.locator('p').first().boundingBox(),
       ]);
-      if (!name || !strip || !dot) throw new Error('The name, strip or dot has no box');
+      if (!name || !strip || !dot || !intro) throw new Error('The name, strip, dot or intro has no box');
+      expect(name.y).toBeGreaterThanOrEqual(intro.y + intro.height - 0.5); // never over the intro line
       expect(name.x).toBeGreaterThanOrEqual(strip.x - 0.5);
       expect(name.x + name.width).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
       expect(name.x).toBeLessThanOrEqual(dot.x + dot.width / 2);
@@ -784,7 +786,8 @@ for (const theme of themes) {
       expect(name.y + name.height).toBeLessThanOrEqual(strip.y + 0.5);
     }
     if (viewport) await page.setViewportSize(viewport);
-    await expect(plot.locator('.bg-hl')).toHaveCount(0);
+    // No highlighter anywhere in the region, the visible name above the strip included.
+    await expect(where.locator('.bg-hl, .text-hl')).toHaveCount(0);
     expect(await css(self.locator('span[aria-hidden="true"]'), 'background-color')).toBe(
       await css(page.locator('h1'), 'color'),
     );
