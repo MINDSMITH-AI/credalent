@@ -11,6 +11,7 @@ import { MatchChart } from '@/features/ranking/components/MatchChart.tsx';
 import { RankingTable } from '@/features/ranking/components/RankingTable.tsx';
 import { SimpleSummary } from '@/features/ranking/components/SimpleSummary.tsx';
 import { SkillPanel } from '@/features/ranking/components/SkillPanel.tsx';
+import { StageChart } from '@/features/ranking/components/StageChart.tsx';
 import { scoredAtOf, type RankingData } from '@/features/ranking/domain/ranking.ts';
 import { parseSelected } from '@/features/ranking/domain/selection.ts';
 import { firstUnbacked } from '@/features/ranking/domain/simple.ts';
@@ -94,6 +95,7 @@ export function Ranking({
           </aside>
         </div>
       )}
+      {!data.awaitingRubric && data.rows.length > 0 && <StageChart rows={view.matchingRows} />}
       <RankingTable
         view={view}
         duplicates={duplicates}

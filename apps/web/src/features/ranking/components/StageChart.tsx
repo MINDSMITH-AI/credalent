@@ -1,0 +1,153 @@
+'use client';
+// AIV-P1-035: "Who is ahead, and how sure are we?", the Candidates artboard (docs/01-design/artboards/Candidates.dc.html).
+// Deviations:
+// - it draws the top 7 scored rows of the table's filtered rows, not the artboard's fixed copy, so it follows the search
+//   and the Stage filter (the filter offers intake stages, so "Not yet interviewed" is not a literal choice);
+// - each dot is a keyboard stop named "<name>, <backed>, up to <bound> if claims hold, <stage>", and the same figures
+//   follow as a table for screen readers (the artboard's one label for the whole chart has no per-dot stop);
+// - no scored row draws "No one assessed yet" and no axes (the artboard has no empty state);
+// - dots are kept at least 31 apart in a column so seven never overlap;
+// - the artboard's 820 px minimum width and sideways scroll stay; nothing moves, so there is no motion to switch off.
+
+import { useTranslations } from '@credalent/i18n/react';
+import { initials } from '@/features/shell/domain/shell.ts';
+import { rowName, type CandidateRow } from '../domain/ranking.ts';
+import { CHART, STAGES, chartPoints, columnCentre, scoreY } from '../domain/stageChart.ts';
+
+const GRID = [0, 25, 50, 75, 100];
+
+export function StageChart({ rows }: { rows: CandidateRow[] }) {
+  const t = useTranslations('ranking');
+  const points = chartPoints(rows, (row) => {
+    const name = rowName(row, t('unnamed'), t('nameNotRead'));
+    return { name, initials: row.name && !row.fileName ? initials(row.name) : '?' };
+  });
+  const stage = (column: number) => t('stageChart.stage', { stage: column });
+  const dot = (p: (typeof points)[number]) =>
+    t('stageChart.dot', { name: p.name, backed: p.backed, bound: p.bound, stage: stage(p.column) });
+
+  return (
+    <section
+      aria-labelledby="stage-chart"
+      className="flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface pt-5 shadow-1"
+    >
+      <div className="flex flex-col gap-1 px-5">
+        <h2 id="stage-chart" className="font-display text-section text-text">
+          {t('stageChart.title')}
+        </h2>
+        <p className="max-w-3xl text-meta text-text-2">{t('stageChart.caption')}</p>
+      </div>
+      {points.length === 0 ? (
+        <p className="px-5 pb-5 text-body text-text">{t('stageChart.empty')}</p>
+      ) : (
+        <div className="overflow-x-auto px-3 pb-4">
+          <svg
+            viewBox={`0 0 ${CHART.width} ${CHART.height}`}
+            className="block h-auto w-full min-w-[820px] text-text"
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart: a group of named marks, not a form
+            role="group"
+            aria-label={t('stageChart.label', { count: points.length })}
+          >
+            <g aria-hidden="true" className="text-[13px]">
+              {GRID.map((v) => (
+                <g key={v}>
+                  <line x1={CHART.left} x2={CHART.right} y1={scoreY(v)} y2={scoreY(v)} className="stroke-border" />
+                  <text x={CHART.left - 12} y={scoreY(v) + 4} textAnchor="end" className="fill-text-2">
+                    {v}
+                  </text>
+                </g>
+              ))}
+              {Array.from({ length: STAGES }, (_, c) => c).map((c) => (
+                <g key={c}>
+                  {c > 0 && (
+                    <line
+                      x1={columnCentre(c) - (columnCentre(1) - columnCentre(0)) / 2}
+                      x2={columnCentre(c) - (columnCentre(1) - columnCentre(0)) / 2}
+                      y1={CHART.top}
+                      y2={CHART.bottom}
+                      className="stroke-border"
+                    />
+                  )}
+                  <text x={columnCentre(c)} y={290} textAnchor="middle" className="fill-text text-[14px] font-semibold">
+                    {stage(c)}
+                  </text>
+                  {!points.some((p) => p.column === c) && (
+                    <text x={columnCentre(c)} y={scoreY(50)} textAnchor="middle" className="fill-text-2">
+                      {t('stageChart.nobody')}
+                    </text>
+                  )}
+                </g>
+              ))}
+            </g>
+            {points.map((p) => (
+              <g
+                key={p.id}
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG mark, named for assistive technology
+                role="img"
+                aria-label={dot(p)}
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a dot is a stop so a keyboard user hears who it is
+                tabIndex={0}
+                className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              >
+                {p.bound > p.backed && (
+                  <>
+                    <line
+                      x1={p.x}
+                      x2={p.x}
+                      y1={scoreY(p.backed)}
+                      y2={scoreY(p.bound)}
+                      strokeWidth="1.5"
+                      strokeDasharray="3 4"
+                      className="stroke-text"
+                    />
+                    <line
+                      x1={p.x - 7}
+                      x2={p.x + 7}
+                      y1={scoreY(p.bound)}
+                      y2={scoreY(p.bound)}
+                      strokeWidth="2"
+                      className="stroke-text"
+                    />
+                  </>
+                )}
+                <circle cx={p.x} cy={scoreY(p.backed)} r="15" className="fill-text" />
+                <text
+                  x={p.x}
+                  y={scoreY(p.backed) + 4}
+                  textAnchor="middle"
+                  aria-hidden="true"
+                  className="fill-surface text-[13px] font-semibold"
+                >
+                  {p.initials}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+      )}
+      {points.length > 0 && (
+        <table className="sr-only">
+          <caption>{t('stageChart.tableCaption')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('columns.candidate')}</th>
+              <th scope="col">{t('stageChart.stageColumn')}</th>
+              <th scope="col">{t('stageChart.backed')}</th>
+              <th scope="col">{t('stageChart.bound')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">{p.name}</th>
+                <td>{stage(p.column)}</td>
+                <td>{p.backed}</td>
+                <td>{p.bound}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

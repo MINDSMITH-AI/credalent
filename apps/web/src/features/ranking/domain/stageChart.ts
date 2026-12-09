@@ -1,0 +1,57 @@
+import type { CandidateRow } from './ranking.ts';
+
+// The "Who is ahead, and how sure are we?" chart (AIV-P1-035). Pure: stage mapping and the artboard's scale.
+
+export const CHART = { width: 1000, height: 304, left: 70, right: 980, top: 24, bottom: 264 } as const;
+export const STAGES = 4;
+/** The most dots drawn: the top of the filtered, scored rows (the table's first-7 convention). */
+export const CHART_MAX = 7;
+const MIN_SPACING = 31;
+const columnWidth = (CHART.right - CHART.left) / STAGES;
+
+/** Score 0-100 to a y coordinate, 264 to 24 as the artboard. */
+export const scoreY = (score: number) => CHART.bottom - (score / 100) * (CHART.bottom - CHART.top);
+export const columnCentre = (column: number) => CHART.left + columnWidth * (column + 0.5);
+
+/**
+ * The column a row sits in: the last completed round, so "Round 1 complete" is column 1 and no interview is column 0.
+ * An open round N is still on the way, so it sits at N-1 (Round 1 scheduled stays in "Evidence assessed").
+ */
+// shortcut: rounds past 3 stay in the third column, the artboard draws four; extend if jobs plan longer processes.
+export function stageColumn(interview: CandidateRow['interview']): number {
+  if (!interview) return 0;
+  return Math.min(interview.status === 'completed' ? interview.round : interview.round - 1, STAGES - 1);
+}
+
+export type ChartPoint = {
+  id: string;
+  name: string;
+  initials: string;
+  backed: number;
+  bound: number;
+  column: number;
+  x: number;
+};
+
+/** Up to seven scored rows in rank order, centred in their column, never closer than 31 so the dots do not overlap. */
+export function chartPoints(
+  rows: CandidateRow[],
+  display: (row: CandidateRow) => { name: string; initials: string },
+): ChartPoint[] {
+  const scored = rows.flatMap((row) => (row.score ? [{ row, score: row.score }] : [])).slice(0, CHART_MAX);
+  const columns = scored.map(({ row }) => stageColumn(row.interview));
+  return scored.map(({ row, score }, i) => {
+    const column = columns[i] ?? 0;
+    const inColumn = columns.filter((c) => c === column).length;
+    const index = columns.slice(0, i).filter((c) => c === column).length;
+    const spacing = Math.max(MIN_SPACING, columnWidth / (inColumn + 1));
+    return {
+      id: row.id,
+      ...display(row),
+      backed: score.backedScore,
+      bound: score.upperBound,
+      column,
+      x: Math.round(columnCentre(column) + (index - (inColumn - 1) / 2) * spacing),
+    };
+  });
+}
