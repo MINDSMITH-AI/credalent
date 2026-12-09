@@ -381,6 +381,14 @@ describe('Inbox first pass', () => {
     expect(await screen.findByText('The first pass could not start. Nothing was changed.')).toBeTruthy();
   });
 
+  it('Scenario: Failure: a refused run says so in an alert and focuses the button that opens the preview again', () => {
+    show(<Inbox view={ready()} firstPass={firstPass({ refused: true })} />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Someone’s application changed since the preview, so nothing ran. Open the preview again.',
+    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Run first pass on 2' }));
+  });
+
   it('Scenario: Nothing to triage: "Everyone has a first pass" links to the ranking, with no button', () => {
     show(
       <Inbox

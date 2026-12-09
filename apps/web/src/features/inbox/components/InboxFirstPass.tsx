@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { useEffect, useRef } from 'react';
 import { Button, PreviewBanner, SuccessBanner } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -12,18 +13,23 @@ import type { FirstPassView } from '../domain/firstPass.ts';
 
 export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
   const t = useTranslations('inbox.firstPassRun');
-  const { people, preview, done } = firstPass;
+  const { people, preview, done, refused } = firstPass;
+  const run = useRef<HTMLButtonElement>(null);
+  // After a refused run the preview is gone: focus returns to the button that opens it again (WCAG 2.4.3).
+  useEffect(() => {
+    if (refused) run.current?.focus();
+  }, [refused]);
   return (
     <>
       <SuccessBanner>{done !== null && t('done', { count: done })}</SuccessBanner>
-      {firstPass.refused && (
+      {refused && (
         <p role="alert" className="text-body text-text">
           {t('refused')}
         </p>
       )}
       {people.length > 0 && (
         <div>
-          <Button variant="primary" aria-expanded={preview !== null} onClick={firstPass.onPreview}>
+          <Button ref={run} variant="primary" aria-expanded={preview !== null} onClick={firstPass.onPreview}>
             {t('run', { count: people.length })}
           </Button>
         </div>

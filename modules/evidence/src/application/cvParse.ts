@@ -201,6 +201,7 @@ export function cvParseUseCases(
         (await store.failed(ctx.workspaceId, jobId, [candidateId]))[0]?.reason === 'refused'
       )
         continue;
+      // For the first pass, ending only a `failed` failure is a second guard behind the skip above: a refused one stays.
       // shortcut: a re-assess ends a `refused` failure too (AIV-P1-167): a candidate scored before a later mapping was
       // refused keeps "Re-assess", whose run the filter may refuse again (one request, recorded `refused` again). Pass
       // 'failed' for it too if the pilot shows recruiters re-assessing refused candidates in vain.

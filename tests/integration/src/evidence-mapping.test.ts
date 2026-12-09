@@ -1223,8 +1223,8 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     ]);
   });
 
-  // SAFETY: mutation check: dropped the `refused` skip from queueAssessments -> this test failed (Hessa's refused
-  // mapping was cleared and queued again)
+  // SAFETY: mutation check: dropped the `refused` skip from queueAssessments -> this test failed (a mapping was queued
+  // for Hessa again; her refused failure stayed, as the 'failed'-only clear guards it)
   it('Scenario: the first pass leaves a mapping the content filter refused, and ends a plain failure', async () => {
     approved = { [JOB]: V2 };
     const hessa = await newCandidate('Hessa Al Mazrouei', 'hessa.first.pass@example.com');

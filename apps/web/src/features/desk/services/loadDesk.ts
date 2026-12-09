@@ -8,6 +8,7 @@ import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
 import { FIRST_PASS_MAX } from '@/features/inbox/domain/firstPass.ts';
+import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity, getSessionUserId } from '@/server/auth';
@@ -132,7 +133,7 @@ async function jobItems(
   const shortlists: Unaged<YouItem>[] = [];
   const decide: Unaged<YouItem>[] = [];
   const arrivals: number[] = [];
-  const inInbox: { personId: string; ranked: boolean | null }[] = [];
+  const inInbox: { personId: string; ranked: boolean | null; needsLook: boolean }[] = [];
   for (const job of open) {
     const client = (job.clientId && clients.get(job.clientId)) || null;
     const applications = await getIntake().listApplicationsForJob(ctx, job.id);
@@ -177,11 +178,23 @@ async function jobItems(
     // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
     const ranking = rankings[job.id];
     const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
-    for (const a of applications)
-      if (a.stage === 'new' || a.stage === 'first_pass_done') {
-        arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
-        inInbox.push({ personId: a.personId, ranked: ranking?.status === 'ranked' ? ranked.has(a.personId) : null });
-      }
+    const inbox = applications.filter((a) => a.stage === 'new' || a.stage === 'first_pass_done');
+    // AIV-P1-267: whose CV a person must read, as the Inbox reads it, so the two counts agree.
+    const looks = new Set(
+      inbox.length
+        ? (await getEvidence().listCvStatuses(ctx, job.id, [...new Set(inbox.map((a) => a.personId))]))
+            .filter(needsPerson)
+            .map((s) => s.candidateId)
+        : [],
+    );
+    for (const a of inbox) {
+      arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
+      inInbox.push({
+        personId: a.personId,
+        ranked: ranking?.status === 'ranked' ? ranked.has(a.personId) : null,
+        needsLook: looks.has(a.personId),
+      });
+    }
     // A request whose email was not delivered is the "Send again" card's, not waiting on the candidate.
     const bounced = new Set(notDelivered.filter((r) => r.jobId === job.id).map((r) => r.candidateId));
     const requests = await getEvidence().listOpenRequests(ctx, job.id);

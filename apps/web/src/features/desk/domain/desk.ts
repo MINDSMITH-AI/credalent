@@ -265,13 +265,16 @@ export function jobCard(
 }
 
 /**
- * AIV-P1-333: how many people in the Inbox have no first pass, as the Inbox counts them: a person shows under their
- * strongest first pass, so one with a first pass on any of their jobs is not counted. Per Inbox application, `ranked`
- * is whether its job's ranking lists them, null while the job's scoring guide waits for approval (nothing runs then).
+ * AIV-P1-333: how many people in the Inbox have no first pass, as the Inbox's "Run first pass on N" counts them: a
+ * person shows under their strongest first pass, so one with a first pass on any of their jobs is not counted, nor one
+ * whose CV needs a look on any of them (`needsLook`, a person's to read). Per Inbox application, `ranked` is whether its
+ * job's ranking lists them, null while the job's scoring guide waits for approval (nothing runs then).
  */
-export function notYetAssessedCount(applications: readonly { personId: string; ranked: boolean | null }[]): number {
-  const done = new Set(applications.filter((a) => a.ranked === true).map((a) => a.personId));
-  return new Set(applications.filter((a) => a.ranked === false && !done.has(a.personId)).map((a) => a.personId)).size;
+export function notYetAssessedCount(
+  applications: readonly { personId: string; ranked: boolean | null; needsLook: boolean }[],
+): number {
+  const left = new Set(applications.filter((a) => a.ranked === true || a.needsLook).map((a) => a.personId));
+  return new Set(applications.filter((a) => a.ranked === false && !left.has(a.personId)).map((a) => a.personId)).size;
 }
 
 /** Oldest first (insights' `oldestFirst`), each with its age on `now` in `timeZone`. */

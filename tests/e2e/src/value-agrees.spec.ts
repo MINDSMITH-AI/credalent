@@ -64,6 +64,8 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   await expect(evidence).toContainText('Observed');
   // Scenario: Decisions list matches the Desk: the same cards, from the same source.
   await expect(page.getByRole('region', { name: 'Needs a human decision' }).getByRole('listitem')).toHaveText(desk);
+  // One region: the desk's cards render embedded, with no "What needs you today" region of their own.
+  await expect(page.getByRole('region', { name: 'What needs you today' })).toHaveCount(0);
   // Scenario: Active jobs table is gone.
   await expect(page.getByRole('region', { name: 'Active jobs' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'See all jobs' })).toHaveAttribute('href', '/app/jobs');

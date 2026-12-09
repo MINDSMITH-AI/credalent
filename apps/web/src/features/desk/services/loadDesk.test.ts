@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   applications: vi.fn(async (): Promise<unknown[]> => []),
   requests: vi.fn(async (): Promise<unknown[]> => []),
   undelivered: vi.fn(async (): Promise<unknown[]> => []),
+  cvStatuses: vi.fn(async (): Promise<unknown[]> => []),
   interviews: vi.fn(async (): Promise<unknown[]> => []),
   other: { role: 'recruiter', status: 'active' },
   offers: vi.fn(async (): Promise<unknown[]> => []),
@@ -54,6 +55,7 @@ vi.mock('@/server/evidence', () => ({
     listOpenRequests: fake.requests,
     listAnsweredRequests: async () => [],
     listUndeliveredRequests: fake.undelivered,
+    listCvStatuses: fake.cvStatuses,
   }),
 }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applications }) }));
