@@ -8,6 +8,7 @@ import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 import { schemaRules } from '../src/citations.ts';
 import { AiUnavailable, createAiClient, memoryTokenBudget, UNTRUSTED_CONTENT_RULES } from '../src/client.ts';
+import { costMicros } from '../src/config.ts';
 import { fakeProvider, type AiProvider } from '../src/providers.ts';
 import { parseCvSchema } from '../src/prompts/evidence.parseCv.ts';
 import { detectDomainSchema } from '../src/prompts/jobs.detectDomain.ts';
@@ -69,6 +70,7 @@ import {
   spreadLine,
   spreadOf,
   suggestionPrompt,
+  evalCost,
   summaryTable,
   tokenTotals,
   type TaskReport,
@@ -931,7 +933,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       execFileSync('touch', [summary]);
       expect(cli(['--task', 'evidence.firstPass'], { GITHUB_STEP_SUMMARY: summary }).status).toBe(0);
       expect(readFileSync(summary, 'utf8')).toMatch(
-        /### AI eval \(recorded\)\n\n\| Task \|[^]*\| evidence\.firstPass \| 10 \|/,
+        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 10 \|/,
       );
     },
     cliTimeout,
@@ -952,6 +954,8 @@ describe('Feature: AI eval harness with a golden set', () => {
     // No group and no judge rubric: one call a case, and only its own result can fail the task.
     const domain = caseOf('jobs.detectDomain', 'region-in-description-and-location');
     const judged = caseOf('assessment.explainRanking', 'karim-payments'); // has a judge rubric: two calls
+    const usage = { inputTokens: 100, outputTokens: 10 };
+    const [main, judge] = [costMicros('gpt-main', usage), costMicros('gpt-judge', usage)];
     const answerTo = (asked: string) => (asked.includes('HR software') ? domain : judged);
     const provider: AiProvider = {
       languageModel: (deployment) =>
@@ -990,18 +994,28 @@ describe('Feature: AI eval harness with a golden set', () => {
         [judgeCase],
       );
       expect(reports.map((r) => [r.task, r.tokens])).toEqual([
-        ['jobs.detectDomain', { spent: 330, cap: 1000 }],
-        ['assessment.explainRanking', { spent: 220, cap: 1000 }], // the answer and its judge call
-        ['evals.judge', { spent: 110, cap: 1000 }],
+        ['jobs.detectDomain', { spent: 330, cap: 1000, costMicros: 3 * main }],
+        ['assessment.explainRanking', { spent: 220, cap: 1000, costMicros: main + judge }], // the answer and its judge call
+        ['evals.judge', { spent: 110, cap: 1000, costMicros: judge }],
       ]);
-      expect(tokenTotals(reports)).toEqual({ total: 660, cap: 3000, starved: 0 });
+      // Priced per deployment from config.ts's list prices: 100 in + 10 out tokens a call (56 and 280 micros).
+      expect([main, judge]).toEqual([56, 280]);
+      expect(tokenTotals(reports)).toEqual({ total: 660, cap: 3000, starved: 0, costMicros: 4 * main + 2 * judge });
       expect(summaryTable(reports)).toMatch(
-        /^Token budget spent: 660 of 3000 tokens; 0 cases did not run\n\n\| Task \|/,
+        /^Token budget spent: 660 of 3000 tokens; 0 cases did not run\n\nEstimated cost \(list price\): \$0\.0008\n\n\| Task \|/,
       );
       expect(summaryTable(reports)).toContain('| 330 of 1000 | pass |');
       // Numbers only reach the artifact and the summary: never prompt or answer text (AGENTS.md 1.2).
-      for (const report of reports) expect(Object.keys(report.tokens ?? {}).toSorted()).toEqual(['cap', 'spent']);
-      expect(Object.keys(tokenTotals(reports) ?? {}).toSorted()).toEqual(['cap', 'starved', 'total']);
+      for (const report of reports) {
+        expect(Object.keys(report.tokens ?? {}).toSorted()).toEqual(['cap', 'costMicros', 'spent']);
+      }
+      expect(Object.keys(tokenTotals(reports) ?? {}).toSorted()).toEqual(['cap', 'costMicros', 'starved', 'total']);
+      // A recorded run counts no tokens: its cost is not yet available (null), never 0 (AGENTS.md 1.7).
+      expect(evalCost(tokenTotals(reports))).toEqual({ amountMicros: 4 * main + 2 * judge, currency: 'USD' });
+      expect(evalCost(tokenTotals(reports.map(({ tokens: _tokens, ...rest }) => rest)))).toBeNull();
+      expect(summaryTable(reports.map(({ tokens: _tokens, ...rest }) => rest))).toMatch(
+        /^Estimated cost \(list price\): not yet available\n/,
+      );
     });
 
     // SAFETY: mutation check: removed `results.every((result) => !result.error) &&` from evaluateTask in run.ts -> this test failed
@@ -1018,10 +1032,10 @@ describe('Feature: AI eval harness with a golden set', () => {
       // The two cases that ran pass, so only the starved one can fail the task: never passed or skipped.
       expect(domainReport?.cases.map((c) => c.error ?? c.passed)).toEqual([true, true, 'BudgetExceeded']);
       expect(domainReport?.passed).toBe(false);
-      expect(domainReport?.tokens).toEqual({ spent: 220, cap: 200 });
+      expect(domainReport?.tokens).toEqual({ spent: 220, cap: 200, costMicros: 2 * main });
       // The next task has its own budget: its case still runs, the answer and its judge call.
       expect(rankingReport?.cases[0]?.error).toBeUndefined();
-      expect(rankingReport?.tokens).toEqual({ spent: 220, cap: 1000 });
+      expect(rankingReport?.tokens).toEqual({ spent: 220, cap: 1000, costMicros: main + judge });
       expect(reports.every((r) => r.passed)).toBe(false); // the CLI exits 1
       expect(summaryTable(reports)).toMatch(/^Token budget spent: 440 of 1200 tokens; 1 cases did not run\n/);
       expect(caseLines(domainReport as TaskReport)).toContain(
@@ -1034,7 +1048,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       const refusal = caseOf('interviews.mapSummary', 'maria-santos-refused-injection');
       const reports = await liveRun([['interviews.mapSummary', [refusal]]], { 'interviews.mapSummary': 0 });
       expect(reports[0]?.cases[0]?.error).toBe('BudgetExceeded');
-      expect(tokenTotals(reports)).toEqual({ total: 0, cap: 0, starved: 1 });
+      expect(tokenTotals(reports)).toEqual({ total: 0, cap: 0, starved: 1, costMicros: 0 });
     });
 
     it('a live run still skips, with the same reasons, a task with no runner or served by an unreachable AI service', async () => {

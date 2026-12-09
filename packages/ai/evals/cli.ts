@@ -10,7 +10,16 @@ import { providerFromEnv } from '../src/providers.ts';
 import { aiServiceFromEnv } from '../src/service.ts';
 import { liveTaskTokenCap, taskThresholds } from './config.ts';
 import { loadGolden, loadJudgeCases } from './golden.ts';
-import { judgePrompt, matchPrompt, runEval, spreadLine, suggestionPrompt, summaryTable, tokenTotals } from './run.ts';
+import {
+  evalCost,
+  judgePrompt,
+  matchPrompt,
+  runEval,
+  spreadLine,
+  suggestionPrompt,
+  summaryTable,
+  tokenTotals,
+} from './run.ts';
 
 const usage = (message: string): never => {
   console.error(
@@ -82,7 +91,16 @@ if (values.out) {
   // The judge's prompt id and the deployments' models, so a trend can tell a prompt change from a model change.
   const versions = { judge: judgePrompt.id, match: matchPrompt.id, suggestion: suggestionPrompt.id, deployments };
   const tokens = tokenTotals(reports);
-  const results = { at, mode, commit: process.env['GITHUB_SHA'], versions, passed, tokens, reports };
+  const results = {
+    at,
+    mode,
+    commit: process.env['GITHUB_SHA'],
+    versions,
+    passed,
+    tokens,
+    cost: evalCost(tokens),
+    reports,
+  };
   writeFileSync(values.out, `${JSON.stringify(results, null, 2)}\n`);
 }
 process.exit(passed ? 0 : 1);

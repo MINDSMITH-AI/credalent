@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { checkOutput, formatSources, InvalidCitation, SchemaMismatch, type Checked, type Source } from './citations.ts';
 import {
   circuitBreaker,
-  deployments,
+  costMicros,
   embedTasks,
   generateTasks,
   maxAttempts,
@@ -217,6 +217,8 @@ export function createAiClient(options: {
   budget: TokenBudgetStore;
   /** The Python AI service (ADR-015), for tasks config.ts marks `service`; without it they throw AiUnavailable. */
   service?: AiService | undefined;
+  /** Each successful call's usage, for the eval's cost total (AIV-P2-031). */
+  onUsage?: (deployment: Deployment, usage: Usage) => void;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }) {
@@ -313,15 +315,13 @@ export function createAiClient(options: {
           outcome('unavailable', { 'credalent.ai.attempts': attempts, 'error.type': 'over_token_cap' });
           throw new AiUnavailable(task, 'over token cap');
         }
-        const price = deployments[deployment];
+        options.onUsage?.(deployment, usage);
         outcome('ok', {
           'credalent.ai.attempts': attempts,
           'gen_ai.usage.input_tokens': usage.inputTokens,
           'gen_ai.usage.output_tokens': usage.outputTokens,
           // Micro-dollars, not cents: one call costs a fraction of a cent. An estimate for dashboards, never billing.
-          'credalent.ai.cost_usd_micros': Math.round(
-            (usage.inputTokens * price.inputPerMillion + usage.outputTokens * price.outputPerMillion) / 1_000_000,
-          ),
+          'credalent.ai.cost_usd_micros': costMicros(deployment, usage),
         });
         return value;
       }

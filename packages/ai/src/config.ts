@@ -15,6 +15,14 @@ export const deployments = {
 
 export type Deployment = keyof typeof deployments;
 
+/** One call's list-price cost estimate in USD micros (an estimate, never billing); the telemetry and the eval results share it. */
+export const costMicros = (deployment: Deployment, usage: { inputTokens: number; outputTokens: number }) => {
+  const price = deployments[deployment];
+  return Math.round(
+    (usage.inputTokens * price.inputPerMillion + usage.outputTokens * price.outputPerMillion) / 1_000_000,
+  );
+};
+
 type TaskSettings = {
   deployment: Deployment;
   timeoutMs: number;

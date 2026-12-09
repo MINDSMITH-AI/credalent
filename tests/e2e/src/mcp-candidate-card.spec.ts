@@ -90,13 +90,13 @@ const yara = {
 };
 const PREVIEW_SUMMARY =
   'Request evidence from Yara Haddad for Senior AI Engineer. It asks for:\n' +
-  '1. States they built a Gulf Arabic evaluation set. Nothing to inspect yet.\n' +
+  '1. LLM systems · CV claim · nothing to inspect · counts zero\n' +
   'Sent to the candidate’s email on file.\nNothing is sent until you confirm.';
 const preview = {
   content: [{ type: 'text', text: PREVIEW_SUMMARY }],
   structuredContent: {
     candidate: 'Yara Haddad',
-    items: ['States they built a Gulf Arabic evaluation set. Nothing to inspect yet.'],
+    items: [{ competencies: ['LLM systems'], text: 'CV claim · nothing to inspect · counts zero', citation: null }],
     message: 'Hi Yara, could you share the evaluation set you described?',
     followUp: 'Follow up automatically after 2 days, at most twice',
     link: PROFILE,
