@@ -8,7 +8,14 @@ const AYESHA = '0190d4a2-0000-7000-8000-00000000e229';
 const MERIDIAN = '0190d4a2-0000-7000-8000-00000000c001';
 const GULF = '0190d4a2-0000-7000-8000-00000000c002';
 const DEMO = '0190d4a2-0000-7000-8000-00000000c003';
-const caller = { userId: AYESHA, grantId: 'grant-ayesha', workspaceChosen: false, client: 'Claude' as const };
+const caller = {
+  userId: AYESHA,
+  grantId: 'grant-ayesha',
+  workspaceChosen: false,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'Claude' as const,
+};
 
 // Session tools: no workspace transaction is opened, so none of the workspace-scoped calls exist on the stand-in.
 const workspaces = vi.hoisted(() => ({
@@ -17,7 +24,7 @@ const workspaces = vi.hoisted(() => ({
   switchWorkspace: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
-const oauth = vi.hoisted(() => ({ markWorkspaceChosen: vi.fn() }));
+const oauth = vi.hoisted(() => ({ bindWorkspace: vi.fn(async () => true) }));
 vi.mock('@/server/oauth', () => ({
   oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
   getOAuth: () => oauth,
@@ -63,7 +70,7 @@ describe('Scenario: List workspaces and switch', () => {
   });
 
   // AIV-P1-245: Scenario: Several workspaces are asked about once per grant.
-  // SAFETY: mutation check: dropped markWorkspaceChosen from switch_workspace -> this test failed (the grant not marked)
+  // SAFETY: mutation check: dropped bindWorkspace from switch_workspace -> this test failed (the grant not marked)
   it('switch_workspace moves her everywhere, audited via the connector, and answers the question on this grant', async () => {
     const result = await switchWorkspace.call(caller, { workspaceId: GULF });
     expect(result.structuredContent).toEqual({
@@ -72,12 +79,22 @@ describe('Scenario: List workspaces and switch', () => {
     });
     expect(workspaces.switchWorkspace).toHaveBeenCalledWith({ userId: AYESHA }, GULF, 'connector');
     // The grant the token belongs to, never one from the chat.
-    expect(oauth.markWorkspaceChosen).toHaveBeenCalledWith('grant-ayesha');
+    expect(oauth.bindWorkspace).toHaveBeenCalledWith('grant-ayesha', GULF);
   });
 
   it('Scenario: Keeping the active workspace answers the question', async () => {
     await switchWorkspace.call(caller, { workspaceId: MERIDIAN });
-    expect(oauth.markWorkspaceChosen).toHaveBeenCalledWith('grant-ayesha');
+    expect(oauth.bindWorkspace).toHaveBeenCalledWith('grant-ayesha', MERIDIAN);
+  });
+
+  // AIV-P1-417: Scenario: A grant is bound to one workspace.
+  // SAFETY: mutation check: removed the bound-workspace refusal from switch_workspace -> this test failed
+  it('a grant bound to one workspace is refused a switch to another, and nothing moves', async () => {
+    const result = await switchWorkspace.call({ ...caller, workspaceId: MERIDIAN }, { workspaceId: GULF });
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toContain('This connection is for Meridian');
+    expect(workspaces.switchWorkspace).not.toHaveBeenCalled();
+    expect(oauth.bindWorkspace).not.toHaveBeenCalled();
   });
 });
 
@@ -100,7 +117,7 @@ describe('Scenario: A user with no workspace is sent to create one', () => {
     expect(result.isError).toBe(true);
     expect((result.content[0] as { text: string }).text).toContain('You are signed in and not in a workspace yet.');
     expect(workspaces.switchWorkspace).not.toHaveBeenCalled();
-    expect(oauth.markWorkspaceChosen).not.toHaveBeenCalled();
+    expect(oauth.bindWorkspace).not.toHaveBeenCalled();
   });
 });
 
@@ -113,6 +130,6 @@ describe('Scenario: Switching to a workspace she is not in is refused', () => {
       isError: true,
     });
     expect(workspaces.switchWorkspace).not.toHaveBeenCalled();
-    expect(oauth.markWorkspaceChosen).not.toHaveBeenCalled();
+    expect(oauth.bindWorkspace).not.toHaveBeenCalled();
   });
 });

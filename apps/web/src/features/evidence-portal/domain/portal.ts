@@ -60,7 +60,12 @@ export const PORTAL_MAX_BYTES = UPLOAD_LIMITS.portal.maxBytes;
  */
 export const PORTAL_FILES_PER_ITEM = 2;
 
-export type SaveResult = 'saved' | 'sent' | 'answered' | 'incomplete' | 'invalid' | 'gone' | 'limited' | 'failed';
+/**
+ * `linkCode` and `linkRefused` (AIV-P1-409): sent, but not linked to the signed-in account, whose email is not on file; a
+ * code went to the address on file, or none could be sent.
+ */
+export type SaveResult =
+  'saved' | 'sent' | 'linkCode' | 'linkRefused' | 'answered' | 'incomplete' | 'invalid' | 'gone' | 'limited' | 'failed';
 
 /** "Delete what I sent" (AIV-P1-042), and where it is in the browser. */
 export type DeleteResult = 'deleted' | 'gone' | 'limited' | 'failed';

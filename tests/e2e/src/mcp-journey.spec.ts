@@ -630,6 +630,8 @@ test.describe('Journey', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Allow Test client to use Credalent as you?' }),
     ).toBeVisible();
+    // AIV-P1-417: the journey prepares changes she confirms, so she allows that, not the read-only default.
+    await page.getByRole('radio', { name: /^Read, and prepare changes/ }).check();
     await page.route(`${CALLBACK}**`, (route) => route.fulfill({ body: 'callback' }));
     const [sent] = await Promise.all([
       page.waitForRequest(`${CALLBACK}**`),

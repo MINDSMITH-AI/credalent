@@ -30,6 +30,8 @@ param imageTag string
 param entraCandidateClientId string = ''
 @description('Google OAuth client id for recruiter "Continue with Google" (AIV-P0-928); empty keeps the Google button hidden.')
 param googleClientId string = ''
+@description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the tenant\'s second-factor acr, when its ID token does not list mfa in amr; empty leaves it unset (docs/runbooks/apply-auth-hardening.md).')
+param entraMfaAcr string = ''
 @description('Defender for Storage malware scanning on uploads (AIV-P0-016). Off in dev because of its cost (owner, 20 Nov 2026); the pilot and production set it true.')
 param malwareScanning bool = false
 @description('The recruiter pilot (AIV-P2-094): the candidate site answers 404 and no price or plan shows. On in dev and the pilot; the owner turns it off without a rebuild (docs/runbooks/pilot-environment.md).')
@@ -215,6 +217,7 @@ module web 'modules/web.bicep' = {
     entraRecruiterClientId: entraRecruiterClientId
     entraCandidateClientId: entraCandidateClientId
     googleClientId: googleClientId
+    entraMfaAcr: entraMfaAcr
     blobUrl: blobUrl
     malwareScanning: malwareScanning
     pilotMode: pilotMode

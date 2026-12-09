@@ -132,6 +132,18 @@ export class WorkspacePausedError extends ForbiddenError {
   }
 }
 
+/** Refused because an admin-only action needs a second factor the session has not proven (AIV-P1-396). HTTP 403. */
+export class SecondFactorRequiredError extends ForbiddenError {
+  constructor() {
+    super();
+    this.name = 'SecondFactorRequiredError';
+  }
+}
+
+/** Whether only admins may take `action`: such actions also need a second factor in the session (AIV-P1-396). */
+export const adminOnly = (action: Action): boolean =>
+  (PERMISSIONS[action].roles as readonly Role[]).every((role) => role === 'admin');
+
 /** Whether `action` may run in a workspace with `status`: anything in an active one, only reads otherwise. */
 export const allowedWhile = (status: WorkspaceStatus, action: Action) =>
   status === 'active' || 'reads' in PERMISSIONS[action];

@@ -15,13 +15,18 @@ import { identityStore } from './infrastructure/repository.ts';
  */
 export function createIdentity(
   db: Db,
-  { trustedIssuer, googleIssuer = 'https://accounts.google.com' }: { trustedIssuer: string; googleIssuer?: string },
+  {
+    trustedIssuer,
+    googleIssuer = 'https://accounts.google.com',
+    now = () => new Date(),
+  }: { trustedIssuer: string; googleIssuer?: string; now?: () => Date },
 ): IdentityContract {
   return identityUseCases({
     issuers: { tenant: trustedIssuer, google: googleIssuer },
     inTransaction: (work) => db.transaction((tx) => work(identityStore(tx))),
     storeFor: identityStore,
     newId: () => uuidv7(),
+    now,
   });
 }
 

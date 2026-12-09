@@ -6,7 +6,12 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract, FindOrCreatePersonInput, Identifier } from '@credalent/candidates';
-import { createCandidates, recordDeletionRequest } from '@credalent/candidates/composition';
+import {
+  confirmDeletion,
+  createCandidates,
+  openDeletionConfirmation,
+  recordDeletionRequest,
+} from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { ForbiddenError, type Role, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -95,6 +100,7 @@ describe('Migrations', () => {
       from pg_tables t join pg_class c on c.oid = format('%I.%I', t.schemaname, t.tablename)::regclass
       where t.schemaname = 'candidates' order by name`);
     expect([...tables]).toEqual([
+      { name: 'deletion_confirmation', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'deletion_request', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'merge', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'note', owner: 'aivera_migrator', rls: true, forced: true },
@@ -278,6 +284,124 @@ describe('Scenario: The candidate asks for her data to be deleted', () => {
     const seenByW2 = await withWorkspace(app, w2, (tx) => tx.execute(sql`select * from candidates.deletion_request`));
     expect([...seenByW2]).toEqual([]);
     expect([...(await app.execute(sql`select * from candidates.deletion_request`))]).toEqual([]);
+  });
+});
+
+// AIV-P1-408: opening the verified link issues a code for the address on file; only the code records the request.
+const MIN = 60_000;
+const at = (minutes: number) => new Date(NOW.getTime() + minutes * MIN);
+const openLink = (workspaceId: string, candidateId: string, now = NOW) =>
+  withWorkspace(app, workspaceId, (tx) => openDeletionConfirmation(tx, workspaceId, candidateId, now));
+const enterCode = (
+  workspaceId: string,
+  candidateId: string,
+  code: string,
+  now = at(1),
+  audit: Pick<ReturnType<typeof createAudit>, 'record'> = createAudit(app),
+) => withWorkspace(app, workspaceId, (tx) => confirmDeletion(tx, workspaceId, candidateId, code, audit, now));
+const requests = (workspaceId: string, candidateId: string) =>
+  withWorkspace(
+    app,
+    workspaceId,
+    async (tx) =>
+      (await tx.execute(sql`select 1 from candidates.deletion_request where candidate_id = ${candidateId}`)).length,
+  );
+const freshMaria = (workspaceId = w1) =>
+  as(ALEX, workspaceId, (ctx) =>
+    candidates.findOrCreatePerson(ctx, {
+      displayName: 'Maria Santos',
+      identifiers: [{ type: 'email', value: `maria.santos+${crypto.randomUUID()}@example.com` }],
+      synthetic: true,
+    }),
+  );
+
+describe('Scenario: Delete link is time-limited and confirmed (AIV-P1-408)', () => {
+  it('A fresh link asks for confirmation: a code for the address on file, once while live, and no request yet', async () => {
+    const { personId } = await freshMaria();
+    const opened = await openLink(w1, personId);
+    expect(opened).toMatchObject({ status: 'issued', to: expect.stringMatching(/^maria\.santos\+.*@example\.com$/) });
+    expect(opened.status === 'issued' && opened.code).toMatch(/^\d{6}$/);
+    expect(await openLink(w1, personId, at(5))).toEqual({ status: 'pending' });
+    expect(await requests(w1, personId)).toBe(0);
+    // Stored as a hash only.
+    const [row] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ code_hash: string }>(
+        sql`select code_hash from candidates.deletion_confirmation where candidate_id = ${personId}`,
+      ),
+    );
+    expect(row?.code_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row?.code_hash).not.toContain(opened.status === 'issued' ? opened.code : '-');
+  });
+
+  it('The code creates the request once, audited as the candidate last; the code is used up', async () => {
+    const { personId } = await freshMaria();
+    const opened = await openLink(w1, personId);
+    const code = opened.status === 'issued' ? opened.code : '';
+    // The audit entry is written after the request and with the code already used up (AGENTS.md 3.6).
+    const audit = createAudit(app);
+    const seenAtAudit: unknown[] = [];
+    const spy: Pick<typeof audit, 'record'> = {
+      record: async (scope, entry) => {
+        seenAtAudit.push(
+          ...(await scope.tx.execute(sql`select
+            (select count(*)::int from candidates.deletion_request where candidate_id = ${personId}) as requests,
+            (select count(*)::int from candidates.deletion_confirmation where candidate_id = ${personId}) as codes`)),
+        );
+        return audit.record(scope, entry);
+      },
+    };
+    expect(await enterCode(w1, personId, code, at(1), spy)).toBe('recorded');
+    expect(seenAtAudit).toEqual([{ requests: 1, codes: 0 }]);
+    expect(await enterCode(w1, personId, code, at(2))).toBe('expired');
+    expect(await openLink(w1, personId, at(3))).toEqual({ status: 'already' });
+    expect(await requests(w1, personId)).toBe(1);
+    expect([...(await auditedDeletion(w1, personId))]).toEqual([
+      { actor_type: 'candidate', actor_id: personId, action: 'candidate.deletion_requested' },
+    ]);
+  });
+
+  it('A code older than 15 minutes creates nothing', async () => {
+    const { personId } = await freshMaria();
+    const opened = await openLink(w1, personId);
+    expect(await enterCode(w1, personId, opened.status === 'issued' ? opened.code : '', at(15))).toBe('expired');
+    expect(await requests(w1, personId)).toBe(0);
+  });
+
+  it('A wrong code is rate limited: after 5 wrong codes even the right one is refused for 15 minutes', async () => {
+    const { personId } = await freshMaria();
+    const opened = await openLink(w1, personId);
+    const code = opened.status === 'issued' ? opened.code : '';
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 4; i++) expect(await enterCode(w1, personId, wrong)).toBe('wrong');
+    expect(await enterCode(w1, personId, wrong)).toBe('locked');
+    expect(await enterCode(w1, personId, code, at(2))).toBe('locked');
+    expect(await openLink(w1, personId, at(10))).toEqual({ status: 'locked' });
+    expect(await requests(w1, personId)).toBe(0);
+    // After the lock, opening the link again sends a new code.
+    expect(await openLink(w1, personId, at(17))).toMatchObject({ status: 'issued' });
+  });
+
+  it('a person with no email on file gets no code', async () => {
+    const { personId } = await as(ALEX, w1, (ctx) =>
+      candidates.findOrCreatePerson(ctx, {
+        displayName: 'Daniel Novak',
+        identifiers: [{ type: 'phone', value: '+971500000777' }],
+        synthetic: true,
+      }),
+    );
+    expect(await openLink(w1, personId)).toEqual({ status: 'unknown' });
+  });
+
+  // SAFETY: mutation check: ALTER POLICY deletion_confirmation_tenant_isolation USING (true) WITH CHECK (true) -> this test failed (W2 saw W1's code)
+  it("is invisible to another workspace, and another workspace's link cannot use the code", async () => {
+    const { personId } = await freshMaria();
+    const opened = await openLink(w1, personId);
+    const seenByW2 = await withWorkspace(app, w2, (tx) =>
+      tx.execute(sql`select * from candidates.deletion_confirmation`),
+    );
+    expect([...seenByW2]).toEqual([]);
+    expect([...(await app.execute(sql`select * from candidates.deletion_confirmation`))]).toEqual([]);
+    expect(await enterCode(w2, personId, opened.status === 'issued' ? opened.code : '')).toBe('expired');
   });
 });
 

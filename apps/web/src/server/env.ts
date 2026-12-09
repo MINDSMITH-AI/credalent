@@ -20,6 +20,13 @@ const AUTH_KEYS = [
 const CANDIDATE_KEYS = ['AUTH_ENTRA_CANDIDATE_CLIENT_ID', 'AUTH_ENTRA_CANDIDATE_CLIENT_SECRET'] as const;
 const GOOGLE_KEYS = ['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET'] as const;
 
+// AIV-P1-399: a session secret is a comma-separated list, the newest first: sessions are sealed with the first and opened
+// with any, so a new secret can go in front of the old one and no one is signed out. Each at least 32 characters.
+const secretList = z
+  .string()
+  .transform((value) => value.split(',').map((secret) => secret.trim()))
+  .pipe(z.array(z.string().min(32)).min(1));
+
 // Credalent operators (AIV-P2-035, ADR-012): comma-separated emails, compared lower-case with the identity user's email.
 const operatorList = z
   .string()
@@ -45,7 +52,10 @@ const webEnvSchema = z
     COMMIT_SHA: z.string().min(1).optional(),
     APPLICATIONINSIGHTS_CONNECTION_STRING: z.string().min(1).optional(),
     // Recruiter sign-in on the Entra External ID tenant (AIV-P0-009, docs/runbooks/recruiter-sign-in.md).
-    AUTH_SECRET: z.string().min(32).optional(),
+    AUTH_SECRET: secretList.optional(),
+    // AIV-P1-399: the candidate side's own session secret list, so one leaked secret opens one side only. Required in the
+    // pilot and production when candidate sign-in is configured; elsewhere the candidate side falls back to AUTH_SECRET.
+    CANDIDATE_AUTH_SECRET: secretList.optional(),
     AUTH_ENTRA_TENANT_SUBDOMAIN: z
       .string()
       .regex(/^[a-z0-9-]+$/i)
@@ -55,6 +65,9 @@ const webEnvSchema = z
     AUTH_ENTRA_CLIENT_SECRET: z.string().min(1).optional(),
     // Local only: the mocked provider of the end-to-end tests, in place of the tenant subdomain and id.
     AUTH_ENTRA_ISSUER: z.url({ protocol: /^https?$/ }).optional(),
+    // AIV-P1-396: the `acr` value the tenant's Conditional Access sets after a second factor, when its ID token does not
+    // list "mfa" in `amr` (docs/runbooks/operator-console.md). Unset, only `amr` counts.
+    AUTH_ENTRA_MFA_ACR: z.string().min(1).optional(),
     // Candidate sign-in (AIV-P0-011, docs/runbooks/candidate-sign-in.md): the same tenant and session secret, the
     // candidate app registration. Needs the recruiter settings too; optional everywhere until the candidate site ships.
     AUTH_ENTRA_CANDIDATE_CLIENT_ID: z.string().min(1).optional(),
@@ -72,6 +85,14 @@ const webEnvSchema = z
     // origin for links in emails (also read by Auth.js; set on Azure in infra/modules/web.bicep). Unset, no email can be
     // queued, so nothing that sends one (an invitation) can be done.
     NOTIFICATIONS_ENCRYPTION_KEY: z.string().min(1).optional(),
+    // AIV-P1-408: the delete-data links' own keys (Key Vault delete-link-keys): `<version>:<base64 32 bytes>`, comma-
+    // separated, current first, then the previous one. Unset, a key derived from the column key signs them (not in the
+    // pilot or production, below).
+    DELETE_LINK_KEYS: z
+      .string()
+      // A version is 0 to 255 (one byte of the link).
+      .regex(/^(?:25[0-5]|2[0-4]\d|1?\d?\d):[A-Za-z0-9+/]{43}=(?:,(?:25[0-5]|2[0-4]\d|1?\d?\d):[A-Za-z0-9+/]{43}=)*$/)
+      .optional(),
     AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     // AIV-P1-224: the end-to-end tests' stand-in MCP client (server/oauth.ts), whose metadata cannot be fetched from
     // localhost through the SSRF guard. Local only.
@@ -113,6 +134,9 @@ const webEnvSchema = z
   )
   // SAFETY: the test client's callback is never an allowed redirect outside a developer's machine and CI.
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
+  .refine((e) => e.DELETE_LINK_KEYS || !e.NOTIFICATIONS_ENCRYPTION_KEY || !['pilot', 'prod'].includes(e.APP_ENV), {
+    path: ['DELETE_LINK_KEYS'],
+  })
   // Sending on needs what every send needs, so no confirmed action goes through with its email silently dropped.
   .refine((e) => e.OUTBOUND === 'off' || (e.NOTIFICATIONS_ENCRYPTION_KEY && e.AUTH_URL), { path: ['OUTBOUND'] })
   // Auth.js trusts the request host (trustHost); every environment but a developer's machine pins the public origin
@@ -131,6 +155,10 @@ const webEnvSchema = z
     const tenant = ['AUTH_ENTRA_TENANT_SUBDOMAIN', 'AUTH_ENTRA_TENANT_ID'] as const;
     for (const key of e.AUTH_ENTRA_ISSUER ? needed : [...needed, ...tenant]) if (!e[key]) missing(key);
     if (CANDIDATE_KEYS.some((key) => e[key])) for (const key of CANDIDATE_KEYS) if (!e[key]) missing(key);
+    // shortcut: dev and test fall back to AUTH_SECRET for candidates (salted apart by the cookie name) until the owner
+    // writes candidate-auth-secret; the pilot and production never share it.
+    if (e.AUTH_ENTRA_CANDIDATE_CLIENT_ID && !e.CANDIDATE_AUTH_SECRET && (e.APP_ENV === 'pilot' || e.APP_ENV === 'prod'))
+      ctx.addIssue({ code: 'custom', path: ['CANDIDATE_AUTH_SECRET'], message: '' });
     if (GOOGLE_KEYS.some((key) => e[key]) || e.AUTH_GOOGLE_ISSUER)
       for (const key of GOOGLE_KEYS) if (!e[key]) missing(key);
   })
@@ -140,8 +168,10 @@ const webEnvSchema = z
         AUTH_ENTRA_TENANT_SUBDOMAIN: subdomain,
         AUTH_ENTRA_TENANT_ID: tenantId,
         AUTH_ENTRA_ISSUER: mock,
+        AUTH_ENTRA_MFA_ACR: mfaAcr,
         AUTH_ENTRA_CANDIDATE_CLIENT_ID: candidateClientId,
         AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: candidateClientSecret,
+        CANDIDATE_AUTH_SECRET: candidateSecret,
         AUTH_GOOGLE_CLIENT_ID: googleClientId,
         AUTH_GOOGLE_CLIENT_SECRET: googleClientSecret,
         AUTH_GOOGLE_ISSUER: googleIssuer,
@@ -158,6 +188,7 @@ const webEnvSchema = z
               clientSecret,
               issuer: mock ?? `https://${tenantId}.ciamlogin.com/${tenantId}/v2.0`,
               discovery: `${discoveryBase}/.well-known/openid-configuration`,
+              ...(mfaAcr && { mfaAcr }),
               google:
                 googleClientId && googleClientSecret
                   ? { clientId: googleClientId, clientSecret: googleClientSecret, issuer: googleIssuer }
@@ -171,7 +202,13 @@ const webEnvSchema = z
         candidateAuth:
           auth && candidateClientId && candidateClientSecret
             ? // No Google on the candidate side: its redirect URI is not registered (AIV-P0-928 is recruiter only).
-              { ...auth, clientId: candidateClientId, clientSecret: candidateClientSecret, google: null }
+              {
+                ...auth,
+                secret: candidateSecret ?? auth.secret,
+                clientId: candidateClientId,
+                clientSecret: candidateClientSecret,
+                google: null,
+              }
             : null,
         platformOperators: parseOperatorEmails(operatorEmails),
       };

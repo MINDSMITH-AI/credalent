@@ -1,6 +1,8 @@
 'use client';
 
+import { useLinkCodeController } from '@/features/candidate-applications/hooks/useLinkCodeController.ts';
 import { sendAndLink } from '@/features/candidate-applications/services/answerRequest.ts';
+import { LinkCodeForm } from '@/features/evidence-portal/components/LinkCodeForm.tsx';
 import type { BrandingView } from '@/features/branding/domain/branding.ts';
 import { PortalPage, PortalSent } from '@/features/evidence-portal/components/PortalPage.tsx';
 import type { PortalView as Page } from '@credalent/evidence';
@@ -21,7 +23,16 @@ export function Portal({
   offersLink?: boolean;
 }) {
   const model = usePortalController(token, page, { sendAndLink: offersLink ? sendAndLink : undefined });
-  return <PortalPage page={page} model={model} branding={branding} />;
+  const linkCode = useLinkCodeController();
+  const waiting = model.phase === 'linkCode' || model.phase === 'linkRefused';
+  return (
+    <PortalPage
+      page={page}
+      model={model}
+      branding={branding}
+      afterSent={waiting && <LinkCodeForm model={linkCode} refused={model.phase === 'linkRefused'} />}
+    />
+  );
 }
 
 /** A link already answered (AIV-P1-042): only "Delete what I sent". */

@@ -1,7 +1,18 @@
 import { accountOutboxTable } from '@credalent/db/outbox';
 import { candidateAccountPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgSchema, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { CONSENT_PURPOSES, LINK_REASONS } from '../domain/account.ts';
 
 export const candidateAccounts = pgSchema('candidate_accounts');
@@ -133,6 +144,34 @@ export const guestApplication = candidateAccounts
         columns: [t.guestKey, t.workspaceId, t.workspaceCandidateId, t.jobId],
       }),
       candidateAccountPolicy('guest_application_owner_isolation', t.guestKey),
+    ],
+  )
+  .enableRLS();
+
+// A link waiting for the code emailed to the address on file (AIV-P1-409): the account's verified email is not on the
+// answered request's person record. The code is stored as SHA-256 salted with the account id; it lives 15 minutes and
+// 5 wrong tries (domain/linkCode.ts). `sent_at` is the request's, so the merge check is repeated when the code is used.
+export const linkCode = candidateAccounts
+  .table(
+    'link_code',
+    {
+      id: uuid().primaryKey(),
+      accountId: uuid('account_id')
+        .notNull()
+        .references(() => account.identityUserId),
+      // Opaque ids from workspaces, candidates and jobs; no foreign key across modules (ADR-004).
+      workspaceId: uuid('workspace_id').notNull(),
+      workspaceCandidateId: uuid('workspace_candidate_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+      codeHash: text('code_hash').notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      attempts: integer().notNull().default(0),
+      usedAt: timestamp('used_at', { withTimezone: true }),
+    },
+    (t) => [
+      index('link_code_account_idx').on(t.accountId),
+      candidateAccountPolicy('link_code_owner_isolation', t.accountId),
     ],
   )
   .enableRLS();

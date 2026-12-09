@@ -1,4 +1,6 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { decode, encode } from '@auth/core/jwt';
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { e2eAuthSecret } from '../playwright.config.ts';
 
 type SignInOptions = {
   email?: string;
@@ -6,6 +8,8 @@ type SignInOptions = {
   button?: string;
   /** Whether the mocked provider calls the email verified. */
   verified?: boolean;
+  /** Whether the mocked tenant's ID token proves a second factor (`amr` lists "mfa", AIV-P1-396); on by default. */
+  mfa?: boolean;
   /** Whether the mocked Google sends `hd`, as a Workspace account does (default); gmail.com addresses never get one. */
   hosted?: boolean;
   /** The sign-in page URL, e.g. one with `?next=`. */
@@ -29,9 +33,37 @@ export async function signIn(page: Page, options: SignInOptions = {}) {
   if (options.name) await page.getByLabel('Name', { exact: true }).fill(options.name);
   if (!verified) await page.getByLabel('Email verified').uncheck();
   if (options.hosted === false) await page.getByLabel('Google sends hd').uncheck();
+  if (options.mfa === false) await page.getByLabel('Second factor').uncheck();
   // The mocked Google plays the same page; its "Sign in with Google" marks the method.
   const tenantButton = button === 'Continue with Google' ? 'Sign in with Google' : 'Continue';
   await page.getByRole('button', { name: tenantButton }).click();
+}
+
+const SESSION = '__Host-credalent-session';
+
+/** The recruiter session token's payload, read with the e2e-only secret. */
+export async function readSession(context: BrowserContext) {
+  const token = (await context.cookies()).find((c) => c.name === SESSION)?.value ?? '';
+  const payload = await decode({ token, secret: e2eAuthSecret, salt: SESSION });
+  if (!payload) throw new Error('no session');
+  return payload;
+}
+
+/**
+ * Re-seals the recruiter session token with `changes` (AIV-P1-398), as if the app had issued it earlier: the server's
+ * clock cannot be moved from the browser.
+ */
+export async function resealSession(
+  context: BrowserContext,
+  baseURL: string,
+  changes: Record<string, number | boolean>,
+) {
+  const token = { ...(await readSession(context)), ...changes };
+  const value = await encode({ token, secret: e2eAuthSecret, salt: SESSION, maxAge: 30 * 24 * 60 * 60 });
+  // The cookie as the app set it, with the new value: a __Host- cookie takes no Domain, so it is not rebuilt from a URL.
+  const current = (await context.cookies(baseURL)).find((c) => c.name === SESSION);
+  if (!current) throw new Error('no session cookie');
+  await context.addCookies([{ ...current, value }]);
 }
 
 /** A synthetic address no run has used, so a reused database starts it with no account and no application. */

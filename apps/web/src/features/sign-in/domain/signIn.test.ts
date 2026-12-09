@@ -112,6 +112,8 @@ describe('sign-in form and request', () => {
     expect(signInError('unverified_email')).toBe('unverifiedEmail');
     expect(signInError('email_not_confirmed')).toBe('emailNotConfirmed');
     expect(signInError('unavailable')).toBe('unavailable');
+    expect(signInError('mfa_required')).toBe('mfaRequired');
+    expect(signInError('sign_in_again')).toBe('signInAgain');
     expect(signInError('AccessDenied')).toBe('failed');
   });
 });

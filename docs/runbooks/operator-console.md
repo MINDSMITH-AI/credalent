@@ -10,6 +10,10 @@ The console at `/ops` is for the people who run Credalent. It is not for workspa
 2. Signing in opens `/ops` when you belong to no workspace (AIV-P2-058); otherwise open `/ops`. If you were not signed in, `/ops` sends you to sign in and brings you back.
 3. You see "Credalent operations" and "Signed in as a Credalent operator." Anyone else gets the 403 page.
 
+### Second factor (AIV-P1-396, ADR-012 point 10)
+
+<a id="second-factor-owner"></a>The console opens only when your sign-in proved a second factor: the tenant's ID token lists `mfa` in `amr` (or carries the `acr` set in `AUTH_ENTRA_MFA_ACR`). Without it `/ops` sends you to `/sign-in?next=/ops&error=mfa_required`; sign in again and complete the tenant's second-factor prompt. Google sign-in never opens the console ("Use your work sign-in with a second factor to open the console."): use your tenant account. The tenant asks for the second factor through a Conditional Access policy on the "Credalent operators" group, an owner step listed in [recruiter sign-in](recruiter-sign-in.md#second-factor-owner).
+
 The home page (AIV-P2-051) shows platform counts, each marked "Observed" or "Not yet available": workspaces by status (Active, Waiting for approval with the oldest waiting age, Suspended, Not approved), AI tokens today (UTC) across workspaces with how many are at 80% or more of their daily budget and how many at it, and the live catalogue version with "1 draft waiting · last edited …" (the draft's last save, `jobs.catalogue_version.revised_at`) or "No draft", and the draft's eval state. Each tile links to the page to act on: approvals, the workspaces list filtered by status (`?status=`) or sorted by today's AI tokens (`?sort=ai`), or the catalogue. A tile whose read fails says so and the others still show. The counts read every workspace in its own scope, like the list.
 
 Your email must be the one the identity module stored for you: your verified sign-in email, lower-case. The list is compared case-insensitively.
@@ -48,6 +52,7 @@ Use your own sign-in email locally, or a synthetic one with the mocked provider.
 
 ## When it does not let you in
 
+- **Sent back to sign in with "a second factor" every time:** the tenant's ID token does not prove one. Check the Conditional Access policy covers you, then the token's `amr` and `acr` ([recruiter sign-in](recruiter-sign-in.md#second-factor-owner), step 2).
 - **403 for an operator:** check that the email in the list is the one you sign in with, and that the app restarted after the change. If the log shows `platform operator config invalid`, an entry is not an email (watch for a trailing comma or a space inside an address). The whole list is then ignored.
 - **The revision does not start after the apply:** the `platform-operator-emails` secret is missing from the vault, or the app identity cannot read it. Create it (step 1) and restart the revision.
 

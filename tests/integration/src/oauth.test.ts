@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
-import { HOST_REDIRECTS, OAuthError, type AuthorizeRequest, type OAuthContract } from '@credalent/identity';
+import {
+  HOST_REDIRECTS,
+  OAuthError,
+  type AuthorizeRequest,
+  type GrantChoice,
+  type OAuthContract,
+} from '@credalent/identity';
 import { createIdentity, createOAuth } from '@credalent/identity/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
@@ -31,6 +37,7 @@ let oauth: OAuthContract;
 let clock = new Date('2026-12-04T09:00:00Z');
 let userId: string;
 const DAY = 24 * 60 * 60_000;
+const UNBOUND: GrantChoice = { workspaceId: null, scope: 'read' };
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -58,10 +65,14 @@ const exchange = (
   });
 const refresh = (refreshToken: string, clientId = CLIENT) =>
   oauth.refresh({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId });
-const connect = async (forUser = userId) => exchange(await oauth.issueCode(forUser, request));
+// A grant as the consent page stores it for a person with no workspace yet: unbound, read only (AIV-P1-417).
+const codeFor = async (forUser: string, authorize: AuthorizeRequest, choice: GrantChoice = UNBOUND) =>
+  (await oauth.issueCode(forUser, authorize, choice)).code;
+
+const connect = async (forUser = userId) => exchange(await codeFor(forUser, request));
 /** A connection through another host's callback (AIV-P1-228: Claude by default, or ChatGPT). */
 const connectWith = async (forUser: string, redirect = REDIRECT) =>
-  exchange(await oauth.issueCode(forUser, { ...request, redirect_uri: redirect }), { redirect_uri: redirect });
+  exchange(await codeFor(forUser, { ...request, redirect_uri: redirect }), { redirect_uri: redirect });
 const signedIn = (subject: string) =>
   createIdentity(app, { trustedIssuer: 'https://tenant.credalent.example' }).upsertUserFromIdToken({
     issuer: 'https://tenant.credalent.example',
@@ -102,7 +113,7 @@ afterAll(async () => {
 
 describe('the authorization code grant on PostgreSQL', () => {
   it('exchanges a code for a 10-minute token whose audience is the resource; only hashes are stored', async () => {
-    const code = await oauth.issueCode(userId, request);
+    const code = await codeFor(userId, request);
     const { accessToken, expiresIn } = await exchange(code);
     expect(expiresIn).toBe(600);
     expect(await oauth.findAccessToken(accessToken, RESOURCE)).toMatchObject({
@@ -126,7 +137,7 @@ describe('the authorization code grant on PostgreSQL', () => {
   // SAFETY: mutation check: removed the codeUsedAt branch in exchangeCode -> this test failed (a second token issued)
   // SAFETY: mutation check: returned null without store.revoke on reuse -> this test failed (the first token still worked)
   it('Scenario: A code is used once: presenting it again is invalid_grant and revokes the token issued from it', async () => {
-    const code = await oauth.issueCode(userId, request);
+    const code = await codeFor(userId, request);
     const { accessToken } = await exchange(code);
     expect(await refusal(exchange(code))).toBe('invalid_grant');
     expect(await oauth.findAccessToken(accessToken, RESOURCE)).toBeNull();
@@ -134,24 +145,24 @@ describe('the authorization code grant on PostgreSQL', () => {
 
   // SAFETY: mutation check: dropped the verifier comparison in exchangeCode -> this test failed (a token issued)
   it('refuses a wrong PKCE verifier, and the code is used up by that attempt', async () => {
-    const code = await oauth.issueCode(userId, request);
+    const code = await codeFor(userId, request);
     expect(await refusal(exchange(code, { code_verifier: 'w'.repeat(43) }))).toBe('invalid_grant');
     expect(await refusal(exchange(code))).toBe('invalid_grant');
   });
 
   it('refuses a token request for another resource as invalid_target (RFC 8707)', async () => {
-    const code = await oauth.issueCode(userId, request);
+    const code = await codeFor(userId, request);
     expect(await refusal(exchange(code, { resource: 'https://app.credalent.example/api/other' }))).toBe(
       'invalid_target',
     );
   });
 
   it('refuses another redirect, an expired code and an unknown code', async () => {
-    const wrongRedirect = await oauth.issueCode(userId, request);
+    const wrongRedirect = await codeFor(userId, request);
     expect(
       await refusal(exchange(wrongRedirect, { redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect' })),
     ).toBe('invalid_grant');
-    const late = await oauth.issueCode(userId, request);
+    const late = await codeFor(userId, request);
     clock = new Date(clock.getTime() + 121_000);
     expect(await refusal(exchange(late))).toBe('invalid_grant');
     expect(await refusal(exchange('no-such-code'))).toBe('invalid_grant');
@@ -169,7 +180,7 @@ describe('the authorization code grant on PostgreSQL', () => {
     'Scenario Outline: a code for http://localhost:53682/callback exchanged with %s is %s, then used up',
     async (presented, result) => {
       const LOOPBACK = 'http://localhost:53682/callback';
-      const code = await oauth.issueCode(userId, { ...request, redirect_uri: LOOPBACK, clientName: null });
+      const code = await codeFor(userId, { ...request, redirect_uri: LOOPBACK, clientName: null });
       expect(await refusal(exchange(code, { redirect_uri: presented }))).toBe(result);
       expect(await refusal(exchange(code, { redirect_uri: LOOPBACK }))).toBe('invalid_grant');
     },
@@ -241,11 +252,50 @@ describe('refresh tokens on PostgreSQL (AIV-P1-225)', () => {
   it('deletes ended grants and their refresh tokens when the next code is issued', async () => {
     const { refreshToken } = await connect();
     clock = new Date(clock.getTime() + 31 * DAY);
-    await oauth.issueCode(userId, request);
+    await codeFor(userId, request);
     const left = await admin.execute(
       sql`select ends_at from identity.oauth_grant where ends_at <= ${clock.toISOString()}`,
     );
     expect(left).toHaveLength(0);
+    expect(await refusal(refresh(refreshToken))).toBe('invalid_grant');
+  });
+});
+
+// AIV-P1-417: narrow connector grants.
+describe('narrow connector grants on PostgreSQL (AIV-P1-417)', () => {
+  const NORTHWIND = '0190d4a2-0000-7000-8000-0000000041a1';
+  const BLUEBIRD = '0190d4a2-0000-7000-8000-0000000041a2';
+
+  // Scenario: Given the issue is reproduced, a requested scope is ignored today / A grant is bound to one workspace.
+  it('stores the workspace and scope the person chose, never the scope the client asked for', async () => {
+    const code = await codeFor(userId, { ...request, scope: 'write' }, { workspaceId: NORTHWIND, scope: 'read' });
+    const { accessToken } = await exchange(code);
+    expect(await oauth.findAccessToken(accessToken, RESOURCE)).toMatchObject({ workspaceId: NORTHWIND, scope: 'read' });
+    await expect(
+      admin.execute(sql`update identity.oauth_grant set scope = 'admin' where workspace_id = ${NORTHWIND}`),
+    ).rejects.toThrow(/oauth_grant_scope/);
+  });
+
+  // SAFETY: mutation check: dropped the workspace condition from bindWorkspace's update -> this test failed (moved to Bluebird)
+  it('an unbound grant binds to the first workspace it is given and never moves to another', async () => {
+    const { accessToken } = await connect();
+    const { grantId } = (await oauth.findAccessToken(accessToken, RESOURCE)) ?? { grantId: '' };
+    expect(await oauth.bindWorkspace(grantId, NORTHWIND)).toBe(true);
+    expect(await oauth.bindWorkspace(grantId, BLUEBIRD)).toBe(false);
+    expect(await oauth.bindWorkspace(grantId, NORTHWIND)).toBe(true);
+    expect(await oauth.findAccessToken(accessToken, RESOURCE)).toMatchObject({
+      workspaceId: NORTHWIND,
+      workspaceChosen: true,
+    });
+  });
+
+  // Scenario: An idle grant stops refreshing.
+  // SAFETY: mutation check: dropped the 7-day idle check from refresh -> this test failed (the day-8 refresh was issued)
+  it('a grant used within 7 days keeps refreshing; one unused for 8 days is refused', async () => {
+    let { refreshToken } = await connect();
+    clock = new Date(clock.getTime() + 6 * DAY);
+    ({ refreshToken } = await refresh(refreshToken));
+    clock = new Date(clock.getTime() + 8 * DAY);
     expect(await refusal(refresh(refreshToken))).toBe('invalid_grant');
   });
 });
@@ -377,7 +427,7 @@ describe("a member's connected apps on PostgreSQL (AIV-P1-228)", () => {
     await connectWith(ayesha, CHATGPT);
     const revoked = await connectWith(ayesha);
     await oauth.revokeToken(revoked.accessToken);
-    await oauth.issueCode(ayesha, request); // a code never exchanged is no connection
+    await codeFor(ayesha, request); // a code never exchanged is no connection
     await connectWith(zaid);
     clock = new Date(clock.getTime() + 60 * 60_000);
     await refresh(claude.refreshToken);
@@ -449,7 +499,7 @@ describe('dynamic client registration on PostgreSQL (AIV-P1-225)', () => {
   // SAFETY: mutation check: dropped touchClient from refresh -> this test failed (the client was deleted on day 31)
   it('keeps a registered client while its grant refreshes, so the host can authorize again when the grant ends', async () => {
     const clientId = await oauth.registerClient([REDIRECT]);
-    const code = await oauth.issueCode(userId, { ...request, client_id: clientId });
+    const code = await codeFor(userId, { ...request, client_id: clientId });
     let { refreshToken } = await exchange(code, { client_id: clientId });
     for (let day = 1; day < 30; day += 1) {
       clock = new Date(clock.getTime() + DAY);

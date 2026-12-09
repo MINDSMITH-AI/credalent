@@ -74,7 +74,13 @@ export type {
 } from '../domain/settings.ts';
 export { ACCENTS, DEFAULT_ACCENT, brandingSchema } from '../domain/branding.ts';
 export type { Accent, Branding } from '../domain/branding.ts';
-export { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, WorkspacePausedError } from '../domain/permissions.ts';
+export {
+  ForbiddenError,
+  grantsCover,
+  JOB_SCOPED_ROLES,
+  SecondFactorRequiredError,
+  WorkspacePausedError,
+} from '../domain/permissions.ts';
 export type { Action, JobResource } from '../domain/permissions.ts';
 export type { MyWorkspace, Session, SwitchVia } from '../application/context.ts';
 export type { ChangeRoleInput, CreateWorkspaceInput } from '../application/workspaces.ts';

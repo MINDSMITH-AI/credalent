@@ -5,6 +5,8 @@ import {
   checkClientMetadata,
   HOST_REDIRECTS,
   OAuthError,
+  stampAuthorize,
+  stampFresh,
   type AuthorizeRequest,
   type OAuthContract,
   type OAuthServer,
@@ -98,3 +100,21 @@ export const oauthError = (code: string, status = 400): Response =>
 
 let oauth: OAuthContract | undefined;
 export const getOAuth = (): OAuthContract => (oauth ??= createOAuth(getDb()));
+
+// AIV-P1-417: an authorization waits 5 minutes for the person's answer. The authorize endpoint stamps its start with the
+// session secret (newest first, so a rotation keeps a stamp in flight good); the consent page and its post check it.
+const stampKeys = () => env().auth?.secret ?? [];
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** The authorize request's parameters with `started` stamped now; unchanged when there is no key to stamp with. */
+export function stampStarted(params: URLSearchParams): URLSearchParams {
+  const [key] = stampKeys();
+  const stamped = new URLSearchParams(params);
+  stamped.delete('started');
+  if (key) stamped.set('started', stampAuthorize(Object.fromEntries(stamped), key, nowSeconds()));
+  return stamped;
+}
+
+/** Whether the request was started here under 5 minutes ago, for this very request (stampFresh). */
+export const startedRecently = (params: Record<string, unknown>): boolean =>
+  stampFresh(params, stampKeys(), nowSeconds());
