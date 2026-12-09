@@ -238,7 +238,7 @@ for (const theme of themes) {
       await expect(claim.getByText('Supporting', { exact: true })).toBeVisible();
       await expect(claim.getByText('Claim, not yet shown in work', { exact: true })).toHaveCount(1);
       await expect(claim.getByText(/^Limit:/)).toHaveCount(1);
-      await expect(claim.getByText('A claim, not inspected work. It counts zero in the evidence score.')).toBeVisible();
+      await expect(claim.getByText('A claim, not inspected work. It counts zero in the score.')).toBeVisible();
       // SAFETY: a claim's words are never highlighted (AGENTS.md 1.6).
       await expect(claim.locator('mark')).toHaveCount(0);
       for (const card of await page.getByRole('article').all())

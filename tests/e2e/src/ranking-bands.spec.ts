@@ -327,7 +327,7 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
 });
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
-const SHORT = 'Ranked by evidence score: only inspected work counts. A claim counts 0.';
+const SHORT = 'Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.';
 const INTRO =
   'Ranked by evidence score, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.';
 const BASIS = 'Evidence scores and needed levels met are counted from inspected work.';

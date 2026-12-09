@@ -14,7 +14,10 @@ const THANKS = 'Thanks. This is recorded for this workspace and changes no score
 async function openSara(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: 'Sara Al Qahtani' }).click();
+  await page
+    .getByRole('table', { name: 'Ranked candidates' })
+    .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
   const questions = page.getByRole('region', { name: 'Ask in the interview' });
   const suggest = questions.getByRole('button', { name: 'Suggest interview questions' });

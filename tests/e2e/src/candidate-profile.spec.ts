@@ -144,7 +144,10 @@ async function openSara(page: Page) {
 /** Opens Maria Santos's profile by keyboard: she ranks eighth, in the table with every assessed candidate. */
 async function openMaria(page: Page) {
   await openRanking(page);
-  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: 'Maria Santos' }).focus();
+  await page
+    .getByRole('table', { name: 'Ranked candidates' })
+    .getByRole('link', { name: 'Maria Santos', exact: true })
+    .focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Maria Santos' })).toBeVisible();
 }

@@ -310,7 +310,10 @@ for (const theme of themes)
     await signIn(page, { email: AP });
     await page.goto('/app/jobs');
     await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-    await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: 'Sara Al Qahtani' }).click();
+    await page
+      .getByRole('table', { name: 'Ranked candidates' })
+      .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Request evidence' }).click();
     const preview = page.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
     await expect(preview).toBeVisible();

@@ -196,7 +196,7 @@ for (const theme of themes) {
     // Scenario: Before any rating.
     await expect(
       effect(page).getByText(
-        'Rate Retrieval and evaluation to preview how the evidence score would change. Nothing is applied until you submit.',
+        'Rate Retrieval and evaluation to preview how the score would change. Nothing is applied until you submit.',
       ),
     ).toBeVisible();
     await expect(
