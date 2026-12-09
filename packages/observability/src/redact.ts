@@ -98,6 +98,8 @@ const ALLOWED = [
   'credalent.assessment.ranked',
   // How many entries an exported job audit trail held (AIV-P2-133): a count, never an entry.
   'credalent.audit.exported',
+  // How many rows an exported job ranking held (AIV-P1-209): a count, never a name or a score.
+  'credalent.ranking.exported',
   // How many jobs and people a top-bar search found (AIV-P1-049): counts, never the query or a name.
   'credalent.search.jobs',
   'credalent.search.candidates',

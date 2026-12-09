@@ -3735,6 +3735,23 @@
     "missingAny": "Missing evidence: any",
     "missingOption": "Missing evidence: {name}",
     "columnsMenu": "Columns",
+    "export": {
+      "button": "Export CSV",
+      "hint": "Every candidate in ranking order, whatever the filters show. No contact details.",
+      "intro": "Ranking orders attention. Nobody is rejected by it.",
+      "tied": "{from}–{to}",
+      "columns": {
+        "rank": "Rank",
+        "candidate": "Candidate",
+        "backed": "Score backed by evidence (of 100)",
+        "upTo": "Up to if claims hold",
+        "meetsNeed": "At the needed level (N of M)",
+        "missing": "Missing critical evidence (count)",
+        "stage": "Stage on this job",
+        "guide": "Scoring guide version",
+        "exportedAt": "Exported at (UTC)"
+      }
+    },
     "compareTop": "Compare top {count}",
     "glance": {
       "strongestOnPaper": "Strongest on paper · nothing inspected yet",

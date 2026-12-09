@@ -170,6 +170,8 @@ export type RankingData = {
   awaitingRubric: boolean;
   rows: CandidateRow[];
   bulkActions: BulkActionId[];
+  /** Admins and recruiters, who may download the whole ranking as CSV (`ranking.export`, AIV-P1-209). */
+  canExport?: true;
   /** The job's undecided packs, for members who may add to one (AIV-P2-010). */
   packs?: PackChoice[];
   /** The job's title, which an evidence request's message (AIV-P1-038) and a new pack's default name (AIV-P1-290) use. */

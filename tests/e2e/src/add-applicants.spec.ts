@@ -305,7 +305,9 @@ test('Scenario: The ranking is keyboard operable: search, the filters and Column
   await expect(page.getByRole('combobox', { name: 'Stage' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Missing evidence' })).toBeFocused();
-  // "Compare top 3" moved to the page header with Simple mode (AIV-P1-263): Columns is next.
+  // "Compare top 3" moved to the page header with Simple mode (AIV-P1-263): "Export CSV" (AIV-P1-209), then Columns.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Export CSV' })).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
