@@ -526,7 +526,18 @@ export default async function seed() {
               ? await oneCheckedCompetency(personId, 'huda', 'arabic-ocr', 'Arabic and bilingual NLP')
               : name === 'Maria Santos'
                 ? await mariaProfileRepositories(personId)
-                : (daniel?.results ?? []);
+                : daniel
+                  ? daniel.results
+                  : // AIV-P1-325: no evidence, so every competency proven 0 and citing nothing, as assess() stores it.
+                    rubric.competencies.map((c) => ({
+                      competencyId: c.id,
+                      weightPercent: c.weightPercent,
+                      levelNeeded: c.levelNeeded,
+                      mandatory: c.type === 'mandatory',
+                      proven: { level: 0, itemIds: [] as string[] },
+                      claimedLevel: 0,
+                      claimItemIds: [] as string[],
+                    }));
       if (name === 'Maria Santos') await mariaCvNote(personId);
       // AIV-P1-263: each listed competency's verified level, as assess() keeps it: Arjun's and Huda's one checked item
       // is corroborated, so verified at its proven level; Sara's and Maria's items are submitted or claims and Daniel's
