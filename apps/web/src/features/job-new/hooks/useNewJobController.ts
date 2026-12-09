@@ -7,8 +7,7 @@ import { addJob } from '../services/addJob.ts';
 
 /**
  * Add a job: the posted "Save job and rubric" action and its last result, the chosen job type (it drives the description
- * placeholder), the title as typed (step 2 names it), and Discard draft, which asks "Discard this job?" first once
- * anything was typed. Until the recruiter picks a job type herself, the title she types picks it (AIV-P1-165), from the
+ * placeholder), the title as typed (step 2 names it), and Discard, shown once anything was typed (AIV-P1-382) and always asking "Discard this job?" first. Until the recruiter picks a job type herself, the title she types picks it (AIV-P1-165), from the
  * job types `catalogue` offers. `detailsOpen`: she reopened the job fields that collapse once there is a draft.
  */
 export function useNewJobController(defaultJobType: string, catalogue: CatalogueContent) {
@@ -48,8 +47,9 @@ export function useNewJobController(defaultJobType: string, catalogue: Catalogue
     },
     detailsOpen,
     onDetailsOpenChange: setDetailsOpen,
+    dirty,
     onInput: () => setDirty(true),
-    onCancel: () => (dirty ? setDiscardOpen(true) : leave()),
+    onCancel: () => setDiscardOpen(true),
     discardOpen,
     onDiscardOpenChange: setDiscardOpen,
     onDiscard: leave,

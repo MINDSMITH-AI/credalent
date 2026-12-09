@@ -143,6 +143,8 @@ export const ACTIONS = [
   // note; a restore on a new application is the system's, noted "New application received". Never a name.
   'candidate.archived',
   'candidate.restored',
+  // AIV-P1-382: a person changed their own display name on Your account; the member's user id only, never the name.
+  'member.display_name_changed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -68,6 +68,7 @@ export function NewJob({ defaultJobType, catalogue, canSend, earlierJobs, breadc
       rubric={rubric}
       drafting={draft.drafting}
       drafted={draft.rows.length > 0}
+      draftHelp={job.title.trim() ? t('jobDraft.before', { title: job.title.trim() }) : t('jobDraft.beforeUntitled')}
       draftSection={
         <CompetencyDraft
           {...draft}

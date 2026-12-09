@@ -456,6 +456,13 @@
       "when": 1796719977747,
       "tag": "0064_candidate_archived_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796787860290,
+      "tag": "0065_display_name_changed_action",
+      "breakpoints": true
     }
   ]
 }

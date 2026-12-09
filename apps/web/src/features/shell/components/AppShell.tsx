@@ -2,7 +2,7 @@
 // Deviation (AIV-P1-165): an agency's sidebar adds "Clients" under the sections, each client linking to its jobs.
 // Deviation (AIV-P1-166): "Clients" and its client links carry no icon; the artboard draws none for them.
 // Deviation (AIV-P1-228): the avatar is a link to the member's account page (connected apps), drawn as before but
-// 44 px on touch (DESIGN.md target size).
+// 44 px on touch (DESIGN.md target size); from 768 px up it carries the visible label "Your account" (AIV-P1-382).
 // AIV-P1-358: under 768 px the top bar is one row of at most 56 px: "Menu", the logo, a search icon button and the
 // avatar. The workspace, "Synthetic demo data", theme and assistant controls open under it with the menu, so nothing
 // loses reachability; from 768 px up the bar is as before. Nothing here is recruiter-only: a later operator console is
@@ -228,9 +228,18 @@ export function AppShell({
           <Link
             href="/app/account"
             aria-current={activeId === 'account' ? 'page' : undefined}
-            className="grid size-9 place-items-center rounded-full border border-border bg-surface-subtle text-meta font-semibold text-text-2 hover:text-text pointer-coarse:size-11"
+            className="flex items-center gap-2 text-meta font-semibold text-text-2 hover:text-text"
           >
-            <span aria-hidden="true">{member.initials}</span>
+            <span
+              aria-hidden="true"
+              className="grid size-9 place-items-center rounded-full border border-border bg-surface-subtle pointer-coarse:size-11"
+            >
+              {member.initials}
+            </span>
+            {/* AIV-P1-382: the entry is labelled from 768 px up; its name below already starts with these words. */}
+            <span aria-hidden="true" className="max-md:hidden">
+              {t('accountEntry')}
+            </span>
             <span className="sr-only">{t('account', { name: member.name })}</span>
           </Link>
         </div>
