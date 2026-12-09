@@ -1,0 +1,1 @@
+ALTER TABLE "identity"."user" ADD COLUMN "sessions_valid_after" timestamp with time zone;

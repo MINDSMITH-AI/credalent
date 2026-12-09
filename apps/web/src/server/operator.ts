@@ -36,7 +36,7 @@ import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { creatorLabel } from '@/features/ops/domain/workspaces.ts';
-import { getIdentity, getSessionUserId, sessionSignedInAsOperator } from './auth';
+import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { getDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
@@ -76,12 +76,27 @@ export const platformOperator = cache(async (): Promise<PlatformOperator> => {
   if (!userId) redirect('/sign-in?next=%2Fops');
   const user = await operatorUser(userId);
   if (!user) forbidden();
+  const proof = await sessionProof();
+  // AIV-P1-396: Google proves no second factor, so it never opens the console (the 403 page says why, consoleRefusal).
+  if (proof?.google) forbidden();
   // A session signed in before this person became an operator lacks the one-hour idle limit (AIV-P2-060): sign in again.
-  if (!(await sessionSignedInAsOperator())) redirect('/sign-in?next=%2Fops');
+  if (!proof?.operator) redirect('/sign-in?next=%2Fops');
+  // ADR-012 point 10: no second factor in the ID token, no console; signing in again meets the tenant's MFA policy.
+  if (proof.mfaAt === null) redirect('/sign-in?next=%2Fops&error=mfa_required');
   // AIV-P2-052: the operator's own name and email for the shell, from the same read; the email is the name when
   // there is no display name. Only ever the caller's own (ADR-012 point 1 keeps the list itself out of pages).
   return { userId, name: user.displayName?.trim() || user.email, email: user.email };
 });
+
+/**
+ * The 403 page's reason when a listed operator signed in with Google (AIV-P1-396): "use your work sign-in with a second
+ * factor"; null for anyone else, who gets the usual copy.
+ */
+export async function consoleRefusal(): Promise<'google' | null> {
+  const userId = await getSessionUserId();
+  if (!userId || !(await sessionProof())?.google) return null;
+  return (await operatorUser(userId)) ? 'google' : null;
+}
 
 /** The signed-in operator: their opaque id, and their own name and email for the console shell. */
 export type PlatformOperator = { userId: string; name: string; email: string };

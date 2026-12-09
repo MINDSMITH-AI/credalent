@@ -36,5 +36,12 @@ export function identityStore(tx: Tx): IdentityStore {
     async setDisplayName(userId, displayName) {
       await tx.update(user).set({ displayName }).where(eq(user.id, userId));
     },
+    async setSessionsValidAfter(userId, at) {
+      await tx.update(user).set({ sessionsValidAfter: at }).where(eq(user.id, userId));
+    },
+    async sessionsValidAfter(userId) {
+      const [row] = await tx.select({ at: user.sessionsValidAfter }).from(user).where(eq(user.id, userId));
+      return row?.at ?? null;
+    },
   };
 }

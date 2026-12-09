@@ -10,7 +10,14 @@ const GULF = '0190d4a2-0000-7000-8000-00000000c002';
 const PRODUCT_MANAGER = '0190d4a2-0000-7000-9000-000000001002';
 const STAFF_BACKEND = '0190d4a2-0000-7000-9000-000000001004';
 const FALCON_PAY = '0190d4a2-0000-7000-8000-00000000f001';
-const caller = { userId: HUDA, grantId: 'grant-huda', workspaceChosen: false, client: 'Claude' as const };
+const caller = {
+  userId: HUDA,
+  grantId: 'grant-huda',
+  workspaceChosen: false,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'Claude' as const,
+};
 const ctx = { userId: HUDA, workspaceId: GULF, role: 'hiring_owner' as string };
 const stored = {
   id: PRODUCT_MANAGER,
@@ -37,7 +44,10 @@ vi.mock('@/server/workspace', () => ({
 }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => jobs }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ countAssessed: async () => ({}) }) }));
-vi.mock('@/server/oauth', () => ({ oauthServer: () => ({ issuer: 'https://app.credalent.example' }) }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({ bindWorkspace: async () => true }),
+  oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
+}));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
 
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;

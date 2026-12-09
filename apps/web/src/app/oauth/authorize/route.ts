@@ -1,5 +1,5 @@
 import { OAuthError } from '@credalent/identity';
-import { checkAuthorize, oauthError, oauthServer } from '@/server/oauth';
+import { checkAuthorize, oauthError, oauthServer, stampStarted } from '@/server/oauth';
 import { publicEntry } from '@/server/publicEntry';
 
 // The authorization endpoint (AIV-P1-224): checks the request and the client's metadata document, then sends the
@@ -18,6 +18,7 @@ export const GET = publicEntry(
         return oauthError(error.code, error.code === 'temporarily_unavailable' ? 429 : 400);
       throw error;
     }
-    return Response.redirect(new URL(`/oauth/consent?${searchParams}`, server.issuer), 303);
+    // Stamped with its start (AIV-P1-417): the consent refuses an answer more than 5 minutes later.
+    return Response.redirect(new URL(`/oauth/consent?${stampStarted(searchParams)}`, server.issuer), 303);
   },
 );

@@ -23,6 +23,8 @@ export type IdentityStore = {
   /** Attaches the method; a method that is already attached is left as it is. */
   attachMethod(userId: string, issuer: string, subject: string): Promise<void>;
   setDisplayName(userId: string, displayName: string): Promise<void>;
+  setSessionsValidAfter(userId: string, at: Date): Promise<void>;
+  sessionsValidAfter(userId: string): Promise<Date | null>;
 };
 
 export type Ports<Tx> = {
@@ -31,9 +33,10 @@ export type Ports<Tx> = {
   storeFor(tx: Tx): IdentityStore;
   newId(): string;
   issuers: Issuers;
+  now(): Date;
 };
 
-export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers }: Ports<Tx>) {
+export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers, now }: Ports<Tx>) {
   return {
     upsertUserFromIdToken(token: IdTokenIdentity): Promise<User> {
       return inTransaction(async (store) => {
@@ -79,6 +82,14 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers }
 
     getUser(id: string, within?: { tx: Tx }): Promise<User | null> {
       return within ? storeFor(within.tx).findById(id) : inTransaction((store) => store.findById(id));
+    },
+
+    revokeSessions(userId: string): Promise<void> {
+      return inTransaction((store) => store.setSessionsValidAfter(userId, now()));
+    },
+
+    sessionsValidAfter(userId: string): Promise<Date | null> {
+      return inTransaction((store) => store.sessionsValidAfter(userId));
     },
   };
 }

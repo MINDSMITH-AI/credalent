@@ -1,11 +1,13 @@
-import { Button } from '@credalent/ui';
+import { Button, RadioGroup } from '@credalent/ui';
 
 // The consent step of Credalent's authorization server (AIV-P1-224). No artboard: it sits in the SignIn artboard's
 // shell (AuthPage) with that page's type, 48 px buttons and one primary action. Deviation: no artboard exists for the
 // consent page itself, so its body follows the ticket's text and ADR-021's limits. Deviation (AIV-P1-262): "Use
 // another account" sits in the "Signed in as" line as an underlined text button, the sign-in page's "Forgot password?"
 // pattern, not as a second large button beside Allow: it belongs to the account it changes, and Allow stays the one
-// primary action.
+// primary action. AIV-P1-417 adds, above the account line, "Only continue if you just started this in {client}." with
+// the host of a CIMD client's id, then the one workspace (the active one preselected) and what the client may do
+// ("Read only" preselected), as native radio groups (`RadioGroup`).
 
 type ConsentFormProps = {
   /** The checked authorize request, posted back so the action checks it again. */
@@ -13,9 +15,19 @@ type ConsentFormProps = {
   action: (form: FormData) => Promise<void>;
   /** Ends this session and signs in again for the same request ("Use another account"). */
   switchAccount: (form: FormData) => Promise<void>;
+  /** The person's workspaces, one of which the grant reaches; none while they belong to none. */
+  workspaces: readonly { id: string; name: string }[];
+  activeWorkspace: string | null;
   labels: {
+    warning: string;
+    /** "It says it is client.example", for a client named by its own metadata document; null otherwise. */
+    clientHost: string | null;
     signedInAs: string;
     useAnother: string;
+    workspace: string;
+    scope: string;
+    read: string;
+    write: string;
     canTitle: string;
     can: readonly string[];
     cannotTitle: string;
@@ -47,11 +59,23 @@ function Fields({ fields }: { fields: Readonly<Record<string, string>> }) {
   return Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
 }
 
-export function ConsentForm({ fields, action, switchAccount, labels: l }: ConsentFormProps) {
+export function ConsentForm({
+  fields,
+  action,
+  switchAccount,
+  workspaces,
+  activeWorkspace,
+  labels: l,
+}: ConsentFormProps) {
   return (
     <>
       <form action={action} className="flex flex-col gap-6">
         <Fields fields={fields} />
+        {/* A phished approval of a flow someone else started is the risk this line names (AIV-P1-417). */}
+        <div className="flex flex-col gap-1 text-[15px] leading-6 text-text">
+          <p className="font-semibold">{l.warning}</p>
+          {l.clientHost && <p className="text-text-2">{l.clientHost}</p>}
+        </div>
         {/* Which account the client will act as, so a session left in this browser is never granted unseen. */}
         <p className="flex flex-wrap items-center gap-x-2 text-[15px] leading-6 text-text">
           {l.signedInAs}
@@ -63,6 +87,24 @@ export function ConsentForm({ fields, action, switchAccount, labels: l }: Consen
             {l.useAnother}
           </button>
         </p>
+        {workspaces.length > 0 && (
+          <RadioGroup
+            legend={l.workspace}
+            name="grant_workspace"
+            required
+            options={workspaces.map(({ id, name }) => ({ value: id, label: name }))}
+            {...(activeWorkspace && { defaultValue: activeWorkspace })}
+          />
+        )}
+        <RadioGroup
+          legend={l.scope}
+          name="grant_scope"
+          defaultValue="read"
+          options={[
+            { value: 'read', label: l.read },
+            { value: 'write', label: l.write },
+          ]}
+        />
         <List id="consent-can" title={l.canTitle} items={l.can} />
         <List id="consent-cannot" title={l.cannotTitle} items={l.cannot} />
         <p className="text-[14px] leading-5 text-text-2">{l.region}</p>

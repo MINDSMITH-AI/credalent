@@ -21,6 +21,7 @@ type Grant = {
   hosted: boolean;
   idp: string;
   name: string;
+  mfa: boolean;
 };
 const grants = new Map<string, Grant>();
 
@@ -44,6 +45,10 @@ function idToken(grant: Grant): string {
     name: grant.name || grant.email.split('@')[0],
     // Like the tenant: a local account has no `idp`; a federated one names its IdP.
     ...(grant.idp !== 'email' && { idp: grant.idp }),
+    // When the person signed in: now, as after `prompt=login` or Google's `max_age=0` (AIV-P1-399).
+    auth_time: now,
+    // Like the tenant under its MFA policy (AIV-P1-396): how the person signed in. Google sends no `amr` here.
+    ...(!sendsEmailVerified && { amr: grant.mfa ? ['pwd', 'mfa'] : ['pwd'] }),
     // Like Google: a Workspace account names its domain; a gmail.com account has none.
     ...(sendsEmailVerified && grant.hosted && !grant.email.endsWith('@gmail.com') && { hd: grant.email.split('@')[1] }),
   };
@@ -64,6 +69,7 @@ const signInPage = (query: URLSearchParams) => `<!doctype html>
   <label>Name <input name="name"></label>
   <label><input name="verified" type="checkbox" checked> Email verified</label>
   <label><input name="hosted" type="checkbox" checked> Google sends hd</label>
+  <label><input name="mfa" type="checkbox" checked> Second factor</label>
   <button type="submit">Continue</button>
   <button type="submit" name="idp" value="google">Sign in with Google</button>
 </form></body></html>`;
@@ -89,6 +95,8 @@ createServer(async (request, response) => {
       jwks_uri: `${issuer}/jwks`,
       // Auth.js requires one in the metadata, but reads the profile from the ID token, so it is never called.
       userinfo_endpoint: `${issuer}/userinfo`,
+      // RP-initiated logout (AIV-P1-399): /logout ends the mocked tenant session and goes back to the app.
+      end_session_endpoint: `${issuer}/logout`,
       response_types_supported: ['code'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: ['RS256'],
@@ -117,12 +125,19 @@ createServer(async (request, response) => {
       hosted: form.has('hosted'),
       idp: form.get('idp') || 'email',
       name: form.get('name') ?? '',
+      mfa: form.has('mfa'),
     });
     const back = new URL(form.get('redirect_uri') ?? '');
     back.searchParams.set('code', code);
     back.searchParams.set('state', form.get('state') ?? '');
     back.searchParams.set('iss', issuer);
     response.writeHead(302, { location: back.href });
+    return response.end();
+  }
+  if (url.pathname === '/logout' && request.method === 'GET') {
+    const back = url.searchParams.get('post_logout_redirect_uri');
+    if (!back || !url.searchParams.get('client_id')) return json(response, 400, { error: 'invalid_request' });
+    response.writeHead(302, { location: back });
     return response.end();
   }
   if (url.pathname === '/token' && request.method === 'POST') {

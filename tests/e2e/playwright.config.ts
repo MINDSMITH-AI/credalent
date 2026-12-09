@@ -131,6 +131,8 @@ export default defineConfig({
         // The candidate app registration on the same mocked tenant (AIV-P0-011).
         AUTH_ENTRA_CANDIDATE_CLIENT_ID: 'credalent-e2e-candidate',
         AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'e2e-only',
+        // AIV-P1-399: the candidate side's own test-only session secret, so the sides never share one.
+        CANDIDATE_AUTH_SECRET: 'e2e-only-candidate-not-a-secret-e2e-only',
         // "Continue with Google" straight to Google (AIV-P0-928), played by the second mocked provider; the unconfigured
         // app below has no Google settings, so it shows no Google button.
         AUTH_GOOGLE_ISSUER: google,
@@ -140,6 +142,9 @@ export default defineConfig({
         PLATFORM_OPERATOR_EMAILS: 'pia.platform@example.com,Theo.Platform@example.com',
         // AIV-P1-003: invitations queue their email (AIV-P0-017); a test-only key that seals nothing anywhere else.
         NOTIFICATIONS_ENCRYPTION_KEY: Buffer.from('e2e-only-not-a-secret-e2e-only!!').toString('base64'),
+        // AIV-P1-408: the delete-data links' own key, version 1 (interview-invitation.spec.ts signs with it); the other
+        // apps keep the fallback, as dev does until its secret is set.
+        DELETE_LINK_KEYS: `1:${Buffer.from('e2e-only-delete-link-key-32byte!').toString('base64')}`,
         AUTH_URL: mainOrigin,
         // AIV-P1-214: uploads land in Azurite and settle clean at once (no scan outside Azure, env.ts). The main app
         // only: the unconfigured and pilot-mode apps keep no storage, so "no upload offered" stays covered.

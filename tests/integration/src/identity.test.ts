@@ -294,3 +294,25 @@ describe('upsertUserFromIdToken', () => {
     await expect(identity.setDisplayName(user.id, 'x'.repeat(121))).rejects.toThrow(IdentityError);
   });
 });
+
+// AIV-P1-398: "Sign out everywhere" and a password reset revoke sessions through identity.user.sessions_valid_after,
+// which the web app's session check compares with each token's sign-in time (apps/web/src/server/auth.ts sessionAlive).
+describe('revokeSessions', () => {
+  it('stores the revocation time from the injected clock, per user, as the app role', async () => {
+    const user = await identity.upsertUserFromIdToken(token({ subject: 'rhea-revoke', email: 'rhea@example.com' }));
+    const other = await identity.upsertUserFromIdToken(token({ subject: 'omar-revoke', email: 'omar@example.com' }));
+    expect(await identity.sessionsValidAfter(user.id)).toBeNull();
+    const first = new Date('2026-12-08T10:00:00.250Z');
+    await createIdentity(app, { trustedIssuer: ISSUER, now: () => first }).revokeSessions(user.id);
+    expect(await identity.sessionsValidAfter(user.id)).toEqual(first);
+    // A later revocation moves it forward; another user's sessions are untouched.
+    const later = new Date('2026-12-08T11:00:00Z');
+    await createIdentity(app, { trustedIssuer: ISSUER, now: () => later }).revokeSessions(user.id);
+    expect(await identity.sessionsValidAfter(user.id)).toEqual(later);
+    expect(await identity.sessionsValidAfter(other.id)).toBeNull();
+  });
+
+  it('an unknown user has no revocation', async () => {
+    expect(await identity.sessionsValidAfter('0190d4a2-0000-7000-8000-00000000ffff')).toBeNull();
+  });
+});

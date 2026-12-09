@@ -21,7 +21,11 @@ vi.mock('@credalent/observability', () => ({
   log: { info: fake.log, error: fake.log },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/server/auth', () => ({ getSessionUserId: async () => 'u1', getIdentity: () => ({}) }));
+vi.mock('@/server/auth', () => ({
+  getSessionUserId: async () => 'u1',
+  getIdentity: () => ({}),
+  sessionProof: async () => ({ mfaAt: 1 }),
+}));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('@credalent/workspaces/composition', () => ({

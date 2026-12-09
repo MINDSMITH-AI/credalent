@@ -18,7 +18,14 @@ const UNCONFIRMED = 'This preview has expired or changed. Ask me to prepare it a
 const REFUSED = 'You do not have access to this. Ask your workspace admin.';
 
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'admin' as string };
-const caller = (userId = AYESHA) => ({ userId, grantId: 'grant-1', workspaceChosen: false, client: 'Claude' as const });
+const caller = (userId = AYESHA) => ({
+  userId,
+  grantId: 'grant-1',
+  workspaceChosen: false,
+  workspaceId: null,
+  scope: 'write' as const,
+  client: 'Claude' as const,
+});
 
 // The confirmations store: who asked, for which tool and input; used once.
 const confirmations = vi.hoisted(
@@ -54,7 +61,10 @@ vi.mock('@/server/jobs', () => ({
   getCompetencyDrafting: () => ({ draftCompetencies }),
 }));
 vi.mock('next/server', () => ({ after }));
-vi.mock('@/server/oauth', () => ({ oauthServer: () => ({ issuer: 'https://app.credalent.example' }) }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({ bindWorkspace: async () => true }),
+  oauthServer: () => ({ issuer: 'https://app.credalent.example' }),
+}));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
 
 const input = {

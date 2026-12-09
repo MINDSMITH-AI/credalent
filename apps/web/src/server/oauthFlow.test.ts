@@ -34,7 +34,7 @@ const h = vi.hoisted(() => {
     REFRESH,
     CLIENT,
     oauth: {
-      issueCode: vi.fn(async () => CODE),
+      issueCode: vi.fn(async () => ({ grantId: 'grant-1', code: CODE })),
       exchangeCode: vi.fn(async () => tokens),
       refresh: vi.fn(async () => tokens),
       revokeToken: vi.fn(async () => undefined),
@@ -50,8 +50,19 @@ const h = vi.hoisted(() => {
     },
   };
 });
-vi.mock('./env', () => ({ env: () => ({ AUTH_URL: 'https://app.credalent.example', OAUTH_TEST_CLIENT: 'on' }) }));
-vi.mock('./auth', () => ({ getSessionUserId: async () => 'user-ayesha' }));
+vi.mock('./env', () => ({
+  env: () => ({
+    AUTH_URL: 'https://app.credalent.example',
+    OAUTH_TEST_CLIENT: 'on',
+    // The key the authorize endpoint stamps a request's start with (AIV-P1-417).
+    auth: { secret: ['e2e-only-not-a-secret-e2e-only-not-a-secret'] },
+  }),
+}));
+// Ayesha belongs to no workspace here, so the grant is unbound and no audit entry is written (decideConsent.test.ts
+// covers the bound one).
+vi.mock('./workspace', () => ({ getWorkspaces: () => ({ listMyWorkspaces: async () => [] }) }));
+vi.mock('./operator', () => ({ getAudit: () => ({ record: vi.fn() }) }));
+vi.mock('./auth', () => ({ getSessionUserId: async () => 'user-ayesha', signedInRecently: async () => true }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({
@@ -79,10 +90,18 @@ const fields = {
   state: 'state-1',
 };
 
-/** Posts the consent form and returns where the action sent the browser. */
+/** The consent page's address for an authorize request: the endpoint stamps its start (AIV-P1-417). */
+async function consentFor(request: Record<string, string>): Promise<URL> {
+  const started = await authorize(
+    new Request(`https://app.credalent.example/oauth/authorize?${new URLSearchParams(request)}`),
+  );
+  return new URL(started.headers.get('location') ?? '');
+}
+
+/** Posts the consent form, as the page renders it from the stamped request, and returns where the browser was sent. */
 async function decide(decision: 'allow' | 'deny', request: Record<string, string> = fields): Promise<URL> {
   const form = new FormData();
-  for (const [name, value] of Object.entries(request)) form.set(name, value);
+  for (const [name, value] of (await consentFor(request)).searchParams) form.set(name, value);
   form.set('decision', decision);
   try {
     await decideConsent(form);

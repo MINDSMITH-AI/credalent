@@ -483,7 +483,11 @@ export default async function seed() {
           jobId: sae,
           person: {
             displayName: name,
-            identifiers: [{ type: 'cv_hash', value: String(i + 1).padStart(64, '0') }],
+            identifiers: [
+              { type: 'cv_hash', value: String(i + 1).padStart(64, '0') },
+              // AIV-P1-409: the address his evidence requests go to, which a candidate account must match to link.
+              ...(name === 'Youssef Aziz' ? [{ type: 'email' as const, value: 'youssef.aziz@example.com' }] : []),
+            ],
             synthetic: true,
           },
           source,

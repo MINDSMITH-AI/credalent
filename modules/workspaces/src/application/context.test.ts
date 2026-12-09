@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ForbiddenError,
   PERMISSIONS,
+  SecondFactorRequiredError,
   WorkspacePausedError,
   type Action,
   type JobResource,
@@ -246,5 +247,34 @@ describe('listMyWorkspaces', () => {
       { id: 'own', name: 'Pilot Hiring Co', synthetic: false },
       { id: 'demo', name: 'Meridian Talent', synthetic: true },
     ]);
+  });
+});
+
+const asAdmin = (secondFactor: boolean | undefined, action: Action) =>
+  useCases()
+    .authorize({ ...ctx('admin'), ...(secondFactor !== undefined && { secondFactor }) }, action)
+    .then(
+      () => 'allowed',
+      (error: unknown) => (error instanceof SecondFactorRequiredError ? 'second factor' : 'other'),
+    );
+
+// Scenario Outline: Admin actions need a fresh second factor (AIV-P1-396).
+describe('authorize: admin-only actions need a second factor', () => {
+  // SAFETY: mutation check: removed the secondFactor check from authorize -> this test failed
+  it('refuses an admin-only action from a session without one', async () => {
+    expect(await asAdmin(false, 'workspace.settings')).toBe('second factor');
+    expect(await asAdmin(false, 'member.invite')).toBe('second factor');
+  });
+
+  it('allows it with one, and leaves shared actions and callers with no session as they were', async () => {
+    expect(await asAdmin(true, 'workspace.settings')).toBe('allowed');
+    expect(await asAdmin(false, 'job.create')).toBe('allowed');
+    expect(await asAdmin(undefined, 'workspace.settings')).toBe('allowed');
+  });
+
+  it('withWorkspace carries the session proof onto the context', async () => {
+    const member = { userId: 'u', role: 'admin', status: 'active' } as Member;
+    const seen = await useCases(member).withWorkspace({ userId: 'u', secondFactor: false }, W1, async (c) => c);
+    expect(seen.secondFactor).toBe(false);
   });
 });

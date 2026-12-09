@@ -1,12 +1,25 @@
 import { IdentityError } from '@credalent/identity';
-import { decode } from 'next-auth/jwt';
+import { decode, encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authConfig, tokenMaxAge } from './auth';
+import { authConfig, browserSessionCookie, freshGoogleSignIn, secondFactorAt, sessionAlive, tokenMaxAge } from './auth';
 
 // Scenario: A refused sign-in adds nothing (AIV-P0-009): the log line holds no email, name or token (AGENTS.md 1.2).
 
 const upsert = vi.fn();
-vi.mock('@credalent/identity/composition', () => ({ createIdentity: () => ({ upsertUserFromIdToken: upsert }) }));
+// AIV-P1-398: when the user's sessions were last revoked, and the active workspace's limits.
+const validAfter = vi.fn(async (_userId: string): Promise<Date | null> => null);
+const revokeSessions = vi.fn(async (_userId: string) => {});
+const limits = vi.hoisted(() =>
+  vi.fn(async (_userId: string) => null as { idleHours: number; maxDays: number } | null),
+);
+vi.mock('@credalent/identity/composition', () => ({
+  createIdentity: () => ({
+    upsertUserFromIdToken: upsert,
+    sessionsValidAfter: (id: string) => validAfter(id),
+    revokeSessions: (id: string) => revokeSessions(id),
+  }),
+}));
+vi.mock('./workspace', () => ({ sessionLimits: (id: string) => limits(id) }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 vi.mock('./env', () => ({
   env: () => ({
@@ -16,7 +29,7 @@ vi.mock('./env', () => ({
 }));
 
 const settings = {
-  secret: 'x'.repeat(32),
+  secret: ['x'.repeat(32)],
   clientId: 'client',
   clientSecret: 'secret',
   issuer: 'https://tenant.credalent.example/v2.0',
@@ -242,7 +255,10 @@ describe('Continue with Google (AIV-P0-928)', () => {
     expect(provider).toMatchObject({
       id: 'google',
       issuer: 'https://accounts.google.com',
-      options: { authorization: { params: { prompt: 'select_account' } }, checks: ['pkce', 'state', 'nonce'] },
+      options: {
+        authorization: { params: { prompt: 'select_account', max_age: '0' } },
+        checks: ['pkce', 'state', 'nonce'],
+      },
     });
   });
 
@@ -334,6 +350,243 @@ describe('session length follows "Keep me signed in"', () => {
 
   it('the token holds only the user id, the choice, the sign-in time and the operator flag: no email or name', async () => {
     const { payload } = await issue(true);
-    expect(Object.keys(payload).toSorted()).toEqual(['exp', 'iat', 'jti', 'operator', 'remember', 'signedInAt', 'sub']);
+    expect(Object.keys(payload).toSorted()).toEqual([
+      'checkedAt',
+      'exp',
+      'iat',
+      'jti',
+      'lastSeen',
+      'operator',
+      'remember',
+      'signedInAt',
+      'sub',
+    ]);
+  });
+});
+
+const signInWith = async (provider: string, profileClaims: object) => {
+  const { callbacks } = authConfig(settings);
+  return callbacks?.jwt?.({
+    token: {},
+    user: { id: 'user-1', email: 'pia.platform@example.com' },
+    account: { provider } as never,
+    profile: { ...profile, ...profileClaims },
+  } as never);
+};
+const side = (flowCookies: string) =>
+  authConfig(settings, false, { cookie: 'c', flowCookies, basePath: '/b', signInPage: '/s' }).cookies;
+
+// AIV-P1-396: the second factor, proven by our tenant's ID token and stored as a time only.
+describe('second factor (AIV-P1-396)', () => {
+  const NOW = 1_765_000_000;
+  // Scenario: An operator without MFA is refused the console / An operator with MFA opens the console.
+  // SAFETY: mutation check: counted any amr value (`amr?.length`) as a second factor -> this test failed
+  it.each([
+    ['no amr', {}, null],
+    ['password only', { amr: ['pwd'] }, null],
+    ['an email code alone', { amr: ['otp'] }, null],
+    ['password and a second factor', { amr: ['pwd', 'mfa'], auth_time: NOW - 5 }, NOW - 5],
+    ['mfa without auth_time', { amr: ['mfa'] }, NOW],
+    ['a spoofed string, not a list', { amr: 'mfa' }, null],
+    ['a look-alike entry', { amr: ['pwd mfa', 'MFA'] }, null],
+    ['an acr when none is configured', { acr: 'possessionorinherence' }, null],
+  ])('%s: %s', (_case, claims, expected) => {
+    expect(secondFactorAt(claims, undefined, NOW)).toBe(expected);
+  });
+
+  it("the tenant's own acr counts when configured, and only that value", () => {
+    expect(secondFactorAt({ acr: 'possessionorinherence' }, 'possessionorinherence', NOW)).toBe(NOW);
+    expect(secondFactorAt({ acr: 'knowledge' }, 'possessionorinherence', NOW)).toBeNull();
+  });
+
+  // Scenario: An operator with MFA opens the console: the JWT holds only the time of the second factor, not the claims.
+  it('the token holds the time of the second factor and none of the claims', async () => {
+    const token = await signInWith('entra', { amr: ['pwd', 'mfa'], acr: 'x', auth_time: NOW });
+    expect(token).toMatchObject({ mfaAt: NOW });
+    expect(Object.keys(token ?? {}).toSorted()).toEqual([
+      'checkedAt',
+      'lastSeen',
+      'mfaAt',
+      'operator',
+      'remember',
+      'signedInAt',
+      'sub',
+    ]);
+  });
+
+  // Scenario: Google sign-in cannot open the console: a Google token never proves a second factor.
+  it('a Google sign-in is marked and proves no second factor, whatever its claims say', async () => {
+    const token = await signInWith('google', { amr: ['mfa'] });
+    expect(token).toMatchObject({ google: true });
+    expect(token).not.toHaveProperty('mfaAt');
+  });
+
+  // Scenario: The browser cannot learn who is an operator.
+  // SAFETY: mutation check: put `operator` back on the session object -> this test failed
+  it('the session object any script can read holds the user id only', async () => {
+    const { callbacks } = authConfig(settings);
+    const session = await callbacks?.session?.({
+      session: { expires: 'x' },
+      token: { sub: 'user-1', operator: true, mfaAt: NOW, google: true },
+    } as never);
+    expect(session).toEqual({ expires: 'x', user: { id: 'user-1' } });
+  });
+
+  // Scenario: Parallel recruiter and candidate sign-ins do not collide.
+  // SAFETY: mutation check: gave both sides the same flow-cookie prefix -> this test failed
+  it("each side's flow cookies have their own names", () => {
+    const recruiter = side('credalent-flow-recruiter');
+    const candidate = side('credalent-flow-candidate');
+    for (const name of ['state', 'pkceCodeVerifier', 'nonce', 'callbackUrl', 'csrfToken'] as const) {
+      expect(recruiter?.[name]?.name).toContain('credalent-flow-recruiter');
+      expect(candidate?.[name]?.name).toContain('credalent-flow-candidate');
+    }
+  });
+});
+
+// AIV-P1-398: sessions end when they should.
+describe('session idle limit and revocation (AIV-P1-398)', () => {
+  const NOW = 1_765_000_000;
+  const MIN = 60;
+  const signedIn = { sub: 'user-1', remember: false, signedInAt: NOW - 2 * 60 * MIN };
+  const oneHour = { idleHours: 1, maxDays: 30 };
+
+  beforeEach(() => {
+    validAfter.mockResolvedValue(null);
+    limits.mockResolvedValue(null);
+  });
+
+  // Scenario: Idle timeout is enforced / Activity keeps the session alive.
+  // SAFETY: mutation check: removed the idle comparison from sessionAlive -> this test failed
+  it('a session idle longer than the workspace limit is refused; a recent request keeps it', () => {
+    expect(sessionAlive({ ...signedIn, lastSeen: NOW - 61 * MIN }, NOW, null, oneHour)).toBe(false);
+    expect(sessionAlive({ ...signedIn, lastSeen: NOW - 20 * MIN }, NOW, null, oneHour)).toBe(true);
+  });
+
+  it('"Keep me signed in" ends after the workspace\'s own length, never later', () => {
+    const remembered = { ...signedIn, remember: true, signedInAt: NOW - 8 * 24 * 60 * MIN, lastSeen: NOW };
+    expect(sessionAlive(remembered, NOW, null, { idleHours: 12, maxDays: 7 })).toBe(false);
+    expect(sessionAlive(remembered, NOW, null, { idleHours: 12, maxDays: 30 })).toBe(true);
+  });
+
+  // Scenario: Sign out everywhere kills a copied cookie / Password reset revokes sessions.
+  it('a session signed in before the revocation is refused; one signed in after, or in the same second, is not', () => {
+    const at = new Date((NOW - 60) * 1000 + 700);
+    expect(sessionAlive(signedIn, NOW, at, null)).toBe(false);
+    expect(sessionAlive({ ...signedIn, signedInAt: NOW - 60 }, NOW, at, null)).toBe(true);
+  });
+
+  // SAFETY: mutation check: sessions_valid_after comparison removed from jwt callback -> copied-cookie-refused test failed
+  it('copied-cookie-refused: the jwt callback drops a token signed in before the revocation', async () => {
+    const { callbacks } = authConfig(settings);
+    const token = { ...signedIn, signedInAt: Math.floor(Date.now() / 1000) - 60 };
+    expect(await callbacks?.jwt?.({ token } as never)).toMatchObject({ sub: 'user-1' });
+    validAfter.mockResolvedValueOnce(new Date());
+    expect(await callbacks?.jwt?.({ token } as never)).toBeNull();
+    expect(validAfter).toHaveBeenLastCalledWith('user-1');
+  });
+
+  it('the jwt callback reads the workspace limits after an hour, records lastSeen, and drops an idle token', async () => {
+    const { callbacks } = authConfig(settings);
+    const now = Math.floor(Date.now() / 1000);
+    const fresh = { ...signedIn, signedInAt: now - 30 * MIN, checkedAt: now - 30 * MIN, lastSeen: now - 30 * MIN };
+    expect(await callbacks?.jwt?.({ token: fresh } as never)).toMatchObject({ lastSeen: now });
+    expect(limits).not.toHaveBeenCalled();
+    limits.mockResolvedValue(oneHour);
+    const idle = { ...signedIn, signedInAt: now - 3 * 60 * MIN, checkedAt: now - 61 * MIN, lastSeen: now - 61 * MIN };
+    expect(await callbacks?.jwt?.({ token: idle } as never)).toBeNull();
+    expect(limits).toHaveBeenCalledWith('user-1');
+  });
+
+  // AIV-P1-398: sign-in itself revokes nothing; only Sign out everywhere does.
+  it('a sign-in revokes nothing', async () => {
+    revokeSessions.mockClear();
+    upsert.mockResolvedValueOnce({ id: 'user-1', email: 'nadia@example.com' });
+    await authConfig(settings).callbacks?.signIn?.({ user: {}, profile, account: null } as never);
+    expect(revokeSessions).not.toHaveBeenCalled();
+  });
+});
+
+const respond = (...cookies: string[]) => {
+  const headers = new Headers({ location: '/app' });
+  for (const cookie of cookies) headers.append('set-cookie', cookie);
+  return new Response(null, { status: 302, headers });
+};
+
+// AIV-P1-399: sign-out and secrets.
+describe('session cookie, Google freshness and secret rotation (AIV-P1-399)', () => {
+  const SALT = '__Host-credalent-session';
+  const RECRUITER = { cookie: SALT };
+  const sealed = (token: object, secret: string | string[] = settings.secret, salt = SALT) =>
+    encode({ token, secret, salt, maxAge: 3600 });
+  const setCookie = (value: string, name = SALT) =>
+    `${name}=${value}; Path=/; Expires=Wed, 07 Jan 2027 10:00:00 GMT; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`;
+
+  // Scenario: Given the issue is reproduced, unticked Keep me signed in gives a session cookie.
+  // SAFETY: mutation check: returned the response unchanged from browserSessionCookie -> this test failed
+  it('unticked: the session cookie has no Expires or Max-Age; the rest of the response is kept', async () => {
+    const other = 'theme=dark; Path=/; Max-Age=100';
+    const out = await browserSessionCookie(
+      respond(setCookie(await sealed({ sub: 'u', remember: false })), other),
+      RECRUITER,
+      settings.secret,
+    );
+    const [session, theme] = out.headers.getSetCookie();
+    expect(session).not.toMatch(/expires|max-age/i);
+    expect(session).toMatch(/HttpOnly; Secure; SameSite=Lax/);
+    expect(theme).toBe(other);
+    expect(out.status).toBe(302);
+    expect(out.headers.get('location')).toBe('/app');
+  });
+
+  // Scenario: Ticked Keep me signed in lasts 30 days.
+  it('ticked: the cookie keeps its 30 days; a cleared cookie stays cleared', async () => {
+    const kept = setCookie(await sealed({ sub: 'u', remember: true }));
+    const cleared = `${SALT}=; Path=/; Max-Age=0`;
+    const out = await browserSessionCookie(respond(kept, cleared), RECRUITER, settings.secret);
+    expect(out.headers.getSetCookie()).toEqual([kept, cleared]);
+  });
+
+  // Scenario: Google asks for a fresh sign-in: a token with an old auth_time is refused.
+  // SAFETY: mutation check: removed the freshGoogleSignIn check from signIn -> this test failed
+  it('a Google token signed in long ago is refused; a fresh one, or one without auth_time, passes', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(freshGoogleSignIn(now - 60, now)).toBe(true);
+    expect(freshGoogleSignIn(undefined, now)).toBe(true);
+    expect(freshGoogleSignIn(now - 3600, now)).toBe(false);
+    upsert.mockClear();
+    const google = { ...profile, iss: 'https://accounts.google.com', email_verified: true, auth_time: now - 3600 };
+    const result = await config.callbacks?.signIn?.({
+      user: {},
+      profile: google,
+      account: { provider: 'google' },
+    } as never);
+    expect(result).toBe(false);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  // Scenario: Secret rotation keeps sessions alive: AUTH_SECRET is "new,old".
+  // SAFETY: mutation check: passed only the first secret to Auth.js (`secret: auth.secret[0]`) -> this test failed
+  it('a session sealed with the old secret is opened with "new,old" and re-sealed with the new one', async () => {
+    const [fresh, old] = ['n'.repeat(32), 'o'.repeat(32)];
+    const rotated = authConfig({ ...settings, secret: [fresh, old] });
+    const token = await sealed({ sub: 'user-1', remember: false, signedInAt: Math.floor(Date.now() / 1000) }, old);
+    const opened = await decode({ token, secret: rotated.secret ?? '', salt: SALT });
+    if (!opened) throw new Error('not opened');
+    expect(opened).toMatchObject({ sub: 'user-1' });
+    const resealed = await rotated.jwt?.encode?.({
+      token: opened,
+      secret: rotated.secret ?? '',
+      salt: SALT,
+      maxAge: 1,
+    });
+    expect(await decode({ token: resealed ?? '', secret: fresh, salt: SALT })).toMatchObject({ sub: 'user-1' });
+    await expect(decode({ token: resealed ?? '', secret: old, salt: SALT })).rejects.toThrow();
+  });
+
+  // Scenario: Recruiter and candidate secrets differ: a candidate session presented to the recruiter side is rejected.
+  it('a candidate session copied into the recruiter cookie does not open', async () => {
+    const candidate = await sealed({ sub: 'user-1' }, 'c'.repeat(32), '__Host-credalent-candidate');
+    await expect(decode({ token: candidate, secret: settings.secret, salt: SALT })).rejects.toThrow();
   });
 });

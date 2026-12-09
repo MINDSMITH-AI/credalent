@@ -148,6 +148,7 @@ const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.profile': 'account_id',
   'candidate_accounts.consent': 'account_id',
   'candidate_accounts.workspace_link': 'account_id',
+  'candidate_accounts.link_code': 'account_id',
   // Keyed on an id derived from a guest's email, set as the account only to claim that guest's rows (AIV-P3-009).
   'candidate_accounts.guest_application': 'guest_key',
   'candidate_accounts.outbox': 'candidate_account_id',
@@ -483,6 +484,10 @@ async function seed(
     // The person's request to delete their data through the signed link (candidates.deletion_request, AIV-P2-090).
     await ctx.tx.execute(sql`insert into candidates.deletion_request (id, workspace_id, candidate_id, requested_at)
       values (gen_random_uuid(), ${workspaceId}, ${personId}, now())`);
+    // The code that confirms such a request (candidates.deletion_confirmation, AIV-P1-408), as the module stores it.
+    await ctx.tx
+      .execute(sql`insert into candidates.deletion_confirmation (workspace_id, candidate_id, code_hash, expires_at)
+      values (${workspaceId}, ${personId}, repeat('0', 64), now())`);
     // The same person arriving again under another address, merged by a recruiter (candidates.merge, AIV-P1-018).
     const duplicate = await candidates.findOrCreatePerson(ctx, {
       displayName: person,

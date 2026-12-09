@@ -14,6 +14,7 @@ import {
   type SignUpInput,
   type WorkspaceLink,
 } from '../domain/account.ts';
+import { LINK_CODE_TTL_MS, linkCodeHash, redeemable, type LinkCodeState } from '../domain/linkCode.ts';
 
 /** One candidate's request: the account-scoped transaction and its account id, never from client input. */
 export type CandidateAccountContext = { accountId: string; tx: Tx };
@@ -35,7 +36,17 @@ export type AccountStore = {
   listApplicationTargets(accountId: string): Promise<ApplicationTarget[]>;
   /** Deletes and returns the guest's applications in one statement, so two sign-ins never link one twice. */
   takeGuestApplications(guestKey: string): Promise<GuestApplication[]>;
+  insertLinkCode(row: LinkCodeRow): Promise<void>;
+  /** The account's unused link codes, locked for update, so two tries never both count or both link. */
+  openLinkCodesForUpdate(accountId: string): Promise<LinkCodeRow[]>;
+  /** One more wrong try on each of the codes. */
+  countWrongTry(accountId: string, ids: string[]): Promise<void>;
+  markLinkCodeUsed(accountId: string, id: string, at: Date): Promise<void>;
 };
+
+/** The answered request a link code waits to link (AIV-P1-409); `sentAt` is when the request was sent. */
+export type LinkTarget = { workspaceId: string; workspaceCandidateId: string; jobId: string; sentAt: Date };
+export type LinkCodeRow = LinkTarget & { id: string; accountId: string } & LinkCodeState;
 
 export type Ports = {
   storeFor(tx: Tx): AccountStore;
@@ -52,6 +63,8 @@ export type Ports = {
     withdrawnAt: Date,
   ): Promise<void>;
   newId(): string;
+  /** Six random digits, from a cryptographic source. */
+  newCode(): string;
   now(): Date;
 };
 
@@ -71,7 +84,7 @@ export type LinkToWorkspaceInput = {
 };
 
 export function accountsUseCases(ports: Ports) {
-  const { storeFor, inAccount, scopedIn, guestKey, publishConsentWithdrawn, newId, now } = ports;
+  const { storeFor, inAccount, scopedIn, guestKey, publishConsentWithdrawn, newId, newCode, now } = ports;
   async function getMyAccount(ctx: CandidateAccountContext): Promise<Account> {
     const account = await storeFor(ctx.tx).getAccount(ctx.accountId);
     if (!account) throw new Error('candidate account missing inside withAccount');
@@ -169,6 +182,51 @@ export function accountsUseCases(ports: Ports) {
 
     listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]> {
       return storeFor(ctx.tx).listApplicationTargets(ctx.accountId);
+    },
+
+    async issueLinkCode(ctx: CandidateAccountContext, target: LinkTarget): Promise<{ id: string; code: string }> {
+      const id = newId();
+      const code = newCode();
+      await storeFor(ctx.tx).insertLinkCode({
+        id,
+        accountId: ctx.accountId,
+        ...target,
+        codeHash: linkCodeHash(ctx.accountId, code),
+        expiresAt: new Date(now().getTime() + LINK_CODE_TTL_MS),
+        attempts: 0,
+        usedAt: null,
+      });
+      return { id, code };
+    },
+
+    async checkLinkCode(
+      ctx: CandidateAccountContext,
+      code: string,
+    ): Promise<{ workspaceId: string } | 'wrong' | 'expired'> {
+      const store = storeFor(ctx.tx);
+      const hash = linkCodeHash(ctx.accountId, code);
+      const open = await store.openLinkCodesForUpdate(ctx.accountId);
+      const match = open.find((row) => row.codeHash === hash);
+      if (match) return redeemable(match, hash, now()) === 'ok' ? { workspaceId: match.workspaceId } : 'expired';
+      // A wrong code counts against every live code of the account, so guessing across them gains nothing.
+      const live = open.filter((row) => redeemable(row, hash, now()) === 'wrong');
+      if (live.length === 0) return 'expired';
+      await store.countWrongTry(
+        ctx.accountId,
+        live.map((row) => row.id),
+      );
+      return 'wrong';
+    },
+
+    async useLinkCode(ctx: CandidateAccountContext, code: string, workspaceId: string): Promise<LinkTarget | null> {
+      const store = storeFor(ctx.tx);
+      const hash = linkCodeHash(ctx.accountId, code);
+      const row = (await store.openLinkCodesForUpdate(ctx.accountId)).find(
+        (r) => r.codeHash === hash && r.workspaceId === workspaceId,
+      );
+      if (!row || redeemable(row, hash, now()) !== 'ok') return null;
+      await store.markLinkCodeUsed(ctx.accountId, row.id, now());
+      return { workspaceId, workspaceCandidateId: row.workspaceCandidateId, jobId: row.jobId, sentAt: row.sentAt };
     },
 
     /** Every workspace this account reached, oldest first: what erasure (AIV-P3-014) propagates to. */

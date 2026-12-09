@@ -26,12 +26,20 @@ const h = vi.hoisted(() => ({
   // workspace on it (AIV-P1-245)
   grants: {} as Record<
     string,
-    { grantId: string; userId: string; clientId: string; resource: string; workspaceChosen: boolean }
+    {
+      grantId: string;
+      userId: string;
+      clientId: string;
+      resource: string;
+      workspaceChosen: boolean;
+      workspaceId: string | null;
+      scope: 'read' | 'write';
+    }
   >,
   members: {} as Record<string, { workspaceId: string; role: string; name: string }>,
   connectorOn: new Set<string>(),
   status: 'active' as WorkspaceStatus,
-  markWorkspaceChosen: vi.fn(),
+  bindWorkspace: vi.fn(),
   record: vi.fn(),
   workspaces: {
     activeWorkspace: vi.fn(),
@@ -56,7 +64,7 @@ vi.mock('./oauth', () => ({
       const grant = h.grants[token];
       return grant && grant.resource === resource ? grant : null;
     },
-    markWorkspaceChosen: h.markWorkspaceChosen,
+    bindWorkspace: h.bindWorkspace,
   }),
 }));
 vi.mock('./workspace', () => ({ getWorkspaces: () => h.workspaces }));
@@ -91,6 +99,8 @@ const member = (
     clientId: 'https://claude.ai/oauth/mcp-client-metadata.json',
     resource: RESOURCE,
     workspaceChosen,
+    workspaceId: null,
+    scope: 'write',
   };
   h.members[userId] = { workspaceId, role, name };
 };
@@ -181,9 +191,13 @@ beforeEach(() => {
     const own = h.members[userId];
     if (own) own.workspaceId = workspaceId;
   });
-  h.markWorkspaceChosen.mockImplementation(async (grantId: string) => {
+  // As the store: a grant binds to the first workspace it is given, and never moves to another (AIV-P1-417).
+  h.bindWorkspace.mockImplementation(async (grantId: string, workspaceId: string) => {
     const grant = Object.values(h.grants).find((g) => g.grantId === grantId);
-    if (grant) grant.workspaceChosen = true;
+    if (!grant || (grant.workspaceId && grant.workspaceId !== workspaceId)) return false;
+    grant.workspaceChosen = true;
+    grant.workspaceId = workspaceId;
+    return true;
   });
   member('t-ayesha', 'user-ayesha', MERIDIAN, 'admin', 'Ayesha Perera');
   member('t-hana', 'user-hana', DEMO, 'hiring_owner', 'Hana Owner');
@@ -228,6 +242,8 @@ describe('Scenario: A token for another audience is refused', () => {
       clientId: 'https://claude.ai/c.json',
       resource: `${ORIGIN}/api/x`,
       workspaceChosen: true,
+      workspaceId: null,
+      scope: 'write',
     };
     const response = await jobTool(
       rpc('tools/call', { name: 'whoami', arguments: { applicationId: 'app-1' } }, { authorization: 'Bearer t-other' }),
@@ -643,6 +659,8 @@ describe('Scenario: A user with no workspace is sent to create one', () => {
       clientId: 'https://claude.ai/oauth/mcp-client-metadata.json',
       resource: RESOURCE,
       workspaceChosen: false,
+      workspaceId: null,
+      scope: 'read',
     };
   });
 
@@ -657,7 +675,7 @@ describe('Scenario: A user with no workspace is sent to create one', () => {
     expect(result).toEqual({ isError: true, content: [{ type: 'text', text: NO_WORKSPACE }] });
     expect(h.workspaces.withWorkspace).not.toHaveBeenCalled();
     expect(h.workspaces.switchWorkspace).not.toHaveBeenCalled();
-    expect(h.markWorkspaceChosen).not.toHaveBeenCalled();
+    expect(h.bindWorkspace).not.toHaveBeenCalled();
     expect(outcome()).toBe('no_workspace');
   });
 
@@ -675,9 +693,71 @@ describe('Scenario: A user with no workspace is sent to create one', () => {
 });
 
 describe('Scenario: One workspace runs without asking', () => {
-  it('Zaid, in Meridian Talent only, on a new grant: list_jobs runs there', async () => {
+  it('Zaid, in Meridian Talent only, on a new grant: list_jobs runs there, and the grant is bound to it', async () => {
     member('t-zaid', 'user-zaid', MERIDIAN, 'recruiter', 'Zaid Recruiter', false);
     expect((await callTool(standIn, 't-zaid', 'list_jobs')).structuredContent).toEqual({ workspace: MERIDIAN });
+    // AIV-P1-417: a grant approved before its person had a workspace is bound by its first run.
+    expect(h.bindWorkspace).toHaveBeenCalledWith('grant-t-zaid', MERIDIAN);
+  });
+});
+
+const grantOf = (token: string) => h.grants[token] as NonNullable<(typeof h.grants)[string]>;
+
+// AIV-P1-417: narrow connector grants.
+describe('Scenario: Narrow connector grants', () => {
+  const writeTool = mcpEndpoint([
+    mcpTool('job.create', ran, {
+      name: 'create_job_draft',
+      input: z.strictObject({}),
+      output: z.object({ workspace: z.string() }),
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    }),
+  ]);
+
+  // Scenario: A read-only grant refuses a write tool.
+  // SAFETY: mutation check: removed the readOnly refusal from mcpTool -> this test failed (create_job_draft ran)
+  it('a read-only grant refuses a tool that changes state, before any workspace opens; its reads still run', async () => {
+    grantOf('t-ayesha').scope = 'read';
+    const refused = await callTool(writeTool, 't-ayesha', 'create_job_draft');
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toMatch(/^This connector is read only\./);
+    expect(ran).not.toHaveBeenCalled();
+    expect(h.workspaces.withWorkspace).not.toHaveBeenCalled();
+    expect((await callTool(standIn, 't-ayesha', 'list_jobs')).structuredContent).toEqual({ workspace: MERIDIAN });
+  });
+
+  it('a grant that may prepare changes runs the same tool', async () => {
+    expect((await callTool(writeTool, 't-ayesha', 'create_job_draft')).structuredContent).toEqual({
+      workspace: MERIDIAN,
+    });
+  });
+
+  // SAFETY: mutation check: ignored bindWorkspace's false in mcpTool -> this test failed (the tool ran)
+  it('a first run that loses the race to bind the grant elsewhere runs nowhere', async () => {
+    h.bindWorkspace.mockResolvedValueOnce(false);
+    const result = await callTool(standIn, 't-ayesha', 'list_jobs');
+    expect(result.isError).toBe(true);
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  // Scenario: A grant is bound to one workspace.
+  // SAFETY: mutation check: workspace binding check removed from the MCP tool guard -> grant-bound-to-one-workspace test failed
+  it("grant-bound-to-one-workspace: a grant for Demo runs in Demo, whatever her active workspace, never in Meridian's", async () => {
+    grantOf('t-ayesha').workspaceId = DEMO;
+    expect(h.members['user-ayesha']?.workspaceId).toBe(MERIDIAN);
+    expect((await callTool(standIn, 't-ayesha', 'list_jobs')).structuredContent).toEqual({ workspace: DEMO });
+    expect(h.workspaces.withWorkspace).toHaveBeenCalledTimes(1);
+    expect(h.workspaces.withWorkspace).toHaveBeenCalledWith(
+      { userId: 'user-ayesha', secondFactor: false },
+      DEMO,
+      expect.any(Function),
+    );
+    // Asking to move it is refused, and nothing switches.
+    const moved = await callTool(POST, 't-ayesha', 'switch_workspace', { workspaceId: MERIDIAN });
+    expect(moved.content[0]?.text).toBe(
+      'This connection is for Demo only. To use another workspace, connect again and choose it.',
+    );
+    expect(h.workspaces.switchWorkspace).not.toHaveBeenCalled();
   });
 });
 
@@ -710,7 +790,7 @@ describe('Scenario: Several workspaces are asked about once per grant', () => {
     ]);
     // The pointer the app reads, so her next page load opens Demo (on PostgreSQL: tests/integration/src/mcp.test.ts).
     expect(h.workspaces.switchWorkspace).toHaveBeenCalledWith({ userId: 'user-ayesha' }, DEMO, 'connector');
-    expect(h.markWorkspaceChosen).toHaveBeenCalledWith('grant-t-ayesha');
+    expect(h.bindWorkspace).toHaveBeenCalledWith('grant-t-ayesha', DEMO);
 
     expect((await call('list_jobs')).structuredContent).toEqual({ workspace: DEMO });
   });

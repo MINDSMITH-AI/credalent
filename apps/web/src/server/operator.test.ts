@@ -2,6 +2,7 @@ import type { User } from '@credalent/identity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyStatusChange,
+  consoleRefusal,
   dashboardReads,
   getCatalogueVersion,
   getWorkspaceFacts,
@@ -105,11 +106,13 @@ vi.mock('./env', async (actual) => {
   const real = await actual<typeof import('./env')>();
   return { ...real, env: () => ({ platformOperators: real.parseOperatorEmails(config.list) }) };
 });
-const operatorSession = vi.fn(async () => true);
+type Proof = { operator: boolean; mfaAt: number | null; google: boolean };
+const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
+const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
 vi.mock('./auth', () => ({
   getSessionUserId: () => session(),
   getIdentity: () => ({ getUser }),
-  sessionSignedInAsOperator: () => operatorSession(),
+  sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 const listOperatorEntries = vi.fn();
@@ -133,7 +136,7 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   config.list = 'pia.platform@example.com,Theo.Platform@example.com';
-  operatorSession.mockResolvedValue(true);
+  operatorSession.mockResolvedValue(MFA);
 });
 
 describe('platformOperator', () => {
@@ -159,18 +162,44 @@ describe('platformOperator', () => {
   });
 
   // AIV-P2-060: a session signed in before Pia was listed has no one-hour idle limit, so she signs in again.
-  // SAFETY: mutation check: removed the sessionSignedInAsOperator check from platformOperator -> this test failed
+  // SAFETY: mutation check: removed the proof.operator check from platformOperator -> this test failed
   it('an operator whose session was not signed in as one is sent to sign in again', async () => {
     session.mockResolvedValue(PIA);
-    operatorSession.mockResolvedValue(false);
+    operatorSession.mockResolvedValue({ ...MFA, operator: false });
     await expect(platformOperator()).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops');
   });
 
+  // Scenario: An operator without MFA is refused the console (AIV-P1-396, ADR-012 point 10).
+  // SAFETY: mutation check: amr check removed from platformOperator -> operator-requires-mfa test failed
+  it('operator-requires-mfa: an operator whose ID token proved no second factor is sent to sign in with one', async () => {
+    session.mockResolvedValue(PIA);
+    operatorSession.mockResolvedValue({ ...MFA, mfaAt: null });
+    await expect(platformOperator()).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops&error=mfa_required');
+  });
+
+  // Scenario: Google sign-in cannot open the console (AIV-P1-396).
+  // SAFETY: mutation check: removed the google check from platformOperator -> this test failed
+  it('an operator signed in with Google gets 403, and the 403 page says why', async () => {
+    session.mockResolvedValue(THEO);
+    operatorSession.mockResolvedValue({ ...MFA, google: true });
+    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(await consoleRefusal()).toBe('google');
+  });
+
+  it('the 403 page gives the usual copy to anyone else', async () => {
+    session.mockResolvedValue(ALEX);
+    operatorSession.mockResolvedValue({ ...MFA, operator: false, google: true });
+    expect(await consoleRefusal()).toBeNull();
+    session.mockResolvedValue(PIA);
+    operatorSession.mockResolvedValue(MFA);
+    expect(await consoleRefusal()).toBeNull();
+  });
+
   // A non-operator is refused before the flag is read: the other order would send them to sign in, round and round.
-  // SAFETY: mutation check: moved the sessionSignedInAsOperator check above operatorUser -> this test failed (sign-in loop)
+  // SAFETY: mutation check: moved the proof.operator check above operatorUser -> this test failed (sign-in loop)
   it('a non-operator without the flag still gets 403, never a sign-in loop', async () => {
     session.mockResolvedValue(ALEX);
-    operatorSession.mockResolvedValue(false);
+    operatorSession.mockResolvedValue({ ...MFA, operator: false, mfaAt: null });
     await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 

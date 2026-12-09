@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 // Credalent's OAuth 2.1 authorization server for MCP clients (AIV-P1-224, ADR-021 point 9): the authorization code
@@ -13,10 +13,16 @@ export const HOST_REDIRECTS: Readonly<Record<string, string>> = {
 
 export const CODE_TTL_SECONDS = 120;
 export const ACCESS_TOKEN_TTL_SECONDS = 600;
-// A grant refreshes for 30 days from its code's exchange, however often it is used (AIV-P1-225).
-// shortcut: no idle limit, as the recruiter session enforces none yet (tokenMaxAge in apps/web, though the workspace
-// setting sessionIdleHours exists); add the same idle limit here when AIV-P1-002 (#66) enforces it on the session.
+// A grant refreshes for 30 days from its code's exchange (AIV-P1-225), and stops once unused for 7 days (AIV-P1-417):
+// a leaked refresh token left lying is worth nothing after a week.
 export const GRANT_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const GRANT_IDLE_SECONDS = 7 * 24 * 60 * 60;
+/** How long an authorization may wait for the person's answer once a host started it (AIV-P1-417). */
+export const PENDING_TTL_SECONDS = 5 * 60;
+
+/** What a grant may do (AIV-P1-417): read, or also prepare changes the person confirms in the chat. */
+export const SCOPES = ['read', 'write'] as const;
+export type Scope = (typeof SCOPES)[number];
 /** A dynamically registered client not used for this long is deleted (AIV-P1-225). */
 export const CLIENT_IDLE_SECONDS = 30 * 24 * 60 * 60;
 
@@ -70,7 +76,10 @@ const authorizeSchema = z.object({
   resource: z.string().max(500),
   // Hosts' state lengths are not documented; 2,048 leaves room without letting a request grow unbounded.
   state: z.string().max(2048).optional(),
+  // Accepted and never used (AIV-P1-417): the person chooses the grant's scope on the consent page.
   scope: z.string().max(500).optional(),
+  // When the authorization started, stamped by this server (`stampAuthorize`), carried through sign-in to the consent.
+  started: z.string().max(200).optional(),
 });
 
 /** `clientName` is null for a loopback callback: it proves only that the code returns to this computer (AIV-P1-254). */
@@ -188,3 +197,37 @@ export function parseRegistration(body: unknown, server: OAuthServer): string[] 
 
 /** SHA-256, base64url: the S256 challenge of a verifier, and how codes and tokens are stored (never in clear). */
 export const sha256 = (value: string): string => createHash('sha256').update(value).digest('base64url');
+
+// The part of an authorize request the start stamp covers: a stamp copied onto another request does not fit it.
+const stampedPart = (params: Record<string, unknown>) =>
+  ['client_id', 'redirect_uri', 'code_challenge', 'resource', 'state']
+    .map((name) => String(params[name] ?? ''))
+    .join('|');
+
+const stampSig = (key: string, at: number, params: Record<string, unknown>) =>
+  createHmac('sha256', key)
+    .update(`credalent-oauth-started|${at}|${stampedPart(params)}`)
+    .digest('base64url');
+
+/** The `started` value for an authorize request at `at` (seconds): the time and an HMAC with this server's key. */
+export const stampAuthorize = (params: Record<string, unknown>, key: string, at: number): string =>
+  `${at}.${stampSig(key, at, params)}`;
+
+/**
+ * Whether the request's `started` stamp is this server's, for this request, and under 5 minutes old (AIV-P1-417).
+ * `keys` are the server's keys, newest first: a stamp made just before a rotation still counts.
+ */
+export function stampFresh(params: Record<string, unknown>, keys: readonly string[], at: number): boolean {
+  const [time = '', sig = ''] = String(params['started'] ?? '').split('.');
+  const started = Number(time);
+  if (!/^\d{1,12}$/.test(time) || at - started > PENDING_TTL_SECONDS || started > at + 60) return false;
+  const given = Buffer.from(sig);
+  return keys.some((key) => {
+    const expected = Buffer.from(stampSig(key, started, params));
+    return expected.length === given.length && timingSafeEqual(expected, given);
+  });
+}
+
+/** A CIMD client's host, which the consent page shows (AIV-P1-417); null for a client registered here (an opaque id). */
+export const clientHost = (id: string): string | null =>
+  id.startsWith('https://') ? (URL.parse(id)?.host ?? null) : null;

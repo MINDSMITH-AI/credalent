@@ -147,6 +147,15 @@ describe("Scenario: One candidate cannot read another's account", () => {
           reason: 'applied',
         }),
       );
+      // A link code waiting for each account (AIV-P1-409).
+      await accounts.withAccount(account, (ctx) =>
+        accounts.issueLinkCode(ctx, {
+          workspaceId: demo,
+          workspaceCandidateId: account === SARA ? saraInDemo : ARJUN_IN_DEMO,
+          jobId: JOB,
+          sentAt: NOW,
+        }),
+      );
       // The withdrawal's event gives the outbox a row for each account too.
       await accounts.withAccount(account, (ctx) => accounts.withdrawConsent(ctx, consent.id));
     }
@@ -164,6 +173,7 @@ describe("Scenario: One candidate cannot read another's account", () => {
       'account',
       'consent',
       'guest_application',
+      'link_code',
       'outbox',
       'profile',
       'workspace_link',
