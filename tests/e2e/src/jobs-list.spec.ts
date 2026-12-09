@@ -23,7 +23,7 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
   for (const name of ['All 5', /^Needs your action [1-9]\d*$/, 'Scoring guide not approved 1'])
     await expect(page.getByRole('radio', { name })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(page.getByText('Every job runs on an approved scoring guide:', { exact: false })).toBeVisible();
+  await expect(page.getByText('Every job runs on an approved scoring guide.', { exact: false })).toBeVisible();
 
   const sae = row(page, 'Senior AI Engineer');
   await expect(sae).toContainText('Engineering · DIFC, Dubai');
@@ -32,14 +32,14 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     'Head of Engineering',
     // AIV-P1-283: the job header's current step; Round 1's interviews are under way (seed.ts).
     /^Round \d$/,
-    // A count shows its basis; before anything is assessed it is a bare "0" (AIV-P1-165).
-    /^(0|\d+Observed)$/,
+    // A count is the bare number; the Assessed header carries Observed (AIV-P1-383).
+    /^\d+$/,
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
-    /^(Not yet available|\d+ of \d+Observed)$/,
+    /^(—Not yet available|\d+ of \d+)$/,
     'Approved',
-    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for proof"), or
+    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for evidence"), or
     // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
-    /^(Add CVs|Review top \d|Ask \d+ for proof|Send shortlist|Decide Round 2|Open candidates)$/,
+    /^(Add CVs|Review top \d|Ask \d+ for evidence|Send shortlist|Decide Round 2|Open candidates)$/,
   ]);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
@@ -54,7 +54,7 @@ test('Scenario: A job without an approved scoring guide is not assessed', async 
     'Senior Product DesignerDesign · Abu Dhabi',
     'Design Director',
     // AIV-P1-283: the job header's current step, not the stored "Writing the scoring guide".
-    'Job and scoring guide',
+    'Scoring guide',
     // AIV-P1-165: a zero count is "0", with no "Observed" chip.
     '0',
     'Starts after scoring guide approval',
@@ -75,6 +75,10 @@ test('Scenario: Filter to rubrics not approved, by keyboard, kept in the URL', a
   await page.goto('/app/jobs');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeChecked();
   await page.getByRole('link', { name: 'Add a job' }).focus();
+  // The intro's two definitions (AIV-P1-383) are buttons in the tab order, before the filter.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'What is a scoring guide?' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -108,7 +112,7 @@ for (const theme of themes) {
     await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
     await expectAccessible(page);
     // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283), and
-    // so does a next action read from My desk ("Ask 3 for proof", AIV-P1-321); a next action that is a button stays.
+    // so does a next action read from My desk ("Ask 3 for evidence", AIV-P1-321); a next action that is a button stays.
     const table = page.getByRole('table', { name: 'Jobs' });
     await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
       fullPage: true,

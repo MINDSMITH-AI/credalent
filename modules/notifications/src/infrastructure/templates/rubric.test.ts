@@ -102,7 +102,7 @@ describe('rubric-approved template (EApproved)', () => {
       '',
       'THE SCORING GUIDE FOR SENIOR AI ENGINEER IS APPROVED',
       '',
-      'Head of Engineering approved version 2 · 12 Nov 2026. Assessment can now start for this job.',
+      'Head of Engineering approved version 2 · 12 November 2026. Assessment can now start for this job.',
       '',
       'You do not need to do anything.',
     ]);

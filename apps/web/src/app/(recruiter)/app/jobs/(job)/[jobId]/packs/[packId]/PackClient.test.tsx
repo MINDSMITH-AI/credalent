@@ -8,7 +8,7 @@ import type { PackPage } from '@/features/decision-pack/domain/pack.ts';
 import { PackClient } from './PackClient.tsx';
 
 // AIV-P2-012: "Record the decision" on the pack, with its controller; the server action and the router are faked. The
-// recorder's authority and the stored decisions are proven against PostgreSQL in tests/integration. Synthetic cast.
+// recorder’s authority and the stored decisions are proven against PostgreSQL in tests/integration. Synthetic cast.
 const fake = vi.hoisted(() => ({ record: vi.fn(), hire: vi.fn(), refresh: vi.fn() }));
 vi.mock('@/features/decision-pack/services/recordDecisions.ts', () => ({ recordDecisions: fake.record }));
 vi.mock('@/features/decision-pack/services/recordHire.ts', () => ({ recordHire: fake.hire }));
@@ -131,7 +131,7 @@ describe('Scenario: Record decisions', () => {
     const preview = screen.getByRole('region', { name: 'Preview: record 3 decisions' });
     expect(within(preview).getAllByText('Advance to Round 2. The stage becomes Round 2 shortlist.')).toHaveLength(3);
     expect(preview.textContent).toContain('Nothing changes until you confirm.');
-    // One primary button in view: "Record decisions" gives way to the preview's Confirm.
+    // One primary button in view: "Record decisions" gives way to the preview’s Confirm.
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
     const confirm = within(preview).getByRole('button', { name: 'Record 3 decisions' });
     // AIV-P1-272: each candidate has their own reason field; the starting reason is copied only on request, and only
@@ -175,7 +175,7 @@ describe('Scenario: Record decisions', () => {
     expect(fake.refresh).toHaveBeenCalled();
     // Before the page is read again: the confirmation, the choices read-only as recorded, and no way to record twice.
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 Nov 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
     );
     for (const name of NAMES) {
       const advance = within(group(name)).getByRole('radio', { name: 'Advance to Round 2' });
@@ -194,7 +194,7 @@ describe('Scenario: Record decisions', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 Nov 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
     );
     expect(screen.getByRole('link', { name: 'Schedule Round 2 interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
@@ -230,7 +230,7 @@ describe('Scenario: Who may record (AIV-P1-217)', () => {
           .getAllByRole('radio')
           .every((r) => r.matches(':disabled')),
       ).toBe(true);
-    expect(screen.getByText("Only the job's recruiters and admins can record decisions.")).toBeTruthy();
+    expect(screen.getByText('Only the job’s recruiters and admins can record decisions.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
   });
 
@@ -256,7 +256,7 @@ describe('Scenario: Already decided', () => {
       (within(group('Sara Al Qahtani')).getByRole('radio', { name: 'Advance to Round 2' }) as HTMLInputElement).checked,
     ).toBe(true);
     expect(
-      screen.getByText(/^Decisions recorded by Hassan Haddad on 18 Nov 2026 and added to the audit trail\./),
+      screen.getByText(/^Decisions recorded by Hassan Haddad on 18 November 2026 and added to the audit trail\./),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
   });
@@ -299,13 +299,13 @@ describe('Scenario: Recording a hire makes the metric observed', () => {
 
   it('a recorded hire reads who recorded it and when', () => {
     show(decided({ hires: [{ candidateId: SARA, by: 'Hassan Al Amiri', at: decidedAt }] }));
-    expect(screen.getByText('Sara Al Qahtani: hired. Recorded by Hassan Al Amiri on 18 Nov 2026.')).toBeTruthy();
+    expect(screen.getByText('Sara Al Qahtani: hired. Recorded by Hassan Al Amiri on 18 November 2026.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Record hire/ })).toBeNull();
   });
 
   it('a hiring owner or an interviewer reads it only', () => {
     show(decided({ mayDecide: false }));
-    expect(screen.getByText("Only the job's recruiters and admins can record a hire.")).toBeTruthy();
+    expect(screen.getByText('Only the job’s recruiters and admins can record a hire.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Record hire/ })).toBeNull();
   });
 });

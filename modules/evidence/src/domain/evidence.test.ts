@@ -76,7 +76,7 @@ describe('labels', () => {
 
   it('every provenance and strength has an English label in packages/i18n', () => {
     for (const p of PROVENANCES) expect(en.evidence.provenance[p]).toEqual(expect.any(String));
-    for (const s of STRENGTHS) expect(en.rubric.strength[s]).toEqual(expect.any(String));
+    for (const s of STRENGTHS) expect(en.evidence.strength[s]).toEqual(expect.any(String));
   });
 });
 

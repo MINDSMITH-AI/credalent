@@ -12,7 +12,7 @@ import {
 
 // AIV-P1-236, AIV-P1-237, AIV-P1-247, AIV-P1-248: the interview tools through the real `mcpTool` and `mcpWriteTool`
 // guards. The modules are stand-ins (the confirmations a map); the read-only clash check, the choice with its schedule
-// in one transaction, the connector's audit entries and row-level security run on PostgreSQL in
+// in one transaction, the connector’s audit entries and row-level security run on PostgreSQL in
 // tests/integration/src/choose-for-interview.test.ts ("From the assistant"). Synthetic cast (personas.md).
 const AYESHA = '0190d4a2-0000-7000-8000-00000000e240'; // Ayesha Perera, recruiter
 const RAMI = '0190d4a2-0000-7000-8000-00000000e241'; // Rami Panel, interviewer
@@ -85,7 +85,7 @@ vi.mock('@/server/auth', () => ({
   }),
 }));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));
-// AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record's); `fake.person`'s emails
+// AIV-P1-296: the recipient is the first of `contactEmails` (her own, then a merged record’s); `fake.person`'s emails
 // stand for that list, and her own record is never read for an address.
 vi.mock('@/server/people', () => ({
   getCandidates: () => ({ contactEmails: async () => ((await fake.person()) as { emails: string[] }).emails }),
@@ -168,7 +168,7 @@ beforeEach(() => {
     { userId: RAMI, role: 'interviewer', status: 'active' },
     { userId: NOOR, role: 'interviewer', status: 'active' },
   ]);
-  // Rami is on the job's panel; Noor Panel is granted no job.
+  // Rami is on the job’s panel; Noor Panel is granted no job.
   workspaces.listJobGrants.mockResolvedValue([{ userId: RAMI, jobId: JOB, clientId: null }]);
   workspaces.prepareConfirmation.mockImplementation(async (c: { userId: string }, tool: string, args: object) => {
     const id = `0190d4a2-0000-7000-a000-00000000000${confirmations.size}`;
@@ -215,14 +215,14 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     const preview = await schedule(input);
     expect(text(preview)).toBe(
       [
-        "Schedule Sara Al Qahtani's Round 1:",
-        'Tue 8 Dec 2026, 10:00 Gulf Standard Time, with Rami Panel on Microsoft Teams',
+        'Schedule Sara Al Qahtani’s Round 1:',
+        'Tue 8 Dec, 10:00 Gulf time, with Rami Panel on Microsoft Teams',
         NOTHING_CHANGES,
       ].join('\n'),
     );
     expect(confirmationOf(preview)).toBeDefined();
     expect(interviews.scheduleInterview).not.toHaveBeenCalled();
-    // SAFETY: mutation check: meetingTool set to the input's meetingUrl -> this test failed
+    // SAFETY: mutation check: meetingTool set to the input’s meetingUrl -> this test failed
     expect(JSON.stringify(preview)).not.toContain('teams.microsoft.com');
 
     const done = await schedule({ ...input, confirmationId: confirmationOf(preview) });
@@ -236,7 +236,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     });
     expect(text(done)).toContain(`Send the invitation in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`);
     expect(fake.queueEmail).not.toHaveBeenCalled();
-    // The connector's entry is the last statement (AGENTS.md 3.6); scheduling's own entries come first.
+    // The connector’s entry is the last statement (AGENTS.md 3.6); scheduling’s own entries come first.
     expect(writes).toEqual(['scheduled', 'connector.tool_called']);
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'connector.tool_called',
@@ -352,7 +352,7 @@ describe('Feature: Reach the scorecard and the decision pack from the assistant 
     const result = await links();
     expect(text(result)).toBe(
       [
-        'Sara Al Qahtani · Round 1 · Scheduled · Tue 8 Dec 2026, 10:00 Gulf Standard Time',
+        'Sara Al Qahtani · Round 1 · Scheduled · Tue 8 Dec, 10:00 Gulf time',
         `Fill in the Round 1 scorecard in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`,
         `Record the decision in the decision pack in Credalent: ${ORIGIN}/app/jobs/${JOB}/pack`,
       ].join('\n'),
@@ -425,9 +425,9 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
       { jobId: JOB },
       { scheduledAt: new Date(AT), interviewerUserId: RAMI },
     );
-    expect(text(preview)).toContain('Tue 8 Dec 2026, 10:00 Gulf Standard Time, with Rami Panel');
+    expect(text(preview)).toContain('Tue 8 Dec, 10:00 Gulf time, with Rami Panel');
     expect(text(preview)).toContain(CLASH);
-    // The clash is thrown inside the choice's transaction, before its audit entry: everything rolls back.
+    // The clash is thrown inside the choice’s transaction, before its audit entry: everything rolls back.
     const refused = await choose({ ...timed, confirmationId: confirmationOf(preview) });
     expect(text(refused)).toBe(CLASH);
     expect(writes).not.toContain('stage_changed');
@@ -443,9 +443,9 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
     expect(writes.slice(-2)).toEqual(['scheduled', 'stage_changed']);
   });
 
-  // SAFETY: mutation check: mcpWriteTool skipped useConfirmation -> the "another candidate's id" row failed
+  // SAFETY: mutation check: mcpWriteTool skipped useConfirmation -> the "another candidate’s id" row failed
   it.each([
-    ["another candidate's id", { candidateId: ARJUN }],
+    ['another candidate’s id', { candidateId: ARJUN }],
     ['a different reason', { reason: 'Another reason' }],
   ])('Scenario Outline: A confirmation that does not match changes nothing: %s', async (_fault, change) => {
     const preview = await choose(input);
@@ -494,7 +494,7 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
     expect(intake.chooseForInterview).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: mcpTool's authorize call removed -> both rows failed
+  // SAFETY: mutation check: mcpTool’s authorize call removed -> both rows failed
   it.each(['hiring_owner', 'interviewer'])(
     'Scenario Outline: Only admins and recruiters on the job may choose: %s',
     async (role) => {
@@ -514,13 +514,13 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     const result = await invite(input);
     expect(text(result)).toBe(
       [
-        'Send the Round 1 invitation to the candidate, Sara Al Qahtani, for Tue 8 Dec 2026, 10:00 Gulf Standard Time, ' +
+        'Send the Round 1 invitation to the candidate, Sara Al Qahtani, for Tue 8 Dec, 10:00 Gulf time, ' +
           'with Rami Panel on Microsoft Teams. It is sent from you, with a link to ask Credalent to delete their data.',
         'Nothing is sent until you confirm.',
       ].join('\n'),
     );
     expect(confirmationOf(result)).toBeDefined();
-    // SAFETY: mutation check: the slot's `interviewer` given as the user's email -> this test failed
+    // SAFETY: mutation check: the slot’s `interviewer` given as the user’s email -> this test failed
     expect(JSON.stringify(result)).not.toMatch(/@example\.com|teams\.microsoft\.com/);
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
@@ -544,7 +544,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
       subject: { type: 'interview', id: INTERVIEW },
       after: { via: 'connector', client: 'Claude', tool: 'send_interview_invitation' },
     });
-    // The slot's unique index refuses a second invitation: the transaction rolls back and says so.
+    // The slot’s unique index refuses a second invitation: the transaction rolls back and says so.
     fake.queueEmail.mockRejectedValueOnce(
       new DbQueryError('insert', { code: '23505', constraint_name: 'message_interview_invitation_key' }),
     );
@@ -554,7 +554,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     );
   });
 
-  // SAFETY: mutation check: `confirms` dropped the slot's time -> this test failed
+  // SAFETY: mutation check: `confirms` dropped the slot’s time -> this test failed
   it('Scenario: An interview moved after the preview sends nothing', async () => {
     const preview = await invite(input);
     interviews.getInterview.mockResolvedValue(scheduled({ scheduledAt: new Date('2026-12-08T10:00:00Z') }));
@@ -562,12 +562,12 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: invitationFor's getNotifications check removed -> this test failed
+  // SAFETY: mutation check: invitationFor’s getNotifications check removed -> this test failed
   it('Scenario: Email off says so and links to Credalent', async () => {
     fake.outbound = false;
     const result = await invite(input);
     expect(text(result)).toBe(
-      "Email is off in this workspace's environment, so Credalent cannot send the invitation. Share the time with the " +
+      'Email is off in this workspace’s environment, so Credalent cannot send the invitation. Share the time with the ' +
         `candidate yourself. The interview is in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`,
     );
     expect(confirmationOf(result)).toBeUndefined();
@@ -578,7 +578,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     [
       'the interview has no time yet',
       () => interviews.getInterview.mockResolvedValue(toSchedule()),
-      "Set the interview's time first.",
+      'Set the interview’s time first.',
     ],
     [
       'the candidate has no email address on record',
@@ -586,9 +586,9 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
       'This candidate has no email address on record. Add one in Credalent.',
     ],
     [
-      "the interview's time has passed",
+      'the interview’s time has passed',
       () => interviews.getInterview.mockResolvedValue(scheduled({ scheduledAt: new Date('2026-12-04T06:00:00Z') })),
-      "This interview's time has passed. Set a new time first.",
+      'This interview’s time has passed. Set a new time first.',
     ],
   ])('Scenario Outline: Refusals in plain words: %s', async (_state, given, message) => {
     given();
@@ -598,7 +598,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: mcpTool's authorize call removed -> both rows failed
+  // SAFETY: mutation check: mcpTool’s authorize call removed -> both rows failed
   it.each(['hiring_owner', 'interviewer'])(
     'Scenario Outline: Only admins and recruiters on the job may send: %s',
     async (role) => {
@@ -609,7 +609,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     },
   );
 
-  // SAFETY: mutation check: mcpTool annotated the span with the tool's result -> this test failed
+  // SAFETY: mutation check: mcpTool annotated the span with the tool’s result -> this test failed
   it('Scenario: Nothing personal in telemetry', async () => {
     interviews.getInterview.mockResolvedValue(scheduled({ meetingUrl: TEAMS }));
     const preview = await invite(input);

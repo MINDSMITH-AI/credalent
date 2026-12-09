@@ -25,7 +25,7 @@ export { StrengthMeter } from './StrengthMeter.tsx';
 export type { Strength, StrengthMeterProps } from './StrengthMeter.tsx';
 export { StatTile } from './StatTile.tsx';
 export type { StatTileProps } from './StatTile.tsx';
-export { ValueBasis } from './ValueBasis.tsx';
+export { NotAvailable, ValueBasis } from './ValueBasis.tsx';
 export type { ValueBasisKind, ValueBasisProps } from './ValueBasis.tsx';
 
 // AIV-P0-024: preview-confirm card and assistant drawer frame

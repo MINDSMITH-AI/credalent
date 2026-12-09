@@ -53,15 +53,11 @@ for (const [job, first, second] of [
     await expect(page.getByRole('main')).not.toContainText(/weight|%|score/i);
   });
 
-test('the form follows the artboard: three numbered sections, the Plus teasers with no price, one primary button', async ({
-  page,
-}) => {
+test('the form follows the artboard: three numbered sections, no Plus rows, one primary button', async ({ page }) => {
   await openApply(page, 'Senior AI Engineer');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['1. About you', '2. Your CV', '3. Your work']);
   await expect(page.getByText('PDF or Word, up to 10 MB.')).toBeVisible();
-  await expect(page.getByText('Use a CV Credalent tailors for this job.')).toBeVisible();
-  await expect(page.getByText('Attach evidence from your portfolio in one click.')).toBeVisible();
-  await expect(page.getByRole('main')).not.toContainText(/AED|a month|\/mo/i);
+  await expect(page.getByRole('main')).not.toContainText(/Plus|AED|a month|\/mo/i);
   await expect(primaryButtons(page)).toHaveCount(1);
   await expect(page.getByRole('main')).not.toContainText(/New here|free account/);
   await expect(page.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', /^\/jobs\/senior-ai-engineer-/);

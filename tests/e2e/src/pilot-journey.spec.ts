@@ -14,7 +14,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes, t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { pickJobTypeAndTitle } from './gallery.ts';
+import { hydrated, pickJobTypeAndTitle } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-165 Definition of done: one pilot recruiter runs the whole path, axe clean in light and dark at every screen:
@@ -178,7 +178,9 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expectAccessibleInBothThemes(page);
 
   // Job and rubric: approve version 1 herself, after the preview, with a reason.
-  await page.getByRole('link', { name: t('jobNew.reviewRubric') }).click();
+  const reviewRubricLink = page.getByRole('link', { name: t('jobNew.reviewRubric') });
+  await hydrated(reviewRubricLink);
+  await reviewRubricLink.click();
   await page.waitForURL(/\/rubric$/);
   const jobId = /\/app\/jobs\/([0-9a-f-]{36})\/rubric$/.exec(new URL(page.url()).pathname)?.[1] ?? '';
   expect(jobId).not.toBe('');
@@ -234,7 +236,9 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
 
   // Daniel at a glance (AIV-P1-264): his match, the suggestion and the proof behind it, from the ranking.
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await row(page, ASSESSED[0]).getByRole('link', { name: ASSESSED[0] }).click();
+  const daniel = row(page, ASSESSED[0]).getByRole('link', { name: ASSESSED[0] });
+  await hydrated(daniel);
+  await daniel.click();
   await expect(page.getByRole('heading', { level: 1, name: ASSESSED[0], exact: true })).toBeVisible();
   const glance = page.getByRole('region', { name: t('evidenceProfile.simple.summary') });
   await expect(glance.getByRole('img', { name: /backed by evidence/ })).toBeVisible();
@@ -277,7 +281,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   const submit = page.getByRole('button', { name: t('scorecard.submit') });
   // The autosave disables Submit while it saves.
   await expect(submit).toBeEnabled();
-  // One competency rated of the job's scoring guide: the rest stay gaps once the person confirms it (AIV-P1-172).
+  // One competency rated of the job’s scoring guide: the rest stay gaps once the person confirms it (AIV-P1-172).
   const competencies = await page.getByRole('radiogroup', { name: /^Your assessment/ }).count();
   expect(competencies).toBeGreaterThan(1);
   await submit.click();
@@ -309,7 +313,9 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await preview(page)
     .getByRole('button', { name: t('ranking.pack.confirm', { count: 2 }) })
     .click();
-  await page.getByRole('link', { name: t('ranking.pack.open') }).click();
+  const openLink = page.getByRole('link', { name: t('ranking.pack.open') });
+  await hydrated(openLink);
+  await openLink.click();
   const packTitle = t('decisionPack.title', { name: 'Round 2 shortlist', job: title });
   await expect(page.getByRole('heading', { level: 2, name: packTitle })).toBeVisible();
   await expectAccessibleInBothThemes(page);
@@ -346,7 +352,9 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expectAccessibleInBothThemes(page);
 
   // The print hand-off: the preview as the hiring owner sees it, printed with no controls.
-  await page.getByRole('link', { name: t('decisionPack.openPreview') }).click();
+  const openPreviewLink = page.getByRole('link', { name: t('decisionPack.openPreview') });
+  await hydrated(openPreviewLink);
+  await openPreviewLink.click();
   const shortlist = page.getByRole('article', { name: packTitle });
   await expect(shortlist).toBeVisible();
   await expectAccessibleInBothThemes(page);

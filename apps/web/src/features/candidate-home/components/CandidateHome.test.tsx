@@ -114,7 +114,7 @@ describe('CandidateHome (AIV-P3-003)', () => {
 
   it('the Plus teaser shows no price, links nowhere until Plans is built, and promises no rank', () => {
     renderHome();
-    expect(screen.getByText(/before you apply\. Pricing is coming soon\.$/)).toBeDefined();
+    expect(screen.getByText(/is not open yet\.$/)).toBeDefined();
     expect(document.body.textContent).not.toMatch(/AED/);
     expect(screen.queryByRole('link', { name: 'See what Plus adds' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/rank higher|top of the list|boost/i);

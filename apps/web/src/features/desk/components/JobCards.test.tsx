@@ -52,17 +52,12 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
     show([QA]);
     expect(
       screen.getByRole('img', {
-        name: 'Suggestions across 21 candidates: Interview 3, Verify first 2, Maybe 6, Needs more evidence 10',
+        name: 'Suggestions across 21 candidates: Interview 3, Verify first 2, Maybe 6, Needs evidence 10',
       }),
     ).toBeTruthy();
-    // AIV-P1-379: each card's own legend, with icon, word and count.
+    // AIV-P1-379: each card’s own legend, with icon, word and count.
     const items = within(screen.getByRole('list', { name: 'Suggestions' })).getAllByRole('listitem');
-    expect(items.map((l) => l.textContent)).toEqual([
-      'Interview 3',
-      'Verify first 2',
-      'Maybe 6',
-      'Needs more evidence 10',
-    ]);
+    expect(items.map((l) => l.textContent)).toEqual(['Interview 3', 'Verify first 2', 'Maybe 6', 'Needs evidence 10']);
     expect(items.every((l) => l.querySelector('svg[aria-hidden="true"]'))).toBe(true);
     expect(
       within(screen.getByRole('heading', { level: 3 }).closest('li') as HTMLElement).getByText('Observed'),
@@ -114,7 +109,7 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
     ]);
     expect(href('Decide Round 2: Senior AI Engineer')).toBe('/app/jobs/ai/packs/p2');
     expect(href('Review top 3: Senior Product Manager')).toBe('/app/jobs/pm/candidates');
-    expect(href('Ask 3 for proof: Staff Backend Engineer')).toBe('/app/jobs/sb/candidates');
+    expect(href('Ask 3 for evidence: Staff Backend Engineer')).toBe('/app/jobs/sb/candidates');
     expect(href('Add CVs: Senior Product Designer')).toBe('/app/jobs/pd/import');
     // No client: the CVs alone. Nobody assessed: no figure, never a made-up 0 (AGENTS.md 1.7).
     expect(screen.getByText('21 CVs · 11 assessed')).toBeTruthy();
@@ -140,7 +135,7 @@ const showEmpty = (
   return switchTo;
 };
 
-// AIV-P1-295: the empty desk's line to the demo workspace, a button posting the switch (never a link with an id).
+// AIV-P1-295: the empty desk’s line to the demo workspace, a button posting the switch (never a link with an id).
 describe('Scenario: An empty workspace points to the demo workspace', () => {
   const LINE = 'See a filled job in the demo workspace Meridian Talent';
   it('a button named with the whole sentence, under "No open jobs yet.", that switches to the demo workspace', async () => {

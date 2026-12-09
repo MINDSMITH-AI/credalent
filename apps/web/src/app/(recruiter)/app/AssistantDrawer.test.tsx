@@ -91,7 +91,7 @@ describe('Scenario Outline: Each page has its own context and suggestions', () =
       `/app/candidates/${SARA}`,
       line('candidate', { title: 'Sara Al Qahtani', subtitle: 'Senior AI Engineer' }),
       'Context: Sara Al Qahtani, Senior AI Engineer',
-      "Explain this candidate's ranking with citations",
+      'Explain this candidate’s ranking with citations',
     ],
     ['/app/pool', line('pool'), 'Context: Talent pool', 'Which job is furthest from a decision, and why?'],
     [

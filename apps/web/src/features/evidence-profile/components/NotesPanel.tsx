@@ -1,6 +1,6 @@
 'use client';
 
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, Dialog, DialogFooter, Label, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import type { NotesView } from '../domain/notes.ts';
@@ -72,7 +72,7 @@ export function NotesPanel({ view }: { view: NotesView }) {
                 <span id={`${id}-${note.id}`} className="text-body font-semibold text-text">
                   {note.authorName ?? t('byUnknown')}{' '}
                   <span className="font-normal text-text-2 tabular-nums">
-                    {tHistory('atTime', { at: new Date(note.at), timeZone })}
+                    {tHistory('atTime', { at: new Date(note.at), timeZone: zoneLabel(timeZone) })}
                   </span>
                 </span>
                 <p className="text-body whitespace-pre-wrap text-text">{note.body}</p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { roundLabelKey, type CandidateRow } from '../domain/ranking.ts';
 
 /**
@@ -9,11 +9,13 @@ import { roundLabelKey, type CandidateRow } from '../domain/ranking.ts';
  */
 export function StageLine({ row }: { row: Pick<CandidateRow, 'stage' | 'interview'> }) {
   const t = useTranslations('ranking');
+  const timeZone = useTimeZone();
   const { interview } = row;
   if (!interview) return t(`stages.${row.stage}`);
   return t(`roundLine.${roundLabelKey(interview)}`, {
     round: interview.roundName ?? t('roundNumber', { n: interview.round }),
     // Unused by the lines with no time.
     at: new Date(interview.scheduledAt ?? 0),
+    zone: zoneLabel(timeZone),
   });
 }

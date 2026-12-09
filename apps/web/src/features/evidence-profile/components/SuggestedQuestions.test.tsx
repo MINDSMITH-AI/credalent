@@ -55,8 +55,8 @@ const show = (view: QuestionsView, more: Partial<SuggestedQuestionsProps> = {}) 
 };
 
 describe('SuggestedQuestions', () => {
-  // Carried over from AIV-P1-042: Sara's "I cannot share this" answer is a probe of her interview guide (AIV-P2-003).
-  it('Scenario: an "I cannot share this" answer\'s probe appears under the interview questions', () => {
+  // Carried over from AIV-P1-042: Sara’s "I cannot share this" answer is a probe of her interview guide (AIV-P2-003).
+  it('Scenario: an "I cannot share this" answer’s probe appears under the interview questions', () => {
     show(
       { status: 'not_suggested' },
       {
@@ -76,7 +76,7 @@ describe('SuggestedQuestions', () => {
   it('Scenario: A candidate with no gaps: says so, with no button to suggest questions', () => {
     show({ status: 'no_gaps' });
     expect(screen.getByRole('heading', { level: 2, name: 'Interview questions' })).toBeDefined();
-    expect(screen.getByText("No open gaps. No competency is below the job's need or rests on a claim.")).toBeDefined();
+    expect(screen.getByText('No open gaps. No competency is below the job’s need or rests on a claim.')).toBeDefined();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -104,12 +104,12 @@ describe('SuggestedQuestions', () => {
     expect(first.textContent).toContain('Source: CV, page 1');
     expect(first.textContent).toContain('A strong answer shows: Names the set and who built it.');
     expect(first.textContent).toContain('A weak answer shows: Repeats the figure.');
-    // SAFETY: only inspected work is highlighted; the CV claim's words are quoted plain (AGENTS.md 1.6).
+    // SAFETY: only inspected work is highlighted; the CV claim’s words are quoted plain (AGENTS.md 1.6).
     expect([...first.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
       'cited evidence held-out questions',
     ]);
     expect(first.querySelector('q')?.textContent).toBe('raised answer accuracy from 71% to 88%');
-    expect(second.textContent).toContain("Source: the job's scoring guide");
+    expect(second.textContent).toContain('Source: the job’s scoring guide');
     // Stored for the snapshot: nothing more to ask for.
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -139,7 +139,7 @@ describe('SuggestedQuestions', () => {
   });
 
   it.each([
-    ['waiting', "Waiting for tomorrow's AI allowance"],
+    ['waiting', 'Waiting for tomorrow’s AI allowance'],
     ['failed', 'Questions could not be suggested. You can write your own.'],
   ] as const)('Scenario: %s: says why and keeps the button', (problem, text) => {
     show({ status: 'not_suggested' }, { problem });

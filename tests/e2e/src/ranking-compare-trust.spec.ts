@@ -162,7 +162,7 @@ const table = (page: Page) => page.getByRole('table', { name: 'Ranked candidates
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
 const box = (page: Page, name: string) => table(page).getByRole('checkbox', { name: `Select ${name}` });
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
-const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared skill by skill' });
+const grid = (page: Page) => page.getByRole('table', { name: 'Candidates compared competency by competency' });
 const tradeoffs = (page: Page) => page.getByRole('region', { name: 'How they differ' });
 // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
 const tick = (page: Page, name: string) => expect(() => box(page, name).check({ timeout: 1000 })).toPass();
@@ -206,7 +206,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one cel
   // (alone in the highest claims-only band), so the line does not repeat it; AIV-P1-263: her suggestion says so.
   const maria = row(page, 'Maria Santos');
   await expect(maria).toContainText('Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.');
-  await expect(maria.getByText('Needs more evidence', { exact: true })).toBeVisible();
+  await expect(maria.getByText('Needs evidence', { exact: true })).toBeVisible();
   // Not scored yet: one cell says where the CV is, and no "Not yet available" pill fills the other columns.
   await expect(row(page, 'Priya Nair')).toHaveText('Select Priya NairPriya NairNewAssessing the evidence…');
   await expect(row(page, 'Synthetic applicant 07')).toHaveText(
@@ -323,10 +323,10 @@ test('Scenario: The ranking fits 1280 and keeps fast ticks', async ({ page }) =>
 test('Scenario: A claim never wins a ★', async ({ page }) => {
   await compareTop(page);
   await expect(grid(page).getByRole('columnheader')).toHaveText([
-    'Skill',
+    'Competency',
     '60%matchSara Al QahtaniMaybe',
-    '45%matchArjun MenonNeeds more evidence',
-    '0%matchMaria SantosNeeds more evidence',
+    '45%matchArjun MenonNeeds evidence',
+    '0%matchMaria SantosNeeds evidence',
   ]);
   // Maria's match is her backed score, 0: the ring's name keeps the claim range in words (AGENTS.md 1.6).
   await expect(
@@ -346,7 +346,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
     grid(page)
       .getByRole('row', { name: /^Overall/ })
       .getByRole('cell'),
-  ).toHaveText([/^Strongest on 1 skill/, /^Strongest on 0 skills/, /^Strongest on 0 skills/]);
+  ).toHaveText([/^Strongest on 1 competency/, /^Strongest on 0 competencies/, /^Strongest on 0 competencies/]);
 });
 
 test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {

@@ -91,7 +91,7 @@ export function clashingAt(at: Date, others: Pick<Interview, 'scheduledAt'>[]): 
   );
 }
 
-/** Whole calendar days in the viewer's time zone from the interview's day to today: "Scorecard due, 2 days". */
+/** Whole calendar days in the viewer's time zone from the interview's day to today: "Overdue by 2 days". */
 export const scorecardDueDays = (scheduledAt: Date, now: Date, timeZone: string) =>
   Math.max(0, Math.round((calendarDay(now, timeZone) - calendarDay(scheduledAt, timeZone)) / 86_400_000));
 

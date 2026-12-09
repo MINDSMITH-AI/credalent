@@ -1,6 +1,6 @@
 'use client';
 
-import { useTimeZone, useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { SEED_ACTOR } from '@credalent/jobs';
 import { DataTable, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
@@ -97,7 +97,7 @@ const runColumns = (
 ): DataTableColumn<EvalRunRow>[] => [
   {
     id: 'requestedAt',
-    header: t('columns.requestedAt', { timeZone }),
+    header: t('columns.requestedAt', { timeZone: zoneLabel(timeZone) }),
     cell: (row) => <AskedAt at={row.requestedAt} />,
   },
   {

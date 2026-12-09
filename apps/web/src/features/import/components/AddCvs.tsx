@@ -19,7 +19,7 @@
 //   "Reading";
 // - the done summary's bucket bar uses the status tokens with a word and a count for each, and "Needs more evidence"
 //   for "Unlikely fit" (epic AIV-P1-E16); the three cards are the shared StatTile, each marked Observed (AGENTS.md
-//   1.7), and "To verify first" reads "Strong match, little of it independently checked" as on Results (AIV-P1-263);
+//   1.7), and "To verify first" reads "Strong match, little of it verified" as on Results (AIV-P1-263);
 // - "From a CSV or Excel file" (AIV-P1-103) stays reachable under the drop zone; the job picker of the earlier page is
 //   gone: the Jobs list and the job header choose the job;
 // - while a job's scoring guide is not approved, a note says scoring starts once it is, with a link to it;

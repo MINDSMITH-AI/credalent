@@ -17,7 +17,7 @@ import {
 } from '../domain/catalogueEditor.ts';
 import { CatalogueEditor, JobTypesTable, PackDetail, PacksTable } from './CatalogueEditor.tsx';
 
-// AIV-P2-045: the catalogue editor's states, statuses and refusals. Synthetic catalogue text only.
+// AIV-P2-045: the catalogue editor’s states, statuses and refusals. Synthetic catalogue text only.
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -122,26 +122,26 @@ describe('the draft', () => {
     expect(rows).toHaveLength(9);
     act(() => screen.getByRole('button', { name: 'Edit Telecom' }).focus());
     expect((await screen.findByRole('tooltip')).textContent).toBe('Edit Telecom');
-    expect(screen.getByRole('button', { name: 'Delete Telecom' }).querySelector('svg')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Retire|Publish|draft/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retire Telecom' }).querySelector('svg')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Publish|draft/i })).toBeNull();
     expect(screen.getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
       '/ops/master-data/industry-packs/telecom',
     );
   });
 
-  it('a deleted competency stays listed as "Deleted" with no actions', () => {
+  it('a deleted competency stays listed as "Retired" with no actions', () => {
     show(detail(model, 'payments_fintech'));
     const row = rowOf(payments.competencies[0]?.name ?? '', section('Competencies'));
-    expect(within(row).getByText('Deleted')).toBeTruthy();
+    expect(within(row).getByText('Retired')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
   });
 
   it('Delete takes a second press', async () => {
     const view = viewModel();
     show(<PacksTable draft={model} view={view} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Telecom' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retire Telecom' }));
     expect(view.onRetire).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm delete Telecom' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm retire Telecom' }));
     expect(view.onRetire).toHaveBeenCalledExactlyOnceWith('telecom');
   });
 
@@ -159,7 +159,7 @@ describe('the draft', () => {
     expect(name.getAttribute('aria-invalid')).toBe('true');
     const message = document.getElementById(name.getAttribute('aria-describedby') ?? '');
     expect(message?.textContent).toBe(
-      'A competency is a skill with evidence, never a nationality or where someone is from.',
+      'A competency is something evidence can show, never a nationality or where someone is from.',
     );
     expect(screen.getByText('Desirable', { selector: 'dd' })).toBeTruthy();
   });
@@ -189,7 +189,7 @@ describe('the draft', () => {
 });
 
 describe('job types in the draft (AIV-P2-047)', () => {
-  it('Scenario: Adding a job type: "New in draft" at the position chosen; recruiters\' list is not this one', () => {
+  it('Scenario: Adding a job type: "New in draft" at the position chosen; recruiters’ list is not this one', () => {
     show(<JobTypesTable draft={model} view={viewModel()} />);
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(11);
@@ -197,15 +197,15 @@ describe('job types in the draft (AIV-P2-047)', () => {
     expect(rows[1]?.textContent).toContain('New in draft');
     expect(rows[1]?.textContent).toContain('Secure code review');
     expect(rows[0]?.textContent).toContain('Live');
-    expect(screen.getByRole('button', { name: 'Delete Security engineering' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retire Security engineering' })).toBeTruthy();
   });
 
-  it('Scenario: A deleted job type stays listed: "Deleted" and no controls', () => {
+  it('Scenario: A deleted job type stays listed: "Retired" and no controls', () => {
     show(<JobTypesTable draft={model} view={viewModel()} />);
     const row = rowOf('Technical writing and support');
-    expect(within(row).getByText('Deleted')).toBeTruthy();
+    expect(within(row).getByText('Retired')).toBeTruthy();
     expect(within(row).queryAllByRole('button')).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Delete Software engineering' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retire Software engineering' })).toBeTruthy();
   });
 
   it('Scenario: A job type needs exactly four starters: the refusal shows under the starters', () => {

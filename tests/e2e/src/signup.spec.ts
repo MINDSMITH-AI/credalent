@@ -5,8 +5,8 @@ import { css, expectAccessible, themes } from './gallery.ts';
 // AIV-P1-059 J1 step 0: from the home page through the (mocked) External ID sign-up to the no-workspace page.
 
 const noWorkspace = async (page: Page) => {
-  await expect(page.getByRole('heading', { level: 1, name: 'Create your workspace' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create your workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create workspace' })).toBeVisible();
 };
 
 for (const theme of themes) {
@@ -39,7 +39,7 @@ for (const theme of themes) {
     for (const url of urls) expect(url).not.toMatch(/nadia|example\.com/i);
   });
 
-  test(`"Create your workspace" and "Sign in" are links reached by keyboard with a focus ring (${theme})`, async ({
+  test(`"Create workspace" and "Sign in" are links reached by keyboard with a focus ring (${theme})`, async ({
     page,
     context,
     baseURL,
@@ -75,7 +75,7 @@ test('the not-set-up page shows its message, not an error page', async ({ page }
 // AIV-P1-262: /signup keeps the sign-in page's next (safeNext), so a consent in progress survives sign-up; the consent
 // row itself is oauth.spec.ts. Anything off the site lands on the desk.
 // SAFETY: mutation check: read `next` in /signup without safeNext -> this test failed (it left for evil.credalent.example)
-test('Scenario Outline: "Create a workspace" keeps the sign-in page\'s next, and only a safe one', async ({ page }) => {
+test('Scenario Outline: "Create workspace" keeps the sign-in page\'s next, and only a safe one', async ({ page }) => {
   await signIn(page, { email: 'ap@example.com', name: 'Ayesha Perera' });
   for (const [next, landing] of [
     ['/app/jobs/new', /\/app\/jobs\/new$/],
@@ -115,7 +115,7 @@ test('Scenario: Opening /signup sets no sign-in cookie, says what happens next a
 }) => {
   await page.goto('/signup');
   expect(await context.cookies()).toEqual([]);
-  await expect(page.getByText("Next, you'll enter your password on our secure sign-in page.")).toBeVisible();
+  await expect(page.getByText('Next, you’ll enter your password on our secure sign-in page.')).toBeVisible();
   expect((await page.getByRole('link', { name: 'Continue with email' }).boundingBox())?.height).toBe(48);
 });
 

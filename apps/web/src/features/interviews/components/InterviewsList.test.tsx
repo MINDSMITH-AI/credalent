@@ -22,7 +22,7 @@ const show = (view: InterviewsListView, empty?: ReactNode) =>
     </IntlProvider>,
   );
 
-// The Interviews artboard's rows on 18 Nov 2026 (synthetic cast, personas.md). Times are Gulf time.
+// The Interviews artboard’s rows on 18 Nov 2026 (synthetic cast, personas.md). Times are Gulf time.
 const row = (over: Partial<InterviewRow>): InterviewRow => ({
   id: 'i1',
   candidate: 'Daniel Novak',
@@ -103,23 +103,28 @@ const actions = (name: string) =>
     .map((button) => button.getAttribute('aria-label'));
 
 describe('Scenario: Ongoing interviews', () => {
-  it('Daniel Novak\'s row reads as the artboard does, with the signed-in member as "You"', () => {
+  it('Daniel Novak’s row reads as the artboard does, with the signed-in member as "You"', () => {
     show(ready());
     expect(cellsOf('Daniel Novak')).toEqual([
       'Daniel NovakSenior AI Engineer',
       // AIV-P1-165 §12: "Round 1", never "structured screen".
       'Round 1',
       'You',
-      'Today, 14:00',
+      'Today, 14:00 Gulf time',
       'In progress',
       'Retrieval and evaluation, Cost and reliability',
       'Open scorecard',
     ]);
   });
 
-  it("Karim Nasser's Round 2 names its interviewer and its time in the workspace time zone", () => {
+  it('Karim Nasser’s Round 2 names its interviewer and its time in the workspace time zone', () => {
     show(ready());
-    expect(cellsOf('Karim Nasser').slice(1, 5)).toEqual(['Round 2', 'CPO, Payments', '21 Nov, 11:00', 'Scheduled']);
+    expect(cellsOf('Karim Nasser').slice(1, 5)).toEqual([
+      'Round 2',
+      'CPO, Payments',
+      'Sat 21 Nov, 11:00 Gulf time',
+      'Scheduled',
+    ]);
   });
 
   it('the tabs carry each count', () => {
@@ -140,13 +145,13 @@ describe('Row action by status', () => {
   it('Scenario: Overdue scorecard: status "Scorecard due", the day alone and "Scorecard due, 2 days"', () => {
     show(ready());
     expect(cellsOf('Anjali Iyer').slice(3)).toEqual([
-      '16 Nov',
+      'Mon 16 Nov',
       'Scorecard due',
       'Working with engineering and design',
-      'Scorecard due, 2 days',
+      'Overdue by 2 days',
     ]);
     // Nothing moves an interview to in progress yet, so the overdue row is how its scorecard is reached.
-    const due = screen.getByRole('link', { name: 'Scorecard due, 2 days' });
+    const due = screen.getByRole('link', { name: 'Overdue by 2 days' });
     expect(due.getAttribute('href')).toMatch(/^\/app\/interviews\/./);
   });
 
@@ -171,7 +176,7 @@ describe('Row action by status', () => {
     );
   });
 
-  it("no time yet on another member's interview, and completed: no action", () => {
+  it('no time yet on another member’s interview, and completed: no action', () => {
     const unscheduled = row({
       id: 'i4',
       candidate: 'Omar Al Suwaidi',
@@ -195,7 +200,7 @@ describe('Row action by status', () => {
     ]);
   });
 
-  // AIV-P1-165 §12: a scheduled interview's scorecard can be opened.
+  // AIV-P1-165 §12: a scheduled interview’s scorecard can be opened.
   it('"Start interview" on an interview that has not started, for its interviewer, starts that interview', async () => {
     const onStart = vi.fn();
     const mine = row({ id: 'i6', candidate: 'Maria Santos', today: false, status: 'scheduled' });
@@ -204,8 +209,8 @@ describe('Row action by status', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start interview with Maria Santos' }));
     expect(onStart).toHaveBeenCalledWith('i6');
     expect(screen.getByRole('button', { name: 'Start interview with Omar Al Suwaidi' })).toBeTruthy();
-    // SAFETY: mutation check: `startable` offered it to any member -> this assertion failed (Karim's interview is
-    // another interviewer's, and this member does not plan interviews).
+    // SAFETY: mutation check: `startable` offered it to any member -> this assertion failed (Karim’s interview is
+    // another interviewer’s, and this member does not plan interviews).
     expect(screen.queryByRole('button', { name: 'Start interview with Karim Nasser' })).toBeNull();
   });
 
@@ -227,7 +232,7 @@ describe('Row action by status', () => {
 
   // AIV-P1-220, WCAG 2.5.3 Label in Name: voice control reaches a control by the words it shows.
   // SAFETY: mutation check: restored "Open the interview guide for {name}" -> this test failed on "Guide ready"
-  it("every action's accessible name starts with its visible text or its icon's tooltip, a ready guide included", async () => {
+  it('every action’s accessible name starts with its visible text or its icon’s tooltip, a ready guide included', async () => {
     const schedule = { onOpen: vi.fn(), done: false, row: null, people: null } as unknown as NonNullable<
       Extract<InterviewsListView, { status: 'ready' }>['schedule']
     >;
@@ -241,7 +246,7 @@ describe('Row action by status', () => {
     for (const tr of screen.getAllByRole('row').slice(1)) {
       const action = within(tr).getAllByRole('cell').at(-1) as HTMLElement;
       for (const control of [...within(action).queryAllByRole('button'), ...within(action).queryAllByRole('link')]) {
-        // An icon button's words are its tooltip, shown on focus.
+        // An icon button’s words are its tooltip, shown on focus.
         if (!control.textContent) act(() => control.focus());
         const visible = control.textContent || ((await screen.findByRole('tooltip')).textContent ?? '');
         act(() => control.blur());
@@ -307,13 +312,13 @@ describe('Scenario: Empty state', () => {
     show(ready({ rows: [], counts: { ongoing: 0, completed: 0, cancelled: 0 } }));
     expect(
       screen.getByText(
-        'No interviews yet. To choose candidates for interview, open a job’s ranking, tick them and choose “Choose for interview”.',
+        'No interviews yet. To invite candidates to interview, open a job’s ranking, tick them and choose “Invite to interview”.',
       ),
     ).toBeTruthy();
   });
 
-  // AIV-P1-165 §12: a job's Interviews tab teaches the next step in place of an empty table.
-  it("with no interview at all, a job's tab shows its own empty state, and the table once there is one", () => {
+  // AIV-P1-165 §12: a job’s Interviews tab teaches the next step in place of an empty table.
+  it('with no interview at all, a job’s tab shows its own empty state, and the table once there is one', () => {
     const teach = <p>Choose candidates from the ranking</p>;
     show(ready({ rows: [], counts: { ongoing: 0, completed: 0, cancelled: 0 } }), teach);
     expect(screen.getByText('Choose candidates from the ranking')).toBeTruthy();
@@ -353,7 +358,7 @@ const showJob = (showJobProp: boolean) =>
     </IntlProvider>,
   );
 
-// AIV-P1-380: a job's own tab leaves its title off each row; the all-jobs page keeps it.
+// AIV-P1-380: a job’s own tab leaves its title off each row; the all-jobs page keeps it.
 describe('Scenario: A job tab does not repeat the job title', () => {
   // SAFETY: mutation check: the title shown whatever `showJob` says -> this test failed (the job was listed).
   it('shows the job under each name by default, and not with showJob off', () => {

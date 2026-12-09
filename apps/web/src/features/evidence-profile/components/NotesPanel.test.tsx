@@ -70,7 +70,7 @@ describe('NotesPanel', () => {
     const items = screen.getAllByRole('listitem');
     expect(items[0]?.textContent).toContain('Hassan Barakat');
     expect(items[1]?.textContent).toContain('Ayesha Perera');
-    expect(items[1]?.textContent).toContain('13:00 (Asia/Dubai)');
+    expect(items[1]?.textContent).toContain('13:00 (Gulf time)');
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1);
   });
 

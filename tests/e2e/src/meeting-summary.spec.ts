@@ -466,7 +466,7 @@ for (const theme of themes) {
     await expect(
       page
         .getByRole('status')
-        .filter({ hasText: `Scorecard submitted and logged. Daniel Novak ${theme}'s assessment has been updated.` }),
+        .filter({ hasText: `Scorecard submitted and logged. Daniel Novak ${theme}’s assessment has been updated.` }),
     ).toBeVisible();
     await expectAccessible(page);
     // The interview backs the level needed, which is all the claim could add (AIV-P1-271): 75, with no range left.

@@ -327,7 +327,7 @@ describe('Feature: Decisions needed, thin evidence and active jobs (AIV-P2-027)'
     const region = screen.getByRole('region', { name: 'Active jobs' });
     expect(within(region).getAllByRole('row')).toHaveLength(6);
     const designer = within(region).getByRole('row', { name: /^Senior Product Designer/ });
-    for (const text of ['Job and scoring guide', '0', 'Starts after scoring guide approval', 'Draft, needs approval'])
+    for (const text of ['Scoring guide', '0', 'Starts after scoring guide approval', 'Draft, needs approval'])
       expect(designer.textContent).toContain(text);
     expect(within(region).getByRole('link', { name: 'All jobs' }).getAttribute('href')).toBe('/app/jobs');
     expect(within(region).queryByRole('tablist')).toBeNull();

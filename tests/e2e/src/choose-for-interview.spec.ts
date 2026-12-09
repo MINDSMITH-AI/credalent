@@ -146,7 +146,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await page.keyboard.press('Space');
     await expect(box).toBeChecked();
   }
-  await bar(page).getByRole('button', { name: 'Choose for interview' }).focus();
+  await bar(page).getByRole('button', { name: 'Invite to interview' }).focus();
   await page.keyboard.press('Enter');
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
@@ -160,7 +160,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   }
   await expect(preview(page)).toContainText('Round 1');
   await expect(preview(page)).not.toContainText('structured screen');
-  // AIV-P1-281 Scenario: Choose for interview lists the panel: no fixed "Interviewer: You".
+  // AIV-P1-281 Scenario: Invite to interview lists the panel: no fixed "Interviewer: You".
   await expect(preview(page)).not.toContainText('Interviewer: You');
   await expect(preview(page)).toContainText('Add more interviewers there');
   // Focus moved into the preview, on the reason, prefilled.
@@ -212,7 +212,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await expect(dialog.getByRole('alert')).toHaveText('Choose a future time');
   const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
   await dialog.getByLabel('Date').fill(nextWeek);
-  await dialog.getByLabel('Time (Asia/Dubai)').fill('11:00');
+  await dialog.getByLabel('Time (Gulf time)').fill('11:00');
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
   await dialog.getByRole('button', { name: 'Not now' }).click();
@@ -234,7 +234,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
     await expect(() => priya.getByRole('button', { name: 'Schedule Priya Nair' }).click({ timeout: 1000 })).toPass();
     const clash = page.getByRole('dialog', { name: 'Schedule Round 1' });
     await clash.getByLabel('Date').fill(nextWeek);
-    await clash.getByLabel('Time (Asia/Dubai)').fill('11:30');
+    await clash.getByLabel('Time (Gulf time)').fill('11:30');
     await clash.getByRole('button', { name: 'Schedule', exact: true }).click();
     await expect(clash.getByRole('alert')).toContainText('already has an interview at this time');
     await expect(clash.getByRole('button', { name: 'Keep this time' })).toBeVisible();
@@ -256,7 +256,7 @@ for (const theme of themes) {
     await expect(() =>
       table.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' }).check({ timeout: 1000 }),
     ).toPass();
-    await bar(page).getByRole('button', { name: 'Choose for interview' }).click();
+    await bar(page).getByRole('button', { name: 'Invite to interview' }).click();
     await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
     await expect(preview(page)).not.toContainText('No evidence gap');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

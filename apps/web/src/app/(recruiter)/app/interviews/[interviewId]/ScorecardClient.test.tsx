@@ -8,7 +8,7 @@ import { Scorecard } from '@/features/scorecard/components/Scorecard.tsx';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { ScorecardClient } from './ScorecardClient.tsx';
 
-// AIV-P2-004: the scorecard form with its controller, the server action and the router faked. Daniel Novak's Round 1
+// AIV-P2-004: the scorecard form with its controller, the server action and the router faked. Daniel Novak’s Round 1
 // on Senior AI Engineer, as the Interview artboard draws it (synthetic cast, personas.md).
 const fake = vi.hoisted(() => ({
   save: vi.fn(),
@@ -137,7 +137,7 @@ describe('Scenario: Scorecard shows what to test', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Round 1 scorecard: Daniel Novak' })).toBeTruthy();
     // AIV-P1-165 §12: plain words; no "structured screen", "evidence defence" or "panel" anywhere on the page.
-    expect(screen.getByText('Senior AI Engineer · Today, 14:00 · Interviewer: You')).toBeTruthy();
+    expect(screen.getByText('Senior AI Engineer · Today, 14:00 Gulf time · Interviewer: You')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/structured screen|evidence defence|panel/i);
     expect(
       within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard').getAttribute('placeholder'),
@@ -147,7 +147,7 @@ describe('Scenario: Scorecard shows what to test', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      'Evidence assessed12 Nov · evidence score 55 of 100Observed',
+      'Evidence assessedThu 12 Nov · evidence score 55 of 100Observed',
       'Round 1Current round',
       'Round 2If shortlisted',
       'Round 3If shortlisted',
@@ -161,7 +161,7 @@ describe('Scenario: Scorecard shows what to test', () => {
     // neutral ink, and states its limit once.
     expect(within(retrieval).getByText('Supporting')).toBeTruthy();
     expect(within(retrieval).getByText('Claim, not yet shown in work')).toBeTruthy();
-    // SAFETY: a claim's words are shown plain, never highlighted (AGENTS.md 1.6).
+    // SAFETY: a claim’s words are shown plain, never highlighted (AGENTS.md 1.6).
     expect(within(retrieval).getByText('raised answer accuracy from 71% to 88%').closest('mark')).toBeNull();
     expect(
       within(retrieval)
@@ -263,7 +263,7 @@ describe('Scenario: Rate and note', () => {
     expect(sent.draft.competencies[1]).toMatchObject({ rating: null, note: '' });
     expect(fake.push).toHaveBeenCalledWith('/app/interviews');
     // The assessment line is as it was: saving a draft changes no score.
-    expect(screen.getByText('12 Nov · evidence score 55 of 100')).toBeTruthy();
+    expect(screen.getByText('Thu 12 Nov · evidence score 55 of 100')).toBeTruthy();
   });
 
   it('a draft that could not be saved says so and stays on the page', async () => {
@@ -447,7 +447,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
 const NO_NOTE =
   'Write what you saw or heard before submitting: it is kept with your rating, and logged with any change it makes. For Not shown, write what you asked and what was missing.';
 const INCOMPLETE = 'Not submitted: 1 to fix';
-const UPDATED = "Scorecard submitted and logged. Daniel Novak's assessment has been updated.";
+const UPDATED = 'Scorecard submitted and logged. Daniel Novak’s assessment has been updated.';
 
 describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
   it('the scale is one card at the top, not under each competency, and describes every option', () => {
@@ -457,7 +457,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
       .getAllByRole('term')
       .map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
     expect(lines).toEqual([
-      "Strongly shown: adds Medium interview evidence, the most one interviewer's word can add. Strong needs a second, independent source.",
+      'Strongly shown: adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source.',
       'Clearly shown: adds Medium interview evidence, at the level the job needs.',
       'Partly shown: recorded on the scorecard. It adds no evidence and does not raise the proven level.',
       'Not shown: evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.',
@@ -635,7 +635,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   });
 
   // AIV-P2-106: a recruiter never gets the draft, so what the interviewer rated comes from the server, ids only.
-  it("a recruiter's panel unticks and flags what the interviewer rated, from the server's ids", () => {
+  it('a recruiter’s panel unticks and flags what the interviewer rated, from the server’s ids', () => {
     const panel = summary('proposed');
     render(
       <IntlProvider {...intl}>
@@ -662,7 +662,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
     const filledNote = `“${NOTE}”`;
     fake.fill.mockResolvedValue({
       panel: summary('filled'),
-      // The stored draft the server filled is behind the form: Lina's rating of cost is not saved yet.
+      // The stored draft the server filled is behind the form: Lina’s rating of cost is not saved yet.
       draft: { ...draft, competencies: [{ ...first, rating: 'clearly_shown', note: filledNote }, second] },
     });
     withSummary('proposed', { draft: { ...draft, competencies: [first, own] } });
@@ -700,7 +700,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
   });
 });
 
-// AIV-P2-005: "Effect on the assessment", with the assessment's preview faked as it answers for Daniel (55, Supporting).
+// AIV-P2-005: "Effect on the assessment", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
 const EMPTY =
   'Rate Retrieval and evaluation to preview how the evidence score would change. Nothing is applied until you submit.';
 const UNAVAILABLE = 'Preview unavailable. Your rating is kept and will be applied when you submit.';
@@ -788,7 +788,7 @@ describe('Scenario Outline: Rating previews the change', () => {
     expect(fake.preview).toHaveBeenCalledTimes(1);
   });
 
-  it('a new rating shows "Previewing…", never the previous rating\'s answer, until its own arrives', async () => {
+  it('a new rating shows "Previewing…", never the previous rating’s answer, until its own arrives', async () => {
     const later = Promise.withResolvers();
     fake.preview.mockResolvedValueOnce(RATED['Clearly shown']).mockReturnValueOnce(later.promise);
     const user = userEvent.setup();
@@ -868,7 +868,7 @@ describe('Scenario: Submitting applies the change', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     expect(fake.save).toHaveBeenCalled();
-    // Only the interview and the preview the person saw: the ratings are the saved draft's, and no stage is sent.
+    // Only the interview and the preview the person saw: the ratings are the saved draft’s, and no stage is sent.
     expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: 'p-medium' });
     expect(screen.getByRole('link', { name: 'See the ranking' }).getAttribute('href')).toBe(
       '/app/jobs/j-ai/candidates',
@@ -894,7 +894,7 @@ describe('Scenario: Submitting applies the change', () => {
       for (const button of within(card(name)).getAllByRole('button', { name: 'Not asked' })) await user.click(button);
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
-    expect(await screen.findByText("Scorecard submitted. Daniel Novak's assessment is unchanged.")).toBeTruthy();
+    expect(await screen.findByText('Scorecard submitted. Daniel Novak’s assessment is unchanged.')).toBeTruthy();
     expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: null });
   });
 });
@@ -931,7 +931,7 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     ['failed', FAILED],
     ['changed', 'The assessment changed since this preview. Check the new preview, then submit again.'],
     ['notAssessed', 'Not submitted. Daniel Novak has no assessment to change yet.'],
-    ['rubricChanged', "Not submitted. The job's scoring guide changed after this interview was planned."],
+    ['rubricChanged', 'Not submitted. The job’s scoring guide changed after this interview was planned.'],
     ['notHeld', 'Not submitted. This interview has not been held yet.'],
     ['closed', 'Not submitted. This interview was cancelled.'],
   ] as const)('"%s" says "%s"', async (outcome, text) => {
@@ -968,7 +968,7 @@ describe('a submitted scorecard', () => {
 });
 
 describe('waiting for the preview (AIV-P2-006)', () => {
-  // SAFETY: mutation check: dropped `previewBlock` from the button's disabled -> this test failed (it was enabled).
+  // SAFETY: mutation check: dropped `previewBlock` from the button’s disabled -> this test failed (it was enabled).
   it('with a rating, Submit is disabled and says why until its preview is ready, and while it is unavailable', async () => {
     const later = Promise.withResolvers();
     fake.preview.mockReturnValueOnce(later.promise);

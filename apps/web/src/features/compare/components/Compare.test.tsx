@@ -10,7 +10,7 @@ import type { CompareColumn, CompareData, TradeoffsView } from '../domain/compar
 import { Compare, type CompareView } from './Compare.tsx';
 import { Tradeoffs } from './Tradeoffs.tsx';
 
-// AIV-P1-047, AIV-P1-265: the comparison's states in Simple mode, most of which the e2e spec does not reach. The rules
+// AIV-P1-047, AIV-P1-265: the comparison’s states in Simple mode, most of which the e2e spec does not reach. The rules
 // behind the ★ and the lines are unit-tested in compare.test.ts. Synthetic cast only.
 afterEach(cleanup);
 
@@ -25,7 +25,7 @@ const base = {
   jobTitle: 'QA Automation Engineer',
   selectionHref: `/app/jobs/${JOB}/candidates?selected=a1`,
 };
-// Board S.5's first rows: [name, weight, need], then Priya's, Daniel's and Hessa's proven levels.
+// Board S.5's first rows: [name, weight, need], then Priya’s, Daniel’s and Hessa’s proven levels.
 const SKILLS: [string, number, number, number, number, number][] = [
   ['Automated test suites', 14, 4, 4, 4, 4],
   ['CI test runs', 12, 4, 4, 4, 5],
@@ -112,7 +112,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
   it('shows one row per skill with its weight and need', () => {
     show(ready(TRIO));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Compare candidates');
-    expect(screen.getByText('One row per skill. ★ marks who is strongest on it.')).toBeTruthy();
+    expect(screen.getByText('One row per competency. ★ marks who is strongest on it.')).toBeTruthy();
     expect(within(row('Risk-based testing')).getByRole('rowheader').textContent).toBe(
       'Risk-based testingweight 9% · needs 3',
     );
@@ -133,7 +133,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     ).toBeTruthy();
   });
 
-  // SAFETY: mutation check: dropped the `belowNeed` branch of the level's name -> this test failed (it read "2 proven, need 3").
+  // SAFETY: mutation check: dropped the `belowNeed` branch of the level’s name -> this test failed (it read "2 proven, need 3").
   it('names a level below the need in words and gives it no ★', () => {
     show(ready(TRIO));
     const priyaCell = within(cells('Risk-based testing')[0] as HTMLElement);
@@ -146,7 +146,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     const lines = screen.getByRole('region', { name: 'What the figures say' });
     expect(lines.textContent).toContain('Priya Nair is the safest pick');
     expect(lines.textContent).toContain(
-      '7 points ahead on match, and 72% of it is verified. Strongest on 1 of 4 skills.',
+      '7 points ahead on match, and 72% of it is verified. Strongest on 1 of 4 competencies.',
     );
     expect(lines.textContent).toContain('Pick Daniel Novak if Risk-based testing matters most');
     expect(lines.textContent).toContain('Stronger than Priya Nair there. Same suggestion: interview.');
@@ -156,9 +156,9 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
   it('shows each candidate’s skills won and verified share in the overall row', () => {
     show(ready(TRIO));
     expect(cells('Overall').map((c) => c.textContent)).toEqual([
-      'Strongest on 1 skill72% verified',
-      'Strongest on 1 skill56% verified',
-      'Strongest on 1 skill52% verified',
+      'Strongest on 1 competency72% verified',
+      'Strongest on 1 competency56% verified',
+      'Strongest on 1 competency52% verified',
     ]);
   });
 
@@ -166,7 +166,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     show(ready(TRIO));
     const headers = screen.getAllByRole('columnheader');
     expect(headers).toHaveLength(4);
-    expect(headers[0]?.textContent).toBe('Skill');
+    expect(headers[0]?.textContent).toBe('Competency');
     expect(
       within(headers[1] as HTMLElement)
         .getByRole('link', { name: 'Priya Nair' })
@@ -203,7 +203,7 @@ describe('Scenario: Two to ten candidates', () => {
       'Unnamed applicantNot yet scoredNot yet available',
     );
     expect(cells('Risk-based testing')[1]?.textContent).toBe('Not yet available');
-    expect(cells('Overall')[1]?.textContent).toBe('Strongest on 0 skillsVerified share not yet available');
+    expect(cells('Overall')[1]?.textContent).toBe('Strongest on 0 competenciesVerified share not yet available');
   });
 
   it('scrolls the candidate columns while the skill column stays in view', () => {
@@ -241,7 +241,7 @@ describe('Scenario: The print view is a clean, safe hand-off', () => {
   it('prints the date prepared in the workspace time zone and "Confidential", and no breadcrumb or action', () => {
     const { container } = show(ready(TRIO));
     // 21:30 UTC on 27 Nov is 28 Nov in Dubai.
-    const prepared = screen.getByText('Prepared 28 Nov 2026 · Confidential');
+    const prepared = screen.getByText('Prepared 28 November 2026 · Confidential');
     expect(prepared.className).toMatch(/\bhidden\b.*\bprint:block\b/);
     expect(screen.getByRole('navigation').className).toContain('print:hidden');
     expect(screen.getByRole('link', { name: 'Change selection' }).parentElement?.className).toContain('print:hidden');
@@ -307,7 +307,7 @@ const tradeoffs = (view: TradeoffsView | null, columns = [sara, huda], pending =
 describe('Scenario: Trade-offs cite evidence', () => {
   it('is shown only when a person asks', async () => {
     const onWrite = tradeoffs(null);
-    expect(screen.getByText(/^Picked by AI from each candidate's assessment and cited evidence/)).toBeTruthy();
+    expect(screen.getByText(/^Picked by AI from each candidate’s assessment and cited evidence/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show how they differ' }));
     expect(onWrite).toHaveBeenCalledOnce();
   });

@@ -129,7 +129,7 @@ describe('Approved version line', () => {
       codeAnchors: {},
     };
     show({ status: 'ready', rubric });
-    expect(screen.getByText('Version 1, approved 8 Dec 2026 by Head of Engineering')).toBeTruthy();
+    expect(screen.getByText('Version 1, approved 8 December 2026 by Head of Engineering')).toBeTruthy();
     expect(screen.getAllByText('Agreed competencies')).toHaveLength(1);
     expect(screen.queryByLabelText('Agreed competencies')).toBeNull();
   });
