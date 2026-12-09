@@ -162,27 +162,30 @@ export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered:
         </div>
       )}
       {points.length > 0 && (
-        <table className="sr-only">
-          <caption>{t('stageChart.tableCaption')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('columns.candidate')}</th>
-              <th scope="col">{t('stageChart.stageColumn')}</th>
-              <th scope="col">{t('stageChart.backed')}</th>
-              <th scope="col">{t('stageChart.bound')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((p) => (
-              <tr key={p.id}>
-                <th scope="row">{p.name}</th>
-                <td>{stage(p.column)}</td>
-                <td>{p.backed}</td>
-                <td>{range(p)}</td>
+        // A table ignores the 1 px width of sr-only, so a clipped div holds it and the page does not widen.
+        <div className="sr-only">
+          <table>
+            <caption>{t('stageChart.tableCaption')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('columns.candidate')}</th>
+                <th scope="col">{t('stageChart.stageColumn')}</th>
+                <th scope="col">{t('stageChart.backed')}</th>
+                <th scope="col">{t('stageChart.bound')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {points.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row">{p.name}</th>
+                  <td>{stage(p.column)}</td>
+                  <td>{p.backed}</td>
+                  <td>{range(p)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

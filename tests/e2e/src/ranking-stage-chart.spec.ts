@@ -91,8 +91,7 @@ test('Scenario: Stage filter narrows the chart', async ({ page }) => {
     const names: string[] = [];
     for (const row of rows) {
       if (!/up to \d+/.test(await row.innerText())) continue;
-      const box = await row.getByRole('checkbox').first().getAttribute('aria-label');
-      names.push((box ?? '').replace(/^Select /, ''));
+      names.push((await row.getByRole('link').first().innerText()).trim());
     }
     return names.slice(0, 7);
   };
