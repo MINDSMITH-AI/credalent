@@ -258,9 +258,9 @@ export function AppShell({
           </search>
         )}
         {/* Under 768 px the avatar stays in the bar and this group is the row under it, shown with the opened menu. */}
-        <div className="contents md:ms-auto md:flex md:flex-wrap md:items-center md:gap-2">
+        <div className="contents md:ms-auto md:flex md:shrink-0 md:items-center md:gap-2">
           <div
-            className={`${navOpen ? 'flex' : 'max-md:hidden'} flex-wrap items-center gap-2 max-md:order-last max-md:basis-full max-md:pb-2`}
+            className={`${navOpen ? 'flex' : 'max-md:hidden'} flex-wrap items-center gap-2 md:flex-nowrap max-md:order-last max-md:basis-full max-md:pb-2`}
           >
             {member && (
               <WorkspaceSwitcher

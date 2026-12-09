@@ -7,6 +7,7 @@ import {
   Button,
   buttonClassName,
   Chip,
+  IconChip,
   DataTable,
   Input,
   Label,
@@ -197,9 +198,7 @@ function PersonCell({ row }: { row: AllPeopleRow }) {
       )}
       {row.archived && (
         <>
-          <Chip icon={<ArchiveIcon />} className="ms-2">
-            {t('archive.badge')}
-          </Chip>
+          <IconChip icon={<ArchiveIcon />} label={t('archive.badge')} className="ms-2" />
           <span className="block text-meta text-text-2">
             {t('archive.archivedLine', {
               by: row.archived.by ?? t('archive.someone'),

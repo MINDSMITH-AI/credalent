@@ -11,6 +11,7 @@ import {
   DialogClose,
   DialogFooter,
   IconButton,
+  IconChip,
   Input,
   Label,
   RadioGroup,
@@ -129,6 +130,11 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
             <Button size="large">{sample.buttons.large}</Button>
             <Button size="wrap">{sample.buttons.wrap}</Button>
             <IconButton label={sample.buttons.icon} icon={<CalendarPlus aria-hidden="true" className="size-4" />} />
+            <IconChip
+              tone="info"
+              label={sample.buttons.icon}
+              icon={<CalendarPlus aria-hidden="true" className="size-3.5" />}
+            />
           </div>
         </Section>
 

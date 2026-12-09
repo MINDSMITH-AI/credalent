@@ -7,6 +7,7 @@ import {
   Button,
   buttonClassName,
   Chip,
+  IconChip,
   ArchiveIcon,
   ClockIcon,
   DataTable,
@@ -196,22 +197,14 @@ function AppliedToCell({ row }: { row: InboxRow }) {
   );
 }
 
-// AIV-P1-022: each flag is an icon and a word, never colour alone (DESIGN.md).
+// AIV-P1-022: each flag is an icon of one size; its word is the tooltip and the accessible name, so the column stays narrow.
 function FlagsCell({ row }: { row: InboxRow }) {
   const t = useTranslations('inbox.flags');
   return (
     <span className="flex flex-wrap gap-1">
-      {row.jobs > 1 && (
-        <Chip tone="info" icon={<PeopleIcon />}>
-          {t('severalJobs', { count: row.jobs })}
-        </Chip>
-      )}
-      {row.submittedAt && (
-        <Chip tone="warn" icon={<ClockIcon />}>
-          {t('submitted', { at: row.submittedAt })}
-        </Chip>
-      )}
-      {row.wasArchivedAt && <Chip icon={<ArchiveIcon />}>{t('wasArchived', { at: row.wasArchivedAt })}</Chip>}
+      {row.jobs > 1 && <IconChip tone="info" icon={<PeopleIcon />} label={t('severalJobs', { count: row.jobs })} />}
+      {row.submittedAt && <IconChip tone="warn" icon={<ClockIcon />} label={t('submitted', { at: row.submittedAt })} />}
+      {row.wasArchivedAt && <IconChip icon={<ArchiveIcon />} label={t('wasArchived', { at: row.wasArchivedAt })} />}
     </span>
   );
 }

@@ -167,7 +167,7 @@ describe('AllPeople', () => {
     };
     show(view({ archived: true, data: { total: 1, rows: [hala] } }), a);
     expect(cell('Hala').textContent).toContain('Archived by Ayesha Perera on 14 November 2026: Moved abroad');
-    expect(within(cell('Hala')).getByText('Archived')).toBeTruthy();
+    expect(within(cell('Hala')).getByRole('button', { name: 'Archived' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Restore Hala Saleh' }));
     expect(a.onPreview).toHaveBeenCalledWith('restore', [{ id: 'p-3', name: 'Hala Saleh' }]);
   });

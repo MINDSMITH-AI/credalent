@@ -8,8 +8,8 @@
 // - the score is "49 of 100" with "up to 60 if claims hold" and its bar under the name, not the artboard's ring and
 //   percentage (AIV-P1-328: one notation everywhere).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, IconButton } from '@credalent/ui';
-import { CalendarSearch, Play } from 'lucide-react';
+import { IconButton } from '@credalent/ui';
+import { CalendarSearch, Clock, Play } from 'lucide-react';
 import { use } from 'react';
 import { byJob, type CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
@@ -101,14 +101,13 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
           </span>
         </div>
         {schedule ? (
-          <Button
-            size="compact"
+          <IconButton
+            label={c('find')}
             aria-expanded={times !== null}
             aria-label={c('findFor', { name })}
+            icon={<Clock aria-hidden="true" className="size-4" />}
             onClick={() => view.onFind(row)}
-          >
-            {c('find')}
-          </Button>
+          />
         ) : (
           <RowAction row={row} />
         )}

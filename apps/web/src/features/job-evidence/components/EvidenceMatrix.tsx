@@ -30,7 +30,8 @@
 // - Competency columns are start-aligned, as DataTable aligns every column, not centred.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, StrengthMeter, buttonClassName, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, IconButton, StrengthMeter, buttonClassName, type DataTableColumn } from '@credalent/ui';
+import { MailQuestion } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -214,14 +215,13 @@ function StrengthCell({
   return (
     <span className="flex flex-col items-start gap-1">
       {link}
-      {/* Its name starts with the visible words (WCAG 2.5.3) and says whose cell it is. */}
-      <Button
-        size="compact"
+      {/* The mail icon is the "request evidence" action everywhere; its name says whose cell it is. */}
+      <IconButton
+        label={t('requestCellShort')}
         aria-label={t('requestCell', { name, competency: column.name })}
+        icon={<MailQuestion aria-hidden="true" className="size-4" />}
         onClick={() => onRequest(row)}
-      >
-        {t('requestCellShort')}
-      </Button>
+      />
     </span>
   );
 }

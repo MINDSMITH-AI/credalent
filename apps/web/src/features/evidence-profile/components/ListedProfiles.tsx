@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, ProvenanceTag } from '@credalent/ui';
+import { Card, IconButton, ProvenanceTag } from '@credalent/ui';
+import { MailQuestion } from 'lucide-react';
 import type { ProfileData } from '../domain/profile.ts';
 import { icon } from './icon.tsx';
 
@@ -54,13 +55,12 @@ export function ListedProfiles({
               {claim.readerAppUnavailable && <AppUnavailableLine />}
               {onRequestEvidence && claim.status !== 'pending' && (
                 <div>
-                  <Button
-                    size="compact"
-                    onClick={onRequestEvidence}
+                  <IconButton
+                    label={t('evidenceRequests.open')}
                     aria-label={t('candidateProfile.listedProfile.request')}
-                  >
-                    {t('evidenceRequests.open')}
-                  </Button>
+                    icon={<MailQuestion aria-hidden="true" className="size-4" />}
+                    onClick={onRequestEvidence}
+                  />
                 </div>
               )}
             </article>
