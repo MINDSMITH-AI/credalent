@@ -239,42 +239,45 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
           {t('evidenceProfile.simple.where', { name })}
         </h2>
         <p className="text-meta text-text-2">{t('evidenceProfile.simple.whereIntro', { name })}</p>
-        <ol
-          aria-label={t('evidenceProfile.simple.whereLabel', { count: points.length, low })}
-          className="relative mx-2 mt-8 mb-1 h-4.5"
-        >
-          <li aria-hidden="true" className="absolute inset-x-0 top-2 h-0.5 bg-border-strong" />
-          {ordered.map((p) => {
-            const isSelf = p === self;
-            return (
-              <li
-                key={p.id}
-                data-self={isSelf || undefined}
-                className="absolute top-0 -translate-x-1/2 rtl:translate-x-1/2"
-                style={{ insetInlineStart: `${share(p.score.backedScore) * 100}%` }}
-              >
-                {/* SAFETY: the viewed candidate is ink, never the highlighter, and no dot is yellow alone. */}
-                <span
-                  aria-hidden="true"
-                  className={`block rounded-full ring-2 ring-text ${
-                    isSelf ? 'size-4.5 bg-text' : 'mt-0.75 size-3 bg-surface'
-                  }`}
-                />
-                <span className="sr-only">{labelOf(p)}</span>
-              </li>
-            );
-          })}
+        <div className="mt-2 flex flex-col gap-1.5">
           {self && (
-            // The viewed candidate's name, shown above the strip between two spacers that grow by its dot's share of
-            // the strip: the name always covers its dot and stays inside the strip, and one wider than the strip wraps
-            // (AIV-P1-073: a centred name ran past a 390 px phone). Logical flex, so right to left mirrors it.
-            <li aria-hidden="true" className="absolute inset-x-0 bottom-full mb-1.5 flex items-end">
+            // The viewed candidate's name, in the flow above the strip between two spacers that grow by its dot's
+            // share of the strip: it covers its dot and stays within the strip's width, and a long name wraps onto more
+            // lines, pushing the strip down rather than over the text above (AIV-P1-073: a centred name ran past a
+            // 390 px phone). Logical flex, so right to left mirrors it.
+            <div aria-hidden="true" className="mx-2 flex items-end">
               <span style={{ flexGrow: selfAt }} />
-              <span className="text-meta font-semibold text-text">{labelOf(self)}</span>
+              <span className="min-w-0 text-meta font-semibold break-words text-text">{labelOf(self)}</span>
               <span style={{ flexGrow: 1 - selfAt }} />
-            </li>
+            </div>
           )}
-        </ol>
+          <ol
+            aria-label={t('evidenceProfile.simple.whereLabel', { count: points.length, low })}
+            className="relative mx-2 mb-1 h-4.5"
+          >
+            <li aria-hidden="true" className="absolute inset-x-0 top-2 h-0.5 bg-border-strong" />
+            {ordered.map((p) => {
+              const isSelf = p === self;
+              return (
+                <li
+                  key={p.id}
+                  data-self={isSelf || undefined}
+                  className="absolute top-0 -translate-x-1/2 rtl:translate-x-1/2"
+                  style={{ insetInlineStart: `${share(p.score.backedScore) * 100}%` }}
+                >
+                  {/* SAFETY: the viewed candidate is ink, never the highlighter, and no dot is yellow alone. */}
+                  <span
+                    aria-hidden="true"
+                    className={`block rounded-full ring-2 ring-text ${
+                      isSelf ? 'size-4.5 bg-text' : 'mt-0.75 size-3 bg-surface'
+                    }`}
+                  />
+                  <span className="sr-only">{labelOf(p)}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
         <p aria-hidden="true" className="flex justify-between text-meta text-text-2 tabular-nums">
           {/* The score scale, out of 100: bare numbers, never percentages (AIV-P1-328). */}
           <span>{low}</span>

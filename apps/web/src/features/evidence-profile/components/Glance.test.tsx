@@ -143,13 +143,15 @@ describe('Scenario: A claim is shown as from the CV and counts zero', () => {
 /** The viewed candidate's visible name above the strip: how much its two spacers grow, and whether it may wrap. */
 function nameRow(board: CandidateRow[], personId: string, name: string) {
   const { container, unmount } = show(<WhereTheyStand rows={board} personId={personId} name={name} />);
-  const [before, label, after] = [...(container.querySelector('ol > li:last-child') as HTMLElement).children].map(
-    (el) => el as HTMLElement,
-  );
+  // The row just above the strip, in the flow.
+  const above = container.querySelector('ol')?.previousElementSibling;
+  const [before, label, after] = [...(above?.children ?? [])].map((el) => el as HTMLElement);
+  if (!before || !label || !after) throw new Error('No name row above the strip');
+  expect(label.textContent).toContain(name);
   const shown = {
-    before: Number(before?.style.flexGrow),
-    after: Number(after?.style.flexGrow),
-    wraps: !label?.className.includes('whitespace-nowrap'),
+    before: Number(before.style.flexGrow),
+    after: Number(after.style.flexGrow),
+    wraps: !label.className.includes('whitespace-nowrap') && label.className.includes('break-words'),
   };
   unmount();
   return shown;
@@ -168,7 +170,7 @@ describe('Scenario: Where they stand and what to ask', () => {
     expect(self.outerHTML).not.toMatch(/bg-hl|--hl|text-hl/);
     // Visible, not only to assistive technology: the dot is named for a screen reader, and the name is shown above it.
     expect(within(self).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
-    expect(within(plot).getAllByText('Priya Nair, 82 of 100, top pick', { ignore: '.sr-only' })).toHaveLength(1);
+    expect(where.getAllByText('Priya Nair, 82 of 100, top pick', { ignore: '.sr-only' })).toHaveLength(1);
     where.getByText('Karim Nasser, 28 of 100');
   });
 
@@ -196,7 +198,7 @@ describe('Scenario: Where they stand and what to ask', () => {
     const plot = screen.getByRole('list', { name: /candidates by score/ });
     const self = plot.querySelector('[data-self]') as HTMLElement;
     expect(within(self).getByText('Fatima Al Hammadi, 75 of 100')).toBeTruthy();
-    expect(within(plot).getAllByText('Fatima Al Hammadi, 75 of 100', { ignore: '.sr-only' })).toHaveLength(1);
+    expect(screen.getAllByText('Fatima Al Hammadi, 75 of 100', { ignore: '.sr-only' })).toHaveLength(1);
     expect((self.querySelector('span[aria-hidden="true"]') as HTMLElement).className).toContain('bg-text');
     expect(plot.querySelectorAll('.bg-hl')).toHaveLength(0);
     expect(within(plot).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
