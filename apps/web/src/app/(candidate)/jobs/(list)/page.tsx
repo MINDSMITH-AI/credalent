@@ -1,8 +1,8 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { jobTypeLabel } from '@credalent/jobs';
 import type { Metadata } from 'next';
-import { jobsListView, parseJobsQuery, postedDaysAgo } from '@/features/public-jobs/domain/jobs-list.ts';
+import { jobsListView, parseJobsQuery } from '@/features/public-jobs/domain/jobs-list.ts';
 import { candidateSite } from '@/server/flags';
+import { toJobCards } from '@/server/jobCards';
 import { getCatalogue } from '@/server/jobs';
 import { getPublicJobs } from '@/server/publicJobs';
 import { PublicJobs } from './PublicJobs.tsx';
@@ -23,24 +23,16 @@ export default async function JobsPage({ searchParams }: PageProps<'/jobs'>) {
     getCatalogue().getPublishedCatalogue(),
   ]);
   const view = jobsListView(jobs, query);
-  // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the web app
-  // has one.
-  const now = new Date();
   return (
     <PublicJobs
       q={query.q}
-      filter={query.filter}
-      chips={view.chips}
+      family={query.family}
+      city={query.city}
+      families={view.families}
+      cities={view.cities}
       page={view.page}
       pageCount={view.pageCount}
-      jobs={view.jobs.map(({ slug, title, descriptor, location, jobType, postedAt }) => ({
-        slug,
-        title,
-        descriptor,
-        location,
-        jobTypeLabel: jobTypeLabel(catalogue, jobType),
-        postedDays: postedDaysAgo(postedAt, now),
-      }))}
+      jobs={await toJobCards(view.jobs, catalogue)}
     />
   );
 }

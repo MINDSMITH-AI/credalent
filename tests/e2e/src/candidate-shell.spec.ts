@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { expectAccessible, themes } from './gallery.ts';
 
-// AIV-P3-001, journey J5 step 1. Signed out only: the signed-in header ("My applications") is proven by
-// candidate-sign-in.spec.ts (AIV-P0-011) and CandidateSite.test.tsx.
+// AIV-P3-001, journey J5 step 1. Signed out only: the signed-in header (active state, Account menu with My applications
+// and Sign out) is proven by CandidateSite.test.tsx (AIV-P1-335) and the sign-in journey in candidate-sign-in.spec.ts.
 const home = '/candidates';
 const siteNav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Candidate site' });
 // The home page's hero fades in (about 1.4 s); reduced motion shows it settled, so axe never measures text mid-fade.
@@ -13,7 +13,8 @@ test('a signed-out visitor sees the candidate navigation and footer, and no recr
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', { name: /^Credalent for candidates/ })).toBeVisible();
   // Only built pages are linked (AIV-P1-095): no CV check, Plans, Portfolio or Apply.
-  await expect(siteNav(page).getByRole('link')).toHaveText(['Jobs', 'Create account']);
+  await expect(siteNav(page).getByRole('link')).toHaveText(['Jobs', 'Sign in', 'Create account']);
+  await expect(page.getByRole('button', { name: 'Account' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'My applications' })).toHaveCount(0);
 
   const footer = page.getByRole('contentinfo');

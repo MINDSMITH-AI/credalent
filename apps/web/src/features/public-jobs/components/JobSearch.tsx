@@ -1,13 +1,14 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Input, Label } from '@credalent/ui';
 import { useId, type CSSProperties } from 'react';
-import type { Filter } from '../domain/jobs-list.ts';
+import type { City, Family } from '../domain/jobs-list.ts';
 
 export type JobSearchProps = {
   /** The words already searched; the input follows it when the page navigates without remounting. */
   q?: string;
   /** Kept across a new search; "all" sends nothing. */
-  filter?: Filter;
+  family?: Family | 'all';
+  city?: City | 'all';
   className?: string;
   style?: CSSProperties;
 };
@@ -16,7 +17,7 @@ export type JobSearchProps = {
  * The one jobs search, on the candidate home and /jobs (AIV-P1-377): a plain GET form, so it works before any script
  * runs and the URL holds the query. A visible label, the same input and the same "Search" button with its arrow.
  */
-export function JobSearch({ q = '', filter = 'all', className = '', style }: JobSearchProps) {
+export function JobSearch({ q = '', family = 'all', city = 'all', className = '', style }: JobSearchProps) {
   const t = useTranslations('candidate.jobs');
   const id = useId();
   return (
@@ -36,7 +37,8 @@ export function JobSearch({ q = '', filter = 'all', className = '', style }: Job
             className="min-h-11"
           />
         </div>
-        {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
+        {family !== 'all' && <input type="hidden" name="family" value={family} />}
+        {city !== 'all' && <input type="hidden" name="city" value={city} />}
         <button type="submit" className={`group ${buttonClassName('primary', 'touch')}`}>
           {t('search')}
           <svg

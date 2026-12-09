@@ -29,12 +29,14 @@ describe('JobSearch (AIV-P1-377)', () => {
     expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();
   });
 
-  it('keeps the query and a chosen filter, and sends no filter for All', () => {
-    show({ q: 'Pastry chef', filter: 'sales' });
+  it('keeps the query and the chosen filters, and sends none for All', () => {
+    show({ q: 'Pastry chef', family: 'sales', city: 'riyadh' });
     expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toHaveProperty('value', 'Pastry chef');
-    expect(document.querySelector<HTMLInputElement>('input[name=filter]')?.value).toBe('sales');
+    expect(document.querySelector<HTMLInputElement>('input[name=family]')?.value).toBe('sales');
+    expect(document.querySelector<HTMLInputElement>('input[name=city]')?.value).toBe('riyadh');
     cleanup();
     show({ q: 'x' });
-    expect(document.querySelector('input[name=filter]')).toBeNull();
+    expect(document.querySelector('input[name=family]')).toBeNull();
+    expect(document.querySelector('input[name=city]')).toBeNull();
   });
 });

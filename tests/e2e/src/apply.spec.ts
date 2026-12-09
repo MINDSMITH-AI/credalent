@@ -17,7 +17,7 @@ const formHeading = (page: Page, title: string) => page.getByRole('heading', { l
 /** The job from the list, and Apply on it: the form when signed in, candidate sign-in when not. */
 const chooseApply = async (page: Page, title: string) => {
   await page.goto('/jobs');
-  await page.getByRole('link', { name: `View job: ${title}` }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await page.getByRole('link', { name: 'Apply' }).click();
 };

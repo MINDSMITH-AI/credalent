@@ -70,6 +70,7 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await expect(page).toHaveURL(/\/candidates\/me$/);
 
   // Candidate sign-out ends only the candidate session.
+  await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
   await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();
@@ -81,7 +82,7 @@ test('Scenario: Creating a free account after the tenant sign-up, then signing o
   await page.goto(`/candidates/sign-in?next=${encodeURIComponent(apply)}`);
   await throughTenant(page, email, 'Continue with email');
   await expect(page).toHaveURL(new RegExp(`${apply}$`));
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Account' })).toBeVisible();
 });
 
 test('Scenario: Signing in returns me where I was, for a new candidate who signs up on the way', async ({ page }) => {
@@ -142,6 +143,7 @@ test("Scenario: A recruiter's email becomes the same login on the candidate site
   await expect(fullName(page)).toHaveValue('nadia');
   await expect(page.getByRole('main')).not.toContainText('Nadia Freelance');
   await expect(page.locator('body')).not.toContainText(/Nadia Freelance|workspace/i);
+  await page.getByRole('banner').getByRole('button', { name: 'Account' }).click();
   await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/candidates\/sign-in$/);
   expect(await cookie(context, CANDIDATE_COOKIE)).toBeUndefined();

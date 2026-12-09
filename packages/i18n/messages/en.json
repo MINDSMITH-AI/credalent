@@ -137,8 +137,11 @@
       "nav": {
         "label": "Candidate site",
         "menu": "Menu",
-        "jobs": "Jobs"
+        "jobs": "Jobs",
+        "signIn": "Sign in",
+        "myApplications": "My applications"
       },
+      "account": "Account",
       "createAccount": "Create account",
       "myApplications": "My applications",
       "footer": {
@@ -155,7 +158,9 @@
       "searchLabel": "Search jobs",
       "searchHint": "Job title or skill",
       "search": "Search",
-      "filtersLabel": "Filter jobs",
+      "familyLabel": "Filter jobs by function",
+      "cityLabel": "Filter jobs by location",
+      "needs": "Needs: {skills}",
       "filters": {
         "all": "All",
         "engineering": "Engineering",
@@ -172,6 +177,8 @@
       "viewJobFor": "View job: {title}",
       "empty": "No jobs match. Try a different word or clear the filters.",
       "clearFilters": "Clear filters",
+      "noneOpen": "No open jobs right now",
+      "noneOpenAction": "Create a free account to be ready",
       "failed": "We could not load jobs. Try again.",
       "retry": "Try again",
       "pages": "Pages",
@@ -281,7 +288,6 @@
       "newTitle": "New this week",
       "noNew": "No new jobs this week. Check back soon.",
       "allJobs": "All jobs",
-      "plusTitle": "Want help showing your best work?",
       "plusBody": "Credalent Plus, with a portfolio page and a CV tailored to each job, is not open yet.",
       "payRule": "Paying never changes how recruiters rank you."
     },

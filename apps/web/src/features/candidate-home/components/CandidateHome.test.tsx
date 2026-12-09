@@ -18,6 +18,8 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
     title: 'Senior AI Engineer',
     descriptor: 'A BNPL fintech',
     location: 'DIFC, Dubai',
+    pay: 'AED 30,000 to 40,000 a month',
+    competencies: ['LLM systems', 'Retrieval', 'Python'],
     jobTypeLabel: 'AI and LLM engineering',
     postedDays: 6,
   },
@@ -26,6 +28,8 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
     title: 'QA Automation Engineer',
     descriptor: 'A logistics platform',
     location: 'Dubai, hybrid',
+    pay: null,
+    competencies: [],
     jobTypeLabel: 'QA and test automation',
     postedDays: 9,
   },
@@ -34,6 +38,8 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
     title: 'Senior Product Manager, Payments',
     descriptor: 'A payments scale-up',
     location: 'Dubai Internet City',
+    pay: null,
+    competencies: ['Discovery'],
     jobTypeLabel: 'Product management',
     postedDays: 9,
   },
@@ -86,16 +92,17 @@ describe('CandidateHome (AIV-P3-003)', () => {
     );
   });
 
-  it('New this week lists the jobs with their descriptor, job type and View job, and links All jobs', () => {
+  it('New this week shows the shared job cards, one link each, and links All jobs', () => {
     renderHome();
     expect(
       newSection()
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(three.map((j) => j.title));
-    expect(newSection().getByText('A BNPL fintech · DIFC, Dubai')).toBeDefined();
-    expect(newSection().getByText('AI and LLM engineering')).toBeDefined();
-    expect(newSection().getByRole('link', { name: 'View job: Senior AI Engineer' })).toBeDefined();
+    expect(newSection().getByText('A BNPL fintech · DIFC, Dubai · AED 30,000 to 40,000 a month')).toBeDefined();
+    expect(newSection().getByText('Needs: LLM systems · Retrieval · Python')).toBeDefined();
+    expect(newSection().getByRole('link', { name: 'Senior AI Engineer' })).toBeDefined();
+    expect(newSection().getAllByRole('link')).toHaveLength(three.length + 1); // one per card, plus All jobs
     expect(newSection().getByRole('link', { name: 'All jobs' })).toHaveProperty('pathname', '/jobs');
   });
 
@@ -109,13 +116,13 @@ describe('CandidateHome (AIV-P3-003)', () => {
     renderHome(null);
     expect(newSection().getByRole('alert').textContent).toBe('We could not load jobs. Try again.');
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Want help showing your best work?' })).toBeDefined();
+    expect(screen.getByText(/is not open yet\./)).toBeDefined();
   });
 
   it('the Plus teaser shows no price, links nowhere until Plans is built, and promises no rank', () => {
     renderHome();
-    expect(screen.getByText(/is not open yet\.$/)).toBeDefined();
-    expect(document.body.textContent).not.toMatch(/AED/);
+    expect(screen.getByText(/is not open yet\. Paying never changes how recruiters rank you\.$/)).toBeDefined();
+    expect(screen.getByText(/is not open yet\./).textContent).not.toMatch(/AED/);
     expect(screen.queryByRole('link', { name: 'See what Plus adds' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/rank higher|top of the list|boost/i);
   });

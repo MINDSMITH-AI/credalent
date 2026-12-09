@@ -4,7 +4,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // AIV-P3-005, journey J5 step 4: each of the five synthetic jobs published by seed.ts, opened from the jobs list.
 const open = async (page: Page, title: string) => {
   await page.goto('/jobs');
-  await page.getByRole('link', { name: `View job: ${title}` }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 };
 
