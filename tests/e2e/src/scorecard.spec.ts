@@ -11,7 +11,7 @@ import { expectSharedHeader } from './pageHeader.ts';
 // no model: ai-fixtures.json has no answer for it.
 const AP = 'ap@example.com';
 const NOTE = 'Walked through the 200-question set he built';
-const SCORE = 'Sat 14 Nov · evidence score 55 of 100';
+const SCORE = 'Sat 14 Nov · 55 of 100 backed by evidence · up to 78 if claims hold';
 const WAITS = 'Submitting needs the preview of your ratings, which is unavailable now.';
 
 /** Opens Daniel's scorecard from the Interviews list. */
@@ -73,7 +73,7 @@ test('Scenario: Scorecard shows what to test', async ({ page }) => {
   await expect(retrieval.getByText('raised answer accuracy from 71% to 88%', { exact: true })).toBeVisible();
   await expect(retrieval.locator('mark')).toHaveCount(0);
   await expect(retrieval.getByText(/^Limit:/)).toHaveCount(1);
-  await expect(retrieval.getByText('A claim, not inspected work. It counts zero in the evidence score.')).toBeVisible();
+  await expect(retrieval.getByText('A claim, not inspected work. It counts zero in the score.')).toBeVisible();
 
   const cost = card(page, 'Cost and reliability');
   await expect(cost.getByRole('heading', { level: 2 })).toHaveText('Cost and reliability · weight 15%');
@@ -176,7 +176,7 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
     .filter({ hasText: 'Daniel Novak' });
   // AIV-P2-007: the line under his name is his round, still under way: the scorecard draft changed nothing.
   await expect(ranked).toContainText('Daniel NovakRound 1 in progress');
-  await expect(ranked).toContainText('55%up to 78 if claims holdRe-assess');
+  await expect(ranked).toContainText('55 of 100up to 78 if claims hold');
 });
 
 // The seeded scores are hand-written (seed.ts), so the assessment cannot preview a rating of Daniel's: it reads them as

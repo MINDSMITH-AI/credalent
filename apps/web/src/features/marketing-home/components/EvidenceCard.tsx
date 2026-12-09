@@ -1,14 +1,14 @@
 'use client';
 
 import { EvidenceHighlight, ProvenanceTag, ScoreWithUncertainty, StrengthMeter, type Citation } from '@credalent/ui';
-import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
+import { motion, useReducedMotion, useSpring } from 'motion/react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { caseEase, playsIntro } from '../domain/hero.ts';
+import { playsIntro } from '../domain/hero.ts';
 
 export type EvidenceCardLabels = {
   name: string;
   role: string;
-  /** Fixed accessible name of the score: it never counts up with the number (WCAG 4.1.2). */
+  /** Fixed accessible name of the score (WCAG 4.1.2). */
   scoreName: string;
   /** Plain strings, not formatters: a Server Component renders this client one, and functions do not serialise. */
   backed: string;
@@ -50,14 +50,13 @@ const link = (
 );
 
 /**
- * The hero's one authored moment. Server-rendered in its final state; with motion allowed the score counts up as the
- * bar fills, the claim range wipes in, then the highlighter sweeps over the cited words (marketing.css, 120 ms steps).
+ * The hero's one authored moment. Server-rendered in its final state; with motion allowed the bar fills, the claim range
+ * wipes in, then the highlighter sweeps over the cited words (marketing.css, 120 ms steps). The number is always the
+ * final one: only the bar animates, so no capture reads a figure the caption contradicts (AIV-P1-328, D-23).
  */
 export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: EvidenceCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
-  const score = useMotionValue(backed);
-  const shown = useTransform(score, Math.round);
   const [stage, setStage] = useState<'final' | 'ready' | 'play'>('final');
   const tiltX = useSpring(0, { stiffness: 160, damping: 18 });
   const tiltY = useSpring(0, { stiffness: 160, damping: 18 });
@@ -70,28 +69,21 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
     // The card's wrapper carries the hero entrance (mk-rise), so its opacity says whether anyone can see the card yet.
     const entranceOpacity = Number(getComputedStyle(card.parentElement ?? card).opacity);
     if (!playsIntro({ reducedMotion, onScreen, entranceOpacity })) {
-      score.set(backed);
       setStage('final');
       return;
     }
-    score.set(0);
     setStage('ready');
-    let count: ReturnType<typeof animate> | undefined;
     const seen = new IntersectionObserver(
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         seen.disconnect();
         setStage('play');
-        count = animate(score, backed, { delay: 0.72, duration: 1.2, ease: caseEase });
       },
       { threshold: 0.4 },
     );
     seen.observe(card);
-    return () => {
-      seen.disconnect();
-      count?.stop();
-    };
-  }, [reducedMotion, score, backed]);
+    return () => seen.disconnect();
+  }, [reducedMotion]);
 
   const tilt = (e: PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || e.pointerType !== 'mouse') return;
@@ -118,12 +110,12 @@ export function EvidenceCard({ backed, upTo, evidence, citations, labels: l }: E
         <span className="text-meta text-text-2 tabular-nums">{l.role}</span>
       </div>
 
-      {/* role="img" with a fixed name: the counting number inside is presentational, so it is never announced. */}
+      {/* role="img" with a fixed name: the number inside is presentational, so it is announced once, by the name. */}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn score, not an image file; ARIA img names it */}
       <div role="img" aria-label={l.scoreName} className="flex items-center gap-4">
-        <motion.span className="min-w-[2ch] font-display text-[40px] leading-11 font-bold tracking-tight tabular-nums">
-          {shown}
-        </motion.span>
+        <span className="min-w-[2ch] font-display text-[40px] leading-11 font-bold tracking-tight tabular-nums">
+          {backed}
+        </span>
         <span className="mk-score min-w-0 flex-1">
           <ScoreWithUncertainty
             backed={backed}

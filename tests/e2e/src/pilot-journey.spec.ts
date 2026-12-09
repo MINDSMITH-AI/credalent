@@ -211,11 +211,13 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expect(dialog).toBeHidden();
   await addCvs(workspaceId, creatorUserId, jobId);
 
-  // Statuses and the ranking: every CV listed, each with its own status; nobody is rejected.
+  // Statuses and the ranking: the assessed in the table (and Select all), the two CVs not assessed yet named under it,
+  // each with its own status; nobody is rejected.
   await page.reload();
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(6);
-  await expect(row(page, t('evidence.cvStatus.pending'))).toHaveCount(1);
-  await expect(row(page, t('evidence.cvStatus.failed'))).toHaveCount(1);
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(ASSESSED.length + 1);
+  const notAssessed = page.getByRole('list', { name: t('ranking.notAssessed.label') }).getByRole('listitem');
+  await expect(notAssessed.filter({ hasText: t('evidence.cvStatus.pending') })).toHaveCount(1);
+  await expect(notAssessed.filter({ hasText: t('evidence.cvStatus.failed') })).toHaveCount(1);
   for (const name of ASSESSED) await expect(row(page, name)).toBeVisible();
   await expect(row(page, ASSESSED[0])).toContainText(/\d+/);
   await expectAccessibleInBothThemes(page);

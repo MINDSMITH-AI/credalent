@@ -179,7 +179,7 @@ export type ScorecardData = {
   /** What the candidate agreed to (AIV-P1-200); null: no answer, counts as no; undefined: not visible to this member. Display only: never read for a hiring decision (consent-not-assessed). */
   consent?: ConsentView | null | undefined;
   /** The latest assessment on the interview's rubric version: basis "observed". Null: not yet available. */
-  assessed: { at: string; backedScore: number } | null;
+  assessed: { at: string; backedScore: number; upperBound: number } | null;
   competencies: ScorecardCompetency[];
   /** The interview's guide (AIV-P2-003), with how many evidence gaps it covers; null before the worker stored one. */
   guide: { status: GuideStatus; gaps: number } | null;

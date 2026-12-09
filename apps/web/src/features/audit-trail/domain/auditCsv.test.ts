@@ -70,7 +70,7 @@ describe('auditCsv', () => {
       'Score changed',
       'Arjun Menon',
       'Clearly shown in Round 1 on Retrieval',
-      'Evidence score 41 to 55. Interview rating: Clearly shown',
+      'From 41 to 55 of 100 backed by evidence. Interview rating: Clearly shown',
     ],
     [{}, 'Decision recorded', 'Arjun Menon', 'Advance: strongest evidence on evaluation', 'Advance'],
     [{ action: 'hire.recorded', after: { jobId: JOB } }, 'Hire recorded', 'Arjun Menon', 'Offer accepted', 'Hired'],
@@ -169,7 +169,7 @@ describe('auditCsv', () => {
 
   it('a first assessment has no score before it', () => {
     expect(rows([entry({ action: 'score.changed', after: { resultId: 'r1', backedScore: 41 } })])[0]?.[7]).toBe(
-      'Evidence score 41, first assessment',
+      '41 of 100 backed by evidence, first assessment',
     );
   });
 
@@ -181,7 +181,7 @@ describe('auditCsv', () => {
       { cause: 'evidence' },
       'System assessment',
       'Credalent (system)',
-      'New evidence. Evidence score 41 to 55',
+      'New evidence. From 41 to 55 of 100 backed by evidence',
     ],
     [
       'a contradiction check',
@@ -189,7 +189,7 @@ describe('auditCsv', () => {
       { cause: 'contradiction' },
       'System assessment',
       'Credalent (system)',
-      'Contradiction check. Evidence score 41 to 55',
+      'Contradiction check. From 41 to 55 of 100 backed by evidence',
     ],
     [
       'a scoring guide approval',
@@ -197,7 +197,7 @@ describe('auditCsv', () => {
       { cause: 'rubric', causeId: 'v2' },
       'System assessment',
       'Credalent (system)',
-      'Scoring guide approved. Evidence score 41 to 55',
+      'Scoring guide approved. From 41 to 55 of 100 backed by evidence',
     ],
     [
       'an owner-run rescore (cause id is the job)',
@@ -205,7 +205,7 @@ describe('auditCsv', () => {
       { cause: 'rubric', causeId: JOB },
       'System assessment',
       'Credalent (system)',
-      'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for. Evidence score 41 to 55',
+      'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for. From 41 to 55 of 100 backed by evidence',
     ],
     [
       'a system run with no cause (stored before causes)',
@@ -213,7 +213,7 @@ describe('auditCsv', () => {
       {},
       'System assessment',
       'Credalent (system)',
-      'Evidence score 41 to 55',
+      'From 41 to 55 of 100 backed by evidence',
     ],
     [
       'a person confirming an interview rating',
@@ -221,7 +221,7 @@ describe('auditCsv', () => {
       { rating: 'clearly_shown' },
       'Person decision',
       'Ayesha Perera',
-      'Evidence score 41 to 55. Interview rating: Clearly shown',
+      'From 41 to 55 of 100 backed by evidence. Interview rating: Clearly shown',
     ],
   ])(
     'Scenario: A score change from %s says whether a system or a person made it',
@@ -260,7 +260,7 @@ describe('auditCsv', () => {
         after: { resultId: 'r2', rubricVersionId: now, backedScore: 55, cause: 'evidence', causeId: 'm1' },
       }),
     ]);
-    expect(row?.[7]).toBe(`${words}. Evidence score 41 to 55`);
+    expect(row?.[7]).toBe(`${words}. From 41 to 55 of 100 backed by evidence`);
   });
 
   // SAFETY: mutation check: dropped the `cause === 'evidence'` condition -> these three cases failed (the rescore, the
@@ -269,14 +269,14 @@ describe('auditCsv', () => {
     [
       'an owner-run rescore keeps its own note',
       { cause: 'rubric', causeId: JOB },
-      'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for. Evidence score 41 to 55',
+      'Re-assessed with the capped scoring: 100 means the work meets every level the job asked for. From 41 to 55 of 100 backed by evidence',
     ],
     [
       'a contradiction check keeps its words',
       { cause: 'contradiction', causeId: 'c1' },
-      'Contradiction check. Evidence score 41 to 55',
+      'Contradiction check. From 41 to 55 of 100 backed by evidence',
     ],
-    ['a row with no cause stays the score alone', {}, 'Evidence score 41 to 55'],
+    ['a row with no cause stays the score alone', {}, 'From 41 to 55 of 100 backed by evidence'],
   ])('Scenario: With a new rubric version, %s', (_what, cause, words) => {
     const [row] = rows([
       entry({

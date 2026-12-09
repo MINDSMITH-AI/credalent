@@ -105,7 +105,11 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       meetingUrl: interview.meetingUrl,
       meetingTool: interview.meetingTool,
       submitted: interview.status === 'completed',
-      assessed: assessed && { at: assessed.assessedAt.toISOString(), backedScore: assessed.backedScore },
+      assessed: assessed && {
+        at: assessed.assessedAt.toISOString(),
+        backedScore: assessed.backedScore,
+        upperBound: assessed.upperBound,
+      },
       competencies,
       guide: guide && { status: guide.status, gaps: guide.gaps.length },
       consent,

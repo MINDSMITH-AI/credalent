@@ -2,7 +2,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { blobUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-019, AIV-P1-165: the Add CVs dialog, opened by "Add CVs" in the job header over the ranking, as AP, admin of
 // "Demo" (seed.ts). This spec covers the dialog itself and adds nothing to Demo; upload, check and confirm end to end, in
@@ -151,38 +151,49 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   const table = await openCandidates(page);
   // The URL carries the job's opaque id only.
   expect(new URL(page.url()).pathname).toMatch(/^\/app\/jobs\/[0-9a-f-]{36}\/candidates$/);
-  await expect(page.getByText('Ranked by evidence score: only inspected work counts. A claim counts 0.')).toBeVisible();
-  // AP, an admin, may choose people for interview (AIV-P1-114), so each row has a selection box.
+  await expect(
+    page.getByText('Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.'),
+  ).toBeVisible();
+  // AP, an admin, may choose people for interview (AIV-P1-114), so each row has a selection box. AIV-P1-322: the table
+  // holds every assessed candidate, 8 of the 9 applicants, and each count says 8.
   await expect(table.getByRole('columnheader')).toHaveText([
-    'Select all 7 shown',
+    'Select all 8 shown',
     '#',
     'Candidate',
-    'Match',
+    'Score',
     'Verified',
     'Suggestion',
     'Next action',
+    'Actions',
   ]);
   const rows = bodyRows(table);
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   // AIV-P1-018: Sara's second record merged into hers automatically (seed.ts); AP, an admin, may undo it. Her line is
   // her seeded Round 1, held four days ago (AIV-P2-007), not her intake stage.
   // AIV-P1-165 §9: under the stage, one line on what the rank rests on (ranking-compare-trust.spec.ts reads it word
-  // for word); the table opens on four columns, so no "High", missing evidence or date here. An admin gets
-  // "Re-assess" under each score (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
+  // for word); the table opens on four columns, so no "High", missing evidence or date here. AIV-P1-328: the score
+  // reads "68 of 100" with "up to 84 if claims hold"; AIV-P1-332: a real next step, and an admin's "Re-assess" in the
+  // row's "More actions" menu (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
   await expect(rows.nth(0)).toHaveText(
-    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify first—Not yet available$/,
+    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68 of 100up to 84 if claims hold0% verifiedVerify firstRecord Round 1 decision$/,
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
-    /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the evidence score: [^.]+\.)?64%up to 76 if claims holdRe-assess/,
+    /^Select Arjun Menon2Arjun MenonRound 2 on [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}(Best at [^.]+?)?(Largest part of the score: [^.]+\.)?64 of 100up to 76 if claims hold.*Open Round 2$/,
   );
-  await expect(rows.nth(2)).toHaveText(/^Select Huda Al Mansoori3Huda Al Mansoori.*61%up to 82 if claims hold/);
-  // AIV-P1-325: Tarek has no evidence: no match, after every scored person, still listed.
+  await expect(rows.nth(2)).toHaveText(/^Select Huda Al Mansoori3Huda Al Mansoori.*61 of 100up to 82 if claims hold/);
+  // AIV-P1-325: Tarek has no evidence: no score, after every scored person, still in the table (AIV-P1-322).
   const tarek = rows.filter({ hasText: 'Tarek Mansour' });
   await expect(tarek).toContainText('Not yet scored');
   await expect(tarek).toContainText('No evidence to score yet');
   await expect(tarek).not.toContainText('%');
-  await expect(page.getByText(`8 of 9 assessed. ${FAIRNESS}`)).toBeVisible();
+  await expect(page.getByText(`Showing 8 of 8. ${FAIRNESS}`)).toBeVisible();
+  // AIV-P1-322: Youssef, not assessed, is named under the table with "Run first pass", never dropped (AGENTS.md 1.5).
+  await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Not assessed yet' })).toHaveText(
+    /^Youssef AzizNewNot started: no CV was added/,
+  );
+  await expect(page.getByRole('link', { name: 'Run first pass' })).toHaveAttribute('href', '/app/inbox');
 });
 
 test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate merged", and undo previews first', async ({
@@ -193,7 +204,8 @@ test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate
   const sara = bodyRows(table).nth(0);
   await expect(sara.getByText('1 duplicate merged')).toBeVisible();
   // Nine applicants still: the merged record's application joined Sara's, it did not add a row.
-  await expect(page.getByRole('button', { name: 'Show all 9' })).toBeVisible();
+  await expect(bodyRows(table)).toHaveCount(8);
+  await expect(page.getByRole('heading', { name: /^1 not assessed yet/ })).toBeVisible();
   await sara.getByRole('button', { name: 'Undo merge' }).click();
   const card = page.getByRole('dialog', { name: 'Preview: undo the merge of Sara Al Qahtani' });
   await expect(card).toContainText('Nothing changes until you confirm.');
@@ -204,18 +216,24 @@ test('Scenario: Exact duplicates merge automatically: the row shows "1 duplicate
   await expect(sara.getByText('1 duplicate merged')).toBeVisible();
 });
 
-test('Scenario: Show all', async ({ page }) => {
+// AIV-P1-322 "A filtered view says what is hidden": the footer counts the shown of the assessed; the other counts stay.
+test('Scenario: Every assessed candidate is in the table, and a filter says what it hides', async ({ page }) => {
   await signIn(page, { email: AP });
   const table = await openCandidates(page);
-  await page.getByRole('button', { name: 'Show all 9' }).click();
   const rows = bodyRows(table);
-  await expect(rows).toHaveCount(9);
+  await expect(rows).toHaveCount(8);
   await expect(rows.nth(4)).toHaveText(
-    /^Select Maria Santos5Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, backed at 2 of 5\.31%up to 69 if claims hold/,
+    /^Select Maria Santos5Maria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.31 of 100up to 69 if claims hold/,
   );
-  // Not assessed yet and still listed: nobody drops out of the ranking (AGENTS.md 1.5).
-  await expect(rows.nth(5)).toHaveText(/^Select Youssef AzizYoussef AzizNewNot started: no CV was added/);
-  await expect(page.getByText(`8 of 9 assessed. ${FAIRNESS}`)).toBeVisible();
+  // Sara, Arjun and Huda are Verify first (seed.ts).
+  const verifyFirst = page.getByRole('radio', { name: /^Verify first/ });
+  await hydrated(verifyFirst);
+  await page.getByRole('radiogroup', { name: 'Show by suggestion' }).locator('label', { has: verifyFirst }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByText(`Showing 3 of 8. ${FAIRNESS}`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
+  await expect(table.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
 });
 
 test('Scenario: Filter by missing evidence', async ({ page }) => {
@@ -273,7 +291,7 @@ test('Scenario: The ranking is keyboard operable: search, the filters and Column
   await signIn(page, { email: AP });
   const table = await openCandidates(page);
   // The rows have streamed in: loading.tsx's skeleton is gone, so focus stays where it is put.
-  await expect(bodyRows(table)).toHaveCount(7);
+  await expect(bodyRows(table)).toHaveCount(8);
   // AIV-P1-263: the counts, top 3 and chart come first (simple-results.spec.ts); the table's controls start at "How
   // this is ordered" (AIV-P1-255), then the suggestion filter (one stop, a radio group), then the search.
   await page.locator('summary').filter({ hasText: 'How this is ordered' }).focus();
@@ -291,9 +309,9 @@ test('Scenario: The ranking is keyboard operable: search, the filters and Column
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('checkbox', { name: 'Match' })).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Score', exact: true })).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(table.getByRole('columnheader', { name: 'Match' })).toHaveCount(0);
+  await expect(table.getByRole('columnheader', { name: 'Score', exact: true })).toHaveCount(0);
 });
 
 test('Scenario: "Add CVs" opens the dialog over the ranking with Enter (AIV-P1-101, AIV-P1-165)', async ({ page }) => {
@@ -314,7 +332,7 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await signIn(page, { email: AP });
-    await expect(bodyRows(await openCandidates(page))).toHaveCount(7);
+    await expect(bodyRows(await openCandidates(page))).toHaveCount(8);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);
     await page.getByText('Columns', { exact: true }).click();

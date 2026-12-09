@@ -5,7 +5,9 @@
 // - Stage is the job header's current step ("Bring in candidates", "Round 1", "Decision"), not the artboard's
 //   "Collecting evidence" or "Round 1 interviews";
 // - "Evidence found" is the assessed candidates with a backed competency, "3 of 11" with Observed, not a percentage;
-// - "Needs your action" counts My desk's cards for the listed jobs, not the jobs that need action.
+// - "Needs your action" counts My desk's cards for the listed jobs, not the jobs that need action;
+// - under "Assessed", the highest score in the one notation, "Highest 68 of 100" with "up to 84 if claims hold", or
+//   "No one assessed yet" (AIV-P1-328), which the artboard does not draw.
 
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
@@ -23,6 +25,7 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import { formatScore } from '@/features/ranking/domain/score.ts';
 import {
   JOB_FILTERS,
   jobHref,
@@ -57,7 +60,7 @@ const cells: (Omit<DataTableColumn<JobRow>, 'header'> & { id: keyof Messages['jo
   { id: 'client', cell: (row) => <ClientCell row={row} /> },
   { id: 'hiringOwner', cell: (row) => <OwnerCell row={row} /> },
   { id: 'stage', cell: (row) => <StageCell row={row} /> },
-  { id: 'assessed', cell: (row) => <Figure value={row.assessed} /> },
+  { id: 'assessed', cell: (row) => <AssessedCell row={row} /> },
   { id: 'coverage', cell: (row) => <CoverageCell row={row} /> },
   { id: 'rubric', cell: (row) => <RubricCell row={row} /> },
   { id: 'nextAction', cell: (row) => <NextActionCell row={row} /> },
@@ -170,6 +173,25 @@ function StageCell({ row }: { row: JobRow }) {
 function Figure({ value }: { value: number }) {
   const t = useTranslations('jobsList');
   return <span className="tabular-nums">{t('count', { count: value })}</span>;
+}
+
+/** The count assessed and, where My desk reads it, the highest score in the one notation (AIV-P1-328). */
+// shortcut: the score is words, not the bar, so eight columns still fit 1280 px, and a job My desk has no card for (a
+// closed job) shows the count alone; draw the bar and read closed jobs' rankings if pilot recruiters ask for them there.
+function AssessedCell({ row }: { row: JobRow }) {
+  const t = useTranslations();
+  const top = row.best && formatScore(t, row.best);
+  return (
+    <>
+      <Figure value={row.assessed} />
+      {row.best !== undefined && (
+        <span className="block text-meta text-text-2">
+          {top ? t('jobsList.topScore', { score: top.scale }) : t('desk.simple.noBest')}
+          {top?.upTo && <span className="block">{top.upTo}</span>}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** "3 of 11": the assessed candidates with a backed competency; none assessed is an em dash (the header says Observed). */

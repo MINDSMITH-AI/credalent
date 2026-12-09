@@ -40,7 +40,7 @@ test('Scenario: Every master data list is listed, each with its own table', asyn
   const lists = page.getByRole('table', { name: 'Master data' });
   for (const [name, count] of [
     ['Job types', '10'],
-    ['Industry packs', '8'],
+    ['Industry kits', '8'],
   ] as const)
     await expect(lists.getByRole('row').filter({ hasText: name })).toContainText(count);
   await lists.getByRole('link', { name: 'Job types' }).click();
@@ -51,9 +51,9 @@ test('Scenario: Every master data list is listed, each with its own table', asyn
   );
   await page
     .getByRole('navigation', { name: 'Master data lists' })
-    .getByRole('link', { name: 'Industry packs' })
+    .getByRole('link', { name: 'Industry kits' })
     .click();
-  const packs = page.getByRole('table', { name: 'Industry packs' }).locator('tbody tr');
+  const packs = page.getByRole('table', { name: 'Industry kits' }).locator('tbody tr');
   await expect(packs).toHaveCount(8);
   for (const [i, name] of PACKS.entries()) await expect(packs.nth(i)).toContainText(name);
 });
@@ -97,7 +97,7 @@ test('the keyboard path: from the lists into a pack, then Delete asks once more'
   await openMasterData(page);
   await page
     .getByRole('navigation', { name: 'Master data lists' })
-    .getByRole('link', { name: 'Industry packs' })
+    .getByRole('link', { name: 'Industry kits' })
     .focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/ops/master-data/industry-packs');

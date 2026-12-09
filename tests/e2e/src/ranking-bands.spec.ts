@@ -278,7 +278,8 @@ async function openRanking(page: Page, signedIn = false) {
   if (!signedIn) await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Ranking · QA Automation Engineer · Credalent', { timeout: 15_000 });
-  await expect(boxes(page)).toHaveCount(7);
+  // AIV-P1-322: every assessed candidate is in the table, all eight.
+  await expect(boxes(page)).toHaveCount(8);
 }
 
 /** Audit entries, outbox emails and application stages of the workspace: what a ranking read must not change. */
@@ -307,8 +308,8 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
     'Imran Qureshi',
   ]);
   expect(await named(band(page, '10–19').getByRole('checkbox'))).toEqual(['Lukas Schmidt']);
-  // The first seven show; no band header sits above the backed candidates.
-  expect(await named(boxes(page))).toEqual(ORDER.slice(0, 7));
+  // Every assessed candidate shows (AIV-P1-322); no band header sits above the backed candidates.
+  expect(await named(boxes(page))).toEqual(ORDER);
   await expect(table(page).getByRole('rowgroup').nth(1).getByRole('rowheader')).toHaveCount(0);
   // The # column: a shared band reads its first and last positions; one alone in its band reads "Claims only" (AIV-P1-277).
   for (const [name, rank] of [
@@ -321,15 +322,15 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
   ] as const)
     await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(rank);
   // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and states its band's range, not its exact "up to".
-  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0%up to 40–49 if claims hold');
+  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0 of 100up to 40–49 if claims hold');
   await expect(row(page, 'Kristine Dela Cruz')).not.toContainText('up to 45');
 });
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
-const SHORT = 'Ranked by evidence score: only inspected work counts. A claim counts 0.';
+const SHORT = 'Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.';
 const INTRO =
-  'Ranked by evidence score, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.';
-const BASIS = 'Evidence scores and needed levels met are counted from inspected work.';
+  'Ranked by the score backed by evidence, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.';
+const BASIS = 'Scores and needed levels met are counted from inspected work.';
 const how = (page: Page) => page.locator('summary').filter({ hasText: 'How this is ordered' });
 const stages = (page: Page) => page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link');
 
@@ -413,8 +414,8 @@ test('Scenario: Each step is numbered, with its icon, name, count and state word
 test('Scenario: Nothing else on the ranking changes', async ({ page }) => {
   await openRanking(page);
   await expect(page.getByText(/Ranking orders your attention\. Nobody is rejected automatically\.$/)).toBeVisible();
-  // No primary button was added: the explanation is text and a disclosure.
-  await expect(primaryButtons(page)).toHaveCount(0);
+  // The explanation is text and a disclosure; the page's one primary button is its main action (AIV-P1-332).
+  await expect(primaryButtons(page)).toHaveCount(1);
 });
 
 test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ page }) => {
@@ -422,12 +423,11 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   await signIn(page, { email: creator });
   const before = await writes();
   await openRanking(page, true);
-  await page.getByRole('button', { name: 'Show all 8' }).click();
   await expect(boxes(page)).toHaveCount(8);
   expect(await named(boxes(page))).toEqual(ORDER);
   expect(await named(band(page, '0–9').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
   await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
-  await expect(page.getByText(/^8 of 8 assessed\./)).toBeVisible();
+  await expect(page.getByText(/^Showing 8 of 8\./)).toBeVisible();
   // The address carries no band, score or name.
   expect(new URL(page.url()).pathname).toBe(`/app/jobs/${jobId}/candidates`);
   expect(new URL(page.url()).search).toBe('');
@@ -502,7 +502,8 @@ for (const theme of themes) {
     await expect(page.getByText(/Strongest on paper/)).toHaveCount(0);
     // Never a verdict, never colour alone, never the highlighter, and never the error or amber status.
     const statuses = table(page).getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/);
-    await expect(statuses).toHaveCount(7);
+    // All eight assessed are in the table (AIV-P1-322), each with its suggestion.
+    await expect(statuses).toHaveCount(8);
     for (const status of await statuses.all()) {
       expect(await status.textContent()).not.toMatch(VERDICT);
       await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);
@@ -520,16 +521,15 @@ for (const theme of themes) {
       /#evidence-[0-9a-f-]{36}$/,
     );
     // Everyone is still listed in the same order, and reading the ranking wrote nothing.
-    expect(await named(boxes(page))).toEqual(ORDER.slice(0, 7));
+    expect(await named(boxes(page))).toEqual(ORDER);
     await expectAccessible(page);
     // 200% zoom (half the viewport): the suggestion overlaps neither the name nor the match.
     await page.setViewportSize({ width: 640, height: 400 });
     const status = kristineRow.getByText(MORE, { exact: true });
     await status.scrollIntoViewIfNeeded();
     expect(await overlaps(status, kristineRow.getByRole('link', { name: 'Kristine Dela Cruz' }))).toBe(false);
-    expect(await overlaps(status, kristineRow.getByRole('button', { name: /: 0 of 100 backed by evidence/ }))).toBe(
-      false,
-    );
+    // The score is an image now (AIV-P1-332: the Score cell holds no button).
+    expect(await overlaps(status, kristineRow.getByRole('img', { name: /^0 of 100 backed by evidence/ }))).toBe(false);
     await page.setViewportSize({ width: 1280, height: 800 });
 
     const fit = await openKristine(page);

@@ -85,4 +85,52 @@ describe('People', () => {
     expect(screen.getByRole('radio', { name: 'All jobs 1' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Staff Backend Engineer 1' })).toBeTruthy();
   });
+
+  // AIV-P1-332 "Next step by stage": a real step as a link, never a "Not yet available" chip.
+  it.each([
+    [
+      'a held Round 1',
+      {
+        stage: 'interview',
+        interview: { id: 'i1', round: 1, roundName: null, status: 'completed', scheduledAt: null, today: false },
+      },
+      'Record Round 1 decision',
+      '/app/jobs/j-ai/pack',
+    ],
+    [
+      'a booked Round 2',
+      {
+        stage: 'round2_shortlist',
+        interview: { id: 'i2', round: 2, roundName: null, status: 'scheduled', scheduledAt: null, today: false },
+      },
+      'Open Round 2',
+      '/app/interviews/i2',
+    ],
+    [
+      'ranked, strong enough to meet',
+      { score: { ...score(80), verifiedScore: 60 } },
+      'Invite to interview',
+      '/app/jobs/j-ai/candidates?invite=a1',
+    ],
+    ['ranked, thin evidence', {}, 'Request evidence', '/app/candidates/p-sara?job=j-ai'],
+  ] as const)('%s: "%s"', (_, over, action, href) => {
+    const people = toPeople([{ id: 'j-ai', title: 'Senior AI Engineer', rows: [{ ...sara('a1', 20), ...over }] }]);
+    show({ status: 'ready', data: people, tab: 'all', rows: people.people, onTabChange: vi.fn() });
+    const row = screen.getByRole('row', { name: /Sara Al Qahtani/ });
+    expect(
+      within(row)
+        .getByRole('link', { name: `${action}, Sara Al Qahtani` })
+        .getAttribute('href'),
+    ).toBe(href);
+    expect(row.textContent).not.toContain('Not yet available');
+  });
+
+  // SAFETY: mutation check: dropped the anyNext filter from People's columns -> this test failed (an empty column)
+  it('draws no Next step column when no row has a step', () => {
+    const people = toPeople([
+      { id: 'j-ai', title: 'Senior AI Engineer', rows: [{ ...sara('a1', 20), stage: 'not_advanced' }] },
+    ]);
+    show({ status: 'ready', data: people, tab: 'all', rows: people.people, onTabChange: vi.fn() });
+    expect(screen.queryByRole('columnheader', { name: 'Next step' })).toBeNull();
+  });
 });

@@ -24,8 +24,8 @@
 //   scored", basis "Not yet available" (AGENTS.md 1.5, 1.7);
 // - the "pick if" line names the safest pick by their whole name ("Stronger than Priya Nair there"), as the trade-offs
 //   do; with no safest pick it reads "The strongest of those compared there.";
-// - the match ring is the shared MatchRing (104 px), not the board's 72 px, and its accessible name is the backed score
-//   with its claim range; the verified share's five squares are the shared LevelMeter, one square per 20%;
+// - the score is the shared ScoreWithUncertainty under the name, "68 of 100 backed by evidence · up to 84 if claims
+//   hold", not the board's 72 px match ring (AIV-P1-328: one notation everywhere); the verified share's five squares are the shared LevelMeter, one square per 20%;
 // - a line under the table gives the figures' basis, "Observed" (AGENTS.md 1.7), which the board does not draw;
 // - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
 // - printed (AIV-P1-165), the breadcrumb and actions are left out and a line under the subtitle reads "Prepared <date> ·
@@ -37,7 +37,6 @@ import {
   buttonClassName,
   Card,
   LevelMeter,
-  MatchRing,
   NeedLevelBar,
   PageHeader,
   SuccessBanner,
@@ -48,9 +47,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
-import { AddToPack, SuggestionBadge } from '@/features/ranking';
+import { AddToPack, Score, SuggestionBadge } from '@/features/ranking';
 import { packHref, type PackView } from '@/features/ranking/domain/pack.ts';
 import { rowName, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
+import { scoreOf } from '@/features/ranking/domain/score.ts';
 import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import {
   MAX_COMPARE,
@@ -332,25 +332,12 @@ function Icon({ path, circle = false }: { path: string; circle?: boolean }) {
   );
 }
 
-/** A column's header: the match ring, the name (a link to their profile) and the suggestion. */
+/** A column's header: the name (a link to their profile), the suggestion and the score. */
 function Head({ row, name, jobId }: { row: CandidateRow; name: string; jobId: string }) {
   const t = useTranslations();
   const { score } = row;
   return (
     <div className="flex items-center gap-3">
-      {score ? (
-        <MatchRing
-          value={score.backedScore}
-          label={
-            score.upperBound > score.backedScore
-              ? t('score.backedUpToCompact', { backed: score.backedScore, upTo: score.upperBound })
-              : t('score.backed', { backed: score.backedScore })
-          }
-          unit={t('ranking.simple.matchUnit')}
-          percentSign={t('ranking.simple.percentSign')}
-          unavailableLabel={t('score.unavailable')}
-        />
-      ) : null}
       <div className="flex min-w-0 flex-col items-start gap-1">
         {/* profileHref builds the path from opaque ids, which typed routes cannot check. */}
         <Link
@@ -360,7 +347,10 @@ function Head({ row, name, jobId }: { row: CandidateRow; name: string; jobId: st
           {name}
         </Link>
         {score ? (
-          <SuggestionBadge score={score} />
+          <>
+            <SuggestionBadge score={score} />
+            <Score score={scoreOf(score)} />
+          </>
         ) : (
           <span className="flex flex-wrap items-center gap-2 text-body text-text">
             {t('ranking.notScored')}

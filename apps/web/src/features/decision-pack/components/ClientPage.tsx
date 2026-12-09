@@ -2,9 +2,10 @@
 
 import { FEEDBACK_MAX } from '@credalent/decisions';
 import { useTranslations } from '@credalent/i18n/react';
-import { BrandStrip, BrandTile, Button, Label, MatchRing, SegmentedControl, Textarea } from '@credalent/ui';
+import { BrandStrip, BrandTile, Button, Label, SegmentedControl, Textarea } from '@credalent/ui';
 import Image from 'next/image';
 import { useId, type ReactNode } from 'react';
+import { Score } from '@/features/ranking';
 import { initials } from '@/features/shell/domain/shell.ts';
 import { emptyJoin, PAGE_CHOICES, type ClientPage as Page } from '../domain/client.ts';
 import type { ClientChoicesView } from '../domain/pack.ts';
@@ -20,6 +21,8 @@ import { JoinFields } from './JoinFields.tsx';
 // - the cards' Interview / Not now / Question is a radio group per person (one Tab stop, arrow keys), not three toggle
 //   buttons; Question opens a required field for the question, the board draws no field;
 // - each card's verified share is words ("72% verified"), not the five-segment meter, so it is never the only signal;
+// - each card's score is the shared ScoreWithUncertainty, "68 of 100 backed by evidence", not the board's match ring
+//   (AIV-P1-328: one notation everywhere); the stored view keeps the backed score only, so no "up to" is drawn;
 //   strengths say "proven" or "from the CV" in words, with no icon colour;
 // - "Side by side" bars are ink, not the accent, and each carries its figure;
 // - "What the numbers mean" says what owner decision 1 says (a CV's word without proof counts zero; verified is what a
@@ -138,13 +141,13 @@ export function ClientPage({
             {page.members.map((m) => (
               <div
                 key={m.candidateId}
-                className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3rem] items-center gap-3"
+                className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3"
               >
                 <span className="font-semibold">{m.name ?? tr('ranking.unnamed')}</span>
                 <span aria-hidden="true" className="h-3.5 rounded-full bg-surface-subtle">
                   <span className="block h-3.5 rounded-full bg-text" style={{ width: `${m.match}%` }} />
                 </span>
-                <span className="font-mono font-bold">{tr('ranking.simple.percent', { value: m.match })}</span>
+                <span className="font-mono font-bold tabular-nums">{tr('score.ofHundred', { score: m.match })}</span>
               </div>
             ))}
           </div>
@@ -233,18 +236,12 @@ function Card({
       >
         {index === 0 ? t('recommended') : t('option', { n: index + 1 })}
       </span>
-      <div className="flex items-center gap-4.5">
-        <MatchRing
-          value={m.match}
-          label={t('matchLabel', { match: m.match })}
-          unit={tr('ranking.simple.matchUnit')}
-          percentSign={tr('ranking.simple.percentSign')}
-          unavailableLabel={tr('ranking.notYetAvailable')}
-        />
+      <div className="flex flex-col gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id={`${id}-name`} className="font-display text-section font-bold">
             {name}
           </h2>
+          <Score score={{ backed: m.match, upTo: m.match }} />
           <span className="text-meta text-text-2">
             {m.verified === null ? t('verifiedNone') : t('verifiedShare', { percent: m.verified })}
           </span>

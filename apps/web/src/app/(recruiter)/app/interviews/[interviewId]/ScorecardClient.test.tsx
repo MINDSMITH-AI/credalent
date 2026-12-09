@@ -114,7 +114,7 @@ const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
   meetingUrl: null,
   meetingTool: null,
   submitted: false,
-  assessed: { at: '2026-11-12T08:00:00.000Z', backedScore: 55 },
+  assessed: { at: '2026-11-12T08:00:00.000Z', backedScore: 55, upperBound: 70 },
   competencies,
   guide: null,
   canEdit: true,
@@ -147,7 +147,7 @@ describe('Scenario: Scorecard shows what to test', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      'Evidence assessedThu 12 Nov · evidence score 55 of 100Observed',
+      'Evidence assessedThu 12 Nov · 55 of 100 backed by evidence · up to 70 if claims holdObserved',
       'Round 1Current round',
       'Round 2If shortlisted',
       'Round 3If shortlisted',
@@ -167,7 +167,7 @@ describe('Scenario: Scorecard shows what to test', () => {
       within(retrieval)
         .getAllByText(/^Limit:/)
         .map((el) => el.parentElement?.textContent),
-    ).toEqual(['Limit: A claim, not inspected work. It counts zero in the evidence score.']);
+    ).toEqual(['Limit: A claim, not inspected work. It counts zero in the score.']);
 
     const cost = card('Cost and reliability');
     expect(within(cost).getByRole('heading', { level: 2 }).textContent).toBe('Cost and reliability · weight 15%');
@@ -263,7 +263,7 @@ describe('Scenario: Rate and note', () => {
     expect(sent.draft.competencies[1]).toMatchObject({ rating: null, note: '' });
     expect(fake.push).toHaveBeenCalledWith('/app/interviews');
     // The assessment line is as it was: saving a draft changes no score.
-    expect(screen.getByText('Thu 12 Nov · evidence score 55 of 100')).toBeTruthy();
+    expect(screen.getByText('Thu 12 Nov · 55 of 100 backed by evidence · up to 70 if claims hold')).toBeTruthy();
   });
 
   it('a draft that could not be saved says so and stays on the page', async () => {
@@ -373,7 +373,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
     await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), NOTE);
     // "Submit scorecard" waits for the preview of the ratings (AIV-P2-006).
-    await within(effectCard()).findByText('Evidence score 55 to 67, out of 100.');
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     // AIV-P1-172 "A scorecard with unrated competencies asks first": nothing is submitted until "Submit anyway".
     // SAFETY: mutation check: dropped the unrated check from submit -> this test failed (submitted without asking)
@@ -402,7 +402,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     const user = userEvent.setup();
     show();
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Not shown' }));
-    await within(effectCard()).findByText('Evidence score stays 55 of 100.');
+    await within(effectCard()).findByText('Stays at 55 of 100 backed by evidence.');
     // The preview says what would lift the weakened evidence.
     expect(
       within(effectCard()).getByText(
@@ -498,7 +498,7 @@ describe('Scenario: Each option states its effect, once (AIV-P1-387)', () => {
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     const preview = screen.getByRole('region', { name: 'Preview: submit this scorecard' });
     expect(within(preview).getByText('Nothing changes until you confirm.')).toBeTruthy();
-    expect(within(preview).getByText('Evidence score 55 to 67, out of 100.')).toBeTruthy();
+    expect(within(preview).getByText('From 55 to 67 of 100 backed by evidence.')).toBeTruthy();
     expect(within(preview).getByRole('link', { name: 'Source: this scorecard' })).toBeTruthy();
     // SAFETY: mutation check: sent from onSubmit, before the confirm -> this expectation failed
     expect(fake.submit).not.toHaveBeenCalled();
@@ -702,7 +702,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
 
 // AIV-P2-005: "Effect on the assessment", with the assessment’s preview faked as it answers for Daniel (55, Supporting).
 const EMPTY =
-  'Rate Retrieval and evaluation to preview how the evidence score would change. Nothing is applied until you submit.';
+  'Rate Retrieval and evaluation to preview how the score would change. Nothing is applied until you submit.';
 const UNAVAILABLE = 'Preview unavailable. Your rating is kept and will be applied when you submit.';
 const effectCard = () =>
   screen.getByRole('heading', { level: 2, name: 'Effect on the assessment' }).parentElement as HTMLElement;
@@ -740,20 +740,25 @@ describe('Scenario Outline: Rating previews the change', () => {
       'Not shown',
       'Evidence weakened',
       'Retrieval and evaluation: Supporting to Claim only.',
-      'Evidence score stays 55 of 100.',
+      'Stays at 55 of 100 backed by evidence.',
     ],
-    ['Partly shown', 'No change', 'Retrieval and evaluation stays at Supporting.', 'Evidence score stays 55 of 100.'],
+    [
+      'Partly shown',
+      'No change',
+      'Retrieval and evaluation stays at Supporting.',
+      'Stays at 55 of 100 backed by evidence.',
+    ],
     [
       'Clearly shown',
       'Evidence strengthened',
       'Retrieval and evaluation: Supporting to Medium.',
-      'Evidence score 55 to 67, out of 100.',
+      'From 55 to 67 of 100 backed by evidence.',
     ],
     [
       'Strongly shown',
       'Evidence strengthened',
       'Retrieval and evaluation: Supporting to Medium.',
-      'Evidence score 55 to 67, out of 100.',
+      'From 55 to 67 of 100 backed by evidence.',
     ],
   ] as const)('%s: "%s", "%s", "%s"', async (label, heading, strengthLine, scoreLine) => {
     fake.preview.mockResolvedValue(RATED[label]);
@@ -780,7 +785,7 @@ describe('Scenario Outline: Rating previews the change', () => {
     const group = rating('Retrieval and evaluation');
     await user.click(within(group).getByRole('radio', { name: 'Not shown' }));
     await user.click(within(group).getByRole('radio', { name: 'Clearly shown' }));
-    await within(effectCard()).findByText('Evidence score 55 to 67, out of 100.');
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
     expect(fake.preview).toHaveBeenCalledTimes(1);
     expect(fake.preview.mock.calls[0]?.[0].ratings).toEqual([{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]);
     await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), 'Built the set');
@@ -795,11 +800,11 @@ describe('Scenario Outline: Rating previews the change', () => {
     show();
     const group = rating('Retrieval and evaluation');
     await user.click(within(group).getByRole('radio', { name: 'Clearly shown' }));
-    await within(effectCard()).findByText('Evidence score 55 to 67, out of 100.');
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
     await user.click(within(group).getByRole('radio', { name: 'Not shown' }));
     expect(within(effectCard()).getByText('Previewing…')).toBeTruthy();
     expect(within(effectCard()).queryByText('Evidence strengthened')).toBeNull();
-    expect(within(effectCard()).queryByText('Evidence score 55 to 67, out of 100.')).toBeNull();
+    expect(within(effectCard()).queryByText('From 55 to 67 of 100 backed by evidence.')).toBeNull();
     await waitFor(() => expect(fake.preview).toHaveBeenCalledTimes(2));
     await act(async () => later.resolve(RATED['Not shown']));
     expect(within(effectCard()).getByText('Evidence weakened')).toBeTruthy();
@@ -811,11 +816,11 @@ describe('Scenario Outline: Rating previews the change', () => {
     const user = userEvent.setup();
     show();
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
-    await within(effectCard()).findByText('Evidence score 55 to 67, out of 100.');
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
     for (const button of within(card('Retrieval and evaluation')).getAllByRole('button', { name: 'Not asked' }))
       await user.click(button);
     expect(within(effectCard()).getByText(EMPTY)).toBeTruthy();
-    expect(within(effectCard()).queryByText('Evidence score 55 to 67, out of 100.')).toBeNull();
+    expect(within(effectCard()).queryByText('From 55 to 67 of 100 backed by evidence.')).toBeNull();
   });
 });
 
@@ -856,7 +861,7 @@ async function ready(user: ReturnType<typeof userEvent.setup>, note = NOTE) {
   if (note) await user.type(within(card('Retrieval and evaluation')).getByLabelText('What you saw or heard'), note);
   for (const button of within(card('Cost and reliability')).getAllByRole('button', { name: 'Not asked' }))
     await user.click(button);
-  await within(effectCard()).findByText('Evidence score 55 to 67, out of 100.');
+  await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
 }
 
 describe('Scenario: Submitting applies the change', () => {

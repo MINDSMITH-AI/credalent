@@ -240,7 +240,7 @@ describe('InboxLead', () => {
   it('names a day this week by its weekday', () => {
     show(<InboxLead lead={data.lead} people={data.rows.length} />);
     expect(document.body.textContent).toBe(
-      'New applications, first pass done. 7 since Friday from 5 sources, merged into 5 people. 1 of them applied to more than one of your jobs.',
+      'New work to triage: applications that have had a first pass. 7 since Friday from 5 sources, merged into 5 people. 1 of them applied to more than one of your jobs.',
     );
   });
 
@@ -252,7 +252,7 @@ describe('InboxLead', () => {
     expect(document.body.textContent).toMatch(/merged into 5 people\.$/);
     cleanup();
     show(<InboxLead lead={{ ...data.lead, arrivals: 0, since: null }} people={0} />);
-    expect(document.body.textContent).toBe('New applications, first pass done.');
+    expect(document.body.textContent).toBe('New work to triage: applications that have had a first pass.');
   });
 });
 

@@ -88,13 +88,13 @@ const show = (ui: React.ReactNode) => render(<IntlProvider {...intl}>{ui}</IntlP
 const PRONOUNS = /\b(she|her|hers|he|him|his)\b/i;
 
 describe('Scenario: The summary, reasons and proof of the top pick', () => {
-  it('reads "82% match", "#1 of 21", "Interview" and the top pick line, then "72% verified" and "7/11 competencies at need"', () => {
+  it('reads "82 of 100", "#1 of 21", "Interview" and the top pick line, then "72% verified" and "7/11 competencies at need"', () => {
     show(<GlanceSummary row={priya} rows={rows} name="Priya Nair" cvFacts={null} actions={null} />);
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
-    // The ring is the backed score only, named with its claim range (AGENTS.md 1.6).
+    // One notation (AIV-P1-328): the backed score with its claim range, never "82%" (AGENTS.md 1.6).
     expect(
       summary.getByRole('img', { name: '82 of 100 backed by evidence · up to 90 if claims hold' }).textContent,
-    ).toBe('82%match');
+    ).toBe('82 of 100 backed by evidence · up to 90 if claims hold');
     summary.getByText('#1 of 21');
     summary.getByText('Interview');
     summary.getByText('Interview Priya Nair. Strongest match, and most of it is verified.');
@@ -133,36 +133,37 @@ describe('Scenario: A claim is shown as from the CV and counts zero', () => {
     );
   });
 
-  it('the match stays 82%: the ring reads the backed score, never the claim', () => {
+  it('the score stays 82 of 100: the solid bar is the backed score, never the claim', () => {
     show(<GlanceSummary row={priya} rows={rows} name="Priya Nair" cvFacts={null} actions={null} />);
-    expect(screen.getByRole('img', { name: /^82 of 100 backed by evidence/ }).textContent).toBe('82%match');
+    const score = screen.getByRole('img', { name: /^82 of 100 backed by evidence/ });
+    expect((score.querySelector('.score-solid:not([data-part])') as HTMLElement).style.width).toBe('82%');
   });
 });
 
 describe('Scenario: Where they stand and what to ask', () => {
   // SAFETY: mutation check: the viewed dot given `bg-hl` -> this test failed
-  it('plots all 21 by match, the viewed candidate in ink and named with the match, never the highlighter', () => {
+  it('plots all 21 by score, the viewed candidate in ink and named with the score, never the highlighter', () => {
     show(<WhereTheyStand rows={rows} personId="p-1" name="Priya Nair" />);
     const where = within(screen.getByRole('region', { name: 'Where Priya Nair stands' }));
-    const plot = where.getByRole('list', { name: '21 candidates by match, from 20% to 100%' });
+    const plot = where.getByRole('list', { name: '21 candidates by score, from 20 to 100' });
     expect(within(plot).getAllByRole('listitem')).toHaveLength(21);
     const self = plot.querySelector('[data-self]') as HTMLElement;
     const dot = self.querySelector('span[aria-hidden="true"]') as HTMLElement;
     expect(dot.className).toContain('bg-text');
     expect(self.outerHTML).not.toMatch(/bg-hl|--hl|text-hl/);
     // Visible, not only to assistive technology.
-    expect(within(self).getByText('Priya Nair, 82% match, top pick').className).not.toContain('sr-only');
-    where.getByText('Karim Nasser, 28% match');
+    expect(within(self).getByText('Priya Nair, 82 of 100, top pick').className).not.toContain('sr-only');
+    where.getByText('Karim Nasser, 28 of 100');
   });
 
   it("another candidate's page: their dot is ink, the top pick is named, and no dot is yellow", () => {
     show(<WhereTheyStand rows={rows} personId="p-2" name="Fatima Al Hammadi" />);
-    const plot = screen.getByRole('list', { name: /candidates by match/ });
+    const plot = screen.getByRole('list', { name: /candidates by score/ });
     const self = plot.querySelector('[data-self]') as HTMLElement;
-    expect(within(self).getByText('Fatima Al Hammadi, 75% match').className).not.toContain('sr-only');
+    expect(within(self).getByText('Fatima Al Hammadi, 75 of 100').className).not.toContain('sr-only');
     expect((self.querySelector('span[aria-hidden="true"]') as HTMLElement).className).toContain('bg-text');
     expect(plot.querySelectorAll('.bg-hl')).toHaveLength(0);
-    expect(within(plot).getByText('Priya Nair, 82% match, top pick')).toBeTruthy();
+    expect(within(plot).getByText('Priya Nair, 82 of 100, top pick')).toBeTruthy();
   });
 
   it('no copy names the candidate with a gendered pronoun', () => {
@@ -181,13 +182,13 @@ describe('Scenario: Where they stand and what to ask', () => {
 });
 
 describe('Scenario Outline: Empty, loading, error and not-allowed states', () => {
-  it('no evidence beyond the CV: match "0%", verified "not yet available", "Needs evidence"', () => {
+  it('no evidence beyond the CV: "0 of 100", verified "not yet available", "Needs evidence"', () => {
     const cvOnly = row('Priya Nair', 21, 0, null);
     show(
       <GlanceSummary row={cvOnly} rows={[...rows.slice(1), cvOnly]} name="Priya Nair" cvFacts={null} actions={null} />,
     );
     const summary = within(screen.getByRole('region', { name: 'At a glance' }));
-    expect(summary.getByRole('img', { name: /^0 of 100 backed by evidence/ }).textContent).toBe('0%match');
+    expect(summary.getByRole('img', { name: /^0 of 100 backed by evidence/ }).textContent).toMatch(/^0 of 100/);
     summary.getByText('Needs evidence');
     summary.getByText('Too little is inspected to tell yet. Request evidence from Priya Nair.');
     expect(summary.getByText('Not yet available').closest('p')?.textContent).toBe('Not yet available verified');
