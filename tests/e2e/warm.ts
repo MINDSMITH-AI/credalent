@@ -96,7 +96,8 @@ export default async function warm(config: FullConfig) {
         ),
         open(candidateContext, candidate),
       ]);
-      await openRealProfile(recruiter);
+      // Best effort: a warm-up only saves compile time, so a click lost before hydration must not fail the shard.
+      await openRealProfile(recruiter).catch(() => undefined);
     };
     // The candidate site is closed there (AIV-P2-094), so only the recruiter and console pages compile.
     const warmPilot = async () => {
