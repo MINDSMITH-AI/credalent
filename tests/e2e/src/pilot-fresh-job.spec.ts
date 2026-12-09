@@ -186,7 +186,7 @@ async function openPack(page: Page, email: string) {
 const record = (page: Page) => page.getByRole('button', { name: 'Record decisions', exact: true });
 
 // AIV-P1-267: the Add CVs step of the pilot path. All three CVs are assessed, so the page shows its done summary; every
-// match is 0 (claims count zero), so all three need more evidence and no best match is named.
+// score is 0 (claims count zero), so all three need more evidence and no highest score is named.
 test('Scenario: The done summary counts the suggestions and decides nothing; "See the results" opens Results', async ({
   page,
 }) => {
@@ -196,7 +196,7 @@ test('Scenario: The done summary counts the suggestions and decides nothing; "Se
   await expect(page.getByRole('img', { name: 'Suggestions across 3 candidates' })).toBeVisible();
   for (const word of ['Interview 0', 'Verify first 0', 'Maybe 0', 'Needs evidence 3'])
     await expect(page.getByText(word, { exact: true })).toBeVisible();
-  await expect(page.getByText('No single best match yet')).toBeVisible();
+  await expect(page.getByText('No single highest score yet')).toBeVisible();
   // The page contacts, moves and rejects nobody: its one action is to add more CVs.
   await expect(page.getByRole('main').getByRole('button', { name: 'Add more CVs' })).toBeVisible();
   await page.getByRole('link', { name: 'See the results' }).click();
@@ -354,7 +354,7 @@ test('Scenarios: Tied bands, no top 3 and the chart empty state; "Request eviden
     ['Maria Santos', 'Claims only', '60–79'],
   ] as const) {
     await expect(row(name).getByRole('cell').nth(1)).toHaveText(rank);
-    await expect(row(name)).toContainText(`0%up to ${range} if claims hold`);
+    await expect(row(name)).toContainText(`0 of 100up to ${range} if claims hold`);
   }
   await expect(page.getByText('All read against the one competency')).toBeVisible();
   const top = page.getByRole('region', { name: 'Your top 3' });

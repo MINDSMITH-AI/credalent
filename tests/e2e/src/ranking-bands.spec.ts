@@ -278,7 +278,8 @@ async function openRanking(page: Page, signedIn = false) {
   if (!signedIn) await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Ranking · QA Automation Engineer · Credalent', { timeout: 15_000 });
-  await expect(boxes(page)).toHaveCount(7);
+  // AIV-P1-322: every assessed candidate is in the table, all eight.
+  await expect(boxes(page)).toHaveCount(8);
 }
 
 /** Audit entries, outbox emails and application stages of the workspace: what a ranking read must not change. */
@@ -321,7 +322,7 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
   ] as const)
     await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(rank);
   // Each row keeps its backed score, a claim counts 0 (AGENTS.md 1.6), and states its band's range, not its exact "up to".
-  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0%up to 40–49 if claims hold');
+  await expect(row(page, 'Kristine Dela Cruz')).toContainText('0 of 100up to 40–49 if claims hold');
   await expect(row(page, 'Kristine Dela Cruz')).not.toContainText('up to 45');
 });
 
@@ -413,8 +414,8 @@ test('Scenario: Each step is numbered, with its icon, name, count and state word
 test('Scenario: Nothing else on the ranking changes', async ({ page }) => {
   await openRanking(page);
   await expect(page.getByText(/Ranking orders your attention\. Nobody is rejected automatically\.$/)).toBeVisible();
-  // No primary button was added: the explanation is text and a disclosure.
-  await expect(primaryButtons(page)).toHaveCount(0);
+  // The explanation is text and a disclosure; the page's one primary button is its main action (AIV-P1-332).
+  await expect(primaryButtons(page)).toHaveCount(1);
 });
 
 test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ page }) => {
@@ -422,12 +423,11 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   await signIn(page, { email: creator });
   const before = await writes();
   await openRanking(page, true);
-  await page.getByRole('button', { name: 'Show all 8' }).click();
   await expect(boxes(page)).toHaveCount(8);
   expect(await named(boxes(page))).toEqual(ORDER);
   expect(await named(band(page, '0–9').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
   await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
-  await expect(page.getByText(/^8 of 8 assessed\./)).toBeVisible();
+  await expect(page.getByText(/^Showing 8 of 8\./)).toBeVisible();
   // The address carries no band, score or name.
   expect(new URL(page.url()).pathname).toBe(`/app/jobs/${jobId}/candidates`);
   expect(new URL(page.url()).search).toBe('');

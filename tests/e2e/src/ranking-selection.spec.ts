@@ -15,7 +15,7 @@ async function openRanking(page: Page) {
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(9);
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
@@ -26,7 +26,7 @@ const tick = (table: Awaited<ReturnType<typeof openRanking>>, name: string) =>
 test('Scenario: Compare three, by keyboard', async ({ page }) => {
   const table = await openRanking(page);
   await expect(bar(page)).toHaveCount(0);
-  await table.getByRole('checkbox', { name: 'Select all 7 shown' }).focus();
+  await table.getByRole('checkbox', { name: 'Select all 8 shown' }).focus();
   // The three top-ranked rows, one Tab and Space each (the name's link sits between two rows' boxes).
   for (const name of ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori']) {
     const box = table.getByRole('checkbox', { name: `Select ${name}` });

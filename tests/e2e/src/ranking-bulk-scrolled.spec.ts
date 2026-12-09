@@ -20,7 +20,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P1-165 (section 9, causes found 1): the bulk bar's "Invite to interview" and "Add to decision pack" on a ranking
 // of 30, scrolled as a pilot recruiter scrolls it. This spec has a workspace of its own: Ayesha Perera (admin) and a
 // Senior AI Engineer job with an approved scoring guide and no hiring owner; Maria Santos and Priya Nair assessed at 55, and 28
-// synthetic applicants not yet scored. The bar sits above the table, so a person who ticked rows near the bottom
+// synthetic applicants assessed lower (the ranking holds the assessed only, AIV-P1-322). The bar sits above the table, so a person who ticked rows near the bottom
 // scrolls back up until it shows at the top of the window, and the preview opens above it, out of view: these tests
 // click it there with the mouse, as a person does, not with Playwright's click, which first centres the button. Before
 // the fix, pressing an action again while its preview was open updated the card out of view and left focus on the
@@ -33,7 +33,7 @@ let creator: string;
 let creatorId: string;
 let workspaceId: string;
 const ASSESSED = ['Maria Santos', 'Priya Nair'];
-// Rows 3 to 30: unscored, so they rank after the two assessed, in arrival order.
+// Rows 3 to 30: assessed on a weaker item, so they rank after the two.
 const OTHERS = Array.from({ length: 28 }, (_, i) => `Synthetic applicant ${String(i + 3).padStart(2, '0')}`);
 const ROW_25 = 'Synthetic applicant 25';
 const ROW_26 = 'Synthetic applicant 26';
@@ -94,7 +94,6 @@ test.beforeAll(async () => {
           source: 'linkedin',
           fileIds: [crypto.randomUUID()],
         });
-        if (!ASSESSED.includes(name)) continue;
         await evidence.recordEvidence(ctx, {
           candidateId: personId,
           source: {
@@ -113,7 +112,7 @@ test.beforeAll(async () => {
               provenance: 'corroborated',
               strength: 'strong',
               limit: 'Shows the code, not its use.',
-              competencies: [{ jobId: job.id, competencyId: python, level: 5 }],
+              competencies: [{ jobId: job.id, competencyId: python, level: ASSESSED.includes(name) ? 5 : 1 }],
             },
           ],
           synthetic: true,
@@ -138,22 +137,13 @@ const box = (page: Page, name: string) => table(page).getByRole('checkbox', { na
 // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
 const tick = (page: Page, name: string) => expect(() => box(page, name).check({ timeout: 1000 })).toPass();
 
-/** The ranking with every row shown ("Show all 30"). */
+/** The ranking with every assessed row shown, all 30 (AIV-P1-322). */
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
-  await showAll(page);
-}
-
-/** Retried until the rows show: a click before React has hydrated is lost, yet finds the button. */
-async function showAll(page: Page) {
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 });
-    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31, { timeout: 1000 });
-  }).toPass();
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31);
 }
 
 /** Scrolls down to `name`'s row and ticks it, as a person does. */
@@ -219,7 +209,7 @@ test('Scenario: Bulk actions open their preview and work for an admin recruiter'
   await preview(page).getByRole('button', { name: 'Add 2 to the pack' }).click();
   await expect(page.getByText('2 candidates added to Round 2 shortlist.')).toBeVisible();
   for (const name of ASSESSED)
-    await expect(table(page).getByRole('row').filter({ hasText: name })).toContainText('In shortlist pack');
+    await expect(table(page).getByRole('row').filter({ hasText: name })).toContainText('Open decision pack');
 
   // Audited: who, when, what (AGENTS.md 3.6); the reason a person gave for the choice is the interview's.
   const db = createDb(databaseUrl, { max: 1 });
@@ -261,13 +251,13 @@ for (const action of ['Invite to interview', 'Add to decision pack']) {
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) await expect(box(page, name)).toBeChecked();
     // Nothing changed without a confirm (AGENTS.md 1.5): the server's ranking, reloaded, shows no choice and no pack.
     await page.reload();
-    await showAll(page);
+    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31);
     await expect(box(page, ROW_25)).toBeChecked();
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) {
       const row = table(page).getByRole('row').filter({ hasText: name });
-      await expect(row).toContainText('Not started: no CV was added');
+      await expect(row).toContainText('Synthetic applicant');
       await expect(row).not.toContainText('Round 1');
-      await expect(row).not.toContainText('In shortlist pack');
+      await expect(row).not.toContainText('Open decision pack');
     }
   });
 }

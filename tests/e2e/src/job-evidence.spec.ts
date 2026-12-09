@@ -92,7 +92,7 @@ test('Scenario: The matrix for Senior AI Engineer', async ({ page }) => {
   await expect(sara.getByRole('cell').last()).toHaveText(
     /^(Not sent|Not needed|Draft ready|Sent [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}.*)$/,
   );
-  // The first seven rows, as the ranking shows them: Omar is eighth or later, behind "Show all".
+  // The matrix's first seven rows: Omar is eighth or later, behind "Show all".
   await expect(matrix(page).getByRole('row')).toHaveCount(8);
   await expect(
     page.getByText(/^Showing 7 of \d+\. Thinnest column: .+, backed for \d+ of the top \d+\.$/),

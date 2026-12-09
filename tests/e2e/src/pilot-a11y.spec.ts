@@ -236,8 +236,8 @@ test('Add CVs dialog', async ({ page }) => {
 
 test('Ranked candidates', async ({ page }) => {
   await open(page, ranking());
-  // The first seven, then "Show all 24".
-  await expect(table(page).getByRole('checkbox', { name: t('ranking.bulk.selectAll', { count: 7 }) })).toBeVisible();
+  // Every assessed candidate, one count (AIV-P1-322).
+  await expect(table(page).getByRole('checkbox', { name: /^Select all \d+ shown$/ })).toBeVisible();
   await expectScreenAccessible(page);
 });
 
@@ -288,11 +288,11 @@ test('Print hand-off view', async ({ page }) => {
 test('Scenario: The sidebar runs the full page height on a long ranking at 1280 x 800', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, ranking());
-  const all = ASSESSED.length + OTHERS.length;
-  await expect(async () => {
-    await page.getByRole('button', { name: t('ranking.showAll', { count: all }) }).click({ timeout: 1000 });
-    await expect(table(page).getByRole('checkbox')).toHaveCount(all + 1, { timeout: 1000 });
-  }).toPass();
+  // AIV-P1-322: the assessed in the table, everyone else named under it, so the page is long either way.
+  await expect(table(page).getByRole('checkbox')).toHaveCount(ASSESSED.length + 1);
+  await expect(page.getByRole('list', { name: t('ranking.notAssessed.label') }).getByRole('listitem')).toHaveCount(
+    OTHERS.length,
+  );
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const nav = page.getByRole('navigation', { name: t('shell.nav.label') });

@@ -171,8 +171,10 @@ async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
+  // AIV-P1-322: the table holds the three assessed; the four not assessed yet are named under it.
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(4);
 }
+const waiting = (page: Page) => page.getByRole('list', { name: 'Not assessed yet' });
 
 /** Opens the comparison of the three highest ranked: Sara, Arjun and Maria. */
 async function compareTop(page: Page) {
@@ -181,22 +183,23 @@ async function compareTop(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
 }
 
-test('Scenarios: Each row gives a one-line cited reason; Before scoring, one cell, and four default columns', async ({
+test('Scenarios: Each row gives a one-line cited reason; Before scoring, one line, and the default columns', async ({
   page,
 }) => {
   await openRanking(page);
   await expect(table(page).getByRole('columnheader')).toHaveText([
-    'Select all 7 shown',
+    'Select all 3 shown',
     '#',
     'Candidate',
-    'Match',
+    'Score',
     'Verified',
     'Suggestion',
     'Next action',
+    'Actions',
   ]);
   // Work behind the rank: the competency that adds most to the evidence score, linking to the cited item on the profile.
   const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara).toContainText('Largest part of the evidence score: LLM systems in production, backed at 5 of 5.');
+  await expect(sara).toContainText('Largest part of the score: LLM systems in production, backed at 5 of 5.');
   await expect(sara.getByText('Claim, not yet shown in work')).toHaveCount(0);
   await expect(sara.getByRole('link', { name: 'LLM systems in production' })).toHaveAttribute(
     'href',
@@ -207,14 +210,14 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one cel
   const maria = row(page, 'Maria Santos');
   await expect(maria).toContainText('Largest claim: Evaluation design, claimed at 4 of 5. A claim counts 0.');
   await expect(maria.getByText('Needs evidence', { exact: true })).toBeVisible();
-  // Not scored yet: one cell says where the CV is, and no "Not yet available" pill fills the other columns.
-  await expect(row(page, 'Priya Nair')).toHaveText('Select Priya NairPriya NairNewAssessing the evidence…');
-  await expect(row(page, 'Synthetic applicant 07')).toHaveText(
-    'Select Synthetic applicant 07Synthetic applicant 07NewReading the CV…',
-  );
-  // Everyone stays listed, the unscored after the ranked (AGENTS.md 1.5); Maria's band (20 wide on this
-  // 2-competency guide) adds its header row (AIV-P1-244).
-  await expect(table(page).getByRole('row')).toHaveCount(9);
+  // Not scored yet: named under the table with where the CV is, and no "Not yet available" pill (AIV-P1-322).
+  const item = (name: string) => waiting(page).getByRole('listitem').filter({ hasText: name });
+  await expect(item('Priya Nair')).toHaveText('Priya NairNewAssessing the evidence…');
+  await expect(item('Synthetic applicant 07')).toHaveText('Synthetic applicant 07NewReading the CV…');
+  // Everyone stays on the page (AGENTS.md 1.5): the three assessed in the table, Maria's band (20 wide on this
+  // 2-competency guide) adding its header row (AIV-P1-244), and the four others under it.
+  await expect(table(page).getByRole('row')).toHaveCount(5);
+  await expect(waiting(page).getByRole('listitem')).toHaveCount(4);
   await expect(table(page).getByRole('rowheader', { name: 'Claims only · up to 40–59' })).toBeVisible();
 
   // The cited item opens on the profile.
@@ -324,11 +327,11 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
   await compareTop(page);
   await expect(grid(page).getByRole('columnheader')).toHaveText([
     'Competency',
-    '60%matchSara Al QahtaniMaybe',
-    '45%matchArjun MenonNeeds evidence',
-    '0%matchMaria SantosNeeds evidence',
+    /^Sara Al QahtaniMaybe60 of 100 backed by evidence/,
+    /^Arjun MenonNeeds evidence45 of 100 backed by evidence/,
+    'Maria SantosNeeds evidence0 of 100 backed by evidence · up to 40 if claims hold',
   ]);
-  // Maria's match is her backed score, 0: the ring's name keeps the claim range in words (AGENTS.md 1.6).
+  // Maria's score is her backed score, 0, with the claim range in words (AGENTS.md 1.6, AIV-P1-328).
   await expect(
     grid(page).getByRole('img', { name: '0 of 100 backed by evidence · up to 40 if claims hold' }),
   ).toBeVisible();
@@ -350,9 +353,11 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
 });
 
 test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
-  await openRanking(page);
-  for (const name of ['Sara Al Qahtani', 'Maria Santos', 'Priya Nair']) await tick(page, name);
-  await bar(page).getByRole('button', { name: 'Compare' }).click();
+  // Priya is not assessed, so not in the table (AIV-P1-322): the comparison opens on its address, as Compare builds it.
+  await signIn(page, { email: creator });
+  await page.goto(
+    `/app/jobs/${jobId}/compare?ids=${['Sara Al Qahtani', 'Maria Santos', 'Priya Nair'].map((name) => people[name]).join(',')}`,
+  );
   await expect(page.getByRole('heading', { level: 1, name: 'Compare candidates' })).toBeVisible();
   await expect(grid(page).getByRole('columnheader').last()).toHaveText('Priya NairNot yet scoredNot yet available');
   // 2 of the 3 are scored: the trade-offs are offered for them, and the third is named.

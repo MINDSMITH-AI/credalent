@@ -129,7 +129,7 @@ async function openRanking(page: Page) {
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(5);
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(3);
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
@@ -138,7 +138,7 @@ const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / })
 // SAFETY: mutation check: dropped clearSelection() from useChooseController's onConfirm -> this test failed (2 rows stayed checked)
 test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   const table = await openRanking(page);
-  await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
+  await table.getByRole('checkbox', { name: 'Select all 2 shown' }).focus();
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const box = table.getByRole('checkbox', { name: `Select ${name}` });
     await expect(async () => {
@@ -189,9 +189,11 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => !url.searchParams.has('selected'));
-  // Everyone else stays in the ranking, unchanged.
+  // Everyone else stays on the page, unchanged: not assessed yet, named under the table (AIV-P1-322).
   for (const name of ['Omar Al Suwaidi', 'Maria Santos'])
-    await expect(table.getByRole('row').filter({ hasText: name })).not.toContainText('Chosen for interview');
+    await expect(
+      page.getByRole('list', { name: 'Not assessed yet' }).getByRole('listitem').filter({ hasText: name }),
+    ).not.toContainText('Chosen for interview');
 
   await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: 'Interviews' });
