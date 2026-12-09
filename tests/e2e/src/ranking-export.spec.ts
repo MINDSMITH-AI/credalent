@@ -19,14 +19,17 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  // Only the first rows show until "Show all N": count them all. A click before hydration is lost, so retry.
+  // Only the first rows show until "Show all N", and the page may refresh and fold them again: ask until all N show.
+  // "Select all N shown" is the header's checkbox, not a candidate.
+  const rows = table.getByRole('checkbox', { name: /^Select (?!all \d+ shown)/ });
   const showAll = page.getByRole('button', { name: /^Show all \d+$/ });
+  await expect(showAll).toBeVisible();
+  const total = Number(/\d+/.exec((await showAll.textContent()) ?? '')?.[0]);
   await expect(async () => {
     if (await showAll.isVisible()) await showAll.click({ timeout: 1000 });
-    await expect(showAll).toHaveCount(0, { timeout: 1000 });
+    await expect(rows).toHaveCount(total, { timeout: 1000 });
   }).toPass();
-  // "Select all N shown" is the header's checkbox, not a candidate.
-  const onPage = await table.getByRole('checkbox', { name: /^Select (?!all)/ }).count();
+  const onPage = total;
   expect(onPage).toBeGreaterThan(0);
 
   const link = page.getByRole('link', { name: 'Export CSV' });
@@ -80,4 +83,17 @@ test('Scenario: An empty job offers Export CSV, by keyboard, with the header and
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   const text = (await readFile(await download.path(), 'utf8')).replace(/^\uFEFF/, '');
   expect(text.split('\r\n').slice(0, -1)).toHaveLength(2);
+});
+
+// Scenario: A hiring owner cannot export the ranking. The interviewer's refusal is on PostgreSQL (audit-trail-pilot).
+test('Scenario: A hiring owner has no Export CSV, and the address is the 403 page', async ({ page, context }) => {
+  await signIn(page, { email: 'ap@example.com' });
+  await page.goto('/app/jobs');
+  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
+  const path = await page.getByRole('link', { name: 'Export CSV' }).getAttribute('href');
+  expect(path).toMatch(/^\/app\/jobs\/[0-9a-f-]{36}\/ranking\/export$/);
+  await context.clearCookies({ name: '__Host-credalent-session' });
+  await signIn(page, { email: 'hana.owner@example.com' });
+  await page.goto(path ?? '');
+  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
 });
