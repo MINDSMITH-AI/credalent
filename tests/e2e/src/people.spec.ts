@@ -16,7 +16,7 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   await expect(page).toHaveURL(/\/app\/candidates$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Candidates' })).toBeVisible();
   await expect(
-    page.getByText(/^Everyone in a live process on one of your jobs: \d+ people across \d+ jobs?\./),
+    page.getByText(/^Everyone across your jobs who is in a live process: \d+ people on \d+ jobs?\./),
   ).toBeVisible();
   await expect(page.getByRole('radio', { name: /^All jobs \d+$/ })).toBeChecked();
 
@@ -26,11 +26,29 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   await expect(sara).toContainText('68');
   await expect(sara).toContainText('up to 84 if claims hold');
   await expect(sara).toContainText('4 of 6');
-  await expect(sara.getByRole('link', { name: 'Sara Al Qahtani' })).toHaveAttribute(
+  await expect(sara.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveAttribute(
     'href',
     /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,
   );
   await expect(page.getByText(/^Showing \d+ people, furthest along first\./)).toBeVisible();
+});
+
+// AIV-P1-332 "Same step in the ranking": one rule names each person's next step on both pages. Other specs move AP's
+// people on, so the step is read from one page and looked for on the other, not written here.
+test('Scenario: Each next step is a real action, the same one the job’s ranking shows', async ({ page }) => {
+  await signIn(page, { email: AP });
+  const steps: string[] = [];
+  await page.goto('/app/candidates');
+  for (const name of ['Sara Al Qahtani', 'Arjun Menon']) {
+    const step = personRow(page, name).locator(`[aria-label$=", ${name}"]`);
+    await expect(step).toHaveCount(1);
+    steps.push((await step.getAttribute('aria-label')) ?? '');
+  }
+  await expect(page.getByRole('table').getByText('Not yet available')).toHaveCount(0);
+  await page.goto('/app/jobs');
+  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
+  const ranking = page.getByRole('table', { name: 'Ranked candidates' });
+  for (const step of steps) await expect(ranking.locator(`[aria-label="${step}"]`)).toHaveCount(1);
 });
 
 // The fold's own mutation check is in people.test.ts; this proves it on the seeded database.
@@ -152,7 +170,7 @@ test('Scenario: Search: finds by name, and the text is in no URL or browser stor
 test('Scenario: A profile opens from All people', async ({ page }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/candidates?view=all');
-  await personRow(page, 'Sara Al Qahtani').getByRole('link', { name: 'Sara Al Qahtani' }).click();
+  await personRow(page, 'Sara Al Qahtani').getByRole('link', { name: 'Sara Al Qahtani', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
 });
 

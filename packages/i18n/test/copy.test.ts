@@ -48,11 +48,18 @@ describe('the message catalogue', () => {
     'interview fewer people',
     'Always.',
     'still honest',
+    // One score notation, "68 of 100, up to 84", and one name per thing (AIV-P1-328)
+    // SAFETY: mutation check: clientPack.simple.matchLabel back to "{match}% match" -> never says "% match" failed
+    '% match',
+    'match %',
+    '% best',
+    'evidence score',
+    'industry pack',
   ])('never says "%s"', (phrase) => {
     expect(matching((text) => text.toLowerCase().includes(phrase.toLowerCase()))).toEqual([]);
   });
 
-  it('says "job", "hiring owner" and "industry pack": never "role" for a job, "hiring manager" or "domain pack"', () => {
+  it('says "job", "hiring owner" and "industry kit": never "role" for a job, "hiring manager" or "domain pack"', () => {
     expect(
       matching((text) => /\broles?\b/i.test(withoutArgs(text))).filter((key) => !MEMBER_ROLE_KEYS.has(key)),
     ).toEqual([]);

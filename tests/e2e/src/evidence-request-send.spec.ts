@@ -52,7 +52,7 @@ test('Scenario: Send one request: the template is rewritten, follow-up turned of
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: DANIEL }).click();
+  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: DANIEL, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: DANIEL })).toBeVisible();
   const url = new URL(page.url());
   const ids = [url.pathname.split('/').at(-1) ?? '', url.searchParams.get('job') ?? ''] as const;

@@ -21,7 +21,10 @@ const preview = (page: Page) => page.getByRole('region', { name: 'Preview: evide
 async function openSara(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await page.getByRole('table', { name: 'Ranked candidates' }).getByRole('link', { name: 'Sara Al Qahtani' }).focus();
+  await page
+    .getByRole('table', { name: 'Ranked candidates' })
+    .getByRole('link', { name: 'Sara Al Qahtani', exact: true })
+    .focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani' })).toBeVisible();
   const url = new URL(page.url());

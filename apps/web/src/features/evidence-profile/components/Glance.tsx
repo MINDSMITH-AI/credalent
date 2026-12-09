@@ -22,14 +22,26 @@
 // - a strength resting only on a claim reads "from the CV, not yet checked", and each skill bar's claim is striped and
 //   named that way; nothing a claim says moves the match (AGENTS.md 1.6);
 // - each bar shows "proven / needed", not the board's "5 / 4" for a claim: the claim is the striped part, in words in
-//   the bar's name.
+//   the bar's name;
+// - the score is the shared ScoreWithUncertainty, "68 of 100 backed by evidence · up to 84 if claims hold", not the
+//   board's match ring, and each dot of "Where {name} stands" is named "68 of 100 backed by evidence" (AIV-P1-328: one
+//   notation everywhere).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, MatchRing, NeedLevelBar, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  NeedLevelBar,
+  ReviewBadge,
+  ScoreWithUncertainty,
+  ValueBasis,
+  buttonClassName,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { compareHref } from '@/features/compare/domain/compare.ts';
+import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import { rowName, type CandidateRow, type Skill } from '@/features/ranking/domain/ranking.ts';
 import { gap, scored, strengths, suggestion, topPick, verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import type { CvFacts as Facts } from '../domain/cvFacts.ts';
@@ -102,17 +114,6 @@ export function GlanceSummary({
           </p>
         ) : (
           <div className="flex flex-[2_1_420px] flex-wrap items-center gap-5">
-            <MatchRing
-              value={score.backedScore}
-              label={
-                score.upperBound > score.backedScore
-                  ? t('score.backedUpToCompact', { backed: score.backedScore, upTo: score.upperBound })
-                  : t('score.backed', { backed: score.backedScore })
-              }
-              unit={t('ranking.simple.matchUnit')}
-              percentSign={t('ranking.simple.percentSign')}
-              unavailableLabel={t('score.unavailable')}
-            />
             <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">
               <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
                 <span className="tabular-nums">
@@ -124,6 +125,15 @@ export function GlanceSummary({
               <p className="font-display text-section font-bold text-text">
                 {t(`evidenceProfile.simple.line.${suggestionLine(score, topPick(rows) === row?.personId)}`, { name })}
               </p>
+              {/* The shared bar in formatScore's words, built here: the ranking's index imports this feature, so no second edge. */}
+              <ScoreWithUncertainty
+                backed={score.backedScore}
+                upTo={score.upperBound}
+                backedLabel={() => formatScore(t, scoreOf(score)).caption}
+                captionLabel={() => formatScore(t, scoreOf(score)).caption}
+                upToLabel={() => formatScore(t, scoreOf(score)).upTo ?? ''}
+                unavailableLabel={t('score.unavailable')}
+              />
             </div>
           </div>
         )}
@@ -260,9 +270,10 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
           })}
         </ol>
         <p aria-hidden="true" className="flex justify-between text-meta text-text-2 tabular-nums">
-          <span>{t('ranking.simple.percent', { value: low })}</span>
-          <span>{t('ranking.simple.percent', { value: Math.round((low + 100) / 2) })}</span>
-          <span>{t('ranking.simple.percent', { value: 100 })}</span>
+          {/* The score scale, out of 100: bare numbers, never percentages (AIV-P1-328). */}
+          <span>{low}</span>
+          <span>{Math.round((low + 100) / 2)}</span>
+          <span>{100}</span>
         </p>
       </section>
     </Card>

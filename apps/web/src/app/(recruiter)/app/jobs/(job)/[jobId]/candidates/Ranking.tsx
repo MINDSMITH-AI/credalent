@@ -82,6 +82,8 @@ export function Ranking({
           onInvite={onInvite}
           onRequestEvidence={requestUnbacked}
           skills={data.competencies?.length}
+          // One primary button per view: while a preview is open, its Confirm is (AIV-P1-332).
+          primary={choose.preview === null && pack.preview === null && request.status === 'idle'}
         />
       )}
       {anyScored && (

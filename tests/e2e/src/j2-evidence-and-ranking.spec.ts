@@ -93,7 +93,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   // Ranking: Sara first, 68 backed, up to 84 if her claims hold.
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
+  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(9);
   const first = table(page).getByRole('row').nth(1);
   await expect(first).toContainText('Sara Al Qahtani');
   await expect(first).toContainText('68');
@@ -120,7 +120,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   // Sara's profile: why she ranks there.
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  const saraLink = table(page).getByRole('link', { name: 'Sara Al Qahtani' });
+  const saraLink = table(page).getByRole('link', { name: 'Sara Al Qahtani', exact: true });
   await hydrated(saraLink); // a click before React has hydrated the link is lost
   await saraLink.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani', exact: true })).toBeVisible({
@@ -339,7 +339,7 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   await ranking();
   await expect(maria()).toBeVisible();
   // Her cost claim counts zero: 60 backed, up to 100 if it holds, third.
-  await expect(maria()).toContainText(/^Select Maria Santos3Maria Santos.*60%up to 100 if claims hold/s);
+  await expect(maria()).toContainText(/^Select Maria Santos3Maria Santos.*60 of 100up to 100 if claims hold/s);
 
   const portal = await page.context().newPage();
   await portal.goto(portalPath(token));
@@ -373,10 +373,10 @@ test('J2 evidence loop: a bulk request after its preview, the candidate answers,
   // The ranking moved, and her profile shows the new evidence as sent by her.
   await ranking();
   // Her link is evidence of medium strength: 100 backed, no claim left, first.
-  await expect(maria()).toContainText(/^Select Maria Santos1Maria Santos.*100%Re-assess/s);
+  await expect(maria()).toContainText(/^Select Maria Santos1Maria Santos.*100 of 100/s);
   await expect(maria()).not.toContainText('up to');
   await expectAccessibleInBothThemes(page);
-  await maria().getByRole('link', { name: 'Maria Santos' }).click();
+  await maria().getByRole('link', { name: 'Maria Santos', exact: true }).click();
   const card = await openCard(page, 'Cost and reliability');
   await expect(card.getByText('Sent by the candidate').first()).toBeVisible();
   await expectAccessibleInBothThemes(page);

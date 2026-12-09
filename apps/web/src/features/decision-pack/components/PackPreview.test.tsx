@@ -193,9 +193,9 @@ describe('PackPreview', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(rows).toEqual([
-      'Sara Al Qahtani · 68 of 100 backed by evidence · up to 84 if claims holdHighest evidence score in this pack.Strength: The candidate authored 412 of 460 commits in llm-eval-harness. · Source: llm-eval-harnessRisk: Cost and reliability is a claim with nothing to inspect. · Source: the assessment',
-      'Arjun Menon · 64 of 100 backed by evidence · up to 76 if claims hold4 points below Sara Al Qahtani on evidence score.Summary unavailable',
-      'Huda Al Mansoori · 61 of 100 backed by evidence · up to 82 if claims hold3 points below Arjun Menon on evidence score.Preparing summary',
+      'Sara Al Qahtani · 68 of 100 backed by evidence · up to 84 if claims holdHighest score in this pack.Strength: The candidate authored 412 of 460 commits in llm-eval-harness. · Source: llm-eval-harnessRisk: Cost and reliability is a claim with nothing to inspect. · Source: the assessment',
+      'Arjun Menon · 64 of 100 backed by evidence · up to 76 if claims hold4 points below Sara Al Qahtani.Summary unavailable',
+      'Huda Al Mansoori · 61 of 100 backed by evidence · up to 82 if claims hold3 points below Arjun Menon.Preparing summary',
     ]);
   });
 
@@ -358,7 +358,7 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
     const tiles = within(screen.getByRole('region', { name: 'At a glance' }));
     const items = tiles.getAllByRole('listitem').filter((li) => li.parentElement?.parentElement?.tagName === 'SECTION');
     expect(items).toHaveLength(4);
-    expect(tile('Top evidence score').textContent).toBe('Top evidence score16ObservedSara Al Qahtani, out of 100');
+    expect(tile('Top score').textContent).toBe('Top score16ObservedSara Al Qahtani, out of 100');
     expect(tile('Competencies met').textContent).toBe(
       'Competencies met0 of 5ObservedNo one is backed at the level needed yet',
     );
@@ -455,8 +455,8 @@ describe('PackPreview: the top of the shortlist (AIV-P1-175)', () => {
 
   it('Scenario Outline: every member’s backed score is 0', () => {
     show({ members: meridian.members.map((m) => ({ ...m, backedScore: 0 })) });
-    expect(tile('Top evidence score').textContent).toBe(
-      'Top evidence score0ObservedNo one in this pack has inspected work yet. That is a gap to close, not a reason to pass.',
+    expect(tile('Top score').textContent).toBe(
+      'Top score0ObservedNo one in this pack has inspected work yet. That is a gap to close, not a reason to pass.',
     );
   });
 
@@ -531,11 +531,11 @@ describe('PackPreview: the candidate cards (AIV-P1-176)', () => {
   it('Scenario: A card in proven-score order with cited, highlighted evidence', () => {
     const list = cards();
     expect(
-      list.getByText('In order of evidence score. A claim counts zero until someone can inspect it.'),
+      list.getByText('In order of the score backed by evidence. A claim counts zero until someone can inspect it.'),
     ).toBeTruthy();
     const [sara, arjun] = list.getAllByRole('region');
     if (!sara || !arjun) throw new Error('two cards');
-    expect(sara.textContent).toMatch(/^1Sara Al QahtaniHighest evidence score in this pack/);
+    expect(sara.textContent).toMatch(/^1Sara Al QahtaniHighest score in this pack/);
     expect(
       within(sara).getByRole('img', { name: '16 of 100 backed by evidence · up to 41 if claims hold' }),
     ).toBeTruthy();

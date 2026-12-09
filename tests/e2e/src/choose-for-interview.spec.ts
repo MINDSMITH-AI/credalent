@@ -22,6 +22,8 @@ import { approvedWorkspace } from './workspaces.ts';
 // yet scored. The scores follow the scoring formula, not the ticket's illustrative 55 and 49.
 
 let creator: string;
+/** Omar's application: he is not assessed, so not in the table (AIV-P1-322); a selection in the URL still holds him. */
+let omarApplication = '';
 
 const competency = (name: string, weightPercent: number, levelNeeded: number): Competency => ({
   name,
@@ -67,7 +69,7 @@ test.beforeAll(async () => {
       if (!rubric) throw new Error('The rubric was not approved.');
       const idOf = (name: string) => rubric.competencies.find((c) => c.name === name)?.id ?? '';
       for (const [i, name] of ['Daniel Novak', 'Priya Nair', 'Omar Al Suwaidi', 'Maria Santos'].entries()) {
-        const { personId } = await receiveConfirmed(intake, ctx, {
+        const { personId, applicationId } = await receiveConfirmed(intake, ctx, {
           jobId: job.id,
           person: {
             displayName: name,
@@ -77,6 +79,7 @@ test.beforeAll(async () => {
           source: 'linkedin',
           fileIds: [crypto.randomUUID()],
         });
+        if (name === 'Omar Al Suwaidi') omarApplication = applicationId;
         if (i > 1) continue;
         for (const [competencyName, level, kind] of [
           ['Python service engineering', 5, 'repository'],
@@ -129,7 +132,7 @@ async function openRanking(page: Page) {
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(5);
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(3);
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
@@ -138,7 +141,7 @@ const preview = (page: Page) => page.getByRole('region', { name: /^Preview: / })
 // SAFETY: mutation check: dropped clearSelection() from useChooseController's onConfirm -> this test failed (2 rows stayed checked)
 test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   const table = await openRanking(page);
-  await table.getByRole('checkbox', { name: 'Select all 4 shown' }).focus();
+  await table.getByRole('checkbox', { name: 'Select all 2 shown' }).focus();
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const box = table.getByRole('checkbox', { name: `Select ${name}` });
     await expect(async () => {
@@ -189,9 +192,11 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(page).toHaveURL((url) => !url.searchParams.has('selected'));
-  // Everyone else stays in the ranking, unchanged.
+  // Everyone else stays on the page, unchanged: not assessed yet, named under the table (AIV-P1-322).
   for (const name of ['Omar Al Suwaidi', 'Maria Santos'])
-    await expect(table.getByRole('row').filter({ hasText: name })).not.toContainText('Chosen for interview');
+    await expect(
+      page.getByRole('list', { name: 'Not assessed yet' }).getByRole('listitem').filter({ hasText: name }),
+    ).not.toContainText('Chosen for interview');
 
   await page.goto('/app/interviews?show=list');
   const interviews = page.getByRole('table', { name: 'Interviews' });
@@ -254,11 +259,9 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     const table = await openRanking(page);
-    // A click before the page hydrates is lost; check() does nothing once the box is ticked, so it is safe to repeat.
-    await expect(() =>
-      table.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' }).check({ timeout: 1000 }),
-    ).toPass();
-    await bar(page).getByRole('button', { name: 'Invite to interview' }).click();
+    // Omar is not assessed, so not in the table (AIV-P1-322): My desk's "Invite all" link (`?invite=`) still opens the
+    // preview for him, which is the preview's not-scored branch.
+    await page.goto(`${new URL(page.url()).pathname}?invite=${omarApplication}`);
     await expect(preview(page)).toContainText('Omar Al SuwaidiNot started: no CV was added');
     await expect(preview(page)).not.toContainText('No evidence gap');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -269,8 +272,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     await preview(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(preview(page)).toHaveCount(0);
-    await expect(table.getByRole('row').filter({ hasText: 'Omar Al Suwaidi' })).not.toContainText(
-      'Chosen for interview',
-    );
+    await expect(table).not.toContainText('Omar Al Suwaidi');
+    await expect(page.getByRole('list', { name: 'Not assessed yet' })).not.toContainText('Chosen for interview');
   });
 }

@@ -416,7 +416,7 @@ for (const theme of themes) {
     await expect(page.getByRole('button', { name: 'Submit scorecard' })).not.toHaveClass(/\bbg-action\b/);
     await expectAccessible(page);
     const before = await rankedRow(page, theme);
-    await expect(before.row).toContainText('55%up to 75 if claims hold');
+    await expect(before.row).toContainText('55 of 100up to 75 if claims hold');
     await before.tab.close();
 
     const fill = proposals(page).getByRole('button', { name: 'Fill the scorecard' });
@@ -451,11 +451,11 @@ for (const theme of themes) {
     await expect(card(page, 'Cost and reliability').getByRole('radio', { checked: true })).toHaveCount(0);
     await expectAccessible(page);
     const filled = await rankedRow(page, theme);
-    await expect(filled.row).toContainText('55%up to 75 if claims hold');
+    await expect(filled.row).toContainText('55 of 100up to 75 if claims hold');
     await filled.tab.close();
 
     // The interviewer submits as usual: the preview first, then the unrated competency asks before anything is sent.
-    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('Evidence score 55 to 75, out of 100.');
+    await expect(effect(page).locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
     const submit = page.getByRole('button', { name: 'Submit scorecard' });
     await submit.focus();
     await page.keyboard.press('Enter');
@@ -470,7 +470,7 @@ for (const theme of themes) {
     ).toBeVisible();
     await expectAccessible(page);
     // The interview backs the level needed, which is all the claim could add (AIV-P1-271): 75, with no range left.
-    await expect((await rankedRow(page, theme)).row).toContainText('75%');
+    await expect((await rankedRow(page, theme)).row).toContainText('75 of 100');
   });
 }
 

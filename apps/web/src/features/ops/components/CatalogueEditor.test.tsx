@@ -184,7 +184,7 @@ describe('the draft', () => {
       />,
     );
     const group = screen.getByRole('group', { name: 'Default suggestion for' });
-    expect(within(group).getByRole('alert').textContent).toBe('At most 4 default suggestions per job type in a pack.');
+    expect(within(group).getByRole('alert').textContent).toBe('At most 4 default suggestions per job type in a kit.');
   });
 });
 

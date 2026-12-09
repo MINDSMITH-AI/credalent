@@ -198,7 +198,9 @@ for (const theme of themes)
       'Shortlist to sendFalcon Pay is waitingSend shortlist',
     ]);
     const qa = jobCard(page, 'QA Automation Engineer');
-    await expect(qa.getByRole('img', { name: '82% best' })).toBeVisible();
+    // AIV-P1-328: the highest score in the one notation, never "82% best".
+    await expect(qa.getByRole('img', { name: /^82 of 100 backed by evidence/ })).toBeVisible();
+    await expect(qa).toContainText('Highest score');
     await expect(qa).toContainText('Falcon Pay · 7 CVs');
     await expect(qa).toContainText('3 to interview · 2 to verify');
     // Each bucket says its name and count in words, never colour alone.

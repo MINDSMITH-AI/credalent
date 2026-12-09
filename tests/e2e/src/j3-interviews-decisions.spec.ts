@@ -26,7 +26,7 @@ import { approvedWorkspace } from './workspaces.ts';
 //
 // Where the app differs from the ticket's illustrative Gherkin (the harness types the artboards' figures; this
 // workspace computes its own with the assessment):
-//  - Clearly shown adds Medium evidence to a claim that counted zero: "Evidence score 55 to 75", ranking 75, not 55 to 61.
+//  - Clearly shown adds Medium evidence to a claim that counted zero: "From 55 to 75 of 100 backed by evidence", ranking 75, not 55 to 61.
 //  - The recording date is today's, not 18 Nov 2026.
 //  - Recording decisions locks the pack, and a client can only answer an undecided pack: so the client chooses and
 //    sends first, the recruiter sees it on My desk and records decisions, then the pack is shared again and the client
@@ -266,7 +266,7 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     await expect(clearly).toBeChecked({ timeout: 500 });
   }).toPass();
   await card.getByLabel('What you saw or heard').fill('Walked through the 200-question set he built');
-  await expect(effect.locator('[aria-live="polite"]')).toHaveText('Evidence score 55 to 75, out of 100.');
+  await expect(effect.locator('[aria-live="polite"]')).toHaveText('From 55 to 75 of 100 backed by evidence.');
   await page.getByRole('radiogroup', { name: 'Next-stage recommendation' }).getByRole('radio').first().check();
   await expectAccessible(page);
 

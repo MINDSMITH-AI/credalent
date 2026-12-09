@@ -9,8 +9,9 @@
 //   Desk's one model of where people are, so the legend uses their words; each card also shows an "Observed" marker;
 // - a job nobody is assessed on is a compact card: title, "No one assessed yet" and its one action, with no ring, bar
 //   or legend (AIV-P1-379);
-// - the ring is the shared MatchRing (104 px, unit "best"), not a 76 px copy; with nobody assessed it reads "No one
-//   assessed yet" instead of a figure (AGENTS.md 1.7);
+// - the highest score is the shared ScoreWithUncertainty under "Highest score", "82 of 100 backed by evidence · up to
+//   90 if claims hold", not the board's "82% best" ring (AIV-P1-328: one notation everywhere); with nobody assessed it
+//   reads "No one assessed yet" instead of a figure (AGENTS.md 1.7);
 // - "Send shortlist" and "Decide Round 2" open the job's pack (the send-shortlist page is AIV-P1-268), "Review top 3"
 //   and "Request evidence from N" its ranking, "Add CVs" its Add CVs page; a hiring owner, who neither sends nor invites,
 //   gets "Decide Round 2" or "Open candidates" (its ranking); each action is a secondary button (one primary per
@@ -23,9 +24,10 @@
 //   is a button posting the audited switch, never a link carrying a workspace id.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { MatchRing, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import { ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { Score } from '@/features/ranking';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { SUGGESTIONS, type Suggestion } from '@/features/ranking/domain/simple.ts';
 import type { DemoWorkspace, JobCard, NextStep } from '../domain/desk.ts';
@@ -64,7 +66,6 @@ function Legend({ counts }: { counts: JobCard['counts'] }) {
 
 function Card({ job }: { job: JobCard }) {
   const t = useTranslations('desk.simple');
-  const percentSign = useTranslations('ranking.simple')('percentSign');
   const observed = useTranslations('ranking')('observed');
   const total = SUGGESTIONS.reduce((sum, s) => sum + job.counts[s], 0);
   const action = 'count' in job.next ? t(job.next.kind, { count: job.next.count }) : t(job.next.kind);
@@ -88,22 +89,17 @@ function Card({ job }: { job: JobCard }) {
     );
   return (
     <li className="flex flex-col gap-3.5 rounded-card border border-border bg-surface p-5 shadow-1">
-      <div className="flex items-center gap-4">
-        <MatchRing
-          value={job.best}
-          label={t('bestLabel', { value: job.best })}
-          unit={t('best')}
-          percentSign={percentSign}
-          unavailableLabel={t('noBest')}
-        />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="text-card font-bold">{job.title}</h3>
-          <span className="text-meta text-text-2">
-            {job.client
-              ? t('clientCvs', { client: job.client, count: job.cvs, assessed: job.assessed })
-              : t('cvs', { count: job.cvs, assessed: job.assessed })}
-          </span>
-        </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h3 className="text-card font-bold">{job.title}</h3>
+        <span className="text-meta text-text-2">
+          {job.client
+            ? t('clientCvs', { client: job.client, count: job.cvs, assessed: job.assessed })
+            : t('cvs', { count: job.cvs, assessed: job.assessed })}
+        </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className="text-meta font-semibold text-text-2">{t('best')}</span>
+        <Score score={job.best} />
       </div>
       <div
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a drawn bar, named with every count in words
