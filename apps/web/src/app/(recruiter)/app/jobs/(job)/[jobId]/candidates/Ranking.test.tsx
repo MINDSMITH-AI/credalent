@@ -436,6 +436,17 @@ describe('Scenario: Filter by missing evidence', () => {
   });
 });
 
+// AIV-P1-322 "Empty job": no applications, so no counts, no "not assessed" line, and "Add CVs".
+describe('Scenario: Empty job', () => {
+  it('says there are no candidates yet and offers "Add CVs"', () => {
+    showRanking([]);
+    expect(within(table()).getByText(/^No candidates yet\. Add CVs to see the ranking\./)).toBeTruthy();
+    expect(within(table()).getByRole('link', { name: 'Add CVs' }).getAttribute('href')).toBe(`/app/jobs/${JOB}/import`);
+    expect(screen.queryByRole('heading', { name: /not assessed yet/ })).toBeNull();
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+  });
+});
+
 describe('Scenario: Job without an approved scoring guide', () => {
   it('says "Starts after scoring guide approval" with a link "Send scoring guide for approval" to the scoring guide, and keeps applicants listed', () => {
     showRanking([{ id: 'a9', personId: 'p9', name: 'Huda Rahman', stage: 'new', score: null }], true);
