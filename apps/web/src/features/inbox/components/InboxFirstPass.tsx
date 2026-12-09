@@ -16,7 +16,14 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
   return (
     <>
       <SuccessBanner>{done !== null && t('done', { count: done })}</SuccessBanner>
-      {preview ? (
+      {people.length > 0 && (
+        <div>
+          <Button variant="primary" onClick={firstPass.onPreview}>
+            {t('run', { count: people.length })}
+          </Button>
+        </div>
+      )}
+      {preview && (
         <PreviewBanner
           key={firstPass.opened}
           level={2}
@@ -38,14 +45,6 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
             ))}
           </ul>
         </PreviewBanner>
-      ) : (
-        people.length > 0 && (
-          <div>
-            <Button variant="primary" onClick={firstPass.onPreview}>
-              {t('run', { count: people.length })}
-            </Button>
-          </div>
-        )
       )}
       {firstPass.everyoneDone && (
         <p className="text-body">

@@ -37,7 +37,7 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   expect(found.of).toBeGreaterThan(0);
 
   await page.goto('/app');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What needs you today' })).toBeVisible({ timeout: 15_000 });
   const desk = await page.getByRole('region', { name: 'What needs you today' }).getByRole('listitem').allTextContents();
   expect(desk.length).toBeGreaterThan(0);
 

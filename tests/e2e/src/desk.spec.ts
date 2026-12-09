@@ -232,7 +232,8 @@ test('Scenario: Every action is reachable by keyboard in reading order, with a v
   ];
   const reached: string[] = [];
   await page.getByRole('heading', { level: 1 }).click();
-  for (let i = 0; i < 40 && reached.length < wanted.length; i++) {
+  // The page header sits outside main since AIV-P1-334, so Tab crosses the sidebar first.
+  for (let i = 0; i < 80 && reached.length < wanted.length; i++) {
     await page.keyboard.press('Tab');
     const focused = await page.evaluate(() => {
       const el = document.activeElement;

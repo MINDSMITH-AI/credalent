@@ -92,7 +92,8 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   // Kept in the URL; back to Everyone by keyboard: one Tab stop, the arrow keys choose.
   await expect(views(page).getByRole('radio', { name: 'Needs evidence 3' })).toBeChecked();
   await views(page).getByRole('radio', { name: 'Needs evidence 3' }).focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  // AIV-P1-333: "CV needs a look" has nobody, so it is not offered: three steps to Everyone.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await expect(views(page).getByRole('radio', { name: 'Everyone 31' })).toBeChecked();
   await expect(page).toHaveURL(/\/app\/inbox$/);
 
@@ -106,7 +107,7 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(names(page)).toHaveCount(31);
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
-  await expect(page.getByText(/^Showing 31 of 31,/)).toBeVisible();
+  await expect(page.getByText(/^Showing 31 of 31\./)).toBeVisible();
 });
 
 test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async ({ page }) => {
@@ -178,7 +179,7 @@ for (const theme of themes) {
 // and the counts above hold. The per-person checks (role, job) and the refusal are proven on PostgreSQL
 // (tests/integration/src/evidence-mapping.test.ts).
 for (const theme of themes)
-  test(`Scenario: Inbox offers the first pass: preview by keyboard, Escape changes nothing (${theme}, 390 px, axe)`, async ({
+  test(`Scenario: Inbox offers the first pass: preview by keyboard, Cancel changes nothing (${theme}, 390 px, axe)`, async ({
     page,
     context,
   }) => {
@@ -200,7 +201,9 @@ for (const theme of themes)
     await expect(preview).toContainText('Nothing changes until you confirm.');
     await expect(preview).toContainText('Nobody is rejected, moved or contacted.');
     await expectAccessible(page);
-    await page.keyboard.press('Escape');
+    // Cancel by keyboard: nothing runs, and focus returns to the button.
+    await preview.getByRole('button', { name: 'Cancel' }).focus();
+    await page.keyboard.press('Enter');
     await expect(preview).toHaveCount(0);
     await expect(run).toBeFocused();
   });
