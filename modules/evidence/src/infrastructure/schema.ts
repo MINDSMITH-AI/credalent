@@ -102,7 +102,8 @@ export const mapping = evidence
       rubricVersionId: uuid('rubric_version_id').notNull(),
       promptVersion: text('prompt_version').notNull(),
       model: text().notNull(),
-      // Up to three checks, each closing a gap or a capped item of this run; the text is candidate data (never logged).
+      // Up to three checks plus each second-source check (AIV-P1-273), at most one per rubric competency, each closing a
+      // gap or a capped item of this run; the text is candidate data (never logged).
       changes: jsonb().$type<StoredChange[]>().notNull(),
       // Sources left out of the model call as too long to read automatically (AIV-P2-062).
       tooLongSourceIds: uuid('too_long_source_ids')
@@ -121,7 +122,8 @@ export const mapping = evidence
     (t) => [
       unique('mapping_workspace_id_key').on(t.workspaceId, t.id),
       index('mapping_candidate_job_idx').on(t.workspaceId, t.candidateId, t.jobId, t.createdAt),
-      check('mapping_changes_check', sql`jsonb_array_length(${t.changes}) <= 3`),
+      // One check per competency at most, and a rubric has at most 100 (weights 1 to 100 that total 100).
+      check('mapping_changes_check', sql`jsonb_array_length(${t.changes}) <= 100`),
       check('mapping_uncited_link_count_check', sql`${t.uncitedLinkCount} >= 0`),
       tenantPolicy('mapping_tenant_isolation', t.workspaceId),
     ],

@@ -373,8 +373,9 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
       [PYTHON, 'not_found', scanned],
       [ARABIC, 'not_found', scanned],
     ]);
-    // Python 20 x 3 = 60, Arabic 15 x 3 = 45, Cost (claim, Supporting) 25 x 2 = 50; at most three.
-    const costItem = linked[1]?.id;
+    // Python 20 x 3 = 60, Arabic 15 x 3 = 45, Cost (claim, Supporting) 25 x 2 = 50; at most three, then Retrieval (40 x
+    // 1), kept past them because it is Medium only for want of a second source (AIV-P1-273), so a fourth check is stored.
+    const [retrievalItem, costItem] = linked.map((i) => i.id);
     const [python, arabic] = mapping?.gaps ?? [];
     expect(mapping?.changes).toEqual([
       { competencyId: PYTHON, closes: { gapId: python?.id }, text: null },
@@ -384,6 +385,11 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
         text: 'Ask for the billing dashboard behind the 40% figure.',
       },
       { competencyId: ARABIC, closes: { gapId: arabic?.id }, text: null },
+      {
+        competencyId: RETRIEVAL,
+        closes: { itemId: retrievalItem },
+        text: 'A second, independent source would make this Strong: a reference call from someone who saw the work, or a pull request another maintainer merged.',
+      },
     ]);
     // EvidenceMapped.v1 is in the outbox for the assessment (AIV-P1-031).
     expect(await rows(w1, sql`select payload from evidence.outbox where type = 'EvidenceMapped.v1'`)).toEqual([
