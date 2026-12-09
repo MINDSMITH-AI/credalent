@@ -299,8 +299,8 @@ async function openRanking(page: Page) {
   // passed on retry); its title comes with that render.
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  // The rows have streamed in, so focus stays where it is put.
-  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(6);
+  // The rows have streamed in, so focus stays where it is put: four assessed rows and Select all.
+  await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(5);
   return table;
 }
 const bar = (page: Page) => page.getByRole('region', { name: 'Bulk actions' });
