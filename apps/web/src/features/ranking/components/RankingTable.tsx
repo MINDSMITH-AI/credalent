@@ -200,10 +200,7 @@ const cells: (Omit<DataTableColumn<CandidateRow>, 'header'> & { id: ColumnId })[
   {
     id: 'suggestion',
     // A row with no evidence to score reads "Needs evidence", as its bucket counts it (AIV-P1-325).
-    cell: (row) =>
-      row.score || row.noEvidence ? (
-        <SuggestionBadge score={row.score ?? { backedScore: 0, verifiedScore: null }} />
-      ) : null,
+    cell: (row) => (row.score ? <SuggestionBadge score={row.score} /> : row.noEvidence ? <NeedsEvidenceBadge /> : null),
   },
   { id: 'meetsNeed', cell: scored((s) => <MeetsNeedCell score={s} />) },
   { id: 'confidence', cell: scored((s) => <ConfidenceCell score={s} />) },
@@ -704,6 +701,12 @@ function VerifiedCell({ score }: { score: CandidateScore }) {
   ) : (
     <span className="whitespace-nowrap tabular-nums">{t('simple.verifiedCell', { percent })}</span>
   );
+}
+
+/** A result citing no evidence (AIV-P1-325): its suggestion is to request evidence. */
+function NeedsEvidenceBadge() {
+  const t = useTranslations('ranking');
+  return <ReviewBadge review="moreEvidence" label={t('suggestion.moreEvidence')} />;
 }
 
 /** A suggestion orders attention: "Interview" reads supported, every other one informational, never a warning (1.5). */

@@ -287,10 +287,10 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   }
 }
 
-/** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
 /** How many hold a place, as the page counts them: a result citing no evidence holds none (AIV-P1-325). */
 const scoredCount = (ranking: RankRead[]) => ranking.filter((r) => !r.notYetScored).length;
 
+/** A row's facts; `ranking` is the whole ranking (never a pack's or a capped list), so positions and `of` match the page. */
 /** Where a claims-only band sits in the whole ranking; a band of one reads as its own position, like the ranking page (`tiedRank`). */
 function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
   const ranks = ranking.filter((r) => r.band?.from === band.from && r.band.to === band.to).map((r) => r.rank);

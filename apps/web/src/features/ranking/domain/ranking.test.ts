@@ -91,6 +91,7 @@ describe('toCandidateRows', () => {
   });
 
   // SAFETY: mutation check: dropped `row.noEvidence ? bucket === 'moreEvidence'` in filterRows -> this test failed
+  // (the missing-filter and count branches are asserted here too)
   it('a row with no evidence needs evidence: in that bucket, its count and every missing-evidence filter', () => {
     const listed = toCandidateRows(
       [applicant(5, 'Tarek Mansour'), applicant(2, 'Arjun Menon')],

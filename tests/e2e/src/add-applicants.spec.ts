@@ -230,6 +230,10 @@ test('Scenario: Filter by missing evidence', async ({ page }) => {
     /^Select Huda Al Mansoori3Huda Al Mansoori/,
     /^Select Daniel Novak4Daniel Novak/,
     /^Select Maria Santos5Maria Santos/,
+    // AIV-P1-325: with no evidence at all, every competency is missing evidence; newest application first.
+    /^Select Tarek MansourTarek Mansour/,
+    /^Select Omar Al SuwaidiOmar Al Suwaidi/,
+    /^Select Priya NairPriya Nair/,
   ]);
 });
 

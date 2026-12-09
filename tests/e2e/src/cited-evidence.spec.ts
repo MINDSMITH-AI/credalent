@@ -65,4 +65,9 @@ test("Scenario: Tarek's profile says Not yet scored, with no CV status and every
   // His assessment is done: no "Reading the CV" or "Assessing" status.
   await expect(fit).not.toContainText(/Reading|Assessing|Not started/);
   await expect(page.getByText('No evidence is cited for this competency yet.').first()).toBeVisible();
+  // The summary gives the Ranking's suggestion, and Request evidence leads: nothing is backed (AIV-P1-278).
+  const summary = page.getByRole('region', { name: 'At a glance' });
+  await expect(summary).toContainText('Needs evidence');
+  await expect(summary).toContainText('No evidence to score yet');
+  await expect(summary.getByRole('button').first()).toHaveText(/^Request evidence/);
 });

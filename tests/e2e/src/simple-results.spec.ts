@@ -51,7 +51,7 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await expect(table).not.toContainText('Verify first');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /^Verify first/ })).toBeChecked();
-  // Each keeps their overall rank. Tarek, with no evidence, is not yet scored (AIV-P1-325) and in no bucket.
+  // Each keeps their overall rank. Tarek, with no evidence, is not yet scored and in Needs evidence (AIV-P1-325).
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('1Sara Al Qahtani');
   await expect(rows.nth(1)).toContainText('2Arjun Menon');

@@ -685,7 +685,8 @@ describe('Feature: Publish a job on the candidate site', () => {
       action: 'job.published',
       actor: { type: 'user', id: RANA },
       occurredAt: NOW,
-      after: { published: true, publicDescriptor: 'A BNPL fintech' },
+      // AIV-P1-374: contract and work pattern are audited with the publication.
+      after: { published: true, publicDescriptor: 'A BNPL fintech', contract: null, workPattern: null },
     });
     // AIV-P1-015: JobPublished.v1 in the same transaction, and the header's "View public listing" slug.
     expect(await listingEvents(sae())).toEqual(['JobPublished.v1']);
