@@ -1939,19 +1939,19 @@ describe('Feature: Trade-offs between compared candidates', () => {
     expect(report.rates.citationValidity).toBe(1);
   });
 
-  const HUDA = 'is the only one compared with independently checked work on Arabic and bilingual NLP.';
+  const HUDA = 'is the only one compared with verified work on Arabic and bilingual NLP.';
 
   // SAFETY: mutation check: keptTradeoffs returned the model's quote in place of the facts line -> this test failed
   // SAFETY: mutation check: keptTradeoffs returned the model's quote in place of the whole excerpt -> this test failed
   it('keeps each pick as it stands in its source: the whole facts line, the whole excerpt, each said once', () => {
     const given = {
       candidates: [
-        { statements: [tradeoffSaid('S1', 'has independently checked work on Retrieval and evaluation.')] },
+        { statements: [tradeoffSaid('S1', 'has verified work on Retrieval and evaluation.')] },
         { statements: [tradeoffSaid('S4', 'still rests on claims for Cost and reliability.')] },
         {
           statements: [
             tradeoffSaid('S7', 'the only one compared'),
-            tradeoffSaid('S7', 'independently checked work on Arabic'),
+            tradeoffSaid('S7', 'verified work on Arabic'),
             // A part of an excerpt could change what it says: "not public" quoted as "public".
             tradeoffSaid('S9', 'public and documented'),
           ],

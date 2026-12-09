@@ -20,7 +20,7 @@ export type TradeoffFacts = {
 };
 
 /**
- * Each compared candidate's facts, in the order given: where they alone have independently checked work, where else
+ * Each compared candidate's facts, in the order given: where they alone have verified work, where else
  * they have it, where they are below the level the job needs, what still rests on a claim and, with none of those, that
  * they are at the job's level. `names` are the approved rubric's competency names by id; `evidence[i]` is candidate i's.
  */
@@ -42,10 +42,10 @@ export function tradeoffFacts(
     const mine = checkedIds[i] ?? new Set<string>();
     const facts: [string, string[]][] = [
       [
-        'is the only one compared with independently checked work on',
+        'is the only one compared with verified work on',
         list((c) => mine.has(c.competencyId) && alone(c.competencyId)),
       ],
-      ['has independently checked work on', list((c) => mine.has(c.competencyId) && !alone(c.competencyId))],
+      ['has verified work on', list((c) => mine.has(c.competencyId) && !alone(c.competencyId))],
       ['is below the level the job needs on', list((c) => c.proven.level < c.levelNeeded)],
       ['still rests on claims for', list((c) => c.claimedLevel > c.proven.level)],
     ];
