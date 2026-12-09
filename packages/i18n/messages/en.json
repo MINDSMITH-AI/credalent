@@ -1268,6 +1268,7 @@
   },
   "zone": {
     "gulf": "Gulf time",
+    "utc": "UTC",
     "city": "{city} time"
   },
   "jobsList": {
@@ -1332,8 +1333,6 @@
   },
   "ops": {
     "title": "Credalent operations",
-    "signedIn": "Signed in as a Credalent operator.",
-    "operator": "Operator",
     "metadataOnly": "Platform metadata only. Candidate data never appears here.",
     "home": {
       "tiles": "Platform counts",
@@ -1364,10 +1363,11 @@
     },
     "nav": {
       "label": "Operations",
+      "title": "Platform admin",
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
-      "master-data": "Master data",
+      "master-data": "Competency library",
       "audit": "Audit log",
       "quality": "Scoring quality"
     },
@@ -1397,6 +1397,8 @@
         "rejected": "Not approved"
       },
       "synthetic": "Synthetic",
+      "identity": "ID {id} · Created by {creator}",
+      "noCreator": "— Not recorded",
       "createdOn": "{value, date, fullDate}",
       "count": "{count, number}",
       "empty": "No workspaces yet.",
@@ -1442,7 +1444,6 @@
         "days": "AI tokens, last 7 UTC days",
         "day": "Day (UTC)",
         "tokens": "Tokens",
-        "basis": "Basis",
         "change": "Change the daily AI budget",
         "newBudget": "New daily budget (tokens)",
         "hint": "Between {min, number} and {max, number} tokens per UTC day.",
@@ -1509,8 +1510,8 @@
       }
     },
     "catalogue": {
-      "title": "Master data",
-      "description": "The lists that suggest each new job’s competencies. A save is live to recruiters at once.",
+      "title": "Competency library",
+      "description": "The lists that suggest each new job’s competencies. Every save is live to recruiters at once and recorded as a new version in the history.",
       "jobTypes": "Job types · version {version, number}",
       "columns": {
         "jobType": "Job type",
@@ -1584,6 +1585,9 @@
         "addCompetency": "Add a competency",
         "editCompetency": "Edit competency",
         "edit": "Edit",
+        "keyLabel": "Key",
+        "copyKey": "Copy key {key}",
+        "keyCopied": "Key {key} copied",
         "editNamed": "Edit {name}",
         "removeNamed": "Retire {name}",
         "addCompetencyTo": "Add a competency to {name}",
@@ -1845,19 +1849,19 @@
       "anyOperator": "Any operator",
       "target": "Record",
       "targetHint": "The id of a workspace or another record, copied from its page.",
-      "from": "From (UTC)",
-      "to": "To (UTC)",
+      "from": "From ({zone})",
+      "to": "To ({zone})",
       "apply": "Apply filters",
       "clear": "Clear filters",
       "columns": {
-        "time": "Time (UTC)",
+        "time": "Time ({zone})",
         "operator": "Operator",
         "action": "Action",
         "target": "Target",
         "reason": "Reason",
         "change": "Before → after"
       },
-      "time": "{time} (UTC)",
+      "time": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
       "noName": "Name not set",
       "none": "— Not recorded",
       "workspace": "Workspace {id}",
