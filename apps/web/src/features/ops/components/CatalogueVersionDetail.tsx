@@ -25,7 +25,10 @@ export function CatalogueVersionDetail({
   const t = useTranslations('ops.catalogue.history');
   const timeZone = useTimeZone();
   const facts: [string, ReactNode][] = [
-    [t('columns.publishedAt', { timeZone: zoneLabel(timeZone) }), t('publishedAt', { at: summary.publishedAt })],
+    [
+      t('columns.publishedAt', { timeZone: zoneLabel(timeZone) }),
+      t('publishedAt', { at: summary.publishedAt, zone: zoneLabel(timeZone) }),
+    ],
     [t('columns.publishedBy'), <Publisher key="by" row={summary} />],
     [t('columns.reason'), summary.reason],
     [t('columns.changes'), <Changes key="changes" row={summary} />],

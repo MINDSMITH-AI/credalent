@@ -154,7 +154,7 @@ describe('Schedule dialog', () => {
     await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '11:30');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
     expect(within(dialog).getByRole('alert').textContent).toContain(
-      'Lina Haddad already has an interview at this time (Sat 21 Nov, 11:00)',
+      'Lina Haddad already has an interview at this time (Sat 21 Nov, 11:00 Gulf time)',
     );
     expect(schedule).toHaveBeenLastCalledWith({
       interviewId: daniel.id,
@@ -291,7 +291,7 @@ describe('Reschedule', () => {
   it('opens on the booked time with no interviewer or link to change, and posts the old and the new time', async () => {
     const move = vi.fn(async (): Promise<ScheduleResult> => ({ ok: true }));
     const dialog = await open(move);
-    expect(dialog.textContent).toContain('Booked for Fri 20 Nov, 14:00 with Rami Panel.');
+    expect(dialog.textContent).toContain('Booked for Fri 20 Nov, 14:00 Gulf time with Rami Panel.');
     expect(dialog.textContent).toContain('All 2 interviewers in this round move together.');
     expect(within(dialog).queryByLabelText('Interviewer')).toBeNull();
     expect(within(dialog).queryByLabelText('Meeting link (optional)')).toBeNull();
@@ -331,8 +331,8 @@ describe('Reschedule', () => {
     );
     await save(dialog);
     const warning = within(dialog).getByRole('alert').textContent;
-    expect(warning).toContain('Lina Haddad already has an interview at this time (Mon 23 Nov, 11:00).');
-    expect(warning).toContain('An interviewer already has an interview at this time (Mon 23 Nov, 11:30).');
+    expect(warning).toContain('Lina Haddad already has an interview at this time (Mon 23 Nov, 11:00 Gulf time).');
+    expect(warning).toContain('An interviewer already has an interview at this time (Mon 23 Nov, 11:30 Gulf time).');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
     expect(dialog.textContent).toContain(
       'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',

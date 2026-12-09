@@ -98,7 +98,11 @@ export function ScheduleDialog({
           )}
           {moving && (
             <p className="text-body">
-              {t('schedule.moveFrom', { at: moving, interviewer: row.interviewer ?? t('you') })}
+              {t('schedule.moveFrom', {
+                at: moving,
+                interviewer: row.interviewer ?? t('you'),
+                zone: zoneLabel(view.timeZone),
+              })}
               {row.panel && ` ${t('schedule.moveTogether', { count: row.panel.of })}`}
             </p>
           )}
@@ -197,7 +201,11 @@ export function ScheduleDialog({
                 {view.clashes.map(({ interviewerUserId, at }) => (
                   <p key={interviewerUserId} className="flex items-start gap-2 text-meta font-semibold">
                     <WarnIcon />
-                    {t('schedule.clash', { interviewer: nameOf(interviewerUserId), at: new Date(at) })}
+                    {t('schedule.clash', {
+                      interviewer: nameOf(interviewerUserId),
+                      at: new Date(at),
+                      zone: zoneLabel(view.timeZone),
+                    })}
                   </p>
                 ))}
                 <Button

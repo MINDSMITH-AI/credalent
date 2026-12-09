@@ -88,7 +88,8 @@ export function Overview({ draft, evalRuns }: { draft: DraftModel; evalRuns: num
 
 function AskedAt({ at }: { at: Date }) {
   const t = useTranslations('ops.catalogue.history');
-  return <span className="whitespace-nowrap">{t('publishedAt', { at })}</span>;
+  const zone = zoneLabel(useTimeZone());
+  return <span className="whitespace-nowrap">{t('publishedAt', { at, zone })}</span>;
 }
 
 const runColumns = (

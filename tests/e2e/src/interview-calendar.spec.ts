@@ -395,9 +395,9 @@ test('Scenario: Find a time, by keyboard', async ({ page }) => {
   await expect(queue(page)).toContainText('Credalent cannot see Outlook or Google calendars.');
   const times = queue(page).getByRole('group', { name: 'Suggested times for Huda Al Mansoori' }).getByRole('button');
   await expect(times).toHaveText([
-    `Tue ${dayMonth(1)}, 10:00`,
-    `Wed ${dayMonth(2)}, 10:00`,
-    `Thu ${dayMonth(3)}, 10:00`,
+    `Tue ${dayMonth(1)}, 10:00 Gulf time`,
+    `Wed ${dayMonth(2)}, 10:00 Gulf time`,
+    `Thu ${dayMonth(3)}, 10:00 Gulf time`,
   ]);
   await expect(grid(page).locator('.calendar-slot')).toHaveCount(3);
   await times.first().focus();
@@ -723,7 +723,7 @@ test('A page left open over a start keeps "Join" and the interview in view until
   await expect(now).toContainText('Priya Nair');
   await expect(joinNext).toBeVisible();
   await expect(selected(page).getByRole('heading', { name: 'Priya Nair' })).toBeVisible();
-  await expect(selected(page)).toContainText('10:00 to 10:45 · now');
+  await expect(selected(page)).toContainText('10:00 to 10:45 Gulf time · now');
   await expect(joinSelected).toBeVisible();
   await expect(selected(page).getByRole('link', { name: 'Fill in scorecard' })).toBeVisible();
   // Under way is not due yet.
@@ -780,7 +780,7 @@ test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested tim
   const tuesday = column(page, 22);
   await queue(page).getByRole('button', { name: 'Find a time for Anjali Iyer' }).click();
   const times = queue(page).getByRole('group', { name: 'Suggested times for Anjali Iyer' }).getByRole('button');
-  await expect(times.first()).toHaveText(`Tue ${dayMonth(22)}, 10:00`);
+  await expect(times.first()).toHaveText(`Tue ${dayMonth(22)}, 10:00 Gulf time`);
   await expect(tuesday.locator('[data-entry]')).toHaveCount(2);
   for (const shown of await tuesday
     .locator('[role="button"]')

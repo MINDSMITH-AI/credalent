@@ -4,7 +4,7 @@
 // (Portal.dc.html), whose frame the page puts around it: heading, lead, one card, note, 48 px primary button and "done" state.
 // Deviations: no name in the heading (the page names nobody), and a time that is gone stays listed, greyed and said in
 // words, so the candidate sees that it was offered.
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, RadioGroup, SuccessBanner } from '@credalent/ui';
 import { useId } from 'react';
 import type { PickModel } from '../domain/pickTime.ts';
@@ -25,6 +25,7 @@ export function PickClosed({ reason }: { reason: 'gone' | 'limited' }) {
 
 export function PickTimePage({ model }: { model: PickModel }) {
   const t = useTranslations('pickTime');
+  const zone = zoneLabel(useTimeZone());
   const errorId = useId();
   const { page, result } = model;
   if (result?.status === 'gone') return <PickClosed reason="gone" />;
@@ -39,6 +40,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
           {t('lead', {
             round: page.roundName ?? t('roundNumber', { n: page.round }),
             jobTitle: page.jobTitle,
+            zone,
             minutes: page.minutes,
           })}
         </p>
@@ -64,7 +66,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
                 disabled: gone,
                 label: (
                   <span className="flex flex-wrap gap-x-2 tabular-nums">
-                    {t('time', { at: new Date(at) })}
+                    {t('time', { at: new Date(at), zone })}
                     {gone && <span>{t('timeGone')}</span>}
                   </span>
                 ),
@@ -89,7 +91,7 @@ export function PickTimePage({ model }: { model: PickModel }) {
           </Button>
         </form>
       )}
-      <SuccessBanner>{booked && t('booked', { at: booked })}</SuccessBanner>
+      <SuccessBanner>{booked && t('booked', { at: booked, zone })}</SuccessBanner>
       {booked && <p className={lead}>{t('bookedNext')}</p>}
       {!booked && !open && <output className="block text-[16px] leading-6">{t('allGone')}</output>}
     </>

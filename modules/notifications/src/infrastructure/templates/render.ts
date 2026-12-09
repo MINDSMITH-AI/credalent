@@ -1,4 +1,4 @@
-import { dir as directionOf, getTranslations, type Locale } from '@credalent/i18n';
+import { dir as directionOf, getTranslations, zoneLabel, type Locale } from '@credalent/i18n';
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
 import {
@@ -56,6 +56,8 @@ const initials = (name: string) =>
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 export type TemplateContext = {
   t: Translator;
+  /** The workspace's time zone as written for a person ("Gulf time"), for every message that prints a time. */
+  zone: string;
   sender: Sender;
   layout: Omit<LayoutCopy, 'title' | 'preheader'> & { copyLinkLabel: string; noteLabel: string };
 };
@@ -148,7 +150,12 @@ export async function renderEmail<T extends TemplateName>(
     copyLinkLabel: t('emails.layout.copyLink'),
     noteLabel: t('emails.layout.note'),
   };
-  const { subject, element, text, attachments } = TEMPLATES[template](data, { t, layout, sender: ctx.sender });
+  const { subject, element, text, attachments } = TEMPLATES[template](data, {
+    t,
+    zone: zoneLabel(ctx.timeZone),
+    layout,
+    sender: ctx.sender,
+  });
   const footer = [
     '',
     '--',

@@ -3,6 +3,7 @@ import en from '../messages/en.json' with { type: 'json' };
 import bannedWords from '../src/bannedWords.json' with { type: 'json' };
 import copyAllow from '../src/copyAllow.json' with { type: 'json' };
 import { lintCopy } from '../src/copyLint.ts';
+import { getTranslations, zoneLabel } from '../src/index.ts';
 
 // Product voice rules for every user-facing message (AIV-P2-066, PRODUCT.md, AGENTS.md 1.7).
 const flatten = (o: object, prefix = ''): [string, string][] =>
@@ -186,6 +187,13 @@ describe('the copy lint (AIV-P1-352)', () => {
     expect(result).toEqual({ errors: [], notes: ['a.b: "rubric" allowed, quoted route name'] });
   });
 
+  // SAFETY: mutation check: the time-without-zone check removed from lintCopy -> this test failed
+  it('fails a time with no zone, and a hard-coded "Gulf time"', () => {
+    expect(run('At {at, time, clock}.').errors).toEqual([expect.stringContaining('a.b: shows a time with no {zone}')]);
+    expect(run('Times are in Gulf time.').errors).toEqual([expect.stringContaining('hard-codes "Gulf time"')]);
+    expect(run('At {at, time, clock} {zone}.').errors).toEqual([]);
+  });
+
   it('passes on the production catalogue with no exclusions', () => {
     expect(lintCopy(en, bannedWords, copyAllow)).toEqual({ errors: [], notes: [] });
     expect(copyAllow).toEqual([]);
@@ -209,6 +217,17 @@ describe('the copy lint (AIV-P1-352)', () => {
 describe('dates and times in messages', () => {
   it('use only the named tokens, never a skeleton', () => {
     expect(matching((text) => /\{\w+, (date|time), (::|short|medium|long)/.test(text))).toEqual([]);
+  });
+
+  // AIV-P1-353: a workspace in London reads "10:30 London time" in a message, never "Gulf time" or an IANA name.
+  it('print the workspace zone in every time message', async () => {
+    const at = new Date('2026-12-10T10:30:00Z');
+    const t = await getTranslations('en', 'Europe/London');
+    const zone = zoneLabel('Europe/London');
+    expect(t('interviewJoin.when', { at, zone })).toBe('Thursday 10 December, 10:30 London time');
+    expect(t('pickTime.booked', { at, zone })).toBe('Booked: Thursday 10 December, 10:30 London time.');
+    expect(t('interviews.calendar.at', { at, zone })).toBe('10:30 London time');
+    expect(zoneLabel('Asia/Dubai')).toBe('Gulf time');
   });
 
   it('never name the zone as UTC-less IANA text', () => {

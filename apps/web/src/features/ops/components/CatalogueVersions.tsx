@@ -83,7 +83,8 @@ function VersionCell({ row }: { row: VersionRow }) {
 
 function PublishedAt({ row }: { row: VersionRow }) {
   const t = useTranslations('ops.catalogue.history');
-  return <span className="whitespace-nowrap">{t('publishedAt', { at: row.publishedAt })}</span>;
+  const zone = zoneLabel(useTimeZone());
+  return <span className="whitespace-nowrap">{t('publishedAt', { at: row.publishedAt, zone })}</span>;
 }
 
 /** The operator's name, "System" for the seed (version 1). */

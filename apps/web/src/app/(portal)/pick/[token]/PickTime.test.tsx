@@ -64,7 +64,7 @@ describe('PickTime', () => {
   it('Scenario: A time that is gone cannot be chosen, and one that goes meanwhile is said and cleared', async () => {
     pick.mockResolvedValueOnce({ status: 'taken', page: view([TUE, WED]) });
     show(view([TUE]));
-    expect(radio(/Tuesday 8 December, 14:00 ?No longer available/).disabled).toBe(true);
+    expect(radio(/Tuesday 8 December, 14:00 Gulf time ?No longer available/).disabled).toBe(true);
     fireEvent.click(radio(/Wednesday/));
     book();
     expect(await screen.findByText('That time has just gone. Choose another one.')).toBeTruthy();

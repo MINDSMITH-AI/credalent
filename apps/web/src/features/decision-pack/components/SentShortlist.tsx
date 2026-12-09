@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Input, Label, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -17,9 +17,14 @@ export function SentShortlist({ page, sent, view }: { page: SendPage; sent: Sent
   const t = useTranslations('decisionPack.send');
   const tShare = useTranslations('decisionPack.share');
   const linkId = useId();
+  const zone = zoneLabel(useTimeZone());
   const steps = [
-    [t('sentStep'), sent.today ? t('sentToday', { date: sent.sharedAt }) : t('sentAt', { date: sent.sharedAt }), true],
-    [t('opened'), sent.openedAt ? t('sentAt', { date: sent.openedAt }) : t('notYet'), sent.openedAt !== null],
+    [
+      t('sentStep'),
+      sent.today ? t('sentToday', { date: sent.sharedAt, zone }) : t('sentAt', { date: sent.sharedAt, zone }),
+      true,
+    ],
+    [t('opened'), sent.openedAt ? t('sentAt', { date: sent.openedAt, zone }) : t('notYet'), sent.openedAt !== null],
     [t('decided'), t('decidedOf', { decided: sent.decided, of: sent.of }), sent.decided > 0],
     [t('booked'), String(sent.interviews), sent.interviews > 0],
   ] as const;

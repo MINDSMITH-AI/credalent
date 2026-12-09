@@ -17,6 +17,10 @@ export function lintCopy(messages: object, banned: Banned[], allowed: Allowed[] 
   const notes: string[] = [];
   for (const [key, value] of flatten(messages)) {
     const text = copyOf(value);
+    // A time always names its zone (AIV-P1-353): the caller passes the workspace's zone label, never a hard-coded one.
+    if (/, time, clock\}/.test(text) && !/\{(zone|timeZone)\}/.test(text))
+      errors.push(`${key}: shows a time with no {zone}, add the workspace zone`);
+    if (/Gulf time/.test(text) && key !== 'zone.gulf') errors.push(`${key}: hard-codes "Gulf time", use {zone}`);
     if (/['"]/.test(text)) errors.push(`${key}: straight quote or apostrophe, use ’ or “ ”`);
     for (const { word, use } of banned) {
       if (!new RegExp(`\\b${word}\\b`, 'i').test(text)) continue;
