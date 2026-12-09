@@ -1,3 +1,4 @@
+// AIV-P1-390: migration 0030 reworded version 1's reason to the text below (0017 is applied and never edited).
 // Writes the jobs migration that seeds catalogue version 1 from its committed snapshot (ADR-013 point 9, AIV-P2-043):
 // pnpm --filter @credalent/seed catalogue:v1 > modules/jobs/src/infrastructure/migrations/0017_catalogue_v1_seed.sql
 // The snapshot, catalogue-v1.json, was generated from the code catalogue before AIV-P2-044 deleted it; the integration
@@ -35,7 +36,7 @@ const { jobTypes, regions, packs } = v1;
 
 const statements = [
   `INSERT INTO "jobs"."catalogue_version" ("version", "status", "created_by", "created_at", "published_by", "published_at", "reason")
-VALUES (1, 'published', 'system:seed', now(), 'system:seed', now(), 'Catalogue version 1 from code (AIV-P1-004, AIV-P1-061)')
+VALUES (1, 'published', 'system:seed', now(), 'system:seed', now(), 'Catalogue version 1 from the code catalogue')
 ON CONFLICT DO NOTHING;`,
   insert(
     'catalogue_job_type',

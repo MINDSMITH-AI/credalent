@@ -40,7 +40,13 @@ describe('Scenario: Use is shown as observed', () => {
     const table = screen.getByRole('table', { name: 'AI tokens, last 7 UTC days' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((r) => within(r).getAllByRole('cell')[0]?.textContent)).toEqual(days);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[2]?.textContent)).toEqual(Array(7).fill('Observed'));
+    // "Observed" is stated once, in the Tokens column's header, not on every row (AIV-P1-390, D-26).
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Day (UTC)', 'TokensObserved']);
+    expect(within(table).getAllByText('Observed')).toHaveLength(1);
     expect(within(rows[0] as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('1,500');
   });
 
