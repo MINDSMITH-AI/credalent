@@ -69,8 +69,13 @@ for (const theme of themes) {
       const id = await jobId(page);
       await page.goto(`/app/jobs/${id}/candidates`);
       await expect(cards(page)).toHaveCount(7);
-      // The shared score component and its basis, on the card (AGENTS.md 1.6, 1.7).
-      await expect(cards(page).first()).toContainText(/\d+ of 100 backed by evidence/);
+      // The match, its basis in the button's name and the claim range in words, on the card (AGENTS.md 1.6, 1.7): the
+      // simple table's score is "Match 68%" with "up to 84 if claims hold" beside it (ScoreCell).
+      const score = cards(page)
+        .first()
+        .getByRole('button', { name: /: \d+ of 100 backed by evidence/ });
+      await expect(score).toBeVisible();
+      await expect(cards(page).first()).toContainText(/up to \d+(–\d+)? if claims hold/);
       for (const name of ['Sara Al Qahtani', 'Arjun Menon']) {
         const box = page.getByRole('checkbox', { name: `Select ${name}` });
         await expect(async () => {
@@ -100,7 +105,8 @@ for (const theme of themes) {
       await region.focus();
       await expect(region).toBeFocused();
       await page.keyboard.press('ArrowRight');
-      expect(await region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+      // The browser animates a key scroll, so wait for it to start.
+      await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
       await noSideScroll(page);
       await expectAccessible(page);
     });

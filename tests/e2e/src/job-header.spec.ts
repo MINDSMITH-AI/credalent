@@ -407,13 +407,10 @@ for (const theme of themes) {
     // One row: every step shares the first step's top.
     const tops = await stages(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
-    const { scrolls, scrollLeft } = await bar.evaluate((el) => ({
-      scrolls: el.scrollWidth > el.clientWidth,
-      scrollLeft: el.scrollLeft,
-    }));
-    expect(scrolls).toBe(true);
-    // The last step is current on the Decision page, so the bar has moved along to it, instantly.
-    expect(scrollLeft).toBeGreaterThan(0);
+    expect(await bar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    // The last step is current on the Decision page, so the bar has moved along to it, instantly, once React has
+    // hydrated (the server's HTML is visible before).
+    await expect.poll(() => bar.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     await expect(current).toBeInViewport({ ratio: 0.99 });
     await expect(current).toContainText('Decision');
     // 200 percent zoom (a 195 px wide window): nothing is cut off the page sideways.

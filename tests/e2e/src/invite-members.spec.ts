@@ -46,7 +46,7 @@ const closeInvite = async (page: Page) => {
   await expect(inviteDialog(page)).toBeHidden();
 };
 /** Presses a row's icon button (retried until React has hydrated) until `opens` shows; members are listed before invitations. */
-const press = async (page: Page, email: string, button: string, opens: Locator) => {
+const press = async (page: Page, email: string, button: string | RegExp, opens: Locator) => {
   await expect(async () => {
     await row(page, email).first().getByRole('button', { name: button }).click();
     await expect(opens).toBeVisible({ timeout: 1000 });
@@ -54,8 +54,10 @@ const press = async (page: Page, email: string, button: string, opens: Locator) 
   return opens;
 };
 /** Opens a member's "Change the role of" dialog. */
+// A row's buttons and dialogs name the person by display name, else a masked address, never the raw one (AIV-P1-381,
+// AIV-P1-357); a display name follows the sign-in provider's, so these match the action and the row picks the person.
 const changeRole = (page: Page, email: string) =>
-  press(page, email, `Change the role of ${email}`, page.getByRole('dialog', { name: `Change the role of ${email}` }));
+  press(page, email, /^Change the role of /, page.getByRole('dialog', { name: /^Change the role of / }));
 
 // AIV-P1-381: the display name typed at invite is stored with the invitation and shown on its row, not the login.
 test('Scenario: Display names: an invitation shows the name typed', async ({ page }) => {
@@ -121,7 +123,7 @@ test('Scenario: Recruiters and admins get the whole workspace', async ({ page })
 test('Scenario: The last admin cannot be removed', async ({ page }) => {
   await openMembers(page);
   const own = await changeRole(page, 'tariq.agency@example.com');
-  await own.getByLabel('Role for tariq.agency@example.com').selectOption({ label: 'Recruiter' });
+  await own.getByLabel(/^Role for /).selectOption({ label: 'Recruiter' });
   await own.getByRole('button', { name: 'Change role' }).click();
   await expect(own.getByText('A workspace needs at least one admin.')).toBeVisible();
   await page.reload();
@@ -204,7 +206,7 @@ refused(
   'A refused role change',
   async (page) => {
     const own = await changeRole(page, 'tariq.agency@example.com');
-    await own.getByLabel('Role for tariq.agency@example.com').selectOption({ label: 'Hiring owner' });
+    await own.getByLabel(/^Role for /).selectOption({ label: 'Hiring owner' });
     await own.getByRole('button', { name: 'Change role' }).click();
   },
   'member.role_changed',
@@ -273,8 +275,8 @@ test("Scenario: Changing a member's jobs: Edit jobs uses the same picker", async
   const dialog = await press(
     page,
     'rami@example.com',
-    'Edit jobs for rami@example.com',
-    page.getByRole('dialog', { name: 'Jobs for rami@example.com' }),
+    /^Edit jobs for /,
+    page.getByRole('dialog', { name: /^Jobs for / }),
   );
   await expect(dialog.getByLabel('Staff Backend Engineer')).toBeChecked();
   await dialog.getByLabel('Staff Backend Engineer').uncheck();
@@ -305,12 +307,7 @@ test('removing a member asks first, then takes them off the list and out of the 
   ).toHaveCount(1);
 
   await openMembers(page);
-  const dialog = await press(
-    page,
-    'lina@example.com',
-    'Remove lina@example.com',
-    page.getByRole('dialog', { name: 'Remove lina@example.com?' }),
-  );
+  const dialog = await press(page, 'lina@example.com', /^Remove /, page.getByRole('dialog', { name: /^Remove .+\?$/ }));
   await expect(
     dialog.getByText(
       'They lose access to this workspace from the next page they open. Their job access is removed too.',
@@ -333,7 +330,7 @@ test('revoking an invitation takes it off the list', async ({ page }) => {
   await closeInvite(page);
   await expect(row(page, 'sara@example.com', '· invited')).toHaveCount(1);
   await row(page, 'sara@example.com')
-    .getByRole('button', { name: 'Revoke the invitation for sara@example.com' })
+    .getByRole('button', { name: 'Revoke the invitation for s***@example.com' })
     .click();
   await expect(row(page, 'sara@example.com')).toHaveCount(0);
 });
@@ -349,21 +346,24 @@ for (const theme of themes) {
     // The row's icon buttons from the keyboard: Edit jobs, then Remove.
     const jobsButton = row(page, 'rami@example.com')
       .first()
-      .getByRole('button', { name: 'Edit jobs for rami@example.com' });
+      .getByRole('button', { name: /^Edit jobs for / });
     await expectAccessible(page);
     const dialog = page.getByRole('dialog');
     await expect(async () => {
       await jobsButton.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('dialog', { name: 'Jobs for rami@example.com' })).toBeVisible({ timeout: 1000 });
+      await expect(page.getByRole('dialog', { name: /^Jobs for / })).toBeVisible({ timeout: 1000 });
     }).toPass();
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     // Focus goes back to the button that opened the dialog.
     await expect(jobsButton).toBeFocused();
-    await row(page, 'rami@example.com').first().getByRole('button', { name: 'Remove rami@example.com' }).click();
-    await expect(page.getByRole('dialog', { name: 'Remove rami@example.com?' })).toBeVisible();
+    await row(page, 'rami@example.com')
+      .first()
+      .getByRole('button', { name: /^Remove / })
+      .click();
+    await expect(page.getByRole('dialog', { name: /^Remove .+\?$/ })).toBeVisible();
     await expectAccessible(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
@@ -400,6 +400,9 @@ test('Members works from the keyboard: "Invite member" opens the form, Tab reach
   const form = inviteDialog(page);
   await form.getByLabel('Email').focus();
   await page.keyboard.type('nadia@example.com');
+  await page.keyboard.press('Tab');
+  // The optional display name sits between the address and the role (AIV-P1-381).
+  await expect(form.getByLabel('Name')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(form.getByLabel('Role', { exact: true })).toBeFocused();
   await form.getByLabel('Role', { exact: true }).selectOption({ label: 'Recruiter' });
