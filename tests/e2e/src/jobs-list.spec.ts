@@ -138,6 +138,8 @@ for (const theme of themes) {
 test('Scenario: A hiring owner sees only granted jobs, with the same stage and counts', async ({ page, context }) => {
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
+  // Read once the row is drawn: read straight after the navigation it came back empty (run 48262049437).
+  await expect(row(page, 'Senior AI Engineer')).toHaveCount(1);
   // Stage, Assessed and Evidence found; the hiring owner's Next action is read, not a button.
   const cells = (p: Page) =>
     row(p, 'Senior AI Engineer')
