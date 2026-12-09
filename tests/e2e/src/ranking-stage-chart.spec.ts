@@ -92,11 +92,23 @@ test('Scenario: Neutral colours', async ({ page }) => {
 });
 
 for (const theme of themes) {
-  test(`axe and the snapshot (${theme}, reduced motion)`, async ({ page, context }) => {
+  test(`axe on the ranking (${theme}, reduced motion)`, async ({ page, context }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const { chart } = await openRanking(page);
+    await openRanking(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectAccessible(page);
+  });
+
+  // The snapshot is of the dev page's fixed synthetic rows (app/dev/stage-chart): the seeded job's scores move with the
+  // specs that re-assess it, so a snapshot of it would differ from shard to shard.
+  test(`the snapshot (${theme}, reduced motion)`, async ({ page, context }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/dev/stage-chart');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
+    await expect(chart.getByRole('img').first()).toBeVisible();
     await expectAccessible(page);
     await expect(chart).toHaveScreenshot(`stage-chart-${theme}.png`);
   });
