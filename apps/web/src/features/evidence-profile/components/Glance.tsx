@@ -125,7 +125,7 @@ export function GlanceSummary({
               <p className="font-display text-section font-bold text-text">
                 {t(`evidenceProfile.simple.line.${suggestionLine(score, topPick(rows) === row?.personId)}`, { name })}
               </p>
-              {/* The shared bar in formatScore's words; not the ranking's Score, which would import the ranking back. */}
+              {/* The shared bar in formatScore's words, built here: the ranking's index imports this feature, so no second edge. */}
               <ScoreWithUncertainty
                 backed={score.backedScore}
                 upTo={score.upperBound}

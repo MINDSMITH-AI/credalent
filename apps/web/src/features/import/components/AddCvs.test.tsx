@@ -111,7 +111,7 @@ describe('Add CVs in Simple mode (AIV-P1-267)', () => {
       '1Read against the 11 competencies of this job',
       '2Links to work opened and checked',
       '3Duplicates merged or flagged for you',
-      '4One match number and one suggestion',
+      '4One score and one suggestion',
     ]);
     expect(screen.queryByText(/Just scored|Reading|Done\./)).toBeNull();
   });

@@ -1360,6 +1360,9 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More actions for Arjun Menon' }));
     expect(screen.queryByRole('button', { name: 'Re-assess Arjun Menon’s evidence' })).toBeNull();
     const menu = screen.getByRole('button', { name: 'More actions for Sara Al Qahtani' });
+    // AIV-P1-332 "Re-assess lives in a row menu": the menu's tooltip names it.
+    menu.focus();
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Re-assess');
     await userEvent.click(menu);
     expect(menu.getAttribute('aria-expanded')).toBe('true');
     await userEvent.click(screen.getByRole('button', { name: 'Re-assess Sara Al Qahtani’s evidence' }));
@@ -1799,6 +1802,16 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     expect(await screen.findByText('Nothing changes until you confirm.')).toBeTruthy();
     expect(screen.getByRole('region', { name: /^Preview: / }).textContent).toContain('Priya Nair');
     expect(fake.choose).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed RowMenu's onBlur close -> this test failed (the menu stayed open after Tab)
+  it('Tab past the open menu closes it', async () => {
+    showRanking(nine.slice(0, 2));
+    await userEvent.click(within(table()).getByRole('button', { name: 'More actions for Sara Al Qahtani' }));
+    expect(screen.getByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeTruthy();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.queryByRole('button', { name: 'Show Sara Al Qahtani’s competencies' })).toBeNull();
   });
 
   it('the row menu is a named button with a tooltip; Escape closes it and returns focus', async () => {

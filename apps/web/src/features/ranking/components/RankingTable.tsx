@@ -1,6 +1,6 @@
 'use client';
-// Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
-// plain words, "N of 100"), not the artboard's terms.
+// Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", provenance in plain words, and since
+// AIV-P1-328 one score notation, "68 of 100"), not the artboard's terms.
 // Deviations from Simple mode's board S.3 (AIV-P1-263, docs/01-design/artboards/SimpleResults.dc.html):
 // - the Score cell is the shared ScoreWithUncertainty, "68 of 100", its bar and "up to 84 if claims hold" (AIV-P1-328),
 //   not the board's "82%": one notation on every page. It holds no button (AIV-P1-332): "Show competencies", which
@@ -127,7 +127,7 @@ import { StageLine } from './StageLine.tsx';
 // - admins and recruiters see a row's duplicates under the name (AIV-P1-018; deviations in DuplicateActions.tsx).
 // - admins and recruiters get "Re-assess" in a scored row's "More actions" menu (AIV-P1-201, AIV-P1-332), which the
 //   artboard does not draw; the row keeps its score and says it is being assessed again.
-// - candidates whose evidence score is 0 are grouped under "Claims only · up to N–M" band headings, read "Tied #4–6"
+// - candidates whose backed score is 0 are grouped under "Claims only · up to N–M" band headings, read "Tied #4–6"
 //   (or "Claims only" when alone in their band) and "up to N–M" in place of one rank and an exact "up to"
 //   (AIV-P1-277), and are listed in application order (AIV-P1-160 option A, AIV-P1-244); the band width and its
 //   basis, "Observed", are stated under "How this is ordered" (AIV-P1-255). The artboard draws a strictly ordered

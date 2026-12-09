@@ -141,13 +141,13 @@ export function ClientPage({
             {page.members.map((m) => (
               <div
                 key={m.candidateId}
-                className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3rem] items-center gap-3"
+                className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3"
               >
                 <span className="font-semibold">{m.name ?? tr('ranking.unnamed')}</span>
                 <span aria-hidden="true" className="h-3.5 rounded-full bg-surface-subtle">
                   <span className="block h-3.5 rounded-full bg-text" style={{ width: `${m.match}%` }} />
                 </span>
-                <span className="font-mono font-bold">{tr('ranking.simple.percent', { value: m.match })}</span>
+                <span className="font-mono font-bold tabular-nums">{tr('score.ofHundred', { score: m.match })}</span>
               </div>
             ))}
           </div>

@@ -146,7 +146,7 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
     const lines = screen.getByRole('region', { name: 'What the figures say' });
     expect(lines.textContent).toContain('Priya Nair is the safest pick');
     expect(lines.textContent).toContain(
-      '7 points ahead on match, and 72% of it is verified. Strongest on 1 of 4 competencies.',
+      '7 points ahead on score, and 72% of it is verified. Strongest on 1 of 4 competencies.',
     );
     expect(lines.textContent).toContain('Pick Daniel Novak if Risk-based testing matters most');
     expect(lines.textContent).toContain('Stronger than Priya Nair there. Same suggestion: interview.');

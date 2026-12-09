@@ -221,7 +221,10 @@ describe('Feature: The client’s shortlist page in Simple mode', () => {
     show(view(null));
     expect(document.body.textContent).not.toContain('Answer by');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 people worth interviewing');
-    expect(screen.getByRole('heading', { name: 'Side by side' })).toBeTruthy();
+    const side = screen.getByRole('heading', { name: 'Side by side' }).parentElement as HTMLElement;
+    // AIV-P1-328: each row reads "82 of 100", never "82%".
+    expect(side.textContent).toContain('82 of 100');
+    expect(side.textContent).not.toMatch(/\d%/);
     expect(screen.getByRole('heading', { name: 'What the numbers mean' })).toBeTruthy();
     expect(card('Priya Nair').textContent).toContain('Verified share not yet available');
   });
