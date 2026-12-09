@@ -66,7 +66,8 @@ describe('Scenario: No candidates', () => {
 describe('Scenario: Claims', () => {
   it('states a claims-only row as its band, and says so when no claim is open', () => {
     const claimsOnly = row(1, 'Arjun Menon', 0, 67);
-    if (claimsOnly.score) claimsOnly.score.band = { from: 60, to: 70 };
+    if (claimsOnly.score)
+      claimsOnly.score.band = { from: 60, to: 70, width: 10, measured: new Date('2026-12-04T00:00:00.000Z') };
     show([claimsOnly, row(2, 'Daniel Novak', 55, 55)]);
     expect(
       screen.getByRole('img', { name: 'Arjun Menon, 0, up to 60–70 if claims hold, Evidence assessed' }),
