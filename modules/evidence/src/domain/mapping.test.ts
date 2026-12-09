@@ -656,6 +656,43 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
       ).toBeNull();
     });
 
+    // SAFETY: mutation check: `|| t.secondSource` removed from rankChanges' cap -> this test failed (Cost and Arabic had no check)
+    // The Confidence scenario's "each such competency's 'What would change this' names a second source".
+    it('every competency resting on one source names the second source, past the 3 checks', () => {
+      const five = [
+        { id: LLM, weight: 30 },
+        { id: RETRIEVAL, weight: 25 },
+        { id: PYTHON, weight: 20 },
+        { id: COST, weight: 15 },
+        { id: ARABIC, weight: 10 },
+      ];
+      const gaps = [{ competencyId: LLM }, { competencyId: RETRIEVAL }, { competencyId: PYTHON }];
+      const links = [
+        ...[COST, ARABIC].map((competencyId) => ({
+          competencyId,
+          ceiling: 'medium' as const,
+          limit: SECOND_SOURCE_LIMIT,
+        })),
+        { competencyId: COST, ceiling: 'supporting' as const },
+      ];
+      const { changes } = rankChanges({ competencies: five, gaps, links, suggested: [] });
+      expect(changes.map((c) => [c.competencyId, c.text])).toEqual([
+        [LLM, null],
+        [RETRIEVAL, null],
+        [PYTHON, null],
+        [COST, SECOND_SOURCE_CHANGE],
+        [ARABIC, SECOND_SOURCE_CHANGE],
+      ]);
+      // A capped link for another reason past the 3 still waits: only the second-source check is kept beyond them.
+      const other = rankChanges({
+        competencies: five,
+        gaps,
+        links: [{ competencyId: COST, ceiling: 'supporting' as const }],
+        suggested: [],
+      });
+      expect(other.changes).toHaveLength(MAX_CHANGES);
+    });
+
     it('a link already below Strong keeps its strength, level, limit and ceiling', () => {
       const { links } = guard([link({ strength: 'medium', level: 3 })]);
       expect(settleProvenance(links, [repo()], new Set())).toEqual(links);
@@ -731,7 +768,7 @@ describe('What would change this (AIV-P1-027)', () => {
     expect(uncited).toBe(2);
   });
 
-  it('keeps at most 3, ordered by weight times headroom, and is empty only when nothing is left to close', () => {
+  it('keeps at most 3 (beside second-source checks), ordered by weight times headroom, and is empty only when nothing is left to close', () => {
     const gaps = COMPETENCIES.map((competencyId) => ({ competencyId }));
     const { changes } = rankChanges({ competencies: weights, gaps, links: [], suggested: [] });
     expect(changes).toHaveLength(MAX_CHANGES);

@@ -1,0 +1,2 @@
+ALTER TABLE "evidence"."mapping" DROP CONSTRAINT "mapping_changes_check";--> statement-breakpoint
+ALTER TABLE "evidence"."mapping" ADD CONSTRAINT "mapping_changes_check" CHECK (jsonb_array_length("evidence"."mapping"."changes") <= 100);

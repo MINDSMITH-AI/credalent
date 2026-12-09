@@ -423,16 +423,13 @@ export type StoredChange = {
 };
 
 /**
- * "What would change this": up to 3 checks, each closing a gap or a capped link (ceiling below Strong) of a rubric
- * competency. The model's items that close nothing are discarded (counted as citation failures). Ordered by
+ * "What would change this": up to 3 checks, plus every second-source check below, each closing a gap or a capped link
+ * (ceiling below Strong) of a rubric competency. The model's items that close nothing are discarded (counted as citation failures). Ordered by
  * competency weight times headroom (how far the cap sits below Strong), ties in rubric order. Empty only when nothing
  * is left to close: a target the model named no check for is kept with `text: null`, for AIV-P1-038 to word. A link
  * Medium only for want of a second source (AIV-P1-273) is its competency's target and always names that source
- * (`SECOND_SOURCE_CHANGE`).
+ * (`SECOND_SOURCE_CHANGE`), kept past the 3 so each such competency names it (AIV-P1-273 Confidence scenario).
  */
-// shortcut: at most 3 checks and gaps rank first, so a candidate with more competencies resting on one source reads the
-// second-source check for the heaviest only (each item's limit still states it); list them all if recruiters ask.
-
 export function rankChanges(input: {
   competencies: readonly { id: string; weight: number }[];
   gaps: readonly Pick<EvidenceGap, 'competencyId'>[];
@@ -477,7 +474,7 @@ export function rankChanges(input: {
     if (s.text && s.text !== SECOND_SOURCE_CHANGE && !texts.has(s.competencyId)) texts.set(s.competencyId, s.text);
   const changes = targets
     .toSorted((a, b) => b.score - a.score || order(a.competencyId) - order(b.competencyId))
-    .slice(0, MAX_CHANGES)
+    .filter((t, i) => i < MAX_CHANGES || t.secondSource)
     // The second-source check is worded here, never by the model, whose check may name no independent source.
     .map(({ competencyId, closes, secondSource }) => ({
       competencyId,
