@@ -51,9 +51,10 @@ describe('Scenario: Inbox offers the first pass', () => {
 
 describe('Scenario: Nothing to triage', () => {
   it('everyone with a first pass links to their job’s ranking, or Candidates across several jobs', () => {
-    expect(everyoneDone([row('p-sara', DONE)])).toEqual({ href: '/app/jobs/j-ai/candidates' });
+    expect(everyoneDone([row('p-sara', DONE)])).toEqual({ href: '/app/jobs/j-ai/candidates', several: false });
     expect(everyoneDone([row('p-sara', DONE), row('p-mark', DONE, { jobId: 'j-qa' })])).toEqual({
       href: '/app/candidates',
+      several: true,
     });
     expect(everyoneDone([row('p-sara', DONE), row('p-omar', { status: 'pending' })])).toBeNull();
     expect(everyoneDone([])).toBeNull();

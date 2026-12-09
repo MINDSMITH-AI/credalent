@@ -25,7 +25,7 @@ import {
   demoWorkspace,
   isShared,
   jobCard,
-  notYetAssessed,
+  notYetAssessedCount,
   proofItem,
   toApproveItems,
   undeliveredItems,
@@ -162,6 +162,8 @@ async function jobItems(
         since: now,
       });
     const round = latestRound(interviews.filter((i) => i.jobId === job.id));
+    // shortcut: any decided pack counts as that round's decision (packs carry no round), so once Round 1 is decided no
+    // "Record Round 2 decision" card shows; give packs their round when pilot jobs run a second scored round.
     if (round?.done && !jobPacks.some((p) => p.status === 'decided'))
       decide.push({
         kind: 'roundDone',
@@ -195,7 +197,7 @@ async function jobItems(
           key: 'triage',
           job: '',
           count: arrivals.length,
-          pending: notYetAssessed(inInbox),
+          pending: notYetAssessedCount(inInbox),
           since: new Date(Math.min(...arrivals)),
         },
       ]

@@ -164,24 +164,22 @@ describe('EvidenceMatrix', () => {
     expect(screen.queryByText(/Evidence tab first/)).toBeNull();
   });
 
-  it('Scenario: Request evidence from a cell opens that candidate’s draft; a backed cell offers none', async () => {
+  it('Scenario: Request evidence from a cell opens that candidate’s draft; a backed or empty cell offers none', async () => {
     const onRequestCell = vi.fn();
     show(view(), undefined, undefined, onRequestCell);
-    // Omar: nothing cited for Arabic; Sara and Arjun: a claim. Backed cells (Strong, Medium, Supporting) offer nothing.
+    // Sara and Arjun: a claim on Arabic. Backed cells, and cells with nothing cited (Omar, Priya), offer nothing.
     expect(
       screen
         .getAllByRole('button', { name: /^Request evidence from .+ for / })
         .map((b) => b.getAttribute('aria-label')),
     ).toEqual([
       'Request evidence from Sara Al Qahtani for Arabic and bilingual NLP',
-      'Request evidence from Omar Al Suwaidi for Arabic and bilingual NLP',
       'Request evidence from Arjun Menon for Arabic and bilingual NLP',
-      'Request evidence from Priya Nair for Arabic and bilingual NLP',
     ]);
     await userEvent.click(
-      screen.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi for Arabic and bilingual NLP' }),
+      screen.getByRole('button', { name: 'Request evidence from Arjun Menon for Arabic and bilingual NLP' }),
     );
-    expect(onRequestCell).toHaveBeenCalledWith(expect.objectContaining({ personId: 'omar' }));
+    expect(onRequestCell).toHaveBeenCalledWith(expect.objectContaining({ personId: 'arjun' }));
   });
 
   it('offers no cell request to a member who may not send requests (a hiring owner)', () => {

@@ -51,7 +51,7 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
         <p className="text-body">
           {t('everyoneDone')} {/* jobPageHref builds the path from an opaque id, which typed routes cannot check. */}
           <Link href={firstPass.everyoneDone.href as Route} className="font-semibold underline underline-offset-2">
-            {t('openRanking')}
+            {t(firstPass.everyoneDone.several ? 'openCandidates' : 'openRanking')}
           </Link>
         </p>
       )}

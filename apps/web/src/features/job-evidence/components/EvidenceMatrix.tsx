@@ -5,10 +5,10 @@
 //   under the title as drawn, with each person's message shown (see EvidenceRequestPreview's own deviations). It is
 //   left out for hiring owners, as the request column is, and while nothing is drafted (AIV-P1-333): a disabled button
 //   with an instruction pointing back at this page helped nobody.
-// - AIV-P1-333: a cell with nothing backed by work (no evidence yet, or a claim) has a compact "Request evidence" under
-//   its strength, which the artboard does not draw: it opens that candidate's draft in the shared preview (one request
-//   per candidate and job, asking for every claim still open), and nothing is sent until the person confirms. Left out
-//   for hiring owners, as the request column is.
+// - AIV-P1-333: a cell resting on a claim has a compact "Request evidence" under its strength, which the artboard does
+//   not draw: it opens that candidate's draft in the shared preview (one request per candidate and job, asking for
+//   every claim still open), and nothing is sent until the person confirms. Left out for hiring owners, as the request
+//   column is, and on a cell with nothing cited (`requestable`'s shortcut).
 // - While any candidate has nothing backed and has not yet been sent a request, the next-step card reads "Next: request
 //   evidence from N candidates with nothing backed" with a secondary "Request evidence" (its preview sends nothing until
 //   confirmed), in place of "Ready for the next step" and its Calibrate line (AIV-P1-278). Secondary, so the title
@@ -38,7 +38,7 @@ import { competencyAnchor, profileHref } from '@/features/evidence-profile/domai
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import {
   noRequestKey,
-  unmet,
+  requestable,
   type EvidenceColumn,
   type EvidenceMatrixView,
   type EvidenceRow,
@@ -181,7 +181,7 @@ function NameCell({ row }: { row: EvidenceRow }) {
 
 /**
  * The strength word, linked to that competency's evidence on the candidate's profile for this job (AIV-P1-045), and
- * under a cell nothing backs by work, "Request evidence" (AIV-P1-333).
+ * under a cell resting on a claim, "Request evidence" (AIV-P1-333).
  */
 function StrengthCell({
   row,
@@ -210,7 +210,7 @@ function StrengthCell({
       <StrengthMeter strength={strength ?? 'none'} label={word} />
     </Link>
   );
-  if (!onRequest || !unmet(strength)) return link;
+  if (!onRequest || !requestable(strength)) return link;
   return (
     <span className="flex flex-col items-start gap-1">
       {link}

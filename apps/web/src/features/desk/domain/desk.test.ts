@@ -10,7 +10,7 @@ import {
   needsYou,
   needsYouFor,
   nextAction,
-  notYetAssessed,
+  notYetAssessedCount,
   proofItem,
   toApproveItems,
   undeliveredItems,
@@ -355,10 +355,10 @@ describe('demoWorkspace', () => {
 });
 
 // AIV-P1-333: "Not yet assessed": the Inbox's people with no first pass, counted as the Inbox counts them.
-describe('notYetAssessed: the people the Inbox would run the first pass on', () => {
+describe('notYetAssessedCount: the people the Inbox would run the first pass on', () => {
   it('counts a person once, not one ranked on any of their jobs, nor one whose job awaits its scoring guide', () => {
     expect(
-      notYetAssessed([
+      notYetAssessedCount([
         { personId: 'p-omar', ranked: false },
         { personId: 'p-omar', ranked: false },
         { personId: 'p-tarek', ranked: false },

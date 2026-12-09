@@ -63,8 +63,13 @@ export const columnOrder = (a: { weightPercent: number }, b: typeof a) => b.weig
 const backed = (strength: Strength | null | undefined) =>
   strength === 'strong' || strength === 'medium' || strength === 'supporting';
 
-/** AIV-P1-333: a cell nothing backs by work (no evidence yet, or a claim) offers "Request evidence". */
-export const unmet = (strength: Strength | null | undefined) => !backed(strength);
+/**
+ * AIV-P1-333: a cell resting on a claim offers "Request evidence": the candidate's draft asks for proof of every open
+ * claim, so it covers this one.
+ * shortcut: a cell with nothing cited offers nothing, since a draft asks only about claims and would answer "nothing to
+ * request"; offer it there too once the evidence module drafts a request for one competency (AIV-P1-455, #1280).
+ */
+export const requestable = (strength: Strength | null | undefined) => strength === 'claim';
 
 /**
  * The column backed for the fewest of the top `TOP` rows, with that count and how many rows it read; the first such

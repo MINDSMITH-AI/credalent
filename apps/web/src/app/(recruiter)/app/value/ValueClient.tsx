@@ -8,9 +8,11 @@ import { EvidenceRequestPreview } from '@/features/evidence-requests/components/
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { NorthStarCard } from '@/features/insights/components/NorthStarCard.tsx';
 import { SupportingMetrics } from '@/features/insights/components/SupportingMetrics.tsx';
+import { DecisionsNeeded } from '@/features/insights/components/DecisionsNeeded.tsx';
 import { ThinEvidence } from '@/features/insights/components/ThinEvidence.tsx';
 import { ValueLegend } from '@/features/insights/components/ValueLegend.tsx';
 import { nextStep, thinKey, type ThinRow, type ValueDashboard } from '@/features/insights/domain/value.ts';
+import { needsYou } from '@/features/desk/domain/desk.ts';
 import { useBaselineController, useRetry } from '@/features/insights/hooks/useBaselineController.ts';
 import { DeskActionCards } from '../(desk)/DeskActionCards.tsx';
 
@@ -89,7 +91,12 @@ export function ValueClient({
         />
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        <DecisionsNeeded desk={data.desk} />
+        {/* My desk's own cards (AIV-P1-326), with "Send again"'s preview as on the desk. */}
+        <DecisionsNeeded empty={!data.desk || needsYou(data.desk) === 0}>
+          {data.desk && (
+            <DeskActionCards items={data.desk.you} clients={data.desk.clientsReceived} answered={data.desk.answered} />
+          )}
+        </DecisionsNeeded>
         <ThinEvidence
           rows={ready?.thin ?? null}
           drafts={
@@ -103,29 +110,5 @@ export function ValueClient({
         />
       </div>
     </div>
-  );
-}
-
-/**
- * "Needs a human decision" (AIV-P2-027, AIV-P1-326): My desk's own cards, from its own loader, so Value lists the same
- * items as the desk, each with its one action ("Send again" opens its preview, as on the desk).
- */
-function DecisionsNeeded({ desk }: { desk: ValueDashboard['desk'] }) {
-  const t = useTranslations('value.decisions');
-  const empty = !desk || desk.you.length + desk.answered.length + desk.clientsReceived.length === 0;
-  return (
-    <section aria-labelledby="decisions-title" className="flex min-w-0 flex-col gap-3 lg:col-span-5">
-      <div className="flex flex-col gap-1">
-        <h2 id="decisions-title" className="font-display text-section text-text">
-          {t('title')}
-        </h2>
-        <p className="text-body text-text-2">{t('lead')}</p>
-      </div>
-      {empty ? (
-        <p className="text-body text-text-2">{t('none')}</p>
-      ) : (
-        <DeskActionCards items={desk.you} clients={desk.clientsReceived} answered={desk.answered} />
-      )}
-    </section>
   );
 }

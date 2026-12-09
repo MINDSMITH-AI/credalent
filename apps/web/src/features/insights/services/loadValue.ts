@@ -68,6 +68,8 @@ export async function loadValue(now: Date): Promise<ValueDashboard | null> {
     };
   });
   if (!result) return null;
+  // shortcut: all of My desk is read (its job cards included) for its three lists, in a transaction of its own; give the
+  // desk a lists-only read if the value dashboard grows slow on a workspace with dozens of open jobs.
   const desk = await loadDesk();
   return {
     ...result.value,

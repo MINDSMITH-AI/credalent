@@ -1294,7 +1294,8 @@
       "unnamed": "Name not read yet",
       "done": "First pass started for {count, plural, one {# person} other {# people}}. Their rows update when it is done.",
       "everyoneDone": "Everyone has a first pass.",
-      "openRanking": "Open the ranking"
+      "openRanking": "Open the ranking",
+      "openCandidates": "Open Candidates"
     },
     "showMore": "Show more",
     "empty": "Nothing new. Applications appear here as they arrive.",

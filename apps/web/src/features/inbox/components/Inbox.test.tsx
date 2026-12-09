@@ -384,7 +384,7 @@ describe('Inbox first pass', () => {
     show(
       <Inbox
         view={ready()}
-        firstPass={firstPass({ people: [], everyoneDone: { href: '/app/jobs/j-qa/candidates' } })}
+        firstPass={firstPass({ people: [], everyoneDone: { href: '/app/jobs/j-qa/candidates', several: false } })}
       />,
     );
     expect(screen.getByText(/Everyone has a first pass\./)).toBeTruthy();

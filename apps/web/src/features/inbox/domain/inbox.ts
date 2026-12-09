@@ -207,8 +207,8 @@ export function rowsInView(data: InboxData, view: View): InboxRow[] {
 export const shownViews = (data: InboxData, open: View): View[] =>
   VIEWS.filter((view) => view === open || rowsInView(data, view).length > 0);
 
-export const COLUMNS = ['person', 'appliedTo', 'firstPass', 'restsOn', 'flags', 'nextStep'] as const;
-export type Column = (typeof COLUMNS)[number];
+const COLUMNS = ['person', 'appliedTo', 'firstPass', 'restsOn', 'flags', 'nextStep'] as const;
+type Column = (typeof COLUMNS)[number];
 
 // What a row draws in each column: "What it rests on" and the next step only once its first pass ran.
 const drawsIn: Record<Column, (row: InboxRow) => boolean> = {

@@ -269,7 +269,7 @@ export function jobCard(
  * strongest first pass, so one with a first pass on any of their jobs is not counted. Per Inbox application, `ranked`
  * is whether its job's ranking lists them, null while the job's scoring guide waits for approval (nothing runs then).
  */
-export function notYetAssessed(applications: readonly { personId: string; ranked: boolean | null }[]): number {
+export function notYetAssessedCount(applications: readonly { personId: string; ranked: boolean | null }[]): number {
   const done = new Set(applications.filter((a) => a.ranked === true).map((a) => a.personId));
   return new Set(applications.filter((a) => a.ranked === false && !done.has(a.personId)).map((a) => a.personId)).size;
 }

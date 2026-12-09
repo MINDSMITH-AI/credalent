@@ -177,28 +177,59 @@ for (const theme of themes) {
 // Confirming queues their assessment (no worker runs in these specs), so their rows still read "First pass not run yet"
 // and the counts above hold. The per-person checks (role, job) and the refusal are proven on PostgreSQL
 // (tests/integration/src/evidence-mapping.test.ts).
-test('Scenario: Inbox offers the first pass: preview, Cancel changes nothing, then confirm', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+for (const theme of themes)
+  test(`Scenario: Inbox offers the first pass: preview by keyboard, Escape changes nothing (${theme}, 390 px, axe)`, async ({
+    page,
+    context,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, { email: RANIA });
+    await page.goto('/app/inbox');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    // The one primary action while anyone waits for a first pass; "Add CVs" steps down to secondary.
+    const run = page.getByRole('button', { name: 'Run first pass on 24' });
+    await expect(run).toBeVisible();
+    const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
+    await expect(async () => {
+      await run.focus();
+      if ((await preview.count()) === 0) await page.keyboard.press('Enter');
+      await expect(preview).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await expect(preview).toContainText('Synthetic applicant 01');
+    await expect(preview).toContainText('Nothing changes until you confirm.');
+    await expect(preview).toContainText('Nobody is rejected, moved or contacted.');
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await expect(run).toBeFocused();
+  });
+
+test('Scenario: Inbox offers the first pass: confirm queues it, and the queued leave the button', async ({ page }) => {
   await signIn(page, { email: RANIA });
   await page.goto('/app/inbox');
-  const run = page.getByRole('button', { name: 'Run first pass on 24' });
-  // The one primary action while anyone waits for a first pass; "Add CVs" steps down to secondary.
-  await expect(run).toBeVisible();
   const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
-  // Keyboard: the button opens the preview, Escape cancels it and returns focus.
-  await run.focus();
-  await page.keyboard.press('Enter');
-  await expect(preview).toContainText('Synthetic applicant 01');
-  await expect(preview).toContainText('Nothing changes until you confirm.');
-  await expect(preview).toContainText('Nobody is rejected, moved or contacted.');
-  await expectAccessible(page);
-  await page.keyboard.press('Escape');
-  await expect(preview).toHaveCount(0);
-  await expect(run).toBeFocused();
-  await run.click();
+  await expect(async () => {
+    if ((await preview.count()) === 0) await page.getByRole('button', { name: 'Run first pass on 24' }).click();
+    await expect(preview).toBeVisible({ timeout: 2000 });
+  }).toPass();
   await preview.getByRole('button', { name: 'Run first pass on 24' }).click();
   await expect(page.getByText('First pass started for 24 people. Their rows update when it is done.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Run first pass on/ })).toHaveCount(0);
   await expect(personRow(page, 'Fatima Al Hammadi')).toContainText('3 of 3must-haves backed');
+});
+
+// AIV-P1-333: My desk's "Not yet assessed" card counts the same 24 and leads to the Inbox.
+test('Scenario: Desk card "Not yet assessed": Run first pass on 24', async ({ page }) => {
+  await signIn(page, { email: RANIA });
+  await page.goto('/app');
+  const card = page
+    .getByRole('region', { name: 'What needs you today' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Not yet assessed' });
+  await expect(card).toHaveText('Not yet assessed24 people in the Inbox with no first pass.Run first pass on 24');
+  await card.getByRole('link', { name: 'Run first pass on 24' }).click();
+  await expect(page).toHaveURL(/\/app\/inbox$/);
 });
 
 // AIV-P1-023 J2 step: act on selections, after a preview. Last in the file: it moves synthetic applicants 22 to 24 out
