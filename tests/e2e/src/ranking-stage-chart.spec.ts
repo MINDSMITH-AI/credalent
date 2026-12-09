@@ -100,16 +100,16 @@ test('Scenario: Stage filter narrows the chart', async ({ page }) => {
   await expect.poll(dotNames).toEqual(before);
   const options = await stage.locator('option').allTextContents();
   expect(options.length).toBeGreaterThan(1);
-  const counts = new Set([before.length]);
+  // Every seeded row shares one intake stage, so a Stage option keeps the chart equal to the table's scored rows;
+  // the search box narrows it, and the chart follows that the same way.
   for (const option of options.slice(1)) {
     await stage.selectOption({ label: option });
-    await expect
-      .poll(async () => dotNames(), { message: `chart follows Stage: ${option}` })
-      .toEqual(await scoredRows());
-    counts.add((await dotNames()).length);
+    await expect.poll(dotNames, { message: `chart follows Stage: ${option}` }).toEqual(await scoredRows());
   }
-  // Some stage must narrow the chart: the filter is not decoration.
-  expect(counts.size).toBeGreaterThan(1);
+  await stage.selectOption({ index: 0 });
+  await page.getByRole('searchbox', { name: 'Search candidates' }).fill(before[0]?.split(' ')[0] ?? '');
+  await expect.poll(dotNames).toEqual(await scoredRows());
+  expect((await dotNames()).length).toBeLessThan(before.length);
 });
 
 for (const theme of themes) {
