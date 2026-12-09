@@ -32,18 +32,24 @@ const numbers = Object.fromEntries(
   Object.keys(SETTING_BOUNDS).map((key) => [key, bounded(key as NumberSetting)]),
 ) as Record<NumberSetting, z.ZodNumber>;
 
+/** The days the Interviews grid shows (AIV-P1-354): Monday to Friday, Sunday to Thursday, or all seven. */
+export const WORK_WEEKS = ['mon_fri', 'sun_thu', 'seven'] as const;
+export type WorkWeek = (typeof WORK_WEEKS)[number];
+
 /** A workspace's settings, every key present. */
 export const settingsSchema = z.object({
   ...numbers,
   candidateFeedbackEnabled: z.boolean({ error: 'candidateFeedbackEnabled must be true or false' }),
   // ChatGPT and Claude, the MCP connector (AIV-P1-227, ADR-021 point 2): off until an admin turns it on with a reason.
   connectorEnabled: z.boolean({ error: 'connectorEnabled must be true or false' }),
+  // No stored value reads as Monday to Friday, so a workspace made before AIV-P1-354 keeps its week; only `setWorkWeek` changes it.
+  workWeek: z.enum(WORK_WEEKS, { error: 'workWeek must be mon_fri, sun_thu or seven' }),
 });
 
 export type WorkspaceSettings = z.infer<typeof settingsSchema>;
 
-/** The settings `updateSettings` changes: all but `connectorEnabled`, which only `setConnector` changes, audited apart. */
-export const editableSettingsSchema = settingsSchema.omit({ connectorEnabled: true });
+/** The settings `updateSettings` changes: all but `connectorEnabled` and `workWeek`, which have their own audited calls. */
+export const editableSettingsSchema = settingsSchema.omit({ connectorEnabled: true, workWeek: true });
 export type EditableSettings = z.infer<typeof editableSettingsSchema>;
 
 /** A change to some settings; an unknown key, `connectorEnabled` included, is refused. */
@@ -57,6 +63,7 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   >),
   candidateFeedbackEnabled: false,
   connectorEnabled: false,
+  workWeek: 'mon_fri',
 };
 
 /** A refused settings change, with the first reason ("clientShareLinkDays must be between 1 and 30"). */
@@ -90,6 +97,24 @@ export type ConnectorChange = z.infer<typeof connectorChangeSchema>;
 /** The change, validated; throws `SettingsError` for a missing or too long reason. */
 export function parseConnectorChange(change: unknown): ConnectorChange {
   const result = connectorChangeSchema.safeParse(change);
+  if (!result.success) throw new SettingsError(result.error.issues[0]?.message ?? 'Invalid change');
+  return result.data;
+}
+
+/** Changing the work week (AIV-P1-354): the reason is the audit note. */
+export const workWeekChangeSchema = z
+  .object({
+    workWeek: settingsSchema.shape.workWeek,
+    reason: z.string({ error: reasonError }).trim().min(1, { error: reasonError }).max(CONNECTOR_REASON_MAX, {
+      error: reasonError,
+    }),
+  })
+  .strict();
+export type WorkWeekChange = z.infer<typeof workWeekChangeSchema>;
+
+/** The change, validated; throws `SettingsError` for an unknown week or a missing or too long reason. */
+export function parseWorkWeekChange(change: unknown): WorkWeekChange {
+  const result = workWeekChangeSchema.safeParse(change);
   if (!result.success) throw new SettingsError(result.error.issues[0]?.message ?? 'Invalid change');
   return result.data;
 }

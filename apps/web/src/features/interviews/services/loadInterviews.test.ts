@@ -29,6 +29,7 @@ vi.mock('@/server/workspace', () => ({
     getMembership: fake.membership,
     listMembers: fake.members,
     listClients: async () => [{ id: 'cl-falcon', name: 'Falcon Pay' }],
+    getSettings: async () => ({ workWeek: 'mon_fri' }),
   }),
 }));
 vi.mock('@/server/interviews', () => ({

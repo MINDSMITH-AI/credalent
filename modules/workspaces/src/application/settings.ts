@@ -1,9 +1,11 @@
 import type { Action } from '../domain/permissions.ts';
 import {
   parseConnectorChange,
+  parseWorkWeekChange,
   parseSettingsPatch,
   withDefaults,
   type ConnectorChange,
+  type WorkWeekChange,
   type SettingsPatch,
   type WorkspaceSettings,
 } from '../domain/settings.ts';
@@ -64,6 +66,29 @@ export function settingsUseCases<Tx>({ storeFor, authorize }: SettingsPorts<Tx>)
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: enabled ? 'workspace.connector_enabled' : 'workspace.connector_disabled',
         subject: { type: 'workspace', id: ctx.workspaceId },
+        note: reason,
+      });
+      return next;
+    },
+
+    /**
+     * Admins only (AIV-P1-354). Sets the days the Interviews grid shows; the reason is required. Audits
+     * `workspace.settings_changed` with the old and new week and the reason as the note, last; no change writes nothing.
+     */
+    async setWorkWeek(ctx: WorkspaceContext<Tx>, change: WorkWeekChange): Promise<WorkspaceSettings> {
+      await authorize(ctx, 'workspace.settings');
+      const { workWeek, reason } = parseWorkWeekChange(change);
+      const store = storeFor(ctx.tx);
+      await store.lockWorkspace(ctx.workspaceId);
+      const current = withDefaults(await store.readSettings(ctx.workspaceId));
+      if (current.workWeek === workWeek) return current;
+      const next: WorkspaceSettings = { ...current, workWeek };
+      await store.writeSettings(ctx.workspaceId, next, ctx.userId);
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'workspace.settings_changed',
+        subject: { type: 'workspace', id: ctx.workspaceId },
+        before: { workWeek: current.workWeek },
+        after: { workWeek },
         note: reason,
       });
       return next;

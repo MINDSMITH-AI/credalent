@@ -7,7 +7,7 @@ import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clien
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput } from '../application/status.ts';
 import type { Branding } from '../domain/branding.ts';
-import type { ConnectorChange, SettingsPatch, WorkspaceSettings } from '../domain/settings.ts';
+import type { ConnectorChange, SettingsPatch, WorkspaceSettings, WorkWeekChange } from '../domain/settings.ts';
 import type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
 import type { Invitation } from '../domain/invitation.ts';
 import type {
@@ -60,6 +60,8 @@ export {
   SETTING_BOUNDS,
   SettingsError,
   settingsPatchSchema,
+  WORK_WEEKS,
+  workWeekChangeSchema,
 } from '../domain/settings.ts';
 export type {
   ConnectorChange,
@@ -67,6 +69,8 @@ export type {
   NumberSetting,
   SettingsPatch,
   WorkspaceSettings,
+  WorkWeek,
+  WorkWeekChange,
 } from '../domain/settings.ts';
 export { ACCENTS, DEFAULT_ACCENT, brandingSchema } from '../domain/branding.ts';
 export type { Accent, Branding } from '../domain/branding.ts';
@@ -221,6 +225,13 @@ export interface WorkspacesContract {
    * settings now in force; a change to the current value writes nothing (AIV-P1-227).
    */
   setConnector(ctx: WorkspaceContext, change: ConnectorChange): Promise<WorkspaceSettings>;
+  /**
+   * Admins (`ForbiddenError` otherwise). Sets the work week the Interviews grid follows: `mon_fri` (what every workspace
+   * has until changed), `sun_thu` or `seven`. A reason is required (`SettingsError`, nothing saved or audited). Audits
+   * `workspace.settings_changed` with the old and new week and the reason as the note, last; no change writes nothing
+   * (AIV-P1-354). Returns the settings now in force.
+   */
+  setWorkWeek(ctx: WorkspaceContext, change: WorkWeekChange): Promise<WorkspaceSettings>;
   // A connector write tool's preview and confirm (AIV-P1-230, ADR-021 point 3). The caller authorises the tool's action.
   /** Records a preview of `tool` with this input for the context's member; the opaque confirmationId, valid 10 minutes. */
   prepareConfirmation(ctx: WorkspaceContext, tool: string, input: unknown): Promise<string>;

@@ -1807,3 +1807,99 @@ describe('AIV-P1-280: invite a hiring owner from the job, granted that job only'
     });
   });
 });
+
+// AIV-P1-354: the work week the Interviews grid follows. It lives in the settings row (workspace_id, FORCE RLS), so no
+// migration: no stored value reads as Monday to Friday, which is what every workspace made before it keeps.
+const weekOf = (workspaceId: string, userId = ALEX) =>
+  as(userId, workspaceId, (ctx) => workspaces.getSettings(ctx)).then((s) => s.workWeek);
+
+describe('AIV-P1-354: a workspace admin sets the work week', () => {
+  const RECRUITER = user(5541);
+  const OWNER = user(5542);
+  const PANEL = user(5543);
+  let a: string;
+  let b: string;
+
+  beforeAll(async () => {
+    a = (await newWorkspace('Gulf Week A P1-354')).id;
+    b = (await newWorkspace('Gulf Week B P1-354')).id;
+    for (const id of [a, b]) await addMember(id, RECRUITER, 'recruiter');
+    await addMember(a, OWNER, 'hiring_owner');
+    await addMember(a, PANEL, 'interviewer');
+  });
+
+  it('Scenario: Existing workspaces keep what they have: a workspace with no stored value is Monday to Friday', async () => {
+    expect(await weekOf(a)).toBe('mon_fri');
+  });
+
+  // SAFETY: mutation check: removed authorize from setWorkWeek -> the recruiter, hiring_owner and interviewer rows failed (changed)
+  it.each([
+    ['recruiter', RECRUITER],
+    ['hiring_owner', OWNER],
+    ['interviewer', PANEL],
+  ])('Scenario: a %s changing the work week gets 403 and nothing is saved or audited', async (_role, userId) => {
+    const entries = (await settingsEntries(a)).length;
+    await expect(
+      as(userId, a, (ctx) => workspaces.setWorkWeek(ctx, { workWeek: 'sun_thu', reason: 'Our team works Sunday' })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await weekOf(a)).toBe('mon_fri');
+    expect(await settingsEntries(a)).toHaveLength(entries);
+  });
+
+  it('a change with no reason, or an unknown week, is refused', async () => {
+    await expect(
+      as(ALEX, a, (ctx) => workspaces.setWorkWeek(ctx, { workWeek: 'sun_thu', reason: ' ' })),
+    ).rejects.toBeInstanceOf(SettingsError);
+    const unknown = { workWeek: 'weekend', reason: 'x' } as unknown as Parameters<WorkspacesContract['setWorkWeek']>[1];
+    await expect(as(ALEX, a, (ctx) => workspaces.setWorkWeek(ctx, unknown))).rejects.toBeInstanceOf(SettingsError);
+    expect(await weekOf(a)).toBe('mon_fri');
+  });
+
+  it('no settings patch changes it', async () => {
+    const patch = { workWeek: 'seven' } as Parameters<WorkspacesContract['updateSettings']>[1];
+    await expect(as(ALEX, a, (ctx) => workspaces.updateSettings(ctx, patch))).rejects.toBeInstanceOf(SettingsError);
+  });
+
+  // SAFETY: mutation check: wrote the audit entry before writeSettings and swallowed its failure -> this test failed (changed with nothing on record)
+  it('the audit write is last in its transaction: when it fails, the week stays', async () => {
+    const failing = createWorkspaces(app, { ...audit, record: async () => Promise.reject(new Error('audit down')) });
+    await expect(
+      failing.withWorkspace({ userId: ALEX }, a, (ctx) =>
+        failing.setWorkWeek(ctx, { workWeek: 'sun_thu', reason: 'Our team works Sunday' }),
+      ),
+    ).rejects.toThrow('audit down');
+    expect(await weekOf(a)).toBe('mon_fri');
+  });
+
+  it('Scenario: The admin changes it for everyone, audited with who, when and why; a repeat writes nothing', async () => {
+    const before = (await settingsEntries(a)).length;
+    await as(ALEX, a, (ctx) => workspaces.setWorkWeek(ctx, { workWeek: 'sun_thu', reason: 'Our team works Sunday' }));
+    await as(ALEX, a, (ctx) => workspaces.setWorkWeek(ctx, { workWeek: 'sun_thu', reason: 'Again' }));
+    expect(await weekOf(a, RECRUITER)).toBe('sun_thu');
+    const added = (await settingsEntries(a)).slice(before);
+    expect(added.map((e) => [e.action, e.actor, e.before, e.after, e.note])).toEqual([
+      [
+        'workspace.settings_changed',
+        { type: 'user', id: ALEX },
+        { workWeek: 'mon_fri' },
+        { workWeek: 'sun_thu' },
+        'Our team works Sunday',
+      ],
+    ]);
+    expect(added[0]?.occurredAt).toBeInstanceOf(Date);
+  });
+
+  // SAFETY: mutation check: dropped policy settings_tenant_isolation -> this test failed (default deny refused the write)
+  // SAFETY: mutation check: replaced policy settings_tenant_isolation with USING (true) -> this test failed (saw both rows)
+  it("Scenario: Another workspace's week is unchanged and unreadable at the database, with no repository filter", async () => {
+    await as(ALEX, b, (ctx) => workspaces.setWorkWeek(ctx, { workWeek: 'seven', reason: 'Round-the-clock desk' }));
+    const rows = await withWorkspace(app, a, (tx) =>
+      tx.execute<{ workspace_id: string; value: { workWeek?: string } }>(
+        sql`select workspace_id, value from workspaces.settings`,
+      ),
+    );
+    expect(rows.map((r) => [r.workspace_id, r.value.workWeek])).toEqual([[a, 'sun_thu']]);
+    expect(await weekOf(b)).toBe('seven');
+    expect([...(await app.execute(sql`select * from workspaces.settings`))]).toEqual([]);
+  });
+});

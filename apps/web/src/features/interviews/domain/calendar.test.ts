@@ -60,6 +60,8 @@ const person = (id: string, scheduledAt: string | null, over: Partial<InterviewR
 const entriesOf = (rows: InterviewRow[]) => toCalendarEntries(atNow(rows, NOW, ZONE), ZONE, NOW);
 const grid = (rows: InterviewRow[], show: 'week' | 'day' | 'month' = 'week') =>
   gridOf('2026-11-18', show, entriesOf(rows).entries, ZONE);
+const weekGrid = (workWeek: Parameters<typeof gridOf>[4], rows: InterviewRow[] = []) =>
+  gridOf('2026-11-18', 'week', entriesOf(rows).entries, ZONE, workWeek);
 const offered = (start: string, end: string) => ({ start, end });
 const params = (query: string) => parseCalendarParams(new URLSearchParams(query));
 
@@ -147,7 +149,7 @@ describe('gridOf', () => {
     expect(grid([person('a', at(18, '17:15'))])).toMatchObject({
       first: '2026-11-16',
       last: '2026-11-20',
-      hiddenDays: [6, 0],
+      hiddenDays: [0, 6],
       start: '08:00',
       end: '18:00',
     });
@@ -157,9 +159,33 @@ describe('gridOf', () => {
   it('grows for a Saturday at 19:00, an early and a midnight interview, and never hides one', () => {
     expect(grid([person('a', at(21, '19:00'))])).toMatchObject({ last: '2026-11-21', hiddenDays: [0], end: '20:00' });
     expect(grid([person('a', at(22, '06:30'))])).toMatchObject({ last: '2026-11-22', hiddenDays: [6], start: '06:00' });
-    expect(grid([person('a', at(17, '23:30'))])).toMatchObject({ hiddenDays: [6, 0], end: '24:00' });
+    expect(grid([person('a', at(17, '23:30'))])).toMatchObject({ hiddenDays: [0, 6], end: '24:00' });
     // Another week's interview changes nothing here.
-    expect(grid([person('a', at(28, '19:00'))])).toMatchObject({ hiddenDays: [6, 0], end: '18:00', shown: [] });
+    expect(grid([person('a', at(28, '19:00'))])).toMatchObject({ hiddenDays: [0, 6], end: '18:00', shown: [] });
+  });
+
+  // AIV-P1-354. Dates: Sun 15, Mon 16, Wed 18, Fri 20, Sat 21 Nov 2026.
+
+  it.each([
+    ['mon_fri', '2026-11-16', '2026-11-20', [0, 6]],
+    ['sun_thu', '2026-11-15', '2026-11-19', [5, 6]],
+    ['seven', '2026-11-15', '2026-11-21', []],
+  ] as const)('Scenario Outline: the week "%s" draws %s to %s', (week, first, last, hiddenDays) => {
+    expect(weekGrid(week)).toMatchObject({ first, last, hiddenDays, outsideDays: [] });
+  });
+
+  // SAFETY: mutation check: hiddenDays ignored the interviews on show -> this test failed (a Friday interview hidden in Sun to Thu)
+  it('Scenario: an interview outside the work week is drawn and marked, never hidden or dropped from the count', () => {
+    const friday = person('a', at(20, '10:00'));
+    const sunday = person('b', at(15, '10:00'));
+    const nextSunday = person('c', at(22, '10:00'));
+    expect(weekGrid('sun_thu', [friday])).toMatchObject({ last: '2026-11-20', hiddenDays: [6], outsideDays: [5] });
+    expect(weekGrid('mon_fri', [nextSunday])).toMatchObject({ last: '2026-11-22', hiddenDays: [6], outsideDays: [0] });
+    // Sun to Thu starts its week on Sunday, so the Sunday interview is a work day, and the count sees Friday.
+    expect(weekGrid('sun_thu', [sunday])).toMatchObject({ first: '2026-11-15', outsideDays: [] });
+    expect(shownDays('2026-11-18', 'week', 'sun_thu')).toEqual({ first: '2026-11-15', last: '2026-11-21' });
+    expect(shownDays('2026-11-15', 'week', 'seven')).toEqual({ first: '2026-11-15', last: '2026-11-21' });
+    expect(shownDays('2026-11-15', 'week', 'mon_fri')).toEqual({ first: '2026-11-09', last: '2026-11-15' });
   });
 
   it('hides no day in Day and Month', () => {
@@ -170,6 +196,14 @@ describe('gridOf', () => {
 
 describe('suggestTimes', () => {
   const huda = person('huda', null);
+  it('offers days of the work week only: Sunday for Sun to Thu, never for Mon to Fri', () => {
+    const thursday = new Date('2026-11-19T05:40:00.000Z');
+    const days = (week: 'mon_fri' | 'sun_thu') =>
+      suggestTimes(huda, [huda], thursday, ZONE, week).map(({ start }) => dayIn(new Date(start), ZONE));
+    expect(days('sun_thu')).toEqual(['2026-11-22', '2026-11-23', '2026-11-24']);
+    expect(days('mon_fri')).toEqual(['2026-11-20', '2026-11-23', '2026-11-24']);
+  });
+
   const times = (rows: InterviewRow[] = [], who = huda, now = NOW) =>
     suggestTimes(who, [who, ...rows], now, ZONE).map(({ start, client }) => (client ? [start, client] : start));
 

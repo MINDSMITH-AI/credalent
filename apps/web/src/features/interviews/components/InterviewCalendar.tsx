@@ -124,7 +124,7 @@ const renderMore = ({ num, numericText }: { num: number; numericText: string }) 
   <More count={num} text={numericText} />
 );
 
-type Heads = Pick<CalendarView, 'entries' | 'timeZone' | 'now' | 'show'>;
+type Heads = Pick<CalendarView, 'entries' | 'timeZone' | 'now' | 'show' | 'grid'>;
 const DayHeads = createContext<Heads | null>(null);
 
 /** "Mon / 7 / 3 interviews" at the head of a day's column, "Free day" with none; in Month the weekday alone. */
@@ -144,6 +144,7 @@ function DayHead({ date }: { date: Date }) {
       <span>{weekday}</span>
       <b className="tabular-nums">{format.dateTime(at, { day: 'numeric', timeZone: 'UTC' })}</b>
       <span>{c('dayCount', { count })}</span>
+      {heads.grid.outsideDays.includes(at.getUTCDay()) && <span>{c('outsideWeek')}</span>}
     </span>
   );
 }
@@ -228,9 +229,9 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
         initialView={VIEWS[show]}
         initialDate={date}
         headerToolbar={false}
-        firstDay={1}
+        firstDay={view.firstDay}
         fixedWeekCount={false}
-        // The working week, and the weekend day or late hour that holds an interview (gridOf). The page scrolls, never a box.
+        // The work week, and the weekend day or late hour that holds an interview (gridOf). The page scrolls, never a box.
         hiddenDays={grid.hiddenDays}
         slotMinTime={grid.start}
         slotMaxTime={grid.end}
