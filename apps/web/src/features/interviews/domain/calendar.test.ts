@@ -59,7 +59,7 @@ const person = (id: string, scheduledAt: string | null, over: Partial<InterviewR
   row({ id, applicationId: id, candidateId: id, scheduledAt, ...(!scheduledAt && { status: 'to_schedule' }), ...over });
 const entriesOf = (rows: InterviewRow[]) => toCalendarEntries(atNow(rows, NOW, ZONE), ZONE, NOW);
 const grid = (rows: InterviewRow[], show: 'week' | 'day' | 'month' = 'week') =>
-  gridOf('2026-11-18', show, entriesOf(rows).entries, ZONE);
+  gridOf('2026-11-18', show, entriesOf(rows).entries, ZONE, 'mon_fri');
 const weekGrid = (workWeek: Parameters<typeof gridOf>[4], rows: InterviewRow[] = []) =>
   gridOf('2026-11-18', 'week', entriesOf(rows).entries, ZONE, workWeek);
 const offered = (start: string, end: string) => ({ start, end });
@@ -189,7 +189,7 @@ describe('gridOf', () => {
   });
 
   it('hides no day in Day and Month', () => {
-    expect(gridOf('2026-11-21', 'day', [], ZONE).hiddenDays).toEqual([]);
+    expect(gridOf('2026-11-21', 'day', [], ZONE, 'mon_fri').hiddenDays).toEqual([]);
     expect(grid([], 'month').hiddenDays).toEqual([]);
   });
 });
@@ -205,7 +205,9 @@ describe('suggestTimes', () => {
   });
 
   const times = (rows: InterviewRow[] = [], who = huda, now = NOW) =>
-    suggestTimes(who, [who, ...rows], now, ZONE).map(({ start, client }) => (client ? [start, client] : start));
+    suggestTimes(who, [who, ...rows], now, ZONE, 'mon_fri').map(({ start, client }) =>
+      client ? [start, client] : start,
+    );
 
   it('offers one time a day from tomorrow, at most three', () => {
     expect(times()).toEqual([at(17, '10:00'), at(18, '10:00'), at(19, '10:00')]);
@@ -265,11 +267,11 @@ describe('dates', () => {
   });
 
   it('shows a month without its neighbours, a week from Monday, or one day', () => {
-    expect(shownDays('2026-11-18', 'month')).toEqual({ first: '2026-11-01', last: '2026-11-30' });
-    expect(shownDays('2026-11-18', 'week')).toEqual({ first: '2026-11-16', last: '2026-11-22' });
+    expect(shownDays('2026-11-18', 'month', 'mon_fri')).toEqual({ first: '2026-11-01', last: '2026-11-30' });
+    expect(shownDays('2026-11-18', 'week', 'mon_fri')).toEqual({ first: '2026-11-16', last: '2026-11-22' });
     // A Sunday ends its week; the week crosses a month.
-    expect(shownDays('2026-11-01', 'week')).toEqual({ first: '2026-10-26', last: '2026-11-01' });
-    expect(shownDays('2026-11-18', 'day')).toEqual({ first: '2026-11-18', last: '2026-11-18' });
+    expect(shownDays('2026-11-01', 'week', 'mon_fri')).toEqual({ first: '2026-10-26', last: '2026-11-01' });
+    expect(shownDays('2026-11-18', 'day', 'mon_fri')).toEqual({ first: '2026-11-18', last: '2026-11-18' });
   });
 
   it("reads today in the workspace's zone", () => {

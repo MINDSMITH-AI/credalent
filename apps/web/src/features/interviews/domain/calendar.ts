@@ -24,7 +24,7 @@ const WORK_DAYS: Record<WorkWeek, number[]> = {
   seven: [0, 1, 2, 3, 4, 5, 6],
 };
 /** The weekday a week on show starts on: Monday for Monday to Friday, else Sunday. */
-const weekStart = (workWeek: WorkWeek) => (workWeek === 'mon_fri' ? 1 : 0);
+export const weekStart = (workWeek: WorkWeek) => (workWeek === 'mon_fri' ? 1 : 0);
 
 export const SHOWS = ['day', 'week', 'month', 'list'] as const;
 export type CalendarShow = (typeof SHOWS)[number];
@@ -182,7 +182,7 @@ export function shiftDate(date: string, show: CalendarShow, step: -1 | 1) {
 }
 
 /** The first and last day on show: a month, a week (from Monday, or Sunday for Sunday to Thursday and 7 days) or one day. */
-export function shownDays(date: string, show: CalendarShow, workWeek: WorkWeek = 'mon_fri') {
+export function shownDays(date: string, show: CalendarShow, workWeek: WorkWeek) {
   if (show === 'day') return { first: date, last: date };
   if (show === 'month') {
     const last = new Date(`${shiftDate(date, 'month', 1)}T00:00:00Z`);
@@ -203,7 +203,7 @@ export function gridOf(
   show: CalendarShow,
   entries: CalendarEntry[],
   timeZone: string,
-  workWeek: WorkWeek = 'mon_fri',
+  workWeek: WorkWeek,
 ) {
   const days = shownDays(date, show, workWeek);
   const shown = entries.filter(({ day }) => day >= days.first && day <= days.last);
@@ -252,7 +252,7 @@ export function suggestTimes(
   rows: InterviewRow[],
   now: Date,
   timeZone: string,
-  workWeek: WorkWeek = 'mon_fri',
+  workWeek: WorkWeek,
 ): Suggestion[] {
   const people = [row.interviewerUserId, row.ownerJoin?.userId];
   const busy = rows
