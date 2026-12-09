@@ -175,7 +175,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(
     page.getByText('2 people chosen for interview. They are on the Interviews page, not scheduled yet.'),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 }); // the action's first call compiles it in the dev server
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const row = table.getByRole('row').filter({ hasText: name });
     // AIV-P2-007: the row shows their round, with no time yet, and where to schedule it.

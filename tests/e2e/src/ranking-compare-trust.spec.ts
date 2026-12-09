@@ -360,7 +360,7 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
   await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
   const sara = tradeoffs(page).getByRole('list', { name: 'Sara Al Qahtani' }).getByRole('listitem');
   await expect(sara).toHaveText([
-    'Sara Al Qahtani is the only one compared with independently checked work on LLM systems in production.',
+    'Sara Al Qahtani is the only one compared with verified work on LLM systems in production.',
     /^Cited evidence for Sara Al Qahtani:.*authored 512 of 540 commitsSource: ranking-service/,
   ]);
   // Each statement cites evidence: the snapshot on the profile, or the cited item there.

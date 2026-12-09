@@ -149,7 +149,7 @@ test('Scenario: Trade-offs cite evidence, asked for by keyboard', async ({ page 
   const huda = tradeoffs(page).getByRole('list', { name: 'Huda Al Mansoori' }).getByRole('listitem');
   // The model only picks: the fixture quotes part of the line and part of the excerpt, and each is shown whole.
   await expect(huda).toHaveText([
-    'Huda Al Mansoori is the only one compared with independently checked work on Arabic and bilingual NLP.',
+    'Huda Al Mansoori is the only one compared with verified work on Arabic and bilingual NLP.',
     /^Cited evidence for Huda Al Mansoori:.*arabic-ocr: public and documented, with most commits their own\.Source: /,
   ]);
   await expect(huda.first().getByRole('link', { name: 'Huda Al Mansoori' })).toHaveAttribute(
@@ -253,9 +253,7 @@ for (const theme of themes) {
     await expect(lines(page)).toBeVisible();
     await expect(
       tradeoffs(page).getByRole('list', { name: 'Huda Al Mansoori' }).getByRole('listitem').first(),
-    ).toHaveText(
-      'Huda Al Mansoori is the only one compared with independently checked work on Arabic and bilingual NLP.',
-    );
+    ).toHaveText('Huda Al Mansoori is the only one compared with verified work on Arabic and bilingual NLP.');
     await expect(page.locator('main mark:visible')).toHaveCount(marks);
     await expect(page.locator('main').getByText('Observed', { exact: true }).filter({ visible: true })).toHaveCount(
       bases,

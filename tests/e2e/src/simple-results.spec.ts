@@ -74,8 +74,8 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
     'aria-pressed',
     'true',
   );
-  // Each skill bar is named in words: proven, from the CV and the need.
-  await expect(panel.getByRole('img', { name: /: \d proven, .*need \d$/ }).first()).toBeVisible();
+  // Each skill bar is named in words: backed, from the CV and the need.
+  await expect(panel.getByRole('img', { name: /: \d backed, .*need \d$/ }).first()).toBeVisible();
   // Each dot names itself; those with no verified figure yet are counted, never silently left out.
   const chart = page.getByRole('region', { name: 'Match against evidence' });
   await expect(chart.getByRole('img', { name: /^Arjun Menon: 64% match, \d+% verified$/ })).toBeVisible();
