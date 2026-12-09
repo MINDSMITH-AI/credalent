@@ -73,6 +73,7 @@ export const sample = {
     brand: 'Workspace logo tile and accents',
     navMenu: 'Site navigation menu (phone)',
     pageHeader: 'Page header',
+    accordion: 'Accordion',
     publicShell: 'Logo, public header and public footer',
   },
   uploadStates: {
@@ -107,6 +108,11 @@ export const sample = {
     lead: 'One line on what the page is for.',
     action: 'Add a job',
     back: 'Settings',
+  },
+  accordion: {
+    closed: 'Links and reminders',
+    open: 'Invitations and sign-in',
+    body: 'Settings that most workspaces never change.',
   },
   navMenu: {
     brand: 'Credalent',

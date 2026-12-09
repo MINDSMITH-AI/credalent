@@ -1931,7 +1931,7 @@
       "label": "Preview: what a candidate sees",
       "poweredBy": "powered by Credalent",
       "job": "Senior AI Engineer",
-      "where": "Falcon Pay · DIFC, Dubai",
+      "where": "{name} · Each job shows its own location",
       "apply": "Apply"
     },
     "poweredBy": "Powered by Credalent",
@@ -2729,14 +2729,13 @@
       "member": "Member",
       "role": "Role",
       "jobs": "Jobs they can see",
-      "edit": "Edit",
+      "actions": "Actions",
       "allJobs": "All jobs",
       "noJobs": "No jobs yet",
       "empty": "No members yet."
     },
     "actions": {
-      "edit": "Edit",
-      "editFor": "Edit {email}",
+      "changeRoleFor": "Change the role of {email}",
       "roleFor": "Role for {email}",
       "changeRole": "Change role",
       "editJobs": "Edit jobs",
@@ -2775,6 +2774,8 @@
       "jobTitle": "Job title",
       "optional": "(optional)",
       "jobTitleHint": "Shown in the app, such as “CPO, Payments”.",
+      "name": "Name",
+      "nameHint": "How this person appears in Credalent, such as “Hana Owner”. They can change it after they join.",
       "allJobs": "Workspace admins and recruiters see every job.",
       "submit": "Send invitation",
       "submitLink": "Create invitation link",
@@ -2839,8 +2840,8 @@
       "expired": "{role} · invitation expired",
       "linked": "{role} · link copied, not emailed"
     },
-    "editDialog": {
-      "title": "Edit {email}"
+    "roleDialog": {
+      "title": "Change the role of {email}"
     },
     "roleGuide": {
       "title": "What each role can do",
@@ -4573,11 +4574,12 @@
       "built_in": "Three standard rounds until you change them."
     },
     "roundNumber": "Round {n}",
-    "inUse": "Has interviews, so it stays in this place. You can still rename or change it.",
+    "inUse": "Interviews are booked for this round, so it keeps its place. You can still rename it.",
     "name": "Name",
+    "nameHint": "Left empty, it reads “{round}”.",
     "format": "How it is held",
     "formats": {
-      "video_call": "Video call (your own meeting software)",
+      "video_call": "Video call",
       "phone": "Phone",
       "in_person": "In person"
     },

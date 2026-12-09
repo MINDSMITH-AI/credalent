@@ -1,3 +1,4 @@
+import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
@@ -111,7 +112,7 @@ export async function loadValue(now: Date): Promise<ValueDashboard | null> {
     await Promise.all(
       ownerIds.map(async (id) => {
         const user = await getIdentity().getUser(id);
-        return [id, user ? (user.displayName ?? user.email) : null] as const;
+        return [id, user ? personLabel(user) : null] as const;
       }),
     ),
   );

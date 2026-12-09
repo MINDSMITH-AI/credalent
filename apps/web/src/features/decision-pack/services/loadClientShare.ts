@@ -1,3 +1,4 @@
+import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { PackError, type ClientResponse } from '@credalent/decisions';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
@@ -72,7 +73,7 @@ export async function loadClientLinks(jobId: string, packId: string): Promise<Cl
         days,
         expiresAt: new Date(Date.now() + days * 86_400_000),
         outbound: outboundOn(),
-        sender: user ? (user.displayName ?? user.email) : '',
+        sender: user ? personLabel(user) : '',
         workspace: (await getWorkspaces().getWorkspace(ctx))?.name ?? '',
         // The name only, never the address: it becomes the view's "Prepared for" and the audit note.
         hiringOwner: owner ? { name: owner.displayName ?? '', email: owner.email } : null,

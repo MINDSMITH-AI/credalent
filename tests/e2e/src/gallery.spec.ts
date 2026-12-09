@@ -68,6 +68,21 @@ for (const theme of themes) {
       await expectAccessible(page);
     });
 
+    // AIV-P1-381: the shared Accordion is a button with a chevron; Enter and Space toggle it and aria-expanded follows.
+    test('The accordion toggles with Enter and Space and reports aria-expanded', async ({ page }) => {
+      const closed = page.locator('section#accordion').getByRole('button', { name: 'Links and reminders' });
+      await hydrated(closed);
+      await expect(async () => {
+        await closed.focus();
+        await page.keyboard.press('Enter');
+        await expect(closed).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+      }).toPass();
+      await page.keyboard.press('Space');
+      await expect(closed).toHaveAttribute('aria-expanded', 'false');
+      await expect(closed.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+      await expectAccessible(page);
+    });
+
     test('Scenario: Every component appears', async ({ page }) => {
       for (const id of sections) await expect(page.locator(`section#${id}`)).toBeVisible();
       if (theme === 'dark') {

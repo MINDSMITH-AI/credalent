@@ -1,4 +1,5 @@
 import {
+  DISPLAY_NAME_MAX,
   IdentityError,
   methodSubject,
   normalizeEmail,
@@ -60,6 +61,20 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers }
         }
         return user;
       });
+    },
+
+    async setDisplayName(
+      userId: string,
+      displayName: string,
+      { tx, onlyIfEmpty = false }: { tx?: Tx; onlyIfEmpty?: boolean } = {},
+    ): Promise<void> {
+      const name = displayName.trim();
+      if (name.length === 0 || [...name].length > DISPLAY_NAME_MAX) throw new IdentityError('invalid_display_name');
+      const set = async (store: IdentityStore) => {
+        if (onlyIfEmpty && (await store.findById(userId))?.displayName) return;
+        await store.setDisplayName(userId, name);
+      };
+      await (tx ? set(storeFor(tx)) : inTransaction(set));
     },
 
     getUser(id: string, within?: { tx: Tx }): Promise<User | null> {

@@ -8,6 +8,21 @@ export type User = {
   createdAt: Date;
 };
 
+export const DISPLAY_NAME_MAX = 120;
+
+/** "h***@example.com": the first letter and the domain, enough to tell two people apart without showing the address. */
+export const maskEmail = (email: string): string => {
+  const at = email.lastIndexOf('@');
+  return at < 1 ? '***' : `${[...email][0]}***${email.slice(at)}`;
+};
+
+/**
+ * How a person is named on screen (AIV-P1-381): their display name, else a masked email; never the part of the email
+ * before the "@" shown whole, which is a login handle.
+ */
+export const personLabel = (user: Pick<User, 'displayName' | 'email'>): string =>
+  user.displayName?.trim() || maskEmail(user.email);
+
 /** The claims of a validated ID token that identity needs. */
 export type IdTokenIdentity = {
   issuer: string;
@@ -42,6 +57,7 @@ export const signInKind = (token: IdTokenIdentity, { tenant, google }: Issuers):
 const MESSAGES = {
   unverified_email: 'Verify your email to continue.',
   email_not_confirmed: 'We could not confirm this email. Use the sign-in you used before.',
+  invalid_display_name: 'Enter a name of 1 to 120 characters.',
 } as const;
 
 export type IdentityErrorCode = keyof typeof MESSAGES;

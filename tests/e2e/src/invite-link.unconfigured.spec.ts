@@ -79,10 +79,6 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
 
   // A lost link is replaced and the old one stops working.
   await row(page, email)
-    .getByRole('button', { name: `Edit ${email}` })
-    .click();
-  await page
-    .getByRole('dialog', { name: `Edit ${email}` })
     .getByRole('button', { name: `Make a new link for ${email}` })
     .click();
   const table = page.getByRole('region', { name: 'Members and roles' });
@@ -109,7 +105,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
     new RegExp(`Head of Engineering.*${email.replace(/\./g, '\\.')}`),
     'Hiring owner',
     'Applied AI Engineer',
-    'Edit',
+    '',
   ]);
 });
 
