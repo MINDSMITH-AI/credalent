@@ -311,7 +311,8 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
     .click();
   await page.getByRole('link', { name: t('ranking.pack.open') }).click();
   const packTitle = t('decisionPack.title', { name: 'Round 2 shortlist', job: title });
-  await expect(page.getByRole('heading', { level: 2, name: packTitle })).toBeVisible();
+  // The first visit to the pack page compiles it under `next dev`, which on a CI runner takes longer than the 5 s default.
+  await expect(page.getByRole('heading', { level: 2, name: packTitle })).toBeVisible({ timeout: 30_000 });
   await expectAccessibleInBothThemes(page);
 
   // Record the decision: she decides each member directly, after a preview (AIV-P1-217).
