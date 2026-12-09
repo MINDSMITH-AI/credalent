@@ -5,7 +5,7 @@
 // - the "More actions" interview actions are icon buttons, their words in a tooltip and the name, as in the list (AIV-P1-319);
 // - "Interview guide" only once a guide is stored (AGENTS.md 1.6), "Open scorecard" until then: the same page;
 // - the ring's number is the evidence score; its accessible name adds the "up to" range (AGENTS.md 1.6).
-import { useFormatter, useTranslations } from '@credalent/i18n/react';
+import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, MatchRing, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -140,6 +140,7 @@ function When({ entry, view }: { entry: CalendarEntry; view: CalendarView }) {
   const when = c(entry.day === dayIn(view.now, view.timeZone) ? 'selected.whenToday' : 'selected.when', {
     from,
     to: new Date(entry.end),
+    zone: zoneLabel(view.timeZone),
   });
   if (entry.look === 'next') {
     const until = untilStart(entry.start, view.now);

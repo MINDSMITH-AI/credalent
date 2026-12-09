@@ -1538,7 +1538,7 @@
           "eval": "Eval"
         },
         "version": "Version {version, number}",
-        "publishedAt": "{at, date, fullDate} {at, time, clock}",
+        "publishedAt": "{at, date, fullDate} {at, time, clock} {zone}",
         "system": "System",
         "unknown": "Unknown operator",
         "added": "{count, number} added",
@@ -2508,7 +2508,7 @@
       "roundNumber": "Round {n}",
       "with": "With",
       "when": "When",
-      "whenValue": "{at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} Gulf time",
+      "whenValue": "{at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} {zone}",
       "length": "Length",
       "lengthValue": "About {minutes} minutes",
       "expect": "Expect questions on {list}.",
@@ -2522,7 +2522,7 @@
       "reply": "<hl>Reply to this email</hl> if this time does not suit you."
     },
     "interviewScheduled": {
-      "subject": "Round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} Gulf time",
+      "subject": "Round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} {zone}",
       "preheader": "The calendar file is attached. The scorecard opens after you sign in.",
       "heading": "You are interviewing for {jobTitle}",
       "intro": "{sender} at {workspace} booked you for this interview. The calendar file is attached: open it to add the interview to your calendar.",
@@ -2530,7 +2530,7 @@
       "button": "Open the scorecard",
       "calendarSummary": "Round {round} interview · {jobTitle}",
       "calendarDescription": "Open the scorecard: {link}",
-      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} Gulf time",
+      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} {zone}",
       "introMoved": "{sender} at {workspace} moved this interview to a new time. The calendar file is attached: open it to move the interview in your calendar."
     },
     "memberInvitation": {
@@ -2669,7 +2669,7 @@
       "heading": "Choose a time for your interview",
       "intro": "The hiring team would like to meet you about your application for {jobTitle}. {count, plural, one {This is the time} other {These are the times}} you can book.",
       "time": "{count, plural, one {When} other {Time {n}}}",
-      "ask": "<hl>Choose a time</hl> by {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time. A time can be booked by someone else before then.",
+      "ask": "<hl>Choose a time</hl> by {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}. A time can be booked by someone else before then.",
       "button": "Choose a time",
       "reply": "If none of these suits you, reply to this email."
     },
@@ -2679,7 +2679,7 @@
       "sentBy": "Sent by Credalent",
       "status": "Booked",
       "heading": "The candidate chose a time for {jobTitle}",
-      "body": "Round {round} is booked for {at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} Gulf time, one of the times you offered. The interviewer has the calendar file.",
+      "body": "Round {round} is booked for {at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} {zone}, one of the times you offered. The interviewer has the calendar file.",
       "callout": "The candidate has no invitation yet. Add the meeting link, then send it from the interview.",
       "button": "Open interviews"
     },
@@ -3543,8 +3543,8 @@
       "sent": "Sent. We will tell you the moment {name} answers.",
       "progress": "Progress",
       "sentStep": "Sent",
-      "sentAt": "{date, date, weekday} {date, date, dayMonth}, {date, time, clock}",
-      "sentToday": "Today {date, time, clock}",
+      "sentAt": "{date, date, weekday} {date, date, dayMonth}, {date, time, clock} {zone}",
+      "sentToday": "Today {date, time, clock} {zone}",
       "opened": "Opened",
       "notYet": "Not yet",
       "decided": "Decided",
@@ -4200,7 +4200,7 @@
         "sameTime": "This is the time it already has. Choose another."
       },
       "anInterviewer": "An interviewer",
-      "clash": "{interviewer} already has an interview at this time ({at, date, weekday} {at, date, dayMonth}, {at, time, clock}).",
+      "clash": "{interviewer} already has an interview at this time ({at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}).",
       "keep": "Keep this time",
       "done": {
         "scheduled": "Scheduled. Nobody has been contacted.",
@@ -4214,7 +4214,7 @@
       "move": "Reschedule",
       "moveFor": "Reschedule {name}",
       "moveTitle": "Reschedule {round}",
-      "moveFrom": "Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} with {interviewer}.",
+      "moveFrom": "Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone} with {interviewer}.",
       "moveTogether": "All {count} interviewers in this round move together.",
       "moving": "Saving…",
       "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part. Nothing was changed.",
@@ -4304,8 +4304,8 @@
       "schedule": "Schedule interview",
       "next": {
         "label": "Up next",
-        "at": "Up next · {at, time, clock}",
-        "onDay": "Up next · {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+        "at": "Up next · {at, time, clock} {zone}",
+        "onDay": "Up next · {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
         "who": "{name}, {round}",
         "joins": "{job} · {people} {count, plural, one {joins} other {join}}",
         "join": "Join",
@@ -4319,12 +4319,12 @@
         },
         "from": "{name} from {client}",
         "now": "Now",
-        "nowAt": "Now · {at, time, clock}"
+        "nowAt": "Now · {at, time, clock} {zone}"
       },
       "due": {
         "label": "{count, plural, one {scorecard due} other {scorecards due}}",
-        "who": "{name}, {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
-        "whoToday": "{name}, today, {at, time, clock}",
+        "who": "{name}, {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
+        "whoToday": "{name}, today, {at, time, clock} {zone}",
         "more": "{first} and {count} more",
         "none": "Every scorecard is in."
       },
@@ -4406,8 +4406,8 @@
         "title": "Selected",
         "none": "Choose an interview on the calendar to see it here.",
         "job": "{job} · {round}",
-        "when": "{from, date, weekday} {from, date, dayMonth}, {from, time, clock} to {to, time, clock}",
-        "whenToday": "Today, {from, time, clock} to {to, time, clock}",
+        "when": "{from, date, weekday} {from, date, dayMonth}, {from, time, clock} to {to, time, clock} {zone}",
+        "whenToday": "Today, {from, time, clock} to {to, time, clock} {zone}",
         "starts": {
           "min": "{when} · starts in {value, plural, one {# minute} other {# minutes}}",
           "hour": "{when} · starts in {value, plural, one {# hour} other {# hours}}",
@@ -4443,7 +4443,7 @@
         "times": "Suggested times for {name}",
         "free": "No other interview in Credalent then.",
         "noneFree": "No free time in the next four weeks. Choose another time.",
-        "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+        "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
         "offered": "{slot} · {client} offered this",
         "another": "Choose another time",
         "limit": "Credalent cannot see Outlook or Google calendars.",
@@ -4454,7 +4454,7 @@
         "cancelled": "Cancelled without a booked time",
         "alsoDrawn": "Also shown on the calendar."
       },
-      "at": "{at, time, clock}",
+      "at": "{at, time, clock} {zone}",
       "justBooked": "Just booked",
       "untilTiny": {
         "min": "{value}m",
@@ -4493,10 +4493,10 @@
         "failed": "The link was not copied. Select it and copy it."
       },
       "waiting": "Waiting for a choice",
-      "until": "Open until {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+      "until": "Open until {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
       "closed": "No times left",
       "offerNew": "Offer new times.",
-      "clash": "{interviewer} already has an interview at {clashAt, date, weekday} {clashAt, date, dayMonth}, {clashAt, time, clock}, so {at, date, weekday} {at, date, dayMonth}, {at, time, clock} cannot be offered. Choose another time.",
+      "clash": "{interviewer} already has an interview at {clashAt, date, weekday} {clashAt, date, dayMonth}, {clashAt, time, clock} {zone}, so {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone} cannot be offered. Choose another time.",
       "errors": {
         "noTime": "Choose at least one time.",
         "sameTime": "Two of these times are the same. Change one.",
@@ -4520,7 +4520,7 @@
     "consent": {
       "transcription": "Transcription agreed",
       "notes": "Notes only · no transcription",
-      "notesFrom": "Notes only · no transcription from {at, time, clock}",
+      "notesFrom": "Notes only · no transcription from {at, time, clock} {zone}",
       "tasks": "Tasks agreed",
       "noTasks": "No tasks",
       "extraTime": "Extra time requested",
@@ -5440,10 +5440,10 @@
     "pageTitle": "Choose an interview time",
     "header": "Interview · {jobTitle}",
     "heading": "Choose a time for your interview",
-    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in Gulf time.",
+    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in {zone}.",
     "roundNumber": "Round {n}",
     "legend": "Times you can book",
-    "time": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock}",
+    "time": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}",
     "timeGone": "No longer available",
     "book": "Book this time",
     "booking": "Booking…",
@@ -5451,7 +5451,7 @@
     "note": "Nothing is booked until you press the button. If no time suits you, tell your recruiter.",
     "allGone": "These times are no longer available. Your recruiter will send you new ones. You do not need to do anything.",
     "taken": "That time has just gone. Choose another one.",
-    "booked": "Booked: {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time.",
+    "booked": "Booked: {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}.",
     "bookedNext": "Keep a note of the time. Your recruiter sends you the call details before the interview.",
     "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
@@ -5461,11 +5461,11 @@
     "pageTitle": "Your interview",
     "header": "Interview · {jobTitle}",
     "heading": "Your interview",
-    "lead": "{round} for {jobTitle}. Times are in Gulf time.",
+    "lead": "{round} for {jobTitle}. Times are in {zone}.",
     "round": "Round {n}",
     "roundNamed": "Round {n}, {name}",
     "whenLabel": "When",
-    "when": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time",
+    "when": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}",
     "guidelines": {
       "interview-guidelines@1": {
         "heading": "Before you join",

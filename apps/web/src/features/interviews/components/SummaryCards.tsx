@@ -8,7 +8,7 @@
 // - the scorecards-due card carries the scorecard icon beside its words (colour never alone, AIV-P1-380), and the "to
 //   schedule" card is left out while nobody waits: the queue beside the calendar says "Everyone has a time" once, and
 //   the card's detail text is whole, not clamped to two lines (AIV-P1-380).
-import { useTranslations } from '@credalent/i18n/react';
+import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import type { ReactNode } from 'react';
 import { PenIcon } from './CalendarIcons.tsx';
 import { byJob, dayIn, isRunning, untilStart, type CalendarView } from '../domain/calendar.ts';
@@ -40,6 +40,7 @@ export function SummaryCards({
     c(firstDue.day === dayIn(view.now, view.timeZone) ? 'due.whoToday' : 'due.who', {
       name: firstDue.rows[0]?.candidate ?? t('unnamed'),
       at: new Date(firstDue.start),
+      zone: zoneLabel(view.timeZone),
     });
   const showWaiting = waiting !== null && waiting.length > 0;
   const named = jobs.slice(0, 2).map(({ job, rows }) => c('waiting.job', { count: rows.length, job }));
@@ -154,7 +155,10 @@ function UpNext({ view: { next, now, timeZone, onGoTo }, canSchedule }: { view: 
       </span>
       <button type="button" onClick={() => onGoTo(next)} className={`min-w-0 flex-1 ${stretched}`}>
         <span className="block text-meta opacity-75">
-          {c(`next.${running ? 'nowAt' : next.day === dayIn(now, timeZone) ? 'at' : 'onDay'}`, { at })}
+          {c(`next.${running ? 'nowAt' : next.day === dayIn(now, timeZone) ? 'at' : 'onDay'}`, {
+            at,
+            zone: zoneLabel(timeZone),
+          })}
         </span>
         <b className="block text-section">
           {c('next.who', { name, round: first.roundName ?? t('roundNumber', { n: first.round }) })}

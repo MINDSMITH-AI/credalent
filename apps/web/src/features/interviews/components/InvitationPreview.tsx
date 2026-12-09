@@ -8,7 +8,7 @@
 // subject line (the text to copy has none): the recruiter copies the link and the text and sends them themselves.
 // Deviation (AIV-P1-199): the page-link button shows its bold name only, with no address under it, because the link
 // is made when the invitation is sent.
-import { useTranslations } from '@credalent/i18n/react';
+import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import { PreviewBanner } from '@credalent/ui';
 import type { InvitationDraft } from '../domain/invitation.ts';
@@ -23,7 +23,7 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
   const rows: [string, string][] = [
     [email('round'), draft.roundName ?? email('roundNumber', { n: draft.round })],
     [email('with'), draft.interviewer],
-    [email('when'), email('whenValue', { at: new Date(draft.scheduledAt) })],
+    [email('when'), email('whenValue', { at: new Date(draft.scheduledAt), zone: zoneLabel(view.timeZone) })],
     [email('length'), email('lengthValue', { minutes: INTERVIEW_MINUTES })],
   ];
   return (
