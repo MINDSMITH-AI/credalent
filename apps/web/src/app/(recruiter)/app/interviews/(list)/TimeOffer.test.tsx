@@ -222,7 +222,7 @@ describe('Every answer belongs to the dialog it was asked in', () => {
     await press('Preview');
     services.sendTimeOffer.mockReturnValueOnce(late.promise);
     await press('Make the link');
-    fireEvent.click(screen.getByText('Let Daniel pick a time instead'));
+    fireEvent.click(screen.getByRole('button', { name: 'Let Daniel pick a time instead', hidden: true }));
     await act(async () =>
       how === 'resolve'
         ? late.resolve({ status: 'linked', path: '/pick/hudas-link', reason: 'off' })
@@ -243,7 +243,7 @@ describe('Every answer belongs to the dialog it was asked in', () => {
     show();
     await press('Let Huda pick a time instead');
     await press('Preview');
-    fireEvent.click(screen.getByText('Let Daniel pick a time instead'));
+    fireEvent.click(screen.getByRole('button', { name: 'Let Daniel pick a time instead', hidden: true }));
     await act(async () =>
       how === 'resolve'
         ? late.resolve({ status: 'ready', offerId: 'o', linkReason: null, expiresAt: WED })

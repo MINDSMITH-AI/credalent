@@ -1,6 +1,7 @@
 import type { CodeAnchors, Competency } from '@credalent/jobs';
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Chip, Input, Select, type DataTableColumn } from '@credalent/ui';
+import { Chip, IconButton, Input, Select, type DataTableColumn } from '@credalent/ui';
+import { Trash2 } from 'lucide-react';
 import { anchorLine, type RubricEditorView } from '../domain/rubric.ts';
 
 /**
@@ -63,9 +64,13 @@ function CompetencyCell({ row }: { row: Row }) {
         {row.origin === 'suggested_by_aivera' && <Chip className="mt-0.5">{t('suggestedAccepted')}</Chip>}
       </div>
       {editor && (
-        <Button variant="ghost" size="compact" onClick={() => editor.onRemove(row.index)}>
-          {t('edit.remove', { name: label(row, t('edit.unnamed')) })}
-        </Button>
+        <IconButton
+          variant="ghost"
+          label={t('edit.removeShort')}
+          aria-label={t('edit.remove', { name: label(row, t('edit.unnamed')) })}
+          icon={<Trash2 aria-hidden="true" className="size-4" />}
+          onClick={() => editor.onRemove(row.index)}
+        />
       )}
     </div>
   );

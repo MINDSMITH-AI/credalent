@@ -11,7 +11,16 @@
 //   assistant's or a bulk action (DESIGN.md).
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, buttonClassName, DataTable, Dialog, DialogFooter, type DataTableColumn } from '@credalent/ui';
+import {
+  Button,
+  buttonClassName,
+  DataTable,
+  Dialog,
+  DialogFooter,
+  IconButton,
+  type DataTableColumn,
+} from '@credalent/ui';
+import { Unplug } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
 import type { ConnectedApp, ConnectedAppsView } from '../domain/connectedApps.ts';
@@ -49,16 +58,15 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
   const rows = view.apps.map((app) => ({
     ...app,
     action: (
-      <Button
-        size="compact"
+      <IconButton
+        label={t('disconnect')}
         aria-label={t('disconnectFor', { app: app.name })}
+        icon={<Unplug aria-hidden="true" className="size-4" />}
         onClick={(event) => {
           trigger.current = event.currentTarget;
           view.onDisconnect(app.id);
         }}
-      >
-        {t('disconnect')}
-      </Button>
+      />
     ),
   }));
   const { confirming } = view;

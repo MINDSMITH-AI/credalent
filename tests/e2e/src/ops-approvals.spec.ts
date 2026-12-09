@@ -52,7 +52,7 @@ for (const theme of themes) {
       /^\d{1,2} [A-Z][a-z]+ \d{4}$/,
       'Less than a day',
       email,
-      /Approve/,
+      '',
     ]);
     await expectAccessible(page);
     const approve = row.getByRole('button', { name: `Approve ${name}`, exact: true });

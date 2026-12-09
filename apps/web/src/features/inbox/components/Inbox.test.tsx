@@ -178,7 +178,7 @@ describe('Inbox', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
-  it('AIV-P1-022: flags several jobs and an earlier submission, each with an icon and a word', () => {
+  it('AIV-P1-022: flags several jobs and an earlier submission, each an icon whose words are its name', () => {
     const tarek = { ...row('p-tarek', 'Tarek Mansour', done(3, null)), jobs: 2 };
     const anna = {
       ...row('p-anna', 'Anna Schmidt', { ...done(2, null), nextStep: 'check_before_acting' as const }),
@@ -186,9 +186,9 @@ describe('Inbox', () => {
     };
     show(<Inbox view={ready({ rows: [tarek, anna] })} />);
     expect(within(rowOf('Tarek Mansour')).getByText('2 jobs · best fit shown')).toBeTruthy();
-    const several = within(rowOf('Tarek Mansour')).getByText('Applied to 2 jobs');
+    const several = within(rowOf('Tarek Mansour')).getByRole('button', { name: 'Applied to 2 jobs' });
     expect(several.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    const submitted = within(rowOf('Anna Schmidt')).getByText('Already submitted, Tue 3 Nov');
+    const submitted = within(rowOf('Anna Schmidt')).getByRole('button', { name: 'Already submitted, Tue 3 Nov' });
     expect(submitted.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(within(rowOf('Anna Schmidt')).getByRole('link', { name: 'Check before acting' })).toBeTruthy();
     expect(within(rowOf('Anna Schmidt')).queryByText(/Applied to/)).toBeNull();
@@ -197,7 +197,7 @@ describe('Inbox', () => {
   it('AIV-P2-140: a person a new application brought back reads "Was archived on", with an icon', () => {
     const hala = { ...row('p-hala', 'Hala Saleh', done(2, null)), wasArchivedAt: new Date('2026-12-03T09:00:00.000Z') };
     show(<Inbox view={ready({ rows: [hala] })} />);
-    const flag = within(rowOf('Hala Saleh')).getByText('Was archived on 3 December 2026');
+    const flag = within(rowOf('Hala Saleh')).getByRole('button', { name: 'Was archived on 3 December 2026' });
     expect(flag.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });

@@ -21,7 +21,7 @@ import {
   BulkActionBar,
   Button,
   Checkbox,
-  Chip,
+  IconChip,
   DataTable,
   FilterTabs,
   Input,
@@ -714,11 +714,7 @@ function NameCell({
         <span className="font-semibold">{name}</span>
       )}
       {/* AIV-P2-140: an archived person keeps their rank and score; the icon and the word say so. */}
-      {row.archived && (
-        <Chip icon={<ArchiveIcon />} className="ms-2">
-          {t('archived')}
-        </Chip>
-      )}
+      {row.archived && <IconChip icon={<ArchiveIcon />} label={t('archived')} className="ms-2" />}
       {row.fileName && <span className="block text-meta text-text-2">{row.fileName}</span>}
       <span className="block text-meta text-text-2">
         <StageLine row={row} />

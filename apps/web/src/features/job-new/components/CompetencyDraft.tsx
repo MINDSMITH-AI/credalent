@@ -316,13 +316,12 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
                           {t('evidenceExpected', { evidence: c.evidenceExpected })}
                         </span>
                         {rows.filter((row) => !row.removed).length < RUBRIC_MAX && (
-                          <Button
-                            size="compact"
+                          <IconButton
+                            label={t('addAction')}
                             aria-label={t('addFromPack', { name: c.name })}
+                            icon={<Plus aria-hidden="true" className="size-4" />}
                             onClick={() => props.onAddFromPack(c)}
-                          >
-                            {t('addAction')}
-                          </Button>
+                          />
                         )}
                       </li>
                     ))}

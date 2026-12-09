@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Label, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
+import { Button, IconButton, Label, PreviewConfirmCard, SuccessBanner, Textarea } from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 
 export type ReasonedChangeProps = {
@@ -27,6 +27,8 @@ export type ReasonedChangeProps = {
   onConfirm: () => Promise<void>;
   /** The success message once confirmed; null before. */
   done: ReactNode;
+  /** An icon for the trigger: it then shows the icon alone, `open` as its tooltip and `openLabel` as its name. `primary` is then ignored: only for secondary actions in a crowded row. */
+  icon?: ReactNode;
   /** The trigger is the view's one primary action (AIV-P2-049 "Review and publish"); secondary otherwise. */
   primary?: boolean;
   /** More preview after the body, e.g. a diff (AIV-P2-049). */
@@ -46,6 +48,7 @@ export function ReasonedChange({
   onConfirm,
   done,
   primary = false,
+  icon,
   children,
 }: ReasonedChangeProps) {
   const reasonId = useId();
@@ -55,10 +58,14 @@ export function ReasonedChange({
       <PreviewConfirmCard
         title={labels.title}
         trigger={
-          // openLabel starts with the visible word (WCAG 2.5.3) and tells rows of "Approve" apart.
-          <Button className="self-start" variant={primary ? 'primary' : 'secondary'} aria-label={labels.openLabel}>
-            {labels.open}
-          </Button>
+          icon ? (
+            <IconButton label={labels.open} aria-label={labels.openLabel} icon={icon} />
+          ) : (
+            // openLabel starts with the visible word (WCAG 2.5.3) and tells rows of "Approve" apart.
+            <Button className="self-start" variant={primary ? 'primary' : 'secondary'} aria-label={labels.openLabel}>
+              {labels.open}
+            </Button>
+          )
         }
         open={open}
         onOpenChange={onOpenChange}

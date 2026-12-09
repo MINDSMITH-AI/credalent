@@ -1,12 +1,17 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
+import { Check, X } from 'lucide-react';
 import type { StatusChangeView } from '../domain/workspaces.ts';
 import { ReasonedChange } from './ReasonedChange.tsx';
+
+// Only approve and reject sit side by side in a row; Suspend and Reactivate are a page's lone action, so stay text.
+const icons = { approve: Check, reject: X } as const;
 
 /** Suspend, reactivate, approve or reject one workspace (AIV-P2-037, AIV-P2-039). */
 export function StatusChange(view: StatusChangeView) {
   const t = useTranslations('ops.workspaces.change');
+  const Icon = view.change === 'approve' || view.change === 'reject' ? icons[view.change] : null;
   return (
     <ReasonedChange
       labels={{
@@ -24,6 +29,7 @@ export function StatusChange(view: StatusChangeView) {
       }}
       open={view.open}
       onOpenChange={view.onOpenChange}
+      {...(Icon && { icon: <Icon aria-hidden="true" className="size-4" /> })}
       {...(view.needsReason &&
         view.change !== 'approve' && {
           reason: { value: view.reason, onChange: view.onReasonChange, hint: t(`${view.change}.hint`) },

@@ -2512,6 +2512,7 @@
       "cancel": "Cancel",
       "add": "Add competency",
       "remove": "Remove {name}",
+      "removeShort": "Remove",
       "unnamed": "the new competency",
       "name": "Name of competency {number}",
       "evidence": "Evidence expected for competency {number}",
