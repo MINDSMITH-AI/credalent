@@ -12,7 +12,7 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { css, expectAccessible, openCard, themes } from './gallery.ts';
+import { css, expectAccessible, hydrated, openCard, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
@@ -115,7 +115,9 @@ const profileAnswer = (requestId: string) =>
 /** Opens Senior AI Engineer's ranking from the Jobs list. */
 async function openRanking(page: Page) {
   await page.goto('/app/jobs');
-  await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
+  const job = page.getByRole('link', { name: 'Senior AI Engineer' });
+  await hydrated(job); // a click before React has hydrated the link is lost
+  await job.click();
   // `next dev` compiles a route's real-data chunks on the first visit, which outlasts 5 s on a CI runner.
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 30_000 });
 }

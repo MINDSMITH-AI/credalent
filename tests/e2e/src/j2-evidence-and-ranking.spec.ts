@@ -18,7 +18,7 @@ import { expectAccessibleInBothThemes, t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP, inDemo } from './demo.ts';
-import { openCard } from './gallery.ts';
+import { hydrated, openCard } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-050, journey J2 (docs/01-design/journeys.md) in two parts, each axe clean in light and dark on every screen.
@@ -120,7 +120,9 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
 
   // Sara's profile: why she ranks there.
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await table(page).getByRole('link', { name: 'Sara Al Qahtani' }).click();
+  const saraLink = table(page).getByRole('link', { name: 'Sara Al Qahtani' });
+  await hydrated(saraLink); // a click before React has hydrated the link is lost
+  await saraLink.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sara Al Qahtani', exact: true })).toBeVisible({
     timeout: 15_000,
   });

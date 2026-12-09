@@ -178,10 +178,12 @@ async function openRanking(page: Page) {
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
   // The list opens on its first seven rows; this spec checks all eight.
-  // The button shows before the page hydrates under next dev; click until the eighth row is there.
+  // The button shows before the page hydrates under next dev; click until all eight rows (plus the header) are there.
+  // Not "Reading the CV…": later tests of this serial file have scored that CV, so no row says it any more.
   await expect(async () => {
-    await page.getByRole('button', { name: 'Show all 8' }).click({ timeout: 2000 });
-    await expect(row(page, 'Reading the CV…')).toHaveCount(1, { timeout: 2000 });
+    const showAll = page.getByRole('button', { name: 'Show all 8' });
+    if (await showAll.isVisible()) await showAll.click({ timeout: 2000 });
+    await expect(table(page).getByRole('row')).toHaveCount(9, { timeout: 2000 });
   }).toPass();
 }
 
