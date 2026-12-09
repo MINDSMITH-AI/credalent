@@ -155,11 +155,15 @@ const rubricOf = (title: string) => ({
   })),
 });
 // Senior AI Engineer rubric v2, by competency name.
-const scoreOf = (candidate: string) => {
-  const links = EVIDENCE.filter((e) => e.candidate === candidate).flatMap((e, s) =>
-    e.items.map((i, n) => ({ itemId: `${s}-${n}`, competencyId: i.competency, ...i })),
+const assessmentOf = (candidate: string) =>
+  assess(
+    rubricOf('Senior AI Engineer'),
+    EVIDENCE.filter((e) => e.candidate === candidate).flatMap((e, s) =>
+      e.items.map((i, n) => ({ itemId: `${s}-${n}`, competencyId: i.competency, ...i })),
+    ),
   );
-  const { backedScore, upperBound } = assess(rubricOf('Senior AI Engineer'), links);
+const scoreOf = (candidate: string) => {
+  const { backedScore, upperBound } = assessmentOf(candidate);
   return [backedScore, upperBound];
 };
 // A cohort member as seed.ts links them: one submitted Medium item at level 1 per competency their place backs.
@@ -180,17 +184,28 @@ const computed = (name: string, job: string) => {
 };
 
 describe('the seeded evidence scores what the formula says (AIV-P1-109)', () => {
-  it('Rana Malik, the Calibrate artboard\'s "#19", has backed score 35 (the artboard\'s 29 before the cap at the need)', () => {
+  it('Rana Malik, the Calibrate artboard\'s "#19", has backed score 35', () => {
     expect(scoreOf('Rana Malik')[0]).toBe(35);
   });
 
-  // Capped at the level the job needs (owner decision of 5 Dec 2026): before it, 63 up to 83, 56 up to 65, 61 up to 82
-  // and 29 up to 44.
+  // Capped at the level the job needs (owner decision of 5 Dec 2026).
   it('Sara scores 75 up to 100, Arjun 70 up to 85, Huda 70 up to 100, Rana 35 up to 54', () => {
     expect(scoreOf('Sara Al Qahtani')).toEqual([75, 100]);
     expect(scoreOf('Arjun Menon')).toEqual([70, 85]);
     expect(scoreOf('Huda Al Mansoori')).toEqual([70, 100]);
     expect(scoreOf('Rana Malik')).toEqual([35, 54]);
+  });
+
+  // AIV-P1-073 "A competency that rests only on a claim shows Proven 0" (AGENTS.md 1.6): her CV's 40% cost cut alone.
+  // SAFETY: mutation check: assess.ts `counts` returned true for every link (claims counted as proven) -> this test
+  // failed (Cost and reliability proven 4, backed score 100)
+  it("Sara's Cost and reliability rests on a CV claim alone: Proven 0 of 5, claimed 4, and zero in her backed score", () => {
+    const sara = assessmentOf('Sara Al Qahtani');
+    const cost = sara.competencies.find((c) => c.competencyId === 'Cost and reliability');
+    expect(cost?.proven).toEqual({ level: 0, itemIds: [] });
+    expect(cost?.claimedLevel).toBe(4);
+    expect(cost?.claimItemIds).not.toHaveLength(0); // the 4 comes from her CV claim, labelled a claim
+    expect(sara.backedScore).toBe(75);
   });
 });
 
@@ -213,7 +228,7 @@ describe("personas.md lists the demo seed's computed scores (AIV-P1-222)", () =>
     .map(([, name = '', job = '', score = '']) => ({ name, job, score }));
 
   // SAFETY: mutation check: Sara's row set back to "68, up to 84" -> this test failed with
-  // 'Sara Al Qahtani: personas.md lists "68, up to 84", assess() computes "63, up to 83"'; Daniel's main job set to
+  // 'Sara Al Qahtani: personas.md lists "68, up to 84", assess() computes "75, up to 100"'; Daniel's main job set to
   // "Senior AI engineer" -> failed with 'Daniel Novak: the demo seed does not assess them on "Senior AI engineer"'
   it('every demo-cast row reads "<backed>, up to <upper>" as assess() computes it on the main job', () => {
     expect(table, 'the Candidates table in personas.md').toBeDefined();

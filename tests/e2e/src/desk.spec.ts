@@ -1,3 +1,4 @@
+import { assess } from '@credalent/assessment';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { withWorkspace } from '@credalent/db';
@@ -14,19 +15,19 @@ import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { expectAccessible, primaryButtons, themes } from './gallery.ts';
+import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
 import { approvedWorkspace, syntheticUser } from './workspaces.ts';
 
 // AIV-P1-266, J4 "recruiter opens My desk" in Simple mode (board S.1). A Gulf Talent Partners agency workspace of its
 // own, whose creator (Layla Haddad's role, as its admin) has Falcon Pay's QA Automation Engineer: Priya Nair, Daniel
 // Novak and Hessa Al Mazrouei in the Interview bucket, Arjun Menon and Omar Al Suwaidi to verify first, Maria Santos a
-// maybe, Youssef Aziz not assessed (7 CVs, the best 82), Arjun's and Omar's evidence requests unanswered for 2 days,
-// and a shortlist pack not shared; and Dune Logistics' Staff Backend Engineer, nobody assessed. Faisal Client is a
-// hiring owner granted only Dune's job; Noor Panel an interviewer granted none. The scores are hand-written into
-// assessment.result, as tests/e2e/seed.ts writes them: the worker never runs in this harness. The rules and the board's
-// exact figures (21 CVs, "Saturday 5 December", the greeting's hours) are unit tests in apps/web features/desk; the
-// one-query, job-scoped ranking read is on PostgreSQL in tests/integration assessment.test.ts. Serial: the last test
-// chooses the three for interview.
+// maybe, Youssef Aziz not assessed (7 CVs), Arjun's and Omar's evidence requests unanswered for 2 days, and a shortlist
+// pack not shared; and Dune Logistics' Staff Backend Engineer, nobody assessed. Faisal Client is a hiring owner granted
+// only Dune's job; Noor Panel an interviewer granted none. Each result is what assess() computes from levels written
+// here, inserted into assessment.result as the worker would store it: the worker never runs in this harness. The rules
+// and the board's exact figures (21 CVs, "Saturday 5 December", the greeting's hours) are unit tests in apps/web
+// features/desk; the one-query, job-scoped ranking read is on PostgreSQL in tests/integration assessment.test.ts.
+// Serial: the last test chooses the three for interview.
 test.describe.configure({ mode: 'serial' });
 
 let creator: string;
@@ -46,19 +47,24 @@ const competency = (name: string, weightPercent: number): Competency => ({
   origin: 'from_description',
 });
 
-// [name, backed level per competency (weights 50, 30, 20), verified level of the first]: backed 82, 78, 74 with over
-// half verified (Interview); 70 and 64 with none verified (Verify first); 52 (Maybe); Youssef not assessed.
+// [name, backed level per competency (weights 50, 30, 20, each needing 3), verified level of the first]: assess() gives
+// 93, 93, 80 with over half verified (Interview); 83 and 80 with none verified (Verify first); 53 (Maybe); Youssef not
+// assessed (AIV-P1-073: the best score is read from what was stored, never typed).
 const CAST = [
   ['Priya Nair', [5, 4, 2], 5],
   ['Daniel Novak', [4, 5, 2], 4],
   ['Hessa Al Mazrouei', [5, 4, 0], 5],
   ['Arjun Menon', [5, 2, 2], 0],
   ['Omar Al Suwaidi', [4, 4, 0], 0],
-  ['Maria Santos', [4, 2, 0], 0],
+  ['Maria Santos', [2, 2, 0], 0],
   ['Youssef Aziz', null, 0],
 ] as const;
-const WEIGHTS = [50, 30, 20];
 const INTERVIEW = ['Priya Nair', 'Daniel Novak', 'Hessa Al Mazrouei'];
+let best = 0; // the highest backed score stored for the QA job
+
+/** One linked evidence item, Strong, at a level. */
+const link = (competencyId: string, level: number, provenance: 'submitted' | 'corroborated') =>
+  ({ itemId: crypto.randomUUID(), competencyId, level, strength: 'strong', provenance }) as const;
 
 test.beforeAll(async () => {
   const stamp = Date.now();
@@ -127,26 +133,23 @@ test.beforeAll(async () => {
       await intake.moveFromInbox(ctx, { applicationIds: [...applicationOf.values()], to: 'assessing' });
       for (const [name, levels, verified] of CAST) {
         if (!levels) continue;
-        const results = rubric.competencies.map((c, i) => {
-          const level = levels[i] ?? 0;
-          return {
-            competencyId: c.id,
-            weightPercent: WEIGHTS[i],
-            levelNeeded: 3,
-            mandatory: true,
-            proven: level ? { level, itemIds: [crypto.randomUUID()] } : { level: 0, itemIds: [] },
-            claimedLevel: level,
-            claimItemIds: [],
-            verifiedLevel: i === 0 ? verified : 0,
-          };
-        });
-        const backed = results.reduce((sum, c) => sum + (c.weightPercent ?? 0) * c.proven.level, 0) / 5;
+        // Submitted work at each level; the first competency's verified level also from a corroborated item.
+        const a = assess(
+          { versionId: rubric.id, competencies: rubric.competencies },
+          rubric.competencies
+            .flatMap((c, i) => [
+              link(c.id, levels[i] ?? 0, 'submitted'),
+              ...(i === 0 ? [link(c.id, verified, 'corroborated')] : []),
+            ])
+            .filter((l) => l.level > 0),
+        );
+        best = Math.max(best, a.backedScore);
         await ctx.tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id,
             rubric_version_id, backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence,
             competencies, assessed_at)
-          values (${crypto.randomUUID()}, ${workspaceId}, ${people.get(name)}, ${qaJob}, ${rubric.id}, ${backed},
-            ${backed}, ${levels.filter((l) => l >= 3).length}, 3, '[]'::jsonb, 'Medium', ${JSON.stringify(results)}::jsonb,
-            now())`);
+          values (${crypto.randomUUID()}, ${workspaceId}, ${people.get(name)}, ${qaJob}, ${rubric.id}, ${a.backedScore},
+            ${a.upperBound}, ${a.meetsNeed}, ${a.competencyCount}, ${JSON.stringify(a.missingCritical)}::jsonb,
+            ${a.confidence}, ${JSON.stringify(a.competencies)}::jsonb, now())`);
       }
       // Arjun's and Omar's requests went out 2 days ago, unanswered. No contract records a sent request without the
       // email worker, so they are hand-written, as tests/e2e/seed.ts writes Omar's.
@@ -198,8 +201,8 @@ for (const theme of themes)
       'Shortlist to sendFalcon Pay is waitingSend shortlist',
     ]);
     const qa = jobCard(page, 'QA Automation Engineer');
-    // AIV-P1-328: the highest score in the one notation, never "82% best".
-    await expect(qa.getByRole('img', { name: /^82 of 100 backed by evidence/ })).toBeVisible();
+    // AIV-P1-328: the highest score in the one notation, never "N% best".
+    await expect(qa.getByRole('img', { name: new RegExp(`^${best} of 100 backed by evidence`) })).toBeVisible();
     await expect(qa).toContainText('Highest score');
     await expect(qa).toContainText('Falcon Pay · 7 CVs');
     await expect(qa).toContainText('3 to interview · 2 to verify');
@@ -233,6 +236,8 @@ test('Scenario: Every action is reachable by keyboard in reading order, with a v
     'Add CVs: Staff Backend Engineer',
   ];
   const reached: string[] = [];
+  // Tab only once React has hydrated the last action: a re-render mid-walk sends focus back to the page's start.
+  await hydrated(page.getByRole('link', { name: 'Add CVs: Staff Backend Engineer' }));
   await page.getByRole('heading', { level: 1 }).click();
   // The page header sits outside main since AIV-P1-334, so Tab crosses the sidebar first.
   for (let i = 0; i < 80 && reached.length < wanted.length; i++) {

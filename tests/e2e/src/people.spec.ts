@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
+import { seededScore } from './demo.ts';
 import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // AIV-P1-048: Candidates (all jobs). AP's workspace "Demo" has the seeded Senior AI Engineer ranking (seed.ts); Nadia's
@@ -23,9 +24,10 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   const sara = personRow(page, 'Sara Al Qahtani');
   await expect(sara).toHaveCount(1);
   await expect(sara).toContainText('Senior AI Engineer');
-  await expect(sara).toContainText('68');
-  await expect(sara).toContainText('up to 84 if claims hold');
-  await expect(sara).toContainText('4 of 6');
+  const score = await seededScore('Sara Al Qahtani');
+  await expect(sara).toContainText(String(score.backed));
+  await expect(sara).toContainText(`up to ${score.upTo} if claims hold`);
+  await expect(sara).toContainText(`${score.meets} of ${score.count}`);
   await expect(sara.getByRole('link', { name: 'Sara Al Qahtani', exact: true })).toHaveAttribute(
     'href',
     /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,

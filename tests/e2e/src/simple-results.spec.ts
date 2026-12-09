@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
+import { seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible, hydrated, primaryButtons, themes } from './gallery.ts';
 
@@ -23,20 +24,23 @@ test('Scenario: the counts, the top 3 and everyone highest first, with no verdic
   await expect(counts).toContainText('CVs analysed8');
   // AIV-P1-322: the lead counts the same 8.
   await expect(page.getByText(/^8 CVs read\./)).toBeVisible();
-  await expect(counts).toContainText('Ready to interview0');
-  // Sara, Arjun and Huda: strong matches with little of them independently checked (seed.ts).
-  await expect(counts).toContainText('Verify first3');
-  // AIV-P1-328: one notation, "68 of 100", never "68%" or "best".
-  await expect(counts).toContainText('Highest score68 of 100');
+  // Sara alone: her checked repository verifies most of her match; the others' matches are too small (seed.ts).
+  await expect(counts).toContainText('Ready to interview1');
+  await expect(counts).toContainText('Verify first0');
+  // AIV-P1-328: one notation, "N of 100", never "N%" or "best".
+  const sara = await seededScore('Sara Al Qahtani');
+  await expect(counts).toContainText(`Highest score${sara.backed} of 100`);
   const top = page.getByRole('region', { name: 'Your top 3' });
   await expect(top.getByRole('heading', { level: 3 })).toHaveText([
     'Sara Al Qahtani',
     'Arjun Menon',
     'Huda Al Mansoori',
   ]);
-  // Sara (68) is strictly ahead of Arjun (64): she is the top pick, named in words beside the highlight.
+  // Sara is strictly ahead of Arjun: she is the top pick, named in words beside the highlight.
   await expect(top.getByText('#1 · Top pick')).toBeVisible();
-  await expect(top.getByRole('img', { name: '68 of 100 backed by evidence · up to 84 if claims hold' })).toBeVisible();
+  await expect(
+    top.getByRole('img', { name: `${sara.backed} of 100 backed by evidence · up to ${sara.upTo} if claims hold` }),
+  ).toBeVisible();
   // AIV-P1-322: one count, 8, for the heading, the "All" filter, "Select all" and the footer.
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
@@ -57,22 +61,21 @@ test('Scenario: a bucket narrows the list, keeps each rank, and "All" brings eve
   await page.getByRole('radio', { name: /^All/ }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /^Interview/ })).toBeChecked();
-  // Nobody is in it on the seeded job: no row is a candidate's.
-  await expect(table).not.toContainText('Verify first');
+  // Sara alone (seed.ts).
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText('1Sara Al Qahtani');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /^Verify first/ })).toBeChecked();
-  // Each keeps their overall rank. Tarek, with no evidence, is not yet scored and in Needs evidence (AIV-P1-325).
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText('1Sara Al Qahtani');
-  await expect(rows.nth(1)).toContainText('2Arjun Menon');
-  await expect(rows.nth(2)).toContainText('3Huda Al Mansoori');
-  // AIV-P1-322 "A filtered view says what is hidden": the footer says so, the other counts stay at 8.
-  await expect(page.getByText(/^Showing 3 of 8\./)).toBeVisible();
+  // Nobody is in it on the seeded job: no row is a candidate's.
+  for (const name of ['Sara', 'Arjun', 'Tarek', 'Huda', 'Maria', 'Daniel', 'Priya', 'Omar'])
+    await expect(table).not.toContainText(name);
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('radio', { name: /^Needs evidence/ })).toBeChecked();
+  // Each keeps their overall rank: Arjun is #2, after Sara, who is not in this bucket.
+  await expect(rows.nth(0)).toContainText('2Arjun Menon');
   for (const row of await rows.all()) await expect(row).toContainText('Needs evidence');
   await page.keyboard.press('ArrowRight');
   await expect(rows).toHaveCount(8);
@@ -83,6 +86,7 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   const table = await openResults(page);
   const panel = page.getByRole('region', { name: 'Selected' });
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Sara Al Qahtani');
+  const [sara, arjun] = [await seededScore('Sara Al Qahtani'), await seededScore('Arjun Menon')];
   // AIV-P1-332: "Show competencies" is in the row's "More actions" menu, an icon button whose tooltip names it.
   const menu = table.getByRole('button', { name: 'More actions for Arjun Menon' });
   // Focused before React listens, or while the page settles, the tooltip never opens: refocus (as gallery.spec does).
@@ -106,12 +110,14 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   // Each dot names itself; those with no verified figure yet are counted, never silently left out.
   const chart = page.getByRole('region', { name: 'Match against evidence' });
   await expect(
-    chart.getByRole('img', { name: /^Arjun Menon: 64 of 100 backed by evidence, \d+% verified$/ }),
+    chart.getByRole('img', {
+      name: `Arjun Menon: ${arjun.backed} of 100 backed by evidence, ${arjun.verifiedPercent}% verified`,
+    }),
   ).toBeVisible();
   // Everyone with a score has a verified share (seed.ts); those with no evidence are not scored (AIV-P1-325).
   await expect(chart).not.toContainText('not plotted');
   // AIV-P1-385: first names on the dots, each dot a keyboard stop, the zones explained, the top-3 rule stated.
-  const dot = chart.getByRole('img', { name: /^Arjun Menon: 64 of 100/ });
+  const dot = chart.getByRole('img', { name: new RegExp(`^Arjun Menon: ${arjun.backed} of 100`) });
   await expect(dot).toContainText('Arjun');
   await dot.focus();
   await expect(dot).toBeFocused();
@@ -120,7 +126,9 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   // The same figures as a table, opened by keyboard.
   await chart.locator('summary').focus();
   await page.keyboard.press('Enter');
-  await expect(chart.getByRole('row', { name: /Sara Al Qahtani.*68 of 100.*0%/ })).toBeVisible();
+  await expect(
+    chart.getByRole('row', { name: new RegExp(`Sara Al Qahtani.*${sara.backed} of 100.*${sara.verifiedPercent}%`) }),
+  ).toBeVisible();
   for (const href of await page.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href'))))
     expect(href ?? '').not.toMatch(/Sara|Arjun|Menon|Qahtani/);
 });
