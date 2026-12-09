@@ -337,7 +337,7 @@ export function RankingTable({
           <Toolbar view={ready} />
         </>
       )}
-      {ready?.canExport && ready.total === 0 && (
+      {ready?.canExport && ready.assessed === 0 && (
         <div className="flex justify-end">
           <ExportLink view={ready} />
         </div>

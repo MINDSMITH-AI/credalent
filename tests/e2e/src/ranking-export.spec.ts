@@ -1,9 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
+import { createIntake } from '@credalent/intake/composition';
 import { createJobs } from '@credalent/jobs/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
+import { receiveConfirmed } from '../confirmedBatch.ts';
 import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes } from './a11y.ts';
 import { signIn } from './auth.ts';
@@ -20,16 +23,12 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
-  // Only the first rows show until "Show all N", and the page may refresh and fold them again: ask until all N show.
+  // Every assessed candidate is a table row; the ones not assessed yet are named in the list under it. The file holds both.
   // "Select all N shown" is the header's checkbox, not a candidate.
   const rows = table.getByRole('checkbox', { name: /^Select (?!all \d+ shown)/ });
-  const showAll = page.getByRole('button', { name: /^Show all \d+$/ });
-  await expect(showAll).toBeVisible();
-  const total = Number(/\d+/.exec((await showAll.textContent()) ?? '')?.[0]);
-  await expect(async () => {
-    if (await showAll.isVisible()) await showAll.click({ timeout: 1000 });
-    await expect(rows).toHaveCount(total, { timeout: 1000 });
-  }).toPass();
+  await expect(rows.first()).toBeVisible();
+  const unassessed = page.getByRole('list', { name: 'Not assessed yet' }).getByRole('listitem');
+  const total = (await rows.count()) + (await unassessed.count());
   expect(total).toBeGreaterThan(0);
 
   const link = page.getByRole('link', { name: 'Export CSV' });
@@ -54,6 +53,7 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
 let admin: string;
 let owner: string;
 let jobId: string;
+let applicantJobId: string;
 test.beforeAll(async () => {
   const stamp = Date.now();
   admin = `ayesha+rankexport-${stamp}@example.com`;
@@ -65,6 +65,7 @@ test.beforeAll(async () => {
     const audit = createAudit(db);
     const workspaces = createWorkspaces(db, audit);
     const jobs = createJobs(workspaces, audit);
+    const intake = createIntake(workspaces, createCandidates(workspaces), jobs, displayNamesInWorkspace, audit);
     await workspaces.withWorkspace({ userId: made.creatorUserId }, made.workspaceId, async (ctx) => {
       await ctx.tx.execute(
         sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${made.workspaceId}, ${ownerId}, 'hiring_owner', 'active')`,
@@ -76,6 +77,23 @@ test.beforeAll(async () => {
         synthetic: true,
       }));
       await workspaces.grantJobAccess(ctx, { userId: ownerId, jobId });
+      // One application and no assessment: before the first pass, or while the scoring guide awaits approval.
+      ({ id: applicantJobId } = await jobs.createJob(ctx, {
+        title: 'Platform Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic e2e job with one applicant, not assessed.',
+        synthetic: true,
+      }));
+      await receiveConfirmed(intake, ctx, {
+        jobId: applicantJobId,
+        person: {
+          displayName: 'Hala Saleh',
+          identifiers: [{ type: 'cv_hash', value: `${Date.now()}`.padStart(64, '0') }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+        fileIds: [crypto.randomUUID()],
+      });
     });
   } finally {
     await db.$client.end();
@@ -96,6 +114,21 @@ test('Scenario: An empty job offers Export CSV, by keyboard, with the header and
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   const text = (await readFile(await download.path(), 'utf8')).replace(/^\uFEFF/, '');
   expect(text.split('\r\n').slice(0, -1)).toHaveLength(2);
+});
+
+// Scenario: A job with applicants and none assessed yet still offers Export CSV; the file names each, not yet assessed.
+test('Scenario: A job with applicants and no assessment offers Export CSV, one row, "Not yet available"', async ({
+  page,
+}) => {
+  await signIn(page, { email: admin });
+  await page.goto(`/app/jobs/${applicantJobId}/candidates`);
+  const link = page.getByRole('link', { name: 'Export CSV' });
+  await expect(link).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const text = (await readFile(await download.path(), 'utf8')).replace(/^\uFEFF/, '');
+  const lines = text.split('\r\n').slice(0, -1);
+  expect(lines).toHaveLength(3);
+  expect(lines[2]).toMatch(/^"Not yet available","Hala Saleh","Not yet available"/);
 });
 
 // Scenario: A hiring owner granted the job has no Export CSV, and the address is the 403 page. The interviewer's
