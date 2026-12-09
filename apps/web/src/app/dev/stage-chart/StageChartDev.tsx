@@ -15,7 +15,7 @@ export function StageChartDev({
 }) {
   return (
     <IntlProvider {...intl}>
-      <StageChart rows={rows} filtered={false} />
+      <StageChart rows={rows} anyAssessed />
     </IntlProvider>
   );
 }
