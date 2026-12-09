@@ -83,7 +83,8 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   // Each dot names itself; those with no verified figure yet are counted, never silently left out.
   const chart = page.getByRole('region', { name: 'Match against evidence' });
   await expect(chart.getByRole('img', { name: /^Arjun Menon: 64% match, \d+% verified$/ })).toBeVisible();
-  await expect(chart).toContainText('3 candidates have no verified share yet and are not plotted.');
+  // Everyone with a score has a verified share (seed.ts); those with no evidence are not scored (AIV-P1-325).
+  await expect(chart).not.toContainText('not plotted');
   // AIV-P1-385: first names on the dots, each dot a keyboard stop, the zones explained, the top-3 rule stated.
   const dot = chart.getByRole('img', { name: /^Arjun Menon: 64% match/ });
   await expect(dot).toContainText('Arjun');

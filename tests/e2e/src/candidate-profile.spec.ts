@@ -748,8 +748,9 @@ for (const theme of themes) {
 
     // Where Sara stands: every assessed candidate by match, her dot in ink and named, never the highlighter.
     const where = page.getByRole('region', { name: 'Where Sara Al Qahtani stands' });
-    const plot = where.getByRole('list', { name: /^8 candidates by match/ });
-    await expect(plot.getByRole('listitem')).toHaveCount(8);
+    // The five with a score; those with no evidence have no match to plot (AIV-P1-325).
+    const plot = where.getByRole('list', { name: /^5 candidates by match/ });
+    await expect(plot.getByRole('listitem')).toHaveCount(5);
     const self = plot.locator('[data-self]');
     await expect(self.getByText('Sara Al Qahtani, 68% match, top pick')).toBeVisible();
     await expect(self.locator('.bg-hl')).toHaveCount(0);
