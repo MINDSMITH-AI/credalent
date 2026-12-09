@@ -26,14 +26,14 @@ import {
   type TemplateName,
 } from './contracts/index.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
-import { createDeleteLinks, createLogoLinks } from './infrastructure/deleteLink.ts';
+import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
 import { inbox, message, outbox } from './infrastructure/schema.ts';
 import { createSealer } from './infrastructure/seal.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
-/** The public delete-data page's check of a link's token (AIV-P2-090): the ids it was signed for, or null. */
-export { createDeleteLinks, type DeleteLinks } from './infrastructure/deleteLink.ts';
+/** The public delete-data page's check of a link's token (AIV-P2-090, AIV-P1-408): the ids it was signed for, or null. */
+export { createDeleteLinks, fallbackDeleteLinkKeys, type DeleteLinks } from './infrastructure/deleteLink.ts';
 /** The public email-logo route's check of a token (AIV-P2-078): the workspace and logo file ids it was signed for, or null. */
 export { createLogoLinks, type LogoLinks } from './infrastructure/deleteLink.ts';
 
@@ -129,19 +129,21 @@ const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, 
  * development band. `now` is the injected clock (AGENTS.md 3.9). `branding` reads the sending workspace's name,
  * accent and the logo an email may show (a PNG: the caller leaves out what mail clients cannot draw) in the queueing
  * transaction, through the workspaces contract (AIV-P2-078); without it every email draws the sender's workspace name,
- * the ink accent and the initials.
+ * the ink accent and the initials. `deleteLinkKeys` is DELETE_LINK_KEYS (AIV-P1-408), signing the delete-data links;
+ * without it, a version-0 key derived from the column key (`fallbackDeleteLinkKeys`, never in the pilot or production).
  */
 export function createNotifications(config: {
   encryptionKey: string;
+  deleteLinkKeys?: string;
   origin: string;
   synthetic: boolean;
   branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
   now?: () => Date;
 }): NotificationsContract {
   const sealer = createSealer(config.encryptionKey);
-  const deleteLinks = createDeleteLinks(config.encryptionKey);
-  const logoLinks = createLogoLinks(config.encryptionKey);
   const now = config.now ?? (() => new Date());
+  const deleteLinks = createDeleteLinks(config.deleteLinkKeys ?? fallbackDeleteLinkKeys(config.encryptionKey), now);
+  const logoLinks = createLogoLinks(config.encryptionKey);
   const branding: QueuePorts['branding'] = async (ctx) => {
     const read = await config.branding?.(ctx);
     return (

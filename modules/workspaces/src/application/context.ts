@@ -1,8 +1,10 @@
 import {
+  adminOnly,
   allowedWhile,
   ForbiddenError,
   JOB_SCOPED_ROLES,
   PERMISSIONS,
+  SecondFactorRequiredError,
   WorkspacePausedError,
   type Action,
   type JobResource,
@@ -15,10 +17,21 @@ import type { WorkspaceStore } from './workspaces.ts';
  * What every server action, route handler and worker job runs with: one workspace, its scoped transaction, and the
  * workspace's status read in that transaction (`authorize` refuses new work unless it is active, AIV-P2-037).
  */
-export type WorkspaceContext<Tx> = { userId: string; workspaceId: string; role: Role; status: WorkspaceStatus; tx: Tx };
+export type WorkspaceContext<Tx> = {
+  userId: string;
+  workspaceId: string;
+  role: Role;
+  status: WorkspaceStatus;
+  tx: Tx;
+  /** Whether the session proved a second factor (AIV-P1-396); absent where no person's session is involved. */
+  secondFactor?: boolean;
+};
 
-/** The signed-in user, from the server-side session. */
-export type Session = { userId: string };
+/**
+ * The signed-in user, from the server-side session, and whether it proved a second factor (AIV-P1-396). The web app
+ * always says; a caller with no sign-in of its own (a worker, a connector token) leaves it out.
+ */
+export type Session = { userId: string; secondFactor?: boolean };
 
 /**
  * One of the signed-in user's active memberships, for the workspace switcher (AIV-P1-055), with whether ChatGPT and
@@ -78,7 +91,14 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
           scoped ? 'granted' : 'all',
           scoped ? await store.listGrants(workspaceId, member.userId) : [],
         );
-        return fn({ userId: session.userId, workspaceId, role: member.role, status: workspace.status, tx });
+        return fn({
+          userId: session.userId,
+          workspaceId,
+          role: member.role,
+          status: workspace.status,
+          tx,
+          ...(session.secondFactor !== undefined && { secondFactor: session.secondFactor }),
+        });
       });
     },
 
@@ -98,6 +118,9 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
     async authorize(ctx: WorkspaceContext<Tx>, action: Action, resource?: JobResource): Promise<void> {
       const permission = PERMISSIONS[action];
       if (!(permission.roles as readonly Role[]).includes(ctx.role)) throw new ForbiddenError();
+      // AIV-P1-396: an admin-only action from a session without a second factor is refused until the person signs in
+      // again with one.
+      if (ctx.secondFactor === false && adminOnly(action)) throw new SecondFactorRequiredError();
       if (!allowedWhile(ctx.status, action)) throw new WorkspacePausedError(ctx.status);
       if (permission.scope === 'workspace' || !JOB_SCOPED_ROLES.includes(ctx.role)) return;
       // Fails closed: a job-scoped role with no job named is refused.

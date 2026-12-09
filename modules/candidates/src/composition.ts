@@ -3,14 +3,16 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
+import { randomInt } from 'node:crypto';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
 import { notesUseCases, type NotePorts } from './application/notes.ts';
-import { correctNameUseCase, peopleUseCases, recordCvContact } from './application/people.ts';
+import { correctNameUseCase, peopleUseCases, recordCvContact, throughMerges } from './application/people.ts';
 import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
-import { UNNAMED_APPLICANT } from './domain/person.ts';
-import { candidateStore, noteStore } from './infrastructure/repository.ts';
+import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
+import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
+import { candidateStore, deletionStore, noteStore } from './infrastructure/repository.ts';
 import { outbox } from './infrastructure/schema.ts';
 
 /**
@@ -188,6 +190,31 @@ export async function survivingPersonAsSystem(
 }
 
 /**
+ * Whether `email` (a verified one) is an email identifier of the person or of a record merged into them, as the system
+ * reads it for a candidate account's link (AIV-P1-409): a match only, never the emails. Not authorised itself.
+ */
+export async function personHasEmailAsSystem(tx: Tx, workspaceId: string, personId: string, email: string) {
+  const store = candidateStore(tx);
+  const emails = await throughMerges(store, workspaceId, personId, (id) => store.identifierEmails(workspaceId, id));
+  return isEmailOnFile(emails, email);
+}
+
+/**
+ * The address on file an evidence request goes to (the first of `contactEmails`), as the system reads it to email a
+ * candidate account's link code there (AIV-P1-409); null when there is none. Never shown to the candidate.
+ */
+export async function addressOnFileAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<string | null> {
+  const store = candidateStore(tx);
+  const [first] = await throughMerges(
+    store,
+    workspaceId,
+    personId,
+    async (id) => (await store.getPerson(workspaceId, id))?.emails ?? [],
+  );
+  return first ?? null;
+}
+
+/**
  * Names a still-unnamed person from their CV, as the system, in the worker's transaction (AIV-P1-090). Never overwrites a
  * name: false when the person is already named. The caller audits it.
  */
@@ -242,4 +269,47 @@ export async function recordDeletionRequest(
     { action: 'candidate.deletion_requested', subject: { type: 'candidate', id: candidateId }, note: 'signed link' },
   );
   return 'recorded';
+}
+
+/**
+ * Opening a verified "Delete my data" link (AIV-P1-408), in a transaction scoped to the link's workspace: issues a
+ * one-time code for the caller to email to `to`, the candidate's address on file, in the same transaction, so a code is
+ * stored only with its email queued. `pending` while a code is live (mail scanners open links too), `locked` after five
+ * wrong codes, `already` once a request is recorded, `unknown` when no address is on file. Nothing is recorded here.
+ */
+export async function openDeletionConfirmation(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  now: Date,
+): Promise<{ status: 'issued'; code: string; to: string } | { status: 'pending' | 'locked' | 'already' | 'unknown' }> {
+  const store = deletionStore(tx, workspaceId, candidateId);
+  if (await store.requested()) return { status: 'already' };
+  const to = (await candidateStore(tx).getPerson(workspaceId, candidateId))?.emails[0];
+  if (!to) return { status: 'unknown' };
+  const open = onOpen(await store.lock(), now);
+  if (open !== 'issue') return { status: open };
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await store.save(issued(deletionCodeHash(workspaceId, candidateId, code), now));
+  return { status: 'issued', code, to };
+}
+
+/**
+ * The candidate's code from that email (AIV-P1-408), in a transaction scoped to the link's workspace: the right code
+ * records the deletion request through `recordDeletionRequest` (audited last) and is used up; a wrong one is counted.
+ */
+export async function confirmDeletion(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  code: string,
+  audit: Pick<AuditContract, 'record'>,
+  now: Date,
+): Promise<'recorded' | 'already' | 'wrong' | 'expired' | 'locked'> {
+  const store = deletionStore(tx, workspaceId, candidateId);
+  const check = checkCode(await store.lock(), deletionCodeHash(workspaceId, candidateId, code), now);
+  if (check.update) await store.update(check.update);
+  if (check.outcome !== 'right') return check.outcome;
+  await store.remove();
+  return recordDeletionRequest(tx, workspaceId, candidateId, audit, now);
 }

@@ -225,14 +225,12 @@ export function peopleUseCases({
     async contactEmails(ctx: WorkspaceContext, personId: string): Promise<string[]> {
       await authorize(ctx, 'candidate.view');
       const store = storeFor(ctx.tx);
-      const emails: string[] = [];
-      // Merges never form a cycle: neither side of a merge may already be merged (merge.ts).
-      const visit = async (id: string): Promise<void> => {
-        emails.push(...((await store.getPerson(ctx.workspaceId, id))?.emails ?? []));
-        for (const { mergedId } of await store.activeMergesInto(ctx.workspaceId, [id])) await visit(mergedId);
-      };
-      await visit(personId);
-      return [...new Set(emails)];
+      return throughMerges(
+        store,
+        ctx.workspaceId,
+        personId,
+        async (id) => (await store.getPerson(ctx.workspaceId, id))?.emails ?? [],
+      );
     },
 
     /** The demo seed's reset (AIV-P0-031): admins; refuses a workspace holding anyone not synthetic. */
@@ -314,4 +312,24 @@ export async function recordCvContact(
   const emails = normalised('email', contact.emails);
   const phones = normalised('phone', contact.phones);
   if (emails.length || phones.length) await store.appendContact(workspaceId, personId, { emails, phones });
+}
+
+/**
+ * `read`'s values for the person, then for each record merged into them while the merge stands, oldest merge first and
+ * through chains, without repeats (AIV-P1-296, AIV-P1-409).
+ */
+export async function throughMerges(
+  store: Pick<MergeStore, 'activeMergesInto'>,
+  workspaceId: string,
+  personId: string,
+  read: (id: string) => Promise<string[]>,
+): Promise<string[]> {
+  const values: string[] = [];
+  // Merges never form a cycle: neither side of a merge may already be merged (merge.ts).
+  const visit = async (id: string): Promise<void> => {
+    values.push(...(await read(id)));
+    for (const { mergedId } of await store.activeMergesInto(workspaceId, [id])) await visit(mergedId);
+  };
+  await visit(personId);
+  return [...new Set(values)];
 }

@@ -1,15 +1,16 @@
 'use server';
 
-import { candidateAccountsIn, linkAnsweredRequest } from '@credalent/candidate-accounts/composition';
-import { survivingPersonAsSystem } from '@credalent/candidates/composition';
+import { linkAnsweredRequest, type LinkOutcome } from '@credalent/candidate-accounts/composition';
 import type { PortalKey } from '@credalent/evidence';
 import type { FileStatus } from '@credalent/files';
 import { z } from 'zod';
 import { completeUpload, portalAllowed, requestUpload, saveAnswers, uploadStatus } from '@/features/evidence-portal';
 import { accountSaveInput, linkingSaveInput, type SaveResult } from '@/features/evidence-portal/domain/portal.ts';
 import type { RequestUploadResult } from '@/features/files/domain/files.ts';
-import { getMyRequest } from '@/server/candidateApplications';
+import { identityEmail } from '@/server/candidateAccounts';
+import { confirmMyLinkCode, getMyRequest, linkPorts } from '@/server/candidateApplications';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
+import { linkCodeInput, type LinkCodeResult } from '../domain/linkCode.ts';
 import { candidateSite } from '@/server/flags';
 import { sessionEntry } from '@/server/publicEntry';
 
@@ -64,7 +65,8 @@ export const portalUploadStatus = sessionEntry(
 
 /**
  * "Send to the hiring team" on an emailed link, signed in and with the consent ticked: the answers are sent as the link
- * sends them, and the consent and workspace link commit with them or not at all. The workspace learns nothing of it.
+ * sends them, and the consent and workspace link commit with them or not at all. Linked at once only when the account's
+ * verified email is on the person's record (AIV-P1-409); otherwise `linkCode`: a code went to the address on file.
  */
 export const sendAndLink = sessionEntry(
   "the link's token sends only its own request's answers; the link is made for the signed-in candidate's own account",
@@ -75,14 +77,31 @@ export const sendAndLink = sessionEntry(
     const parsed = linkingSaveInput.safeParse(input);
     if (!parsed.success) return 'invalid';
     // Signed out since the page opened: nothing is sent, so the candidate does not think it was linked.
-    if (!userId) return 'failed';
+    const verifiedEmail = userId && (await identityEmail(userId));
+    if (!userId || !verifiedEmail) return 'failed';
     const { token, linkConsent: _agreed, ...answers } = parsed.data;
-    return saveAnswers(token, answers, (scope) =>
-      linkAnsweredRequest(
-        { accounts: candidateAccountsIn(scope.tx), survivingPerson: survivingPersonAsSystem },
-        userId,
-        scope,
-      ),
-    );
+    let outcome: LinkOutcome = 'linked';
+    const result = await saveAnswers(token, answers, async (scope) => {
+      outcome = await linkAnsweredRequest(linkPorts(scope.tx), { id: userId, verifiedEmail }, scope);
+    });
+    if (result !== 'sent' || outcome === 'linked') return result;
+    return outcome === 'codeSent' ? 'linkCode' : 'linkRefused';
+  },
+);
+
+/**
+ * The code from the email, typed by the signed-in candidate whose email was not on file (AIV-P1-409): links the request
+ * it was sent for, or says why not. Five wrong tries spend the code.
+ */
+export const confirmLinkCode = sessionEntry(
+  "links only the signed-in candidate's own waiting code",
+  async (input: unknown): Promise<LinkCodeResult> => {
+    candidateSite();
+    if (!(await portalAllowed())) return 'failed';
+    const parsed = linkCodeInput.safeParse(input);
+    if (!parsed.success) return 'invalid';
+    const userId = await getCandidateSessionUserId();
+    if (!userId) return 'failed';
+    return confirmMyLinkCode(userId, parsed.data.code);
   },
 );

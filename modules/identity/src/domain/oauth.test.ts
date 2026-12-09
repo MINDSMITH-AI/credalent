@@ -8,6 +8,10 @@ import {
   parseRevokeRequest,
   parseTokenRequest,
   sha256,
+  clientHost,
+  stampAuthorize,
+  stampFresh,
+  PENDING_TTL_SECONDS,
 } from './oauth.ts';
 
 // AIV-P1-224 and AIV-P1-225: the authorize, token, revocation and registration request rules of Credalent's
@@ -259,5 +263,43 @@ describe('Scenario: A registered loopback client may come back on another port, 
     const claude = { client_id: valid.client_id, redirect_uris: [valid.redirect_uri] };
     const request = { client_id: valid.client_id, redirect_uri: 'https://claude.ai:8443/api/mcp/auth_callback' };
     expect(refusal(() => checkClientMetadata(claude, request))).toBe('invalid_client');
+  });
+});
+
+// AIV-P1-417: the consent waits 5 minutes from the host's start, and shows a CIMD client's host.
+describe('the authorize start stamp', () => {
+  const params = {
+    client_id: 'https://client.credalent.example/meta.json',
+    redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+    code_challenge: 'c'.repeat(43),
+    resource: 'https://app.credalent.example/api/mcp',
+    state: 's',
+  };
+  const [key, old] = ['k'.repeat(32), 'o'.repeat(32)];
+  const AT = 1_765_000_000;
+  const stamped = (at = AT, signer = key) => ({ ...params, started: stampAuthorize(params, signer, at) });
+
+  // Scenario: A stale consent request expires.
+  // SAFETY: mutation check: expiry removed from stampFresh -> the 6-minute row failed
+  it.each([
+    ['just started', 0, true],
+    ['4 minutes later', 4 * 60, true],
+    ['6 minutes later', 6 * 60, false],
+  ])('%s: %s', (_case, later, fresh) => {
+    expect(stampFresh(stamped(), [key], AT + later)).toBe(fresh);
+  });
+
+  it('refuses no stamp, a forged one, one for another request, and accepts one under the previous key', () => {
+    expect(stampFresh(params, [key], AT)).toBe(false);
+    expect(stampFresh({ ...params, started: `${AT}.forged` }, [key], AT)).toBe(false);
+    expect(stampFresh({ ...stamped(), state: 'other' }, [key], AT)).toBe(false);
+    expect(stampFresh(stamped(AT, old), [key, old], AT)).toBe(true);
+    expect(stampFresh(stamped(AT + 3600), [key], AT)).toBe(false);
+    expect(PENDING_TTL_SECONDS).toBe(300);
+  });
+
+  it("names a CIMD client's host, and nothing for a client registered here", () => {
+    expect(clientHost('https://client.credalent.example/meta.json')).toBe('client.credalent.example');
+    expect(clientHost('A'.repeat(43))).toBeNull();
   });
 });

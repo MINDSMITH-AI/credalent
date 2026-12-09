@@ -55,15 +55,19 @@ async function asCaller<T>(token: string, work: (ctx: WorkspaceContext) => Promi
 }
 
 const tokenFor = async (userId: string) => {
-  const code = await oauth.issueCode(userId, {
-    response_type: 'code',
-    client_id: CLIENT,
-    redirect_uri: REDIRECT,
-    code_challenge: createHash('sha256').update(VERIFIER).digest('base64url'),
-    code_challenge_method: 'S256',
-    resource: RESOURCE,
-    clientName: 'Claude',
-  });
+  const { code } = await oauth.issueCode(
+    userId,
+    {
+      response_type: 'code',
+      client_id: CLIENT,
+      redirect_uri: REDIRECT,
+      code_challenge: createHash('sha256').update(VERIFIER).digest('base64url'),
+      code_challenge_method: 'S256',
+      resource: RESOURCE,
+      clientName: 'Claude',
+    },
+    { workspaceId: null, scope: 'read' },
+  );
   const { accessToken } = await oauth.exchangeCode({
     grant_type: 'authorization_code',
     code,
@@ -201,7 +205,7 @@ describe('Feature: The first call in ChatGPT or Claude lands the recruiter in th
     // switch_workspace: the module's switch, then the token's own grant marked.
     await workspaces.switchWorkspace({ userId: ayeshaId }, demo, 'connector');
     const grant = await oauth.findAccessToken(claude, RESOURCE);
-    await oauth.markWorkspaceChosen(grant?.grantId ?? '');
+    expect(await oauth.bindWorkspace(grant?.grantId ?? '', demo)).toBe(true);
     expect(await chosen(claude)).toBe(true);
     // Another grant of hers (another connection) and a reconnect still ask.
     expect(await chosen(other)).toBe(false);

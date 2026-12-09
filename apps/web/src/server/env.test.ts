@@ -109,6 +109,29 @@ describe('parseWebEnv outbound (AIV-P1-165)', () => {
   });
 });
 
+describe('parseWebEnv delete-link keys (AIV-P1-408)', () => {
+  const email = { NOTIFICATIONS_ENCRYPTION_KEY: 'key', AUTH_URL: 'https://app.credalent.example' };
+  const keys = `2:${Buffer.alloc(32, 2).toString('base64')},1:${Buffer.alloc(32, 1).toString('base64')}`;
+
+  // SAFETY: mutation check: removed the DELETE_LINK_KEYS refine -> this test failed (pilot signed links with the fallback)
+  it.each(['pilot', 'prod'])('%s refuses to start with the email key but no delete-link keys', (APP_ENV) => {
+    const pilot = { ...valid, ...auth, ...email, APP_ENV, PILOT_MODE: 'on' };
+    expect(() => parseWebEnv(pilot)).toThrow('missing or invalid: DELETE_LINK_KEYS');
+    expect(parseWebEnv({ ...pilot, DELETE_LINK_KEYS: keys }).DELETE_LINK_KEYS).toBe(keys);
+  });
+
+  it('local and dev may leave them unset; a malformed list is refused without its value', () => {
+    expect(parseWebEnv({ ...valid, ...email }).DELETE_LINK_KEYS).toBeUndefined();
+    const bad = () => parseWebEnv({ ...valid, DELETE_LINK_KEYS: 'secret-value' });
+    expect(bad).toThrow('missing or invalid: DELETE_LINK_KEYS');
+    expect(bad).not.toThrow(/secret-value/);
+    // A version is one byte: 255 is the last.
+    const key = `${'k'.repeat(43)}=`;
+    expect(parseWebEnv({ ...valid, DELETE_LINK_KEYS: `255:${key}` }).DELETE_LINK_KEYS).toBe(`255:${key}`);
+    expect(() => parseWebEnv({ ...valid, DELETE_LINK_KEYS: `256:${key}` })).toThrow('DELETE_LINK_KEYS');
+  });
+});
+
 describe('parseWebEnv pilot mode (AIV-P2-094)', () => {
   // SAFETY: mutation check: PILOT_MODE default 'on' -> 'off' -> this test failed
   it('is on when unset, so the candidate site stays shut (fails closed)', () => {
@@ -139,7 +162,7 @@ const mock = { ...auth, AUTH_ENTRA_TENANT_SUBDOMAIN: undefined, AUTH_ENTRA_TENAN
 describe('parseWebEnv sign-in settings (AIV-P0-009)', () => {
   it('derives the External ID issuer and metadata address from the tenant subdomain and id', () => {
     expect(parseWebEnv({ ...valid, ...auth }).auth).toEqual({
-      secret: auth.AUTH_SECRET,
+      secret: [auth.AUTH_SECRET],
       clientId: 'client-id',
       clientSecret: 'client-secret-value',
       issuer: `https://${TENANT}.ciamlogin.com/${TENANT}/v2.0`,
@@ -248,6 +271,19 @@ describe('parseWebEnv candidate sign-in settings (AIV-P0-011)', () => {
     expect(half).not.toThrow(/candidate-secret/);
   });
 
+  // Scenario: Recruiter and candidate secrets differ (AIV-P1-399).
+  // SAFETY: mutation check: candidate secret reused for recruiter side -> cross-side-session-rejected test failed
+  it('cross-side-session-rejected: the candidate side has its own secret list, needed in the pilot and production', () => {
+    const own = 'c'.repeat(32);
+    expect(parseWebEnv({ ...valid, ...auth, ...candidate, CANDIDATE_AUTH_SECRET: own }).candidateAuth?.secret).toEqual([
+      own,
+    ]);
+    for (const APP_ENV of ['pilot', 'prod'])
+      expect(() =>
+        parseWebEnv({ ...valid, ...auth, ...candidate, APP_ENV, AUTH_URL: 'https://app.credalent.example' }),
+      ).toThrow(/CANDIDATE_AUTH_SECRET/);
+  });
+
   it('needs the tenant and session secret it shares with the recruiter side', () => {
     expect(() => parseWebEnv({ ...valid, ...candidate })).toThrow(/AUTH_SECRET.*AUTH_ENTRA_TENANT_ID$/);
   });
@@ -284,5 +320,19 @@ describe('PLATFORM_OPERATOR_EMAILS', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).toContain('platform operator config invalid');
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/pia|theo/);
+  });
+});
+
+// Scenario: Secret rotation keeps sessions alive (AIV-P1-399): AUTH_SECRET is "new,old".
+const [fresh, old] = ['n'.repeat(32), 'o'.repeat(32)];
+const shortEntry = () => parseWebEnv({ ...valid, ...auth, AUTH_SECRET: `${fresh},short` });
+describe('session secret lists', () => {
+  it('keeps every secret in order, the newest first', () => {
+    expect(parseWebEnv({ ...valid, ...auth, AUTH_SECRET: `${fresh}, ${old}` }).auth?.secret).toEqual([fresh, old]);
+  });
+
+  it('refuses a short entry, naming the variable and never the value', () => {
+    expect(shortEntry).toThrow(/AUTH_SECRET/);
+    expect(shortEntry).not.toThrow(/nnnn|short/);
   });
 });

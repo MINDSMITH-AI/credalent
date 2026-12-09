@@ -389,13 +389,18 @@ const LINK_CONSENT =
   'I agree that this hiring team may see what I send and link it to my Credalent account. I can ask for it to be deleted.';
 const INTERVIEW = 'I cannot share this. I would rather walk through it in the interview.';
 
-/** A new candidate account, signed in; each test uses its own address, so none starts out linked. */
-async function candidateAccount(page: Page, fullName: string) {
+/**
+ * A new candidate account, signed in; each test uses its own address, so none starts out linked. `email` is the one on
+ * the person's record, for the test that links at once (AIV-P1-409).
+ */
+async function candidateAccount(
+  page: Page,
+  fullName: string,
+  email = `portal.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`,
+) {
   await page.goto('/candidates/signup');
   await page.getByRole('button', { name: 'Create free account', exact: true }).click();
-  await page
-    .getByLabel('Email', { exact: true })
-    .fill(`portal.${Date.now()}${Math.floor(Math.random() * 1000)}@example.com`);
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Full name').fill(fullName);
   await page.getByLabel('What kind of work do you do?').selectOption({ label: 'AI and LLM engineering' });
@@ -434,6 +439,35 @@ test('Scenario: Answering without consent links nothing; a guest is not asked', 
   ).toBeVisible();
 });
 
+// AIV-P1-409: a forwarded link, answered by an account whose email is not on the record.
+test('Scenario: Another email is not linked; the code sent to the address on file is asked for', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await candidateAccount(page, 'Maria Santos');
+  for (const theme of themes) {
+    const { token } = await sendToYoussef();
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await page.goto(portalPath(token));
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await chooseInterview(page);
+    await page.getByRole('checkbox', { name: LINK_CONSENT }).check();
+    await page.getByRole('button', { name: 'Send to the hiring team' }).click();
+    await expect(page.getByText(DONE)).toBeVisible();
+    await expect(
+      page.getByText('This request was sent to a different email. We emailed a code to the address on file.'),
+    ).toBeVisible();
+    await expectAccessible(page);
+  }
+  // Keyboard path: the field, then the button.
+  await page.getByLabel('Code from the email').fill('000000');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/That code is not right|This code has expired/)).toBeVisible();
+  await page.goto('/candidates/me');
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'Senior AI Engineer' })).toHaveCount(0);
+});
+
 test('Scenario: With consent the job joins My applications, and the next request is answered from there', async ({
   page,
   browser,
@@ -441,7 +475,8 @@ test('Scenario: With consent the job joins My applications, and the next request
   baseURL,
 }) => {
   const first = await sendToYoussef();
-  await candidateAccount(page, 'Youssef Aziz');
+  // AIV-P1-409: his verified email is the one on his record, so the link is made at once.
+  await candidateAccount(page, 'Youssef Aziz', 'youssef.aziz@example.com');
   await page.goto(portalPath(first.token));
   await chooseInterview(page);
   await page.getByRole('checkbox', { name: LINK_CONSENT }).check();

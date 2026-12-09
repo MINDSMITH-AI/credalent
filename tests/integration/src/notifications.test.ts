@@ -428,7 +428,7 @@ describe('Scenario: Send invitation queues one email to the candidate, once per 
     await relayAndConsume();
     const content = acsCalls.at(-1)?.body.content as { subject: string; html: string; plainText: string };
     expect(content.subject).toBe('An update on your application: Senior AI Engineer');
-    const token = /https:\/\/credalent\.example\/l\/delete\/([\w-]{86})"/.exec(content.html)?.[1];
+    const token = /https:\/\/credalent\.example\/l\/delete\/([\w-]{92})"/.exec(content.html)?.[1];
     expect(token).toBeDefined();
     const links = [...content.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? '');
     for (const text of [content.subject, ...links]) {
@@ -436,6 +436,31 @@ describe('Scenario: Send invitation queues one email to the candidate, once per 
       expect(text).not.toContain(SARA_ID);
       expect(text).not.toContain(SARA_ID.replaceAll('-', ''));
     }
+  });
+});
+
+// AIV-P1-408: the code that confirms a delete-data request, from the workspace, to the address on file.
+describe('Scenario: A fresh link asks for confirmation: the code email', () => {
+  it('carries the code in its body only: no link to act on, and neither the subject nor a link names the code', async () => {
+    await confirm({
+      template: 'deletion-code',
+      to: SARA,
+      causedBy: uuidv7(),
+      sender: {
+        name: 'Gulf Talent Partners',
+        shortName: 'Gulf Talent Partners',
+        email: null,
+        workspace: 'Gulf Talent Partners',
+      },
+      data: { code: '048213' },
+    });
+    await relayAndConsume();
+    const content = acsCalls.at(-1)?.body.content as { subject: string; html: string; plainText: string };
+    expect(content.subject).toBe('Your code to confirm deleting your data');
+    expect(content.plainText).toContain('Your code: *048213*');
+    const links = [...content.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? '');
+    expect(links.filter((link) => link.includes('/l/'))).toEqual([]);
+    for (const text of [content.subject, ...links]) expect(text).not.toContain('048213');
   });
 });
 

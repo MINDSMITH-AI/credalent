@@ -33,6 +33,7 @@ function build(consent: Consent) {
     guestKey: () => 'guest',
     publishConsentWithdrawn: async (...args) => void published.push(args),
     newId: () => 'id',
+    newCode: () => '000000',
     now: () => NOW,
   };
   return { accounts: accountsUseCases(ports), published };

@@ -90,6 +90,13 @@ const NORMALISE: Record<IdentifierType, (value: string) => string> = {
   github_login: (v) => v.trim().replace(/^@/, '').toLowerCase(),
 };
 
+/**
+ * Whether a verified email is one of the emails on file (AIV-P1-409): compared lower-case and trimmed, as identifiers are
+ * stored; plus-addressing is not folded, so "sara+jobs@" is not "sara@".
+ */
+export const isEmailOnFile = (onFile: readonly string[], email: string): boolean =>
+  onFile.includes(NORMALISE.email(email));
+
 /** "Sara.AlQahtani@Example.test" -> "sara.alqahtani@example.test", "+971 50 000 0001" -> "+971500000001". */
 export function normaliseIdentifier({ type, value }: Identifier): Identifier {
   const normalised = NORMALISE[type](value);

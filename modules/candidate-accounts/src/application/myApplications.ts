@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db';
 import { myApplicationSchema, type CandidateAccountsContract, type MyApplication } from '../contracts/index.ts';
+import type { LinkMethod } from '../domain/linkCode.ts';
 import { candidateStage, type InterviewState, type RecruiterStage } from '../domain/stage.ts';
 
 // My applications (AIV-P3-012): the account's own consented applications, each read in its workspace's own scoped
@@ -86,35 +87,129 @@ export async function findMyRequest(
 export const ANSWER_CONSENT_TEXT_VERSION = 'answer-evidence-request-v1';
 
 /**
+ * Appends the link's entry to the workspace's audit log (`AuditContract.record` fits): the link's id and the method,
+ * never the account id, an email or a name (ADR-009).
+ */
+export type LinkAudit = {
+  record(
+    ctx: { tx: Tx; workspaceId: string; actor: { type: 'candidate'; id: string } },
+    entry: {
+      action: 'candidate_accounts.application_linked';
+      subject: { type: 'candidate'; id: string };
+      after: { link: string; method: LinkMethod };
+    },
+  ): Promise<void>;
+};
+
+/** What linking an answered request needs (AIV-P3-013, AIV-P1-409); the app wires the other modules' parts. */
+export type LinkPorts = Pick<MyApplicationsPorts, 'survivingPerson'> & {
+  accounts: CandidateAccountsContract;
+  /** Whether the verified email is one of the person's email identifiers (candidates' `personHasEmailAsSystem`). */
+  emailOnFile: (tx: Tx, workspaceId: string, personId: string, email: string) => Promise<boolean>;
+  /**
+   * Queues the code's email to the person's address on file in `tx`; false when they have none. Null where no email
+   * can be sent (OUTBOUND off): then no code is issued.
+   */
+  sendCode:
+    ((tx: Tx, workspaceId: string, personId: string, code: { id: string; code: string }) => Promise<boolean>) | null;
+  audit: LinkAudit;
+};
+
+/**
+ * `linked` at once (the verified email is on file), `codeSent` (a code went to the address on file; the link waits for
+ * it) or `refused` (no code could be sent). The answer is sent in every case.
+ */
+export type LinkOutcome = 'linked' | 'codeSent' | 'refused';
+
+/**
  * Links the account to the candidate record whose emailed request it just answered, with the consent they ticked, over the
- * transaction that recorded the answer (`candidateAccountsIn`). Writes no audit entry: the workspace's log would tell
- * the hiring team that the candidate has an account (ADR-009). The request is the opened one, never client input.
- * Throws, so nothing is sent, when the request was sent during a merge that has since been undone: its email may have
- * gone to the other person. The page does not offer the link then (`offersLink`), so only an undo meanwhile gets here.
+ * transaction that recorded the answer (`candidateAccountsIn`), when the account's verified email is on that record
+ * (AIV-P1-409); otherwise emails a code to the address on file and links only once it is entered (`confirmLinkCode`).
+ * The request is the opened one, never client input. Throws, so nothing is sent, when the request was sent during a
+ * merge that has since been undone: its email may have gone to the other person. The page does not offer the link then
+ * (`offersLink`), so only an undo meanwhile gets here.
  */
 export async function linkAnsweredRequest(
-  { accounts, survivingPerson }: Pick<MyApplicationsPorts, 'survivingPerson'> & { accounts: CandidateAccountsContract },
-  accountId: string,
+  ports: LinkPorts,
+  account: { id: string; verifiedEmail: string },
   { tx, workspaceId, request }: AnsweredRequest,
-): Promise<void> {
+): Promise<LinkOutcome> {
   const { jobId, candidateId, sentAt } = request;
   // SAFETY: the account must never be linked to someone the recruiter has split from the person who got the email.
-  if (!sentAt || !(await survivingPerson(tx, workspaceId, candidateId, sentAt)))
-    throw new Error('request not linkable');
-  await accounts.withAccount(accountId, async (account) => {
+  const person = sentAt && (await ports.survivingPerson(tx, workspaceId, candidateId, sentAt));
+  if (!sentAt || !person) throw new Error('request not linkable');
+  const target = { workspaceId, workspaceCandidateId: candidateId, jobId };
+  // SAFETY: a forwarded link or a shared device must not bind another account to the person: only a verified email on
+  // file links at once; anyone else proves the address with the code sent there.
+  if (await ports.emailOnFile(tx, workspaceId, person, account.verifiedEmail)) {
+    await linkAndAudit(ports, tx, account.id, target, 'email-match');
+    return 'linked';
+  }
+  const { sendCode } = ports;
+  if (!sendCode) return 'refused';
+  const code = await ports.accounts.withAccount(account.id, (ctx) =>
+    ports.accounts.issueLinkCode(ctx, { ...target, sentAt }),
+  );
+  return (await sendCode(tx, workspaceId, person, code)) ? 'codeSent' : 'refused';
+}
+
+/**
+ * The code a different account typed (AIV-P1-409): links the answered request it was sent for, in that workspace's
+ * transaction, or says why not. `accounts` runs its own account transaction; `accountsIn` joins the workspace's.
+ */
+export async function confirmLinkCode(
+  ports: Pick<LinkPorts, 'survivingPerson' | 'audit'> &
+    Pick<MyApplicationsPorts, 'inWorkspace'> & {
+      accounts: CandidateAccountsContract;
+      accountsIn: (tx: Tx) => CandidateAccountsContract;
+    },
+  accountId: string,
+  code: string,
+): Promise<'linked' | 'wrong' | 'expired'> {
+  const checked = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.checkLinkCode(ctx, code));
+  if (typeof checked === 'string') return checked;
+  const { workspaceId } = checked;
+  return ports.inWorkspace(workspaceId, async (tx) => {
+    const accounts = ports.accountsIn(tx);
+    const target = await accounts.withAccount(accountId, (ctx) => accounts.useLinkCode(ctx, code, workspaceId));
+    // The same merge check as at sending: a split since then leads the code to nobody.
+    if (!target || !(await ports.survivingPerson(tx, workspaceId, target.workspaceCandidateId, target.sentAt)))
+      return 'expired';
+    await linkAndAudit({ ...ports, accounts }, tx, accountId, target, 'code');
+    return 'linked';
+  });
+}
+
+async function linkAndAudit(
+  { accounts, audit }: Pick<LinkPorts, 'accounts' | 'audit'>,
+  tx: Tx,
+  accountId: string,
+  { workspaceId, workspaceCandidateId, jobId }: { workspaceId: string; workspaceCandidateId: string; jobId: string },
+  method: LinkMethod,
+): Promise<void> {
+  const link = await accounts.withAccount(accountId, async (account) => {
     const consent = await accounts.recordConsent(account, {
       purpose: 'answer_evidence_request',
       workspaceId,
       jobId,
       textVersion: ANSWER_CONSENT_TEXT_VERSION,
     });
-    await accounts.linkToWorkspace(account, {
+    return accounts.linkToWorkspace(account, {
       consentId: consent.id,
       workspaceId,
-      workspaceCandidateId: candidateId,
+      workspaceCandidateId,
       reason: 'answered_evidence_request',
     });
   });
+  // Last before commit (AGENTS.md 3.6). The link's id, never the account's: the workspace never holds that (ADR-009).
+  await audit.record(
+    { tx, workspaceId, actor: { type: 'candidate', id: workspaceCandidateId } },
+    {
+      action: 'candidate_accounts.application_linked',
+      subject: { type: 'candidate', id: workspaceCandidateId },
+      after: { link: link.id, method },
+    },
+  );
 }
 
 type AnsweredRequest = {

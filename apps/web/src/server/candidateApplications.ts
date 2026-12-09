@@ -1,13 +1,28 @@
+import { createAudit } from '@credalent/audit/composition';
 import type { MyApplication } from '@credalent/candidate-accounts';
-import { findMyRequest, listMyApplications, type MyApplicationsPorts } from '@credalent/candidate-accounts/composition';
-import { survivingPersonAsSystem } from '@credalent/candidates/composition';
+import {
+  candidateAccountsIn,
+  confirmLinkCode,
+  findMyRequest,
+  listMyApplications,
+  type LinkPorts,
+  type MyApplicationsPorts,
+} from '@credalent/candidate-accounts/composition';
+import {
+  addressOnFileAsSystem,
+  personHasEmailAsSystem,
+  survivingPersonAsSystem,
+} from '@credalent/candidates/composition';
+import type { Tx } from '@credalent/db/client';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { PortalKey } from '@credalent/evidence';
+import { credalentSender } from '@credalent/notifications';
 import { readApplicationStageAsSystem } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import { readListingAsSystem } from '@credalent/jobs/composition';
 import { getCandidateAccounts } from './candidateAccounts';
 import { getDb } from './db';
+import { getNotifications } from './notifications';
 import { getPortal } from './portal';
 
 const ports = (): MyApplicationsPorts => ({
@@ -26,3 +41,51 @@ export const getMyApplications = (userId: string): Promise<MyApplication[]> => l
 /** The portal's key for one of the candidate's own requests (AIV-P3-013), or null for any other id. */
 export const getMyRequest = (userId: string, requestId: string): Promise<PortalKey | null> =>
   findMyRequest(ports(), userId, requestId);
+
+/**
+ * Queues the link code's email to the person's address on file (AIV-P1-409), Credalent's own, caused by the code's row
+ * in the answer's transaction; false when there is no address. Null where nothing may be sent (OUTBOUND): no code then.
+ */
+function linkCodeSender(): LinkPorts['sendCode'] {
+  const outbound = getNotifications();
+  if (!outbound) return null;
+  const { notifications } = outbound;
+  return async (tx, workspaceId, personId, { id, code }) => {
+    const to = await addressOnFileAsSystem(tx, workspaceId, personId);
+    if (!to) return false;
+    await notifications.queueEmail(
+      { tx, workspaceId },
+      {
+        template: 'link-code',
+        to,
+        causedBy: id,
+        sender: credalentSender('Credalent'),
+        data: { code, deleteUrl: notifications.deleteUrl(workspaceId, personId) },
+      },
+    );
+    return true;
+  };
+}
+
+/** Linking an answered request (AIV-P1-409) over the answer's transaction `tx`. */
+export const linkPorts = (tx: Tx): LinkPorts => ({
+  accounts: candidateAccountsIn(tx),
+  survivingPerson: survivingPersonAsSystem,
+  emailOnFile: personHasEmailAsSystem,
+  sendCode: linkCodeSender(),
+  audit: createAudit(getDb()),
+});
+
+/** The code the signed-in candidate typed (AIV-P1-409); `userId` comes from the candidate session only. */
+export const confirmMyLinkCode = (userId: string, code: string) =>
+  confirmLinkCode(
+    {
+      accounts: getCandidateAccounts(),
+      accountsIn: (tx) => candidateAccountsIn(tx),
+      inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
+      survivingPerson: survivingPersonAsSystem,
+      audit: createAudit(getDb()),
+    },
+    userId,
+    code,
+  );

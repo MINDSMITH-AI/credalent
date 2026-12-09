@@ -2,11 +2,13 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   CLIENT_IDLE_SECONDS,
   CODE_TTL_SECONDS,
+  GRANT_IDLE_SECONDS,
   GRANT_TTL_SECONDS,
   OAuthError,
   sha256,
   type AuthorizeRequest,
   type RefreshRequest,
+  type Scope,
   type TokenRequest,
 } from '../domain/oauth.ts';
 
@@ -22,7 +24,14 @@ export type Grant = {
   /** The grant's absolute end, 30 days after its code was exchanged; null before. */
   endsAt: Date | null;
   revokedAt: Date | null;
+  /** When its latest access token expires: it was issued 10 minutes before, the grant's last use (AIV-P1-417). */
+  accessTokenExpiresAt: Date | null;
+  workspaceId: string | null;
+  scope: Scope;
 };
+
+/** What the person chose on the consent page (AIV-P1-417): one workspace (none while they have none) and the scope. */
+export type GrantChoice = { workspaceId: string | null; scope: Scope };
 
 export type AccessGrant = {
   id: string;
@@ -32,10 +41,22 @@ export type AccessGrant = {
   expiresAt: Date;
   revokedAt: Date | null;
   workspaceChosenAt: Date | null;
+  workspaceId: string | null;
+  scope: Scope;
 };
 
-/** Who a live access token acts for, on which grant, and whether its user has chosen a workspace on it (AIV-P1-245). */
-export type TokenHolder = { grantId: string; userId: string; clientId: string; workspaceChosen: boolean };
+/**
+ * Who a live access token acts for, on which grant, whether its user has chosen a workspace on it (AIV-P1-245), and
+ * the one workspace and the scope the grant is bound to (AIV-P1-417).
+ */
+export type TokenHolder = {
+  grantId: string;
+  userId: string;
+  clientId: string;
+  workspaceChosen: boolean;
+  workspaceId: string | null;
+  scope: Scope;
+};
 
 export type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
 
@@ -44,7 +65,9 @@ export type ConnectedGrant = { id: string; redirectUri: string; connectedAt: Dat
 
 /** The store a use case sees inside one transaction. `identity` tables are global, not workspace-owned. */
 export type OAuthStore = {
-  insertGrant(grant: Omit<Grant, 'codeUsedAt' | 'endsAt' | 'revokedAt'> & { codeHash: string }): Promise<void>;
+  insertGrant(
+    grant: Omit<Grant, 'codeUsedAt' | 'endsAt' | 'revokedAt' | 'accessTokenExpiresAt'> & { codeHash: string },
+  ): Promise<void>;
   /** The grant for a code, locked until the transaction ends, so two presentations of one code are serialised. */
   lockByCode(codeHash: string): Promise<Grant | null>;
   markCodeUsed(id: string, at: Date): Promise<void>;
@@ -72,7 +95,8 @@ export type OAuthStore = {
   /** Revokes every grant of the user not yet revoked or ended, returning their ids. */
   revokeAllOf(userId: string, at: Date): Promise<string[]>;
   findByAccessToken(tokenHash: string): Promise<AccessGrant | null>;
-  markWorkspaceChosen(id: string, at: Date): Promise<void>;
+  /** Binds a grant to the workspace unless bound to another; false when it is (AIV-P1-417). */
+  bindWorkspace(id: string, workspaceId: string, at: Date): Promise<boolean>;
   /** The grant an access or refresh token (used or not) belongs to. */
   findGrantIdByToken(tokenHash: string): Promise<string | null>;
   /** Deletes grants whose code expired unused, or which ended, with their refresh tokens. */
@@ -110,16 +134,23 @@ export function oauthUseCases<Tx>({ inTransaction, storeFor, newId, newSecret, n
 
   return {
     /**
-     * Stores a grant for the signed-in user who allowed the client, and returns its code (in clear only here). Grants
-     * whose code expired unused, or which ended, are deleted on the way.
+     * Stores a grant for the signed-in user who allowed the client, bound to the workspace and scope they chose, and
+     * returns its id and code (in clear only here). Grants whose code expired unused, or which ended, are deleted on
+     * the way. Inside the caller's transaction when given, so its audit entry commits with it.
      */
-    async issueCode(userId: string, request: AuthorizeRequest): Promise<string> {
+    async issueCode(
+      userId: string,
+      request: AuthorizeRequest,
+      choice: GrantChoice,
+      within?: { tx: Tx },
+    ): Promise<{ grantId: string; code: string }> {
       const code = newSecret();
+      const grantId = newId();
       const at = now();
-      await inTransaction(async (store) => {
+      const work = async (store: OAuthStore) => {
         await store.deleteEndedGrants(at);
         await store.insertGrant({
-          id: newId(),
+          id: grantId,
           userId,
           clientId: request.client_id,
           redirectUri: request.redirect_uri,
@@ -127,9 +158,12 @@ export function oauthUseCases<Tx>({ inTransaction, storeFor, newId, newSecret, n
           codeChallenge: request.code_challenge,
           codeHash: sha256(code),
           codeExpiresAt: after(at, CODE_TTL_SECONDS),
+          workspaceId: choice.workspaceId,
+          scope: choice.scope,
         });
-      });
-      return code;
+      };
+      await (within ? work(storeFor(within.tx)) : inTransaction(work));
+      return { grantId, code };
     },
 
     /**
@@ -187,6 +221,10 @@ export function oauthUseCases<Tx>({ inTransaction, storeFor, newId, newSecret, n
           return new OAuthError('invalid_target');
         // The grant's foreign key keeps its user's row, and a membership's end revokes the grant (revokeGrantsOf).
         if (!grant.endsAt || grant.endsAt <= at) return new OAuthError('invalid_grant');
+        // SAFETY: AIV-P1-417, a grant unused for 7 days (no token issued since) stops; the person approves again.
+        const lastUsed = grant.accessTokenExpiresAt && after(grant.accessTokenExpiresAt, -ACCESS_TOKEN_TTL_SECONDS);
+        if (!lastUsed || at.getTime() - lastUsed.getTime() > GRANT_IDLE_SECONDS * 1000)
+          return new OAuthError('invalid_grant');
         await store.markRefreshTokenUsed(tokenHash, at);
         // A registered client in use is kept (a no-op for a CIMD client), so the host can authorize again on day 30.
         await store.touchClient(grant.clientId, at);
@@ -259,12 +297,17 @@ export function oauthUseCases<Tx>({ inTransaction, storeFor, newId, newSecret, n
         userId: grant.userId,
         clientId: grant.clientId,
         workspaceChosen: grant.workspaceChosenAt !== null,
+        workspaceId: grant.workspaceId,
+        scope: grant.scope,
       };
     },
 
-    /** Records that the grant's user chose a workspace on it (AIV-P1-245); the grant comes from the token, never input. */
-    async markWorkspaceChosen(grantId: string): Promise<void> {
-      await inTransaction((store) => store.markWorkspaceChosen(grantId, now()));
+    /**
+     * Records that the grant's user chose a workspace on it (AIV-P1-245) and binds the grant to it (AIV-P1-417); false,
+     * changing nothing, when the grant is bound to another. The grant comes from the token, never input.
+     */
+    bindWorkspace(grantId: string, workspaceId: string): Promise<boolean> {
+      return inTransaction((store) => store.bindWorkspace(grantId, workspaceId, now()));
     },
   };
 }

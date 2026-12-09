@@ -1,6 +1,6 @@
 # ADR-012: The operator console: who gets in, what it reads, how it is audited
 
-- **Status:** Accepted, 19 Nov 2026 (point 10 open for the owner)
+- **Status:** Accepted, 19 Nov 2026; point 10 closed by AIV-P1-396, 8 Dec 2026
 - **Ticket:** AIV-P2-035, for epic AIV-P2-E08 (AIV-P2-035 to 039, AIV-P5-015 to 018)
 - **Amended by:** [ADR-013](ADR-013-catalogue-in-the-database.md) (proposed): operators edit the catalogue through a draft, an eval run and a published version; who is an operator is unchanged
 
@@ -32,7 +32,7 @@ Every workspace-owned table has a tenant policy on `app.workspace_id` with `FORC
    - Opening a workspace's detail page is recorded on the server, before the page renders (AIV-P2-036).
    - `ops.console_opened` is written once per browser session. A session cookie holding the operator's opaque id dedupes it, and sign-out clears the cookie. shortcut: the page calls the server action after it loads, so a client that blocks the call opens the landing page unrecorded; all reads of workspace data and all actions are recorded on the server.
 9. **Where the code lives.** The platform audit log is in `audit`. `modules/ops` (`@credalent/ops`, schema `ops`) is created by the first ticket that stores something of its own: platform settings (AIV-P2-039) or role requests (AIV-P5-016). It reaches other modules only through their contracts, and no ranking module may import it (AGENTS.md 1.8).
-10. **Open for the owner: a second factor for operators.** Recommendation: an External ID Conditional Access policy that requires MFA for an "Credalent operators" group. Use email one-time codes now, and an authenticator app once the tenant offers it. Then the app refuses `/ops` unless the ID token's `amr` claim shows a second factor (a follow-up ticket). Until the owner decides, operators sign in with the same password or Google sign-in as recruiters.
+10. **A second factor for operators (closed by AIV-P1-396).** The tenant asks for it: an External ID Conditional Access policy requires MFA for a "Credalent operators" group (email one-time codes now, an authenticator app once the tenant offers it), set up by the owner ([runbook](../runbooks/operator-console.md#second-factor-owner)). The app does not rely on a policy it cannot see: `platformOperator()` refuses `/ops` unless the session's ID token proved a second factor, that is `amr` lists `mfa`, or `acr` equals the tenant's value in `AUTH_ENTRA_MFA_ACR`. Without it the operator is sent to sign in again (`/sign-in?next=/ops&error=mfa_required`). The session token stores only the time of that proof (`mfaAt`), never the claims. Google sign-in proves no second factor and never opens the console: an operator signed in with it gets 403 with "Use your work sign-in with a second factor to open the console." The browser's session object (`/api/auth/session`) holds the user id only; the operator flag, the proof and the method stay in the encrypted token and are read on the server (`sessionProof` in `apps/web/src/server/auth.ts`). Workspace admins need the same proof, at most 12 hours old, for settings and for every admin-only action (the workspace context's `secondFactor`, checked in `authorize`).
 
 ## Consequences
 

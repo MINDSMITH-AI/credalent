@@ -58,6 +58,7 @@ Sign in with MFA (`az login`, then `az account set -s <subscription>`).
    - `auth-secret`: `openssl rand -base64 32`.
    - `acs-webhook-key`: `openssl rand -hex 32`.
    - `notifications-encryption-key`: `openssl rand -base64 32` (base64, 32 bytes).
+   - `delete-link-keys`: `1:` followed by `openssl rand -base64 32` (AIV-P1-408). The web app reads it as `DELETE_LINK_KEYS` and refuses to start in the pilot without it; `infra/modules/web.bicep` does not pass it yet (owner: add it with the secret, as `NOTIFICATIONS_ENCRYPTION_KEY` is passed). To rotate, write `2:<new key>,1:<old key>` (the new version first): links already sent keep working for their 30 days; drop the old entry after 30 days.
    - `platform-operator-emails`: the operators' emails, comma-separated ([operator console](operator-console.md)).
    - Later, only with the matching parameter: `entra-candidate-client-secret` (`entraCandidateClientId`) and `google-client-secret` (`googleClientId`).
 7. **Second apply**: the same `create` command. It finishes the web app, worker, email, storage and malware scanning. Then add the redirect URI from step 2 (`webFqdn` output).

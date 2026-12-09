@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  integer,
   foreignKey,
   index,
   jsonb,
@@ -181,6 +182,27 @@ export const deletionRequest = candidates
     (t) => [
       uniqueIndex('deletion_request_candidate_key').on(t.workspaceId, t.candidateId),
       tenantPolicy('deletion_request_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The one-time code that confirms a "Delete my data" request (AIV-P1-408): one row per candidate while a code is live or
+// wrong guesses are counted, deleted when the code creates the request. The code is stored as SHA-256 only.
+export const deletionConfirmation = candidates
+  .table(
+    'deletion_confirmation',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      codeHash: text('code_hash').notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      failedAttempts: integer('failed_attempts').notNull().default(0),
+      lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    },
+    (t) => [
+      primaryKey({ name: 'deletion_confirmation_pkey', columns: [t.workspaceId, t.candidateId] }),
+      check('deletion_confirmation_attempts_check', sql`${t.failedAttempts} between 0 and 5`),
+      tenantPolicy('deletion_confirmation_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();
