@@ -37,12 +37,14 @@ test('Scenario: Sara on the chart, with an accessible point', async ({ page }) =
   await expect(dot).toBeVisible();
   await expect(dot.locator('line[stroke-dasharray]')).toHaveCount(1);
   await expect(chart.getByText('Left to right is the interview process.')).toBeVisible();
-  // Keyboard path: Tab from the chart's heading reaches the point, with a visible focus ring.
-  await chart.getByRole('heading', { name: 'Who is ahead, and how sure are we?' }).click();
-  await expect(async () => {
+  // Keyboard path: from the chart's scroll area, Tab reaches the point (named as the chart names it).
+  await chart.getByRole('region', { name: /^Chart, scrolls sideways/ }).focus();
+  let reached = false;
+  for (let i = 0; i < 12 && !reached; i++) {
     await page.keyboard.press('Tab');
-    await expect(dot).toBeFocused({ timeout: 250 });
-  }).toPass();
+    reached = await dot.evaluate((g) => g === document.activeElement);
+  }
+  expect(reached, 'Tab reaches Sara in the chart').toBe(true);
   expect(await dot.evaluate((g) => getComputedStyle(g).outlineStyle)).not.toBe('none');
   await expect(
     chart.getByRole('row', { name: new RegExp(`^Sara Al Qahtani Round 1 complete ${backed} up to ${bound}`) }),
@@ -88,7 +90,7 @@ test('Scenario: Stage filter narrows the chart', async ({ page }) => {
       .all();
     const names: string[] = [];
     for (const row of rows) {
-      if (!/of 100 backed by evidence/.test(await row.innerText())) continue;
+      if (!/up to \d+/.test(await row.innerText())) continue;
       const box = await row.getByRole('checkbox').first().getAttribute('aria-label');
       names.push((box ?? '').replace(/^Select /, ''));
     }

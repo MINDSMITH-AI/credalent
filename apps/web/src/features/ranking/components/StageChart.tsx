@@ -59,14 +59,14 @@ export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered:
       {points.length === 0 ? (
         <p className="px-5 pb-5 text-body text-text">{empty}</p>
       ) : (
-        // Only the chart scrolls sideways, never the page; a keyboard user can reach it (WCAG 2.1.1).
+        // Only the chart scrolls sideways, never the page (w-0 min-w-full keeps its 820 px out of the page width); a keyboard user can reach it (WCAG 2.1.1).
         <div
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a named scroll area, not a landmark list
           role="region"
           aria-label={t('stageChart.scroll')}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll area is a stop so it scrolls by keyboard
           tabIndex={0}
-          className="overflow-x-auto px-3 pb-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="w-0 min-w-full overflow-x-auto px-3 pb-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <svg
             viewBox={`0 0 ${CHART.width} ${CHART.height}`}
