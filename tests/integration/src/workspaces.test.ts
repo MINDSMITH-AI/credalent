@@ -1923,3 +1923,84 @@ describe('AIV-P1-354: a workspace admin sets the work week', () => {
     expect([...(await app.execute(sql`select * from workspaces.settings`))]).toEqual([]);
   });
 });
+
+// AIV-P1-353: the time zone every time in the workspace is shown in. Same settings row as the work week, so no migration:
+// no stored value reads as Asia/Dubai, the zone every workspace made before it was shown in.
+const zoneOf = (workspaceId: string, userId = ALEX) =>
+  as(userId, workspaceId, (ctx) => workspaces.getSettings(ctx)).then((s) => s.timeZone);
+
+describe('AIV-P1-353: a workspace admin sets the time zone', () => {
+  const RECRUITER = user(5351);
+  const OWNER = user(5352);
+  const PANEL = user(5353);
+  let a: string;
+  let b: string;
+
+  beforeAll(async () => {
+    a = (await newWorkspace('Zone A P1-353')).id;
+    b = (await newWorkspace('Zone B P1-353')).id;
+    for (const id of [a, b]) await addMember(id, RECRUITER, 'recruiter');
+    await addMember(a, OWNER, 'hiring_owner');
+    await addMember(a, PANEL, 'interviewer');
+  });
+
+  it('Scenario: Existing workspaces keep Gulf time: a workspace with no stored value is Asia/Dubai', async () => {
+    expect(await zoneOf(a)).toBe('Asia/Dubai');
+  });
+
+  // SAFETY: mutation check: removed authorize from setTimeZone -> the recruiter, hiring_owner and interviewer rows failed (changed)
+  it.each([
+    ['recruiter', RECRUITER],
+    ['hiring_owner', OWNER],
+    ['interviewer', PANEL],
+  ])('Scenario: a %s changing the time zone gets 403 and nothing is saved or audited', async (_role, userId) => {
+    const entries = (await settingsEntries(a)).length;
+    await expect(
+      as(userId, a, (ctx) => workspaces.setTimeZone(ctx, { timeZone: 'Europe/London', reason: 'Head office' })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await zoneOf(a)).toBe('Asia/Dubai');
+    expect(await settingsEntries(a)).toHaveLength(entries);
+  });
+
+  it('an unlisted zone, or a change with no reason, is refused', async () => {
+    const unknown = { timeZone: 'Mars/Olympus', reason: 'x' } as unknown as Parameters<
+      WorkspacesContract['setTimeZone']
+    >[1];
+    await expect(as(ALEX, a, (ctx) => workspaces.setTimeZone(ctx, unknown))).rejects.toBeInstanceOf(SettingsError);
+    await expect(
+      as(ALEX, a, (ctx) => workspaces.setTimeZone(ctx, { timeZone: 'Europe/London', reason: ' ' })),
+    ).rejects.toBeInstanceOf(SettingsError);
+    expect(await zoneOf(a)).toBe('Asia/Dubai');
+  });
+
+  it('Scenario: The admin changes it for everyone, audited with who, when and why; a repeat writes nothing', async () => {
+    const before = (await settingsEntries(a)).length;
+    await as(ALEX, a, (ctx) => workspaces.setTimeZone(ctx, { timeZone: 'Europe/London', reason: 'Head office' }));
+    await as(ALEX, a, (ctx) => workspaces.setTimeZone(ctx, { timeZone: 'Europe/London', reason: 'Again' }));
+    expect(await zoneOf(a, RECRUITER)).toBe('Europe/London');
+    const added = (await settingsEntries(a)).slice(before);
+    expect(added.map((e) => [e.action, e.actor, e.before, e.after, e.note])).toEqual([
+      [
+        'workspace.settings_changed',
+        { type: 'user', id: ALEX },
+        { timeZone: 'Asia/Dubai' },
+        { timeZone: 'Europe/London' },
+        'Head office',
+      ],
+    ]);
+  });
+
+  // SAFETY: mutation check: dropped policy settings_tenant_isolation -> this test failed (default deny refused the write)
+  // SAFETY: mutation check: replaced policy settings_tenant_isolation with USING (true) -> this test failed (saw both rows)
+  it("Scenario: Another workspace's zone is unchanged and unreadable at the database, with no repository filter", async () => {
+    await as(ALEX, b, (ctx) => workspaces.setTimeZone(ctx, { timeZone: 'Asia/Riyadh', reason: 'Riyadh office' }));
+    const rows = await withWorkspace(app, a, (tx) =>
+      tx.execute<{ workspace_id: string; value: { timeZone?: string } }>(
+        sql`select workspace_id, value from workspaces.settings`,
+      ),
+    );
+    expect(rows.map((r) => [r.workspace_id, r.value.timeZone])).toEqual([[a, 'Europe/London']]);
+    expect(await zoneOf(b)).toBe('Asia/Riyadh');
+    expect([...(await app.execute(sql`select * from workspaces.settings`))]).toEqual([]);
+  });
+});

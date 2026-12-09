@@ -60,6 +60,9 @@ test.beforeAll(async () => {
 
 const grid = (page: Page) => page.locator('.interview-calendar');
 const heads = (page: Page) => grid(page).getByRole('columnheader');
+// The row's own button: Settings also has a "Change" for the time zone (AIV-P1-353).
+const changeButton = (page: Page) =>
+  page.getByTestId('work-week').locator('..').getByRole('button', { name: 'Change', exact: true });
 const dialog = (page: Page) => page.getByRole('dialog', { name: `Preview: change the work week for ${name}` });
 
 async function openGrid(page: Page, email: string) {
@@ -73,11 +76,11 @@ async function openSettings(page: Page, email: string) {
   await signIn(page, { email });
   await page.goto('/app/settings');
   await expect(page.getByTestId('work-week')).toBeVisible();
-  await hydrated(page.getByRole('button', { name: 'Change', exact: true }));
+  await hydrated(changeButton(page));
 }
 
 async function change(page: Page, week: string) {
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await changeButton(page).click();
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByLabel('Work week').selectOption({ label: week });
   await dialog(page).getByLabel('Reason').fill('Our team works Sunday to Thursday');
@@ -120,7 +123,7 @@ for (const theme of themes)
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openSettings(page, admin);
     await expect(page.getByTestId('work-week')).toHaveText('Mon to Fri');
-    const open = page.getByRole('button', { name: 'Change', exact: true });
+    const open = changeButton(page);
     await expect(async () => {
       await open.focus();
       await page.keyboard.press('Enter');
@@ -135,7 +138,7 @@ for (const theme of themes)
 
 test('Scenario: Only an admin changes it, with a reason, and it is audited', async ({ page }) => {
   await openSettings(page, admin);
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await changeButton(page).click();
   await dialog(page).getByLabel('Work week').selectOption({ label: 'Sun to Thu' });
   await dialog(page).getByRole('button', { name: 'Change work week' }).click();
   await expect(dialog(page).getByRole('alert')).toHaveText('Enter a reason.');
@@ -167,5 +170,5 @@ test('Scenario: A recruiter reads the week, with no button', async ({ page }) =>
   await page.goto('/app/settings');
   await expect(page.getByTestId('work-week')).toHaveText('7 days');
   await expect(page.getByText('Only an admin can change the work week.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
+  await expect(changeButton(page)).toHaveCount(0);
 });

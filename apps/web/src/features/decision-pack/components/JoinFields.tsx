@@ -8,7 +8,7 @@ import type { JoinDraft } from '../domain/client.ts';
 
 // AIV-P1-282: with Interview, the hiring owner may say they will join it, and when they are free. Not on board S.7,
 // which predates it; the fields follow the Schedule dialog's date and time fields, in the page's time zone.
-// shortcut: the page's time zone is the workspace's (defaultTimeZone in the client layout), not the owner's own; the
+// shortcut: the page's time zone is the workspace's (the recruiter layout provides it), not the owner's own; the
 // label names it. Read the owner's zone when the client page knows its reader.
 
 /** "I'll join the interview" and up to three times that suit, or once sent what was sent. */

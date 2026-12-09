@@ -31,6 +31,7 @@ const fake = vi.hoisted(() => ({
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
   currentMembership: async () => ({ workspaceId: ctx.workspaceId, synthetic: fake.openSynthetic }),
+  workspaceTimeZone: async () => 'Asia/Dubai',
   getWorkspaces: () => ({
     listMembers: async () => [{ userId: OTHER, title: 'VP Engineering', ...fake.other }],
     listClients: fake.clients,

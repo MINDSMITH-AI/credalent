@@ -21,6 +21,7 @@ import { CATCH_ALL_FOCUS, companyFromEmail } from '@/features/workspace-signup/d
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
+import { inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
 import { inboxOnce } from './inbox/inboxOnce.ts';
@@ -95,7 +96,8 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   const screens = navigation.filter((screen) => canOpen(screen, member.capabilities, enabledFlags()));
   const [theme, intl, ongoing, worth, clients, workspaces] = await Promise.all([
     readTheme(),
-    intlConfig(defaultLocale, defaultTimeZone),
+    // AIV-P1-353: every time in the workspace reads in its own zone (client components take it from this provider).
+    inActiveWorkspace(workspaceTimeZone).then((r) => intlConfig(defaultLocale, r?.value ?? defaultTimeZone)),
     countOngoingInterviews(),
     // AIV-P1-021: "Inbox 20", worth your time today; only for those who may open the Inbox.
     screens.some((screen) => screen.id === 'inbox') ? countWorthYourTime(inboxOnce) : null,

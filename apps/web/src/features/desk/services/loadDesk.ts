@@ -1,6 +1,5 @@
 import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
-import { defaultTimeZone } from '@credalent/i18n';
 import type { UndeliveredRequest } from '@credalent/evidence';
 import type { Job } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -16,7 +15,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { getCandidates } from '@/server/people';
-import { currentMembership, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { currentMembership, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   approvalItems,
   byAge,
@@ -276,8 +275,8 @@ async function demo(): Promise<DemoWorkspace | null> {
  */
 export async function loadDesk(): Promise<Desk | null> {
   const now = new Date();
-  const timeZone = defaultTimeZone;
   const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo'>> => {
+    const timeZone = await workspaceTimeZone(ctx);
     const sends = ctx.role === 'admin' || ctx.role === 'recruiter';
     const open = (await getJobs().listJobs(ctx)).filter((j) => j.stage !== 'closed');
     const approvals = await getJobs().listRubricApprovals(ctx);

@@ -4,8 +4,9 @@
 //   (AIV-P2-064, AGENTS.md 1.5).
 // - Once there is a draft, "1. The job" collapses to one line (title and job type) with "Edit job details", so the
 //   competencies lead; the artboard keeps the fields open (AIV-P1-165, #677 section 2).
-// - Step 4 reads "4. You approve" in a workspace with no hiring owner, where the artboard reads "4. Hiring owner
-//   approves": a recruiter approves the rubric herself (ADR-014, #677 section 2).
+// - The steps read Describe, Draft, Review, Approve (AIV-P1-382), in every workspace: the artboard's long step names and
+//   "Hiring owner approves" are prose; who approves is said under the hiring owner field.
+// - The help before drafting sits above "Draft competencies", and "Discard" is drawn only once something was typed.
 // - "Save job and rubric" is drawn only once there is a draft to save; the artboard draws it from the start (#677).
 // - The job type follows the title until the recruiter picks one; the artboard starts from a fixed job type (#677).
 import type { ReactNode } from 'react';
@@ -70,6 +71,8 @@ type Option = { value: string; label: string };
 
 type NewJobFormProps = {
   state: NewJobState;
+  /** What drafting does, above "Draft competencies" until there is a draft (AIV-P1-382). */
+  draftHelp: string;
   /** "Save job and rubric": saves the job with rubric version 1 as a draft (AIV-P1-010). */
   action: (form: FormData) => void;
   pending: boolean;
@@ -99,6 +102,8 @@ type NewJobFormProps = {
   jobType: string;
   onJobTypeChange: (jobType: string) => void;
   onInput: () => void;
+  /** Something was typed: "Discard" is offered only then (AIV-P1-382). */
+  dirty: boolean;
   onCancel: () => void;
   discardOpen: boolean;
   onDiscardOpenChange: (open: boolean) => void;
@@ -296,8 +301,18 @@ export function NewJobForm(props: NewJobFormProps) {
         </div>
 
         {/* Outside the collapsing fields: a new draft is one Tab from the summary. */}
+        {!props.drafted && (
+          <p id={id('draft-help')} className="mt-3 text-body text-text-2">
+            {props.draftHelp}
+          </p>
+        )}
         <div className={collapsed ? 'flex flex-wrap gap-2' : 'mt-3 flex flex-wrap gap-2'}>
-          <Button type="submit" variant={props.drafted ? 'secondary' : 'primary'} disabled={props.drafting}>
+          <Button
+            type="submit"
+            variant={props.drafted ? 'secondary' : 'primary'}
+            disabled={props.drafting}
+            aria-describedby={props.drafted ? undefined : id('draft-help')}
+          >
             {props.drafting ? labels.drafting : labels.submit}
           </Button>
         </div>
@@ -310,7 +325,7 @@ export function NewJobForm(props: NewJobFormProps) {
             {pending ? labels.submitting : labels.save}
           </Button>
         )}
-        <Button onClick={props.onCancel}>{labels.cancel}</Button>
+        {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
       </div>
       <PreviewConfirmCard
         open={props.replacing !== null}

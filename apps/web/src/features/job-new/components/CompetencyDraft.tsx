@@ -136,7 +136,8 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const total = weightsTotal(rows);
   const removed = rows.find((row) => row.id === props.removedId && row.removed);
   const notice = {
-    idle: props.title.trim() ? t('before', { title: props.title.trim() }) : t('beforeUntitled'),
+    // The help before drafting sits above "Draft competencies" (AIV-P1-382), in the form.
+    idle: null,
     invalid: null,
     empty: t('empty'),
     drafted: drafted && !result.competencies.some((c) => c.origin === 'from_description') ? t('none') : null,

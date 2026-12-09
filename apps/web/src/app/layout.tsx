@@ -20,7 +20,8 @@ const bricolage = localFont({
 const hanken = localFont({ src: './fonts/hanken-grotesk.woff2', weight: '100 900', variable: '--font-hanken' });
 const jetbrains = localFont({ src: './fonts/jetbrains-mono.woff2', weight: '100 800', variable: '--font-jetbrains' });
 
-// shortcut: every visitor gets the default locale and time zone, until the user setting exists (sign-in, AIV-P1).
+// shortcut: every visitor gets the default locale, until a per-user language exists (sign-in, AIV-P1). The time zone is the
+// workspace's inside /app (its own layout, AIV-P1-353); pages outside it have no workspace and use the default zone.
 const locale = defaultLocale;
 
 export async function generateMetadata(): Promise<Metadata> {
