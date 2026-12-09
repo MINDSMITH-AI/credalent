@@ -1,3 +1,4 @@
+import { assess } from '@credalent/assessment';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb } from '@credalent/db/client';
@@ -77,21 +78,23 @@ test.beforeAll(async () => {
         });
         // The last person (Youssef) is not assessed.
         if (i === NAMES.length - 1) continue;
-        const results = rubric.competencies.map((c) => ({
-          competencyId: c.id,
-          weightPercent: 100,
-          levelNeeded: 3,
-          mandatory: true,
-          proven: { level: 4, itemIds: [crypto.randomUUID()] },
-          claimedLevel: 4,
-          claimItemIds: [],
-          verifiedLevel: 0,
-        }));
+        // AIV-P1-073: what assess() computes from one submitted item at level 4, never a typed score.
+        const a = assess(
+          { versionId: rubric.id, competencies: rubric.competencies },
+          rubric.competencies.map((c) => ({
+            itemId: crypto.randomUUID(),
+            competencyId: c.id,
+            level: 4,
+            strength: 'strong',
+            provenance: 'submitted',
+          })),
+        );
         await ctx.tx.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id,
             rubric_version_id, backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence,
             competencies, assessed_at)
-          values (${crypto.randomUUID()}, ${made.workspaceId}, ${personId}, ${job.id}, ${rubric.id}, ${68},
-            ${68}, 1, 1, '[]'::jsonb, 'Medium', ${JSON.stringify(results)}::jsonb, now())`);
+          values (${crypto.randomUUID()}, ${made.workspaceId}, ${personId}, ${job.id}, ${rubric.id}, ${a.backedScore},
+            ${a.upperBound}, ${a.meetsNeed}, ${a.competencyCount}, ${JSON.stringify(a.missingCritical)}::jsonb,
+            ${a.confidence}, ${JSON.stringify(a.competencies)}::jsonb, now())`);
       }
     });
   } finally {

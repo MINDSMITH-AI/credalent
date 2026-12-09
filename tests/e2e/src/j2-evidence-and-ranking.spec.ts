@@ -17,16 +17,16 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes, t } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { AP, inDemo } from './demo.ts';
+import { AP, inDemo, seededScore } from './demo.ts';
 import { hydrated, openCard } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-050, journey J2 (docs/01-design/journeys.md) in two parts, each axe clean in light and dark on every screen.
-// Part 1 walks the recruiter's pages on AP's workspace "Demo" (seed.ts, where Sara Al Qahtani is 68 up to 84): Inbox,
-// Import, Evidence, the ranking, a bulk evidence request previewed and cancelled (nothing sent), Sara's profile, Compare
-// three, and all candidates. Part 2 is the evidence loop in a workspace of its own, so Demo's rows stay as
-// the other specs expect them: a bulk request sent after its preview, a candidate's answer on the upload page, and the
-// re-assessed profile.
+// Part 1 walks the recruiter's pages on AP's workspace "Demo" (seed.ts, where Sara Al Qahtani ranks first at the score
+// assess() stored): Inbox, Import, Evidence, the ranking, a bulk evidence request previewed and cancelled (nothing
+// sent), Sara's profile, Compare three, and all candidates. Part 2 is the evidence loop in a workspace of its own, so
+// Demo's rows stay as the other specs expect them: a bulk request sent after its preview, a candidate's answer on the
+// upload page, and the re-assessed profile.
 // Where this differs from the ticket's wording: the preview reads "Preview: evidence requests to 2 people"; new
 // evidence shows as "Sent by the candidate"; Calibrate is hidden until built (AIV-P1-330, job-header.spec.ts), so it
 // is not walked; the e2e harness runs no worker, so the worker's step (evidence from the answer, then the re-assessment) is
@@ -91,13 +91,14 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^\d\. Evidence/);
   await expectAccessibleInBothThemes(page);
 
-  // Ranking: Sara first, 68 backed, up to 84 if her claims hold.
+  // Ranking: Sara first, at her stored backed score and claim range (AIV-P1-073: read, never typed).
+  const score = await seededScore('Sara Al Qahtani');
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(9);
   const first = table(page).getByRole('row').nth(1);
   await expect(first).toContainText('Sara Al Qahtani');
-  await expect(first).toContainText('68');
-  await expect(first).toContainText('up to 84 if claims hold');
+  await expect(first).toContainText(String(score.backed));
+  await expect(first).toContainText(`up to ${score.upTo} if claims hold`);
   await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(/^4\. Ranking/);
   await expectAccessibleInBothThemes(page);
 
@@ -128,7 +129,7 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   });
   const glance = page.getByRole('region', { name: t('evidenceProfile.simple.summary') });
   await expect(
-    glance.getByRole('img', { name: /68 of 100 backed by evidence · up to 84 if claims hold/ }),
+    glance.getByRole('img', { name: `${score.backed} of 100 backed by evidence · up to ${score.upTo} if claims hold` }),
   ).toBeVisible();
   await expectAccessibleInBothThemes(page);
 
@@ -144,8 +145,8 @@ test('J2 on the harness workspace: Inbox, Import, Evidence, ranking, profile, Co
   await page.goto('/app/candidates');
   const sara = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Sara Al Qahtani', exact: true }) });
   await expect(sara).toHaveCount(1);
-  await expect(sara).toContainText('68');
-  await expect(sara).toContainText('up to 84 if claims hold');
+  await expect(sara).toContainText(String(score.backed));
+  await expect(sara).toContainText(`up to ${score.upTo} if claims hold`);
   await expectAccessibleInBothThemes(page);
 });
 

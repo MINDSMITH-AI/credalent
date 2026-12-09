@@ -150,8 +150,10 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
   await openFromJobs(page, 'Senior AI Engineer', false);
   await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.getByText(/^Done\. \d+ CVs in \d+ (minutes?|hours?|days?)\.$/)).toBeVisible();
-  // Sara, Arjun and Huda: strong matches with little of them independently checked (as on Results).
-  await expect(page.getByText('Verify first 3', { exact: true })).toBeVisible();
+  // As on Results (simple-results.spec.ts): Sara alone matches strongly with most of it checked; the other seven are
+  // below the Maybe line on what assess() stored from their evidence (seed.ts).
+  for (const count of ['Interview 1', 'Verify first 0', 'Maybe 0', 'Needs evidence 7'])
+    await expect(page.getByText(count, { exact: true })).toBeVisible();
   await expect(page.getByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toHaveCount(0);
   await page.getByRole('link', { name: 'See the results' }).click();
   await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');

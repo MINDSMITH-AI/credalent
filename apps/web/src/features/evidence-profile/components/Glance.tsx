@@ -244,6 +244,10 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
               match: p.score.backedScore,
             });
             const isSelf = p === self;
+            const f = (p.score.backedScore - low) / (100 - low);
+            // Near either end the name starts or ends at its dot, so it never runs past the strip (a 390 px phone).
+            const anchor =
+              f > 2 / 3 ? 'end-0' : f < 1 / 3 ? 'start-0' : 'start-1/2 -translate-x-1/2 rtl:translate-x-1/2';
             return (
               <li
                 key={p.id}
@@ -259,7 +263,9 @@ export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[];
                   }`}
                 />
                 {isSelf ? (
-                  <span className="absolute bottom-full start-1/2 mb-1.5 -translate-x-1/2 text-meta font-semibold whitespace-nowrap text-text rtl:translate-x-1/2">
+                  <span
+                    className={`absolute bottom-full mb-1.5 text-meta font-semibold whitespace-nowrap text-text ${anchor}`}
+                  >
                     {label}
                   </span>
                 ) : (

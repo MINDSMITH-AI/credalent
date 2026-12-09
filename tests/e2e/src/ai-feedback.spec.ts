@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
+import { fitLine } from './demo.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-126, a step of J2: a recruiter marks AI output on the candidate evidence profile helpful, not helpful, or
 // corrected with a reason code, and nothing about the candidate changes. AP's workspace "Demo" (seed.ts): Sara Al
 // Qahtani on Senior AI Engineer, with the questions ai-fixtures.json suggests for her gaps (suggested-questions.spec.ts).
 const AP = 'ap@example.com';
-const FIT =
-  '68 of 100 backed by evidence · up to 84 if their two open claims hold · at the needed level on 4 of 6 competencies · rank 1 of 5';
+const SARA = 'Sara Al Qahtani';
 const THANKS = 'Thanks. This is recorded for this workspace and changes no score.';
 
 async function openSara(page: Page) {
@@ -52,6 +52,8 @@ test('Scenario: Mark a suggested question as not helpful, by keyboard', async ({
 test('Scenario: Correct the explanation and mark the rank line, and nothing else changes', async ({ page }) => {
   await signIn(page, { email: AP });
   await openSara(page);
+  // Her fit line from the stored assessment (seed.ts), before any feedback.
+  const fit = await fitLine(SARA, 'rank 1 of 5');
   const why = page.getByRole('group', { name: 'Feedback on this explanation' });
   await why.getByRole('button', { name: 'Correct…' }).click();
   await why.getByLabel('Reason').selectOption({ label: 'Claim treated as evidence' });
@@ -68,9 +70,9 @@ test('Scenario: Correct the explanation and mark the rank line, and nothing else
   await expect(rank.getByRole('status')).toHaveText(THANKS);
 
   // Her score, range and rank are as they were, after a reload too (AGENTS.md 1.5).
-  await expect(page.getByText(FIT, { exact: true })).toBeVisible();
+  await expect(page.getByText(fit, { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText(FIT, { exact: true })).toBeVisible();
+  await expect(page.getByText(fit, { exact: true })).toBeVisible();
 });
 
 for (const theme of themes) {
