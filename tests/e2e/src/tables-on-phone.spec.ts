@@ -6,8 +6,8 @@ import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P1-357: below 640 px the recruiter tables are cards (the shared DataTable `stackBelow`); at 1280 px they are the
 // same tables as before. AP's workspace "Demo" has the Senior AI Engineer job with seven ranked candidates (seed.ts);
-// Rania's "Inbox Co" has the Inbox artboard's applicants (inbox.spec.ts). Settings members is in settings.spec.ts and
-// the gallery's stacked state in gallery.spec.ts.
+// Rania's "Inbox Co" has the Inbox artboard's applicants (inbox.spec.ts); AP is the admin of "Demo", so Settings
+// members lists at least AP. The gallery's stacked state is in gallery.spec.ts.
 
 const RANIA = 'rania.inbox@example.com';
 const cards = (page: Page) => page.locator('li[data-card]');
@@ -32,6 +32,7 @@ const pages = [
     action: false,
   },
   { name: 'Scoring guide', email: AP, path: (id: string) => `/app/jobs/${id}/rubric`, title: '', action: false },
+  { name: 'Settings members', email: AP, path: () => '/app/settings/members', title: '', action: true },
 ];
 
 for (const theme of themes) {
@@ -41,7 +42,7 @@ for (const theme of themes) {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize({ width: 1280, height: 800 });
         await signIn(page, { email });
-        await page.goto(path(email === AP ? await jobId(page) : ''));
+        await page.goto(path(path.length > 0 ? await jobId(page) : ''));
         await expect(page.getByRole('table').first()).toBeVisible();
         await expect(cards(page)).toHaveCount(0);
 

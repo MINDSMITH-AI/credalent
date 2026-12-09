@@ -146,11 +146,13 @@ function RowActions({ row, action, pending, open }: RowActionsProps) {
  * Members and open invitations (AIV-P1-003, re-ported to the Settings artboard in AIV-P1-108): each row's member, role
  * ("Hiring owner · invited"), the jobs they can see ("All jobs", or the job and client names), and its icon buttons: a
  * member's role, a hiring owner's or interviewer's jobs, removing the member; an invitation's "Make a new link" for one
- * sent by link (AIV-P1-205), and revoke.
+ * sent by link (AIV-P1-205), and revoke. Deviation (AIV-P1-357): below 640 px each row is a card headed by the member,
+ * its icon buttons last, which no artboard draws.
  */
 export function MembersTable(props: MembersTableProps) {
   const { rows, jobs, clients, action, state, pending, dialog, onOpenDialog, onCloseDialog, link } = props;
   const t = useTranslations('members');
+  const tc = useTranslations('tableCards');
   const open = dialog && rows.find((r) => r.id === dialog.id);
   // The dialogs have no trigger of their own: focus goes back to the row's button that opened it, or stays put if the
   // row is gone.
@@ -187,6 +189,13 @@ export function MembersTable(props: MembersTableProps) {
       <DataTable
         caption={t('table.caption')}
         columns={columns}
+        stackBelow={{
+          title: 'member',
+          action: 'actions',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={withActions}
         getRowId={(row) => row.id}
         emptyMessage={t('table.empty')}
