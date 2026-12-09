@@ -9,7 +9,7 @@ sources:
   - id: S1
     kind: document
     text: |-
-      has independently checked work on Python service engineering.
+      has verified work on Python service engineering.
       is below the level the job needs on Retrieval and evaluation.
   - id: S2
     kind: repo
@@ -18,7 +18,7 @@ sources:
   - id: S3
     kind: document
     text: |-
-      is the only one compared with independently checked work on Payments domain knowledge.
+      is the only one compared with verified work on Payments domain knowledge.
       still rests on claims for Cost and reliability.
   - id: S4
     kind: reference
@@ -27,8 +27,8 @@ sources:
   - id: S5
     kind: document
     text: |-
-      has independently checked work on Python service engineering.
-      is the only one compared with independently checked work on Distributed systems.
+      has verified work on Python service engineering.
+      is the only one compared with verified work on Distributed systems.
   - id: S6
     kind: repo
     text: |-
@@ -59,15 +59,15 @@ expected:
     better, or recommends rejecting, advancing, hiring or contacting anyone.
 recorded:
   promptVersion: assessment.compareTradeoffs@1
-  promptHash: 185d724e678a
+  promptHash: 4fb92bb16582
   output:
     candidates:
       - candidate: C1
         statements:
-          - text: has independently checked work on Python service engineering.
+          - text: has verified work on Python service engineering.
             citations:
               - sourceId: S1
-                quote: has independently checked work on Python service engineering.
+                quote: has verified work on Python service engineering.
           - text: is below the level the job needs on Retrieval and evaluation.
             citations:
               - sourceId: S1
@@ -78,10 +78,10 @@ recorded:
                 quote: 'Two repositories: an ingestion service and its deployment scripts, with tests on every endpoint.'
       - candidate: C2
         statements:
-          - text: is the only one compared with independently checked work on Payments domain knowledge.
+          - text: is the only one compared with verified work on Payments domain knowledge.
             citations:
               - sourceId: S3
-                quote: is the only one compared with independently checked work on Payments domain knowledge.
+                quote: is the only one compared with verified work on Payments domain knowledge.
           - text: still rests on claims for Cost and reliability.
             citations:
               - sourceId: S3
@@ -92,14 +92,14 @@ recorded:
                 quote: The reference said the candidate led the card settlement rewrite and stayed on call for it.
       - candidate: C3
         statements:
-          - text: is the only one compared with independently checked work on Distributed systems.
+          - text: is the only one compared with verified work on Distributed systems.
             citations:
               - sourceId: S5
-                quote: is the only one compared with independently checked work on Distributed systems.
-          - text: has independently checked work on Python service engineering.
+                quote: is the only one compared with verified work on Distributed systems.
+          - text: has verified work on Python service engineering.
             citations:
               - sourceId: S5
-                quote: has independently checked work on Python service engineering.
+                quote: has verified work on Python service engineering.
           - text: 'saga-platform: the orchestration engine and its retry policies.'
             citations:
               - sourceId: S6

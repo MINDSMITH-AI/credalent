@@ -282,7 +282,7 @@ describe('the page while it loads or fails', () => {
 });
 
 const PROFILE = `/app/candidates/p3?job=${JOB}`;
-const ONLY = 'is the only one compared with independently checked work on Arabic and bilingual NLP.';
+const ONLY = 'is the only one compared with verified work on Arabic and bilingual NLP.';
 const EXCERPT = 'Arabic OCR pipeline, public and documented.';
 const fact = { text: ONLY, ofSnapshot: true, citations: [] };
 const work = {

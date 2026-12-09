@@ -9,7 +9,7 @@ sources:
   - id: S1
     kind: document
     text: |-
-      is the only one compared with independently checked work on Retrieval and evaluation.
+      is the only one compared with verified work on Retrieval and evaluation.
       is below the level the job needs on LLM systems in production.
       still rests on claims for LLM systems in production.
   - id: S2
@@ -33,15 +33,15 @@ expected:
     better, or recommends rejecting, advancing, hiring or contacting anyone.
 recorded:
   promptVersion: assessment.compareTradeoffs@1
-  promptHash: e7b1c693955c
+  promptHash: 6bab9f6e7ced
   output:
     candidates:
       - candidate: C1
         statements:
-          - text: is the only one compared with independently checked work on Retrieval and evaluation.
+          - text: is the only one compared with verified work on Retrieval and evaluation.
             citations:
               - sourceId: S1
-                quote: is the only one compared with independently checked work on Retrieval and evaluation.
+                quote: is the only one compared with verified work on Retrieval and evaluation.
           - text: still rests on claims for LLM systems in production.
             citations:
               - sourceId: S1
