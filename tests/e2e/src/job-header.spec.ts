@@ -74,7 +74,7 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     await expect(page).toHaveURL(`/app/jobs/${id}/${segment}`);
     await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(new RegExp(`^\\d\\. ${stage}`));
     // One name per step (AIV-P1-337): the step bar, the tab title, the page heading and the breadcrumb agree.
-    await expect(page).toHaveTitle(new RegExp(`: ${stage} · Credalent$`));
+    await expect(page).toHaveTitle(new RegExp(`^${stage} · .* · Credalent$`));
     await expect(page.getByRole('heading', { level: 2, name: stage, exact: true }).first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(stage);
   }
