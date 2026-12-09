@@ -17,11 +17,11 @@ export type FilterTabsProps = {
 
 // The same native radio group as SegmentedControl, drawn as an underlined tab row. Under 768 px the row never wraps: it
 // scrolls sideways with a fade at its end (AIV-P1-358); the padding keeps the focus ring and the last tab clear of the
-// clip and the fade.
+// clip and the fade. The row is positioned so the hidden radios (absolute) stay inside its clip and do not widen the page.
 const tabsLook: Look = {
   legend: 'sr-only',
   list:
-    'flex gap-1 border-b border-border max-md:overflow-x-auto max-md:p-1 max-md:pe-8 ' +
+    'relative flex gap-1 border-b border-border max-md:overflow-x-auto max-md:p-1 max-md:pe-8 ' +
     'max-md:scroll-fade-end md:flex-wrap',
   option:
     '-mb-px inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-body ' +
