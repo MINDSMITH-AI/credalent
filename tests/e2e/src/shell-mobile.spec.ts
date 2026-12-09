@@ -39,7 +39,8 @@ for (const theme of themes) {
     }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto('/app');
-      const menu = page.getByRole('banner').getByRole('button', { name: 'Open menu' });
+      // Its name follows its state: "Open menu", then "Close menu".
+      const menu = page.getByRole('banner').getByRole('button', { name: /^(Open|Close) menu$/ });
       // Hidden under the bar until the menu opens, then reachable.
       const toDark = page.getByRole('button', { name: /^Switch to (dark|light) theme$/ });
       await expect(toDark).toBeHidden();

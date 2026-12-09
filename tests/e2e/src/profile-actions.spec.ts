@@ -523,7 +523,9 @@ for (const theme of themes) {
       await page.keyboard.press('Enter');
       await expect(actions).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
     }).toPass();
-    await expect(previous).toBeFocused();
+    // The first item of the opened menu takes the focus: the comparison link when there is one, else Previous.
+    const menu = page.locator(`[id="${await actions.getAttribute('aria-controls')}"]`);
+    await expect(menu.locator('a[href], button:not(:disabled)').first()).toBeFocused();
     await expect(previous).toHaveAttribute('href', profilePath('Maria Santo'));
     await expect(page.getByRole('link', { name: 'Next candidate' })).toHaveAttribute('href', profilePath('Priya Nair'));
     await expectAccessible(page);
