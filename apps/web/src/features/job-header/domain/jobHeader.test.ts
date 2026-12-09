@@ -1,14 +1,6 @@
 import type { Job, JobHeader, RubricVersion } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
-import {
-  addCvsIsNext,
-  currentStep,
-  jobHeaderView,
-  jobSteps,
-  latestRound,
-  parseJobPage,
-  type JobFacts,
-} from './jobHeader.ts';
+import { currentStep, jobHeaderView, jobSteps, latestRound, parseJobPage, type JobFacts } from './jobHeader.ts';
 
 const job = { id: 'j1', title: 'Senior AI Engineer', team: 'Engineering', location: 'DIFC, Dubai' } as Job;
 const version = (n: number, status: RubricVersion['status']) => ({ version: n, status }) as RubricVersion;
@@ -204,19 +196,5 @@ describe('latestRound', () => {
     ['Round 2 planned after Round 1', [r1, r2], { n: 2, name: 'Round 2', submitted: 0, done: false }],
   ] as const)('%s', (_, interviews, round) => {
     expect(latestRound(interviews)).toEqual(round);
-  });
-});
-
-// AIV-P1-165 "After approval, one next step".
-describe('addCvsIsNext', () => {
-  it.each([
-    [{ approved: true, latest: 'approved' }, 'rubric', true],
-    // A newer version is open: approving it is the page's primary action.
-    [{ approved: true, latest: 'draft' }, 'rubric', false],
-    [{ approved: false, latest: 'draft' }, 'rubric', false],
-    // The ranking has its own primary actions.
-    [{ approved: true, latest: 'approved' }, 'candidates', false],
-  ] as const)('%j on %s -> %s', (rubric, page, next) => {
-    expect(addCvsIsNext(rubric, page)).toBe(next);
   });
 });

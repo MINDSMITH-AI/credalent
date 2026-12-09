@@ -122,3 +122,9 @@
     box-shadow: inset 0 0 0 1.5px CanvasText;
   }
 }
+
+/* AIV-P1-358: a row that scrolls sideways fades out at its end, so a cut-off tab reads as "more this way". Applied
+   under 768 px only; the row's end padding keeps the last item clear of the fade. */
+@utility scroll-fade-end {
+  mask-image: linear-gradient(to right, var(--text) calc(100% - 2rem), transparent);
+}

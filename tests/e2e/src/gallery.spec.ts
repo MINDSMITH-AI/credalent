@@ -332,5 +332,55 @@ for (const theme of themes) {
       await expect(nav).toBeHidden();
       await expect(menu).toBeFocused();
     });
+
+    // AIV-P1-358: filter tabs scroll sideways on a phone, current tab in view, keyboard walks them.
+    test('Scenario: Tabs scroll sideways instead of wrapping on a phone', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      const group = page.locator('#phone').getByRole('radiogroup', { name: 'Filter applications' });
+      const row = group.locator('> div');
+      const tabs = group.getByRole('radio');
+      await expect(tabs).toHaveCount(5);
+      const tops = await group
+        .locator('label')
+        .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      await group.scrollIntoViewIfNeeded();
+      // The current tab is "Being assessed", scrolled into view, not scrolled with animation.
+      await expect(group.getByRole('radio', { name: /^Being assessed/ })).toBeChecked();
+      await expect(group.locator('label', { hasText: 'Being assessed' })).toBeInViewport({ ratio: 0.99 });
+      expect(await row.evaluate((el) => getComputedStyle(el).scrollBehavior)).toBe('auto');
+      await expect(async () => {
+        await group.getByRole('radio', { name: /^Being assessed/ }).focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(group.getByRole('radio', { name: /^Shortlisted/ })).toBeChecked({ timeout: 500 });
+      }).toPass();
+      await expectAccessible(page);
+      // Desktop: one wrapping row, all tabs visible, no scrolling.
+      await page.setViewportSize({ width: 1280, height: 800 });
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    });
+
+    test('Scenario: The Actions menu keeps one primary visible and opens the rest by keyboard', async ({ page }) => {
+      const demo = page.locator('#phone');
+      const actions = demo.getByRole('button', { name: 'Actions', exact: true });
+      const other = demo.getByRole('button', { name: 'Previous candidate' });
+      await expect(actions).toBeHidden();
+      await expect(other).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 800 });
+      await expect(demo.getByRole('button', { name: 'Start interview' })).toBeVisible();
+      await expect(other).toBeHidden();
+      await expect(async () => {
+        await actions.focus();
+        await page.keyboard.press('Enter');
+        await expect(actions).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+      }).toPass();
+      await expect(demo.getByRole('button', { name: 'Compare with #2 and #3' })).toBeFocused();
+      await expect(other).toBeVisible();
+      await expectAccessible(page);
+      await page.keyboard.press('Escape');
+      await expect(other).toBeHidden();
+      await expect(actions).toBeFocused();
+    });
   });
 }

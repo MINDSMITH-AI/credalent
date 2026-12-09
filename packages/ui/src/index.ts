@@ -85,6 +85,10 @@ export type { BrandAccent } from './BrandTile.tsx';
 export { NavMenu } from './NavMenu.tsx';
 export type { NavMenuProps } from './NavMenu.tsx';
 
+// AIV-P1-358: a header's actions behind "Actions" on a phone, one primary visible
+export { ActionsMenu } from './ActionsMenu.tsx';
+export type { ActionsMenuProps } from './ActionsMenu.tsx';
+
 // AIV-P1-338: the one header every recruiter page starts with
 export { PageHeader } from './PageHeader.tsx';
 export type { PageHeaderProps } from './PageHeader.tsx';

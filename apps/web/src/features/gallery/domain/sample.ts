@@ -73,6 +73,7 @@ export const sample = {
     brand: 'Workspace logo tile and accents',
     navMenu: 'Site navigation menu (phone)',
     pageHeader: 'Page header',
+    phone: 'Scrolling tabs and Actions menu (phone)',
     publicShell: 'Logo, public header and public footer',
   },
   uploadStates: {
@@ -107,6 +108,21 @@ export const sample = {
     lead: 'One line on what the page is for.',
     action: 'Add a job',
     back: 'Settings',
+  },
+  // AIV-P1-358: five filter tabs that scroll on a phone, and a header's Actions menu with one primary.
+  phone: {
+    tabsLabel: 'Filter applications',
+    tabs: [
+      ['all', 'All', 12],
+      ['action', 'Needs your action', 3],
+      ['assessing', 'Being assessed', 4],
+      ['shortlisted', 'Shortlisted', 2],
+      ['archived', 'Archived', 5],
+    ] as const,
+    actionsTitle: 'Actions menu',
+    actions: 'Actions',
+    primary: 'Start interview',
+    others: ['Compare with #2 and #3', 'Previous candidate', 'Next candidate'],
   },
   navMenu: {
     brand: 'Credalent',

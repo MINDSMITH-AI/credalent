@@ -523,8 +523,9 @@
     "wordmark": "Credalent",
     "nav": {
       "label": "Primary",
-      "open": "Open navigation",
-      "close": "Close navigation",
+      "menu": "Menu",
+      "open": "Open menu",
+      "close": "Close menu",
       "desk": "My desk",
       "inbox": "Inbox",
       "jobs": "Jobs",
@@ -3917,6 +3918,7 @@
   "candidateProfile": {
     "title": "Candidate profile",
     "backToRanking": "Back to the {job} ranking",
+    "actions": "Actions",
     "fitTitle": "Fit for {job}",
     "upTo": "up to {upTo} if {claims, plural, =0 {claims hold} =1 {their one open claim holds} =2 {their two open claims hold} other {their # open claims hold}}",
     "meetsNeed": "at the needed level on {meets} of {count} competencies",

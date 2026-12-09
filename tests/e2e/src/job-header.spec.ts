@@ -376,3 +376,49 @@ test('Scenario: Step bar on a phone scrolls on one row with the current step in 
   expect(new Set(tops).size).toBe(1);
   await expect(stages(page).and(page.locator('[aria-current="page"]'))).toBeInViewport();
 });
+
+// AIV-P1-337 "Header actions stay put": "Add CVs" is the same size, style and height on every job page that has it.
+test('Scenario: Add CVs is the same button on each job page', async ({ page }) => {
+  await signIn(page, { email: AP });
+  const id = await openJob(page, 'Senior AI Engineer');
+  const seen: { w: number; h: number; y: number; bg: string }[] = [];
+  for (const step of ['rubric', 'evidence', 'candidates', 'interviews', 'pack']) {
+    await page.goto(`/app/jobs/${id}/${step}`);
+    const add = page.getByRole('main').getByRole('button', { name: 'Add CVs' }).first();
+    await expect(add).toBeVisible();
+    const box = await add.boundingBox();
+    const bg = await add.evaluate((el) => getComputedStyle(el).backgroundColor);
+    seen.push({ w: box?.width ?? 0, h: box?.height ?? 0, y: box?.y ?? 0, bg });
+  }
+  expect(new Set(seen.map((s) => JSON.stringify(s))).size).toBe(1);
+});
+
+// AIV-P1-358 / AIV-P1-337 "Step bar on a phone": one scrolling row, the current step in view, no animation.
+for (const theme of themes) {
+  test(`Scenario: The step bar is one scrolling row on a phone (${theme})`, async ({ page, context }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
+    await signIn(page, { email: AP });
+    const id = await openJob(page, 'Senior AI Engineer');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`/app/jobs/${id}/pack`);
+    const bar = page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('list');
+    const current = stages(page).and(page.locator('[aria-current]'));
+    await expect(current).toHaveCount(1);
+    // One row: every step shares the first step's top.
+    const tops = await stages(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    const { scrolls, scrollLeft } = await bar.evaluate((el) => ({
+      scrolls: el.scrollWidth > el.clientWidth,
+      scrollLeft: el.scrollLeft,
+    }));
+    expect(scrolls).toBe(true);
+    // The last step is current on the Decision page, so the bar has moved along to it, instantly.
+    expect(scrollLeft).toBeGreaterThan(0);
+    await expect(current).toBeInViewport({ ratio: 0.99 });
+    await expect(current).toContainText('Decision');
+    // 200 percent zoom (a 195 px wide window): nothing is cut off the page sideways.
+    await page.setViewportSize({ width: 195, height: 400 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expectAccessible(page);
+  });
+}

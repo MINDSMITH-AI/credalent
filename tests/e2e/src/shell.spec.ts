@@ -63,12 +63,12 @@ test('the sidebar footer has Settings then Sign out and no website link', async 
   expect(await focusInView(page)).toBe('visible');
 });
 
-test('the sidebar collapses at 768 px behind "Open navigation"', async ({ page }) => {
+test('the sidebar collapses at 768 px behind "Open menu"', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/app');
   const primary = page.getByRole('navigation', { name: 'Primary' });
   await expect(primary).toBeHidden();
-  const menu = page.getByRole('button', { name: 'Open navigation' });
+  const menu = page.getByRole('button', { name: 'Open menu' });
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
   await expect(primary).toBeVisible();
@@ -84,7 +84,7 @@ test('the sidebar collapses at 768 px behind "Open navigation"', async ({ page }
   await expect(page).toHaveScreenshot('shell-menu-open-768.png');
   await page.keyboard.press('Escape');
   await expect(primary).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
 });
 
 for (const theme of themes) {

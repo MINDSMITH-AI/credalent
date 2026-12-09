@@ -10,6 +10,7 @@
 // - the field's text is text-2, not the artboard's placeholder text-3: it is a button's label, which must meet 4.5:1;
 // - results are links in headed lists: Tab reaches each, Enter in the box opens the first (native elements, no
 //   hand-made listbox), so the Evidence result is reached with Tab, not the arrow keys the ticket names.
+// AIV-P1-358: under 768 px the field is an icon button (its words stay as its accessible name).
 // AIV-P1-162's Evidence group (no artboard draws it either): each result is a link holding whose evidence and its
 // source label, the item's own excerpt (two lines at most) with the query's words marked by the highlighter where
 // DESIGN.md allows it (never on a claim or the name), and the shared ProvenanceTag, so a claim reads as a claim.
@@ -83,11 +84,11 @@ export function SearchPalette({ view }: { view: SearchView }) {
       trigger={
         <button
           type="button"
-          className="flex h-10 w-full min-w-0 items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-start text-body text-text-2 pointer-coarse:h-11 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="flex h-10 w-full min-w-0 items-center gap-2 max-md:w-10 max-md:justify-center max-md:px-0 pointer-coarse:max-md:w-11 rounded-control border border-border-strong bg-surface px-3 text-start text-body text-text-2 pointer-coarse:h-11 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           aria-keyshortcuts="/"
         >
           {icon}
-          <span className="truncate">{t('placeholder')}</span>
+          <span className="truncate max-md:sr-only">{t('placeholder')}</span>
         </button>
       }
     >

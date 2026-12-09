@@ -7,7 +7,7 @@ import { ChangeHiringOwner } from '@/features/job-header/components/ChangeHiring
 import { CloseJob } from '@/features/job-header/components/CloseJob.tsx';
 import { EditJobDetails } from '@/features/job-header/components/EditJobDetails.tsx';
 import { AddCvsButton, JobHeader } from '@/features/job-header/components/JobHeader.tsx';
-import { addCvsIsNext, type InvitedOwner, type JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
+import { type InvitedOwner, type JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
 import { useCloseJobController } from '@/features/job-header/hooks/useCloseJobController.ts';
 import { useEditDetailsController } from '@/features/job-header/hooks/useEditDetailsController.ts';
@@ -86,15 +86,7 @@ export function JobHeaderNav({
           </>
         )
       }
-      addCvs={
-        canImport && (
-          <AddApplicantsDialog
-            {...addCvs}
-            jobTitle={view.title}
-            trigger={<AddCvsButton primary={addCvsIsNext(view.rubric, current)} />}
-          />
-        )
-      }
+      addCvs={canImport && <AddApplicantsDialog {...addCvs} jobTitle={view.title} trigger={<AddCvsButton />} />}
       ownerAction={
         inviting ? (
           <span className="inline-flex flex-wrap items-baseline gap-2">

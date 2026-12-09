@@ -6,8 +6,15 @@ import { Fragment, type ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
 import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
 
-// The step bar scrolls on one row; the current step is brought into view when it mounts (jsdom has no scrollIntoView).
-const showInBar = (el: HTMLElement | null) => el?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+// The step bar scrolls on one row; the current step is centred in it when it mounts. Scrolls the bar only, never the
+// page, and jumps rather than animates, so reduced motion needs no special case (AIV-P1-358).
+const showInBar = (el: HTMLElement | null) => {
+  const bar = el?.closest('ol');
+  if (!el || !bar) return;
+  const a = el.getBoundingClientRect();
+  const b = bar.getBoundingClientRect();
+  bar.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+};
 
 const check = (
   <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -21,13 +28,13 @@ const check = (
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
- * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Primary
- * when adding CVs is the job's one next step (`addCvsIsNext`, AIV-P1-165), secondary otherwise.
+ * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Always
+ * secondary, so it looks and sits the same on every job page (AIV-P1-337); the page keeps the one primary.
  */
-export function AddCvsButton({ primary, ...props }: ButtonProps & { primary: boolean }) {
+export function AddCvsButton(props: ButtonProps) {
   const t = useTranslations('jobHeader');
   return (
-    <Button {...props} variant={primary ? 'primary' : 'secondary'}>
+    <Button {...props} variant="secondary">
       <UploadIcon />
       {t('addCvs')}
     </Button>
