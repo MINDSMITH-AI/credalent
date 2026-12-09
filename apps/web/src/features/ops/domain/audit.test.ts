@@ -1,7 +1,7 @@
 import { PLATFORM_ACTIONS } from '@credalent/audit';
 import { intlConfig } from '@credalent/i18n';
 import { describe, expect, it } from 'vitest';
-import { auditHref, auditParamsSchema, auditQuery, toEntryQuery, utcMinute } from './audit.ts';
+import { auditHref, auditParamsSchema, auditQuery, toEntryQuery } from './audit.ts';
 
 // AIV-P2-054: the audit log's URL filters. Synthetic opaque ids only.
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
@@ -49,8 +49,12 @@ describe('the contract query', () => {
     expect(toEntryQuery({})).toEqual({});
   });
 
-  it('shows a time to the minute in UTC', () => {
-    expect(utcMinute(new Date('2026-11-20T09:30:59Z'))).toBe('2026-11-20 09:30');
+  it('reads a day typed as "8 December 2026" like its ISO form and drops other formats', () => {
+    expect(auditParamsSchema.parse({ from: '1 November 2026', to: '2026-11-20' })).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-20',
+    });
+    expect(auditParamsSchema.parse({ from: '01/11/2026' }).from).toBeUndefined();
   });
 });
 

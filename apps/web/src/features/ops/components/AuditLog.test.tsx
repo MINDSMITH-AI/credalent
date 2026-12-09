@@ -12,7 +12,8 @@ afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
-  intl = await intlConfig('en', 'Asia/Dubai');
+  // The page gives the log a UTC provider: its days are UTC days, and the zone label says so (AIV-P1-353).
+  intl = await intlConfig('en', 'UTC');
 });
 
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
@@ -74,7 +75,7 @@ describe('Scenario: The log lists entries newest first', () => {
         .map((h) => h.textContent),
     ).toEqual(['Time (UTC)', 'Operator', 'Action', 'Target', 'Reason', 'Before → after']);
     expect(cellsOf(1)).toEqual([
-      '2026-11-19 08:05 (UTC)',
+      'Thu 19 Nov, 08:05 UTC',
       'Name not set',
       'Daily AI budget changed',
       `Workspace ${GULF}`,
@@ -82,7 +83,7 @@ describe('Scenario: The log lists entries newest first', () => {
       'Daily AI budget: 2,000,000 → 500,000',
     ]);
     expect(cellsOf(2)).toEqual([
-      '2026-11-18 23:30 (UTC)',
+      'Wed 18 Nov, 23:30 UTC',
       'Pia Platform',
       'Suspended',
       `Workspace ${GULF}`,
@@ -90,7 +91,7 @@ describe('Scenario: The log lists entries newest first', () => {
       'Status: Active → Suspended',
     ]);
     expect(cellsOf(3)).toEqual([
-      '2026-11-19 08:05 (UTC)',
+      'Thu 19 Nov, 08:05 UTC',
       'Name not set',
       'Console opened',
       '— Not recorded',
@@ -107,7 +108,7 @@ describe('Scenario Outline: Filters narrow the list', () => {
   it('is a form whose fields carry only an action key, an opaque operator id, a target id and days', () => {
     show({
       filters: {
-        params: { action: 'workspace.suspended', actor: PIA },
+        params: { action: 'workspace.suspended', actor: PIA, from: '2026-11-01', to: '2026-11-20' },
         operators: [{ id: PIA, name: 'Pia Platform' }],
       },
       table: ready([suspended], { filtered: true }),
@@ -135,7 +136,10 @@ describe('Scenario Outline: Filters narrow the list', () => {
     const target = new RegExp(`^(?:${screen.getByLabelText('Record').getAttribute('pattern')})$`, 'v');
     expect(target.test(GULF)).toBe(true);
     expect(target.test('pia.platform@example.com')).toBe(false);
-    expect(screen.getByLabelText('From (UTC)').getAttribute('type')).toBe('date');
+    // Days show and read as the full-date token ("8 December 2026"), never the browser's dd/mm/yyyy picker.
+    const from = screen.getByLabelText('From (UTC)') as HTMLInputElement;
+    expect([from.type, from.placeholder, from.value]).toEqual(['text', '8 December 2026', '1 November 2026']);
+    expect((screen.getByLabelText('To (UTC)') as HTMLInputElement).value).toBe('20 November 2026');
     expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe('/ops/audit');
   });
 });

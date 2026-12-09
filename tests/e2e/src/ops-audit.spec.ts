@@ -72,7 +72,7 @@ for (const theme of themes) {
     await expect(rows(page)).toHaveCount(2);
     const link = `Workspace ${workspace.id}`;
     await expect(rows(page).nth(0).getByRole('cell')).toHaveText([
-      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(UTC\)$/,
+      /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2} UTC$/,
       'theo.platform',
       'Workspace opened',
       link,
@@ -80,7 +80,7 @@ for (const theme of themes) {
       '— Not recorded',
     ]);
     await expect(rows(page).nth(1).getByRole('cell')).toHaveText([
-      /\(UTC\)$/,
+      / UTC$/,
       'pia.platform',
       'Approved',
       link,
@@ -99,8 +99,11 @@ for (const theme of themes) {
 
     // From and to as UTC days.
     await page.getByLabel('Operator').selectOption({ label: 'Any operator' });
-    await page.getByLabel('From (UTC)').fill(today);
-    await page.getByLabel('To (UTC)').fill(today);
+    // The day fields read the full-date token ("8 December 2026"); the URL then carries the ISO day (AIV-P1-353).
+    const typed = new Intl.DateTimeFormat('en-AE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(today));
+    await expect(page.getByLabel('From (UTC)')).toHaveAttribute('placeholder', /^\d{1,2} [A-Z][a-z]+ \d{4}$/);
+    await page.getByLabel('From (UTC)').fill(typed);
+    await page.getByLabel('To (UTC)').fill(typed);
     await apply(page);
     await expect(page).toHaveURL(`/ops/audit?target=${workspace.id}&from=${today}&to=${today}`);
     await expect(rows(page)).toHaveCount(2);
