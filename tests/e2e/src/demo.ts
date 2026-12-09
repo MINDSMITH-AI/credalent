@@ -55,6 +55,20 @@ export async function seededScore(name: string) {
 }
 
 /**
+ * A stored score in the one notation (AIV-P1-328), as the app's formatScore words it: `caption` ("N of 100 backed by
+ * evidence · up to M if claims hold") and `cell`, a table cell's text ("N of 100up to M if claims hold"). No range when
+ * no claim would lift the score. It has no claims-only band branch ("up to 40–49"), so it does not word a 0-backed row
+ * in a band.
+ */
+export function scoreText({ backed, upTo }: { backed: number; upTo: number }) {
+  const open = upTo > backed;
+  return {
+    caption: open ? t('score.backedUpToCompact', { backed, upTo }) : t('score.backed', { backed }),
+    cell: t('score.ofHundred', { score: backed }) + (open ? t('score.upToCompact', { upTo }) : ''),
+  };
+}
+
+/**
  * The evidence profile's fit line for a seeded candidate, as CandidateProfile.tsx words it, ending at `rank`; without
  * one, the line up to its rank, for a candidate whose rank other specs' assessments may move.
  */

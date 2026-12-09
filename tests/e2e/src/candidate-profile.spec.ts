@@ -762,8 +762,32 @@ for (const theme of themes) {
     const plot = where.getByRole('list', { name: /^5 candidates by score/ });
     await expect(plot.getByRole('listitem')).toHaveCount(5);
     const self = plot.locator('[data-self]');
-    await expect(self.getByText(`Sara Al Qahtani, ${score.backed} of 100, top pick`)).toBeVisible();
-    await expect(self.locator('.bg-hl')).toHaveCount(0);
+    // The name a sighted user reads (the dot's own name is for a screen reader): inside the plot's width, over the dot's
+    // centre and above it, at 390 px as on a desk (AIV-P1-073).
+    const shown = where
+      .locator('[aria-hidden="true"]')
+      .getByText(`Sara Al Qahtani, ${score.backed} of 100, top pick`, { exact: true });
+    const viewport = page.viewportSize();
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(shown).toBeVisible();
+      const [name, strip, dot, intro] = await Promise.all([
+        shown.boundingBox(),
+        plot.boundingBox(),
+        self.locator('span[aria-hidden="true"]').boundingBox(),
+        where.locator('p').first().boundingBox(),
+      ]);
+      if (!name || !strip || !dot || !intro) throw new Error('The name, strip, dot or intro has no box');
+      expect(name.y).toBeGreaterThanOrEqual(intro.y + intro.height - 0.5); // never over the intro line
+      expect(name.x).toBeGreaterThanOrEqual(strip.x - 0.5);
+      expect(name.x + name.width).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
+      expect(name.x).toBeLessThanOrEqual(dot.x + dot.width / 2);
+      expect(name.x + name.width).toBeGreaterThanOrEqual(dot.x + dot.width / 2);
+      expect(name.y + name.height).toBeLessThanOrEqual(strip.y + 0.5);
+    }
+    if (viewport) await page.setViewportSize(viewport);
+    // No highlighter anywhere in the region, the visible name above the strip included.
+    await expect(where.locator('.bg-hl, .text-hl')).toHaveCount(0);
     expect(await css(self.locator('span[aria-hidden="true"]'), 'background-color')).toBe(
       await css(page.locator('h1'), 'color'),
     );

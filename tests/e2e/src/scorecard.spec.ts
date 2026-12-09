@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { seededInterviewLabels } from '../gulfDay.ts';
 import { signIn } from './auth.ts';
-import { seededScore } from './demo.ts';
+import { scoreText, seededScore } from './demo.ts';
 import { expect, test } from './csp.ts';
 import { css, expectAccessible, themes } from './gallery.ts';
 import { expectSharedHeader } from './pageHeader.ts';
@@ -13,13 +13,7 @@ import { expectSharedHeader } from './pageHeader.ts';
 const AP = 'ap@example.com';
 const NOTE = 'Walked through the 200-question set he built';
 /** Daniel's score as seed.ts stored it, assessed 14 Nov, in the one notation (AIV-P1-073: read, never typed). */
-const score = async () => {
-  const d = await seededScore('Daniel Novak');
-  return (
-    `Sat 14 Nov · ${d.backed} of 100 backed by evidence` +
-    (d.upTo > d.backed ? ` · up to ${d.upTo} if claims hold` : '')
-  );
-};
+const score = async () => `Sat 14 Nov · ${scoreText(await seededScore('Daniel Novak')).caption}`;
 const WAITS = 'Submitting needs the preview of your ratings, which is unavailable now.';
 
 /** Opens Daniel's scorecard from the Interviews list. */
@@ -185,7 +179,7 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
   // AIV-P2-007: the line under his name is his round, still under way: the scorecard draft changed nothing.
   await expect(ranked).toContainText('Daniel NovakRound 1 in progress');
   const daniel = await seededScore('Daniel Novak');
-  await expect(ranked).toContainText(`${daniel.backed} of 100up to ${daniel.upTo} if claims hold`);
+  await expect(ranked).toContainText(scoreText(daniel).cell);
 });
 
 // A document Daniel sent after his assessment is not scored yet (seed.ts: the worker never runs here), so the
