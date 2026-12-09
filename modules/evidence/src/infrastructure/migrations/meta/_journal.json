@@ -365,6 +365,13 @@
       "when": 1796585349392,
       "tag": "0051_curved_clea",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796847535873,
+      "tag": "0052_mapping_changes_per_competency",
+      "breakpoints": true
     }
   ]
 }
