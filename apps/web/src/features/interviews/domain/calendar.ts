@@ -1,4 +1,5 @@
 import { effectiveStatus, scorecardDueDays, type InterviewStatus } from '@credalent/interviews';
+import type { WorkWeek } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { InterviewRow } from './interviews.ts';
 import { zonedParts, zonedToUtc } from './schedule.ts';
@@ -12,11 +13,18 @@ const LENGTH = INTERVIEW_MINUTES * 60_000;
 const CLASH = 3_600_000;
 const DAY = 86_400_000;
 
-// shortcut: one working week, working day and lunch for every workspace; make them workspace settings once a workspace
-// has a country (KSA works Sunday to Thursday).
+// shortcut: one working day and lunch for every workspace; make them workspace settings when a team asks. The working
+// days are the workspace's work week (AIV-P1-354).
 export const WORKDAY = { start: '08:00', end: '18:00' };
 export const LUNCH = { start: '13:00', end: '14:00' };
-const WEEKEND = [6, 0];
+/** The weekdays (0 is Sunday) each work week covers. */
+const WORK_DAYS: Record<WorkWeek, number[]> = {
+  mon_fri: [1, 2, 3, 4, 5],
+  sun_thu: [0, 1, 2, 3, 4],
+  seven: [0, 1, 2, 3, 4, 5, 6],
+};
+/** The weekday a week on show starts on: Monday for Monday to Friday, else Sunday. */
+const weekStart = (workWeek: WorkWeek) => (workWeek === 'mon_fri' ? 1 : 0);
 
 export const SHOWS = ['day', 'week', 'month', 'list'] as const;
 export type CalendarShow = (typeof SHOWS)[number];
@@ -173,28 +181,38 @@ export function shiftDate(date: string, show: CalendarShow, step: -1 | 1) {
   return at.toISOString().slice(0, 10);
 }
 
-/** The first and last day on show: a month, a week from Monday or one day. */
-export function shownDays(date: string, show: CalendarShow) {
+/** The first and last day on show: a month, a week (from Monday, or Sunday for Sunday to Thursday and 7 days) or one day. */
+export function shownDays(date: string, show: CalendarShow, workWeek: WorkWeek = 'mon_fri') {
   if (show === 'day') return { first: date, last: date };
   if (show === 'month') {
     const last = new Date(`${shiftDate(date, 'month', 1)}T00:00:00Z`);
     last.setUTCDate(0);
     return { first: `${date.slice(0, 7)}-01`, last: last.toISOString().slice(0, 10) };
   }
-  const first = addDays(date, -((weekday(date) + 6) % 7));
+  const first = addDays(date, -((weekday(date) - weekStart(workWeek) + 7) % 7));
   return { first, last: addDays(first, 6) };
 }
 
 /**
- * The days and hours the grid draws: Monday to Friday, 08:00 to 18:00, and as much more as holds every interview on show.
- * A weekend day is hidden only in Week, and only while it holds none. `first` and `last` are the days drawn.
+ * The days and hours the grid draws: the work week's days, 08:00 to 18:00, and as much more as holds every interview on
+ * show. A day outside the work week is hidden only in Week, and only while it holds none; one that holds an interview
+ * is drawn and listed in `outsideDays`, so the grid can say so. `first` and `last` are the days drawn.
  */
-export function gridOf(date: string, show: CalendarShow, entries: CalendarEntry[], timeZone: string) {
-  const days = shownDays(date, show);
+export function gridOf(
+  date: string,
+  show: CalendarShow,
+  entries: CalendarEntry[],
+  timeZone: string,
+  workWeek: WorkWeek = 'mon_fri',
+) {
+  const days = shownDays(date, show, workWeek);
   const shown = entries.filter(({ day }) => day >= days.first && day <= days.last);
   // SAFETY: an interview is a record and is never hidden: its day and its hours are drawn whenever it holds one.
-  const hiddenDays =
-    show === 'week' ? WEEKEND.filter((hidden) => !shown.some(({ day }) => weekday(day) === hidden)) : [];
+  const offDays = show === 'week' ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !WORK_DAYS[workWeek].includes(d)) : [];
+  const hiddenDays = offDays.filter((off) => !shown.some(({ day }) => weekday(day) === off));
+  const outsideDays = offDays.filter((off) => !hiddenDays.includes(off));
+  let last = days.last;
+  while (hiddenDays.includes(weekday(last))) last = addDays(last, -1);
   const hour = (iso: string) => zonedParts(iso, timeZone).time;
   const early = shown.map(({ start }) => `${hour(start).slice(0, 2)}:00`);
   const late = shown.map(({ end }) => {
@@ -204,10 +222,11 @@ export function gridOf(date: string, show: CalendarShow, entries: CalendarEntry[
   });
   return {
     first: days.first,
-    last: hiddenDays.includes(0) ? addDays(days.last, hiddenDays.includes(6) ? -2 : -1) : days.last,
+    last,
     hiddenDays,
+    outsideDays,
     // A state must stay readable in a narrow day: how many stand side by side before "+1" leads on.
-    stack: show === 'day' ? 4 : show === 'month' ? Infinity : hiddenDays.length === WEEKEND.length ? 2 : 1,
+    stack: show === 'day' ? 4 : show === 'month' ? Infinity : hiddenDays.length >= 2 ? 2 : 1,
     start: [WORKDAY.start, ...early].toSorted()[0] ?? WORKDAY.start,
     end: [WORKDAY.end, ...late].toSorted().at(-1) ?? WORKDAY.end,
     shown,
@@ -228,7 +247,13 @@ const HORIZON = 28;
  * hours, outside lunch, still to come, and with no other interview of its interviewer (or of the hiring owner who said
  * they will join) within the hour. The client's own times come first, then one a day from tomorrow. It books nothing.
  */
-export function suggestTimes(row: InterviewRow, rows: InterviewRow[], now: Date, timeZone: string): Suggestion[] {
+export function suggestTimes(
+  row: InterviewRow,
+  rows: InterviewRow[],
+  now: Date,
+  timeZone: string,
+  workWeek: WorkWeek = 'mon_fri',
+): Suggestion[] {
   const people = [row.interviewerUserId, row.ownerJoin?.userId];
   const busy = rows
     .filter((r) => (r.status === 'scheduled' || r.status === 'in_progress') && people.includes(r.interviewerUserId))
@@ -238,7 +263,7 @@ export function suggestTimes(row: InterviewRow, rows: InterviewRow[], now: Date,
     const ends = zonedParts(new Date(at.getTime() + LENGTH).toISOString(), timeZone).time;
     return (
       at > now &&
-      !WEEKEND.includes(weekday(date)) &&
+      WORK_DAYS[workWeek].includes(weekday(date)) &&
       time >= WORKDAY.start &&
       time < WORKDAY.end &&
       ends <= WORKDAY.end &&
@@ -288,6 +313,8 @@ export type CalendarView = {
   /** YYYY-MM-DD in `timeZone`. */
   date: string;
   grid: ReturnType<typeof gridOf>;
+  /** The weekday a week starts on: 1 (Monday) for Monday to Friday, else 0 (Sunday). */
+  firstDay: 0 | 1;
   onShowChange: (show: CalendarShow) => void;
   onToday: () => void;
   onPrevious: () => void;

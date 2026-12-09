@@ -110,7 +110,7 @@ export default async function SettingsPage() {
           <BrandingClient branding={branding} canEdit={canEdit} />
           <MembersClient members={members} settings={settings} canEdit={canEdit} outbound={outboundOn()} />
           {clients && <ClientsClient rows={clients} />}
-          <HiringDefaultsClient settings={settings} canEdit={canEdit} />
+          <HiringDefaultsClient settings={settings} canEdit={canEdit} workspace={name} />
           <IntegrationsClient connectorEnabled={settings.connectorEnabled} canEdit={canEdit} workspace={name} />
         </div>
       </div>

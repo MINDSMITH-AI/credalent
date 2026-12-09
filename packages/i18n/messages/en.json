@@ -1933,6 +1933,28 @@
       "percent": "{min} to {max}%",
       "jobs": "{min} to {max} jobs"
     },
+    "workWeek": {
+      "name": "Work week",
+      "description": "The days the Interviews calendar shows. An interview on another day is still shown, with a note.",
+      "readOnly": "Only an admin can change the work week.",
+      "change": "Change",
+      "preview": "Preview: change the work week for {workspace}",
+      "consequence": "The Interviews calendar changes for everyone in {workspace}. No interview is moved or hidden.",
+      "choice": "Work week",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason.",
+      "confirm": "Change work week",
+      "pending": "Changing…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "That did not go through. Nothing was changed.",
+      "week": {
+        "mon_fri": "Mon to Fri",
+        "sun_thu": "Sun to Thu",
+        "seven": "7 days"
+      }
+    },
     "default": "Default: {value}",
     "useDefault": "Use default",
     "useDefaultFor": "Use default for {label}",
@@ -4324,6 +4346,7 @@
       "allInterviews": "All interviews",
       "timeZone": "{zone}",
       "dayCount": "{count, plural, =0 {Free day} one {# interview} other {# interviews}}",
+      "outsideWeek": "Outside your work week",
       "empty": {
         "day": "No interviews on this day.",
         "week": "No interviews this week.",

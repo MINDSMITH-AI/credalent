@@ -1,4 +1,5 @@
 import { useTimeZone } from '@credalent/i18n/react';
+import type { WorkWeek } from '@credalent/workspaces';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -33,6 +34,7 @@ const onNarrowChange = (listener: () => void) => {
 export function useInterviewCalendarController(
   rows: InterviewRow[],
   clock: { now: Date; live: boolean },
+  workWeek: WorkWeek,
 ): CalendarView & {
   /** After a saved time, focus goes to "Selected", which shows it: what opened the dialog may be gone (WCAG 2.4.3). */
   onDialogClosed: (event: Event) => void;
@@ -63,16 +65,16 @@ export function useInterviewCalendarController(
   const reveal = (day: string) =>
     replaceCalendarInUrl((before) => {
       const from = shown(before);
-      const days = shownDays(from.date, from.show);
+      const days = shownDays(from.date, from.show, workWeek);
       return from.show === 'list' || (day >= days.first && day <= days.last) ? {} : { date: day };
     });
 
   const next = upNext(entries, now);
   const chosen = entries.find((entry) => entry.rows.some((row) => row.id === selectedId)) ?? null;
-  const grid = gridOf(date, show, entries, timeZone);
-  const times = (row: InterviewRow) => suggestTimes(row, rows, now, timeZone);
+  const grid = gridOf(date, show, entries, timeZone, workWeek);
+  const times = (row: InterviewRow) => suggestTimes(row, rows, now, timeZone, workWeek);
   const due = entries.filter((entry) => entry.look === 'scorecard_due');
-  const week = shownDays(today, 'week');
+  const week = shownDays(today, 'week', workWeek);
   const finding = untimed.find((row) => row.id === findingId && row.status === 'to_schedule');
   return {
     timeZone,
@@ -82,6 +84,7 @@ export function useInterviewCalendarController(
     show,
     date,
     grid,
+    firstDay: workWeek === 'mon_fri' ? 1 : 0,
     onShowChange: (value) => replaceCalendarInUrl(() => ({ show: value })),
     onToday: () => replaceCalendarInUrl(() => ({ date: today })),
     onPrevious: () => step(-1),

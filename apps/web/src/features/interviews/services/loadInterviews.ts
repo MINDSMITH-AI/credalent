@@ -292,6 +292,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       reminded: await remindedAlready(ctx, open),
       canInvite: outboundOn(),
       canCopy: getCopyableTexts() !== null,
+      workWeek: (await getWorkspaces().getSettings(ctx)).workWeek,
     };
   });
   return result && result.value;

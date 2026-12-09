@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettingsPatch, SettingsError, withDefaults } from './settings.ts';
+import { DEFAULT_SETTINGS, parseSettingsPatch, parseWorkWeekChange, SettingsError, withDefaults } from './settings.ts';
 
 describe('Scenario: A new workspace gets every approved default', () => {
   it('a workspace with nothing stored gets the owner-approved defaults', () => {
@@ -17,6 +17,7 @@ describe('Scenario: A new workspace gets every approved default', () => {
       monthlyCloseTarget: 0,
       candidateFeedbackEnabled: false,
       connectorEnabled: false,
+      workWeek: 'mon_fri',
     });
   });
 
@@ -59,5 +60,23 @@ describe('Scenario Outline: Values outside the allowed range are refused', () =>
   it('the connector switch is not a settings patch: only setConnector changes it, with a reason (AIV-P1-227)', () => {
     expect(() => parseSettingsPatch({ connectorEnabled: true })).toThrow(SettingsError);
     expect(withDefaults({ connectorEnabled: true }).connectorEnabled).toBe(true);
+  });
+});
+
+describe('AIV-P1-354: the work week', () => {
+  it('is not a settings patch, and a stored week is read back; a stored value no longer allowed is Monday to Friday', () => {
+    expect(() => parseSettingsPatch({ workWeek: 'seven' })).toThrow(SettingsError);
+    expect(withDefaults({ workWeek: 'sun_thu' }).workWeek).toBe('sun_thu');
+    expect(withDefaults({ workWeek: 'weekend' }).workWeek).toBe('mon_fri');
+  });
+
+  it('a change needs a known week and a reason of 1 to 500 characters', () => {
+    expect(parseWorkWeekChange({ workWeek: 'seven', reason: ' Round the clock ' })).toEqual({
+      workWeek: 'seven',
+      reason: 'Round the clock',
+    });
+    expect(() => parseWorkWeekChange({ workWeek: 'weekend', reason: 'x' })).toThrow(SettingsError);
+    expect(() => parseWorkWeekChange({ workWeek: 'seven', reason: '  ' })).toThrow(SettingsError);
+    expect(() => parseWorkWeekChange({ workWeek: 'seven', reason: 'x'.repeat(501) })).toThrow(SettingsError);
   });
 });

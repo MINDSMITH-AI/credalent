@@ -1,5 +1,6 @@
 import type { TimeRange } from '@credalent/decisions';
 import { PANEL_REASON_MAX, type GuideStatus, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
+import type { WorkWeek } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { ConsentView } from '@/features/interview-consent';
 import type { InterviewerOption } from './schedule.ts';
@@ -167,6 +168,8 @@ export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   reminded: Record<string, ReminderState>;
   /** Email can be sent here (OUTBOUND, AIV-P1-165), so a saved time offers the candidate's invitation (AIV-P2-090). */
   canInvite: boolean;
+  /** The days the calendar draws (AIV-P1-354): the workspace's work week. */
+  workWeek: WorkWeek;
   /** Where email is off, a link and the invitation text can be made to copy (AIV-P1-307). */
   canCopy: boolean;
 };
