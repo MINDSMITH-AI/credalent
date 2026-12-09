@@ -7,6 +7,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
+import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
@@ -24,6 +25,7 @@ import {
   demoWorkspace,
   isShared,
   jobCard,
+  notYetAssessed,
   proofItem,
   toApproveItems,
   undeliveredItems,
@@ -106,7 +108,8 @@ async function jobItems(
   now: Date,
   notDelivered: readonly UndeliveredRequest[],
 ) {
-  if (ctx.role === 'interviewer') return { jobs: null, interview: [], proof: [], shortlists: [], triage: [] };
+  if (ctx.role === 'interviewer')
+    return { jobs: null, interview: [], proof: [], shortlists: [], decide: [], triage: [] };
   const clients = sends
     ? new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name] as const))
     : new Map<string, string>();
@@ -115,11 +118,20 @@ async function jobItems(
     open.map((j) => j.id),
   );
   const packs = await getDecisions().listWorkspacePacks(ctx);
+  // AIV-P1-333: a round with every scorecard in waits on the recruiter's decision; read only for those who record it.
+  const interviews = sends
+    ? [
+        ...(await getInterviews().listInterviews(ctx, 'ongoing')),
+        ...(await getInterviews().listInterviews(ctx, 'completed')),
+      ]
+    : [];
   const jobs: JobCard[] = [];
   const interview: Unaged<YouItem>[] = [];
   const proof: Unaged<YouItem>[] = [];
   const shortlists: Unaged<YouItem>[] = [];
+  const decide: Unaged<YouItem>[] = [];
   const arrivals: number[] = [];
+  const inInbox: { personId: string; ranked: boolean | null }[] = [];
   for (const job of open) {
     const client = (job.clientId && clients.get(job.clientId)) || null;
     const applications = await getIntake().listApplicationsForJob(ctx, job.id);
@@ -149,10 +161,24 @@ async function jobItems(
         applicationIds: toInvite,
         since: now,
       });
+    const round = latestRound(interviews.filter((i) => i.jobId === job.id));
+    if (round?.done && !jobPacks.some((p) => p.status === 'decided'))
+      decide.push({
+        kind: 'roundDone',
+        key: `round-${job.id}`,
+        jobId: job.id,
+        job: job.title,
+        round: round.n,
+        since: now,
+      });
     // The Inbox's applications: intake stage new or first pass done (it lists by stage, not by assessment).
+    const ranking = rankings[job.id];
+    const ranked = new Set(ranking?.status === 'ranked' ? ranking.rows.map((r) => r.candidateId) : []);
     for (const a of applications)
-      if (a.stage === 'new' || a.stage === 'first_pass_done')
+      if (a.stage === 'new' || a.stage === 'first_pass_done') {
         arrivals.push(Math.min(now.getTime(), a.receivedAt.getTime()));
+        inInbox.push({ personId: a.personId, ranked: ranking?.status === 'ranked' ? ranked.has(a.personId) : null });
+      }
     // A request whose email was not delivered is the "Send again" card's, not waiting on the candidate.
     const bounced = new Set(notDelivered.filter((r) => r.jobId === job.id).map((r) => r.candidateId));
     const requests = await getEvidence().listOpenRequests(ctx, job.id);
@@ -163,9 +189,18 @@ async function jobItems(
     if (waiting) proof.push(waiting);
   }
   const triage: Unaged<YouItem>[] = arrivals.length
-    ? [{ kind: 'triage', key: 'triage', job: '', count: arrivals.length, since: new Date(Math.min(...arrivals)) }]
+    ? [
+        {
+          kind: 'triage',
+          key: 'triage',
+          job: '',
+          count: arrivals.length,
+          pending: notYetAssessed(inInbox),
+          since: new Date(Math.min(...arrivals)),
+        },
+      ]
     : [];
-  return { jobs, interview, proof, shortlists, triage };
+  return { jobs, interview, proof, shortlists, decide, triage };
 }
 
 /**
@@ -295,6 +330,7 @@ export async function loadDesk(): Promise<Desk | null> {
       ...byAge(held.interview, now, timeZone),
       ...byAge(held.proof, now, timeZone),
       ...byAge(held.shortlists, now, timeZone),
+      ...byAge(held.decide, now, timeZone),
       ...byAge(
         [
           ...(sends ? toApproveItems(await getJobs().listRubricsToApprove(ctx)) : []),

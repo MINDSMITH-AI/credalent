@@ -203,6 +203,27 @@ export function rowsInView(data: InboxData, view: View): InboxRow[] {
   }
 }
 
+/** AIV-P1-333: the views with people in them, and the open one even when empty (a move may have just emptied it). */
+export const shownViews = (data: InboxData, open: View): View[] =>
+  VIEWS.filter((view) => view === open || rowsInView(data, view).length > 0);
+
+export const COLUMNS = ['person', 'appliedTo', 'firstPass', 'restsOn', 'flags', 'nextStep'] as const;
+export type Column = (typeof COLUMNS)[number];
+
+// What a row draws in each column: "What it rests on" and the next step only once its first pass ran.
+const drawsIn: Record<Column, (row: InboxRow) => boolean> = {
+  person: () => true,
+  appliedTo: () => true,
+  firstPass: () => true,
+  restsOn: (row) => row.firstPass.status === 'done',
+  flags: (row) => row.jobs > 1 || row.submittedAt !== null || row.wasArchivedAt !== undefined,
+  nextStep: (row) => row.firstPass.status === 'done',
+};
+
+/** AIV-P1-333: the columns some shown row draws something in; with no row, every column, under the empty message. */
+export const shownColumns = (rows: readonly InboxRow[]): Column[] =>
+  COLUMNS.filter((column) => rows.length === 0 || rows.some(drawsIn[column]));
+
 /** A view from the URL; anything else is "Everyone", the artboard's default. */
 export const parseView = (value: string | null): View =>
   (VIEWS as readonly string[]).includes(value ?? '') ? (value as View) : 'everyone';

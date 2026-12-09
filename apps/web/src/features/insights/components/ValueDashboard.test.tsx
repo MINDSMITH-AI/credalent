@@ -6,9 +6,6 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { nextStep, type BaselineView, type MetricReading, type MetricValue, type ThinRow } from '../domain/value.ts';
-import type { JobRow } from '@/features/jobs-list/domain/jobsList.ts';
-import { ActiveJobs } from './ActiveJobs.tsx';
-import { DecisionsNeeded } from './DecisionsNeeded.tsx';
 import { NorthStarCard } from './NorthStarCard.tsx';
 import { SupportingMetrics, type SupportingRow, type SupportingView } from './SupportingMetrics.tsx';
 import { ThinEvidence } from './ThinEvidence.tsx';
@@ -43,6 +40,7 @@ const obs = (value: number, n: number, of: number, small = false): MetricValue =
   ...(small && { note: 'small_sample' as const }),
 });
 const proj = (value: number): MetricValue => ({ basis: 'projection', value, sample: { n: 1, of: 1 } });
+const rounds = { underWay: 1, held: 0 };
 const illustrative = (value: number): MetricValue => ({ basis: 'baseline', value, note: 'illustrative_baseline' });
 
 const northStar = (actual: MetricValue = NYA, baseline: MetricValue = illustrative(18)): MetricReading => ({
@@ -66,7 +64,12 @@ const baselineView = (over: Partial<BaselineView> = {}): BaselineView => ({
 describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
   it('Scenario: Before the first hire', () => {
     show(
-      <NorthStarCard reading={northStar()} passLine={{ basis: 'baseline', value: 12.6 }} baseline={baselineView()} />,
+      <NorthStarCard
+        rounds={rounds}
+        reading={northStar()}
+        passLine={{ basis: 'baseline', value: 12.6 }}
+        baseline={baselineView()}
+      />,
     );
     const card = screen.getByRole('region', { name: /Interviews per completed hire/ });
     expect(
@@ -76,7 +79,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
     ).toBeTruthy();
     expect(within(card).getAllByText('Not yet available').length).toBeGreaterThan(0);
     for (const [label, value, basis] of [
-      ['Baseline', '~18', 'Baseline'],
+      ['Baseline', 'about 18', 'Baseline'],
       ['Target', '12.6', 'Baseline'],
       ['Projection', '9.5', 'Projection'],
       ['Observed', '—', 'Not yet available'],
@@ -88,10 +91,17 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
   });
 
   it('Scenario: The explanation is honest about the baseline', () => {
-    show(<NorthStarCard reading={northStar()} passLine={{ basis: 'baseline', value: 12.6 }} baseline={null} />);
+    show(
+      <NorthStarCard
+        rounds={rounds}
+        reading={northStar()}
+        passLine={{ basis: 'baseline', value: 12.6 }}
+        baseline={null}
+      />,
+    );
     expect(
       screen.getByText(
-        'Current rounds point to about half the typical interview load, but that is an estimate. The baseline is an illustrative typical figure, not your own history.',
+        'Current rounds point to about half the typical interview load, but that is an estimate. It rests on 1 interview on 1 job with rounds under way. The baseline is an illustrative typical figure, not your own history.',
       ),
     ).toBeTruthy();
     // An interviewer (no baseline view) is not offered "Add your baseline".
@@ -102,6 +112,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
     const own: MetricValue = { basis: 'baseline', value: 16, source: 'Last 6 hires, 2025' };
     show(
       <NorthStarCard
+        rounds={rounds}
         reading={northStar(NYA, own)}
         passLine={{ basis: 'baseline', value: 11.2 }}
         baseline={baselineView()}
@@ -116,6 +127,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
   it('Scenario: Invalid baseline shows a field error', async () => {
     show(
       <NorthStarCard
+        rounds={rounds}
         reading={northStar()}
         passLine={{ basis: 'baseline', value: 12.6 }}
         baseline={baselineView({ open: true, errors: { value: true, source: true } })}
@@ -131,6 +143,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
   it('Scenario: After the first hire', () => {
     show(
       <NorthStarCard
+        rounds={rounds}
         reading={northStar(obs(11, 11, 1, true))}
         passLine={{ basis: 'baseline', value: 12.6 }}
         baseline={null}
@@ -143,7 +156,7 @@ describe('Feature: Interviews per completed hire (AIV-P2-025)', () => {
 
 const supporting: MetricReading[] = [
   { key: 'shortlist_acceptance_rate', actual: obs(7 / 9, 7, 9, true), baseline: NYA, projection: NYA },
-  { key: 'evidence_coverage', actual: obs(0.64, 4, 4), baseline: NYA, projection: NYA },
+  { key: 'evidence_coverage', actual: obs(5 / 8, 5, 8, true), baseline: NYA, projection: NYA },
   { key: 'time_to_decision', actual: obs(6, 4, 4), baseline: NYA, projection: NYA },
   { key: 'candidates_interviewed_per_completed_hire', actual: NYA, baseline: illustrative(8), projection: proj(3.8) },
   { key: 'hiring_manager_hours_per_hire', actual: NYA, baseline: illustrative(24), projection: proj(7) },
@@ -162,12 +175,12 @@ const cells = (name: string) =>
 describe('Feature: Supporting metrics with basis and next step (AIV-P2-026)', () => {
   it.each([
     ['Shortlist acceptance rate', ['78%', '7 of 9'], ['Observed', 'Small sample'], 'Review the 2 declined'],
-    ['Evidence found', ['64%', '4 jobs'], ['Observed'], 'Close 3 thin competencies'],
+    ['Evidence found', ['63%', '5 of 8'], ['Observed', 'Small sample'], 'Close 3 thin competencies'],
     ['Time to decision', ['6 days', '4 decisions'], ['Observed', 'No baseline recorded'], '1 decision pack is waiting'],
     [
       'Candidates interviewed per completed hire',
       ['—'],
-      ['Projection', '3.8', 'Baseline: 8 or more'],
+      ['Projection', '3.8', 'Baseline: about 8'],
       'Available after the first hire',
     ],
     [
@@ -232,55 +245,7 @@ const thin = (name: string, job: string, weight: number, backed: number): ThinRo
   candidates: [{ candidateId: 'p1', name: 'Daniel Novak' }],
 });
 
-const job = (id: string, title: string, over: Partial<JobRow> = {}): JobRow => ({
-  id,
-  title,
-  team: null,
-  location: null,
-  stage: 'round_1',
-  rubric: { approved: true, latest: 'approved' },
-  backed: 0,
-  step: null,
-  round: null,
-  needsYou: 0,
-  nextAction: null,
-  hiringOwner: null,
-  assessed: 64,
-  client: null,
-  clientId: null,
-  ...over,
-});
-
-describe('Feature: Decisions needed, thin evidence and active jobs (AIV-P2-027)', () => {
-  it('Scenario: Decisions waiting on a person', () => {
-    show(
-      <DecisionsNeeded
-        items={[
-          { kind: 'pack', jobId: 'j1', packId: 'p1', job: 'Senior AI Engineer', members: 3 },
-          {
-            kind: 'scorecard',
-            interviewId: 'i1',
-            candidate: 'Daniel Novak',
-            job: 'Senior AI Engineer',
-            round: 1,
-            at: null,
-          },
-          { kind: 'rubric', jobId: 'j2', job: 'Senior Product Designer', competencies: 6 },
-        ]}
-      />,
-    );
-    expect(screen.getByText('Decide on the Round 2 shortlist')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open decision pack' }).getAttribute('href')).toBe('/app/jobs/j1/packs/p1');
-    expect(screen.getByText('Complete a Round 1 scorecard')).toBeTruthy();
-    expect(screen.getByText('Daniel Novak, Senior AI Engineer.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe('/app/interviews/i1');
-    expect(
-      screen.getByText(
-        'Senior Product Designer. 6 competencies drafted. Assessment stays paused until the hiring owner approves.',
-      ),
-    ).toBeTruthy();
-  });
-
+describe('Feature: Thin evidence (AIV-P2-027)', () => {
   it('Scenario: Thin evidence is a gap to close', () => {
     const rows = [
       thin('Arabic and bilingual NLP', 'Senior AI Engineer', 10, 2),
@@ -305,39 +270,34 @@ describe('Feature: Decisions needed, thin evidence and active jobs (AIV-P2-027)'
     show(<ThinEvidence rows={[]} drafts={new Map()} />);
     expect(screen.getByText('No thin competencies on jobs with an approved scoring guide.')).toBeTruthy();
   });
+});
 
-  it('Scenario: Active jobs: every open job, the one still writing its scoring guide included, with "All jobs"', () => {
-    const rows = [
-      job('j1', 'Senior AI Engineer'),
-      job('j2', 'Senior Product Manager, Payments'),
-      job('j3', 'QA Automation Engineer', { stage: 'collecting_evidence' }),
-      job('j4', 'Staff Backend Engineer', { stage: 'collecting_evidence' }),
-      job('j5', 'Senior Product Designer', {
-        stage: 'defining_rubric',
-        rubric: { approved: false, latest: 'draft' },
-        backed: 0,
-        step: 'rubric',
-        round: null,
-        needsYou: 0,
-        assessed: 0,
-        nextAction: { kind: 'approve_rubric' },
-      }),
-    ];
-    show(<ActiveJobs rows={rows} canImport={false} />);
-    const region = screen.getByRole('region', { name: 'Active jobs' });
-    expect(within(region).getAllByRole('row')).toHaveLength(6);
-    const designer = within(region).getByRole('row', { name: /^Senior Product Designer/ });
-    for (const text of ['Scoring guide', '0', 'Starts after scoring guide approval', 'Draft, needs approval'])
-      expect(designer.textContent).toContain(text);
-    expect(within(region).getByRole('link', { name: 'All jobs' }).getAttribute('href')).toBe('/app/jobs');
-    expect(within(region).queryByRole('tablist')).toBeNull();
+// AIV-P1-326: the metric table states one definition per metric, so no two read alike with different baselines.
+describe('Feature: The Value dashboard tells the same story as the rest of the app (AIV-P1-326)', () => {
+  it('Scenario: No duplicate or contradictory metrics: every label and definition is its own, approximations read "about"', () => {
+    show(<SupportingMetrics view={ready} />);
+    const rows = screen.getAllByRole('row').slice(1);
+    const labels = rows.map((r) => within(r).getAllByRole('cell')[0]?.textContent);
+    expect(new Set(labels).size).toBe(supporting.length);
+    expect(labels).not.toContain('Interviews per completed hire');
+    expect(screen.queryByText(/~|or more/)).toBeNull();
+    expect(screen.getAllByText(/^Baseline: about /)).toHaveLength(2);
   });
 
-  it('Scenario: Active jobs shows only the first 5 of 7 rows given, the rest behind "All jobs"', () => {
-    const rows = Array.from({ length: 7 }, (_, i) => job(`j${i}`, `Job ${i}`));
-    show(<ActiveJobs rows={rows} canImport={false} />);
-    const region = screen.getByRole('region', { name: 'Active jobs' });
-    expect(within(region).getAllByRole('row')).toHaveLength(6);
-    expect(within(region).queryByRole('row', { name: /^Job 5/ })).toBeNull();
+  it.each([
+    [{ underWay: 1, held: 0 }, 'Interviews are under way on 1 job. The projection appears once they are counted.'],
+    [{ underWay: 0, held: 2 }, 'Interviews have been held on 2 jobs. The projection appears once they are counted.'],
+    [{ underWay: 0, held: 0 }, 'No interviews are scheduled on an open job yet, so there is no projection.'],
+  ])('Scenario: Projection note follows real interview state %o, before a projection is counted', (state, note) => {
+    show(
+      <NorthStarCard
+        rounds={state}
+        reading={{ ...northStar(), projection: NYA }}
+        passLine={{ basis: 'baseline', value: 12.6 }}
+        baseline={null}
+      />,
+    );
+    expect(screen.getByRole('region', { name: /Interviews per completed hire/ }).textContent).toContain(note);
+    expect(screen.queryByText(/No interview rounds are under way yet/)).toBeNull();
   });
 });

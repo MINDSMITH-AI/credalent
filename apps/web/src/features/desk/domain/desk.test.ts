@@ -10,6 +10,7 @@ import {
   needsYou,
   needsYouFor,
   nextAction,
+  notYetAssessed,
   proofItem,
   toApproveItems,
   undeliveredItems,
@@ -350,5 +351,21 @@ describe('demoWorkspace', () => {
     ['the demo workspace is suspended', false, [own, { ...meridian, status: 'suspended' }]],
   ] as const)('none when %s', (_label, openSynthetic, mine) => {
     expect(demoWorkspace(openSynthetic, mine)).toBeNull();
+  });
+});
+
+// AIV-P1-333: "Not yet assessed": the Inbox's people with no first pass, counted as the Inbox counts them.
+describe('notYetAssessed: the people the Inbox would run the first pass on', () => {
+  it('counts a person once, not one ranked on any of their jobs, nor one whose job awaits its scoring guide', () => {
+    expect(
+      notYetAssessed([
+        { personId: 'p-omar', ranked: false },
+        { personId: 'p-omar', ranked: false },
+        { personId: 'p-tarek', ranked: false },
+        { personId: 'p-tarek', ranked: true },
+        { personId: 'p-huda', ranked: null },
+        { personId: 'p-sara', ranked: true },
+      ]),
+    ).toBe(1);
   });
 });

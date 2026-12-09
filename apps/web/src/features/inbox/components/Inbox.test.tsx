@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { InboxData, InboxRow } from '../domain/inbox.ts';
 import type { InboxBulkView } from '../domain/bulk.ts';
+import type { FirstPassView } from '../domain/firstPass.ts';
 import { Inbox, InboxLead, type InboxView } from './Inbox.tsx';
 
 // AIV-P1-021: the states and lines the e2e spec does not reach on its seed (loading, error, a line on CV text alone,
@@ -106,14 +107,12 @@ describe('Inbox', () => {
     expect(screen.queryByRole('radiogroup')).toBeNull();
   });
 
-  it('shows the six views with their counts', () => {
+  // AIV-P1-333: a view with nobody in it is not offered.
+  it('shows the views with people in them, with their counts', () => {
     show(<Inbox view={ready()} />);
     expect(screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
       'Worth your time today 2',
       'Needs evidence 2',
-      'CV needs a look 0',
-      'Applied to several jobs 0',
-      'Already submitted 0',
       'Everyone 5',
     ]);
   });
@@ -164,13 +163,11 @@ describe('Inbox', () => {
     expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 
-  it('Scenario: Strongest first, nobody rejected: the footer, and Show more while rows are left', async () => {
+  it('Scenario: Nobody rejected: the footer, and Show more while rows are left', async () => {
     const onShowMore = vi.fn();
     show(<Inbox view={ready({ rows: rows.slice(0, 2), onShowMore })} />);
     expect(
-      screen.getByText(
-        'Showing 2 of 5, strongest first pass at the top. The first pass orders your attention. Nobody is rejected automatically.',
-      ),
+      screen.getByText('Showing 2 of 5. The first pass orders your attention. Nobody is rejected automatically.'),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(onShowMore).toHaveBeenCalled();
@@ -339,5 +336,61 @@ describe('Inbox bulk actions', () => {
     };
     show(<Inbox view={ready()} bulk={bulk({ done: outcome })} />);
     expect(screen.getByText('1 of 2 done. Paolo Garcia withdrew the application.')).toBeTruthy();
+  });
+});
+
+// AIV-P1-333: "Run first pass on N", preview first.
+describe('Inbox first pass', () => {
+  const people = [
+    { id: 'p-omar', name: 'Omar Haddad' },
+    { id: 'p-sneha', name: null },
+  ];
+  const firstPass = (over: Partial<FirstPassView> = {}): FirstPassView => ({
+    people,
+    everyoneDone: null,
+    preview: null,
+    opened: 0,
+    onPreview: vi.fn(),
+    onConfirm: vi.fn(async () => undefined),
+    onCancel: vi.fn(),
+    done: null,
+    ...over,
+  });
+
+  it('Scenario: Inbox offers the first pass: one primary button, which opens the preview', async () => {
+    const view = firstPass();
+    show(<Inbox view={ready()} firstPass={view} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Run first pass on 2' }));
+    expect(view.onPreview).toHaveBeenCalledOnce();
+  });
+
+  it('the preview lists everyone and says nothing changes until confirmed; a failed start changes nothing', async () => {
+    const onConfirm = vi.fn(async () => {
+      throw new Error('failed');
+    });
+    show(<Inbox view={ready()} firstPass={firstPass({ preview: people, opened: 1, onConfirm })} />);
+    const preview = screen.getByRole('region', { name: 'Run the first pass on 2 people' });
+    expect(
+      within(preview)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Omar Haddad', 'Name not read yet']);
+    expect(preview.textContent).toContain('Nothing changes until you confirm.');
+    await userEvent.click(within(preview).getByRole('button', { name: 'Run first pass on 2' }));
+    expect(await screen.findByText('The first pass could not start. Nothing was changed.')).toBeTruthy();
+  });
+
+  it('Scenario: Nothing to triage: "Everyone has a first pass" links to the ranking, with no button', () => {
+    show(
+      <Inbox
+        view={ready()}
+        firstPass={firstPass({ people: [], everyoneDone: { href: '/app/jobs/j-qa/candidates' } })}
+      />,
+    );
+    expect(screen.getByText(/Everyone has a first pass\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the ranking' }).getAttribute('href')).toBe(
+      '/app/jobs/j-qa/candidates',
+    );
+    expect(screen.queryByRole('button', { name: /Run first pass/ })).toBeNull();
   });
 });

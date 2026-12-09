@@ -220,7 +220,11 @@ test('J4 "read the North Star before any hire": not yet available, every value w
       'No hire has completed, so there is no actual figure. It appears when the first hire closes.',
     ),
   ).toBeVisible();
-  await expect(northStar(page)).toContainText('~18');
+  // AIV-P1-326: every approximate figure reads "about", and with no interview yet the note says so.
+  await expect(northStar(page)).toContainText('about 18');
+  await expect(northStar(page)).toContainText(
+    'No interviews are scheduled on an open job yet, so there is no projection.',
+  );
   await expect(northStar(page)).toContainText('12.6');
   await expect(northStar(page)).toContainText('—');
   const table = page.getByRole('table', { name: 'Supporting metrics' });
@@ -231,8 +235,12 @@ test('J4 "read the North Star before any hire": not yet available, every value w
     'Senior AI Engineer · weight 10%0 of 3 backed',
   );
   await expect(thin.getByText('Python service engineering')).toHaveCount(0);
-  const jobs = page.getByRole('region', { name: 'Active jobs' });
-  await expect(jobs.getByRole('link', { name: 'Senior AI Engineer' })).toBeVisible();
+  // AIV-P1-326: "Evidence found" is the Jobs list's count, 3 of 3 assessed with work behind a competency.
+  await expect(table.getByRole('row', { name: /^Evidence found/ })).toContainText('3 of 3');
+  await expect(table.getByRole('row', { name: /^Evidence found/ })).toContainText('Observed');
+  // No Active jobs table: the header links to Jobs instead.
+  await expect(page.getByRole('region', { name: 'Active jobs' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'See all jobs' })).toHaveAttribute('href', '/app/jobs');
 });
 
 // #1195: both rows share one column split at every width, and the removed strings stay removed.

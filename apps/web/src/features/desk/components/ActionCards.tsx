@@ -3,13 +3,18 @@
 // that needs the member today, each naming its job with one action. Deviations, each with its reason:
 // - no ink card and no highlighter button: the highlighter marks cited evidence only (DESIGN.md), and one primary
 //   button per view ("Add CVs" in the header), so every card's action is a secondary button;
-// - the figure uses the title type token (28 px), not 52 px: the type scale has no larger step;
+// - AIV-P1-333: every card has one shape, a title, one line of context and a button with a specific verb ("Review 2
+//   evidence requests", "Record Round 1 decision"), so the board's big figure and lowercase label ("2 / waiting on
+//   evidence") are dropped: the count is in the verb; no card's button reads "Open". The title is "Waiting on
+//   evidence", not the ticket's "Waiting on proof": "proof" is a banned word (packages/i18n bannedWords.json);
+// - "Round N complete" (every scorecard of the job's latest round in, no decision recorded) and "Not yet assessed"
+//   ("Run first pass on N", which opens the Inbox where its preview runs it) are not on the board (AIV-P1-333);
 // - "Invite all N" opens the job's ranking with the shared choose-for-interview preview open for those people
 //   (AIV-P1-114): nobody changes stage and nobody is contacted until a person confirms with a reason;
-// - "Send a reminder" opens the job's evidence page, where each request's state is shown: no member-triggered reminder
-//   exists yet (the follow-up worker reminds on its own, AIV-P1-040);
+// - "Review N evidence requests" (the board's "Send a reminder") opens the job's evidence page, where each request's
+//   state is shown: no member-triggered reminder exists yet (the follow-up worker reminds on its own, AIV-P1-040);
 // - "Send shortlist" opens the shortlist pack, which shares it: the send-shortlist page is AIV-P1-268;
-// - the items the old desk kept "Waiting on you" stay as further cards with their old copy and no figure (scoring
+// - the items the old desk kept "Waiting on you" stay as further cards with their old titles (scoring
 //   guides to approve or returned, scorecards, requests not delivered, applications to triage, client decisions and
 //   evidence answered), so nothing is lost; "Send again" still opens its inline preview, which sends nothing until the
 //   person confirms (AIV-P1-170).
@@ -29,13 +34,11 @@ const named = (candidate: string | null) => ({ named: candidate ? 'yes' : 'no', 
 type Action = { href: string; label: string; name?: string } | { onClick: () => void; label: string; name?: string };
 
 function ActionCard({
-  figure,
   title,
   context,
   badge,
   action,
 }: {
-  figure?: number;
   title: string;
   context: string;
   badge?: ReactNode;
@@ -43,7 +46,6 @@ function ActionCard({
 }) {
   return (
     <li className="flex flex-[1_1_260px] flex-col gap-1.5 rounded-card border border-border bg-surface p-5 shadow-1">
-      {figure !== undefined && <span className="font-display text-title font-bold tabular-nums">{figure}</span>}
       <span className="text-section font-bold">{title}</span>
       <span className="text-text-2">{context}</span>
       {badge}
@@ -120,7 +122,6 @@ export function ActionCards({
                 return (
                   <ActionCard
                     key={item.key}
-                    figure={count}
                     title={t('simple.interview')}
                     context={item.job}
                     action={{
@@ -135,13 +136,12 @@ export function ActionCards({
                 return (
                   <ActionCard
                     key={item.key}
-                    figure={item.count}
                     title={t('simple.proof')}
-                    context={t('simple.requested', { days: item.age })}
+                    context={t('simple.requested', { job: item.job, days: item.age })}
                     action={{
                       href: `/app/jobs/${item.jobId}/evidence`,
-                      label: t('simple.remind'),
-                      name: t('simple.remindLabel', { job: item.job }),
+                      label: t('simple.reviewRequests', { count: item.count }),
+                      name: t('simple.reviewRequestsLabel', { count: item.count, job: item.job }),
                     }}
                   />
                 );
@@ -149,13 +149,28 @@ export function ActionCards({
                 return (
                   <ActionCard
                     key={item.key}
-                    figure={1}
                     title={t('simple.shortlist')}
                     context={item.client ? t('simple.clientWaiting', { client: item.client }) : item.job}
                     action={{
                       href: packHref(item.jobId, item.packId),
                       label: t('simple.sendShortlist'),
                       name: t('simple.nextLabel', { action: t('simple.sendShortlist'), job: item.job }),
+                    }}
+                  />
+                );
+              case 'roundDone':
+                return (
+                  <ActionCard
+                    key={item.key}
+                    title={t('simple.roundDone', { round: item.round })}
+                    context={item.job}
+                    action={{
+                      href: `/app/jobs/${item.jobId}/pack`,
+                      label: t('simple.recordDecision', { round: item.round }),
+                      name: t('simple.nextLabel', {
+                        action: t('simple.recordDecision', { round: item.round }),
+                        job: item.job,
+                      }),
                     }}
                   />
                 );
@@ -175,8 +190,8 @@ export function ActionCards({
                     }
                     action={{
                       href: `/app/jobs/${item.jobId}/rubric`,
-                      label: t('open'),
-                      name: t('openLabel', { job: item.job }),
+                      label: t('reviewRubric'),
+                      name: t('reviewRubricLabel', { job: item.job }),
                     }}
                   />
                 );
@@ -194,8 +209,8 @@ export function ActionCards({
                     })}
                     action={{
                       href: scorecardHref(item.interviewId),
-                      label: t('open'),
-                      name: t('openScorecardLabel', { round: item.round, job: item.job }),
+                      label: t('completeScorecard'),
+                      name: t('completeScorecardLabel', { round: item.round, job: item.job }),
                     }}
                   />
                 );
@@ -236,10 +251,19 @@ export function ActionCards({
                 return (
                   <ActionCard
                     key={item.key}
-                    figure={item.count}
-                    title={t('triage')}
-                    context={t('triageContext', { count: item.count })}
-                    action={{ href: '/app/inbox', label: t('openInbox') }}
+                    title={t(item.pending > 0 ? 'notAssessed' : 'triage')}
+                    context={
+                      item.pending > 0
+                        ? t('notAssessedContext', { count: item.pending })
+                        : t('triageContext', { count: item.count })
+                    }
+                    action={{
+                      href: '/app/inbox',
+                      label:
+                        item.pending > 0
+                          ? t('runFirstPass', { count: item.pending })
+                          : t('reviewApplications', { count: item.count }),
+                    }}
                   />
                 );
             }
@@ -249,7 +273,11 @@ export function ActionCards({
               key={item.shareId}
               title={t('clientDecisionsFor', { job: item.job })}
               context={t('clientDecisionsFrom', { client: item.client })}
-              action={{ href: item.href, label: t('open'), name: t('openPackLabel', { job: item.job }) }}
+              action={{
+                href: item.href,
+                label: t('reviewClientDecisions'),
+                name: t('reviewClientDecisionsLabel', { job: item.job }),
+              }}
             />
           ))}
           {answered.map((item) => (
@@ -262,7 +290,11 @@ export function ActionCards({
                   <StatusBadge status="needsValidation" label={t('refusedFiles', { count: item.refused })} />
                 )
               }
-              action={{ href: item.href, label: t('open'), name: t('openAnswered', named(item.candidate)) }}
+              action={{
+                href: item.href,
+                label: t('reviewAnswer'),
+                name: t('reviewAnswerLabel', named(item.candidate)),
+              }}
             />
           ))}
         </ul>

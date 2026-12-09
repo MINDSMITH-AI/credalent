@@ -204,12 +204,13 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   expect(count).toBeGreaterThan(0);
   await expect(lead).toContainText(`${count} thing${count === 1 ? ' needs' : 's need'} you today`);
   // The quiet request: Hala's, asked 2 days ago.
-  const quiet = cards.filter({ hasText: 'waiting on evidence' });
+  const quiet = cards.filter({ hasText: 'Waiting on evidence' });
   await expect(quiet).toContainText('Requested 2 days ago');
   await expectAccessible(page);
 
-  // Step in on it: "Send a reminder" opens the job's Evidence page, where the request is followed up. Nothing is sent.
-  await quiet.getByRole('link', { name: 'Send a reminder: Senior AI Engineer' }).click();
+  // Step in on it: "Review N evidence requests" opens the job's Evidence page, where the request is followed up.
+  // Nothing is sent.
+  await quiet.getByRole('link', { name: /^Review \d+ evidence requests?: Senior AI Engineer$/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/evidence$`));
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
   await expectAccessible(page);

@@ -3,9 +3,12 @@
 // - "Request evidence from N" (AIV-P1-107) sits on the section's title row, not in the job header's actions: the
 //   header is the job layout's, which a page's data cannot reach. Its preview is the shared evidence request preview,
 //   under the title as drawn, with each person's message shown (see EvidenceRequestPreview's own deviations). It is
-//   left out for hiring owners, as the request column is. With no drafts it reads "Request evidence", disabled, and
-//   "Draft a request from a candidate's profile or the Evidence tab first" beside it as its description (AIV-P1-278),
-//   which the artboard does not draw.
+//   left out for hiring owners, as the request column is, and while nothing is drafted (AIV-P1-333): a disabled button
+//   with an instruction pointing back at this page helped nobody.
+// - AIV-P1-333: a cell with nothing backed by work (no evidence yet, or a claim) has a compact "Request evidence" under
+//   its strength, which the artboard does not draw: it opens that candidate's draft in the shared preview (one request
+//   per candidate and job, asking for every claim still open), and nothing is sent until the person confirms. Left out
+//   for hiring owners, as the request column is.
 // - While any candidate has nothing backed and has not yet been sent a request, the next-step card reads "Next: request
 //   evidence from N candidates with nothing backed" with a secondary "Request evidence" (its preview sends nothing until
 //   confirmed), in place of "Ready for the next step" and its Calibrate line (AIV-P1-278). Secondary, so the title
@@ -30,11 +33,12 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, DataTable, StrengthMeter, buttonClassName, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { competencyAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import {
   noRequestKey,
+  unmet,
   type EvidenceColumn,
   type EvidenceMatrixView,
   type EvidenceRow,
@@ -43,6 +47,8 @@ import {
 
 type EvidenceMatrixProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | EvidenceMatrixView;
+  /** A cell's "Request evidence" (AIV-P1-333), for admins and recruiters only; the draft checks it again. */
+  onRequestCell?: ((row: EvidenceRow) => void) | undefined;
   /** "Request evidence from N" and its preview, for admins and recruiters only; the send checks it again. */
   request?: { count: number; onPreview: () => void; preview: ReactNode } | undefined;
   /** The next step's "Request evidence" for those with nothing backed: a preview that sends nothing (AIV-P1-278). */
@@ -51,9 +57,9 @@ type EvidenceMatrixProps = {
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const nameCell = (row: EvidenceRow) => <NameCell row={row} />;
-const strengthCell = (jobId: string, column: EvidenceColumn) => (row: EvidenceRow) => (
-  <StrengthCell row={row} jobId={jobId} column={column} />
-);
+const strengthCell =
+  (jobId: string, column: EvidenceColumn, onRequest: ((row: EvidenceRow) => void) | undefined) =>
+  (row: EvidenceRow) => <StrengthCell row={row} jobId={jobId} column={column} onRequest={onRequest} />;
 // Only the short "Not sent" / "Not needed" text stays on one line; "Sent 18 Nov · no reply" may wrap.
 const requestClass = (status: string) => (status === 'none' ? 'whitespace-nowrap text-text-2' : 'text-text-2');
 const requestCell = (row: EvidenceRow) =>
@@ -63,7 +69,7 @@ const requestCell = (row: EvidenceRow) =>
     </span>
   ) : null;
 
-export function EvidenceMatrix({ view, request, onRequestUnbacked }: EvidenceMatrixProps) {
+export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestCell }: EvidenceMatrixProps) {
   const t = useTranslations('jobEvidence');
   const ready = view.status === 'ready' ? view : null;
   const columns: DataTableColumn<EvidenceRow>[] = [
@@ -71,7 +77,7 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked }: EvidenceMat
     ...(ready?.columns ?? []).map((column) => ({
       id: column.competencyId,
       header: t('column', { name: column.name, needed: column.needed }),
-      cell: strengthCell(ready?.jobId ?? '', column),
+      cell: strengthCell(ready?.jobId ?? '', column, onRequestCell),
     })),
     ...(ready?.requests ? [{ id: 'request', header: t('request'), cell: requestCell }] : []),
   ];
@@ -85,7 +91,11 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked }: EvidenceMat
           </h2>
           <p className="max-w-[80ch] text-body text-text-2">{t('intro')}</p>
         </div>
-        {request && <RequestButton {...request} />}
+        {request && request.count > 0 && (
+          <Button variant="primary" onClick={request.onPreview}>
+            {t('requestFrom', { count: request.count })}
+          </Button>
+        )}
       </div>
       {request?.preview}
       <DataTable
@@ -164,50 +174,55 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked }: EvidenceMat
   );
 }
 
-/** The drafted requests, in one preview; disabled, with its reason, when none. Primary, as drawn. */
-function RequestButton({ count, onPreview }: { count: number; onPreview: () => void }) {
-  const t = useTranslations('jobEvidence');
-  const reasonId = useId();
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      {count === 0 && (
-        <span id={reasonId} className="text-meta text-text-2">
-          {t('noDrafts')}
-        </span>
-      )}
-      <Button
-        variant="primary"
-        disabled={count === 0}
-        aria-describedby={count === 0 ? reasonId : undefined}
-        onClick={onPreview}
-      >
-        {t('requestFrom', { count })}
-      </Button>
-    </div>
-  );
-}
-
 function NameCell({ row }: { row: EvidenceRow }) {
   const t = useTranslations('jobEvidence');
   return <span className="font-semibold">{row.name ?? t('unnamed')}</span>;
 }
 
-/** The strength word, linked to that competency's evidence on the candidate's profile for this job (AIV-P1-045). */
-function StrengthCell({ row, jobId, column }: { row: EvidenceRow; jobId: string; column: EvidenceColumn }) {
+/**
+ * The strength word, linked to that competency's evidence on the candidate's profile for this job (AIV-P1-045), and
+ * under a cell nothing backs by work, "Request evidence" (AIV-P1-333).
+ */
+function StrengthCell({
+  row,
+  jobId,
+  column,
+  onRequest,
+}: {
+  row: EvidenceRow;
+  jobId: string;
+  column: EvidenceColumn;
+  onRequest: ((row: EvidenceRow) => void) | undefined;
+}) {
   const t = useTranslations('jobEvidence');
   const tStrength = useTranslations('evidence.strength');
   const strength = row.cells[column.competencyId] ?? null;
   const word = tStrength(strength ?? 'none');
-  return (
+  const name = row.name ?? t('unnamed');
+  const link = (
     // profileHref builds the path from opaque ids, which typed routes cannot check.
     <Link
       href={`${profileHref(row.personId, jobId)}#${competencyAnchor(column.competencyId)}` as Route}
-      aria-label={t('cell', { name: row.name ?? t('unnamed'), competency: column.name, strength: word })}
+      aria-label={t('cell', { name, competency: column.name, strength: word })}
       className="inline-flex min-h-10 items-center rounded-control px-1 hover:bg-surface-subtle"
     >
       {/* A claim draws a hatched segment, nothing cited an empty meter with a dash: both zero, neutral ink (AGENTS.md 1.6). */}
       <StrengthMeter strength={strength ?? 'none'} label={word} />
     </Link>
+  );
+  if (!onRequest || !unmet(strength)) return link;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {link}
+      {/* Its name starts with the visible words (WCAG 2.5.3) and says whose cell it is. */}
+      <Button
+        size="compact"
+        aria-label={t('requestCell', { name, competency: column.name })}
+        onClick={() => onRequest(row)}
+      >
+        {t('requestCellShort')}
+      </Button>
+    </span>
   );
 }
 

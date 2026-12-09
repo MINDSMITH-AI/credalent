@@ -25,11 +25,11 @@ test('Scenario: Header and views: opened from the sidebar, with its count', asyn
       /^New applications, first pass done\. 38 since \w+ from 5 sources, merged into 31 people. 2 of them applied to more than one of your jobs\.$/,
     ),
   ).toBeVisible();
-  await expect(views(page).getByRole('radio')).toHaveCount(6);
+  // AIV-P1-333: a view with nobody in it ("CV needs a look") is not offered.
+  await expect(views(page).getByRole('radio')).toHaveCount(5);
   for (const name of [
     'Worth your time today 5',
     'Needs evidence 3',
-    'CV needs a look 0',
     'Applied to several jobs 2',
     'Already submitted 1',
     'Everyone 31',
@@ -101,9 +101,7 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   await expect(names(page).nth(5)).toHaveText('Paolo Garcia');
   await expect(page.getByText('First pass not run yet').first()).toBeVisible();
   await expect(
-    page.getByText(
-      'Showing 25 of 31, strongest first pass at the top. The first pass orders your attention. Nobody is rejected automatically.',
-    ),
+    page.getByText('Showing 25 of 31. The first pass orders your attention. Nobody is rejected automatically.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(names(page)).toHaveCount(31);
@@ -174,6 +172,34 @@ for (const theme of themes) {
     await expectAccessible(page);
   });
 }
+
+// AIV-P1-333 J2 step: "Run first pass on N" for the 24 synthetic applicants the worker has not reached, after a preview.
+// Confirming queues their assessment (no worker runs in these specs), so their rows still read "First pass not run yet"
+// and the counts above hold. The per-person checks (role, job) and the refusal are proven on PostgreSQL
+// (tests/integration/src/evidence-mapping.test.ts).
+test('Scenario: Inbox offers the first pass: preview, Cancel changes nothing, then confirm', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, { email: RANIA });
+  await page.goto('/app/inbox');
+  const run = page.getByRole('button', { name: 'Run first pass on 24' });
+  // The one primary action while anyone waits for a first pass; "Add CVs" steps down to secondary.
+  await expect(run).toBeVisible();
+  const preview = page.getByRole('region', { name: 'Run the first pass on 24 people' });
+  // Keyboard: the button opens the preview, Escape cancels it and returns focus.
+  await run.focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toContainText('Synthetic applicant 01');
+  await expect(preview).toContainText('Nothing changes until you confirm.');
+  await expect(preview).toContainText('Nobody is rejected, moved or contacted.');
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(run).toBeFocused();
+  await run.click();
+  await preview.getByRole('button', { name: 'Run first pass on 24' }).click();
+  await expect(page.getByText('First pass started for 24 people. Their rows update when it is done.')).toBeVisible();
+  await expect(personRow(page, 'Fatima Al Hammadi')).toContainText('3 of 3must-haves backed');
+});
 
 // AIV-P1-023 J2 step: act on selections, after a preview. Last in the file: it moves synthetic applicants 22 to 24 out
 // of Inbox Co, and every count above assumes they are still there. Fatima and Tarek's own move, the audit, the 403 and

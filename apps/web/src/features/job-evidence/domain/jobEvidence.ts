@@ -63,6 +63,9 @@ export const columnOrder = (a: { weightPercent: number }, b: typeof a) => b.weig
 const backed = (strength: Strength | null | undefined) =>
   strength === 'strong' || strength === 'medium' || strength === 'supporting';
 
+/** AIV-P1-333: a cell nothing backs by work (no evidence yet, or a claim) offers "Request evidence". */
+export const unmet = (strength: Strength | null | undefined) => !backed(strength);
+
 /**
  * The column backed for the fewest of the top `TOP` rows, with that count and how many rows it read; the first such
  * column (the heaviest) on a tie. Null with no rows or no columns.

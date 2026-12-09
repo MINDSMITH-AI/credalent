@@ -68,10 +68,11 @@ const show = (
   v: Parameters<typeof EvidenceMatrix>[0]['view'],
   request?: Parameters<typeof EvidenceMatrix>[0]['request'],
   onRequestUnbacked?: () => void,
+  onRequestCell?: (row: EvidenceRow) => void,
 ) =>
   render(
     <IntlProvider {...intl}>
-      <EvidenceMatrix view={v} request={request} onRequestUnbacked={onRequestUnbacked} />
+      <EvidenceMatrix view={v} request={request} onRequestUnbacked={onRequestUnbacked} onRequestCell={onRequestCell} />
     </IntlProvider>,
   );
 
@@ -156,13 +157,36 @@ describe('EvidenceMatrix', () => {
     expect(screen.queryByText('Draft a request from a candidate’s profile or the Evidence tab first')).toBeNull();
   });
 
-  it('Scenario: The disabled header button says how to enable it', () => {
+  // AIV-P1-333: no disabled button pointing back at this page; each unmet cell offers the request instead.
+  it('Scenario: with nothing drafted there is no title-row button and no instruction', () => {
     show(view(), { count: 0, onPreview: vi.fn(), preview: null });
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Request evidence' });
-    expect(button.disabled).toBe(true);
-    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Draft a request from a candidate’s profile or the Evidence tab first',
+    expect(screen.queryByRole('button', { name: /^Request evidence from \d/ })).toBeNull();
+    expect(screen.queryByText(/Evidence tab first/)).toBeNull();
+  });
+
+  it('Scenario: Request evidence from a cell opens that candidate’s draft; a backed cell offers none', async () => {
+    const onRequestCell = vi.fn();
+    show(view(), undefined, undefined, onRequestCell);
+    // Omar: nothing cited for Arabic; Sara and Arjun: a claim. Backed cells (Strong, Medium, Supporting) offer nothing.
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Request evidence from .+ for / })
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual([
+      'Request evidence from Sara Al Qahtani for Arabic and bilingual NLP',
+      'Request evidence from Omar Al Suwaidi for Arabic and bilingual NLP',
+      'Request evidence from Arjun Menon for Arabic and bilingual NLP',
+      'Request evidence from Priya Nair for Arabic and bilingual NLP',
+    ]);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi for Arabic and bilingual NLP' }),
     );
+    expect(onRequestCell).toHaveBeenCalledWith(expect.objectContaining({ personId: 'omar' }));
+  });
+
+  it('offers no cell request to a member who may not send requests (a hiring owner)', () => {
+    show(view({ requests: false }));
+    expect(screen.queryByRole('button', { name: /^Request evidence from / })).toBeNull();
   });
 
   it('offers no request button to a member who may not send requests (a hiring owner)', () => {

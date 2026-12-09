@@ -208,7 +208,7 @@ for (const theme of themes)
     const row = page.getByRole('listitem').filter({ hasText: 'Youssef Aziz answered your evidence request' });
     await expect(row).toContainText('Senior AI Engineer');
     await expectAccessible(page);
-    await row.getByRole('link', { name: 'Open Youssef Aziz’s evidence' }).focus();
+    await row.getByRole('link', { name: 'Review the answer from Youssef Aziz' }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]{36}\?job=[0-9a-f-]{36}$/);
   });

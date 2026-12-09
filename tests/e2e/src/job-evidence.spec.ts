@@ -160,6 +160,9 @@ test('Scenario: A hiring owner reads the matrix without the request column', asy
   await signIn(page, { email: owner });
   await openEvidence(page);
   await expect(matrix(page).getByRole('columnheader')).toHaveText(COLUMNS.slice(0, -1));
+  // AIV-P1-333 "Roles": no cell offers "Request evidence"; the server refuses a hiring owner's draft
+  // (tests/integration/src/evidence-requests.test.ts).
+  await expect(page.getByRole('button', { name: /^Request evidence/ })).toHaveCount(0);
 });
 
 test('Scenario: Interviewers do not see other candidates evidence', async ({ page }) => {

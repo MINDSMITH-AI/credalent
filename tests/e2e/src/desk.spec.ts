@@ -192,9 +192,10 @@ for (const theme of themes)
       page.getByText(/^\w+day \d{1,2} \w+\. 3 things need you today\. Everything else is moving on its own\.$/),
     ).toBeVisible();
     await expect(actionCards(page)).toHaveText([
-      '3ready to interviewQA Automation EngineerInvite all 3',
-      '2waiting on evidenceRequested 2 days agoSend a reminder',
-      '1shortlist to sendFalcon Pay is waitingSend shortlist',
+      // AIV-P1-333: one shape per card, a title, one line of context and a specific verb.
+      'Ready to interviewQA Automation EngineerInvite all 3',
+      'Waiting on evidenceQA Automation Engineer. Requested 2 days ago.Review 2 evidence requests',
+      'Shortlist to sendFalcon Pay is waitingSend shortlist',
     ]);
     const qa = jobCard(page, 'QA Automation Engineer');
     await expect(qa.getByRole('img', { name: '82% best' })).toBeVisible();
@@ -223,7 +224,7 @@ test('Scenario: Every action is reachable by keyboard in reading order, with a v
   await openDesk(page, 'light');
   const wanted = [
     'Invite all 3: QA Automation Engineer',
-    'Send a reminder: QA Automation Engineer',
+    'Review 2 evidence requests: QA Automation Engineer',
     'Send shortlist: QA Automation Engineer',
     // The job cards, in the jobs' order.
     'Send shortlist: QA Automation Engineer',
@@ -320,5 +321,5 @@ test('Scenario: "Invite all 3" is a preview first; nothing changes until she con
 
   // Back on the desk, the three are chosen: the card is gone and the job's next action is still the shortlist.
   await page.goto('/app');
-  await expect(actionCards(page).filter({ hasText: 'ready to interview' })).toHaveCount(0);
+  await expect(actionCards(page).filter({ hasText: 'Ready to interview' })).toHaveCount(0);
 });

@@ -4,7 +4,7 @@ import { getAssessment } from '@/server/assessment';
 import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
-import { latestRound, type ReadFacts } from '../domain/jobHeader.ts';
+import { evidenceFound, latestRound, type ReadFacts } from '../domain/jobHeader.ts';
 
 /**
  * The facts each job's steps are derived from (AIV-P1-279), for the job header and the Jobs list alike (AIV-P1-283), so
@@ -28,15 +28,14 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
   const packs = ctx.role === 'interviewer' ? [] : await getDecisions().listWorkspacePacks(ctx);
   for (const id of jobIds) {
     // The ranking lists the candidates assessed on the approved version who still apply (`countAssessed`'s count), so
-    // "N of M" never exceeds M; `listRankings` does not filter by applicants. A backed competency is one proven at
-    // level 1 or above: claims alone count zero (AGENTS.md 1.6).
+    // "N of M" never exceeds M; `listRankings` does not filter by applicants. "Evidence found" is `evidenceFound`'s,
+    // as Value counts it (AIV-P1-326).
     const ranking = await getAssessment().listRanking(ctx, id);
     const rows = ranking.status === 'ranked' ? ranking.rows : [];
     const ofJob = interviews.filter((i) => i.jobId === id);
     const jobPacks = packs.filter((p) => p.jobId === id);
     facts.set(id, {
-      assessed: rows.length,
-      backed: rows.filter((r) => r.skills.some((s) => s.proven > 0)).length,
+      ...evidenceFound(rows),
       imported: await getIntake().countApplications(ctx, id),
       round: latestRound(ofJob),
       packReady: jobPacks.some((p) => p.status === 'ready'),

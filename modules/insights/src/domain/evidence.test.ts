@@ -6,6 +6,7 @@ const role = (jobId: string, backedFor: Record<string, number>, ranked = 10, wei
   ({
     jobId,
     jobTitle: `Job ${jobId}`,
+    found: { backed: 0, assessed: ranked },
     competencies: Object.keys(backedFor).map((id) => ({ id, name: id, weightPercent: weights[id] ?? 10 })),
     ranked: Array.from({ length: ranked }, (_, i) => ({
       candidateId: `c${i}`,
@@ -59,12 +60,10 @@ describe('Scenario: Thin evidence is a gap to close', () => {
   });
 });
 
-describe('Scenario: Evidence coverage', () => {
-  it('counts backed cells over every ranked role’s top 10', () => {
-    expect(coverageCounts([role('a', { x: 5, y: 10 }), role('b', { z: 1 }), role('c', { w: 3 }, 0)])).toEqual({
-      roles: 2,
-      cells: 30,
-      backed: 16,
-    });
+describe('Scenario: Evidence found means one thing (AIV-P1-326)', () => {
+  it('sums each job’s people with evidence and people assessed, as the Jobs list counts them', () => {
+    const a = { ...role('a', { x: 5 }, 8), found: { backed: 5, assessed: 8 } };
+    const b = { ...role('b', { y: 1 }, 3), found: { backed: 1, assessed: 3 } };
+    expect(coverageCounts([a, b, role('c', { w: 3 }, 0)])).toEqual({ backed: 6, assessed: 11 });
   });
 });
