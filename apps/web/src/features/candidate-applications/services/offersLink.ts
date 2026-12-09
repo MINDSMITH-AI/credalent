@@ -1,3 +1,4 @@
+import 'server-only';
 import { survivingPersonAsSystem } from '@credalent/candidates/composition';
 import { getMyRequest } from '@/server/candidateApplications';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';

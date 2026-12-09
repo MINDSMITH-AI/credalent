@@ -1,6 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { Card } from '@credalent/ui';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { Card, PageHeader } from '@credalent/ui';
 
 // While the connected apps are read (AIV-P1-228): the section's placeholder, announced.
 export default async function AccountLoading() {

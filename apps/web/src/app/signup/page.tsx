@@ -8,7 +8,7 @@ import { getSessionUserId } from '@/server/auth';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return { title: `${t('signUp.title')} · ${t('app.title')}` };
+  return { title: t('signUp.title') };
 }
 
 // Public: the branded recruiter sign-up page (AIV-P1-349). It starts nothing itself: its button opens /signup/start,

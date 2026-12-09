@@ -6,15 +6,17 @@ import { z } from 'zod';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
 import { nextChange } from '@/features/ops/domain/workspaces.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { getAudit, getWorkspaceFacts, listOperatorActions, platformOperator } from '@/server/operator';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<'/ops/workspaces/[id]'>): Promise<Metadata> {
   await platformOperator();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return { title: t('ops.workspaces.title') };
+  const id = z.uuid().safeParse((await params).id);
+  const workspace = id.success ? await getWorkspaceFacts(id.data) : null;
+  return { title: workspace?.name ?? t('ops.workspaces.title') };
 }
 
 // A workspace's platform facts (AIV-P2-036, ADR-012). The id is opaque; anything that is not a workspace is a 404.

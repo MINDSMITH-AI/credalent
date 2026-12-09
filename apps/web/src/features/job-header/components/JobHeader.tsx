@@ -1,10 +1,9 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, StatusBadge, UploadIcon, type ButtonProps } from '@credalent/ui';
+import { Button, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
-import { PageHeader } from '@/features/shell';
 import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
 
 // The step bar scrolls on one row; the current step is brought into view when it mounts (jsdom has no scrollIntoView).

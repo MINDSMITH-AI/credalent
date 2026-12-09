@@ -1,3 +1,4 @@
+import 'server-only';
 import type { Tx } from '@credalent/db';
 import type { Interview } from '@credalent/interviews';
 import type { Sender } from '@credalent/notifications';

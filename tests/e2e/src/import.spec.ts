@@ -35,7 +35,7 @@ async function openFromJobs(page: Page, title: string, addCvsButton = true) {
   if (addCvsButton) await row(page, title).getByRole('link', { name: 'Add CVs' }).click();
   else {
     // Add CVs is the job's Candidates stage when the row's next action is another: "Approve the scoring guide"
-    // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Ask 3 for evidence" (AIV-P1-321).
+    // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Request evidence from 3" (AIV-P1-321).
     await row(page, title).getByRole('link', { name: title }).click();
     const stages = page.getByRole('navigation', { name: 'Stages of this job' });
     // Followed, not clicked: a clicked stage keeps its hover and focus, which the page's screenshot would catch.
@@ -43,7 +43,7 @@ async function openFromJobs(page: Page, title: string, addCvsButton = true) {
   }
   await expect(page).toHaveURL((url) => IMPORT_PATH.test(url.pathname));
   // The title streams in after the page commits: waiting for it means axe never reads a page mid-navigation.
-  await expect(page).toHaveTitle(`${title}: Add CVs · Credalent`);
+  await expect(page).toHaveTitle(`Add CVs · ${title} · Credalent`);
 }
 
 const pdf = (n: number) => ({ name: `cv-sample-${n}.pdf`, mimeType: 'application/pdf', buffer: `%PDF-1.7 ${n}` });
@@ -154,7 +154,7 @@ test('Scenario: The done summary of Senior AI Engineer counts the suggestions, a
   await expect(page.getByText('Verify first 3', { exact: true })).toBeVisible();
   await expect(page.getByText(/From your ATS|Forward by email|Use the 21 sample CVs|Keep it open/)).toHaveCount(0);
   await page.getByRole('link', { name: 'See the results' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   expect(page.url()).not.toMatch(/Sara|Arjun|Tarek|Youssef/);
 });
 

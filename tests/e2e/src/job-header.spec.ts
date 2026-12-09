@@ -74,7 +74,7 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     await expect(page).toHaveURL(`/app/jobs/${id}/${segment}`);
     await expect(stages(page).and(page.locator('[aria-current="page"]'))).toHaveText(new RegExp(`^\\d\\. ${stage}`));
     // One name per step (AIV-P1-337): the step bar, the tab title, the page heading and the breadcrumb agree.
-    await expect(page).toHaveTitle(new RegExp(`: ${stage} · Credalent$`));
+    await expect(page).toHaveTitle(new RegExp(`^${stage} · .* · Credalent$`));
     await expect(page.getByRole('heading', { level: 2, name: stage, exact: true }).first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(stage);
   }
@@ -110,7 +110,7 @@ test('Scenario: The job description sits under the first stage', async ({ page }
   await stages(page).first().click();
   await page.getByRole('link', { name: 'Job description', exact: true }).click();
   await expect(page).toHaveURL(`/app/jobs/${id}/description`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Job description · Credalent');
+  await expect(page).toHaveTitle('Job description · Senior AI Engineer · Credalent');
   // AIV-P1-337: an H2 and an Edit button, and no step marked current.
   await expect(page.getByRole('heading', { level: 2, name: 'Job description' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
@@ -178,7 +178,7 @@ for (const theme of themes) {
     await openJob(page, 'Senior AI Engineer');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     // The title streams in after the heading; axe reads it (document-title), as in add-applicants.spec.ts.
-    await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
     await expectAccessible(page);
   });
 }
@@ -296,7 +296,7 @@ test('Scenario: Every step is one line, 48 px tall, and the bar scrolls at 200% 
   await signIn(page, { email: AP });
   const id = await openJob(page, 'Senior AI Engineer');
   await page.goto(`/app/jobs/${id}/candidates`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const rects = (target = stages(page)) =>
     target.evaluateAll((els) =>
       els.map((el) => {

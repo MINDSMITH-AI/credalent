@@ -40,7 +40,7 @@ import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
 import { loadMembers } from '@/features/members/services/loadMembers.ts';
 import { SETTINGS_SECTIONS } from '@/features/settings/domain/settings.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
@@ -97,8 +97,7 @@ export default async function SettingsPage() {
   const sections = SETTINGS_SECTIONS.filter((id) => id !== 'clients' || clients);
   return (
     <>
-      <PageHeader title={t('settings.title')} />
-      <p className="-mt-3 mb-6 max-w-[72ch] text-body text-text-2">{t('settings.intro', { workspace: name })}</p>
+      <PageHeader title={t('settings.title')} description={t('settings.intro', { workspace: name })} />
       {!canEdit && (
         <p className="mb-6 max-w-3xl rounded-card border border-border bg-surface-subtle p-4 text-body">
           {t('settings.readOnly')}
@@ -110,7 +109,7 @@ export default async function SettingsPage() {
           <BrandingClient branding={branding} canEdit={canEdit} />
           <MembersClient members={members} settings={settings} canEdit={canEdit} outbound={outboundOn()} />
           {clients && <ClientsClient rows={clients} />}
-          <HiringDefaultsClient settings={settings} canEdit={canEdit} />
+          <HiringDefaultsClient settings={settings} canEdit={canEdit} workspace={name} />
           <IntegrationsClient connectorEnabled={settings.connectorEnabled} canEdit={canEdit} workspace={name} />
         </div>
       </div>

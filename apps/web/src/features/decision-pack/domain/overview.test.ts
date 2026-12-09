@@ -23,17 +23,17 @@ const sara = member([1, 3], [1, 2], [0, 2], [0, 1], [0, 0]);
 const arjun = member([0, 2], [0, 1], [0, 1], [0, 0], [0, 1]);
 
 describe('metCompetencies', () => {
-  it('nobody proven at the level needed: 0 of 5', () => {
+  it('nobody backed at the level needed: 0 of 5', () => {
     expect(metCompetencies(competencies, [sara, arjun])).toEqual([]);
   });
 
-  it('a competency is met when at least one member is proven at or above the needed level', () => {
+  it('a competency is met when at least one member is backed at or above the needed level', () => {
     const huda = member([3, 3], [4, 5], [2, 3], [0, 0], [0, 0]);
     expect(metCompetencies(competencies, [sara, huda]).map((c) => c.name)).toEqual(['Retrieval', 'Evaluation']);
   });
 
   // SAFETY: mutation check: compared `row.claimed` in place of `row.proven` in meets() -> this test failed
-  it('Scenario: Claims never count as met: Arjun claimed at 4 and proven at 2 on a competency that needs 3', () => {
+  it('Scenario: Claims never count as met: Arjun claimed at 4 and backed at 2 on a competency that needs 3', () => {
     const claimed = member([2, 4], [0, 0], [0, 0], [0, 0], [0, 0]);
     expect(metCompetencies(competencies, [claimed])).toEqual([]);
     expect(overviewLine(competencies, [claimed])).toEqual({ key: 'closest', leader: 0, on: ['Retrieval'] });

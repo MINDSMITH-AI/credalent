@@ -1,3 +1,4 @@
+import 'server-only';
 import { CONSENT_VERSION, GUIDELINES_VERSION, type JoinPage } from '@credalent/interviews';
 import { getInterviewJoin } from '@/server/interviews';
 import type { JoinLoad, JoinView } from '../domain/joinInterview.ts';

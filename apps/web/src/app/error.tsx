@@ -1,13 +1,12 @@
 'use client';
 
-import { RootError } from '@/features/shell/components/RootError.tsx';
+import { RootError } from '@/features/status-page/components/RootError.tsx';
+import { useReportedError } from '@/features/status-page/hooks/useReportedError.ts';
 
-// The root layout's provider carries only this page's two strings. The error is neither shown nor logged here: a
-// server-render error is in the server log by digest.
-// shortcut: a client-side error is not logged anywhere; add client error reporting through the telemetry allowlist
-// (no message text) when observability covers the browser.
-// shortcut: an error thrown in the root layout itself falls back to Next's default page; add global-error.tsx (its own
-// html and body, strings passed in) when the layout does more than read the theme cookie and the catalogue.
-export default function RootErrorPage({ retry }: { error: unknown; retry: () => void }) {
-  return <RootError onRetry={retry} />;
+// The site-wide fallback (AIV-P1-347). The error is never shown: its text may carry data. The reference is its digest,
+// which the server log has; the browser reports only the digest and the surface (api/client-error).
+// shortcut: wording is the same for every surface that has no error.tsx of its own (the marketing site, sign-in).
+export default function RootErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  const digest = useReportedError(error, 'site');
+  return <RootError surface="site" digest={digest} onRetry={retry} />;
 }

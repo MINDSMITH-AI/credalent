@@ -297,7 +297,7 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   // The ranking's first server render after sign-in took over 5 s on a CI runner with two workers (run 45877523565,
   // passed on retry); its title comes with that render.
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.
   await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(6);
@@ -441,7 +441,7 @@ test('Scenario: Preview, then add, by keyboard; then add to the existing pack', 
   await page.getByRole('link', { name: 'Round 2 shortlist' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Round 2 shortlist: Senior AI Engineer' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to ranking' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
 });
 
 // SAFETY: mutation check: DecisionPack passed hrefFor={undefined} -> this test failed (no "Source: rag-service" link)
@@ -639,7 +639,7 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
     // AIV-P2-011: the pack's own cited text, stored when the member joined; Arjun's was rejected, so his levels show.
     if (name === 'Arjun Menon') {
       await expect(card.getByText('Summary unavailable')).toBeVisible();
-      await expect(card.getByRole('list', { name: 'Proven by their work' }).getByRole('listitem')).toHaveText([
+      await expect(card.getByRole('list', { name: 'Backed by their work' }).getByRole('listitem')).toHaveText([
         /^Python service engineering/,
       ]);
       await expect(
@@ -647,7 +647,7 @@ test('AIV-P1-116 Scenario: Open the preview, by keyboard: each person, score and
       ).toHaveText([/^Cost and reliability.*3 short$/, /^Retrieval and evaluation.*3 short, claimed$/]);
       continue;
     }
-    await expect(card.getByRole('list', { name: 'Proven by their work' })).toContainText(
+    await expect(card.getByRole('list', { name: 'Backed by their work' })).toContainText(
       'The candidate authored 301 of 340 commits in rag-service.',
     );
     await expect(card.getByRole('list', { name: 'Still their word: test in the interview' })).toContainText(
@@ -749,7 +749,7 @@ for (const theme of themes) {
 }
 
 // AIV-P1-175: the top of the shortlist on this spec's agency job: three competencies (Python service engineering needs
-// 4, Cost and reliability 3, Retrieval and evaluation 3), each member proven at 5 on the first and claimed at 4 on the
+// 4, Cost and reliability 3, Retrieval and evaluation 3), each member backed at 5 on the first and claimed at 4 on the
 // last, so 1 of 3 is met and the claim never counts.
 test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a bar shows its detail', async ({
   page,
@@ -777,7 +777,7 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
     'Cost and reliability25% of the score · needs 3',
     'Retrieval and evaluation20% of the score · needs 3',
   ]);
-  const claimed = 'Proven 0 of 5. Up to 4 if claims hold. The job needs 3: 3 short.';
+  const claimed = 'Backed 0 of 5. Up to 4 if claims hold. The job needs 3: 3 short.';
   const claimedBar = table.getByRole('img', { name: claimed }).first();
   await expect(claimedBar).toHaveText('0 / 4');
   // Keyboard: Tab from the top reaches the first bar, scrolling it into view, and its sentence opens and stays.
@@ -788,14 +788,14 @@ test('AIV-P1-175 Scenarios: header, tiles and the side-by-side table; Tab to a b
     await expect(first).toBeFocused({ timeout: 250 });
   }).toPass({ intervals: [0] });
   await expect(page.getByRole('tooltip')).toHaveText(
-    'Proven 5 of 5. Up to 5 if claims hold. The job needs 4: above the level needed.',
+    'Backed 5 of 5. Up to 5 if claims hold. The job needs 4: above the level needed.',
   );
   // The 4 Python and 4 Cost cells, then the first Retrieval one: the claimed bar.
   for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
   await expect(claimedBar).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText(claimed);
   expect(await css(claimedBar, 'outline-style')).toBe('solid');
-  await expect(view.getByText(/ is proven at the level needed on 1 of 3: Python service engineering\.$/)).toBeVisible();
+  await expect(view.getByText(/ is backed at the level needed on 1 of 3: Python service engineering\.$/)).toBeVisible();
 });
 
 // AIV-P1-176: the candidate cards on this spec's pack: all four at 55, so one leads and the others are level; what the
@@ -833,18 +833,18 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   await openPreview(page);
   const list = candidates(page);
   await expect(
-    list.getByText('In order of proven score. A claim counts zero until someone can inspect it.'),
+    list.getByText('In order of evidence score. A claim counts zero until someone can inspect it.'),
   ).toBeVisible();
   const cards = list.getByRole('region');
   await expect(cards).toHaveCount(4);
-  await expect(cards.first()).toContainText(/^1.+Highest proven score in this pack/);
+  await expect(cards.first()).toContainText(/^1.+Highest evidence score in this pack/);
   for (const i of [1, 2, 3]) await expect(cards.nth(i)).toContainText(new RegExp(`^${i + 1}.+Level with `));
   const sara = list.getByRole('region', { name: 'Sara Al Qahtani' });
   await expect(
     sara.getByRole('img', { name: /^55 of 100 backed by evidence · up to \d+ if claims hold$/ }),
   ).toBeVisible();
   // Proven: the repository's excerpt highlighted; their word: the CV's quote plain under the Claim tag.
-  await expect(sara.getByRole('list', { name: 'Proven by their work' })).toContainText(/\[1\]$/);
+  await expect(sara.getByRole('list', { name: 'Backed by their work' })).toContainText(/\[1\]$/);
   await expect(sara.locator('mark').filter({ hasText: 'authored 301 of 340 commits' })).toBeVisible();
   const word = sara.getByRole('list', { name: 'Still their word: test in the interview' }).locator('..');
   await expect(word.locator('mark')).toHaveCount(0);
@@ -898,7 +898,7 @@ test.describe('AIV-P1-176 Scenario: A phone layout for the hiring owner', () => 
     await expectAccessible(page);
     const sara = candidates(page).getByRole('region', { name: 'Sara Al Qahtani' });
     const tops = await Promise.all(
-      ['Proven by their work', 'Still their word: test in the interview', 'Questions worth asking'].map(
+      ['Backed by their work', 'Still their word: test in the interview', 'Questions worth asking'].map(
         async (title) => (await sara.getByText(title, { exact: true }).boundingBox())?.y ?? 0,
       ),
     );
@@ -1095,7 +1095,7 @@ for (const theme of themes) {
       await expect(sara).toBeChecked();
       released.resolve();
       // The refresh has arrived: the page shows the title it was rendered with.
-      await expect(page).toHaveTitle('Senior AI Engineer, refreshed: Ranking · Credalent');
+      await expect(page).toHaveTitle('Ranking · Senior AI Engineer, refreshed · Credalent');
       await expect(sara).toBeChecked();
       await expect(table.getByRole('checkbox', { checked: true })).toHaveCount(1);
       await expect(bar(page).getByRole('status')).toHaveText('1 selected');

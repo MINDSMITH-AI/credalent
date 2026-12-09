@@ -40,7 +40,7 @@ describe('pack-shared template', () => {
         '',
         'Layla Haddad at Gulf Talent Partners prepared a shortlist of 3 for Senior AI Engineer. Open it to choose who to interview.',
         '',
-        'For each candidate you will see what their work proves against the 6 competencies, and what still rests on their word.',
+        'For each candidate you will see what their work shows against the 6 competencies, and what still rests on their word.',
         '',
         '*The link works until 1 December 2026.* Ask the recruiter for a new one after that.',
         '',
@@ -62,7 +62,7 @@ describe('pack-shared template', () => {
 
   it('renders the HTML with the preheader and one button to the link', async () => {
     const { html } = await renderEmail('pack-shared', data, ctx);
-    expect(html).toContain('3 candidates, with what is proven and what still needs testing.');
+    expect(html).toContain('3 candidates, with what is backed and what still needs testing.');
     expect(html.split(`href="${data.link}"`).length - 1).toBeGreaterThanOrEqual(1);
   });
 

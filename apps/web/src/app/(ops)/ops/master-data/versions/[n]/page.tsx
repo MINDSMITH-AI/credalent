@@ -6,7 +6,7 @@ import { Catalogue } from '@/features/ops/components/Catalogue.tsx';
 import { CatalogueVersionDetail } from '@/features/ops/components/CatalogueVersionDetail.tsx';
 import { catalogueView } from '@/features/ops/domain/catalogue.ts';
 import { versionNumber } from '@/features/ops/domain/catalogueHistory.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { getCatalogueVersion, platformOperator } from '@/server/operator';
 
 export async function generateMetadata({ params }: PageProps<'/ops/master-data/versions/[n]'>): Promise<Metadata> {

@@ -209,7 +209,7 @@ test('Scenario: A time that is gone, on a phone: it cannot be chosen, and the pr
   expect(await book('Arjun Menon', second)).toEqual({ status: 'scheduled' });
   await page.getByRole('button', { name: 'Book this time' }).click();
   await expect(page.getByText('That time has just gone. Choose another one.')).toBeVisible();
-  await expect(page.getByRole('radio', { name: `${label(second)} No longer available` })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: `${label(second)} Gulf time No longer available` })).toBeDisabled();
   await expect(page.locator('body')).not.toContainText('Arjun');
   await expectAccessible(page);
   expect(await booking('Sara Al Qahtani')).toEqual(unbooked);

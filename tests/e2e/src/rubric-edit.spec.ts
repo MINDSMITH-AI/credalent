@@ -9,7 +9,7 @@ async function openRubric(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Applied AI Engineer' }).click();
   await page.getByRole('link', { name: /^1\. Scoring guide/ }).click();
-  await expect(page).toHaveTitle('Applied AI Engineer: Scoring guide · Credalent');
+  await expect(page).toHaveTitle('Scoring guide · Applied AI Engineer · Credalent');
 }
 
 const weight = (page: Page, name: string) => page.getByRole('spinbutton', { name: `Weight for ${name}` });

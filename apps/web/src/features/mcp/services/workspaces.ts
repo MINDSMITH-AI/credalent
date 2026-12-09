@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError } from '@credalent/workspaces';
 import { FirstRunStop, McpRefusal, mcpOrigin, mcpSessionTool } from '@/server/mcp';

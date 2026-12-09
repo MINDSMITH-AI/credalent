@@ -1,3 +1,4 @@
+import 'server-only';
 import { getAssessment } from '@/server/assessment';
 import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';

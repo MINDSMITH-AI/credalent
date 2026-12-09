@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
 import { log } from '@credalent/observability';

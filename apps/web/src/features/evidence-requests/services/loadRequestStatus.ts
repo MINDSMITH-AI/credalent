@@ -1,3 +1,4 @@
+import 'server-only';
 import type { DeliveryFailure } from '@credalent/evidence';
 import { getEvidence } from '@/server/evidence';
 import { inActiveWorkspace } from '@/server/workspace';

@@ -1,3 +1,4 @@
+import 'server-only';
 import { joinPath } from '@credalent/interviews';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';

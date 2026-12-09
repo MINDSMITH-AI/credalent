@@ -192,7 +192,7 @@ async function openDrawer(page: Page) {
 test('Scenario: J4 desk and insight', async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page, { email: recruiter });
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible({
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible({
     timeout: 15_000,
   });
 
@@ -211,7 +211,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   // Step in on it: "Send a reminder" opens the job's Evidence page, where the request is followed up. Nothing is sent.
   await quiet.getByRole('link', { name: 'Send a reminder: Senior AI Engineer' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/evidence$`));
-  await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent', { timeout: 15_000 });
   await expectAccessible(page);
   expect(await queued('evidence-request')).toBe(0);
 

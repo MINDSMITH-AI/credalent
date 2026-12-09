@@ -9,7 +9,7 @@ import timeGrid from '@fullcalendar/react/timegrid';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
 import '../calendar.css';
-import { useFormatter, useLocale, useTranslations } from '@credalent/i18n/react';
+import { useFormatter, useLocale, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { createContext, use, useEffect, useRef, type RefObject } from 'react';
 import {
   dayIn,
@@ -47,6 +47,7 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
   useEffect(() => {
     face.current?.closest('[role="button"]')?.setAttribute('aria-pressed', String(isSelected));
   }, [isSelected]);
+  const zone = zoneLabel(useTimeZone());
   const [first] = entry.rows;
   const Icon = LOOK_ICONS[entry.look];
   const until = entry.look === 'next' ? untilStart(entry.start, now) : null;
@@ -55,7 +56,7 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
   return (
     <span ref={face} data-entry={entry.id} data-look={entry.look} className="calendar-face">
       <span className="calendar-name">
-        <b className="tabular-nums">{c('at', { at: at ?? new Date(entry.start) })}</b>{' '}
+        <b className="tabular-nums">{c('at', { at: at ?? new Date(entry.start), zone })}</b>{' '}
         {first?.candidate ?? t('unnamed')}
       </span>
       <span data-status={entry.look} className="calendar-state">
@@ -90,10 +91,11 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
 
 function SlotFace({ start }: { start: string }) {
   const c = useTranslations('interviews.calendar');
+  const zone = zoneLabel(useTimeZone());
   return (
     <span className="calendar-face">
       <span className="calendar-name">
-        <b className="tabular-nums">{c('at', { at: new Date(start) })}</b> {c('freeSlot')}
+        <b className="tabular-nums">{c('at', { at: new Date(start), zone })}</b> {c('freeSlot')}
       </span>
       <span className="calendar-meta">{c('clickToBook')}</span>
     </span>
@@ -122,7 +124,7 @@ const renderMore = ({ num, numericText }: { num: number; numericText: string }) 
   <More count={num} text={numericText} />
 );
 
-type Heads = Pick<CalendarView, 'entries' | 'timeZone' | 'now' | 'show'>;
+type Heads = Pick<CalendarView, 'entries' | 'timeZone' | 'now' | 'show' | 'grid'>;
 const DayHeads = createContext<Heads | null>(null);
 
 /** "Mon / 7 / 3 interviews" at the head of a day's column, "Free day" with none; in Month the weekday alone. */
@@ -142,6 +144,7 @@ function DayHead({ date }: { date: Date }) {
       <span>{weekday}</span>
       <b className="tabular-nums">{format.dateTime(at, { day: 'numeric', timeZone: 'UTC' })}</b>
       <span>{c('dayCount', { count })}</span>
+      {heads.grid.outsideDays.includes(at.getUTCDay()) && <span>{c('outsideWeek')}</span>}
     </span>
   );
 }
@@ -226,9 +229,9 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
         initialView={VIEWS[show]}
         initialDate={date}
         headerToolbar={false}
-        firstDay={1}
+        firstDay={view.firstDay}
         fixedWeekCount={false}
-        // The working week, and the weekend day or late hour that holds an interview (gridOf). The page scrolls, never a box.
+        // The work week, and the weekend day or late hour that holds an interview (gridOf). The page scrolls, never a box.
         hiddenDays={grid.hiddenDays}
         slotMinTime={grid.start}
         slotMaxTime={grid.end}

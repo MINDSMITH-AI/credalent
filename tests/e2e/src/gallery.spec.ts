@@ -298,7 +298,7 @@ for (const theme of themes) {
     // AIV-P1-360: the shared site menu, inline on a desktop and behind Menu on a phone.
     test('Scenario: The site menu collapses behind Menu on a phone and works from the keyboard', async ({ page }) => {
       const nav = page.getByRole('navigation', { name: 'Site navigation' });
-      const menu = page.getByRole('button', { name: 'Menu' });
+      const menu = page.locator('#navmenu').getByRole('button', { name: 'Menu' });
       await expect(menu).toBeHidden();
       await expect(nav.getByRole('link')).toHaveCount(3);
       await page.setViewportSize({ width: 390, height: 800 });

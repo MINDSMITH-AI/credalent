@@ -27,6 +27,7 @@ import {
   Card,
   Chip,
   EvidenceHighlight,
+  PageHeader,
   ScoreWithUncertainty,
   StatusBadge,
   SuccessBanner,
@@ -37,7 +38,6 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AiFeedback, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
-import { PageHeader } from '@/features/shell';
 import { StageLine } from '@/features/ranking';
 import type { CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import type { ProfileActions } from '../domain/actions.ts';

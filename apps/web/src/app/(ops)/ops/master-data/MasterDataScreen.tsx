@@ -1,12 +1,11 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, PageHeader } from '@credalent/ui';
 import { History } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { MasterDataTabs } from '@/features/ops/components/CatalogueEditor.tsx';
 import { evalView } from '@/features/ops/domain/catalogueEval.ts';
 import { masterDataHref, tablesModel, type MasterDataSection } from '@/features/ops/domain/masterData.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { catalogueDraftEval, catalogueEditorView, catalogueEvalRuns, platformOperator } from '@/server/operator';
 import { MasterDataClient } from './MasterDataClient.tsx';
 

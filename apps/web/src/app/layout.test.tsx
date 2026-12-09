@@ -10,7 +10,7 @@ vi.mock('next/headers', () => ({
 vi.mock('next/font/local', () => ({ default: () => ({ variable: 'font' }) }));
 
 const firstPaintTheme = async () =>
-  ((await RootLayout({ children: null })) as ReactElement<{ 'data-theme': string }>).props['data-theme'];
+  ((await RootLayout({ children: null })) as ReactElement<{ 'data-theme'?: string }>).props['data-theme'];
 
 describe('Scenario: Dark theme persists without a flash', () => {
   // SAFETY: mutation check: data-theme back to the literal "light" -> this test failed
@@ -18,7 +18,16 @@ describe('Scenario: Dark theme persists without a flash', () => {
     themeCookie = 'dark';
     expect(await firstPaintTheme()).toBe('dark');
     expect(tokens.color.dark.bg).toBe('#141118');
+  });
+
+  // SAFETY: mutation check: a missing cookie rendered as "light" -> this test failed
+  it('without a cookie <html> has no data-theme, so the system scheme decides in CSS', async () => {
     themeCookie = undefined;
+    expect(await firstPaintTheme()).toBeUndefined();
+  });
+
+  it('an explicit light choice is kept (it wins over a dark system)', async () => {
+    themeCookie = 'light';
     expect(await firstPaintTheme()).toBe('light');
   });
 });

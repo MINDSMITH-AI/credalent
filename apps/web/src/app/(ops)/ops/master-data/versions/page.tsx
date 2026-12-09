@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CatalogueVersions } from '@/features/ops/components/CatalogueVersions.tsx';
 import { historyPage, historyPageCount } from '@/features/ops/domain/catalogueHistory.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 import { listCatalogueVersions, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {

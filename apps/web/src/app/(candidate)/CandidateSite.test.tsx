@@ -19,7 +19,7 @@ beforeAll(async () => {
 
 const renderSite = (signedIn: boolean) =>
   render(
-    <CandidateSite intl={intl} signedIn={signedIn} signOutAction={signOut}>
+    <CandidateSite intl={intl} signedIn={signedIn} signOutAction={signOut} year={2026} themeControl={null}>
       <p>Page body</p>
     </CandidateSite>,
   );
@@ -48,12 +48,19 @@ describe('CandidateSite', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
-  it('links Jobs and For recruiters in the footer', () => {
+  it('shows the shared footer: year, residency, Jobs, For recruiters, Privacy, Terms and Contact (AIV-P1-334)', () => {
     renderSite(false);
     const footer = within(screen.getByRole('contentinfo'));
-    expect(footer.getByText('© Credalent')).toBeDefined();
+    expect(footer.getByText('© 2026 Credalent')).toBeDefined();
+    expect(footer.getByText('Data stays in the UAE')).toBeDefined();
     expect(footer.queryByText(/Paying never changes/)).toBeNull();
-    expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'For recruiters']);
+    expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Jobs',
+      'For recruiters',
+      'Privacy',
+      'Terms',
+      'Contact',
+    ]);
   });
 
   it('marks the current section, including the pages under it', () => {

@@ -1,8 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName, UploadIcon } from '@credalent/ui';
+import { buttonClassName, PageHeader, UploadIcon } from '@credalent/ui';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { mayOpen, requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
 import { InboxLead } from '@/features/inbox/components/Inbox.tsx';

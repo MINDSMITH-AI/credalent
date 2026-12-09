@@ -170,7 +170,7 @@ const tick = (page: Page, name: string) => expect(() => box(page, name).check({ 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
 }
 
@@ -196,7 +196,7 @@ test('Scenarios: Each row gives a one-line cited reason; Before scoring, one cel
   ]);
   // Work behind the rank: the competency that adds most to the evidence score, linking to the cited item on the profile.
   const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara).toContainText('Largest part of the evidence score: LLM systems in production, proven at 5 of 5.');
+  await expect(sara).toContainText('Largest part of the evidence score: LLM systems in production, backed at 5 of 5.');
   await expect(sara.getByText('Claim, not yet shown in work')).toHaveCount(0);
   await expect(sara.getByRole('link', { name: 'LLM systems in production' })).toHaveAttribute(
     'href',
@@ -337,7 +337,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
     evaluation
       .getByRole('cell')
       .nth(2)
-      .getByRole('img', { name: /^Evaluation design: 0 proven, up to 4/ }),
+      .getByRole('img', { name: /^Evaluation design: 0 backed, up to 4/ }),
   ).toBeVisible();
   await expect(evaluation.getByRole('img', { name: 'Strongest' })).toHaveCount(0);
   // Sara alone has LLM systems in production proven above Arjun: hers is the only ★.
@@ -360,7 +360,7 @@ test('Scenario: Trade-offs for whoever is scored', async ({ page }) => {
   await tradeoffs(page).getByRole('button', { name: 'Show how they differ' }).click();
   const sara = tradeoffs(page).getByRole('list', { name: 'Sara Al Qahtani' }).getByRole('listitem');
   await expect(sara).toHaveText([
-    'Sara Al Qahtani is the only one compared with independently checked work on LLM systems in production.',
+    'Sara Al Qahtani is the only one compared with verified work on LLM systems in production.',
     /^Cited evidence for Sara Al Qahtani:.*authored 512 of 540 commitsSource: ranking-service/,
   ]);
   // Each statement cites evidence: the snapshot on the profile, or the cited item there.

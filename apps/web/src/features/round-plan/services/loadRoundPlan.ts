@@ -1,3 +1,4 @@
+import 'server-only';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';

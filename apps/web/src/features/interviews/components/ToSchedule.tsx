@@ -5,7 +5,7 @@
 //   the list offers on an interview with no time;
 // - "Planned 5 Dec" or "Falcon Pay will join" under the name: the app does not record "Client said yes on";
 // - an interview started, done or cancelled without ever having a time is a record: it has a group of its own.
-import { useTranslations } from '@credalent/i18n/react';
+import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, IconButton } from '@credalent/ui';
 import { CalendarSearch, Play } from 'lucide-react';
 import { use } from 'react';
@@ -128,8 +128,8 @@ function Person({ row, view, schedule }: { row: InterviewRow; view: CalendarView
                 className="min-h-9 cursor-pointer rounded-control border-[1.5px] border-dashed border-text bg-surface px-2.5 text-meta font-semibold text-text tabular-nums hover:bg-surface-subtle pointer-coarse:min-h-11"
               >
                 {client
-                  ? c('offered', { slot: c('slot', { at: new Date(at) }), client })
-                  : c('slot', { at: new Date(at) })}
+                  ? c('offered', { slot: c('slot', { at: new Date(at), zone: zoneLabel(view.timeZone) }), client })
+                  : c('slot', { at: new Date(at), zone: zoneLabel(view.timeZone) })}
               </button>
             ))}
           </div>

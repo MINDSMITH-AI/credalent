@@ -27,7 +27,7 @@ import type { TemplateContext } from './render.ts';
 //   lists the competencies the interview tests by name, not the candidate's own projects;
 // - no workspace logo or "Powered by Credalent": workspace branding of emails is AIV-P2-078.
 
-export function interviewInvitation(data: InterviewInvitationData, { t, layout }: TemplateContext) {
+export function interviewInvitation(data: InterviewInvitationData, { t, zone, layout }: TemplateContext) {
   const { dir } = layout;
   const k = 'emails.interviewInvitation';
   const copy: LayoutCopy = {
@@ -41,7 +41,7 @@ export function interviewInvitation(data: InterviewInvitationData, { t, layout }
   const rows: [string, string][] = [
     [t(`${k}.round`), data.roundName ?? t(`${k}.roundNumber`, { n: data.round })],
     [t(`${k}.with`), data.interviewer],
-    [t(`${k}.when`), t(`${k}.whenValue`, { at: data.scheduledAt })],
+    [t(`${k}.when`), t(`${k}.whenValue`, { at: data.scheduledAt, zone })],
     [t(`${k}.length`), t(`${k}.lengthValue`, { minutes: INTERVIEW_MINUTES })],
   ];
   const expect = data.competencies.length > 0 ? t(`${k}.expect`, { list: data.competencies.join(', ') }) : null;

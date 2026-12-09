@@ -6,7 +6,12 @@ import base from '@credalent/config/vitest';
 export default mergeConfig(
   base,
   defineConfig({
-    resolve: { alias: { '@': new URL('../../apps/web/src', import.meta.url).pathname } },
+    resolve: {
+      alias: {
+        '@': new URL('../../apps/web/src', import.meta.url).pathname,
+        'server-only': new URL('../../apps/web/vitest.server-only.ts', import.meta.url).pathname,
+      },
+    },
     test: { hookTimeout: 180_000, testTimeout: 60_000 },
   }),
 );

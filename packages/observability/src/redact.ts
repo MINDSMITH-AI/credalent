@@ -111,6 +111,14 @@ const ALLOWED = [
   // pattern-checks both; any other code that emits these keys must check them the same way.
   'credalent.auth.cause',
   'credalent.auth.cause_code',
+  // An uncaught request or browser render error (AIV-P1-401, AIV-P1-347): its digest (alphanumeric, pattern-checked), kind,
+  // route template or surface and build. Trusted only because apps/web instrumentation.ts and api/client-error check
+  // each value; any other code that emits these keys must check them the same way. Never the error's message.
+  'credalent.error.digest',
+  'credalent.error.kind',
+  'credalent.error.route',
+  'credalent.error.surface',
+  'credalent.error.build',
   // The HMAC of an email's recipient (AIV-P0-017): the only form of an address that may be logged.
   'notifications.recipient_hash',
   'gen_ai.usage.input_tokens',

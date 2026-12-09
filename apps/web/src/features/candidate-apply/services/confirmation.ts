@@ -1,3 +1,4 @@
+import 'server-only';
 import { credalentSender } from '@credalent/notifications';
 import type { ApplyTarget } from '@credalent/jobs';
 import type { WorkspaceContext } from '@credalent/workspaces';

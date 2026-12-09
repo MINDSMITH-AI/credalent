@@ -11,7 +11,7 @@ import type { TemplateContext } from './render.ts';
 // subject, the body or the calendar file: a calendar file leaves Credalent (synced, delegated, shared), and the
 // interviewer sees the candidate on the scorecard page after signing in (AGENTS.md 1.2).
 
-export function interviewScheduled(data: InterviewScheduledData, { t, layout, sender }: TemplateContext) {
+export function interviewScheduled(data: InterviewScheduledData, { t, zone, layout, sender }: TemplateContext) {
   const { dir } = layout;
   const k = 'emails.interviewScheduled';
   const rowKey = 'emails.interviewInvitation';
@@ -21,6 +21,7 @@ export function interviewScheduled(data: InterviewScheduledData, { t, layout, se
       round: data.round,
       jobTitle: data.jobTitle,
       at: data.scheduledAt,
+      zone,
     }),
     preheader: t(`${k}.preheader`),
   };
@@ -32,7 +33,7 @@ export function interviewScheduled(data: InterviewScheduledData, { t, layout, se
   });
   const rows: [string, string][] = [
     [t(`${rowKey}.round`), data.roundName ?? t(`${rowKey}.roundNumber`, { n: data.round })],
-    [t(`${rowKey}.when`), t(`${rowKey}.whenValue`, { at: data.scheduledAt })],
+    [t(`${rowKey}.when`), t(`${rowKey}.whenValue`, { at: data.scheduledAt, zone })],
     [t(`${rowKey}.length`), t(`${rowKey}.lengthValue`, { minutes: INTERVIEW_MINUTES })],
   ];
   const callout = t(`${k}.callout`);

@@ -69,7 +69,7 @@ test('J0 to J4 screens on a deployed environment load and are axe clean in light
 
   // J0: the desk greets the recruiter, and signing out lands on the sign-in page.
   await open(page, '/app');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 });

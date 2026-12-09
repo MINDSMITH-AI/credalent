@@ -1,3 +1,4 @@
+import 'server-only';
 import type { AssistantContract } from '@credalent/assistant';
 import { createAssistant } from '@credalent/assistant/composition';
 import { createAudit } from '@credalent/audit/composition';

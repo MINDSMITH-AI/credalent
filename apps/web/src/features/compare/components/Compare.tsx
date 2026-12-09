@@ -34,13 +34,14 @@
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Button,
+  buttonClassName,
   Card,
   LevelMeter,
   MatchRing,
   NeedLevelBar,
+  PageHeader,
   SuccessBanner,
   ValueBasis,
-  buttonClassName,
 } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -51,7 +52,6 @@ import { AddToPack, SuggestionBadge } from '@/features/ranking';
 import { packHref, type PackView } from '@/features/ranking/domain/pack.ts';
 import { rowName, type CandidateRow } from '@/features/ranking/domain/ranking.ts';
 import { verifiedPercent } from '@/features/ranking/domain/simple.ts';
-import { PageHeader } from '@/features/shell';
 import {
   MAX_COMPARE,
   MIN_COMPARE,

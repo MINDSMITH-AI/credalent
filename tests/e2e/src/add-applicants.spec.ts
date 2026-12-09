@@ -13,7 +13,7 @@ async function openDialog(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   // The title streams in after the page commits: waiting for it means axe never reads a page mid-navigation.
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   await page.getByRole('button', { name: 'Add CVs' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add CVs' });
   await expect(dialog).toBeVisible();
@@ -140,7 +140,7 @@ test('Scenario: The add button waits for the confirmation: an unticked box, with
 async function openCandidates(page: Page) {
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
 const bodyRows = (table: Locator) => table.getByRole('row').filter({ has: table.page().getByRole('cell') });
@@ -170,7 +170,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   // for word); the table opens on four columns, so no "High", missing evidence or date here. An admin gets
   // "Re-assess" under each score (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
   await expect(rows.nth(0)).toHaveText(
-    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, proven at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify first—Not yet available$/,
+    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify first—Not yet available$/,
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
@@ -208,7 +208,7 @@ test('Scenario: Show all', async ({ page }) => {
   const rows = bodyRows(table);
   await expect(rows).toHaveCount(9);
   await expect(rows.nth(7)).toHaveText(
-    /^Select Maria Santos8Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, proven at 2 of 5\.31%up to 69 if claims hold/,
+    /^Select Maria Santos8Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, backed at 2 of 5\.31%up to 69 if claims hold/,
   );
   // Not assessed yet and still listed: nobody drops out of the ranking (AGENTS.md 1.5).
   await expect(rows.nth(8)).toHaveText(/^Select Youssef AzizYoussef AzizNewNot started: no CV was added/);
@@ -236,7 +236,7 @@ test('Scenario: Job without an approved scoring guide, and no applicants', async
   // Senior Product Designer has no applicants (seed.ts); its scoring guide is a draft, so it opens on the scoring guide.
   await page.getByRole('link', { name: 'Senior Product Designer' }).click();
   await page.getByRole('link', { name: /^4\. Ranking/ }).click();
-  await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior Product Designer · Credalent');
   await expect(page.getByRole('table', { name: 'Ranked candidates' })).toContainText(
     'No approved scoring guide yet. Nothing is ranked until one is approved.',
   );
@@ -325,7 +325,7 @@ for (const theme of themes) {
     await page.goto('/app/jobs');
     await page.getByRole('link', { name: 'Senior Product Designer' }).click();
     await page.getByRole('link', { name: /^4\. Ranking/ }).click();
-    await expect(page).toHaveTitle('Senior Product Designer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior Product Designer · Credalent');
     await expect(page.getByRole('link', { name: 'Send scoring guide for approval' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expectAccessible(page);

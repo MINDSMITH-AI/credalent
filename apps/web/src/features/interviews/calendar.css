@@ -147,6 +147,14 @@
     0 0 0 4px var(--hl),
     0 0 0 5px var(--text);
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .interview-calendar .calendar-entry.is-selected {
+    box-shadow:
+      0 0 0 1px var(--surface),
+      0 0 0 4px var(--hl),
+      0 0 0 5px var(--text);
+  }
+}
 .interview-calendar .calendar-face {
   display: flex;
   flex-direction: column;

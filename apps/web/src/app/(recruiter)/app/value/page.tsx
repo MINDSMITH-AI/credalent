@@ -1,10 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { buttonClassName } from '@credalent/ui';
+import { buttonClassName, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { hiresOf } from '@/features/insights/domain/value.ts';
 import { loadValue } from '@/features/insights/services/loadValue.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
 import { screenMetadata } from '../Placeholder.tsx';

@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 
 // A job id the workspace does not have, from another workspace or none at all: one 404, so an id says nothing.
 export default async function JobNotFound() {

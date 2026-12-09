@@ -1,3 +1,4 @@
+import 'server-only';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';
 import { getDecisions } from '@/server/decisions';

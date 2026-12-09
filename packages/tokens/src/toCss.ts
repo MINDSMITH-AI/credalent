@@ -9,7 +9,10 @@ const declarations = (vars: Record<string, string>, prefix = '') =>
 
 const themeVars = (theme: Theme) => ({ ...tokens.color[theme], ...tokens.shadow[theme] });
 
-/** The CSS custom properties for both themes. Light is the default and is printed; dark applies on screen under data-theme="dark". */
+/**
+ * The CSS custom properties for both themes. Light is the default and is printed; dark applies on screen under
+ * data-theme="dark", and with no data-theme on <html> (no theme cookie) when the system prefers dark (AIV-P1-355).
+ */
 export function toCss(): string {
   return [
     '/* Generated from tokens.json by pnpm --filter @credalent/tokens build. Do not edit. */',
@@ -26,6 +29,13 @@ export function toCss(): string {
     // On screen only: a printout of the dark theme would be light ink on paper (AIV-P1-165).
     '@media screen {',
     '[data-theme="dark"] {',
+    '  color-scheme: dark;',
+    declarations(themeVars('dark')),
+    '}',
+    '}',
+    '',
+    '@media screen and (prefers-color-scheme: dark) {',
+    ':root:not([data-theme]) {',
     '  color-scheme: dark;',
     declarations(themeVars('dark')),
     '}',

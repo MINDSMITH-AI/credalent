@@ -1,3 +1,4 @@
+import 'server-only';
 import { getDeleteLinks } from '@/server/notifications';
 import { openCandidateDeletion } from '@/server/people';
 import { deleteToken, type DeleteOpenResult } from '../domain/deleteData.ts';

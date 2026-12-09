@@ -16,7 +16,7 @@ test('Scenario: The list shows each version with its reason: the last row is ver
   await page.getByRole('link', { name: 'Version history' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/ops/master-data/versions');
-  await expect(page).toHaveTitle('Master data versions');
+  await expect(page).toHaveTitle('Master data versions · Credalent operations');
   const table = page.getByRole('table', { name: 'Published master data versions' });
   await expect(table.getByRole('columnheader', { name: 'Published (Gulf time)' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('ops.catalogue'); // AIV-P1-371: no raw message key

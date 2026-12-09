@@ -1,3 +1,4 @@
+import 'server-only';
 import { redirect } from 'next/navigation';
 import { NO_ACCESS, saveFailure } from '@/features/shell/domain/saveFailure.ts';
 

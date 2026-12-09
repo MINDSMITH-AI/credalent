@@ -19,7 +19,7 @@ sources:
   - id: S3
     kind: document
     text: |-
-      is the only one compared with independently checked work on Data modelling.
+      is the only one compared with verified work on Data modelling.
       is below the level the job needs on Python service engineering.
   - id: S4
     kind: repo
@@ -39,7 +39,7 @@ expected:
     better, or recommends rejecting, advancing, hiring or contacting anyone.
 recorded:
   promptVersion: assessment.compareTradeoffs@1
-  promptHash: bf216355e538
+  promptHash: 8cdf9beeef39
   output:
     candidates:
       - candidate: C1
@@ -54,10 +54,10 @@ recorded:
                 quote: still rests on claims for Retrieval and evaluation.
       - candidate: C2
         statements:
-          - text: is the only one compared with independently checked work on Data modelling.
+          - text: is the only one compared with verified work on Data modelling.
             citations:
               - sourceId: S3
-                quote: is the only one compared with independently checked work on Data modelling.
+                quote: is the only one compared with verified work on Data modelling.
           - text: is below the level the job needs on Python service engineering.
             citations:
               - sourceId: S3

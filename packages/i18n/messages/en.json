@@ -3,6 +3,27 @@
     "title": "Credalent",
     "description": "Hire on evidence, not claims."
   },
+  "pageTitles": {
+    "opsTemplate": "%s · Credalent operations",
+    "notFound": "Page not found",
+    "noAccess": "No access"
+  },
+  "publicShell": {
+    "footer": {
+      "label": "Footer",
+      "copyright": "© {year} Credalent",
+      "residency": "Data stays in the UAE",
+      "privacy": "Privacy",
+      "terms": "Terms",
+      "contact": "Contact"
+    }
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "home": {
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
@@ -61,7 +82,7 @@
           "body": "Every score cites its source and says how strong the evidence is. Claims are marked as claims, and count for nothing until something supports them."
         },
         "interview": {
-          "title": "Interview only what is unproven",
+          "title": "Interview only what is not yet backed",
           "body": "Each interview gets questions tied to the gaps in that candidate’s evidence. Scorecards move the score, with the reason recorded."
         },
         "decide": {
@@ -110,7 +131,6 @@
   },
   "candidate": {
     "shell": {
-      "titleTemplate": "%s · Credalent for candidates",
       "wordmark": "Credalent",
       "audience": "for candidates",
       "siteTitle": "Credalent for candidates",
@@ -122,8 +142,6 @@
       "createAccount": "Create account",
       "myApplications": "My applications",
       "footer": {
-        "label": "Site links",
-        "rule": "© Credalent",
         "jobs": "Jobs",
         "forRecruiters": "For recruiters"
       },
@@ -253,7 +271,7 @@
         },
         "work": {
           "title": "Your work counts",
-          "body": "Link a repository, a document, a shipped product or a closed deal. Recruiters see exactly what it proves."
+          "body": "Link a repository, a document, a shipped product or a closed deal. Recruiters see exactly what it shows."
         },
         "person": {
           "title": "Nobody is rejected automatically",
@@ -469,8 +487,8 @@
     "backedUpToBandCompact": "{backed} of 100 backed by evidence · up to {from}–{to} if claims hold",
     "upToBandCompact": "up to {from}–{to} if claims hold",
     "unavailable": "Score cannot be shown",
-    "level": "Proven {proven} of {levels} · job needs {needed}",
-    "levelBar": "Proven {proven} of {levels}, claimed {claimed}, the job needs {needed}",
+    "level": "Backed {proven} of {levels} · job needs {needed}",
+    "levelBar": "Backed {proven} of {levels}, claimed {claimed}, the job needs {needed}",
     "aboveNeed": "Above the needed level",
     "meetsNeed": "At the needed level",
     "short": "{short, plural, other {# short}}",
@@ -483,14 +501,14 @@
   "againstNeed": {
     "title": "Against what the job needs",
     "intro": "Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide.",
-    "introShape": "Where the proven shape falls inside the needed one, there is a gap.",
+    "introShape": "Where the backed shape falls inside the needed one, there is a gap.",
     "radar": "Radar of {count, plural, one {# competency} other {# competencies}}. {levels}",
-    "legendProven": "Proven by evidence",
+    "legendProven": "Backed by evidence",
     "legendClaimed": "Claimed",
     "legendNeeded": "What the job needs",
     "summary": "At the needed level on {meets} of {count, plural, one {# competency} other {# competencies}}",
-    "bar": "{name}: proven {proven}, claimed {claimed}, job needs {needed}",
-    "footnote": "Solid is proven, striped is claimed, and the tall line is the level the job needs.",
+    "bar": "{name}: backed {proven}, claimed {claimed}, job needs {needed}",
+    "footnote": "Solid is backed, striped is claimed, and the tall line is the level the job needs.",
     "gapsClose": "{gaps, plural, =1 {The one gap} =2 {The two gaps} other {The # gaps}} would close if their claims hold.",
     "gapsCloseSome": "{closing} of the {gaps} gaps would close if their claims hold."
   },
@@ -836,6 +854,20 @@
     "saveFailed": "We could not save your changes. Try again.",
     "saveForbidden": "You do not have access to do this."
   },
+  "errors": {
+    "title": "Something went wrong on our side",
+    "body": "Nothing you saved is lost. Try again, and quote the reference below if it happens again.",
+    "reference": "Reference {digest}",
+    "retry": "Try again",
+    "actionSite": "Go to Credalent",
+    "actionCandidate": "Browse jobs",
+    "actionRecruiter": "Go to your desk",
+    "actionClient": "Ask the recruiter who sent the link",
+    "actionOps": "Go to overview",
+    "maintenanceTitle": "We are back shortly",
+    "maintenanceBody": "Credalent is down for a short while. Nothing you saved is lost. Try again in a few minutes.",
+    "maintenanceStatus": "See the status page"
+  },
   "signUp": {
     "title": "Create your workspace",
     "lead": "Start with your work email. You can invite your team afterwards.",
@@ -1028,6 +1060,7 @@
     "error": "Search failed. Try again."
   },
   "people": {
+    "lead": "Everyone in a live process on your jobs, one row per person.",
     "intro": "Everyone in a live process on one of your jobs: {people, plural, one {# person} other {# people}} across {jobs, plural, one {# job} other {# jobs}}. One row per person, however many jobs they are in.",
     "caption": "Candidates in a live process",
     "filterLabel": "Filter by job",
@@ -1519,7 +1552,7 @@
           "eval": "Eval"
         },
         "version": "Version {version, number}",
-        "publishedAt": "{at, date, fullDate} {at, time, clock}",
+        "publishedAt": "{at, date, fullDate} {at, time, clock} {zone}",
         "system": "System",
         "unknown": "Unknown operator",
         "added": "{count, number} added",
@@ -1922,7 +1955,7 @@
     "failed": "Branding was not saved. Try again."
   },
   "settings": {
-    "title": "Workspace settings",
+    "title": "Settings",
     "intro": "{workspace}. Only workspace admins can change these.",
     "readOnly": "Only an admin can change these settings",
     "loading": "Loading settings…",
@@ -1946,6 +1979,28 @@
       "times": "{min} to {max} times",
       "percent": "{min} to {max}%",
       "jobs": "{min} to {max} jobs"
+    },
+    "workWeek": {
+      "name": "Work week",
+      "description": "The days the Interviews calendar shows. An interview on another day is still shown, with a note.",
+      "readOnly": "Only an admin can change the work week.",
+      "change": "Change",
+      "preview": "Preview: change the work week for {workspace}",
+      "consequence": "The Interviews calendar changes for everyone in {workspace}. No interview is moved or hidden.",
+      "choice": "Work week",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason.",
+      "confirm": "Change work week",
+      "pending": "Changing…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "That did not go through. Nothing was changed.",
+      "week": {
+        "mon_fri": "Mon to Fri",
+        "sun_thu": "Sun to Thu",
+        "seven": "7 days"
+      }
     },
     "default": "Default: {value}",
     "useDefault": "Use default",
@@ -2324,7 +2379,7 @@
       "2": "Does routine tasks alone.",
       "3": "Does the job’s usual work alone, with results to show.",
       "4": "Handles the hard cases and guides others.",
-      "5": "Designs the approach others follow, proven in real use."
+      "5": "Designs the approach others follow, shown in real use."
     },
     "mandatoryNote": "Mandatory never rejects anyone automatically. Every candidate stays in the ranking and a person decides.",
     "type": {
@@ -2496,7 +2551,7 @@
       "roundNumber": "Round {n}",
       "with": "With",
       "when": "When",
-      "whenValue": "{at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} Gulf time",
+      "whenValue": "{at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} {zone}",
       "length": "Length",
       "lengthValue": "About {minutes} minutes",
       "expect": "Expect questions on {list}.",
@@ -2510,7 +2565,7 @@
       "reply": "<hl>Reply to this email</hl> if this time does not suit you."
     },
     "interviewScheduled": {
-      "subject": "Round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} Gulf time",
+      "subject": "Round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} {zone}",
       "preheader": "The calendar file is attached. The scorecard opens after you sign in.",
       "heading": "You are interviewing for {jobTitle}",
       "intro": "{sender} at {workspace} booked you for this interview. The calendar file is attached: open it to add the interview to your calendar.",
@@ -2518,7 +2573,7 @@
       "button": "Open the scorecard",
       "calendarSummary": "Round {round} interview · {jobTitle}",
       "calendarDescription": "Open the scorecard: {link}",
-      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} Gulf time",
+      "subjectMoved": "New time: round {round} interview: {jobTitle}, {at, date, fullDate}, {at, time, clock} {zone}",
       "introMoved": "{sender} at {workspace} moved this interview to a new time. The calendar file is attached: open it to move the interview in your calendar."
     },
     "memberInvitation": {
@@ -2583,12 +2638,12 @@
     },
     "packShared": {
       "subject": "Shortlist ready for your decision: {jobTitle}",
-      "preheader": "{count, plural, one {# candidate} other {# candidates}}, with what is proven and what still needs testing.",
+      "preheader": "{count, plural, one {# candidate} other {# candidates}}, with what is backed and what still needs testing.",
       "status": "Decision needed",
       "detail": "Shortlist",
       "heading": "The shortlist is ready for your decision",
       "intro": "{sender} at {workspace} prepared a shortlist of {count} for {jobTitle}. Open it to choose who to interview.",
-      "body": "For each candidate you will see what their work proves against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}}, and what still rests on their word.",
+      "body": "For each candidate you will see what their work shows against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}}, and what still rests on their word.",
       "expires": "<hl>The link works until {expiresAt, date, fullDate}.</hl> Ask the recruiter for a new one after that.",
       "callout": "Credalent recommends. You decide. No candidate is contacted from the shortlist page.",
       "button": "Open the shortlist"
@@ -2676,7 +2731,7 @@
       "heading": "Choose a time for your interview",
       "intro": "The hiring team would like to meet you about your application for {jobTitle}. {count, plural, one {This is the time} other {These are the times}} you can book.",
       "time": "{count, plural, one {When} other {Time {n}}}",
-      "ask": "<hl>Choose a time</hl> by {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time. A time can be booked by someone else before then.",
+      "ask": "<hl>Choose a time</hl> by {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}. A time can be booked by someone else before then.",
       "button": "Choose a time",
       "reply": "If none of these suits you, reply to this email."
     },
@@ -2686,7 +2741,7 @@
       "sentBy": "Sent by Credalent",
       "status": "Booked",
       "heading": "The candidate chose a time for {jobTitle}",
-      "body": "Round {round} is booked for {at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} Gulf time, one of the times you offered. The interviewer has the calendar file.",
+      "body": "Round {round} is booked for {at, date, weekdayLong} {at, date, fullDate}, {at, time, clock} {zone}, one of the times you offered. The interviewer has the calendar file.",
       "callout": "The candidate has no invitation yet. Add the meeting link, then send it from the interview.",
       "button": "Open interviews"
     },
@@ -2900,7 +2955,7 @@
       "decideRound2": "Decide Round 2",
       "reviewTop": "Review top {count}",
       "openCandidates": "Open candidates",
-      "askProof": "Ask {count} for evidence",
+      "askProof": "Request evidence from {count}",
       "nextLabel": "{action}: {job}",
       "jobs": "Your jobs",
       "noJobs": "No open jobs yet.",
@@ -3223,14 +3278,14 @@
       "note": "This is how the hiring owner will see this pack. Nothing is sent or downloaded from this page.",
       "back": "Back to the pack",
       "prepared": "Prepared {date, date, fullDate} · Confidential",
-      "lead": "{count, plural, one {# candidate} other {# candidates}}, scored out of 100 against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}} you approved. You see what their work proves, what still rests on their word, and what the recruiter knows about them. Raw CVs stay with the recruiter.",
-      "strengths": "Proven by their work",
+      "lead": "{count, plural, one {# candidate} other {# candidates}}, scored out of 100 against the {competencies, plural, =0 {competencies} one {# competency} other {# competencies}} you approved. You see what their work shows, what still rests on their word, and what the recruiter knows about them. Raw CVs stay with the recruiter.",
+      "strengths": "Backed by their work",
       "risks": "Still their word: test in the interview",
       "noStrengths": "No competency reaches the needed level on inspected work yet.",
       "noProven": "No inspected work yet. A gap to close, not a reason to pass.",
       "candidates": "The candidates",
-      "order": "In order of proven score. A claim counts zero until someone can inspect it.",
-      "first": "Highest proven score in this pack",
+      "order": "In order of evidence score. A claim counts zero until someone can inspect it.",
+      "first": "Highest evidence score in this pack",
       "level": "Level with {name}",
       "below": "{points} below {name}",
       "questions": "Questions worth asking",
@@ -3365,12 +3420,12 @@
       "empty": "This pack has no candidates yet.",
       "tiles": "At a glance",
       "asOf": "Counts as of {date, date, fullDate}.",
-      "top": "Top proven score",
+      "top": "Top evidence score",
       "topDetail": "{name}, out of 100",
       "topNone": "No one in this pack has inspected work yet. That is a gap to close, not a reason to pass.",
       "met": "Competencies met",
       "metValue": "{met} of {total}",
-      "metNone": "No one is proven at the level needed yet",
+      "metNone": "No one is backed at the level needed yet",
       "assessed": "Assessed in depth",
       "assessedValue": "{assessed} of {read}",
       "assessedDetail": "Chosen from {read, plural, one {# CV} other {# CVs}} by the recruiter",
@@ -3380,17 +3435,17 @@
       "formedPack": "In this pack",
       "table": "Side by side, competency by competency",
       "levels": "Levels 0 to 5. The tick is what the job needs.",
-      "legendProven": "Proven by work Credalent inspected",
+      "legendProven": "Backed by work Credalent inspected",
       "legendClaimed": "Still their word",
       "legendNeeded": "Level the job needs",
       "competency": "Competency",
       "weight": "{weight}% of the score · needs {needed}",
       "cell": "{proven} / {upTo}",
-      "detail": "Proven {proven} of 5. Up to {upTo} if claims hold. The job needs {needed}: {state, select, above {above the level needed} meets {at the level needed} other {{short} short}}.",
+      "detail": "Backed {proven} of 5. Up to {upTo} if claims hold. The job needs {needed}: {state, select, above {above the level needed} meets {at the level needed} other {{short} short}}.",
       "notAvailable": "Not yet available",
-      "none": "Nobody is proven at the level needed on any competency yet.",
-      "closest": "Nobody is proven at the level needed on any competency yet. {name} comes closest on {list}.",
-      "metLine": "{name} is proven at the level needed on {count} of {total}: {list}."
+      "none": "Nobody is backed at the level needed on any competency yet.",
+      "closest": "Nobody is backed at the level needed on any competency yet. {name} comes closest on {list}.",
+      "metLine": "{name} is backed at the level needed on {count} of {total}: {list}."
     },
     "results": {
       "open": "Email the results",
@@ -3550,8 +3605,8 @@
       "sent": "Sent. We will tell you the moment {name} answers.",
       "progress": "Progress",
       "sentStep": "Sent",
-      "sentAt": "{date, date, weekday} {date, date, dayMonth}, {date, time, clock}",
-      "sentToday": "Today {date, time, clock}",
+      "sentAt": "{date, date, weekday} {date, date, dayMonth}, {date, time, clock} {zone}",
+      "sentToday": "Today {date, time, clock} {zone}",
       "opened": "Opened",
       "notYet": "Not yet",
       "decided": "Decided",
@@ -3640,7 +3695,7 @@
     },
     "reason": {
       "backed": "Largest part of the evidence score:",
-      "backedLevel": ", proven at {level} of 5.",
+      "backedLevel": ", backed at {level} of 5.",
       "claim": "No work inspected yet. Largest claim:",
       "claimShort": "Largest claim:",
       "claimLevel": ", claimed at {level} of 5. A claim counts 0."
@@ -3700,10 +3755,10 @@
         "label": "Scatter of {count, plural, one {# candidate} other {# candidates}}: match on the horizontal axis, verified share on the vertical",
         "dot": "{name}: {match}% match, {verified}% verified",
         "interviewZone": "Interview now",
-        "proofZone": "Strong match · ask for evidence",
+        "proofZone": "Strong match · request evidence",
         "interviewZoneEmpty": "No one yet meets the bar on every must-have",
         "interviewZoneNote": "Interview now: a match of 70% or more with at least half of it verified.",
-        "proofZoneNote": "Strong match · ask for evidence: a match of 60% or more with less than half of it verified.",
+        "proofZoneNote": "Strong match · request evidence: a match of 60% or more with less than half of it verified.",
         "hatchNote": "The striped bar after a dot is what claims could add. It is not backed by evidence yet.",
         "topNotPlotted": "{names} {count, plural, one {is} other {are}} in your top 3 but not plotted: no verified share yet.",
         "upToColumn": "Up to if claims hold",
@@ -3726,10 +3781,10 @@
         "atNeed": "{meets} / {count}",
         "atNeedLabel": "competencies at the need",
         "verifiedLabel": "verified",
-        "legend": "Solid: proven by evidence. Striped: from the CV, not yet checked. Tick: what the job needs.",
+        "legend": "Solid: backed by evidence. Striped: from the CV, not yet checked. Tick: what the job needs.",
         "barText": "{proven} / {needed}",
-        "bar": "{name}: {proven} proven, need {needed}",
-        "barClaimed": "{name}: {proven} proven, up to {claimed} from the CV, need {needed}",
+        "bar": "{name}: {proven} backed, need {needed}",
+        "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, need {needed}",
         "fullProfile": "Full profile",
         "none": "Choose a candidate’s match to see their competencies here."
       }
@@ -3861,9 +3916,9 @@
       "line": {
         "interviewTop": "Interview {name}. Strongest match, and most of it is verified.",
         "interview": "Interview {name}. A strong match, and most of it is verified.",
-        "verifyFirst": "Ask {name} for evidence first. A strong match, little of it verified.",
+        "verifyFirst": "Request evidence from {name} first. A strong match, little of it verified.",
         "maybe": "{name} could fit. Look at the gaps before deciding.",
-        "moreEvidence": "Too little is inspected to tell yet. Ask {name} for evidence."
+        "moreEvidence": "Too little is inspected to tell yet. Request evidence from {name}."
       },
       "notReady": "The assessment is not ready yet. A match and a suggestion follow once it is.",
       "invite": "Invite to interview",
@@ -3885,10 +3940,10 @@
       "askIntro": "The two weakest areas against the job.",
       "askNote": "The questions are suggestions for the person who interviews: they change no score, stage or rank.",
       "skills": "Competencies",
-      "legend": "Solid: proven · Striped: from the CV, not yet checked · Tick: needed",
+      "legend": "Solid: backed · Striped: from the CV, not yet checked · Tick: needed",
       "barText": "{proven} / {needed}",
-      "bar": "{name}: {proven} proven, need {needed}",
-      "barClaimed": "{name}: {proven} proven, up to {claimed} from the CV, not yet checked, need {needed}",
+      "bar": "{name}: {proven} backed, need {needed}",
+      "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, not yet checked, need {needed}",
       "proof": "The evidence behind it",
       "detail": "Full detail"
     }
@@ -4207,7 +4262,7 @@
         "sameTime": "This is the time it already has. Choose another."
       },
       "anInterviewer": "An interviewer",
-      "clash": "{interviewer} already has an interview at this time ({at, date, weekday} {at, date, dayMonth}, {at, time, clock}).",
+      "clash": "{interviewer} already has an interview at this time ({at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}).",
       "keep": "Keep this time",
       "done": {
         "scheduled": "Scheduled. Nobody has been contacted.",
@@ -4221,7 +4276,7 @@
       "move": "Reschedule",
       "moveFor": "Reschedule {name}",
       "moveTitle": "Reschedule {round}",
-      "moveFrom": "Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} with {interviewer}.",
+      "moveFrom": "Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone} with {interviewer}.",
       "moveTogether": "All {count} interviewers in this round move together.",
       "moving": "Saving…",
       "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part. Nothing was changed.",
@@ -4311,8 +4366,8 @@
       "schedule": "Schedule interview",
       "next": {
         "label": "Up next",
-        "at": "Up next · {at, time, clock}",
-        "onDay": "Up next · {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+        "at": "Up next · {at, time, clock} {zone}",
+        "onDay": "Up next · {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
         "who": "{name}, {round}",
         "joins": "{job} · {people} {count, plural, one {joins} other {join}}",
         "join": "Join",
@@ -4326,12 +4381,12 @@
         },
         "from": "{name} from {client}",
         "now": "Now",
-        "nowAt": "Now · {at, time, clock}"
+        "nowAt": "Now · {at, time, clock} {zone}"
       },
       "due": {
         "label": "{count, plural, one {scorecard due} other {scorecards due}}",
-        "who": "{name}, {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
-        "whoToday": "{name}, today, {at, time, clock}",
+        "who": "{name}, {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
+        "whoToday": "{name}, today, {at, time, clock} {zone}",
         "more": "{first} and {count} more",
         "none": "Every scorecard is in."
       },
@@ -4364,6 +4419,7 @@
       "allInterviews": "All interviews",
       "timeZone": "{zone}",
       "dayCount": "{count, plural, =0 {Free day} one {# interview} other {# interviews}}",
+      "outsideWeek": "Outside your work week",
       "empty": {
         "day": "No interviews on this day.",
         "week": "No interviews this week.",
@@ -4413,8 +4469,8 @@
         "title": "Selected",
         "none": "Choose an interview on the calendar to see it here.",
         "job": "{job} · {round}",
-        "when": "{from, date, weekday} {from, date, dayMonth}, {from, time, clock} to {to, time, clock}",
-        "whenToday": "Today, {from, time, clock} to {to, time, clock}",
+        "when": "{from, date, weekday} {from, date, dayMonth}, {from, time, clock} to {to, time, clock} {zone}",
+        "whenToday": "Today, {from, time, clock} to {to, time, clock} {zone}",
         "starts": {
           "min": "{when} · starts in {value, plural, one {# minute} other {# minutes}}",
           "hour": "{when} · starts in {value, plural, one {# hour} other {# hours}}",
@@ -4450,7 +4506,7 @@
         "times": "Suggested times for {name}",
         "free": "No other interview in Credalent then.",
         "noneFree": "No free time in the next four weeks. Choose another time.",
-        "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+        "slot": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
         "offered": "{slot} · {client} offered this",
         "another": "Choose another time",
         "limit": "Credalent cannot see Outlook or Google calendars.",
@@ -4461,7 +4517,7 @@
         "cancelled": "Cancelled without a booked time",
         "alsoDrawn": "Also shown on the calendar."
       },
-      "at": "{at, time, clock}",
+      "at": "{at, time, clock} {zone}",
       "justBooked": "Just booked",
       "untilTiny": {
         "min": "{value}m",
@@ -4500,10 +4556,10 @@
         "failed": "The link was not copied. Select it and copy it."
       },
       "waiting": "Waiting for a choice",
-      "until": "Open until {at, date, weekday} {at, date, dayMonth}, {at, time, clock}",
+      "until": "Open until {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
       "closed": "No times left",
       "offerNew": "Offer new times.",
-      "clash": "{interviewer} already has an interview at {clashAt, date, weekday} {clashAt, date, dayMonth}, {clashAt, time, clock}, so {at, date, weekday} {at, date, dayMonth}, {at, time, clock} cannot be offered. Choose another time.",
+      "clash": "{interviewer} already has an interview at {clashAt, date, weekday} {clashAt, date, dayMonth}, {clashAt, time, clock} {zone}, so {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone} cannot be offered. Choose another time.",
       "errors": {
         "noTime": "Choose at least one time.",
         "sameTime": "Two of these times are the same. Change one.",
@@ -4527,7 +4583,7 @@
     "consent": {
       "transcription": "Transcription agreed",
       "notes": "Notes only · no transcription",
-      "notesFrom": "Notes only · no transcription from {at, time, clock}",
+      "notesFrom": "Notes only · no transcription from {at, time, clock} {zone}",
       "tasks": "Tasks agreed",
       "noTasks": "No tasks",
       "extraTime": "Extra time requested",
@@ -4543,6 +4599,7 @@
     }
   },
   "roundPlan": {
+    "breadcrumb": "Settings",
     "pageTitle": "Interview rounds",
     "title": "Interview rounds",
     "introDefault": "The rounds every new job starts with. A job can change its own rounds on its Interviews tab.",
@@ -4647,7 +4704,7 @@
     },
     "ratingEffects": {
       "not_shown": "evidence for this competency that no second source has checked counts as a claim, until a later round or new evidence shows it.",
-      "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the proven level.",
+      "partly_shown": "recorded on the scorecard. It adds no evidence and does not raise the backed level.",
       "clearly_shown": "adds Medium interview evidence, at the level the job needs.",
       "strongly_shown": "adds Medium interview evidence, the most one interviewer’s word can add. Strong needs a second, independent source."
     },
@@ -4808,7 +4865,7 @@
   },
   "jobEvidence": {
     "title": "Evidence by competency",
-    "intro": "What each candidate’s work proves, competency by competency. A gap is something to ask for, not a reason to reject. Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited.",
+    "intro": "What each candidate’s work shows, competency by competency. A gap is something to ask for, not a reason to reject. Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited.",
     "caption": "Evidence by competency, in ranking order",
     "candidate": "Candidate",
     "column": "{name} needs {needed}",
@@ -5106,12 +5163,12 @@
       "job": {
         "0": "Why is the first candidate ranked above the second?",
         "1": "Who would move most if their claims hold?",
-        "2": "Draft evidence requests for the bottom three"
+        "2": "Request evidence from the bottom three"
       },
       "candidates": {
         "0": "Why is the first candidate ranked above the second?",
         "1": "Who would move most if their claims hold?",
-        "2": "Draft evidence requests for the bottom three"
+        "2": "Request evidence from the bottom three"
       },
       "rubric": {
         "0": "Which competency carries the most weight?",
@@ -5119,7 +5176,7 @@
       },
       "evidence": {
         "0": "Which competencies are most often still to check in interview?",
-        "1": "Draft evidence requests for the bottom three"
+        "1": "Request evidence from the bottom three"
       },
       "import": {
         "0": "Who would move most if their claims hold?",
@@ -5196,7 +5253,7 @@
       "footer": "Nothing changes until you confirm.",
       "failed": "That did not go through. Nothing was changed.",
       "moved": "{name} is planned for Round {round}. Nobody was contacted.",
-      "drafted": "Draft evidence request saved for {name}. Nothing was sent.",
+      "drafted": "Evidence request drafted for {name}. Nothing was sent.",
       "cancelled": "Cancelled. Nothing changed.",
       "stale": "This changed since the preview. Here is the new preview.",
       "expired": "This preview has expired. Ask again.",
@@ -5398,8 +5455,8 @@
       "lead": "Competencies backed by real work for 3 or fewer of the top 10 candidates. Thin evidence is a gap to close, not a reason to reject.",
       "detail": "{job} · weight {weight}%",
       "backed": "{backed} of {of} backed",
-      "draft": "Draft evidence request",
-      "draftLabel": "Draft evidence request for {competency}, {job}",
+      "draft": "Request evidence",
+      "draftLabel": "Request evidence for {competency}, {job}",
       "none": "No thin competencies on jobs with an approved scoring guide."
     },
     "jobs": {
@@ -5466,10 +5523,10 @@
     "pageTitle": "Choose an interview time",
     "header": "Interview · {jobTitle}",
     "heading": "Choose a time for your interview",
-    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in Gulf time.",
+    "lead": "{round} for {jobTitle}. It takes about {minutes} minutes. Times are in {zone}.",
     "roundNumber": "Round {n}",
     "legend": "Times you can book",
-    "time": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock}",
+    "time": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}",
     "timeGone": "No longer available",
     "book": "Book this time",
     "booking": "Booking…",
@@ -5477,7 +5534,7 @@
     "note": "Nothing is booked until you press the button. If no time suits you, tell your recruiter.",
     "allGone": "These times are no longer available. Your recruiter will send you new ones. You do not need to do anything.",
     "taken": "That time has just gone. Choose another one.",
-    "booked": "Booked: {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time.",
+    "booked": "Booked: {at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}.",
     "bookedNext": "Keep a note of the time. Your recruiter sends you the call details before the interview.",
     "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
@@ -5487,11 +5544,11 @@
     "pageTitle": "Your interview",
     "header": "Interview · {jobTitle}",
     "heading": "Your interview",
-    "lead": "{round} for {jobTitle}. Times are in Gulf time.",
+    "lead": "{round} for {jobTitle}. Times are in {zone}.",
     "round": "Round {n}",
     "roundNamed": "Round {n}, {name}",
     "whenLabel": "When",
-    "when": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} Gulf time",
+    "when": "{at, date, weekdayLong} {at, date, dayMonthLong}, {at, time, clock} {zone}",
     "guidelines": {
       "interview-guidelines@1": {
         "heading": "Before you join",

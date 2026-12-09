@@ -1,3 +1,4 @@
+import 'server-only';
 import type { SuggestedQuestions } from '@credalent/assessment';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';

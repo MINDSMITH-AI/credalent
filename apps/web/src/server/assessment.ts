@@ -1,3 +1,4 @@
+import 'server-only';
 import type { AssessmentContract } from '@credalent/assessment';
 import { createAssessment, readAssessmentAsSystem } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';

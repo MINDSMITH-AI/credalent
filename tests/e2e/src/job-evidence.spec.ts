@@ -80,7 +80,7 @@ const row = (page: Page, name: string) => matrix(page).getByRole('row', { name: 
 test('Scenario: The matrix for Senior AI Engineer', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page);
-  await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent');
+  await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
   await expect(page.getByRole('heading', { level: 2, name: 'Evidence by competency' })).toBeVisible();
   await expect(matrix(page).getByRole('columnheader')).toHaveText(COLUMNS);
   const sara = row(page, 'Sara Al Qahtani');
@@ -193,7 +193,7 @@ for (const theme of themes) {
     await signIn(page, { email: AP });
     await openEvidence(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page).toHaveTitle('Senior AI Engineer: Evidence · Credalent');
+    await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
     await expect(matrix(page)).toBeVisible();
     await expectAccessible(page);
   });

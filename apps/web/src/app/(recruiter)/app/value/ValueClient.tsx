@@ -18,7 +18,7 @@ import { useBaselineController, useRetry } from '@/features/insights/hooks/useBa
 type Sending = { canSend: boolean; policy: FollowUpPolicy };
 
 /**
- * A thin competency's "Draft evidence request" (AIV-P2-027): the evidence requests feature's own preview, for the
+ * A thin competency's "Request evidence" (AIV-P2-027): the evidence requests feature's own preview, for the
  * top-ranked candidates its real work does not back yet. Opening drafts the messages; nothing is sent until the
  * recruiter confirms in the preview ("Not sent yet").
  */

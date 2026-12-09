@@ -1,3 +1,4 @@
+import 'server-only';
 import { calendarDate, undoable, UNDO_MS, PackError } from '@credalent/decisions';
 import { defaultTimeZone } from '@credalent/i18n';
 import { IntakeError } from '@credalent/intake';

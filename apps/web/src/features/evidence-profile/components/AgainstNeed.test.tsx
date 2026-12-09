@@ -50,15 +50,15 @@ const chipOf = (name: string) => rowOf(name).firstElementChild?.lastElementChild
 const read = () => ({
   heading: screen.getByRole('heading', { level: 3 }).textContent,
   bars: screen.getAllByRole('img').map((img) => img.getAttribute('aria-label')),
-  footnote: screen.getByText(/^Solid is proven/).textContent,
+  footnote: screen.getByText(/^Solid is backed/).textContent,
 });
 
 describe('Feature: Against what the job needs', () => {
   it.each([
-    ['LLM systems in production', 'Proven 5 of 5 · job needs 4', 'Above the needed level'],
-    ['Python service engineering', 'Proven 3 of 5 · job needs 3', 'At the needed level'],
-    ['Cost and reliability', 'Proven 1 of 5 · job needs 2', '1 short, claimed'],
-    ['Arabic and bilingual NLP', 'Proven 0 of 5 · job needs 2', '2 short, claimed'],
+    ['LLM systems in production', 'Backed 5 of 5 · job needs 4', 'Above the needed level'],
+    ['Python service engineering', 'Backed 3 of 5 · job needs 3', 'At the needed level'],
+    ['Cost and reliability', 'Backed 1 of 5 · job needs 2', '1 short, claimed'],
+    ['Arabic and bilingual NLP', 'Backed 0 of 5 · job needs 2', '2 short, claimed'],
   ])("Scenario Outline: Sara's competencies: %s shows %s and %s", (name, line, verdict) => {
     show(SARA);
     expect(rowOf(name).textContent).toBe(name + line + verdict);
@@ -72,14 +72,14 @@ describe('Feature: Against what the job needs', () => {
     );
     expect(
       within(section).getByText(
-        'Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide. Where the proven shape falls inside the needed one, there is a gap.',
+        'Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide. Where the backed shape falls inside the needed one, there is a gap.',
       ),
     ).toBeTruthy();
-    for (const legend of ['Proven by evidence', 'Claimed', 'What the job needs'])
+    for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
       expect(within(section).getByText(legend, { exact: true })).toBeTruthy();
     expect(
       within(section).getByText(
-        'Solid is proven, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
+        'Solid is backed, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
       ),
     ).toBeTruthy();
   });
@@ -92,25 +92,25 @@ describe('Feature: Against what the job needs', () => {
       .filter((img) => img.tagName === 'SPAN')
       .map((img) => img.getAttribute('aria-label'));
     expect(bars).toEqual([
-      'LLM systems in production: proven 5, claimed 5, job needs 4',
-      'Retrieval and evaluation: proven 5, claimed 5, job needs 4',
-      'Python service engineering: proven 3, claimed 4, job needs 3',
-      'Product judgement: proven 3, claimed 4, job needs 3',
-      'Cost and reliability: proven 1, claimed 4, job needs 2',
-      'Arabic and bilingual NLP: proven 0, claimed 4, job needs 2',
+      'LLM systems in production: backed 5, claimed 5, job needs 4',
+      'Retrieval and evaluation: backed 5, claimed 5, job needs 4',
+      'Python service engineering: backed 3, claimed 4, job needs 3',
+      'Product judgement: backed 3, claimed 4, job needs 3',
+      'Cost and reliability: backed 1, claimed 4, job needs 2',
+      'Arabic and bilingual NLP: backed 0, claimed 4, job needs 2',
     ]);
     expect(radar).toBe(`Radar of 6 competencies. ${bars.join('; ')}`);
   });
 
   it('Scenario: A gap with no claim reads "2 short", and the footnote promises nothing', () => {
     show(rows([['Cost and reliability', 1, 1, 3]]));
-    expect(rowOf('Cost and reliability').textContent).toBe('Cost and reliabilityProven 1 of 5 · job needs 32 short');
+    expect(rowOf('Cost and reliability').textContent).toBe('Cost and reliabilityBacked 1 of 5 · job needs 32 short');
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('At the needed level on 0 of 1 competency');
     expect(screen.queryByText(/would close/)).toBeNull();
-    // Fewer than three competencies enclose no shape: no radar, no legend, no "proven shape" sentence.
+    // Fewer than three competencies enclose no shape: no radar, no legend, no "backed shape" sentence.
     expect(screen.getAllByRole('img')).toHaveLength(1);
-    expect(screen.queryByText('Proven by evidence')).toBeNull();
-    expect(screen.queryByText(/proven shape/)).toBeNull();
+    expect(screen.queryByText('Backed by evidence')).toBeNull();
+    expect(screen.queryByText(/backed shape/)).toBeNull();
   });
 
   // SAFETY: mutation check: `row.inspected === false ?` -> `row.proven === 0 ?` (the label applied whenever proven is

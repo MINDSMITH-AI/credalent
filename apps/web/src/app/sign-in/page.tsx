@@ -8,7 +8,7 @@ import { googleConfigured } from '@/server/auth';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return { title: `${t('signIn.title')} · ${t('app.title')}` };
+  return { title: t('signIn.title') };
 }
 
 // Public: the recruiter sign-in page (AIV-P0-009). It renders even with no tenant configured, so the deploy keeps

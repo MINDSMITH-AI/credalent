@@ -4,7 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { useState } from 'react';
 import { UploadLink } from '@/features/import/components/UploadLink.tsx';
 import { useUploadLinkController } from '@/features/add-applicants/hooks/useUploadLinkController.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 
 type Opened = { token: string; jobId: string | null; jobTitle: string | null };
 

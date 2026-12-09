@@ -5,7 +5,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-006: AP's workspace "Demo" has the five demo jobs (seed.ts); Nadia's workspace has none. Not Alex's
@@ -37,9 +37,9 @@ test('Scenario: The seeded workspace shows five jobs', async ({ page }) => {
     // AIV-P1-283: the assessed candidates with a backed competency, observed; none assessed is "Not yet available".
     /^(—Not yet available|\d+ of \d+)$/,
     'Approved',
-    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Ask 3 for evidence"), or
+    // AIV-P1-321: an approved job's next action is My desk's one rule, so it is a Desk action ("Request evidence from 3"), or
     // "Add CVs" (the button, AIV-P1-165) when nothing else waits.
-    /^(Add CVs|Review top \d|Ask \d+ for evidence|Send shortlist|Decide Round 2|Open candidates)$/,
+    /^(Add CVs|Review top \d|Request evidence from \d+|Send shortlist|Decide Round 2|Open candidates)$/,
   ]);
   await expect(sae.getByRole('link', { name: 'Senior AI Engineer' })).toHaveAttribute(
     'href',
@@ -74,11 +74,13 @@ test('Scenario: Filter to rubrics not approved, by keyboard, kept in the URL', a
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeChecked();
-  await page.getByRole('link', { name: 'Add a job' }).focus();
-  // The intro's two definitions (AIV-P1-383) are buttons in the tab order, before the filter.
+  await hydrated(page.getByRole('radio', { name: 'All 5' }));
+  // The intro's two definitions (AIV-P1-383) and the header's Add a job link come before the filter in the tab order.
+  await page.getByRole('button', { name: 'What is a scoring guide?' }).focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'What is a scoring guide?' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'What is Observed?' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Add a job' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -112,7 +114,7 @@ for (const theme of themes) {
     await expect(page.getByRole('radio', { name: 'All 5' })).toBeVisible();
     await expectAccessible(page);
     // The stage, evidence and needs-your-action figures move with what other specs on this database do (AIV-P1-283), and
-    // so does a next action read from My desk ("Ask 3 for evidence", AIV-P1-321); a next action that is a button stays.
+    // so does a next action read from My desk ("Request evidence from 3", AIV-P1-321); a next action that is a button stays.
     const table = page.getByRole('table', { name: 'Jobs' });
     await expect(page).toHaveScreenshot(`jobs-list-${theme}.png`, {
       fullPage: true,

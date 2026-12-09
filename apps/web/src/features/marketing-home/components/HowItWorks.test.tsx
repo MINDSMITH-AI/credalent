@@ -31,7 +31,7 @@ describe('Feature: How it works', () => {
       'Agree what matters',
       'Collect the work',
       'See why each person ranks where they do',
-      'Interview only what is unproven',
+      'Interview only what is not yet backed',
       'Decide with the pack in front of you',
     ]);
     // Scenario: Safety principles are in the steps

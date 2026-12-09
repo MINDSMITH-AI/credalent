@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { AuditLog } from '@/features/ops/components/AuditLog.tsx';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 
 // Shown inside the layout, which has already checked the policy; it holds no log data.
 export default async function AuditLoading() {

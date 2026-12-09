@@ -109,7 +109,7 @@ describe('Scenario: Her jobs, each with its best match and one next action', () 
     ]);
     expect(href('Decide Round 2: Senior AI Engineer')).toBe('/app/jobs/ai/packs/p2');
     expect(href('Review top 3: Senior Product Manager')).toBe('/app/jobs/pm/candidates');
-    expect(href('Ask 3 for evidence: Staff Backend Engineer')).toBe('/app/jobs/sb/candidates');
+    expect(href('Request evidence from 3: Staff Backend Engineer')).toBe('/app/jobs/sb/candidates');
     expect(href('Add CVs: Senior Product Designer')).toBe('/app/jobs/pd/import');
     // No client: the CVs alone. Nobody assessed: no figure, never a made-up 0 (AGENTS.md 1.7).
     expect(screen.getByText('21 CVs · 11 assessed')).toBeTruthy();

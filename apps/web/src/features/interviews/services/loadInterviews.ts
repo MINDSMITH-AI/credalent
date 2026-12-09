@@ -1,3 +1,4 @@
+import 'server-only';
 import { defaultTimeZone } from '@credalent/i18n';
 import { scorecardDueDays, type InterviewFilter, type InterviewView } from '@credalent/interviews';
 import { log } from '@credalent/observability';
@@ -292,6 +293,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       reminded: await remindedAlready(ctx, open),
       canInvite: outboundOn(),
       canCopy: getCopyableTexts() !== null,
+      workWeek: (await getWorkspaces().getSettings(ctx)).workWeek,
     };
   });
   return result && result.value;

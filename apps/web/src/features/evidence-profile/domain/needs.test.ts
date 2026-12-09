@@ -87,7 +87,7 @@ describe('needRows: inspected (AIV-P1-257)', () => {
     expect(inspected(evidence)).toBe(expected);
   });
 
-  it('something behind the proven level is inspected, whatever the evidence list holds', () => {
+  it('something behind the backed level is inspected, whatever the evidence list holds', () => {
     expect(inspected([], ['repo'])).toBe(true);
   });
 
@@ -127,14 +127,14 @@ const levels = (proven: number[], claimed: number[]) =>
   claimedLevels(proven.map((p, i) => ({ ...row(p, claimed[i] ?? 0, 3), competencyId: `c${i}` })));
 
 describe('radarShape', () => {
-  it("draws the artboard's proven shape for Sara's six levels", () => {
+  it("draws the artboard's backed shape for Sara's six levels", () => {
     expect(radarShape([5, 5, 3, 3, 1, 0])).toBe('270,70 365.3,125 327.2,213 270,246 250.9,191 270,180');
   });
 
   // AIV-P1-172 "The claimed outline is a whole shape".
   it('plots the claimed outline at max(proven, claimed), one closed shape never inside the proven one', () => {
     expect(levels([1, 2, 0, 3, 1, 2], [3, 2, 0, 3, 4, 2])).toEqual([3, 2, 0, 3, 4, 2]);
-    // A stored claimed level below the proven one (no claim on record) still follows the proven shape.
+    // A stored claimed level below the proven one (no claim on record) still follows the backed shape.
     expect(levels([1, 2, 3], [0, 0, 4])).toEqual([1, 2, 4]);
   });
 });

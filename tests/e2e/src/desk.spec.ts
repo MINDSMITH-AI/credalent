@@ -46,7 +46,7 @@ const competency = (name: string, weightPercent: number): Competency => ({
   origin: 'from_description',
 });
 
-// [name, proven level per competency (weights 50, 30, 20), verified level of the first]: backed 82, 78, 74 with over
+// [name, backed level per competency (weights 50, 30, 20), verified level of the first]: backed 82, 78, 74 with over
 // half verified (Interview); 70 and 64 with none verified (Verify first); 52 (Maybe); Youssef not assessed.
 const CAST = [
   ['Priya Nair', [5, 4, 2], 5],
@@ -172,7 +172,7 @@ async function openDesk(page: Page, theme: 'light' | 'dark', email = creator) {
   await page.context().addCookies([{ name: 'theme', value: theme, url: test.info().project.use.baseURL ?? '' }]);
   await signIn(page, { email });
   await page.goto('/app');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible({
+  await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible({
     timeout: 15_000,
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -255,7 +255,7 @@ test("Scenario: Faisal Client, granted only Dune's job, sees only Staff Backend 
   // A hiring owner adds no CVs and gets no invite, reminder or shortlist cards: the job's action only opens it.
   await expect(page.getByRole('link', { name: 'Open candidates: Staff Backend Engineer' })).toBeVisible();
   await expect(
-    page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Ask \d+ for evidence)/ }),
+    page.getByRole('link', { name: /^(Add CVs|Send shortlist|Review top|Request evidence from \d+)/ }),
   ).toHaveCount(0);
   await expectAccessible(page);
 });

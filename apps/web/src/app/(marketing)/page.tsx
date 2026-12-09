@@ -1,16 +1,19 @@
 import { offeredJobTypes } from '@credalent/jobs';
+import { PublicFooter } from '@credalent/ui';
 import { log } from '@credalent/observability';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { ReactNode } from 'react';
 import { HowItWorks } from '@/features/marketing-home/components/HowItWorks.tsx';
 import { MarketingHome } from '@/features/marketing-home/components/MarketingHome.tsx';
 import { RoleFamilies } from '@/features/marketing-home/components/RoleFamilies.tsx';
-import { SiteFooter } from '@/features/marketing-home/components/SiteFooter.tsx';
 import { TrustAndPilot } from '@/features/marketing-home/components/TrustAndPilot.tsx';
 import { ScrollSweep } from '@/features/marketing-home/components/ScrollSweep.tsx';
+import { column } from '@/features/marketing-home/domain/layout.ts';
+import { links, policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { citeExact, heroCandidate as h } from '@/features/marketing-home/domain/hero.ts';
 import { howSteps, trustPrinciples } from '@/features/marketing-home/domain/sections.ts';
 import { pilotMode } from '@/server/flags';
+import { ThemeControl } from '../ThemeControl.tsx';
 import { getCatalogue } from '@/server/jobs';
 // The website's motion stylesheet: here, because a feature's components/ holds .tsx only (ADR-003).
 import './marketing.css';
@@ -42,15 +45,21 @@ export default async function WebsitePage() {
   return (
     <MarketingHome
       footer={
-        <SiteFooter
-          wordmark={t('app.title')}
-          signIn={t('home.signIn')}
-          footerLabel={t('home.footer.label')}
-          howItWorks={t('home.nav.howItWorks')}
-          roles={t('home.nav.roles')}
-          trust={t('home.nav.trust')}
+        <PublicFooter
+          columnClassName={column}
+          navLabel={t('publicShell.footer.label')}
+          links={[
+            { label: t('home.nav.howItWorks'), href: links.howItWorks },
+            { label: t('home.nav.roles'), href: links.roles },
+            { label: t('home.nav.trust'), href: links.trust },
+            { label: t('home.signIn'), href: links.signIn },
+            ...(pilotMode() ? [] : [{ label: t('home.nav.candidates'), href: links.candidates }]),
+            ...policyLinks.map(({ key, href }) => ({ label: t(`publicShell.footer.${key}`), href })),
+          ]}
           // shortcut: the year is read from the system clock here; take it from the Clock port when the web app has one.
-          copyright={t('home.footer.copyright', { year: new Date().getUTCFullYear() })}
+          copyright={t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() })}
+          residency={t('publicShell.footer.residency')}
+          themeControl={<ThemeControl />}
         />
       }
       labels={{

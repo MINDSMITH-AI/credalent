@@ -22,7 +22,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // what was tested, adds to the shortlist (a decision pack) and corrects a name. A workspace of its own, so nothing here moves anybody another spec reads: a Senior AI Engineer job
 // with an approved scoring guide of six competencies (so the radar has labels on every side); "Maria Santo" (her name read
 // one letter short), Daniel Novak and Priya Nair assessed from real evidence to the same score, ranked in that order
-// (the first assessed leads a tie), each with "Retrieval and evaluation" resting on a CV claim and the rest unproven;
+// (the first assessed leads a tie), each with "Retrieval and evaluation" resting on a CV claim and the rest not yet backed;
 // and Omar Al Suwaidi, not yet scored.
 
 let creator: string;
@@ -192,7 +192,7 @@ for (const theme of themes) {
     await signIn(page, { email: creator });
     await page.goto(interviewsTab());
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page).toHaveTitle('Senior AI Engineer: Interviews · Credalent');
+    await expect(page).toHaveTitle('Interviews · Senior AI Engineer · Credalent');
     await expect(
       page.getByText(
         'No candidate is invited to interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.',
@@ -202,7 +202,7 @@ for (const theme of themes) {
     await expectAccessible(page);
     await page.getByRole('link', { name: 'Go to ranking' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+    await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
     await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
   });
 

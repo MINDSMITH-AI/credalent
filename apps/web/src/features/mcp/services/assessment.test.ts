@@ -234,7 +234,7 @@ describe('get_ranking', () => {
         text: '90 of 100 backed by evidence · up to 95 if claims hold',
       },
       reason: {
-        text: 'Largest part of the evidence score: LLM systems, proven at 4 of 5.',
+        text: 'Largest part of the evidence score: LLM systems, backed at 4 of 5.',
         claim: false,
         citation: {
           kind: 'Repository',
@@ -393,7 +393,7 @@ describe('get_candidate_evidence', () => {
     });
     expect(out.competencies[0]).toMatchObject({
       name: 'Evaluation design',
-      text: 'Proven 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
+      text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
       // The inspected item’s limit; the claim beside it states none, nothing was inspected.
       limits: ['Authorship unverified.'],
     });
@@ -420,7 +420,7 @@ describe('get_candidate_evidence', () => {
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     const llm = out.competencies.find((c) => c.name === 'LLM systems');
     // Work was looked at (the contradicted item), so it is a shortfall, as on the profile (AIV-P1-257).
-    expect(llm?.text).toBe('Proven 0 of 5. Up to 3 if claims hold. The job needs 3: 3 short.');
+    expect(llm?.text).toBe('Backed 0 of 5. Up to 3 if claims hold. The job needs 3: 3 short.');
     expect(llm?.evidence[0]).toMatchObject({
       counts: 'claimed',
       strength: 'Claim only',
@@ -459,7 +459,7 @@ describe('get_candidate_evidence', () => {
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     expect(out.competencies.find((c) => c.name === 'LLM systems')?.text).toBe(
-      'Proven 0 of 5. Up to 0 if claims hold. The job needs 3: 3 short.',
+      'Backed 0 of 5. Up to 0 if claims hold. The job needs 3: 3 short.',
     );
   });
 

@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react';
+
+export type PageHeaderProps = {
+  /** A back link or breadcrumb above the title ("Jobs / Senior AI Engineer"): the page passes its own nav. */
+  breadcrumb?: ReactNode;
+  /** The page's one H1: the same words as its navigation label. */
+  title: ReactNode;
+  /** One line under the title: what the page is for, or the record's tags. */
+  description?: ReactNode;
+  /** The page's buttons, at the right; one primary at most (DESIGN.md). Below the title on a phone. */
+  actions?: ReactNode;
+  /** The title's element: a page uses the H1; the gallery demo sits under its own headings and uses h2. */
+  as?: 'h1' | 'h2';
+};
+
+/** The header every recruiter page starts with (AIV-P1-338): back link, H1, one line, actions. */
+export function PageHeader({ breadcrumb, title, description, actions, as: Title = 'h1' }: PageHeaderProps) {
+  return (
+    <div className="mb-6 flex flex-col gap-2.5">
+      {breadcrumb}
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Title className="font-display text-title tracking-tight">{title}</Title>
+          {description && <div className="max-w-prose text-body text-text-2">{description}</div>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2 md:shrink-0 md:justify-end">{actions}</div>}
+      </div>
+    </div>
+  );
+}

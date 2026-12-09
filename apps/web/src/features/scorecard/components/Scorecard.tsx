@@ -19,6 +19,7 @@ import {
   Card,
   EvidenceHighlight,
   Label,
+  PageHeader,
   PreviewBanner,
   RadioGroup,
   SegmentedControl,
@@ -30,7 +31,6 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LimitLine, Standing } from '@/features/evidence-profile';
-import { PageHeader } from '@/features/shell';
 import type { ScorecardCompetency, ScorecardData, SubmitOutcome } from '../domain/scorecard.ts';
 
 // AIV-P2-004: the Interview artboard (docs/01-design/artboards/Interview.dc.html): breadcrumb, title, subtitle and "Save

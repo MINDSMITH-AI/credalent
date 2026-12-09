@@ -174,7 +174,7 @@ async function signedIn(page: Page, theme: 'light' | 'dark', path: string) {
 
 // AIV-P1-266: the action cards, where the requests not delivered stay (one card each).
 const waitingOnYou = (page: Page) => page.getByRole('region', { name: 'What needs you today' });
-const desk = /^Good (morning|afternoon|evening)$/;
+const desk = 'My desk';
 
 for (const theme of themes)
   test(`Scenario: A bounced email marks the request "Not delivered" and My desk lists it, oldest first (${theme}, axe)`, async ({

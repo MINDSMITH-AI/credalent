@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import type { FilesContract } from '@credalent/files';
 import { createBlobStore, createCleanFileReader, createCvLinkFetcher, createFiles } from '@credalent/files/composition';

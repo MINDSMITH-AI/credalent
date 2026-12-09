@@ -1,6 +1,6 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { PacksList } from '@/features/decision-pack/components/PacksList.tsx';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 
 export default async function PacksLoading() {
   const t = await getTranslations(defaultLocale, defaultTimeZone);

@@ -50,9 +50,12 @@ for (const [name, oauthHost] of [
 test('retries until the new commit is live and ready', async () => {
   let calls = 0;
   const app = await serve((req, res) => {
-    if (req.url === '/api/health') calls += 1;
-    const live = calls >= 3; // the old revision answers first, then the new one
-    res.writeHead(req.url === '/api/ready' && !live ? 503 : 200, { 'content-type': 'application/json' });
+    const health = req.url.startsWith('/api/health');
+    if (health) calls += 1;
+    const live = calls >= 3; // the old revision answers first (409: not the asked commit), then the new one
+    res.writeHead(health && !live ? 409 : req.url === '/api/ready' && !live ? 503 : 200, {
+      'content-type': 'application/json',
+    });
     res.end(JSON.stringify({ commit: live ? 'new' : 'old' }));
   });
   try {
@@ -102,7 +105,7 @@ for (const [name, status, type] of [
 test('a hanging request times out and the loop retries', { timeout: 5_000 }, async () => {
   let calls = 0;
   const app = await serve((req, res) => {
-    if (req.url === '/api/health') calls += 1;
+    if (req.url.startsWith('/api/health')) calls += 1;
     if (calls === 1) return; // the first health request never answers, as on a cold start
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ commit: 'new' }));

@@ -1,3 +1,4 @@
+import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';

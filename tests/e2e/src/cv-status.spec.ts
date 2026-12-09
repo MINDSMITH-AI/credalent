@@ -176,7 +176,7 @@ const row = (page: Page, name: string) => table(page).getByRole('row').filter({ 
 async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto(`/app/jobs/${jobId}/candidates`);
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 15_000 });
   // The list opens on its first seven rows; this spec checks all eight.
   // The button shows before the page hydrates under next dev; click until all eight rows (plus the header) are there.
   // Not "Reading the CV…": later tests of this serial file have scored that CV, so no row says it any more.

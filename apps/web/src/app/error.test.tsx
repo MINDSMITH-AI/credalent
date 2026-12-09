@@ -4,21 +4,57 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import CandidateErrorPage from './(candidate)/error.tsx';
+import ClientErrorPage from './(client)/error.tsx';
+import OpsErrorPage from './(ops)/ops/error.tsx';
+import RecruiterErrorPage from './(recruiter)/app/error.tsx';
 import RootErrorPage from './error.tsx';
 
 afterEach(cleanup);
 
-describe('Scenario: A crash shows a safe error page', () => {
-  it('says something went wrong, offers Try again, and shows none of the error text', async () => {
-    const retry = vi.fn();
-    render(
-      <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
-        <RootErrorPage error={new Error('select * from candidates failed for sara@example.com')} retry={retry} />
-      </IntlProvider>,
-    );
-    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong. Try again.' })).toBeDefined();
+const fetchSpy = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+vi.stubGlobal('fetch', fetchSpy);
+
+const secret = 'select * from candidates failed for sara@example.com';
+const crash = Object.assign(new Error(secret), { digest: 'a1b2c3' });
+
+async function show(Page: (props: { error: unknown; retry: () => void }) => React.ReactNode, retry = vi.fn()) {
+  render(
+    <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
+      <Page error={crash} retry={retry} />
+    </IntlProvider>,
+  );
+  return retry;
+}
+
+describe('Scenario Outline: A server error shows a reference and the surface’s own wording', () => {
+  it.each([
+    ['site', RootErrorPage, 'Go to Credalent'],
+    ['candidate site', CandidateErrorPage, 'Browse jobs'],
+    ['recruiter app', RecruiterErrorPage, 'Go to your desk'],
+    ['client link', ClientErrorPage, 'Ask the recruiter who sent the link'],
+    ['operations', OpsErrorPage, 'Go to overview'],
+  ])('%s: title, code, reference, actions and none of the error text', async (_surface, Page, action) => {
+    const retry = await show(Page);
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong on our side' })).toBeDefined();
+    expect(screen.getByText('500')).toBeDefined();
+    expect(screen.getByText('Reference a1b2c3')).toBeDefined();
+    expect(screen.getByText(action)).toBeDefined();
     expect(document.body.textContent).not.toMatch(/select|candidates|example\.com/);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('hides the reference line when there is no digest and still reports the surface', async () => {
+    render(
+      <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
+        <RootErrorPage error={new Error(secret)} retry={vi.fn()} />
+      </IntlProvider>,
+    );
+    expect(document.body.textContent).not.toMatch(/Reference/);
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      '/api/client-error',
+      expect.objectContaining({ body: JSON.stringify({ surface: 'site' }) }),
+    );
   });
 });

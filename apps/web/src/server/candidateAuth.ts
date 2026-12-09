@@ -1,3 +1,4 @@
+import 'server-only';
 import NextAuth from 'next-auth';
 import { cookies } from 'next/headers';
 import type { NextFetchEvent, NextRequest } from 'next/server';

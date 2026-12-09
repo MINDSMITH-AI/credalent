@@ -1,0 +1,45 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { Logo } from './Logo.tsx';
+import { PublicFooter } from './PublicFooter.tsx';
+import { PublicHeader } from './PublicHeader.tsx';
+
+describe('Logo (AIV-P1-334)', () => {
+  it('is the tile and the wordmark, and the tick is the only highlighter', () => {
+    const { container } = render(<Logo wordmark="Credalent" />);
+    expect(screen.getByText('Credalent')).toBeTruthy();
+    expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(container.innerHTML.match(/(?:stroke|fill|bg|text)-hl/g)).toEqual(['stroke-hl']);
+  });
+
+  it('adds a suffix lockup only when asked', () => {
+    const { rerender } = render(<Logo wordmark="Credalent" />);
+    expect(screen.queryByText('for candidates')).toBeNull();
+    rerender(<Logo wordmark="Credalent" suffix="for candidates" />);
+    expect(screen.getByText('for candidates')).toBeTruthy();
+  });
+});
+
+describe('PublicHeader and PublicFooter', () => {
+  it('the header has a labelled Menu button and the footer a landmark with the links and the theme control', () => {
+    render(
+      <>
+        <PublicHeader columnClassName="col" logo={<a href="#home">Home</a>} menuLabel="Menu" navLabel="Site">
+          <a href="#jobs">Jobs</a>
+        </PublicHeader>
+        <PublicFooter
+          columnClassName="col"
+          copyright="© 2026 Credalent"
+          residency="Data stays in the UAE"
+          navLabel="Footer"
+          links={[{ label: 'Privacy', href: '#privacy' }]}
+          themeControl={<button type="button">Theme</button>}
+        />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+    expect(screen.getByRole('contentinfo').textContent).toContain('Data stays in the UAE');
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('#privacy');
+    expect(screen.getByRole('button', { name: 'Theme' })).toBeTruthy();
+  });
+});

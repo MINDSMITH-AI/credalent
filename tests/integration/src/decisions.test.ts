@@ -253,7 +253,7 @@ beforeAll(async () => {
   arjun = await apply(w1, ALEX, seniorAi.jobId, 'Arjun Menon');
   huda = await apply(w1, ALEX, seniorAi.jobId, 'Huda Al Mansoori');
   // Given Sara Al Qahtani's backed score is 87 "up to 100" (every competency needs level 3, AIV-P1-271): 40 + 40 in
-  // full and a third of 20 proven, and a claim that would meet the rest.
+  // full and a third of 20 backed, and a claim that would meet the rest.
   const first = await assess(w1, ALEX, seniorAi, sara, [
     [0, 5, 'proven'],
     [1, 3, 'proven'],

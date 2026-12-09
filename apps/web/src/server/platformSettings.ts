@@ -1,3 +1,4 @@
+import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import type { OpsSettingsContract } from '@credalent/ops';
 import { createOpsSettings } from '@credalent/ops/composition';

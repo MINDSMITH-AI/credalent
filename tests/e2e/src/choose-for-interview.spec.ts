@@ -18,7 +18,7 @@ import { approvedWorkspace } from './workspaces.ts';
 // AIV-P1-114, a step of J3: the recruiter chooses who to interview from the ranking, after a preview, and finds them on
 // the Interviews page. This spec has a workspace of its own, so a confirmed choice moves nobody another spec reads: a
 // Senior AI Engineer job with an approved scoring guide, Daniel Novak and Priya Nair assessed from real evidence at 55 (their
-// gaps: Cost and reliability, unproven; Retrieval and evaluation, a claim), and Omar Al Suwaidi and Maria Santos not
+// gaps: Cost and reliability, not yet backed; Retrieval and evaluation, a claim), and Omar Al Suwaidi and Maria Santos not
 // yet scored. The scores follow the scoring formula, not the ticket's illustrative 55 and 49.
 
 let creator: string;
@@ -124,7 +124,7 @@ async function openRanking(page: Page) {
   await signIn(page, { email: creator });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // The rows have streamed in, so focus stays where it is put.
   await expect(table.getByRole('checkbox', { name: /^Select / })).toHaveCount(5);
@@ -175,7 +175,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(
     page.getByText('2 people chosen for interview. They are on the Interviews page, not scheduled yet.'),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 }); // the action's first call compiles it in the dev server
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const row = table.getByRole('row').filter({ hasText: name });
     // AIV-P2-007: the row shows their round, with no time yet, and where to schedule it.

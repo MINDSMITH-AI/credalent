@@ -105,9 +105,9 @@ function setup(answer: unknown, more: Partial<TradeoffPorts> & { failure?: numbe
 
 const cite = (sourceId: string, quote: string) => ({ sourceId, quote });
 // Sources as sent: S1 Sara's facts, S2 her harness (e1); S3 Huda's facts, S4 her pipeline (e3).
-const SARA_CHECKED = 'is the only one compared with independently checked work on Retrieval and evaluation.';
+const SARA_CHECKED = 'is the only one compared with verified work on Retrieval and evaluation.';
 const SARA_CLAIMS = 'still rests on claims for Arabic and bilingual NLP.';
-const HUDA_ONLY = 'is the only one compared with independently checked work on Arabic and bilingual NLP.';
+const HUDA_ONLY = 'is the only one compared with verified work on Arabic and bilingual NLP.';
 const HUDA_BELOW = 'is below the level the job needs on Retrieval and evaluation.';
 const answerOf = (sara: object[], huda: object[]) => ({
   candidates: [
@@ -139,7 +139,7 @@ describe('the facts of a comparison', () => {
   it('says "has", not "the only one", of work another compared candidate has checked too', () => {
     const both = [snapshot('huda'), { ...snapshot('huda'), candidateId: 'other' }];
     const facts = tradeoffFacts(both, NAMES, [EVIDENCE['huda'] ?? [], EVIDENCE['huda'] ?? []]);
-    expect(facts[0]?.lines[0]).toBe('has independently checked work on Arabic and bilingual NLP.');
+    expect(facts[0]?.lines[0]).toBe('has verified work on Arabic and bilingual NLP.');
   });
 });
 
@@ -200,7 +200,7 @@ describe('Scenario: Trade-offs cite evidence', () => {
       [
         {
           text: 'has the strongest evidence of the candidates.',
-          citations: [cite('S1', 'independently checked work')],
+          citations: [cite('S1', 'verified work')],
         },
         { text: 'is a better fit than the others and should be advanced.', citations: [cite('S2', 'authored')] },
       ],

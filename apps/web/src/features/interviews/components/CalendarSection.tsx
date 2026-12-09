@@ -11,7 +11,8 @@
 // - the legend says "Suggested time", as the rest of the page does, not "Suggested slot";
 // - an interview is drawn 45 minutes long, the one length the product has;
 // - the hours stand in the body face, and the legend keeps to one row from a laptop's width up (AIV-P1-380);
-// - Monday to Friday for every workspace: workspaces have no country yet.
+// - the days follow the workspace's work week (Mon to Fri, Sun to Thu or 7 days, AIV-P1-354); a day outside it that
+//   holds an interview is drawn with the note "Outside your work week".
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, SegmentedControl, Tooltip } from '@credalent/ui';
 import dynamic from 'next/dynamic';

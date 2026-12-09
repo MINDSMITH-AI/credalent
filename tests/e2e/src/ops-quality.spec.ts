@@ -42,7 +42,7 @@ for (const theme of themes) {
     const response = await page.goto('/ops/quality');
     expect(response?.status()).toBe(200);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page).toHaveTitle('Scoring quality');
+    await expect(page).toHaveTitle('Scoring quality · Credalent operations');
     await expect(page.getByRole('heading', { level: 1, name: 'Scoring quality' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Scoring quality' })).toHaveAttribute('aria-current', 'page');
     for (const label of ['Helpful', 'Corrected', 'Interviews confirming prior evidence'])

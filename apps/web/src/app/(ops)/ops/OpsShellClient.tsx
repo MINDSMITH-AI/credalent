@@ -5,13 +5,13 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { OpsShell, type OpsShellProps } from '@/features/ops/components/OpsShell.tsx';
 import { activeOpsSection } from '@/features/ops/domain/ops.ts';
-import type { Theme } from '@/features/shell/domain/shell.ts';
+import type { ThemeChoice } from '@/features/shell/domain/shell.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 
 type Props = Pick<OpsShellProps, 'sections' | 'operator'> & {
   labels: Omit<OpsShellProps['labels'], 'theme'>;
-  theme: Theme;
+  theme: ThemeChoice;
   children: ReactNode;
 };
 

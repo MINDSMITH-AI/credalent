@@ -1,3 +1,4 @@
+import 'server-only';
 import { env, type WebEnv } from './env';
 
 /** Exits with code 1, logging only the names of missing or invalid variables, when the configuration is wrong. */

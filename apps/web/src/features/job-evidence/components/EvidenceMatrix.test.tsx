@@ -170,7 +170,7 @@ describe('EvidenceMatrix', () => {
     expect(screen.queryByRole('button', { name: /Request evidence/ })).toBeNull();
   });
 
-  // AIV-P1-278: with anyone backed 0, the next step is to ask for evidence, never "Calibrate".
+  // AIV-P1-278: with anyone backed 0, the next step is to request evidence, never "Calibrate".
   it('Scenario: The Evidence tab points to evidence, not Calibrate', async () => {
     const onRequest = vi.fn();
     const unbacked = rows.map((row) => ({

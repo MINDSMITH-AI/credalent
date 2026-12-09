@@ -17,9 +17,8 @@ import { useScheduleController } from '@/features/interviews/hooks/useScheduleCo
 import { useStartController } from '@/features/interviews/hooks/useStartController.ts';
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Button } from '@credalent/ui';
+import { Button, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
@@ -34,7 +33,11 @@ export function InterviewsClient({
   const clock = useNow(read.now);
   const data = { ...read, ongoing: inListOrder(atNow(read.ongoing, clock.now, timeZone)) };
   // The calendar shows the list's own rows, so it shows no more than the list (AIV-P1-305).
-  const calendar = useInterviewCalendarController([...data.ongoing, ...data.completed, ...data.cancelled], clock);
+  const calendar = useInterviewCalendarController(
+    [...data.ongoing, ...data.completed, ...data.cancelled],
+    clock,
+    read.workWeek,
+  );
   const schedule = useScheduleController(
     data.interviewers ?? [],
     undefined,

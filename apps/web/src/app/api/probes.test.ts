@@ -7,28 +7,38 @@ vi.mock('@credalent/db/client', () => ({ isReachable, createDb }));
 beforeEach(() => {
   vi.stubEnv('APP_ENV', 'dev');
   vi.stubEnv('COMMIT_SHA', 'abc1234');
+  vi.stubEnv('AUTH_URL', 'https://app.credalent.example');
   vi.stubEnv('DATABASE_URL', 'postgres://aivera_app@db.example:5432/aivera');
   isReachable.mockReset();
 });
 
 describe('GET /api/health', () => {
-  it('returns 200 with the commit and environment, without touching the database', async () => {
+  // SAFETY: mutation check: put the commit and environment back in the body -> this test failed
+  it('returns 200 with the status only, without touching the database', async () => {
     const { GET } = await import('./health/route');
-    const response = GET();
+    const response = GET(new Request('http://x/api/health'));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: 'ok', commit: 'abc1234', env: 'dev' });
+    expect(await response.json()).toEqual({ status: 'ok' });
     expect(createDb).not.toHaveBeenCalled();
     expect(isReachable).not.toHaveBeenCalled();
+  });
+
+  it('confirms a commit it is told and refuses another, without printing either', async () => {
+    const { GET } = await import('./health/route');
+    expect(GET(new Request('http://x/api/health?commit=abc1234')).status).toBe(200);
+    const other = GET(new Request('http://x/api/health?commit=zzz'));
+    expect(other.status).toBe(409);
+    expect(JSON.stringify(await other.json())).not.toMatch(/abc1234/);
   });
 });
 
 describe('GET /api/ready', () => {
-  it('returns 503 naming postgres when the database does not answer within 2 seconds', async () => {
+  it('returns 503 with the status only when the database does not answer within 2 seconds', async () => {
     isReachable.mockResolvedValue(false);
     const { GET } = await import('./ready/route');
     const response = await GET();
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ status: 'unavailable', failing: ['postgres'] });
+    expect(await response.json()).toEqual({ status: 'unavailable' });
     expect(isReachable).toHaveBeenCalledWith(expect.anything(), 2000);
   });
 

@@ -4,7 +4,7 @@
 // - the dialog, its preview and the offer's state under the name are not drawn: they follow the Schedule dialog, the
 //   invitation preview and the evidence request's copy-link panel (AIV-P1-204);
 // - once asked, "Reminder set for 17:00" takes the reminder button's place: the artboard draws no later state.
-import { useTranslations, zoneLabel } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { INTERVIEW_MINUTES } from '@credalent/notifications';
 import {
   Button,
@@ -47,6 +47,7 @@ export function LetPickButton({ row, times }: { row: InterviewRow; times: string
 /** The person's open offer, or that its times are gone; nothing with none. */
 export function OfferStatus({ row }: { row: InterviewRow }) {
   const t = useTranslations('interviews.timeOffer');
+  const zone = zoneLabel(useTimeZone());
   const found = use(TimeOfferActions).offer?.offers[row.id];
   if (!found) return null;
   return (
@@ -54,7 +55,7 @@ export function OfferStatus({ row }: { row: InterviewRow }) {
       {found.state === 'waiting' ? (
         <>
           <StatusBadge status="informational" label={t('waiting')} />
-          {t('until', { at: new Date(found.until) })}
+          {t('until', { at: new Date(found.until), zone })}
         </>
       ) : (
         <>
@@ -143,6 +144,7 @@ function Times({ view }: { view: TimeOfferView }) {
           interviewer:
             view.interviewers.find((each) => each.value === view.interviewerUserId)?.label ?? t('anInterviewer'),
           clashAt: new Date(problem.clashAt),
+          zone: zoneLabel(view.timeZone),
         })
       : problem.error === 'noTime' ||
           problem.error === 'tooMany' ||
@@ -259,7 +261,7 @@ function Preview({
           [facts('round'), row.roundName ?? facts('roundNumber', { n: row.round })],
           ...preview.times.map((at, i) => [
             email('time', { n: i + 1, count: preview.times.length }),
-            facts('whenValue', { at: new Date(at) }),
+            facts('whenValue', { at: new Date(at), zone: zoneLabel(view.timeZone) }),
           ]),
           [facts('length'), facts('lengthValue', { minutes: INTERVIEW_MINUTES })],
         ].map(([label, value]) => (
@@ -269,7 +271,9 @@ function Preview({
           </div>
         ))}
       </dl>
-      <p className="mt-3">{email.rich('ask', { at: new Date(preview.expiresAt), hl: (chunks) => chunks })}</p>
+      <p className="mt-3">
+        {email.rich('ask', { at: new Date(preview.expiresAt), zone: zoneLabel(view.timeZone), hl: (chunks) => chunks })}
+      </p>
       {!byLink && <p className="mt-3">{email('reply')}</p>}
     </PreviewBanner>
   );

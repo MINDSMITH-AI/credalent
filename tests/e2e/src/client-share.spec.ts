@@ -212,7 +212,8 @@ async function openPack(page: Page) {
 test('Scenario: Preview before sharing: the page the client will see, marked "Preview"', async ({ page }) => {
   await openPack(page);
   await page.getByRole('link', { name: 'Preview the client view' }).click();
-  await expect(page.getByText('Preview', { exact: true })).toBeVisible();
+  // The first visit compiles the route in the dev server; 5 s is not enough on a cold CI runner.
+  await expect(page.getByText('Preview', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('You see summaries and sources, not candidates’ raw files.')).toBeVisible();
 });
 

@@ -22,7 +22,7 @@ export async function generateMetadata({ searchParams }: PageProps<'/invite'>): 
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const { found } = await lookup((await searchParams).token);
   // shortcut: the title tests only that the invitation exists; an own-email mismatch still reads "Join a workspace".
-  return { title: found ? t('members.accept.title') : `${t('members.accept.invalidTitle')} · ${t('app.title')}` };
+  return { title: found ? t('members.accept.title') : t('members.accept.invalidTitle') };
 }
 
 // Public: an invitation link (AIV-P1-003). The token travels in the query string, which telemetry strips. Reading it

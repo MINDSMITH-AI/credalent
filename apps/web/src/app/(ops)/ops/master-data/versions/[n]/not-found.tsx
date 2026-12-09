@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { PageHeader } from '@/features/shell/components/PageHeader.tsx';
+import { PageHeader } from '@credalent/ui';
 
 // A number no published catalogue version has (a draft's included). Inside the layout, which checked the policy.
 export default async function CatalogueVersionNotFound() {
