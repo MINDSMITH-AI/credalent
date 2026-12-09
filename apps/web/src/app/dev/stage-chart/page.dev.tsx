@@ -54,10 +54,10 @@ const row = (
 // no open claim, and two dots in one column.
 const rows = [
   row(1, 'Finn Sample', 82, 82, { interview: held(3) }),
-  row(2, 'Casey Sample', 68, 84, { interview: held(1) }),
-  row(3, 'Drew Sample', 64, 76, { interview: held(1) }),
-  row(4, 'Alex Sample', 55, 78),
-  row(5, 'Eden Sample', 31, 69),
+  row(2, 'Casey Sample', 72, 86, { interview: held(1) }),
+  row(3, 'Drew Sample', 59, 70, { interview: held(1) }),
+  row(4, 'Alex Sample', 47, 73),
+  row(5, 'Eden Sample', 36, 62),
   row(6, 'Blair Sample', 0, 67, { band: { from: 60, to: 70 } }),
 ];
 

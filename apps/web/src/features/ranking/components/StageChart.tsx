@@ -21,7 +21,7 @@ import { CHART, STAGES, chartInitials, chartPoints, columnCentre, columnEdge, sc
 
 const GRID = [0, 25, 50, 75, 100];
 
-export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered: boolean }) {
+export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAssessed: boolean }) {
   const t = useTranslations('ranking');
   const tScore = useTranslations('score');
   const points = chartPoints(rows, (row) => {
@@ -31,7 +31,7 @@ export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered:
   });
   // Rows match but none is scored: say why, never "No one assessed yet" beside a footer that counts them assessed.
   const empty =
-    rows.length === 0 && filtered
+    rows.length === 0 && anyAssessed
       ? t('emptyFiltered')
       : rows.some((row) => row.noEvidence)
         ? t('noEvidence')
