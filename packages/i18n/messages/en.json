@@ -3862,13 +3862,13 @@
     "stageChart": {
       "title": "Who is ahead, and how sure are we?",
       "caption": "Left to right is the interview process. The dot is what is proven so far. The dashed line is how high the score could go if open claims hold. Each round shortens the line.",
-      "label": "Proof map: {count, plural, one {# candidate} other {# candidates}} by stage, each with the backed score and how high open claims could take it.",
+      "label": "Who is ahead: {count, plural, one {# candidate} other {# candidates}} by stage, each with the backed score and how high open claims could take it.",
       "stage": "{stage, select, 0 {Evidence assessed} 1 {Round 1 complete} 2 {Round 2 complete} other {Round 3 complete}}",
       "nobody": "Nobody yet",
       "dot": "{name}, {backed}, {range}, {stage}",
       "noClaims": "no open claims",
       "empty": "No one assessed yet",
-      "tableCaption": "The proof map as a table",
+      "tableCaption": "The chart as a table",
       "backed": "Backed score",
       "bound": "Up to, if claims hold",
       "stageColumn": "Stage"
