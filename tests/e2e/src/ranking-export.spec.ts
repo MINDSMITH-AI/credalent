@@ -18,7 +18,7 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   await signIn(page, { email: 'ap@example.com' });
   await page.goto('/app/jobs');
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
-  await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent');
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent');
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // Only the first rows show until "Show all N", and the page may refresh and fold them again: ask until all N show.
   // "Select all N shown" is the header's checkbox, not a candidate.
