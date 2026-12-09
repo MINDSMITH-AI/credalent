@@ -1,4 +1,5 @@
 'use client';
+// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: each candidate is a card (name first, then rank, score with its basis, and the other columns), none hidden; the next action is the card's last button. The match chart keeps its width and scrolls sideways in a named region with an edge fade (MatchChart).
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
 // Deviations from Simple mode's board S.3 (AIV-P1-263, docs/01-design/artboards/SimpleResults.dc.html):
@@ -234,6 +235,7 @@ export function RankingTable({
   retry?: CvRetryView | undefined;
 }) {
   const t = useTranslations('ranking');
+  const tc = useTranslations('tableCards');
   const timeZone = useTimeZone();
   const ready = view.status === 'ready' ? view : null;
   const selection = ready?.selection;
@@ -395,6 +397,13 @@ export function RankingTable({
       <DataTable
         caption={t('caption')}
         columns={columns}
+        stackBelow={{
+          title: 'candidate',
+          action: 'nextAction',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={ready?.rows ?? []}
         getRowId={(row) => row.id}
         // Claims-only rows share a tied band of the "up to" score (AIV-P1-244): a row-group header in ink names it.

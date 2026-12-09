@@ -1253,6 +1253,12 @@
     "error": "We could not load your inbox. Try again.",
     "retry": "Try again"
   },
+  "tableCards": {
+    "sortLabel": "Sort by",
+    "ascending": "ascending",
+    "descending": "descending",
+    "chartScroll": "Scroll sideways to see the whole chart"
+  },
   "zone": {
     "gulf": "Gulf time",
     "city": "{city} time"

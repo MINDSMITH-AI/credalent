@@ -102,6 +102,23 @@ for (const theme of themes) {
       await expectAccessible(page);
     });
 
+    // AIV-P1-357: the table's stacked state is cards on a phone, with a sort select and a 44 px action, axe clean.
+    test('Scenario: The stacked table shows cards at 390 px, with its action in reach', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      const state = page
+        .locator('section#table div')
+        .filter({ has: page.getByRole('heading', { name: 'Stacked as cards below 640 px (AIV-P1-357)' }) })
+        .last();
+      const cards = state.locator('li[data-card]');
+      await expect(cards).toHaveCount(3);
+      await expect(state.getByRole('table')).toHaveCount(0);
+      const action = cards.first().getByRole('link', { name: /^Open evidence/ });
+      expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect(state.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
+      expect(await state.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expectAccessible(page);
+    });
+
     // Scenario: A visual change fails until approved. Each section is its own baseline, so a diff names the component.
     for (const id of sections) {
       test(`snapshot: ${id}`, async ({ page }) => {

@@ -52,6 +52,7 @@ export type {
   DataTableProps,
   DataTableSelection,
   DataTableSort,
+  DataTableStack,
   SortDirection,
 } from './DataTable.tsx';
 export { FilterTabs } from './FilterTabs.tsx';
