@@ -75,6 +75,16 @@ describe('Scenario: Claims', () => {
     expect(screen.getByRole('img', { name: 'Daniel Novak, 55, no open claims, Evidence assessed' })).toBeTruthy();
   });
 
+  it('says why when rows match but none has evidence, and keeps unread names apart', () => {
+    show([{ ...row(1, 'Sara Al Qahtani', 0, 0), score: null, noEvidence: true }]);
+    expect(screen.getByText('No evidence to score yet')).toBeTruthy();
+    cleanup();
+    const unread = (n: number) => ({ ...row(n, 'x', 40, 50), name: null, fileName: `cv-${n}.pdf` });
+    show([unread(1), unread(2)]);
+    expect(screen.getByRole('img', { name: /^Name not read yet, cv-1\.pdf, 40/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /^Name not read yet, cv-2\.pdf, 40/ })).toBeTruthy();
+  });
+
   it('says the filters match nobody, not that no one is assessed', () => {
     show([], true);
     expect(screen.getByText('No candidates match these filters.')).toBeTruthy();

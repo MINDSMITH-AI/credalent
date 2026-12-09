@@ -3,26 +3,37 @@
 // Deviations:
 // - it draws the top 7 scored rows of the table's filtered rows, not the artboard's fixed copy, so it follows the search
 //   and the Stage filter (the filter offers intake stages, so "Not yet interviewed" is not a literal choice);
-// - each dot is a keyboard stop named "<name>, <backed>, up to <bound> if claims hold, <stage>", and the same figures
+// - each dot is a keyboard stop named "<name>, <backed>, <range>, <stage>", and the same figures
 //   follow as a table for screen readers (the artboard's one label for the whole chart has no per-dot stop);
-// - no scored row draws "No one assessed yet" and no axes (the artboard has no empty state);
+// - no scored row draws a one-line reason and no axes ("No one assessed yet", "No evidence to score yet" or "No candidates
+//   match these filters."; the artboard has no empty state), and a job with no applications shows no chart at all;
+// - the caption reads "The dot is what the evidence backs so far", not "what is proven so far" (copy lint, AIV-P1-323);
+// - a claims-only row's dashed line ends in two caps, the band's ends, as its range reads in the table;
 // - dots are kept at least 31 apart in a column so seven never overlap;
 // - the artboard's 820 px minimum width and sideways scroll stay; nothing moves, so there is no motion to switch off.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { initials } from '@/features/shell/domain/shell.ts';
-import { rowName, type CandidateRow } from '../domain/ranking.ts';
+import { labelName, type CandidateRow } from '../domain/ranking.ts';
 import { CHART, STAGES, chartPoints, columnCentre, columnEdge, scoreY } from '../domain/stageChart.ts';
 
 const GRID = [0, 25, 50, 75, 100];
 
-export function StageChart({ rows, filtered = false }: { rows: CandidateRow[]; filtered?: boolean }) {
+export function StageChart({ rows, filtered }: { rows: CandidateRow[]; filtered: boolean }) {
   const t = useTranslations('ranking');
   const tScore = useTranslations('score');
   const points = chartPoints(rows, (row) => {
-    const name = rowName(row, t('unnamed'), t('nameNotRead'));
-    return { name, initials: row.name && !row.fileName ? initials(row.name) : '?' };
+    // An unread name carries its file name, as the table's controls do, so unread rows stay apart (WCAG 2.4.6).
+    const name = labelName(row, t('unnamed'), t('nameNotReadFile', { file: row.fileName ?? '' }));
+    return { name, initials: row.name && !row.fileName ? initials(row.name) : t('stageChart.initialsUnknown') };
   });
+  // Rows match but none is scored: say why, never "No one assessed yet" beside a footer that counts them assessed.
+  const empty =
+    rows.length === 0 && filtered
+      ? t('emptyFiltered')
+      : rows.some((row) => row.noEvidence)
+        ? t('noEvidence')
+        : t('stageChart.empty');
   const stage = (column: number) => t('stageChart.stage', { stage: column });
   // The range as the table states it: the band for a claims-only row, nothing to add when no claim is open.
   const range = (p: (typeof points)[number]) =>
@@ -46,7 +57,7 @@ export function StageChart({ rows, filtered = false }: { rows: CandidateRow[]; f
         <p className="max-w-3xl text-meta text-text-2">{t('stageChart.caption')}</p>
       </div>
       {points.length === 0 ? (
-        <p className="px-5 pb-5 text-body text-text">{filtered ? t('emptyFiltered') : t('stageChart.empty')}</p>
+        <p className="px-5 pb-5 text-body text-text">{empty}</p>
       ) : (
         <div className="overflow-x-auto px-3 pb-4">
           <svg
@@ -76,7 +87,12 @@ export function StageChart({ rows, filtered = false }: { rows: CandidateRow[]; f
                       className="stroke-border"
                     />
                   )}
-                  <text x={columnCentre(c)} y={290} textAnchor="middle" className="fill-text text-body font-semibold">
+                  <text
+                    x={columnCentre(c)}
+                    y={CHART.labelY}
+                    textAnchor="middle"
+                    className="fill-text text-body font-semibold"
+                  >
                     {stage(c)}
                   </text>
                   {!points.some((p) => p.column === c) && (
@@ -108,14 +124,18 @@ export function StageChart({ rows, filtered = false }: { rows: CandidateRow[]; f
                       strokeDasharray="3 4"
                       className="stroke-text"
                     />
-                    <line
-                      x1={p.x - 7}
-                      x2={p.x + 7}
-                      y1={scoreY(p.bound)}
-                      y2={scoreY(p.bound)}
-                      strokeWidth="2"
-                      className="stroke-text"
-                    />
+                    {/* A claims-only row's cap spans its band, as its range reads in the table (AIV-P1-277). */}
+                    {[p.band?.from ?? p.bound, p.bound].map((v, i) => (
+                      <line
+                        key={i}
+                        x1={p.x - 7}
+                        x2={p.x + 7}
+                        y1={scoreY(v)}
+                        y2={scoreY(v)}
+                        strokeWidth="2"
+                        className="stroke-text"
+                      />
+                    ))}
                   </>
                 )}
                 <circle cx={p.x} cy={scoreY(p.backed)} r="15" className="fill-text" />

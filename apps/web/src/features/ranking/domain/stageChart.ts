@@ -2,7 +2,7 @@ import type { CandidateRow } from './ranking.ts';
 
 // The "Who is ahead, and how sure are we?" chart (AIV-P1-035). Pure: stage mapping and the artboard's scale.
 
-export const CHART = { width: 1000, height: 304, left: 70, right: 980, top: 24, bottom: 264 } as const;
+export const CHART = { width: 1000, height: 304, left: 70, right: 980, top: 24, bottom: 264, labelY: 290 } as const;
 export const STAGES = 4;
 /** The most dots drawn: the top of the filtered, scored rows (the table's first-7 convention). */
 const CHART_MAX = 7;
@@ -18,7 +18,7 @@ export const columnCentre = (column: number) => columnEdge(column) + columnWidth
  * The column a row sits in: the last completed round, so "Round 1 complete" is column 1 and no interview is column 0.
  * An open round N is still on the way, so it sits at N-1 (Round 1 scheduled stays in "Evidence assessed").
  */
-// shortcut: rounds past 3 stay in the third column, the artboard draws four; extend if jobs plan longer processes.
+// shortcut: a round past 3 stays in the fourth column, "Round 3 complete" (the artboard draws four); extend if jobs plan longer processes.
 export function stageColumn(interview: CandidateRow['interview']): number {
   if (!interview) return 0;
   return Math.min(interview.status === 'completed' ? interview.round : interview.round - 1, STAGES - 1);

@@ -72,14 +72,43 @@ test('Scenario: Neutral colours', async ({ page }) => {
 
 test('Scenario: Stage filter narrows the chart', async ({ page }) => {
   const { table, chart } = await openRanking(page);
-  const dots = chart.getByRole('img', { name: /if claims hold|no open claims/ });
+  // Every matching row in the table, so its scored rows are what the chart should draw (the first seven, in rank order).
+  const showAll = page.getByRole('button', { name: /^Show all/ });
+  if (await showAll.count()) await showAll.click();
+  const dotNames = async () =>
+    (
+      await chart
+        .getByRole('img', { name: /, (up to|no open claims)/ })
+        .evaluateAll((all) => all.map((g) => g.getAttribute('aria-label') ?? ''))
+    ).map((label) => label.split(', ')[0] ?? '');
+  const scoredRows = async () => {
+    const rows = await table
+      .getByRole('row')
+      .filter({ has: page.getByRole('checkbox', { name: /^Select (?!all)/ }) })
+      .all();
+    const names: string[] = [];
+    for (const row of rows) {
+      if (!/of 100 backed by evidence/.test(await row.innerText())) continue;
+      const box = await row.getByRole('checkbox').first().getAttribute('aria-label');
+      names.push((box ?? '').replace(/^Select /, ''));
+    }
+    return names.slice(0, 7);
+  };
   const stage = page.getByRole('combobox', { name: /Stage/ });
+  const before = await scoredRows();
+  await expect.poll(dotNames).toEqual(before);
   const options = await stage.locator('option').allTextContents();
-  await stage.selectOption({ index: 1 });
-  // The chart draws the filtered, scored rows (at most seven), the same people the table lists.
-  const listed = await table.getByRole('checkbox', { name: /^Select / }).count();
-  await expect(dots).toHaveCount(Math.min(listed, 7));
   expect(options.length).toBeGreaterThan(1);
+  const counts = new Set([before.length]);
+  for (const option of options.slice(1)) {
+    await stage.selectOption({ label: option });
+    await expect
+      .poll(async () => dotNames(), { message: `chart follows Stage: ${option}` })
+      .toEqual(await scoredRows());
+    counts.add((await dotNames()).length);
+  }
+  // Some stage must narrow the chart: the filter is not decoration.
+  expect(counts.size).toBeGreaterThan(1);
 });
 
 for (const theme of themes) {
