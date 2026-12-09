@@ -6,7 +6,9 @@ import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 import { getSessionUserId } from '@/server/auth';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('pageTitles.notFound') };
+  // The root layout's template does not apply to its own segment, so this page brands its title itself.
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return { title: { absolute: t('shell.titleTemplate').replace('%s', t('pageTitles.notFound')) } };
 }
 
 // Any address no route owns, and any notFound() with no closer not-found page: no id or path echoed. A signed-in

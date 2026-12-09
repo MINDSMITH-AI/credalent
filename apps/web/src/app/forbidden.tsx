@@ -12,7 +12,9 @@ import { getSessionUserId } from '@/server/auth';
 import { currentMembership, getWorkspaces } from '@/server/workspace';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('pageTitles.noAccess') };
+  // The root layout's template does not apply to its own segment, so this page brands its title itself.
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return { title: { absolute: t('shell.titleTemplate').replace('%s', t('pageTitles.noAccess')) } };
 }
 
 // What `forbidden()` renders, with HTTP 403: the request context refused the workspace, role or job (AIV-P0-010), or
