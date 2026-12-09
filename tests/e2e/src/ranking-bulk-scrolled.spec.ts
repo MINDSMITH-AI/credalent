@@ -145,8 +145,15 @@ async function openRanking(page: Page) {
   await page.getByRole('link', { name: 'Senior AI Engineer' }).click();
   await expect(page).toHaveTitle('Senior AI Engineer: Ranking · Credalent', { timeout: 15_000 });
   await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(8);
-  await expect(() => page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 })).toPass();
-  await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31);
+  await showAll(page);
+}
+
+/** Retried until the rows show: a click before React has hydrated is lost, yet finds the button. */
+async function showAll(page: Page) {
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 });
+    await expect(table(page).getByRole('checkbox', { name: /^Select / })).toHaveCount(31, { timeout: 1000 });
+  }).toPass();
 }
 
 /** Scrolls down to `name`'s row and ticks it, as a person does. */
@@ -254,7 +261,7 @@ for (const action of ['Invite to interview', 'Add to decision pack']) {
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) await expect(box(page, name)).toBeChecked();
     // Nothing changed without a confirm (AGENTS.md 1.5): the server's ranking, reloaded, shows no choice and no pack.
     await page.reload();
-    await expect(() => page.getByRole('button', { name: 'Show all 30' }).click({ timeout: 1000 })).toPass();
+    await showAll(page);
     await expect(box(page, ROW_25)).toBeChecked();
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) {
       const row = table(page).getByRole('row').filter({ hasText: name });
