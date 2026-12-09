@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { expectRefused, whileDemoted } from './refused.ts';
 
 // AIV-P1-015 J1 step: Tariq (admin of "Approvals Co", seed.ts) previews, publishes, views and unpublishes Senior AI
@@ -48,6 +48,7 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await page.reload();
+    await hydrated(publishThis(page));
     await publishThis(page).focus();
     await page.keyboard.press('Enter');
     await expect(preview).toBeVisible();
@@ -62,7 +63,7 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   await page.keyboard.press('Enter');
   await expect(publishThis(page)).toBeFocused();
   await page.reload();
-  await expect(publishThis(page)).toBeVisible();
+  await hydrated(publishThis(page)); // a click before React has hydrated the button is lost
 
   // Scenario: Publish.
   await publishThis(page).click();
@@ -87,6 +88,7 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
 
   // Scenario: Unpublish: the listing leaves the candidate site.
   await page.goBack();
+  await hydrated(page.getByRole('button', { name: 'Unpublish' }));
   await page.getByRole('button', { name: 'Unpublish' }).click();
   await expect(publishThis(page)).toBeVisible();
   await page.goto(listing);
@@ -136,6 +138,7 @@ test('Scenario: A refused "Publish" keeps the preview, its message and what was 
   await setListed(false);
   await signIn(page, { email: 'tariq@example.com' });
   await openRubric(page, 'Senior AI Engineer');
+  await hydrated(publishThis(page));
   await publishThis(page).click();
   const preview = page.getByRole('region', { name: 'Preview: what candidates will see' });
   const descriptor = preview.getByLabel('How candidates see the employer');
