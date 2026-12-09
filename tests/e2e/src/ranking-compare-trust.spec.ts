@@ -333,7 +333,7 @@ test('Scenario: A claim never wins a ★', async ({ page }) => {
   ]);
   // Maria's score is her backed score, 0, with the claim range in words (AGENTS.md 1.6, AIV-P1-328).
   await expect(
-    grid(page).getByRole('img', { name: '0 of 100 backed by evidence · up to 40 if claims hold' }),
+    grid(page).getByRole('img', { name: '0 of 100 backed by evidence · up to 40–59 if claims hold' }),
   ).toBeVisible();
   const evaluation = grid(page).getByRole('row', { name: /^Evaluation design/ });
   await expect(

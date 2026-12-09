@@ -28,13 +28,20 @@
 //   notation everywhere).
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, NeedLevelBar, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  NeedLevelBar,
+  ReviewBadge,
+  ScoreWithUncertainty,
+  ValueBasis,
+  buttonClassName,
+} from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { compareHref } from '@/features/compare/domain/compare.ts';
-import { Score } from '@/features/ranking';
-import { scoreOf } from '@/features/ranking/domain/score.ts';
+import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
 import { rowName, type CandidateRow, type Skill } from '@/features/ranking/domain/ranking.ts';
 import { gap, scored, strengths, suggestion, topPick, verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import type { CvFacts as Facts } from '../domain/cvFacts.ts';
@@ -118,7 +125,15 @@ export function GlanceSummary({
               <p className="font-display text-section font-bold text-text">
                 {t(`evidenceProfile.simple.line.${suggestionLine(score, topPick(rows) === row?.personId)}`, { name })}
               </p>
-              <Score score={scoreOf(score)} />
+              {/* The shared bar in formatScore's words; not the ranking's Score, which would import the ranking back. */}
+              <ScoreWithUncertainty
+                backed={score.backedScore}
+                upTo={score.upperBound}
+                backedLabel={() => formatScore(t, scoreOf(score)).caption}
+                captionLabel={() => formatScore(t, scoreOf(score)).caption}
+                upToLabel={() => formatScore(t, scoreOf(score)).upTo ?? ''}
+                unavailableLabel={t('score.unavailable')}
+              />
             </div>
           </div>
         )}

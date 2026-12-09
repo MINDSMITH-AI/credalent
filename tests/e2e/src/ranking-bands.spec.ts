@@ -502,7 +502,8 @@ for (const theme of themes) {
     await expect(page.getByText(/Strongest on paper/)).toHaveCount(0);
     // Never a verdict, never colour alone, never the highlighter, and never the error or amber status.
     const statuses = table(page).getByText(/^(Interview|Verify first|Maybe|Needs evidence)$/);
-    await expect(statuses).toHaveCount(7);
+    // All eight assessed are in the table (AIV-P1-322), each with its suggestion.
+    await expect(statuses).toHaveCount(8);
     for (const status of await statuses.all()) {
       expect(await status.textContent()).not.toMatch(VERDICT);
       await expect(status.locator('svg[aria-hidden="true"]')).toHaveCount(1);

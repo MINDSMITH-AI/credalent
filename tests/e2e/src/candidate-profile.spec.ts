@@ -536,7 +536,11 @@ for (const theme of themes) {
     await expect(note.getByRole('button')).toHaveCount(0);
     await expect(note.getByRole('link')).toHaveCount(0);
     // Her score is the seeded one, as the ranking lists it with the note in place (add-applicants.spec.ts).
-    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 /).first()).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'At a glance' })
+        .getByRole('img', { name: /^31 of 100 backed by evidence · up to 69 / }),
+    ).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -622,7 +626,11 @@ for (const theme of themes)
     await expect(claim.locator('mark')).toHaveCount(0);
     await expect(claim.getByRole('link')).toHaveCount(0);
     // The claim counts zero: her score is the seeded one.
-    await expect(page.getByText(/^31 of 100 backed by evidence · up to 69 /).first()).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'At a glance' })
+        .getByRole('img', { name: /^31 of 100 backed by evidence · up to 69 / }),
+    ).toBeVisible();
     // The login stays on the page: the address carries opaque ids only (AGENTS.md 1.2).
     expect(page.url()).not.toContain('maria-santos');
     await expectAccessible(page);

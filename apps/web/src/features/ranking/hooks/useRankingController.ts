@@ -17,7 +17,7 @@ import {
 } from '../domain/ranking.ts';
 import { compareHref } from '@/features/compare/domain/compare.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
-import { scored, suggestionCounts } from '../domain/simple.ts';
+import { assessedRows, scored, suggestionCounts } from '../domain/simple.ts';
 import { replaceSelectedInUrl } from '../services/selectionUrl.ts';
 
 /**
@@ -38,7 +38,7 @@ export function useRankingController({ jobId, awaitingRubric, rows, bulkActions,
   const [panelId, setPanelId] = useState<string | null>(null);
   const top = bulkActions.includes('compare') ? topRanked(rows) : null;
   // A row with no evidence to score was assessed too (AIV-P1-325): it is in the table, "Not yet scored".
-  const assessed = rows.filter((row) => row.score || row.noEvidence);
+  const assessed = assessedRows(rows);
   const shown = filterRows(assessed, filters);
   const assessing = inProgress(rows);
   // While a CV is read or assessed, the page refreshes itself until it is scored (AIV-P1-165 §7).

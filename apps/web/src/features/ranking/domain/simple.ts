@@ -37,6 +37,12 @@ export function suggestion(score: Figures): Suggestion {
 type Scored = CandidateRow & { score: CandidateScore };
 export const scored = (rows: readonly CandidateRow[]): Scored[] => rows.filter((r): r is Scored => r.score !== null);
 
+/**
+ * Everyone assessed, those with no evidence to score included (AIV-P1-325): the one count the ranking's heading, filter,
+ * footer, lead and panel use (AIV-P1-322).
+ */
+export const assessedRows = (rows: readonly CandidateRow[]) => rows.filter((r) => r.score !== null || r.noEvidence);
+
 /** How many rows each suggestion has: a row with no evidence to score needs evidence most of all (AIV-P1-325). */
 export const suggestionCounts = (rows: readonly CandidateRow[]) =>
   Object.fromEntries(

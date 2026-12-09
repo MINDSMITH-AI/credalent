@@ -237,7 +237,9 @@ test('Add CVs dialog', async ({ page }) => {
 test('Ranked candidates', async ({ page }) => {
   await open(page, ranking());
   // Every assessed candidate, one count (AIV-P1-322).
-  await expect(table(page).getByRole('checkbox', { name: /^Select all \d+ shown$/ })).toBeVisible();
+  await expect(
+    table(page).getByRole('checkbox', { name: t('ranking.bulk.selectAll', { count: ASSESSED.length }) }),
+  ).toBeVisible();
   await expectScreenAccessible(page);
 });
 

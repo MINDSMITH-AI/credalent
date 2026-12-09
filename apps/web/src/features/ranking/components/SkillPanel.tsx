@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
 import { scoreOf } from '../domain/score.ts';
-import { scored, verifiedPercent } from '../domain/simple.ts';
+import { assessedRows, scored, verifiedPercent } from '../domain/simple.ts';
 import { Score } from './Score.tsx';
 import { NotYet } from './ScoreCell.tsx';
 import { SuggestionBadge } from './RankingTable.tsx';
@@ -45,7 +45,7 @@ export function SkillPanel({
       {!row ? (
         <p className="text-body text-text-2">{t('ranking.simple.panel.none')}</p>
       ) : (
-        <Selected row={row} total={ranked.length} jobId={jobId} onInvite={onInvite} />
+        <Selected row={row} total={assessedRows(rows).length} jobId={jobId} onInvite={onInvite} />
       )}
     </section>
   );

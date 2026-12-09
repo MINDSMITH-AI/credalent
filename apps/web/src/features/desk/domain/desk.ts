@@ -221,9 +221,14 @@ export function nextAction(job: JobFacts): NextStep {
 export type PackFacts = { id: string; status: string; links: { active: number; expired: number; revoked: number } };
 export const isShared = (p: PackFacts) => p.links.active + p.links.expired + p.links.revoked > 0;
 
-/** The highest backed score and its row's claim range; ties go to the ranking's order. */
+/**
+ * The highest backed score and its row's claim range; ties go to the ranking's order. A row with no evidence to score
+ * has no score (AIV-P1-325), so it is never the highest: with only those, no one is scored yet.
+ */
 const bestOf = (rows: readonly RankingRow[]): ScoreFigures | null => {
-  const top = rows.reduce<RankingRow | undefined>((a, r) => (a && a.backedScore >= r.backedScore ? a : r), undefined);
+  const top = rows
+    .filter((r) => !r.notYetScored)
+    .reduce<RankingRow | undefined>((a, r) => (a && a.backedScore >= r.backedScore ? a : r), undefined);
   return top ? { backed: top.backedScore, upTo: top.upperBound, band: top.band } : null;
 };
 

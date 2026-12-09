@@ -41,7 +41,14 @@ export function RowMenu({
   if (empty) return null;
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape bubbles up from the menu's buttons
-    <span className="flex flex-col items-end gap-1" onKeyDown={onKeyDown}>
+    <span
+      className="flex flex-col items-end gap-1"
+      onKeyDown={onKeyDown}
+      // Focus leaving the menu (Tab past it, a click elsewhere) closes it, as a menu does.
+      onBlur={(event) => {
+        if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <IconButton
         ref={button}
         variant="ghost"

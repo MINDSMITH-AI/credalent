@@ -225,12 +225,13 @@ test('Scenario: Every assessed candidate is in the table, and a filter says what
   await expect(rows.nth(4)).toHaveText(
     /^Select Maria Santos5Maria SantosNewLargest part of the score: Retrieval and evaluation, backed at 2 of 5\.31 of 100up to 69 if claims hold/,
   );
+  // Sara, Arjun and Huda are Verify first (seed.ts).
   await page.getByRole('radio', { name: /^Verify first/ }).click();
-  const shown = await rows.count();
-  await expect(page.getByText(`Showing ${shown} of 8. ${FAIRNESS}`)).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByText(`Showing 3 of 8. ${FAIRNESS}`)).toBeVisible();
   await expect(page.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All 8' })).toBeVisible();
-  await expect(table.getByRole('checkbox', { name: `Select all ${shown} shown` })).toBeVisible();
+  await expect(table.getByRole('checkbox', { name: 'Select all 3 shown' })).toBeVisible();
 });
 
 test('Scenario: Filter by missing evidence', async ({ page }) => {

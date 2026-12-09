@@ -286,6 +286,15 @@ describe('A job’s card: best match, buckets and the people to invite (AIV-P1-2
     expect(toInvite).toEqual(['a-priya', 'a-daniel', 'a-hessa']);
   });
 
+  // SAFETY: mutation check: dropped the notYetScored filter from bestOf -> this test failed ("0 of 100" as the highest)
+  it('a row with no evidence to score is never the highest score (AIV-P1-325)', () => {
+    const unscored: JobRanking = {
+      ...ranking,
+      rows: [{ ...rankingRow('priya', 0, null), notYetScored: true }],
+    };
+    expect(jobCard(job, applications, unscored, [], true).card.best).toBeNull();
+  });
+
   it('a shared ready pack waits on the Round 2 decision; a decided one asks nothing', () => {
     expect(jobCard(job, applications, ranking, [pack('pk2', 1)], true).card.next).toEqual({
       kind: 'decideRound2',

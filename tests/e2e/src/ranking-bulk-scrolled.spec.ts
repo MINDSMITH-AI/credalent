@@ -255,7 +255,8 @@ for (const action of ['Invite to interview', 'Add to decision pack']) {
     await expect(box(page, ROW_25)).toBeChecked();
     for (const name of [ROW_25, ROW_26, 'Synthetic applicant 27']) {
       const row = table(page).getByRole('row').filter({ hasText: name });
-      await expect(row).toContainText('Synthetic applicant');
+      // Still their own next step, unchanged: a confirmed choice or pack would replace it.
+      await expect(row).toContainText('Request evidence');
       await expect(row).not.toContainText('Round 1');
       await expect(row).not.toContainText('Open decision pack');
     }

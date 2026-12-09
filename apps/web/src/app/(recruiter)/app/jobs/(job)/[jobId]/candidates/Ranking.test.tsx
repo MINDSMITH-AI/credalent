@@ -1694,7 +1694,7 @@ describe('Feature: Results in Simple mode (AIV-P1-263)', () => {
     ]);
     expect(cards[0]?.textContent).toContain('#1 · Top pick');
     expect(cards[0]?.textContent).toContain('Meets the need on 4 of 6 competencies');
-    expect(cards[0]?.textContent).toContain('72% of this match is verified');
+    expect(cards[0]?.textContent).toContain('72% of this score is verified');
     expect(cards[0]?.textContent).toContain('Automated test suites · inspected');
     // The gap is a skill proven below the need: Priya meets both, so her card names none; Daniel’s API and SQL is 2 of 3.
     expect(cards[0]?.textContent).not.toContain('below need');
@@ -1761,6 +1761,30 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     const [sara] = nine;
     showRanking([{ ...(sara as CandidateRow), stage: 'withdrawn' }]);
     expect(within(table()).queryByRole('columnheader', { name: 'Next action' })).toBeNull();
+  });
+
+  // AIV-P1-325 with AIV-P1-322 and AIV-P1-332: assessed, but no evidence to score.
+  // SAFETY: mutation check: assessedRows counted only scored rows -> this test failed ("8 assessed", Tarek under the table)
+  it('someone assessed with no evidence is in the table and the one count, has no menu, and asks for evidence first', async () => {
+    fake.openRequest.mockImplementation(drafted);
+    const tarek: CandidateRow = {
+      id: 'a10',
+      personId: 'p10',
+      name: 'Tarek Mansour',
+      stage: 'new',
+      score: null,
+      noEvidence: true,
+    };
+    requestable(true, [...nine.slice(0, 8), tarek, ...nine.slice(8)]);
+    expect(screen.getByRole('heading', { name: '9 assessed for this job, highest first' })).toBeTruthy();
+    expect(screen.getByText(/^Showing 9 of 9\./)).toBeTruthy();
+    const row = bodyRows().find((r) => r.textContent?.includes('Tarek Mansour')) as HTMLElement;
+    expect(row.textContent).toContain('Not yet scored');
+    expect(within(row).queryByRole('button', { name: /^More actions/ })).toBeNull();
+    expect(notAssessed().textContent).not.toContain('Tarek Mansour');
+    await userEvent.click(within(row).getByRole('button', { name: 'Request evidence, Tarek Mansour' }));
+    expect(await screen.findByRole('region', { name: 'Preview: evidence request to Tarek Mansour' })).toBeTruthy();
+    expect(fake.sendRequests).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: nextCell given no onInvite (the step read as words, opening nothing) -> this test failed

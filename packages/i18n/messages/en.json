@@ -3790,7 +3790,7 @@
       "percent": "{value}%",
       "percentSign": "%",
       "meets": "Meets the need on {meets} of {count} competencies",
-      "verifiedShare": "{percent}% of this match is verified",
+      "verifiedShare": "{percent}% of this score is verified",
       "verifiedUnavailable": "Verified share not yet available",
       "strengthProven": "{name} · inspected",
       "strengthCv": "{name} · from the CV, not yet checked",
@@ -3835,7 +3835,7 @@
         "bar": "{name}: {proven} backed, need {needed}",
         "barClaimed": "{name}: {proven} backed, up to {claimed} from the CV, need {needed}",
         "fullProfile": "Full profile",
-        "none": "Choose a candidate’s match to see their competencies here."
+        "none": "Open a candidate’s More actions, then Show competencies, to see their competencies here."
       }
     },
     "lastScoredIn": "Last scored ({timeZone})",
@@ -5404,7 +5404,7 @@
       "questionRequired": "Write your question, or choose another answer.",
       "sideBySide": "Side by side",
       "meaning": "What the numbers mean",
-      "match": "<b>Match</b> is how closely each person fits the {skills, plural, one {# competency} other {# competencies}} you agreed for this job, counting only work we could inspect. What a CV says without evidence counts zero.",
+      "match": "<b>Score</b>, out of 100, is how closely each person fits the {skills, plural, one {# competency} other {# competencies}} you agreed for this job, counting only work we could inspect. What a CV says without evidence counts zero.",
       "verified": "<b>Verified</b> is how much of that match a second, independent source confirmed, such as a reference.",
       "contact": "Contact details are shared only after you choose Interview and the candidate agrees to the introduction. You see summaries and sources, not CV files.",
       "prepared": "Powered by Credalent. People decide, nobody is rejected automatically.",

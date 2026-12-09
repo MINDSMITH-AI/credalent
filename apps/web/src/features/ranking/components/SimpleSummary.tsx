@@ -37,6 +37,7 @@ import Link from 'next/link';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { rowName, type CandidateRow } from '../domain/ranking.ts';
 import {
+  assessedRows,
   firstUnbacked,
   gap,
   scored,
@@ -90,7 +91,7 @@ export function SimpleSummary({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <p className="max-w-[72ch] text-body text-text-2">{t('simple.lead', { count: ranked.length })}</p>
+        <p className="max-w-[72ch] text-body text-text-2">{t('simple.lead', { count: assessedRows(rows).length })}</p>
         {compareTopHref && (
           <Link href={compareTopHref} className={buttonClassName(primary ? 'primary' : 'secondary')}>
             {t('compareTop', { count: TOP })}
@@ -102,7 +103,7 @@ export function SimpleSummary({
         <StatTile
           label={t('simple.analysed')}
           // A CV with no evidence to score was analysed too (AIV-P1-325).
-          value={String(rows.filter((row) => row.score || row.noEvidence).length)}
+          value={String(assessedRows(rows).length)}
           detail={t('simple.analysedDetail', { skills: competencies })}
           {...tile}
         />

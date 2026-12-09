@@ -21,6 +21,8 @@ test('Scenario: the counts, the top 3 and everyone highest first, with no verdic
   await openResults(page);
   const counts = page.getByRole('region', { name: 'At a glance' });
   await expect(counts).toContainText('CVs analysed8');
+  // AIV-P1-322: the lead counts the same 8.
+  await expect(page.getByText(/^8 CVs read\./)).toBeVisible();
   await expect(counts).toContainText('Ready to interview0');
   // Sara, Arjun and Huda: strong matches with little of them independently checked (seed.ts).
   await expect(counts).toContainText('Verify first3');
@@ -92,7 +94,8 @@ test('Scenario: the side panel follows the keyboard, and no URL carries a name',
   await table.getByRole('button', { name: 'Show Arjun Menon’s competencies' }).focus();
   await page.keyboard.press('Enter');
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText('Arjun Menon');
-  await expect(panel).toContainText('#2 of 5'); // ranked among the five with a score (AIV-P1-325)
+  // AIV-P1-322: one count, the 8 assessed (those with no evidence to score included), as the heading says.
+  await expect(panel).toContainText('#2 of 8');
   // The menu closed and focus is back on its button.
   await expect(menu).toBeFocused();
   // Each skill bar is named in words: backed, from the CV and the need.

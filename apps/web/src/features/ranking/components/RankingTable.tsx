@@ -249,9 +249,12 @@ export function RankingTable({
   const rows = ready?.rows ?? [];
   // No row with a step: the column is not drawn (AIV-P1-332).
   const anyNext = rows.some((row) => nextAction(row) !== null);
+  // Nor the menu column when no row has a menu: nothing scored to show and no re-assess for this member.
+  const anyMenu = rows.some((row) => row.score !== null || (row.reassess !== undefined && retry !== undefined));
   const columns = cells
     .filter((column) => !(ready && isHideable(column.id) && ready.hidden.includes(column.id)))
     .filter((column) => column.id !== 'nextAction' || anyNext)
+    .filter((column) => column.id !== 'actions' || anyMenu)
     .map((column) => ({
       ...column,
       ...(column.id === 'candidate' && ready && { cell: nameCell(ready.jobId, duplicates) }),
