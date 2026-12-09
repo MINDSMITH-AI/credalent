@@ -20,7 +20,7 @@ async function signUp(page: Page, fullName: string, email = newAddress('my.appli
 /** Sends the apply form, with the name and email the account filled in. */
 async function apply(page: Page, title: string) {
   await page.goto('/jobs');
-  await page.getByRole('link', { name: `View job: ${title}` }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
   await page.getByRole('link', { name: 'Apply' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Apply for ${title}` })).toBeVisible();
   await page.getByRole('checkbox', { name: /^I agree that the hiring team/ }).check();
