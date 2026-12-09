@@ -493,3 +493,108 @@ describe('a column that states its value basis', () => {
     expect((second as HTMLElement).textContent).toBe('Staff Backend Engineer—Not yet available');
   });
 });
+
+const phone = (narrow: boolean) =>
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: narrow,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
+// AIV-P1-357: below 640 px a row is a card; one of table and cards is in the DOM, never both.
+describe('stackBelow on a phone', () => {
+  type Job = { id: string; title: string; stage: string };
+  const jobs: Job[] = [
+    { id: 'j1', title: 'Backend Engineer', stage: 'Round 1' },
+    { id: 'j2', title: 'Designer', stage: 'Decision' },
+  ];
+  const stackColumns: DataTableColumn<Job>[] = [
+    { id: 'title', header: 'Job', cell: (r) => <a href={`/jobs/${r.id}`}>{r.title}</a>, sortable: true },
+    { id: 'stage', header: 'Stage', cell: (r) => r.stage, basis: { kind: 'observed', label: 'Observed' } },
+    { id: 'open', header: 'Next action', cell: (r) => <a href={`/jobs/${r.id}/rubric`}>Open {r.title}</a> },
+  ];
+  const stackBelow = {
+    title: 'title',
+    action: 'open',
+    sortLabel: 'Sort by',
+    ascendingLabel: 'A to Z',
+    descendingLabel: 'Z to A',
+  };
+  const props = {
+    caption: 'Jobs',
+    columns: stackColumns,
+    rows: jobs,
+    getRowId: (r: Job) => r.id,
+    emptyMessage: 'None',
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('renders each label and the action once per card, and no table', () => {
+    phone(true);
+    render(<DataTable {...props} stackBelow={stackBelow} />);
+    // SAFETY: mutation check: rendered the table beside the cards -> this test failed
+    expect(screen.queryByRole('table')).toBeNull();
+    const cards = screen.getAllByRole('listitem');
+    expect(cards).toHaveLength(2);
+    const first = cards[0] as HTMLElement;
+    expect(within(first).getAllByText('Stage')).toHaveLength(1);
+    expect(within(first).getByText('Observed')).toBeTruthy();
+    expect(within(first).getAllByText('Backend Engineer')).toHaveLength(1);
+    expect(within(first).getAllByRole('link', { name: 'Open Backend Engineer' })).toHaveLength(1);
+    // The action column is the card's last element, not a labelled line.
+    expect(within(first).queryByText('Next action')).toBeNull();
+  });
+
+  it('keeps the table at desktop width and when the prop is absent', () => {
+    phone(false);
+    const { rerender } = render(<DataTable {...props} stackBelow={stackBelow} />);
+    expect(screen.getByRole('table')).toBeTruthy();
+    phone(true);
+    rerender(<DataTable {...props} />);
+    expect(screen.getByRole('table')).toBeTruthy();
+  });
+
+  it('sorts from a select and selects a card without opening it', async () => {
+    phone(true);
+    const onSortChange = vi.fn();
+    const onSelectedIdsChange = vi.fn();
+    render(
+      <DataTable
+        {...props}
+        stackBelow={stackBelow}
+        sort={{ columnId: 'title', direction: 'ascending' }}
+        onSortChange={onSortChange}
+        selection={{
+          selectedIds: [],
+          onSelectedIdsChange,
+          allLabel: 'Select all 2 shown',
+          rowLabel: (r) => `Select ${r.title}`,
+        }}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'Job (Z to A)');
+    expect(onSortChange).toHaveBeenCalledWith({ columnId: 'title', direction: 'descending' });
+    await user.click(screen.getByRole('checkbox', { name: 'Select Designer' }));
+    expect(onSelectedIdsChange).toHaveBeenCalledWith(['j2']);
+    await user.click(screen.getByRole('checkbox', { name: 'Select all 2 shown' }));
+    expect(onSelectedIdsChange).toHaveBeenLastCalledWith(['j1', 'j2']);
+  });
+
+  it('shows the empty message and keeps group headings as list items', () => {
+    phone(true);
+    const { rerender } = render(<DataTable {...props} rows={[]} stackBelow={stackBelow} />);
+    expect(screen.getByText('None')).toBeTruthy();
+    rerender(
+      <DataTable
+        {...props}
+        stackBelow={stackBelow}
+        group={{ key: (r) => (r.id === 'j1' ? 'a' : null), heading: () => 'Tied #1' }}
+      />,
+    );
+    expect(screen.getByText('Tied #1')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+});

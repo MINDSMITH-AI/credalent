@@ -34,6 +34,19 @@ const columns: DataTableColumn<SampleRow>[] = [
   { id: 'job', header: tb.job, cell: (row) => row.job },
   { id: 'score', header: tb.score, numeric: true, sortable: true, cell: (row) => <ScoreCell {...row} /> },
 ];
+const stackedColumns: DataTableColumn<SampleRow>[] = [
+  ...columns,
+  {
+    id: 'open',
+    header: tb.action,
+    cell: (row) => (
+      <a href="#table" className={buttonClassName('secondary', 'compact')}>
+        {tb.open}
+        <span className="sr-only"> {row.name}</span>
+      </a>
+    ),
+  },
+];
 const table = { caption: tb.caption, columns, getRowId: (row: SampleRow) => row.id, emptyMessage: tb.empty };
 
 export type WorkflowProps = {
@@ -90,6 +103,22 @@ export function WorkflowSections(c: WorkflowProps) {
               onSelectedIdsChange: c.onSelectedIdsChange,
               allLabel: tb.selectAll,
               rowLabel: (row) => `${tb.select} ${row.name}`,
+            }}
+          />
+        </State>
+        <State title={tb.states.stacked}>
+          <DataTable
+            {...table}
+            columns={stackedColumns}
+            rows={c.rows}
+            sort={c.sort}
+            onSortChange={c.onSortChange}
+            stackBelow={{
+              title: 'name',
+              action: 'open',
+              sortLabel: tb.sortLabel,
+              ascendingLabel: tb.ascending,
+              descendingLabel: tb.descending,
             }}
           />
         </State>

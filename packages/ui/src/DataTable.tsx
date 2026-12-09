@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { Skeleton } from './Card.tsx';
 import { Checkbox } from './Checkbox.tsx';
 import { cx } from './cx.ts';
+import { DataTableCards, type DataTableStack } from './DataTableCards.tsx';
 import { ValueBasis, type ValueBasisKind } from './ValueBasis.tsx';
+
+export type { DataTableStack };
 
 /** Built in the feature's component, where headers come from t() (ADR-003 keeps React and i18n out of `domain/`). */
 export type DataTableColumn<Row> = {
@@ -51,6 +54,13 @@ export type DataTableProps<Row> = {
    * tied band, AIV-P1-244). Rows with a null key are not grouped. The caller orders the rows.
    */
   group?: { key: (row: Row) => string | null; heading: (row: Row) => ReactNode };
+  /**
+   * Below 640 px (Tailwind `sm`) each row becomes a card instead of a table row: `title` column as the heading (a link
+   * in it covers the card), the other columns as labelled lines, `action` column as a 44 px button or link last,
+   * and a sort select replaces the sortable headers. Only the cards or the table is rendered, never both.
+   * Absent: the table scrolls inside its box at every width.
+   */
+  stackBelow?: DataTableStack;
   /** Shown when there are no rows. */
   emptyMessage: ReactNode;
   loading?: boolean;
@@ -64,6 +74,14 @@ export type DataTableProps<Row> = {
 };
 
 const SKELETON_ROWS = 5;
+const NARROW = '(max-width: 639.98px)';
+const subscribeNarrow = (onChange: () => void) => {
+  if (typeof matchMedia !== 'function') return () => {};
+  const query = matchMedia(NARROW);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW).matches;
 const cellBase = 'border-b border-border px-3 py-2.5 align-middle';
 
 /**
@@ -79,6 +97,7 @@ export function DataTable<Row>({
   onSortChange,
   selection,
   group,
+  stackBelow,
   emptyMessage,
   loading = false,
   loadingLabel,
@@ -110,6 +129,9 @@ export function DataTable<Row>({
     },
     [caption],
   );
+  // The server and the first client render draw the table; a phone then swaps to cards (no layout is guessed in CSS).
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
+  const stacked = stackBelow !== undefined && narrow;
   const ids = rows.map(getRowId);
   const selected = new Set(selection?.selectedIds);
   const selectedHere = ids.filter((id) => selected.has(id)).length;
@@ -196,93 +218,143 @@ export function DataTable<Row>({
       );
     });
 
+  const cardState = error
+    ? {
+        kind: 'node' as const,
+        node: (
+          <>
+            <p role="alert" className="mb-3 text-body text-text">
+              {error.message}
+            </p>
+            <Button onClick={error.onRetry}>{error.retryLabel}</Button>
+          </>
+        ),
+      }
+    : loading
+      ? { kind: 'skeleton' as const }
+      : rows.length === 0
+        ? { kind: 'node' as const, node: <span className="text-body text-text-2">{emptyMessage}</span> }
+        : undefined;
+
   return (
     <div
       className={cx('flex flex-col overflow-hidden rounded-card border border-border bg-surface shadow-1', className)}
     >
       {/* The status stays mounted so a change of its text is announced; the table carries aria-busy. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
-      <div ref={focusWhenScrolling} className="min-h-0 overflow-auto">
-        <table aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-body text-text">
-          <caption className="sr-only">{caption}</caption>
-          {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
+      {stacked ? (
+        <DataTableCards
+          columns={columns}
+          stack={stackBelow}
+          runs={runs}
+          heading={group?.heading}
+          getRowId={getRowId}
+          rowCount={rows.length}
+          sort={sort}
+          onSortChange={onSortChange}
+          select={
+            showSelect
+              ? {
+                  all: {
+                    checked: selectedHere === ids.length,
+                    indeterminate: selectedHere > 0 && selectedHere < ids.length,
+                    label: selection.allLabel,
+                    onChange: toggleAll,
+                  },
+                  isSelected: (id) => selected.has(id),
+                  toggle: toggleRow,
+                  rowLabel: selection.rowLabel,
+                }
+              : undefined
+          }
+          state={cardState}
+        />
+      ) : (
+        <div ref={focusWhenScrolling} className="min-h-0 overflow-auto">
+          <table
+            aria-busy={loading || undefined}
+            className="w-full border-separate border-spacing-0 text-body text-text"
+          >
+            <caption className="sr-only">{caption}</caption>
+            {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
               gives the table a max height; upgrade to a page-level sticky header when a screen needs it without one. */}
-          <thead className="sticky top-0 z-10 bg-surface-subtle text-meta font-semibold text-text-2">
-            <tr>
-              {showSelect && (
-                <th scope="col" className={cx(cellBase, 'w-12 py-0')}>
-                  <Checkbox
-                    checked={selectedHere === ids.length}
-                    ref={(input) => {
-                      if (input) input.indeterminate = selectedHere > 0 && selectedHere < ids.length;
-                    }}
-                    onChange={toggleAll}
-                    label={<span className="sr-only">{selection.allLabel}</span>}
-                    className="w-full justify-center"
-                  />
-                </th>
-              )}
-              {columns.map((column) => {
-                const sortable = column.sortable && onSortChange;
-                const active = sortable && sort?.columnId === column.id;
-                const align = column.numeric ? 'text-end' : 'text-start';
-                return (
-                  <th
-                    key={column.id}
-                    scope="col"
-                    // APG sortable table: aria-sort only on the sorted header.
-                    // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
-                    // upgrade with a polite status message if user testing shows people miss it.
-                    aria-sort={active ? sort?.direction : undefined}
-                    className={cx(cellBase, align, sortable && 'py-0')}
-                  >
-                    {sortable ? (
-                      <button
-                        type="button"
-                        onClick={() => onSortChange(nextSort(column))}
-                        className={cx(
-                          'inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold pointer-coarse:min-h-11',
-                          'hover:text-text',
-                          active && 'text-text',
-                        )}
-                      >
-                        {column.header}
-                        {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
-                        <SortIcon direction={active ? sort?.direction : undefined} />
-                      </button>
-                    ) : (
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
-                        {column.header}
-                        {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
-                      </span>
-                    )}
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-meta font-semibold text-text-2">
+              <tr>
+                {showSelect && (
+                  <th scope="col" className={cx(cellBase, 'w-12 py-0')}>
+                    <Checkbox
+                      checked={selectedHere === ids.length}
+                      ref={(input) => {
+                        if (input) input.indeterminate = selectedHere > 0 && selectedHere < ids.length;
+                      }}
+                      onChange={toggleAll}
+                      label={<span className="sr-only">{selection.allLabel}</span>}
+                      className="w-full justify-center"
+                    />
                   </th>
-                );
-              })}
-            </tr>
-          </thead>
-          {runs.length === 0 ? (
-            <tbody>{body}</tbody>
-          ) : (
-            runs.map(({ key, rows: run }, i) => (
-              <tbody key={`${key ?? 'rows'}-${i}`}>
-                {key !== null && group && run[0] !== undefined && (
-                  <tr>
-                    <th
-                      scope="rowgroup"
-                      colSpan={span}
-                      className={cx(cellBase, 'bg-surface-subtle text-start text-meta font-semibold text-text')}
-                    >
-                      {group.heading(run[0])}
-                    </th>
-                  </tr>
                 )}
-                {rowsOf(run)}
-              </tbody>
-            ))
-          )}
-        </table>
-      </div>
+                {columns.map((column) => {
+                  const sortable = column.sortable && onSortChange;
+                  const active = sortable && sort?.columnId === column.id;
+                  const align = column.numeric ? 'text-end' : 'text-start';
+                  return (
+                    <th
+                      key={column.id}
+                      scope="col"
+                      // APG sortable table: aria-sort only on the sorted header.
+                      // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
+                      // upgrade with a polite status message if user testing shows people miss it.
+                      aria-sort={active ? sort?.direction : undefined}
+                      className={cx(cellBase, align, sortable && 'py-0')}
+                    >
+                      {sortable ? (
+                        <button
+                          type="button"
+                          onClick={() => onSortChange(nextSort(column))}
+                          className={cx(
+                            'inline-flex min-h-10 cursor-pointer items-center gap-1 font-semibold pointer-coarse:min-h-11',
+                            'hover:text-text',
+                            active && 'text-text',
+                          )}
+                        >
+                          {column.header}
+                          {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
+                          <SortIcon direction={active ? sort?.direction : undefined} />
+                        </button>
+                      ) : (
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          {column.header}
+                          {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
+                        </span>
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            {runs.length === 0 ? (
+              <tbody>{body}</tbody>
+            ) : (
+              runs.map(({ key, rows: run }, i) => (
+                <tbody key={`${key ?? 'rows'}-${i}`}>
+                  {key !== null && group && run[0] !== undefined && (
+                    <tr>
+                      <th
+                        scope="rowgroup"
+                        colSpan={span}
+                        className={cx(cellBase, 'bg-surface-subtle text-start text-meta font-semibold text-text')}
+                      >
+                        {group.heading(run[0])}
+                      </th>
+                    </tr>
+                  )}
+                  {rowsOf(run)}
+                </tbody>
+              ))
+            )}
+          </table>
+        </div>
+      )}
       {footer && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-meta text-text-2">
           {/* Rich text arrives as an array of nodes; one span keeps it one sentence, not flex items. */}

@@ -1,4 +1,5 @@
 'use client';
+// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: the job title heads the card, a link over the whole card, and the next action is its last, 44 px button.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
 // Deviations from the Roles artboard (AIV-P1-283), so the list agrees with the job header and My desk:
@@ -84,6 +85,7 @@ export function JobsList({
   filters?: boolean;
 }) {
   const t = useTranslations('jobsList');
+  const tc = useTranslations('tableCards');
   const agency = view.status === 'ready' && view.clients !== null;
   const columns = cells
     .filter((column) => agency || column.id !== 'client')
@@ -129,6 +131,13 @@ export function JobsList({
       <DataTable
         caption={t('caption')}
         columns={columns}
+        stackBelow={{
+          title: 'job',
+          ...(canImport && { action: 'nextAction' }),
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={view.status === 'ready' ? view.rows : []}
         getRowId={(row) => row.id}
         emptyMessage={view.status === 'ready' && view.total > 0 ? t('emptyFiltered') : t('empty')}
