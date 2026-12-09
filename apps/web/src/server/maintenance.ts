@@ -20,6 +20,10 @@ export async function siteUnavailable(now = Date.now()): Promise<boolean> {
 }
 
 const HEADERS = { 'Retry-After': '30', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' };
+// The shared Logo's mark (packages/ui Logo.tsx) inline, with system colours: this page loads no stylesheet. #FFE873 is the
+// highlighter tick, the logo's fixed exception.
+const MARK =
+  '<svg aria-hidden="true" viewBox="0 0 512 512" width="32" height="32" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect width="512" height="512" rx="128" fill="CanvasText"/><path d="M329 162A119 119 0 1 0 329 350" stroke-width="48" stroke="Canvas"/><path d="M198 256l50 48 118-97" stroke-width="46" stroke="#FFE873"/></svg>';
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** The 503 for a path: JSON for the API, a self-contained branded page for everything else (no stylesheet to fail). */
@@ -28,6 +32,6 @@ export async function unavailableResponse(pathname: string): Promise<Response> {
     return Response.json({ status: 'unavailable' }, { status: 503, headers: HEADERS });
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const status = env().STATUS_URL;
-  const html = `<!doctype html><html lang="${defaultLocale}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t('errors.maintenanceTitle'))}</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}main{max-width:28rem;margin:0 auto;padding:1.5rem}h1{font-size:1.75rem;margin:.5rem 0}a{color:inherit}</style></head><body><main id="content"><p><strong>${escape(t('shell.wordmark'))}</strong></p><p>503</p><h1>${escape(t('errors.maintenanceTitle'))}</h1><p>${escape(t('errors.maintenanceBody'))}</p><p><a href="">${escape(t('errors.retry'))}</a>${status ? ` · <a href="${escape(status)}">${escape(t('errors.maintenanceStatus'))}</a>` : ''}</p></main></body></html>`;
+  const html = `<!doctype html><html lang="${defaultLocale}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(t('errors.maintenanceTitle'))}</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;font:16px/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}main{max-width:28rem;margin:0 auto;padding:1.5rem}h1{font-size:1.75rem;margin:.5rem 0}a{color:inherit}.logo{display:flex;align-items:center;gap:.6rem}</style></head><body><main id="content"><p class="logo">${MARK}<strong>${escape(t('shell.wordmark'))}</strong></p><p>503</p><h1>${escape(t('errors.maintenanceTitle'))}</h1><p>${escape(t('errors.maintenanceBody'))}</p><p><a href="">${escape(t('errors.retry'))}</a>${status ? ` · <a href="${escape(status)}">${escape(t('errors.maintenanceStatus'))}</a>` : ''}</p></main></body></html>`;
   return new Response(html, { status: 503, headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8' } });
 }

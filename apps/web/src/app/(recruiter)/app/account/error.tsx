@@ -1,11 +1,12 @@
 'use client';
 
+import { withReportedError } from '@/features/status-page/hooks/withReportedError.tsx';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, PageHeader } from '@credalent/ui';
 
 // The connected apps could not be read (AIV-P1-228). The error itself is not shown or logged here: its message may
 // carry data; the server log has it by digest.
-export default function AccountError({ retry }: { error: unknown; retry: () => void }) {
+export default withReportedError('recruiter', function AccountError({ retry }: { error: unknown; retry: () => void }) {
   const t = useTranslations();
   return (
     <>
@@ -16,4 +17,4 @@ export default function AccountError({ retry }: { error: unknown; retry: () => v
       </div>
     </>
   );
-}
+});

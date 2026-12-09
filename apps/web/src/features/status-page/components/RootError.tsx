@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName } from '@credalent/ui';
+import { Button, buttonClassName, Logo } from '@credalent/ui';
 import type { ReactNode } from 'react';
+import { ReferenceLine } from './ReferenceLine.tsx';
 import { ERROR_ACTIONS, type ErrorSurface } from '../domain/errorSurface.ts';
 
 // AIV-P1-347: a page threw while rendering and no closer boundary caught it. Never shows the error: its text may carry
@@ -17,12 +18,13 @@ export function RootError({
   onRetry: () => void;
 }) {
   const t = useTranslations('errors');
+  const wordmark = useTranslations('shell')('wordmark');
   const action = ERROR_ACTIONS[surface];
   const message = (
     <>
       <p className="font-mono text-meta text-text-2">{'500'}</p>
       <p className="text-body text-text-2">{t('body')}</p>
-      {digest && <p className="font-mono text-meta text-text-2">{t('reference', { digest })}</p>}
+      <ReferenceLine digest={digest} />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button onClick={onRetry}>{t('retry')}</Button>
         {action.href ? (
@@ -36,22 +38,29 @@ export function RootError({
     </>
   );
   return (
-    <Frame full={surface === 'site'}>
+    <Frame full={surface === 'site'} wordmark={wordmark}>
+      {/* An error page is never indexed; React hoists this into the head. */}
+      <meta name="robots" content="noindex" />
       <h1 className="font-display text-title tracking-tight text-balance">{t('title')}</h1>
       {message}
     </Frame>
   );
 }
 
-function Frame({ full, children }: { full: boolean; children: ReactNode }) {
+function Frame({ full, wordmark, children }: { full: boolean; wordmark: string; children: ReactNode }) {
   if (!full) return <div className="flex max-w-md flex-col gap-4 py-10">{children}</div>;
   return (
-    <main
-      id="content"
-      tabIndex={-1}
-      className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-6"
-    >
-      {children}
-    </main>
+    <div className="flex min-h-screen flex-col">
+      <header className="px-[clamp(20px,4vw,40px)] py-5">
+        <Logo wordmark={wordmark} />
+      </header>
+      <main
+        id="content"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-6"
+      >
+        {children}
+      </main>
+    </div>
   );
 }

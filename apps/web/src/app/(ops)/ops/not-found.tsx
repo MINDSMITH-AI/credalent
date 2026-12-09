@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('pageTitles.notFound') };
+  // A not-found page's title does not take its own segment's template, so it is branded here.
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return { title: { absolute: t('pageTitles.opsTemplate').replace('%s', t('pageTitles.notFound')) } };
 }
 
 // A missing page in the operations console (AIV-P1-346), inside the console's own shell.

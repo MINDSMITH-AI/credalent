@@ -1,18 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { intlConfig } from '@credalent/i18n';
-import { clientErrorReport, CRASH_STRINGS, errorDigest } from './errorSurface.ts';
+import { clientErrorReport, CRASH_STRINGS, errorDigest, routeTemplate } from './errorSurface.ts';
+
+const ok = (route: string) => clientErrorReport.safeParse({ surface: 'site', route }).success;
 
 describe('the browser error report', () => {
   // SAFETY: mutation check: z.object instead of z.strictObject -> this test failed (a message field passed)
   it('carries only a digest and a surface: any other field is refused', () => {
-    expect(clientErrorReport.safeParse({ digest: 'a1b2c3', surface: 'candidate' }).success).toBe(true);
+    expect(
+      clientErrorReport.safeParse({ digest: 'a1b2c3', surface: 'candidate', route: '/candidates/me' }).success,
+    ).toBe(true);
     for (const extra of [{ message: 'sara@example.com' }, { url: '/candidates/me?x=1' }, { stack: 'at x' }])
-      expect(clientErrorReport.safeParse({ surface: 'candidate', ...extra }).success).toBe(false);
+      expect(clientErrorReport.safeParse({ surface: 'candidate', route: '/candidates/me', ...extra }).success).toBe(
+        false,
+      );
   });
 
   it('refuses a digest or surface that is not an opaque id or a known surface', () => {
-    expect(clientErrorReport.safeParse({ digest: 'sara@example.com', surface: 'site' }).success).toBe(false);
-    expect(clientErrorReport.safeParse({ digest: 'a1b2c3', surface: '/candidates/me' }).success).toBe(false);
+    expect(clientErrorReport.safeParse({ digest: 'sara@example.com', surface: 'site', route: '/' }).success).toBe(
+      false,
+    );
+    expect(clientErrorReport.safeParse({ digest: 'a1b2c3', surface: '/candidates/me', route: '/' }).success).toBe(
+      false,
+    );
+  });
+
+  // SAFETY: mutation check: route accepted any string -> this test failed (a URL with a query and an email passed)
+  it('refuses a route that is not a template of plain words', () => {
+    expect(ok('/candidates/me')).toBe(true);
+    expect(ok('/app/jobs/[id]/rubric')).toBe(true);
+    for (const bad of ['/candidates/me?token=abc', '/app/jobs/9f1c2d3e', '/u/sara@example.com', 'https://x.example/'])
+      expect(ok(bad)).toBe(false);
   });
 
   it('reads only a well-formed digest from an error', () => {
@@ -22,9 +40,27 @@ describe('the browser error report', () => {
   });
 });
 
+describe('routeTemplate', () => {
+  // SAFETY: mutation check: returned the pathname unchanged -> this test failed (the job id and token stayed in)
+  it('keeps plain words and turns every value segment into [id]; never a query or fragment', () => {
+    expect(routeTemplate('/candidates/me')).toBe('/candidates/me');
+    expect(routeTemplate('/app/jobs/6f1c2d3e-aaaa-4bbb-8ccc-0123456789ab/rubric?email=sara@example.com#x')).toBe(
+      '/app/jobs/[id]/rubric',
+    );
+    expect(routeTemplate('/')).toBe('/');
+    expect(routeTemplate('/p/Xk9_Tok3n')).toBe('/p/[id]');
+  });
+
+  it('always yields something the report schema accepts', () => {
+    for (const p of ['/', '/a/B/c1/é/%20', '/' + 'x'.repeat(300)])
+      expect(clientErrorReport.safeParse({ surface: 'site', route: routeTemplate(p) }).success).toBe(true);
+  });
+});
+
 describe('the crash page strings (global-error.tsx cannot load the catalogue)', () => {
   it('equal the catalogue', async () => {
     const { messages } = await intlConfig('en', 'Asia/Dubai');
+    expect(CRASH_STRINGS.wordmark).toBe(messages.shell.wordmark);
     expect(CRASH_STRINGS.title).toBe(messages.errors.title);
     expect(CRASH_STRINGS.retry).toBe(messages.errors.retry);
     expect(messages.errors.reference.replace('{digest}', '').trim()).toBe(CRASH_STRINGS.reference);
