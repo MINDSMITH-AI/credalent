@@ -5,7 +5,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Page } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P1-006: AP's workspace "Demo" has the five demo jobs (seed.ts); Nadia's workspace has none. Not Alex's
@@ -74,11 +74,13 @@ test('Scenario: Filter to rubrics not approved, by keyboard, kept in the URL', a
   await signIn(page, { email: AP });
   await page.goto('/app/jobs');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeChecked();
-  await page.getByRole('link', { name: 'Add a job' }).focus();
-  // The intro's two definitions (AIV-P1-383) are buttons in the tab order, before the filter.
+  await hydrated(page.getByRole('radio', { name: 'All 5' }));
+  // The intro's two definitions (AIV-P1-383) and the header's Add a job link come before the filter in the tab order.
+  await page.getByRole('button', { name: 'What is a scoring guide?' }).focus();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'What is a scoring guide?' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'What is Observed?' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Add a job' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { name: 'All 5' })).toBeFocused();
   await page.keyboard.press('ArrowRight');

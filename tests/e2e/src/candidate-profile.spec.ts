@@ -256,33 +256,33 @@ for (const theme of themes) {
         'LLM systems in production',
         'Backed 5 of 5 · job needs 4',
         'Above the needed level',
-        'proven 5, claimed 5, job needs 4',
+        'backed 5, claimed 5, job needs 4',
       ],
       [
         'Retrieval and evaluation',
         'Backed 5 of 5 · job needs 4',
         'Above the needed level',
-        'proven 5, claimed 5, job needs 4',
+        'backed 5, claimed 5, job needs 4',
       ],
       [
         'Python service engineering',
         'Backed 3 of 5 · job needs 3',
         'At the needed level',
-        'proven 3, claimed 3, job needs 3',
+        'backed 3, claimed 3, job needs 3',
       ],
       [
         'Cost and reliability',
         'Backed 2 of 5 · job needs 2',
         'At the needed level',
-        'proven 2, claimed 2, job needs 2',
+        'backed 2, claimed 2, job needs 2',
       ],
-      ['Product judgement', 'Backed 2 of 5 · job needs 3', '1 short, claimed', 'proven 2, claimed 4, job needs 3'],
+      ['Product judgement', 'Backed 2 of 5 · job needs 3', '1 short, claimed', 'backed 2, claimed 4, job needs 3'],
       // AIV-P1-257: only her word from the Round 1 notes is cited, so nothing was inspected: no "2 short, claimed".
       [
         'Arabic and bilingual NLP',
         'Backed 0 of 5 · job needs 2',
         'Not inspected yet · claimed',
-        'proven 0, claimed 4, job needs 2',
+        'backed 0, claimed 4, job needs 2',
       ],
     ] as const;
     for (const [name, line, verdict, bar] of rows) {
