@@ -144,7 +144,7 @@ export type RankingTableView =
       jobId: string;
       awaitingRubric: boolean;
       /** "Export CSV" is offered (admins and recruiters, AIV-P1-209). */
-      canExport?: boolean | undefined;
+      canExport?: true | undefined;
       /** Every applicant, assessed or not, before filters. */
       total: number;
       /** The rule that really ordered the rows: 'claims' when every backed score is 0 (AIV-P1-165 §9). */
@@ -337,7 +337,7 @@ export function RankingTable({
           <Toolbar view={ready} />
         </>
       )}
-      {ready && ready.total === 0 && (
+      {ready?.canExport && ready.total === 0 && (
         <div className="flex justify-end">
           <ExportLink view={ready} />
         </div>

@@ -86,7 +86,7 @@ const exportRanking = (userId: string, id: string, workspaceId = w1) =>
     if (!job) return null;
     await audit.record(
       { tx: ctx.tx, workspaceId, actor: { type: 'user', id: userId } },
-      { action: 'ranking.exported', subject: { type: 'job', id }, after: { rows: 3 } },
+      { action: 'ranking.exported', subject: { type: 'job', id: job.id }, after: { rows: 3 } },
     );
     return job.id;
   });

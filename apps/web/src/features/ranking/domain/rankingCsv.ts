@@ -23,7 +23,7 @@ export type ExportRow = Pick<CandidateRow, 'name' | 'stage'> & {
   } | null;
 };
 
-export type RankingExport = {
+type RankingExport = {
   exportedAt: Date;
   /** The approved scoring guide's version number, or null while none is approved. */
   guideVersion: number | null;
