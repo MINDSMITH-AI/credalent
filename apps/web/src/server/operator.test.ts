@@ -89,6 +89,7 @@ const catalogue = vi.hoisted(() => ({
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaceDirectory: () => ({
     getSummary: async () => summary,
+    creatorOf: async () => PIA,
     listSummaries: (search: unknown) => listSummaries(search),
     listStatuses: () => listStatuses(),
     listPending: () => listPending(),
@@ -295,6 +296,20 @@ describe('dashboardReads (AIV-P2-051)', () => {
   });
 });
 
+describe('listWorkspaceFacts: operators only (AIV-P1-359, AIV-P1-390)', () => {
+  // SAFETY: mutation check: removed `await platformOperator()` from listWorkspaceFacts -> this test failed (names and creators read)
+  it('a signed-in non-operator gets 403 and no workspace name or creator is read', async () => {
+    session.mockResolvedValue(ALEX);
+    listSummaries.mockClear();
+    getUser.mockClear();
+    await expect(listWorkspaceFacts({ query: '', offset: 0, limit: 50 })).rejects.toThrow(
+      'NEXT_HTTP_ERROR_FALLBACK;403',
+    );
+    expect(listSummaries).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalledWith(PIA);
+  });
+});
+
 describe('listWorkspaceFacts sorted by AI (AIV-P2-051)', () => {
   beforeEach(() => session.mockResolvedValue(PIA));
 
@@ -308,6 +323,8 @@ describe('listWorkspaceFacts sorted by AI (AIV-P2-051)', () => {
     });
     const { total, rows } = await listWorkspaceFacts({ query: '', offset: 1, limit: 2, status: 'active' }, 'ai');
     expect([total, rows.map((r) => r.id)]).toEqual([4, ['a', 'd']]);
+    // AIV-P1-390 (D-32): every row says who created the workspace, by display name.
+    expect(rows.map((r) => r.creator)).toEqual([users[PIA]?.displayName, users[PIA]?.displayName]);
     expect(listSummaries).toHaveBeenCalledWith({
       query: '',
       offset: 0,

@@ -41,24 +41,26 @@ test('Scenario: Listing workspaces', async ({ page }) => {
     'Created (Gulf time)',
     'Members',
     'Jobs',
-    'AI tokens today',
+    // "Observed" is stated once, in this header (AIV-P1-390, D-26).
+    'AI tokens todayObserved',
     'Status',
   ]);
   for (const name of ['Demo Hiring Co', 'Gulf Talent Partners', 'Nadia Freelance']) {
     await search(page, name);
     const cells = rowOf(page, name).getByRole('cell');
     await expect(cells.nth(2)).toHaveText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
-    await expect(cells.nth(5)).toHaveText(/^[\d,]+Observed$/);
+    await expect(cells.nth(5)).toHaveText(/^[\d,]+$/);
     await expect(cells.nth(6)).toHaveText('Active');
   }
   await search(page, 'Demo Hiring Co');
   await expect(rowOf(page, 'Demo Hiring Co').getByRole('cell')).toHaveText([
-    'Demo Hiring CoSynthetic',
+    // The second line tells same-named workspaces apart: a short id and the creator (D-32).
+    /^Demo Hiring CoSyntheticID [0-9a-f]{8} · Created by .+$/,
     'In-house team',
     /\d{4}$/,
     '3',
     /^\d+$/,
-    '1,500Observed',
+    '1,500',
     'Active',
   ]);
 });

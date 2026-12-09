@@ -6,6 +6,7 @@ import { Button, DataTable, IconButton, Input, Label, ValueBasis, type DataTable
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import {
+  shortId,
   workspaceHref,
   type WorkspaceRow,
   type WorkspaceSearch,
@@ -18,27 +19,31 @@ type WorkspacesFilter = Pick<WorkspaceSearch, 'status' | 'sort'>;
 type ColumnId = keyof Messages['ops']['workspaces']['columns'];
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header'> & { id: ColumnId })[] = [
+const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: ColumnId; observed?: true })[] = [
   { id: 'workspace', cell: (row) => <NameCell row={row} /> },
   { id: 'type', cell: (row) => <TypeCell row={row} /> },
   { id: 'created', cell: (row) => <CreatedCell row={row} /> },
   { id: 'members', numeric: true, cell: (row) => <Count value={row.activeMembers} /> },
   { id: 'jobs', numeric: true, cell: (row) => <Count value={row.jobs} /> },
-  { id: 'aiToday', numeric: true, cell: (row) => <AiTodayCell row={row} /> },
+  { id: 'aiToday', numeric: true, observed: true, cell: (row) => <AiTodayCell row={row} /> },
   { id: 'status', cell: (row) => <WorkspaceStatus status={row.status} /> },
 ];
 
 /**
  * Every workspace's platform facts, newest first, 50 per page (AIV-P2-036). Never a member or candidate.
- * Deviation from the console spec (AIV-P2-041): each row keeps its own "Observed" marker rather than one in the column
- * header, because DESIGN.md gives every metric its marker and the shared table header takes text only.
+ * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
+ * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
+ * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
+ * screens are not built); the row's second line adds the short id and the creator (D-32).
  */
 export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');
   const timeZone = useTimeZone();
-  const columns = cells.map((column) => ({
+  const tc = useTranslations('tableCards');
+  const columns = cells.map(({ observed, ...column }) => ({
     ...column,
     header: t(`columns.${column.id}`, { timeZone: zoneLabel(timeZone) }),
+    ...(observed && { basis: { kind: 'observed' as const, label: t('ai.observed') } }),
   }));
   const ready = table.status === 'ready' ? table : null;
 
@@ -73,6 +78,12 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
       <DataTable
         caption={t('caption')}
         columns={columns}
+        stackBelow={{
+          title: 'workspace',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={ready?.rows ?? []}
         getRowId={(row) => row.id}
         emptyMessage={ready?.searched ? t('noMatch', { query: ready.searched }) : t('empty')}
@@ -126,6 +137,7 @@ function Pager({ page, pageCount, onPage }: { page: number; pageCount: number; o
 }
 
 function NameCell({ row }: { row: WorkspaceRow }) {
+  const t = useTranslations('ops.workspaces');
   return (
     <>
       {/* No prefetch: opening a workspace is recorded on the server (ADR-012), so only a real visit may render it. */}
@@ -137,6 +149,10 @@ function NameCell({ row }: { row: WorkspaceRow }) {
         {row.name}
       </Link>
       {row.synthetic && <SyntheticBadge className="ms-2" />}
+      {/* Two workspaces can share a name: the short id and the creator tell them apart (D-32). */}
+      <span className="mt-0.5 block text-meta text-text-2">
+        {t('identity', { id: shortId(row.id), creator: row.creator ?? t('noCreator') })}
+      </span>
     </>
   );
 }
@@ -156,14 +172,11 @@ function Count({ value }: { value: number }) {
   return <>{t('count', { count: value })}</>;
 }
 
-// Today's AI tokens with their basis (AIV-P2-038): observed, or "Not yet available" when the store could not be read.
+// Today's AI tokens (AIV-P2-038; "Observed" is in the column header): the number, or "Not yet available" when the store could not be read.
 function AiTodayCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces');
   return row.ai ? (
-    <span className="inline-flex items-center gap-2">
-      {t('count', { count: row.ai.days[0]?.tokens ?? 0 })}
-      <ValueBasis basis="observed" label={t('ai.observed')} />
-    </span>
+    t('count', { count: row.ai.days[0]?.tokens ?? 0 })
   ) : (
     <ValueBasis basis="not-available" label={t('ai.notAvailable')} />
   );

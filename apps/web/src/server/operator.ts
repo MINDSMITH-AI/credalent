@@ -35,6 +35,7 @@ import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
+import { creatorLabel } from '@/features/ops/domain/workspaces.ts';
 import { getIdentity, getSessionUserId, sessionSignedInAsOperator } from './auth';
 import { getDb } from './db';
 import { env } from './env';
@@ -102,7 +103,7 @@ const opsReads = () =>
  * A workspace's platform facts with its job count and AI token use: metadata only, never a member or candidate
  * (ADR-012 point 7). `ai` is null when the usage store cannot be read ("Not yet available", AGENTS.md 1.7).
  */
-type WorkspaceFacts = WorkspaceSummary & { jobs: number; ai: AiTokenUse | null };
+type WorkspaceFacts = WorkspaceSummary & { jobs: number; ai: AiTokenUse | null; creator?: string | null };
 
 // The UTC day on the server's clock, the same day the AI client charges (packages/ai client.ts).
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -124,6 +125,13 @@ const withFacts = async (summary: WorkspaceSummary, aiDays: number): Promise<Wor
   return { ...summary, jobs, ai };
 };
 
+// The list's "Created by": the creator's display name, else a masked email (never a handle); null when there is none.
+const withCreator = async (facts: WorkspaceFacts): Promise<WorkspaceFacts> => {
+  const userId = await opsReads().workspaces.creatorOf(facts.id);
+  const user = userId ? await getIdentity().getUser(userId) : null;
+  return { ...facts, creator: user ? creatorLabel(user) : null };
+};
+
 /** One page of the workspaces list, with today's AI tokens. Checks the policy itself too, so no caller can skip it. */
 export async function listWorkspaceFacts(
   search: DirectorySearch,
@@ -141,10 +149,13 @@ export async function listWorkspaceFacts(
     const rows = await Promise.all(summaries.map((summary) => withFacts(summary, 1)));
     const tokens = (row: WorkspaceFacts) => row.ai?.days[0]?.tokens ?? -1;
     const sorted = rows.toSorted((a, b) => tokens(b) - tokens(a));
-    return { total, rows: sorted.slice(search.offset, search.offset + search.limit) };
+    return {
+      total,
+      rows: await Promise.all(sorted.slice(search.offset, search.offset + search.limit).map(withCreator)),
+    };
   }
   const { total, summaries } = await opsReads().workspaces.listSummaries(search);
-  return { total, rows: await Promise.all(summaries.map((summary) => withFacts(summary, 1))) };
+  return { total, rows: await Promise.all(summaries.map((summary) => withFacts(summary, 1).then(withCreator))) };
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
