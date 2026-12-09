@@ -104,12 +104,14 @@ test('Scenario: Sticky Apply card on desktop, a bar fixed at the bottom on a 390
   const last = page.getByRole('region', { name: 'How you will be judged' }).getByRole('listitem').last();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(apply).toBeInViewport();
-  // The last line scrolls clear of the bar: the bar never hides content.
-  const [line, bar] = await Promise.all([
+  // At the end the bar settles between the job and the footer: it hides neither the last line nor the footer's links.
+  const [line, bar, footer] = await Promise.all([
     last.boundingBox(),
     page.getByRole('complementary', { name: 'Apply' }).boundingBox(),
+    page.getByRole('contentinfo').boundingBox(),
   ]);
   expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(footer?.y ?? 0);
 });
 
 test('Scenario: Keyboard: Tab from the top reaches Apply with a visible ring', async ({ page }) => {

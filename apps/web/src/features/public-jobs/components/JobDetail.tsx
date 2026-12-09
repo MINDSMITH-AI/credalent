@@ -7,10 +7,15 @@ import { candidateEvidenceText } from '../domain/jobs-list.ts';
 // Ported from CJob.dc.html … CJob5.dc.html (AIV-P3-005, AIV-P1-374). Deviations:
 // - No "Free CV check" or Plus gap-report cards until their tickets ship (AIV-P1-095).
 // - "You need a free account to apply." beside Apply, by owner decision (AIV-P3-016).
-// - Apply sits in a card at the side that stays in view, a bar fixed at the bottom on phones (AIV-P1-374), instead of
-//   the header button the artboard draws. "The job" is "About the job" (not the ticket's "About the role": the glossary
-//   never says "role" for a job, AIV-P1-350), with the job family, contract and pattern.
+// - Apply sits in a card at the side that stays in view, a bar held at the bottom on phones (AIV-P1-374), instead of
+//   the header button the artboard draws, so the side column holds Apply; "How you will be judged" stays an uncarded
+//   section in the main column (as since AIV-P3-005) rather than the artboard's side card.
+// - "The job" is "About the job" (not the ticket's "About the role": the glossary never says "role" for a job,
+//   AIV-P1-350), with the job family, contract and pattern; its text is the body size, not the artboard's 16/25.
 // - The employer line says "Company not shown": every listing names the employer by its descriptor only (AIV-P1-015).
+// - Kept from AIV-P3-005: "What this job needs" heads a bordered list rather than one card holding its heading; the
+//   meta is two lines (employer, then family, pay and posted) instead of one; the h1 is the `text-title` token, not the
+//   artboard's clamp(30–40px); no "Jobs / title" breadcrumb, as the shared public header (#1268) leads back to Jobs.
 
 export type JobDetailProps = {
   title: string;
@@ -46,8 +51,7 @@ export function JobDetail(props: JobDetailProps) {
     ...(workPattern ? [[t('candidate.job.patternLabel'), t(`candidate.job.patterns.${workPattern}`)]] : []),
   ];
   return (
-    // Room under the content for the bar fixed at the bottom on phones, so it never hides the last lines.
-    <article className="flex flex-col gap-8 pb-32 lg:pb-0">
+    <article className="flex flex-col gap-8">
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-title tracking-tight">{title}</h1>
         <p className="text-text-2">
@@ -119,10 +123,11 @@ export function JobDetail(props: JobDetailProps) {
           </section>
         </div>
 
-        {/* One primary button: in view at the side on wide screens, a bar fixed at the bottom on phones. */}
+        {/* One primary button, always in view: at the side on wide screens; on phones a bar held at the bottom that
+            settles above the footer at the end of the job, so it never covers content or the footer's links. */}
         <aside
           aria-labelledby="apply-card"
-          className="fixed inset-x-0 bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-surface p-4 shadow-1 lg:sticky lg:top-6 lg:inset-x-auto lg:bottom-auto lg:flex-[4] lg:gap-3 lg:rounded-card lg:border lg:p-6"
+          className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-surface p-4 shadow-1 lg:top-6 lg:bottom-auto lg:flex-[4] lg:gap-3 lg:rounded-card lg:border lg:p-6"
         >
           <h2 id="apply-card" className="sr-only lg:not-sr-only lg:font-display lg:text-section">
             {t('candidate.job.applyTitle')}

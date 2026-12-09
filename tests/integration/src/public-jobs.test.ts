@@ -181,6 +181,10 @@ describe('Feature: Public read model of published jobs', () => {
     // Publishing again reopens the same address, so links shared before keep working.
     await as((ctx) => jobs.publishJob(ctx, sae, { publicDescriptor: 'A BNPL fintech' }));
     expect(await slugOf('Senior AI Engineer')).toBe(slug);
+    // Republished without them (as the web preview does), the contract and pattern stated before are kept.
+    expect(await publicJobs.findPublicJob(slug)).toMatchObject({
+      job: { contract: 'permanent', workPattern: 'hybrid' },
+    });
   });
 
   it('Scenario: A new approved rubric version updates the listing; a draft never appears', async () => {

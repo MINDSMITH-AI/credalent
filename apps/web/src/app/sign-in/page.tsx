@@ -5,7 +5,7 @@ import { SignInForm } from '@/features/sign-in/components/SignInForm.tsx';
 import { safeNext, signInError } from '@/features/sign-in/domain/signIn.ts';
 import { startSignIn } from '@/features/sign-in/services/startSignIn.ts';
 import { googleConfigured } from '@/server/auth';
-import { getCandidateSessionUserId } from '@/server/candidateAuth';
+import { candidateSignedIn } from '@/features/candidate-sign-in/services/candidateSignedIn.ts';
 import { pilotMode } from '@/server/flags';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +21,7 @@ export default async function SignInPage({ searchParams }: PageProps<'/sign-in'>
   const errorKey = signInError(error);
   // AIV-P1-348 D-19: a candidate who opens the recruiter door (/app redirects here) is told so. Only whether a candidate
   // session exists is read, never who; the candidate site is closed while the pilot runs.
-  const candidate = !pilotMode() && (await getCandidateSessionUserId()) !== null;
+  const candidate = !pilotMode() && (await candidateSignedIn());
   return (
     <SignInForm
       action={startSignIn}

@@ -1,0 +1,49 @@
+import type { Page } from '@playwright/test';
+import { signIn } from './auth.ts';
+import { expect, test } from './csp.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
+
+// AIV-P1-325: a match only from cited evidence. In AP's workspace "Demo" (seed.ts) on Senior AI Engineer, Tarek
+// Mansour, Priya Nair and Omar Al Suwaidi have no evidence; Arjun Menon's one checked repository proves one competency.
+const AP = 'ap@example.com';
+
+async function openRanking(page: Page) {
+  await signIn(page, { email: AP });
+  await page.goto('/app/jobs');
+  const job = page.getByRole('link', { name: 'Senior AI Engineer' });
+  await hydrated(job); // a click before React has hydrated the link is lost
+  await job.click();
+  await expect(page).toHaveTitle('Ranking · Senior AI Engineer · Credalent', { timeout: 30_000 });
+  return page.getByRole('table', { name: 'Ranked candidates' });
+}
+
+for (const theme of themes)
+  test(`Scenario: No evidence means no match: "Not yet scored", after every scored person (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const table = await openRanking(page);
+    await page.getByRole('button', { name: 'Show all 9' }).click();
+    const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
+    const tarek = rows.filter({ hasText: 'Tarek Mansour' });
+    await expect(tarek).toContainText('Not yet scored');
+    await expect(tarek).toContainText('No evidence to score yet');
+    await expect(tarek).not.toContainText('% match');
+    // Still listed, after everyone with a match.
+    const names = await rows.evaluateAll((all) => all.map((row) => row.textContent ?? ''));
+    const lastScored = names.findLastIndex((text) => /\d+%/.test(text));
+    expect(names.findIndex((text) => text.includes('Tarek Mansour'))).toBeGreaterThan(lastScored);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectAccessible(page);
+  });
+
+test('Scenario: Meets need agrees with the bars: Arjun meets the need on 1 of 6', async ({ page }) => {
+  const table = await openRanking(page);
+  await table.getByRole('link', { name: 'Arjun Menon' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Arjun Menon' })).toBeVisible({ timeout: 30_000 });
+  await expect(
+    page.locator('section:has(> #fit)').getByText('Inspected work meets the need on 1 of 6', { exact: true }),
+  ).toBeVisible();
+});

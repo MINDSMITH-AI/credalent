@@ -853,8 +853,12 @@ export function jobsUseCases({
       const approved = await store.approvedVersion(ctx.workspaceId, job.id);
       if (!approved) throw new JobError('rubric_not_approved');
       const publishedAt = now();
-      // Checked against CONTRACTS and WORK_PATTERNS by the job table's constraints.
-      const stated = { contract: input.contract ?? null, workPattern: input.workPattern ?? null };
+      // Checked against CONTRACTS and WORK_PATTERNS by the job table's constraints. Left out (the web preview has no
+      // such fields yet, #1271), the job keeps what it had; null clears it.
+      const stated = {
+        contract: input.contract === undefined ? job.contract : input.contract,
+        workPattern: input.workPattern === undefined ? job.workPattern : input.workPattern,
+      };
       await store.setPublication(ctx.workspaceId, job.id, {
         published: true,
         publicDescriptor,

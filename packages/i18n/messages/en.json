@@ -2501,6 +2501,7 @@
       "needsApproval": "Publish after the scoring guide is approved.",
       "previewTitle": "Preview: what candidates will see",
       "shown": "Shown: title, location, pay band, {count, plural, =1 {the one competency and the level it needs} =2 {the two competencies and the level each needs} =3 {the three competencies and the level each needs} =4 {the four competencies and the level each needs} =5 {the five competencies and the level each needs} =6 {the six competencies and the level each needs} =7 {the seven competencies and the level each needs} =8 {the eight competencies and the level each needs} =9 {the nine competencies and the level each needs} =10 {the ten competencies and the level each needs} other {the # competencies and the level each needs}}.",
+      "shownDescription": "Also shown: the job description, as “About the job”, except on a client’s job, where it may name the client.",
       "hidden": "Hidden: weights, the client’s name, other candidates and all scores.",
       "inbox": "Applications arrive in your Inbox.",
       "descriptorLabel": "How candidates see the employer",

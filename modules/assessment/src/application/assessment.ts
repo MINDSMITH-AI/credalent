@@ -398,7 +398,7 @@ export function rank(results: readonly StoredAssessment[], versionId: string): R
 }
 
 /** The result cites at least one evidence item, proven or claimed: its figures rest on something a person can open. */
-export const cites = (r: Pick<Assessment, 'competencies'>) =>
+const cites = (r: Pick<Assessment, 'competencies'>) =>
   r.competencies.some((c) => c.proven.itemIds.length > 0 || c.claimItemIds.length > 0);
 
 export function assessmentUseCases(ports: Ports) {

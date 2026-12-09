@@ -132,7 +132,8 @@ export async function loadProfile(
     if (ranking.status === 'awaiting_rubric')
       return { ...base, fit: { status: 'awaiting_rubric' }, ...none, cv: cv(false) };
     const row = ranking.rows.find((r) => r.candidateId === candidateId);
-    if (!row) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
+    // AIV-P1-325: a result citing nothing is not a score: no rank, match or status line.
+    if (!row || row.notYetScored) return { ...base, fit: { status: 'not_scored' }, ...none, cv: cv(true) };
     const latest = await getAssessment().getLatestAssessment(ctx, candidateId, job);
     // The ranking row is the latest result on the approved version; a result on another version names no claims and
     // cites no evidence here.

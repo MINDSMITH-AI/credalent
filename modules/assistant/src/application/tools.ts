@@ -27,6 +27,8 @@ export type RankRead = {
   confidence: string;
   gaps: string[];
   leadItemId: string | null;
+  /** The result cites no evidence (AIV-P1-325): no rank or match to state. */
+  notYetScored?: boolean;
 };
 export type CompetencyRead = { competencyId: string; provenLevel: number; claimedLevel: number };
 export type EvidenceRead = {
@@ -297,6 +299,8 @@ function placeOf(band: NonNullable<RankRead['band']>, ranking: RankRead[]) {
 }
 
 function rowLine(key: string, row: RankRead, names: Map<string, string>, ranking: RankRead[]) {
+  // SAFETY: no evidence cited, so no rank, match or meets-need figure is stated (AIV-P1-325, AGENTS.md 1.6).
+  if (row.notYetScored) return `${key}: not yet scored, no evidence to score yet.`;
   const gaps = row.gaps.map((id) => names.get(id)).filter(Boolean);
   const { band } = row;
   // A claims-only candidate is described by its tied band, never by a position inside it (AIV-P1-253, ADR-006 point 8).
