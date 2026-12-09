@@ -109,7 +109,11 @@ const logFailure = (area: string, error: unknown) =>
  * workspace and the inviter come from the server, never from the form.
  */
 export async function inviteMember(_previous: InviteState, form: FormData): Promise<InviteState> {
-  const values = { email: String(form.get('email') ?? ''), title: String(form.get('title') ?? '') };
+  const values = {
+    email: String(form.get('email') ?? ''),
+    name: String(form.get('name') ?? ''),
+    title: String(form.get('title') ?? ''),
+  };
   const parsed = parseInviteForm(form);
   if ('error' in parsed) return { error: parsed.error, invited: null, values };
   const { input } = parsed;
@@ -120,7 +124,7 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
       await assertOwnJobs(ctx, input.jobIds);
       const { invitation, token } = await getWorkspaces().inviteMember(
         ctx,
-        { ...input, title: input.title || null },
+        { ...input, name: input.name || null, title: input.title || null },
         emailed ? (sent, sentToken) => queueInvitationEmail(ctx, sent, sentToken) : undefined,
       );
       return { expiresAt: invitation.expiresAt.toISOString(), path: emailed ? null : `/invite${inviteQuery(token)}` };

@@ -1489,6 +1489,26 @@ describe('AIV-P1-003: invitations to the workspace and to its jobs', () => {
     expect(await listed()).toHaveLength(count);
   });
 
+  // AIV-P1-381 Scenario: Display names. The name an admin types is stored with the invitation and listed; the list is the
+  // admin's: a recruiter is refused on the server.
+  // SAFETY: mutation check: removed the admin policy (authorize) from listInvitations -> the recruiter assertion failed
+  it('Scenario: An invitation keeps the display name typed, and only an admin lists invitations', async () => {
+    const { invitation } = await asOmar((ctx) =>
+      workspaces.inviteMember(ctx, {
+        email: 'hana.owner@example.com',
+        name: '  Hana Owner ',
+        role: 'recruiter',
+        title: null,
+        jobIds: [],
+        clientIds: [],
+      }),
+    );
+    expect(invitation.name).toBe('Hana Owner');
+    expect((await listed()).find((i) => i.id === invitation.id)).toMatchObject({ name: 'Hana Owner' });
+    await expect(as(RANA, gulf, (ctx) => workspaces.listInvitations(ctx))).rejects.toThrow(ForbiddenError);
+    await asOmar((ctx) => workspaces.revokeInvitation(ctx, invitation.id));
+  });
+
   // SAFETY: mutation check: removed assertCanChangeRole from removeMember -> this test failed (the last admin was removed)
   it('Scenario: The last admin cannot be removed', async () => {
     await expect(asOmar((ctx) => workspaces.removeMember(ctx, OMAR))).rejects.toThrow(new WorkspaceError('last_admin'));

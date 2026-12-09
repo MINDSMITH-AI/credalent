@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createAudit } from '@credalent/audit/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
@@ -45,18 +45,28 @@ const closeInvite = async (page: Page) => {
   await page.keyboard.press('Escape');
   await expect(inviteDialog(page)).toBeHidden();
 };
-/** Opens a row's Edit dialog (retried until React has hydrated); members are listed before invitations. */
-const edit = async (page: Page, email: string) => {
-  const dialog = page.getByRole('dialog', { name: `Edit ${email}` });
+/** Presses a row's icon button (retried until React has hydrated) until `opens` shows; members are listed before invitations. */
+const press = async (page: Page, email: string, button: string, opens: Locator) => {
   await expect(async () => {
-    await row(page, email)
-      .first()
-      .getByRole('button', { name: `Edit ${email}` })
-      .click();
-    await expect(dialog).toBeVisible({ timeout: 1000 });
+    await row(page, email).first().getByRole('button', { name: button }).click();
+    await expect(opens).toBeVisible({ timeout: 1000 });
   }).toPass();
-  return dialog;
+  return opens;
 };
+/** Opens a member's "Change the role of" dialog. */
+const changeRole = (page: Page, email: string) =>
+  press(page, email, `Change the role of ${email}`, page.getByRole('dialog', { name: `Change the role of ${email}` }));
+
+// AIV-P1-381: the display name typed at invite is stored with the invitation and shown on its row, not the login.
+test('Scenario: Display names: an invitation shows the name typed', async ({ page }) => {
+  await openMembers(page);
+  await invite(page, 'hana.invited@example.com', 'Recruiter');
+  await inviteDialog(page).getByLabel('Name').fill('Hana Invited');
+  await send(page);
+  await closeInvite(page);
+  const invited = row(page, 'hana.invited@example.com', '· invited').first();
+  await expect(invited.getByRole('cell').first()).toContainText('Hana Invited');
+});
 
 test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ page }) => {
   await openMembers(page);
@@ -74,7 +84,7 @@ test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ 
     /Head of Engineering, Dune Logistics.*faisal@example\.com/,
     'Hiring owner · invited',
     'Dune Logistics',
-    'Edit',
+    '',
   ]);
 });
 
@@ -110,7 +120,7 @@ test('Scenario: Recruiters and admins get the whole workspace', async ({ page })
 
 test('Scenario: The last admin cannot be removed', async ({ page }) => {
   await openMembers(page);
-  const own = await edit(page, 'tariq.agency@example.com');
+  const own = await changeRole(page, 'tariq.agency@example.com');
   await own.getByLabel('Role for tariq.agency@example.com').selectOption({ label: 'Recruiter' });
   await own.getByRole('button', { name: 'Change role' }).click();
   await expect(own.getByText('A workspace needs at least one admin.')).toBeVisible();
@@ -193,7 +203,7 @@ refused(
 refused(
   'A refused role change',
   async (page) => {
-    const own = await edit(page, 'tariq.agency@example.com');
+    const own = await changeRole(page, 'tariq.agency@example.com');
     await own.getByLabel('Role for tariq.agency@example.com').selectOption({ label: 'Hiring owner' });
     await own.getByRole('button', { name: 'Change role' }).click();
   },
@@ -244,7 +254,7 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
     /Head of Engineering, Dune Logistics.*faisal@example\.com/,
     'Hiring owner',
     'Dune Logistics',
-    'Edit',
+    '',
   ]);
   await admin.close();
 });
@@ -260,8 +270,12 @@ test('Scenario Outline: a link that matches no invitation does nothing', async (
 
 test("Scenario: Changing a member's jobs: Edit jobs uses the same picker", async ({ page }) => {
   await openMembers(page);
-  await (await edit(page, 'rami@example.com')).getByRole('button', { name: 'Edit jobs for rami@example.com' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Jobs for rami@example.com' });
+  const dialog = await press(
+    page,
+    'rami@example.com',
+    'Edit jobs for rami@example.com',
+    page.getByRole('dialog', { name: 'Jobs for rami@example.com' }),
+  );
   await expect(dialog.getByLabel('Staff Backend Engineer')).toBeChecked();
   await dialog.getByLabel('Staff Backend Engineer').uncheck();
   await dialog.getByLabel('Senior Product Manager, Payments').check();
@@ -291,8 +305,12 @@ test('removing a member asks first, then takes them off the list and out of the 
   ).toHaveCount(1);
 
   await openMembers(page);
-  await (await edit(page, 'lina@example.com')).getByRole('button', { name: 'Remove lina@example.com' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Remove lina@example.com?' });
+  const dialog = await press(
+    page,
+    'lina@example.com',
+    'Remove lina@example.com',
+    page.getByRole('dialog', { name: 'Remove lina@example.com?' }),
+  );
   await expect(
     dialog.getByText(
       'They lose access to this workspace from the next page they open. Their job access is removed too.',
@@ -314,9 +332,7 @@ test('revoking an invitation takes it off the list', async ({ page }) => {
   await send(page);
   await closeInvite(page);
   await expect(row(page, 'sara@example.com', '· invited')).toHaveCount(1);
-  await (
-    await edit(page, 'sara@example.com')
-  )
+  await row(page, 'sara@example.com')
     .getByRole('button', { name: 'Revoke the invitation for sara@example.com' })
     .click();
   await expect(row(page, 'sara@example.com')).toHaveCount(0);
@@ -330,19 +346,23 @@ for (const theme of themes) {
   }) => {
     await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
     await openMembers(page);
-    // Edit, then Edit jobs, from the keyboard.
-    const rami = await edit(page, 'rami@example.com');
+    // The row's icon buttons from the keyboard: Edit jobs, then Remove.
+    const jobsButton = row(page, 'rami@example.com')
+      .first()
+      .getByRole('button', { name: 'Edit jobs for rami@example.com' });
     await expectAccessible(page);
-    await rami.getByRole('button', { name: 'Edit jobs for rami@example.com' }).focus();
-    await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
-    await expect(page.getByRole('dialog', { name: 'Jobs for rami@example.com' })).toBeVisible();
+    await expect(async () => {
+      await jobsButton.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog', { name: 'Jobs for rami@example.com' })).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    // Focus goes back to the row's Edit button, though the Jobs dialog took over from the Edit dialog.
-    await expect(page.getByRole('button', { name: 'Edit rami@example.com' })).toBeFocused();
-    await (await edit(page, 'rami@example.com')).getByRole('button', { name: 'Remove rami@example.com' }).click();
+    // Focus goes back to the button that opened the dialog.
+    await expect(jobsButton).toBeFocused();
+    await row(page, 'rami@example.com').first().getByRole('button', { name: 'Remove rami@example.com' }).click();
     await expect(page.getByRole('dialog', { name: 'Remove rami@example.com?' })).toBeVisible();
     await expectAccessible(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();

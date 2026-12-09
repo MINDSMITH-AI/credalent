@@ -37,11 +37,14 @@ export const jobsCell = (row: Pick<MemberRow, 'role' | 'access'>, labels: { all:
 // when Arabic ships (AIV-P5-007).
 export const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 
+export const OWNER_NAME_MAX = 120;
 const ids = z.array(z.uuid()).max(200);
 const formIds = (form: FormData, name: string) => form.getAll(name).map(String);
 
 const inviteForm = z.object({
   email: z.email().max(254),
+  /** The invitee's display name (AIV-P1-381); empty when the inviter left it out. */
+  name: z.string().trim().max(OWNER_NAME_MAX),
   role: z.enum(ROLES),
   title: z.string().trim().max(120),
   jobIds: ids,
@@ -60,7 +63,6 @@ export const statusKey = (row: Pick<MemberRow, 'status' | 'channel'>) =>
   row.status === 'invited' && row.channel === 'link' ? 'linked' : row.status;
 
 export const OWNER_REASON_MAX = 500;
-export const OWNER_NAME_MAX = 120;
 export const EMAIL_MAX = 254;
 /**
  * "Invite a hiring owner" for one job, from Add a job and the job header (AIV-P1-280). The dialog checks it before
@@ -108,9 +110,13 @@ export type InviteState = {
   error: InviteError | null;
   /** `path` is set when outbound email is off: the link to copy; null when Credalent emailed it. */
   invited: { email: string; expiresAt: string; path: string | null } | null;
-  values: { email: string; title: string };
+  values: { email: string; name: string; title: string };
 };
-export const initialInviteState: InviteState = { error: null, invited: null, values: { email: '', title: '' } };
+export const initialInviteState: InviteState = {
+  error: null,
+  invited: null,
+  values: { email: '', name: '', title: '' },
+};
 
 /**
  * The posted invite form, validated (AGENTS.md 3.7): the input, or the error to show. A job-scoped role with no job
@@ -119,6 +125,7 @@ export const initialInviteState: InviteState = { error: null, invited: null, val
 export function parseInviteForm(form: FormData): { input: InviteForm } | { error: InviteError } {
   const parsed = inviteForm.safeParse({
     email: String(form.get('email') ?? '').trim(),
+    name: form.get('name') ?? '',
     role: form.get('role'),
     title: form.get('title') ?? '',
     // The picker's choices only count for the roles that show it.
@@ -162,5 +169,5 @@ export type ManageError = 'lastAdmin' | 'failed';
 export type ManageState = { error: ManageError | null; done: number; link: InviteLink | null };
 export const initialManageState: ManageState = { error: null, done: 0, link: null };
 
-/** The one dialog the members list has open: a row's changes (Edit), its jobs, or confirming removing the member. */
-export type MemberDialog = { kind: 'edit' | 'jobs' | 'remove'; id: string };
+/** The one dialog the members list has open: a member's role, their jobs, or confirming removing the member. */
+export type MemberDialog = { kind: 'role' | 'jobs' | 'remove'; id: string };

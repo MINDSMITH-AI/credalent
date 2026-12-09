@@ -1,3 +1,4 @@
+import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { PackError, type PackView } from '@credalent/decisions';
 import { IntakeError } from '@credalent/intake';
@@ -106,7 +107,7 @@ const readPreview = async (
     workspace: workspace?.name ?? '',
     name: page.name,
     job: page.job,
-    preparedFor: page.client ?? (owner ? (owner.displayName ?? owner.email) : null),
+    preparedFor: page.client ?? (owner ? personLabel(owner) : null),
     preparedAt: page.preparedAt,
     note: page.note,
     // AIV-P1-218: the decisions travel with the pack, with who recorded them and when; never the reason (audit text).
@@ -261,7 +262,7 @@ async function openPack<T>(
         ]),
       ].map(async (userId) => {
         const user = await getIdentity().getUser(userId);
-        return [userId, user ? (user.displayName ?? user.email) : null] as const;
+        return [userId, user ? personLabel(user) : null] as const;
       }),
     ),
   );

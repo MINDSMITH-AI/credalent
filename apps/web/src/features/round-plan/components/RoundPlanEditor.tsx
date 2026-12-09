@@ -1,8 +1,9 @@
 'use client';
 
 // The interview rounds of a job, or the workspace default (AIV-P2-096). Deviation: no artboard draws this editor; it is
-// built from the Case file tokens and the shared form controls, as the settings form is. "Save rounds" is a secondary
-// button: the job's Interviews tab already has its one primary action ("Go to ranking") when it is empty. Each round's
+// built from the Case file tokens and the shared form controls, as the settings form is. "Save rounds" is the primary
+// button on the workspace default's page (AIV-P1-381) and a secondary on a job's Interviews tab, which already has its
+// one primary action ("Go to ranking") when it is empty. Each round's
 // Move up, Move down and Remove are icon buttons, their words in a tooltip and the name (AIV-P1-319).
 import { useTranslations } from '@credalent/i18n/react';
 import { ROUND_FORMATS, ROUND_NAME_MAX, type RoundFormat } from '@credalent/interviews';
@@ -83,10 +84,13 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
                       id={`round-${key}-name`}
                       value={round.name ?? ''}
                       maxLength={ROUND_NAME_MAX}
-                      placeholder={label}
                       disabled={!view.canEdit}
+                      aria-describedby={`round-${key}-name-hint`}
                       onChange={(e) => view.onName(i, e.target.value)}
                     />
+                    <p id={`round-${key}-name-hint`} className="text-meta text-text-2">
+                      {t('nameHint', { round: label })}
+                    </p>
                   </div>
                   <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1.5">
                     <Label htmlFor={`round-${key}-format`}>{t('format')}</Label>
@@ -135,7 +139,11 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
             <Button id={roundControlId('add')} disabled={!view.canAdd} onClick={view.onAdd}>
               {t('add')}
             </Button>
-            <Button disabled={view.saving} onClick={view.onSave}>
+            <Button
+              variant={view.jobId === null ? 'primary' : 'secondary'}
+              disabled={view.saving}
+              onClick={view.onSave}
+            >
               {t('save')}
             </Button>
             {/* Stays mounted so the change of its text is announced. */}

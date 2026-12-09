@@ -32,6 +32,9 @@ const ERRORS: Partial<Record<WorkspaceErrorCode, AcceptError>> = {
  * has none (AIV-P1-297): inviting was the recruiter's assignment. Any other invitation changes no job.
  */
 async function becomeInvitedOwner(ctx: WorkspaceContext, invitation: Invitation): Promise<void> {
+  // The name the inviter typed names a person who has none yet (AIV-P1-381); their own, from sign-in, is never replaced.
+  if (invitation.name)
+    await getIdentity().setDisplayName(ctx.userId, invitation.name, { tx: ctx.tx, onlyIfEmpty: true });
   const [jobId] = invitation.jobIds;
   if (!jobId || !invitesOwnerOf(invitation, jobId)) return;
   const assigned = await getJobs().assignInvitedOwner(ctx, jobId, {

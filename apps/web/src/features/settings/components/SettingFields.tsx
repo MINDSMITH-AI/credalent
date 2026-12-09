@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Input, Label, SuccessBanner, type ButtonVariant } from '@credalent/ui';
+import { Accordion, Button, Input, Label, SuccessBanner, type ButtonVariant } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import {
   changedFromDefault,
@@ -79,12 +79,7 @@ export function FoldedTimings(props: {
 }) {
   const { title, help, keys, view, canEdit, children } = props;
   return (
-    <details
-      open={view.open}
-      onToggle={(event) => view.onToggle(event.currentTarget.open)}
-      className="border-t border-border pt-2 first:border-t-0 first:pt-0"
-    >
-      <summary className="cursor-pointer py-2.5 font-semibold text-text">{title}</summary>
+    <Accordion title={title} open={view.open} onOpenChange={view.onToggle} className="pt-2 first:pt-0">
       <p className={`${note} pb-4`}>{help}</p>
       <div className="flex flex-col gap-5">
         {keys.map((k) => (
@@ -92,7 +87,7 @@ export function FoldedTimings(props: {
         ))}
       </div>
       {children}
-    </details>
+    </Accordion>
   );
 }
 

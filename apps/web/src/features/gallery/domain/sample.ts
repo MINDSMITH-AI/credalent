@@ -74,6 +74,7 @@ export const sample = {
     navMenu: 'Site navigation menu (phone)',
     pageHeader: 'Page header',
     phone: 'Scrolling tabs and Actions menu (phone)',
+    accordion: 'Accordion',
     publicShell: 'Logo, public header and public footer',
   },
   uploadStates: {
@@ -123,6 +124,11 @@ export const sample = {
     actions: 'Actions',
     primary: 'Start interview',
     others: ['Compare with #2 and #3', 'Previous candidate', 'Next candidate'],
+  },
+  accordion: {
+    closed: 'Links and reminders',
+    open: 'Invitations and sign-in',
+    body: 'Settings that most workspaces never change.',
   },
   navMenu: {
     brand: 'Credalent',

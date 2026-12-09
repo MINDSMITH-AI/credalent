@@ -21,12 +21,20 @@ describe('parseInviteForm', () => {
     ).toEqual({
       input: {
         email: 'faisal@example.com',
+        name: '',
         role: 'hiring_owner',
         title: 'Head of Engineering',
         jobIds: [],
         clientIds: [CLIENT],
       },
     });
+  });
+
+  it('takes the invitee’s display name, trimmed', () => {
+    const parsed = parseInviteForm(
+      form({ email: 'hana@example.com', name: '  Hana Owner ', role: 'recruiter', title: '' }),
+    );
+    expect(parsed).toMatchObject({ input: { name: 'Hana Owner' } });
   });
 
   it('a hiring owner or interviewer with no job or client asks for jobs', () => {

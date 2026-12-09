@@ -364,7 +364,7 @@ describe('loadPack', () => {
     expect(JSON.stringify(preview)).not.toContain('@example.com');
   });
 
-  it('who added a member: their email with no display name; no line once the account is gone, nor on older members', async () => {
+  it('who added a member: a masked email with no display name, never the login; no line once the account is gone, nor on older members', async () => {
     fake.getPack.mockResolvedValue({
       ...stored(),
       members: [
@@ -378,7 +378,7 @@ describe('loadPack', () => {
     );
     const page = await loadPack(JOB, PACK);
     expect(page !== 'notFound' && page?.members.map((m) => m.added)).toEqual([
-      { by: 'ap@example.com', at },
+      { by: 'a***@example.com', at },
       null,
       null,
     ]);

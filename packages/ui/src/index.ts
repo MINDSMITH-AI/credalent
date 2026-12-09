@@ -1,3 +1,5 @@
+export { Accordion } from './Accordion.tsx';
+export type { AccordionProps } from './Accordion.tsx';
 export { Button, buttonClassName } from './Button.tsx';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button.tsx';
 export { Card, Skeleton } from './Card.tsx';

@@ -8,6 +8,7 @@
 //   ticket asks for labelled radios; each keeps its swatch and its name;
 // - the logo's hint ("Square, at least 256 px. PNG or SVG.") sits beside its button, as the shared FilePicker draws it,
 //   not under the row's title; the upload's progress, status and refusal lines are the FilePicker's;
+// - the preview names the workspace as typed; a workspace stores no location (each job has its own), so its line says so;
 // - the preview card follows the theme's surface and text tokens where the artboard paints it white in both themes;
 // - a recruiter, hiring owner or interviewer sees the values read-only with a line saying only an admin changes them,
 //   and no "Replace" or "Save branding" (the ticket);
@@ -146,11 +147,14 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
       </div>
 
       <div className={row}>
-        <p id="branding-accent-help" className={`${note} flex-[1_1_280px]`}>
-          {t('accent.help')}
-        </p>
+        <div className={titleCol}>
+          <span className="font-semibold text-text">{t('accent.label')}</span>
+          <p id="branding-accent-help" className={note}>
+            {t('accent.help')}
+          </p>
+        </div>
         <SegmentedControl
-          legend={t('accent.label')}
+          legend={<span className="sr-only">{t('accent.label')}</span>}
           aria-describedby="branding-accent-help"
           value={view.accent}
           disabled={!canEdit}
@@ -177,7 +181,7 @@ export function BrandingSection({ view, canEdit }: { view: BrandingSectionView; 
           </div>
           <div className="flex flex-col gap-2 p-4.5">
             <span className="text-section font-bold text-text">{t('preview.job')}</span>
-            <span className="text-body text-text-2">{t('preview.where')}</span>
+            <span className="text-body text-text-2">{t('preview.where', { name: view.name })}</span>
             <span
               className={`self-start rounded-control px-4 py-2.5 text-body font-semibold text-on-accent ${SWATCH[view.accent]}`}
             >

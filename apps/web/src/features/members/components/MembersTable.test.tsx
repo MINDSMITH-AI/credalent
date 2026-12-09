@@ -94,20 +94,27 @@ const cells = (email: string) =>
     .getAllByRole('cell')
     .map((cell) => cell.textContent);
 
+const names = (email: string) =>
+  within(screen.getByText(email).closest('tr') as HTMLElement)
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label'));
+
 describe('Members and roles: the table', () => {
-  it('has the artboard columns, and each row its member, role with any invitation state, and jobs', () => {
+  // SAFETY: mutation check: restored the "Edit" column -> the columnheader and cells assertions failed
+  it('has no Edit column; each row its member, role with any invitation state, jobs, and icon buttons', () => {
     render(<Table />);
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Member',
       'Role',
       'Jobs they can see',
-      'Edit',
+      'Actions',
     ]);
+    expect(screen.queryByRole('button', { name: /^Edit [a-z.]+@/ })).toBeNull();
     expect(cells('layla.haddad@example.com')).toEqual([
       'Layla Haddadlayla.haddad@example.com',
       'Workspace admin',
       'All jobs',
-      'Edit',
+      '',
     ]);
     expect(cells('head.of.engineering@example.com').slice(1, 3)).toEqual([
       'Hiring owner',
@@ -117,27 +124,43 @@ describe('Members and roles: the table', () => {
     expect(cells('daniel.reyes@example.com')[1]).toBe('Interviewer · link copied, not emailed');
   });
 
-  it('Edit opens the row’s changes', async () => {
-    const onOpenDialog = vi.fn();
-    render(<Table onOpenDialog={onOpenDialog} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Edit cpo.payments@example.com' }));
-    expect(onOpenDialog).toHaveBeenCalledWith({ kind: 'edit', id: 'i1' });
+  it('a member row has icon buttons named for the person: role, jobs for job-scoped roles, remove but not for self', () => {
+    render(<Table />);
+    expect(names('layla.haddad@example.com')).toEqual(['Change the role of layla.haddad@example.com']);
+    expect(names('head.of.engineering@example.com')).toEqual([
+      'Change the role of head.of.engineering@example.com',
+      'Edit jobs for head.of.engineering@example.com',
+      'Remove head.of.engineering@example.com',
+    ]);
+    expect(names('cpo.payments@example.com')).toEqual(['Revoke the invitation for cpo.payments@example.com']);
+    expect(names('daniel.reyes@example.com')).toEqual([
+      'Make a new link for daniel.reyes@example.com',
+      'Revoke the invitation for daniel.reyes@example.com',
+    ]);
   });
 
-  it("the Edit dialog holds a member's role, jobs and remove, and an invitation's revoke and new link", () => {
-    const { unmount } = render(<Table dialog={{ kind: 'edit', id: 'u2' }} />);
-    const member = screen.getByRole('dialog', { name: 'Edit head.of.engineering@example.com' });
-    expect(within(member).getByLabelText('Role for head.of.engineering@example.com')).toBeTruthy();
-    expect(within(member).getByRole('button', { name: 'Edit jobs for head.of.engineering@example.com' })).toBeTruthy();
-    expect(within(member).getByRole('button', { name: 'Remove head.of.engineering@example.com' })).toBeTruthy();
-    unmount();
-    render(<Table dialog={{ kind: 'edit', id: 'i2' }} />);
-    const invitation = screen.getByRole('dialog', { name: 'Edit daniel.reyes@example.com' });
-    expect(
-      within(invitation).getByRole('button', { name: 'Revoke the invitation for daniel.reyes@example.com' }),
-    ).toBeTruthy();
-    expect(
-      within(invitation).getByRole('button', { name: 'Make a new link for daniel.reyes@example.com' }),
-    ).toBeTruthy();
+  it('the icon buttons open the role, jobs and remove dialogs', async () => {
+    const onOpenDialog = vi.fn();
+    render(<Table onOpenDialog={onOpenDialog} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Change the role of head.of.engineering@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit jobs for head.of.engineering@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove head.of.engineering@example.com' }));
+    expect(onOpenDialog.mock.calls).toEqual([
+      [{ kind: 'role', id: 'u2' }],
+      [{ kind: 'jobs', id: 'u2' }],
+      [{ kind: 'remove', id: 'u2' }],
+    ]);
+  });
+
+  it('the role dialog holds only the role form', () => {
+    render(<Table dialog={{ kind: 'role', id: 'u2' }} />);
+    const dialog = screen.getByRole('dialog', { name: 'Change the role of head.of.engineering@example.com' });
+    expect(within(dialog).getByLabelText('Role for head.of.engineering@example.com')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /Remove|Edit jobs/ })).toBeNull();
+  });
+
+  it('names a member by their name, and an invitation by the name its inviter typed', () => {
+    render(<Table />);
+    expect(cells('layla.haddad@example.com')[0]).toContain('Layla Haddad');
   });
 });

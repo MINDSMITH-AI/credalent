@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { IdentityError, methodSubject, normalizeEmail, trustedEmail, type IdTokenIdentity } from './user.ts';
+import {
+  IdentityError,
+  maskEmail,
+  methodSubject,
+  normalizeEmail,
+  personLabel,
+  trustedEmail,
+  type IdTokenIdentity,
+} from './user.ts';
 
 const OURS = 'https://tenant.ciamlogin.credalent.example/v2.0';
 const OTHER = 'https://other-idp.credalent.example';
@@ -69,5 +77,14 @@ describe('identity domain', () => {
     expect(methodSubject(token({ subject: 'candidate-app', objectId: 'oid-1' }), ISSUERS)).toBe('oid-1');
     expect(methodSubject(token({ subject: 'no-oid' }), ISSUERS)).toBe('no-oid');
     expect(methodSubject(token({ issuer: GOOGLE, subject: 'g-1', objectId: 'oid-1' }), ISSUERS)).toBe('g-1');
+  });
+
+  // SAFETY: mutation check: returned the email's local part instead of the masked email -> the "masked email" row failed
+  it('names a person by display name, then a masked email, never the login handle', () => {
+    expect(personLabel({ displayName: 'Hana Owner', email: 'hana.owner@example.com' })).toBe('Hana Owner');
+    expect(personLabel({ displayName: '  ', email: 'hana.owner@example.com' })).toBe('h***@example.com');
+    expect(personLabel({ displayName: null, email: 'hana.owner@example.com' })).toBe('h***@example.com');
+    expect(personLabel({ displayName: null, email: 'hana.owner@example.com' })).not.toContain('hana.owner');
+    expect(maskEmail('not-an-email')).toBe('***');
   });
 });
