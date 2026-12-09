@@ -192,11 +192,24 @@ export function cvParseUseCases(
       await authorize(ctx, 'candidate.create', job);
     }
     const queued: { candidateId: string; jobId: string; failed: boolean }[] = [];
+    const store = mappingStoreFor(ctx.tx);
     for (const { candidateId, jobId } of targets) {
-      // shortcut: ends a `refused` failure too (AIV-P1-167): a candidate scored before a later mapping was refused keeps
-      // "Re-assess", whose run the filter may refuse again (one request, recorded `refused` again). Pass 'failed' here
-      // if the pilot shows recruiters re-assessing refused candidates in vain.
-      const failed = await mappingStoreFor(ctx.tx).clearFailure(ctx.workspaceId, candidateId, jobId);
+      // The Inbox's first pass leaves a mapping the content filter refused (AIV-P1-167): the same text would be refused
+      // again, so a person reads that CV ("CV needs a look"); nothing is queued or audited for them.
+      if (
+        reason === 'first-pass' &&
+        (await store.failed(ctx.workspaceId, jobId, [candidateId]))[0]?.reason === 'refused'
+      )
+        continue;
+      // shortcut: a re-assess ends a `refused` failure too (AIV-P1-167): a candidate scored before a later mapping was
+      // refused keeps "Re-assess", whose run the filter may refuse again (one request, recorded `refused` again). Pass
+      // 'failed' for it too if the pilot shows recruiters re-assessing refused candidates in vain.
+      const failed = await store.clearFailure(
+        ctx.workspaceId,
+        candidateId,
+        jobId,
+        reason === 'first-pass' ? 'failed' : undefined,
+      );
       await publishMappingRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId }, now());
       queued.push({ candidateId, jobId, failed });
     }

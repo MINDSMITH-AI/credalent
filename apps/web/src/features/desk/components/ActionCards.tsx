@@ -25,6 +25,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { scorecardHref } from '@/features/interviews/domain/interviews.ts';
+import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import type { AnsweredItem, ClientLinkItem, ResendView, YouItem } from '../domain/desk.ts';
 
@@ -77,21 +78,27 @@ export function ActionCards({
   clients,
   answered,
   resend,
+  embedded = false,
 }: {
   items: YouItem[];
   clients: ClientLinkItem[];
   answered: AnsweredItem[];
   resend?: ResendView;
+  /** Inside a page section that names it (Value's "Needs a human decision"): no region or heading of its own. */
+  embedded?: boolean;
 }) {
   const t = useTranslations('desk');
   const timeZone = useTimeZone();
   const shown = items.filter((item) => !(item.kind === 'undelivered' && resend?.sent.includes(item.requestId)));
   const opened = resend?.opened;
+  const Wrapper = embedded ? 'div' : 'section';
   return (
-    <section aria-labelledby="needs-you" className="flex flex-col gap-4">
-      <h2 id="needs-you" className="sr-only">
-        {t('simple.needsYou')}
-      </h2>
+    <Wrapper {...(!embedded && { 'aria-labelledby': 'needs-you' })} className="flex flex-col gap-4">
+      {!embedded && (
+        <h2 id="needs-you" className="sr-only">
+          {t('simple.needsYou')}
+        </h2>
+      )}
       {/* Mounted empty from the start: a status region that mounts with its text in it is often not announced. */}
       <SuccessBanner>{resend?.done && t('resend.sent', named(resend.done.candidate))}</SuccessBanner>
       {opened && resend && (
@@ -165,7 +172,7 @@ export function ActionCards({
                     title={t('simple.roundDone', { round: item.round })}
                     context={item.job}
                     action={{
-                      href: `/app/jobs/${item.jobId}/pack`,
+                      href: jobPageHref(item.jobId, 'pack'),
                       label: t('simple.recordDecision', { round: item.round }),
                       name: t('simple.nextLabel', {
                         action: t('simple.recordDecision', { round: item.round }),
@@ -299,6 +306,6 @@ export function ActionCards({
           ))}
         </ul>
       )}
-    </section>
+    </Wrapper>
   );
 }

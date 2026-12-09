@@ -94,7 +94,12 @@ export function ValueClient({
         {/* My desk's own cards (AIV-P1-326), with "Send again"'s preview as on the desk. */}
         <DecisionsNeeded empty={!data.desk || needsYou(data.desk) === 0}>
           {data.desk && (
-            <DeskActionCards items={data.desk.you} clients={data.desk.clientsReceived} answered={data.desk.answered} />
+            <DeskActionCards
+              embedded
+              items={data.desk.you}
+              clients={data.desk.clientsReceived}
+              answered={data.desk.answered}
+            />
           )}
         </DecisionsNeeded>
         <ThinEvidence

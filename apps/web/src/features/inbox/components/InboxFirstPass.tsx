@@ -16,9 +16,14 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
   return (
     <>
       <SuccessBanner>{done !== null && t('done', { count: done })}</SuccessBanner>
+      {firstPass.refused && (
+        <p role="alert" className="text-body text-text">
+          {t('refused')}
+        </p>
+      )}
       {people.length > 0 && (
         <div>
-          <Button variant="primary" onClick={firstPass.onPreview}>
+          <Button variant="primary" aria-expanded={preview !== null} onClick={firstPass.onPreview}>
             {t('run', { count: people.length })}
           </Button>
         </div>

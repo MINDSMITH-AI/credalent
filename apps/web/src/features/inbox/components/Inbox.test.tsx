@@ -354,6 +354,7 @@ describe('Inbox first pass', () => {
     onConfirm: vi.fn(async () => undefined),
     onCancel: vi.fn(),
     done: null,
+    refused: false,
     ...over,
   });
 

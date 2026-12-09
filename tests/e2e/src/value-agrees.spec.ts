@@ -14,10 +14,14 @@ const northStar = (page: Page) => page.getByRole('region', { name: /Interviews p
 /** The Jobs list's "Evidence found" cells ("5 of 8"), summed over the open jobs. */
 async function evidenceFoundOnJobs(page: Page) {
   await page.goto('/app/jobs');
-  const cells = await page
-    .getByRole('table', { name: 'Jobs' })
-    .getByRole('cell')
-    .evaluateAll((all) => all.map((cell) => cell.textContent?.trim() ?? ''));
+  const table = page.getByRole('table', { name: 'Jobs' });
+  await expect(table.getByRole('columnheader', { name: /^Evidence found/ })).toBeVisible();
+  // The Evidence found column only, by its header's place.
+  const cells = await table.evaluate((t) => {
+    const headers = [...t.querySelectorAll('thead th')].map((th) => th.textContent?.trim() ?? '');
+    const at = headers.findIndex((h) => h.startsWith('Evidence found'));
+    return [...t.querySelectorAll('tbody tr')].map((tr) => tr.children[at]?.textContent?.trim() ?? '');
+  });
   return cells
     .map((text) => /^(\d+) of (\d+)$/.exec(text))
     .filter((m) => m !== null)
@@ -47,7 +51,11 @@ test('Scenarios: Value agrees with Interviews, Jobs and My desk', async ({ page 
   await expect(northStar(page)).not.toContainText('No interview rounds are under way yet');
   await expect(northStar(page)).toContainText(/It rests on \d+ interviews?|Interviews are under way on \d+ jobs?/);
   // The projection row carries its basis marker (Projection, or Not yet available before it is counted).
-  await expect(northStar(page).getByText('Projection', { exact: true }).first()).toBeVisible();
+  const projection = northStar(page)
+    .locator('div.grid')
+    .filter({ has: page.getByText('Projection', { exact: true }) })
+    .first();
+  await expect(projection).toHaveText(/^Projection.*(Projection|Not yet available)$/);
   // Scenario: Evidence found means one thing: the Jobs list's "N of M", Observed.
   const evidence = page
     .getByRole('table', { name: 'Supporting metrics' })

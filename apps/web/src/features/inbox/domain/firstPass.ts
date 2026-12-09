@@ -19,9 +19,12 @@ export const firstPassSchema = z.strictObject({
 
 export type FirstPassResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' };
 
-/** The people whose first pass has not run on their best-fit job (its scoring guide approved), as many as one run takes. */
+/**
+ * The people whose first pass has not run on their best-fit job (its scoring guide approved), as many as one run takes.
+ * A CV that needs a look (unreadable, or its mapping failed or was refused) is a person's to read, not to run again.
+ */
 export const notYetAssessed = (rows: readonly InboxRow[]) =>
-  rows.filter((row) => row.firstPass.status === 'pending').slice(0, FIRST_PASS_MAX);
+  rows.filter((row) => row.firstPass.status === 'pending' && !row.needsLook).slice(0, FIRST_PASS_MAX);
 
 /** Where "Everyone has a first pass" points, or null while anyone has none (or there is nobody). */
 export function everyoneDone(rows: readonly InboxRow[]): { href: string; several: boolean } | null {
@@ -50,4 +53,6 @@ export type FirstPassView = {
   onCancel: () => void;
   /** How many the last confirmed run queued; null before one. */
   done: number | null;
+  /** The last run was refused (someone's application changed since the preview): open it again. */
+  refused: boolean;
 };

@@ -39,6 +39,8 @@ describe('Scenario: Inbox offers the first pass', () => {
       row('p-omar', { status: 'pending' }),
       row('p-sara', DONE),
       row('p-huda', { status: 'awaiting_rubric' }),
+      // A CV that needs a look (unreadable, or its mapping failed or was refused) is a person's to read.
+      row('p-sneha', { status: 'pending' }, { needsLook: true }),
     ];
     expect(notYetAssessed(rows).map((r) => r.personId)).toEqual(['p-omar']);
   });

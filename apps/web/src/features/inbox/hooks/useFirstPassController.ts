@@ -23,6 +23,7 @@ export function useFirstPassController(
   const [preview, setPreview] = useState<readonly InboxRow[] | null>(null);
   const [opened, setOpened] = useState(0);
   const [done, setDone] = useState<number | null>(null);
+  const [refused, setRefused] = useState(false);
   return {
     people: pending.map(person),
     everyoneDone: everyoneDone(rows),
@@ -32,12 +33,20 @@ export function useFirstPassController(
       setPreview(pending);
       setOpened((n) => n + 1);
       setDone(null);
+      setRefused(false);
     },
     async onConfirm() {
       if (!preview) return;
       const result = await services.runFirstPass({
         targets: preview.map((row) => ({ candidateId: row.personId, jobId: row.jobId })),
       });
+      // Someone left the job since the preview: nothing ran; the rows are read again so a new preview leaves them out.
+      if (!result.ok && result.error === 'refused') {
+        setPreview(null);
+        setRefused(true);
+        router.refresh();
+        return;
+      }
       // Rejecting shows the card's "Nothing was changed" message and keeps the preview open.
       if (!result.ok) throw new Error(result.error);
       setDone(preview.length);
@@ -47,5 +56,6 @@ export function useFirstPassController(
     },
     onCancel: () => setPreview(null),
     done,
+    refused,
   };
 }

@@ -7,6 +7,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 import { packHref } from '@/features/ranking/domain/pack.ts';
 import { toInterviewRows } from '@/features/interviews';
+import { FIRST_PASS_MAX } from '@/features/inbox/domain/firstPass.ts';
 import { latestRound } from '@/features/job-header/domain/jobHeader.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity, getSessionUserId } from '@/server/auth';
@@ -197,7 +198,8 @@ async function jobItems(
           key: 'triage',
           job: '',
           count: arrivals.length,
-          pending: notYetAssessedCount(inInbox),
+          // As many as the Inbox's "Run first pass on N" runs at once.
+          pending: Math.min(notYetAssessedCount(inInbox), FIRST_PASS_MAX),
           since: new Date(Math.min(...arrivals)),
         },
       ]

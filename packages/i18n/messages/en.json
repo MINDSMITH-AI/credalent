@@ -1295,7 +1295,8 @@
       "done": "First pass started for {count, plural, one {# person} other {# people}}. Their rows update when it is done.",
       "everyoneDone": "Everyone has a first pass.",
       "openRanking": "Open the ranking",
-      "openCandidates": "Open Candidates"
+      "openCandidates": "Open Candidates",
+      "refused": "Someone’s application changed since the preview, so nothing ran. Open the preview again."
     },
     "showMore": "Show more",
     "empty": "Nothing new. Applications appear here as they arrive.",

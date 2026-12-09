@@ -193,7 +193,7 @@ test('Scenario: Cancel sends nothing, by keyboard (dark, axe)', async ({ page })
   );
 });
 
-// AIV-P1-333: every cell nothing backs by work offers "Request evidence", which opens that candidate's own draft in the
+// AIV-P1-333: every cell resting on a claim offers "Request evidence", which opens that candidate's own draft in the
 // same preview; nothing is sent until confirmed. Backed cells (Python service engineering) offer none.
 for (const theme of themes)
   test(`Scenario: Request evidence from a cell (${theme}, 390 px, keyboard, axe)`, async ({ page }) => {

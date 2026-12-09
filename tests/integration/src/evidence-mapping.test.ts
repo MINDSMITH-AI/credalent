@@ -1223,6 +1223,33 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     ]);
   });
 
+  // SAFETY: mutation check: dropped the `refused` skip from queueAssessments -> this test failed (Hessa's refused
+  // mapping was cleared and queued again)
+  it('Scenario: the first pass leaves a mapping the content filter refused, and ends a plain failure', async () => {
+    approved = { [JOB]: V2 };
+    const hessa = await newCandidate('Hessa Al Mazrouei', 'hessa.first.pass@example.com');
+    const tarek = await newCandidate('Tarek Mansour', 'tarek.first.pass@example.com');
+    await admin.execute(sql`insert into evidence.mapping_failure (workspace_id, candidate_id, job_id, failed_at, reason)
+      values (${w1}, ${hessa}, ${JOB}, ${NOW.toISOString()}, 'refused'), (${w1}, ${tarek}, ${JOB}, ${NOW.toISOString()}, 'failed')`);
+    await as(ALEX, w1, (ctx) =>
+      evidence.runFirstPass(ctx, [
+        { candidateId: hessa, jobId: JOB },
+        { candidateId: tarek, jobId: JOB },
+      ]),
+    );
+    expect(await mappingRequests(hessa)).toHaveLength(0);
+    expect(await mappingRequests(tarek)).toHaveLength(1);
+    const left = await rows(
+      w1,
+      sql`select candidate_id from evidence.mapping_failure where job_id = ${JOB}
+      and candidate_id in (${hessa}, ${tarek})`,
+    );
+    expect(left.map((r) => r['candidate_id'])).toEqual([hessa]);
+    expect(
+      await rows(w1, sql`select 1 from audit.entry where action = 'evidence.retried' and subject_id = ${hessa}`),
+    ).toHaveLength(0);
+  });
+
   // SAFETY: mutation check: dropped `await authorize(ctx, 'candidate.create', job)` from queueAssessments -> this test
   // failed (the hiring owner queued both first passes)
   it('Scenario: a hiring owner granted the job cannot run the first pass, and nothing is queued for anyone', async () => {
