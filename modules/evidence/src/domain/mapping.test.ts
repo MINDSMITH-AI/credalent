@@ -657,6 +657,7 @@ describe("Feature: Candidate-written sources cannot be proven on the model's wor
     });
 
     // SAFETY: mutation check: `|| t.secondSource` removed from rankChanges' cap -> this test failed (Cost and Arabic had no check)
+    // The Confidence scenario's "each such competency's 'What would change this' names a second source".
     it('every competency resting on one source names the second source, past the 3 checks', () => {
       const five = [
         { id: LLM, weight: 30 },

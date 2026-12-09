@@ -122,7 +122,8 @@ export const mapping = evidence
     (t) => [
       unique('mapping_workspace_id_key').on(t.workspaceId, t.id),
       index('mapping_candidate_job_idx').on(t.workspaceId, t.candidateId, t.jobId, t.createdAt),
-      // One check per competency at most, and a rubric has at most 100 (weights 1 to 100 that total 100).
+      // One check per competency at most, and a rubric has at most 100 (weights 1 to 100, a total of 100 checked
+      // by the jobs module's assertValidCompetencies).
       check('mapping_changes_check', sql`jsonb_array_length(${t.changes}) <= 100`),
       check('mapping_uncited_link_count_check', sql`${t.uncitedLinkCount} >= 0`),
       tenantPolicy('mapping_tenant_isolation', t.workspaceId),
