@@ -40,6 +40,10 @@ describe('rankingCsv', () => {
     expect(out[3]).toContain('"2","Omar Al Suwaidi","0"');
   });
 
+  it('Scenario: an empty ranking gives the header and the intro line only', () => {
+    expect(lines(csv([]))).toHaveLength(2);
+  });
+
   // SAFETY: mutation check: wrote the claim range (upperBound) into the backed column -> this test failed
   it('Scenario: scores keep their basis: backed in one column, the claim range in the other', () => {
     const [row] = lines(csv([sara])).slice(2);

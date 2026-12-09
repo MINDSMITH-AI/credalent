@@ -15,16 +15,22 @@ test('Scenario: The export lists every candidate the ranking shows, without cont
   const table = page.getByRole('table', { name: 'Ranked candidates' });
   // Only the first rows show until "Show all N": count them all. A click before hydration is lost, so retry.
   const showAll = page.getByRole('button', { name: /^Show all \d+$/ });
-  if (await showAll.isVisible()) await expect(() => showAll.click({ timeout: 1000 })).toPass();
-  await expect(showAll).toHaveCount(0);
-  const onPage = await table.getByRole('checkbox', { name: /^Select / }).count();
+  await expect(async () => {
+    if (await showAll.isVisible()) await showAll.click({ timeout: 1000 });
+    await expect(showAll).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  // "Select all N shown" is the header's checkbox, not a candidate.
+  const onPage = await table.getByRole('checkbox', { name: /^Select (?!all)/ }).count();
   expect(onPage).toBeGreaterThan(0);
 
   const link = page.getByRole('link', { name: 'Export CSV' });
   await expect(link).toHaveAttribute('href', /^\/app\/jobs\/[0-9a-f-]{36}\/ranking\/export$/);
   await expectAccessibleInBothThemes(page);
 
-  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  // The keyboard path: focus the link and press Enter.
+  await link.focus();
+  await expect(link).toBeFocused();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   expect(download.suggestedFilename()).toMatch(/^ranking-[0-9a-f-]{36}-\d{4}-\d{2}-\d{2}\.csv$/);
   const text = (await readFile(await download.path(), 'utf8')).replace(/^﻿/, '');
   const lines = text.split('\r\n').slice(0, -1);

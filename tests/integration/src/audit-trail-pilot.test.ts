@@ -78,15 +78,17 @@ const trailOf = (id: string, userId = ZAID, workspaceId = w1): Promise<JobTrailE
   });
 const trail = () => trailOf(jobId);
 
-/** The ranking export as exportRanking.ts runs it (AIV-P1-209): authorised on the job, then audited. */
-const exportRanking = (userId: string) =>
-  as(userId, w1, async (ctx) => {
-    const job = await jobs.getJob(ctx, jobId);
+/** The ranking export as exportRanking.ts runs it (AIV-P1-209): authorised on the job, then audited; null for no job. */
+const exportRanking = (userId: string, id: string, workspaceId = w1) =>
+  as(userId, workspaceId, async (ctx) => {
+    const job = await jobs.getJob(ctx, id);
     await workspaces.authorize(ctx, 'ranking.export', job ? { jobId: job.id, clientId: job.clientId } : undefined);
+    if (!job) return null;
     await audit.record(
-      { tx: ctx.tx, workspaceId: w1, actor: { type: 'user', id: userId } },
-      { action: 'ranking.exported', subject: { type: 'job', id: jobId }, after: { rows: 3 } },
+      { tx: ctx.tx, workspaceId, actor: { type: 'user', id: userId } },
+      { action: 'ranking.exported', subject: { type: 'job', id }, after: { rows: 3 } },
     );
+    return job.id;
   });
 /** The export entries stored. */
 const exported = () =>
@@ -456,16 +458,6 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     expect(await trailOf(jobId, ALEX, w2)).toEqual([]);
   });
 
-  // AIV-P1-209: the ranking export's refusals and its audit entry.
-  // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this test failed (they were let through)
-  it("the ranking export is refused to the job's hiring owner and an interviewer, and audits its row count only", async () => {
-    for (const userId of [HASSAN, RAMI]) await expect(exportRanking(userId)).rejects.toThrow(ForbiddenError);
-    expect(await exported()).toHaveLength(0);
-    await exportRanking(ZAID);
-    // The job id and the row count only: no name, no score.
-    expect(await exported()).toEqual([{ actor_id: ZAID, subject_id: jobId, after: { rows: 3 } }]);
-  });
-
   // Last: it merges the two candidates' applications.
   // SAFETY: mutation check: added `hasSource` to applicationPeople -> this test failed (Arjun's application has no person)
   it("a duplicate merge leaves the trail whole, and each stage change's application still has its person", async () => {
@@ -482,5 +474,48 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
     expect(new Set(ofAction(after, 'application.stage_changed').map((e) => people.get(e.subject.id)))).toEqual(
       new Set([sara, arjun]),
     );
+  });
+});
+
+// AIV-P1-209: the ranking export's refusals and its audit entry, on a job of its own.
+describe('Scenario: The ranking export is job-scoped and audited (AIV-P1-209)', () => {
+  let rankJob: string;
+  beforeAll(async () => {
+    ({ id: rankJob } = await as(ZAID, w1, (ctx) =>
+      jobs.createJob(ctx, {
+        title: 'Data Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    ));
+    await as(ALEX, w1, async (ctx) => {
+      for (const userId of [HASSAN, RAMI]) await workspaces.grantJobAccess(ctx, { userId, jobId: rankJob });
+    });
+  });
+
+  // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this test failed (they were let through)
+  it("is refused to the job's hiring owner and an interviewer, and audits the job id and row count only", async () => {
+    for (const userId of [HASSAN, RAMI]) await expect(exportRanking(userId, rankJob)).rejects.toThrow(ForbiddenError);
+    expect(await exported()).toHaveLength(0);
+    await exportRanking(ZAID, rankJob);
+    // The job id and the row count only: no name, no score.
+    expect(await exported()).toEqual([{ actor_id: ZAID, subject_id: rankJob, after: { rows: 3 } }]);
+  });
+
+  it('finds no such job in another workspace, and writes no audit entry there', async () => {
+    const { id: other } = await workspaces.createWorkspace({
+      name: 'Rival Hiring Co',
+      company: 'Rival Hiring Co',
+      hiringFocus: 'AI',
+      synthetic: true,
+      creatorUserId: ALEX,
+    });
+    expect(await exportRanking(ALEX, rankJob, other)).toBeNull();
+    expect(await exported()).toHaveLength(1);
+    const none = await admin.execute(
+      sql`select 1 from audit.entry where workspace_id = ${other} and action = 'ranking.exported'`,
+    );
+    expect(none).toHaveLength(0);
   });
 });

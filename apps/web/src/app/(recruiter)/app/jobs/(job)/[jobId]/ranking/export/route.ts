@@ -2,6 +2,7 @@ import { log } from '@credalent/observability';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { exportRanking } from '@/features/ranking/services/exportRanking.ts';
+import { csvDownload } from '@/server/csvDownload';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { inActiveWorkspace } from '@/server/workspace';
 
@@ -26,12 +27,5 @@ export async function GET(
   if (!exported) return new Response(null, { status: 404 });
   const { jobId, csv, rows, fileName } = exported;
   log.info({ area: 'ranking', jobId, 'credalent.ranking.exported': rows }, 'ranking exported');
-  // The byte order mark makes Excel read the file as UTF-8, so a name in Arabic is not garbled.
-  return new Response(`﻿${csv}`, {
-    headers: {
-      'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="${fileName}"`,
-      'cache-control': 'no-store',
-    },
-  });
+  return csvDownload(csv, fileName);
 }

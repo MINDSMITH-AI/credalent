@@ -9,6 +9,8 @@
 //   secondary (AIV-P1-332, DESIGN.md: one primary per view);
 // - the Verified cell is "72% verified" in words, not the board's five-segment meter: a meter of a percentage reads as
 //   a rating, and the words say the same with no second encoding to keep in step;
+// - "Export CSV" (AIV-P1-209) sits beside Columns; the Candidates artboard draws no export. It is a plain link and always
+//   exports the whole ranking, whatever the filters show;
 // - the row keeps its cited reason line, the other columns behind "Columns" (AIV-P1-165) and the claims-only bands
 //   (AIV-P1-244), which the board does not draw.
 
@@ -335,6 +337,11 @@ export function RankingTable({
           <Toolbar view={ready} />
         </>
       )}
+      {ready && ready.total === 0 && (
+        <div className="flex justify-end">
+          <ExportLink view={ready} />
+        </div>
+      )}
       {choose && <SuccessBanner>{choose.done !== null && t('choose.done', { count: choose.done })}</SuccessBanner>}
       {choose && <ChooseForInterview view={choose} />}
       {pack && ready && (
@@ -509,6 +516,30 @@ function NotAssessed({
   );
 }
 
+/**
+ * "Export CSV" (AIV-P1-209). Deviation: the Candidates artboard draws no export; it is a secondary action beside
+ * Columns. A plain link, not a Next Link: a prefetch would write an export to the audit log. It always holds the whole
+ * ranking, whatever the filters show, so nobody is dropped silently; with no candidates it holds the header only.
+ */
+function ExportLink({ view }: { view: Extract<RankingTableView, { status: 'ready' }> }) {
+  const t = useTranslations('ranking');
+  if (!view.canExport) return null;
+  return (
+    <>
+      <a
+        href={`/app/jobs/${view.jobId}/ranking/export`}
+        aria-describedby="ranking-export-hint"
+        className={buttonClassName('secondary')}
+      >
+        {t('export.button')}
+      </a>
+      <span id="ranking-export-hint" className="sr-only">
+        {t('export.hint')}
+      </span>
+    </>
+  );
+}
+
 function Toolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }> }) {
   const t = useTranslations('ranking');
   const { filters, onFiltersChange } = view;
@@ -576,19 +607,7 @@ function Toolbar({ view }: { view: Extract<RankingTableView, { status: 'ready' }
         </span>
         {/* "Compare top 3" moved to the page's header with Simple mode (AIV-P1-263, board S.3). */}
         <div className="ms-auto flex items-center gap-2">
-          {/* Deviation (AIV-P1-209): the Candidates artboard draws no export; it is a secondary action beside Columns.
-            A plain link, not a Next Link: a prefetch would write an export to the audit log. It always holds the
-            whole ranking, whatever the filters above show, so nobody is dropped silently. */}
-          {view.canExport && view.total > 0 && (
-            <a
-              href={`/app/jobs/${view.jobId}/ranking/export`}
-              download
-              title={t('export.hint')}
-              className={buttonClassName('secondary')}
-            >
-              {t('export.button')}
-            </a>
-          )}
+          <ExportLink view={view} />
           {/* shortcut: a native disclosure, so a click outside does not close it; use a menu component once
               @credalent/ui has one. */}
           {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles up from the
