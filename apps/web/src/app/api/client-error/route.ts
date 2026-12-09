@@ -4,7 +4,7 @@ import { env } from '../../../server/env';
 import { publicEntry } from '../../../server/publicEntry';
 import { windowLimiter } from '../../../server/rateLimit';
 
-// AIV-P1-347: a browser's error page tells the server it crashed. Only the digest and the surface are read, strictly
+// AIV-P1-347: a browser's error page tells the server it crashed. Only the digest, surface and route template are read, strictly
 // (clientErrorReport refuses any other field); the line carries them and the build, never a URL, query or message (AGENTS 1.2).
 const allow = windowLimiter(20, 60_000);
 const MAX_BYTES = 256;
@@ -51,6 +51,7 @@ export const POST = publicEntry(
         area: 'browser',
         'credalent.error.digest': report.data.digest ?? 'none',
         'credalent.error.surface': report.data.surface,
+        'credalent.error.route': report.data.route,
         'credalent.error.build': /^[0-9a-f]{7,40}$/.test(COMMIT_SHA) ? COMMIT_SHA : 'unknown',
       },
       'browser render error',

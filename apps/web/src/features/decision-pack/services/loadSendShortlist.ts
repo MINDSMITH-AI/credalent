@@ -1,6 +1,5 @@
 import 'server-only';
 import { calendarDate, undoable, UNDO_MS, PackError } from '@credalent/decisions';
-import { defaultTimeZone } from '@credalent/i18n';
 import { IntakeError } from '@credalent/intake';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden } from 'next/navigation';
@@ -13,7 +12,7 @@ import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { outboundOn } from '@/server/notifications';
-import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   answerByChoices,
   decisionPackOf,
@@ -50,6 +49,7 @@ export async function shortlistIn(
  */
 async function latestSend(ctx: WorkspaceContext, jobId: string, packIds: string[]): Promise<SentShortlist | null> {
   const decisions = getDecisions();
+  const timeZone = await workspaceTimeZone(ctx);
   for (const packId of packIds) {
     const links = await decisions.listShares(ctx, packId);
     const [first] = links.toSorted((a, b) => a.sharedAt.getTime() - b.sharedAt.getTime());
@@ -65,7 +65,7 @@ async function latestSend(ctx: WorkspaceContext, jobId: string, packIds: string[
       packId,
       client: first.clientName,
       sharedAt: first.sharedAt,
-      today: calendarDate(first.sharedAt, defaultTimeZone) === calendarDate(now, defaultTimeZone),
+      today: calendarDate(first.sharedAt, timeZone) === calendarDate(now, timeZone),
       undoUntil:
         live.length > 0 && live.every((l) => undoable(l, now)) ? new Date(first.sharedAt.getTime() + UNDO_MS) : null,
       openedAt:
@@ -92,6 +92,7 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
   if (!z.uuid().safeParse(jobId).success) return 'notFound';
   try {
     const result = await inActiveWorkspace(async (ctx): Promise<SendPage | 'notFound'> => {
+      const timeZone = await workspaceTimeZone(ctx);
       const header = await getJobs().getJobHeader(ctx, jobId);
       if (!header) return 'notFound';
       await getWorkspaces().authorize(ctx, 'pack.prepare', { jobId, clientId: header.job.clientId });
@@ -121,7 +122,7 @@ export async function loadSendShortlist(jobId: string): Promise<SendPage | 'notF
         guide,
         decision,
         recipient: owner ? { name: owner.displayName ?? owner.email, email: owner.email } : null,
-        answerBy: answerByChoices(new Date(), defaultTimeZone),
+        answerBy: answerByChoices(new Date(), timeZone),
         outbound: outboundOn(),
         workspace: (await getWorkspaces().getWorkspace(ctx))?.name ?? '',
         sender: me?.displayName ?? '',

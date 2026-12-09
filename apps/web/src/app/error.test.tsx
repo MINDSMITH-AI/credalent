@@ -8,7 +8,10 @@ import CandidateErrorPage from './(candidate)/error.tsx';
 import ClientErrorPage from './(client)/error.tsx';
 import OpsErrorPage from './(ops)/ops/error.tsx';
 import RecruiterErrorPage from './(recruiter)/app/error.tsx';
+import GlobalErrorPage from './global-error.tsx';
 import RootErrorPage from './error.tsx';
+import CandidatesNestedError from './(candidate)/jobs/(list)/error.tsx';
+import RubricNestedError from './(recruiter)/app/jobs/(job)/[jobId]/rubric/error.tsx';
 
 afterEach(cleanup);
 
@@ -41,6 +44,8 @@ describe('Scenario Outline: A server error shows a reference and the surface’s
     expect(screen.getByText('Reference a1b2c3')).toBeDefined();
     expect(screen.getByText(action)).toBeDefined();
     expect(document.body.textContent).not.toMatch(/select|candidates|example\.com/);
+    // AIV-P1-347: never indexed.
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
   });
@@ -54,7 +59,36 @@ describe('Scenario Outline: A server error shows a reference and the surface’s
     expect(document.body.textContent).not.toMatch(/Reference/);
     expect(fetchSpy).toHaveBeenLastCalledWith(
       '/api/client-error',
-      expect.objectContaining({ body: JSON.stringify({ surface: 'site' }) }),
+      expect.objectContaining({ body: JSON.stringify({ surface: 'site', route: '/' }) }),
     );
+  });
+});
+
+describe('nested section error pages and the crash page (AIV-P1-347)', () => {
+  // SAFETY: mutation check: withReportedError dropped the ReferenceLine -> this test failed (no Reference on a section page)
+  it.each([
+    ['public jobs list', CandidatesNestedError, 'candidate'],
+    ['rubric', RubricNestedError, 'recruiter'],
+  ])('%s: keeps its own state and adds the reference, never the error text', async (_name, Page, surface) => {
+    await show(Page);
+    expect(screen.getByText('Reference a1b2c3')).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/select|candidates failed|example\.com/);
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      '/api/client-error',
+      expect.objectContaining({ body: JSON.stringify({ digest: 'a1b2c3', surface, route: '/' }) }),
+    );
+  });
+
+  // SAFETY: mutation check: rendered error.message in global-error -> this test failed (the message was on the page)
+  it('global-error is branded, static, noindex and shows the reference and not the error text', async () => {
+    const retry = vi.fn();
+    render(<GlobalErrorPage error={crash} retry={retry} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong on our side' })).toBeDefined();
+    expect(screen.getByText('Credalent')).toBeDefined();
+    expect(screen.getByText('Reference a1b2c3')).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/select|candidates|example\.com/);
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
   });
 });

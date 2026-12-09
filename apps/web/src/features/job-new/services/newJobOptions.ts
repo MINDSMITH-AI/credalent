@@ -1,4 +1,5 @@
 import 'server-only';
+import { personLabel } from '@credalent/identity';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
@@ -30,7 +31,7 @@ export async function newJobOptions(ctx: WorkspaceContext): Promise<NewJobOption
     await Promise.all(
       owners.map(async ({ userId }) => {
         const user = await getIdentity().getUser(userId, ctx);
-        return user && { value: userId, label: user.displayName ?? user.email };
+        return user && { value: userId, label: personLabel(user) };
       }),
     )
   ).filter((o) => o !== null);

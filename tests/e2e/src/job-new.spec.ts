@@ -18,7 +18,7 @@ for (const theme of themes) {
     await context.addCookies([{ name: 'theme', value: theme, url: 'http://localhost:3200' }]);
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByText('1. Job and description')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByText('1. Describe')).toHaveAttribute('aria-current', 'step');
     await expect(page.getByText('The job type sets which kinds of work count as evidence.')).toBeVisible();
     await expectAccessible(page);
 
@@ -46,7 +46,7 @@ for (const theme of themes) {
     // AIV-P1-165 "Save appears only when there is a draft to save": until then Draft is the one primary button.
     // Drafting is job-draft.spec.ts (AIV-P1-008) and saving job-save.spec.ts (AIV-P1-010).
     await expect(page.getByRole('button', { name: 'Save job and scoring guide' })).toHaveCount(0);
-    await expect(page.getByText('4. The hiring owner, who signs off the hire, approves')).toBeVisible();
+    await expect(page.getByText('4. Approve')).toBeVisible();
     await expect(page).toHaveURL(/\/app\/jobs\/new$/);
   });
 }
@@ -100,13 +100,13 @@ test('Scenario: The job type is guessed from the title, and she can change it (A
   await expect(jobType).toHaveValue('sales');
 });
 
-test('Scenario: The stepper says the recruiter approves (AIV-P1-165), with no hiring owner yet', async ({ page }) => {
+test('Scenario Outline: Short step names (AIV-P1-382), with no hiring owner yet', async ({ page }) => {
   await open(page, 'nadia@example.com');
   await expect(page.getByRole('navigation', { name: 'Steps' }).getByRole('listitem')).toHaveText([
-    '1. Job and description',
-    '2. Competencies, drafted and suggested',
-    '3. Save to the job as its scoring guide',
-    '4. You approve',
+    '1. Describe',
+    '2. Draft',
+    '3. Review',
+    '4. Approve',
   ]);
   await expect(page.getByText('who signs off the hire, approves')).toHaveCount(0);
   // Inviting one is offered, never required: the field is marked optional and says who approves.
@@ -121,10 +121,11 @@ test('Scenario: The stepper says the recruiter approves (AIV-P1-165), with no hi
   await expect(page.getByRole('link', { name: 'Invite a hiring owner' })).toHaveCount(0);
 });
 
-test('Scenario: Discard draft with unsaved input asks first', async ({ page }) => {
+test('Scenario: Discard only after editing: it asks first', async ({ page }) => {
   await open(page);
+  await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
   await page.getByLabel('Job title').fill('Senior AI Engineer');
-  await page.getByRole('button', { name: 'Discard draft' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
   const dialog = page.getByRole('dialog', { name: 'Discard this job?' });
   await expect(dialog).toBeVisible();
   await expectAccessible(page);
@@ -132,15 +133,18 @@ test('Scenario: Discard draft with unsaved input asks first', async ({ page }) =
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel('Job title')).toHaveValue('Senior AI Engineer');
 
-  await page.getByRole('button', { name: 'Discard draft' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Discard', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard job' }).click();
   await expect(page).toHaveURL(/\/app\/jobs$/);
 });
 
-test('Discard draft with nothing typed opens Jobs at once', async ({ page }) => {
+test('Scenario: Help above the action: the help sits above "Draft competencies"', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Discard draft' }).click();
-  await expect(page).toHaveURL(/\/app\/jobs$/);
+  const help = page.getByText(/^Choose Draft competencies\./);
+  await expect(help).toBeVisible();
+  const [helpBox, buttonBox] = [await help.boundingBox(), await draft(page).boundingBox()];
+  expect(helpBox && buttonBox && helpBox.y < buttonBox.y).toBe(true);
+  await expect(draft(page)).toHaveAccessibleDescription(/Choose Draft competencies\./);
 });
 
 for (const theme of themes) {

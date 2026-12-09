@@ -29,7 +29,13 @@ export type WorkspaceSearch = z.infer<typeof workspaceSearchSchema>;
  * A workspace's platform facts, job count and AI token use (today in the list, the last 7 UTC days in the detail), as
  * the list and detail show them. `ai` is null when the usage store could not be read: "Not yet available".
  */
-export type WorkspaceRow = WorkspaceSummary & { jobs: number; ai: AiTokenUse | null };
+export type WorkspaceRow = WorkspaceSummary & {
+  jobs: number;
+  ai: AiTokenUse | null;
+};
+
+/** The last 8 characters of an opaque id (a UUID v7's first ones are its time): tells same-named workspaces apart. */
+export const shortId = (id: string) => id.slice(-8);
 
 /** One page of the list, with the search that produced it. */
 export type WorkspacePage = { search: WorkspaceSearch; total: number; rows: WorkspaceRow[] };

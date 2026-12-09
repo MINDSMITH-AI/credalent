@@ -1,14 +1,15 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, LevelMeter } from '@credalent/ui';
+import { LevelMeter } from '@credalent/ui';
 import Link from 'next/link';
 import { type CSSProperties, type ReactNode } from 'react';
-import { JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
+import { JobCard, JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
 
 // Deviation from the CHome artboard: no "Check my CV, free" button until the CV check is built (AIV-P1-095).
 // Deviation from the CHome artboard: no Plus price ("AED 49 a month") until Plans and billing own it (AIV-P4-003).
 // Deviation from the CHome artboard: the job search shows a visible "Search jobs" label and a "Search" button (a labelled field
 // and a real submit for keyboard and screen-reader users, WCAG 2.2 AA).
 // Deviation from the CHome artboard: the pay-rule line moved from the footer to the Plus band, beside the offer it qualifies.
+// Deviation from the CHome artboard: the Plus band is one line (no heading or button) until Plus can be bought (AIV-P1-331).
 // Deviation: the sample card shows a visible "Illustrative example:" label, so sighted users see it is a sample (AIV-P2-066).
 export type CandidateHomeProps = {
   /** Up to three newest open jobs; null when the jobs could not be read (the rest of the page still renders). */
@@ -116,42 +117,11 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
         ) : newJobs.length === 0 ? (
           <p className="border-t border-border px-5 py-4.5 text-text-2">{t('candidate.home.noNew')}</p>
         ) : (
-          // A row, not JobCard: the artboard lays New this week out as a list inside one card.
-          <ul>
+          // The same JobCard as /jobs (AIV-P1-375), so one job reads the same on both pages.
+          <ul className="grid gap-3 border-t border-border p-5 md:grid-cols-3">
             {newJobs.map((job) => (
-              <li
-                key={job.slug}
-                className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-border px-5 py-4.5"
-              >
-                <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
-                  <h3 className="text-[17px] leading-6 font-semibold">
-                    <Link href={`/jobs/${job.slug}`} className="text-text underline-offset-4 hover:underline">
-                      {job.title}
-                    </Link>
-                  </h3>
-                  <p className="text-text-2">
-                    {job.location
-                      ? t('candidate.jobs.descriptorAndLocation', {
-                          descriptor: job.descriptor,
-                          location: job.location,
-                        })
-                      : job.descriptor}
-                  </p>
-                </div>
-                <span className="inline-flex h-6 items-center rounded-tag border border-border bg-surface-subtle px-2 text-meta font-medium whitespace-nowrap text-text-2">
-                  {job.jobTypeLabel}
-                </span>
-                <span className="min-w-22.5 text-meta text-text-2 tabular-nums">
-                  {t('candidate.jobs.posted', { days: job.postedDays })}
-                </span>
-                {/* The visible words lead the name, so voice users can say what they see (WCAG 2.5.3). */}
-                <Link
-                  href={`/jobs/${job.slug}`}
-                  aria-label={t('candidate.jobs.viewJobFor', { title: job.title })}
-                  className={buttonClassName('secondary')}
-                >
-                  {t('candidate.jobs.viewJob')}
-                </Link>
+              <li key={job.slug} className="flex">
+                <JobCard job={job} headingLevel={3} />
               </li>
             ))}
           </ul>
@@ -159,20 +129,16 @@ export function CandidateHome({ newJobs }: CandidateHomeProps) {
       </section>
 
       {/* An ink panel (dark tokens in either theme), like the website's pilot band. */}
-      <section
+      <div
         data-theme="dark"
-        aria-labelledby="plus"
-        className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-card bg-surface p-[clamp(28px,4vw,48px)] text-text"
+        className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6 rounded-card bg-surface p-[clamp(20px,3vw,28px)] text-text"
       >
-        <div className="flex min-w-0 flex-[3_1_380px] flex-col gap-3">
-          <h2 id="plus" className={`${display} text-[clamp(26px,3vw,36px)] leading-[1.15]`}>
-            {t('candidate.home.plusTitle')}
-          </h2>
-          <p className="max-w-[56ch] text-[17px] leading-6.5 text-text-2">{t('candidate.home.plusBody')}</p>
-          <p className="text-meta text-text-2">{t('candidate.home.payRule')}</p>
-        </div>
+        {/* One honest line, no dead end: Plus is not open, and paying never changes ranking. */}
+        <p className="max-w-[70ch] text-[17px] leading-6.5 text-text-2">
+          {t('candidate.home.plusBody')} {t('candidate.home.payRule')}
+        </p>
         {/* Deviation from the CHome artboard: no "See what Plus adds" call to action until Plans is built (AIV-P1-095). */}
-      </section>
+      </div>
     </div>
   );
 }

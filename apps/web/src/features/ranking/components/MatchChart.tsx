@@ -28,6 +28,7 @@ const firstName = (name: string, named: boolean) => (named ? (name.split(/\s+/)[
 
 export function MatchChart({ rows }: { rows: CandidateRow[] }) {
   const t = useTranslations('ranking');
+  const tc = useTranslations('tableCards');
   const s = useTranslations('score');
   const top = new Set(topThree(rows).map((row) => row.id));
   const all = scored(rows).map((row) => ({
@@ -66,120 +67,143 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
       )}
       {/* Nothing to plot draws no axes: an empty scale would read as a finding. The line below says why. */}
       {points.length > 0 && (
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="block h-auto w-full max-w-4xl text-text"
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart: a group of named marks, not a form
-          role="group"
-          aria-label={t('simple.chart.label', { count: points.length })}
-        >
-          <defs>
-            <pattern id="claim-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="5" stroke="currentColor" strokeWidth="2" />
-            </pattern>
-          </defs>
-          {/* The two zones the suggestions name: Interview (match 70+, verified 50+) and Verify first (match 60+). */}
-          <g aria-hidden="true" className="text-meta">
-            <rect
-              x={x(Math.max(low, 70))}
-              y={y(100)}
-              width={x(100) - x(Math.max(low, 70))}
-              height={y(50) - y(100)}
-              className="fill-ok-bg"
-            />
-            <rect
-              x={x(Math.max(low, 60))}
-              y={y(50)}
-              width={x(100) - x(Math.max(low, 60))}
-              height={y(0) - y(50)}
-              className="fill-info-bg"
-            />
-            <text x={x(100) - 8} y={y(100) + 18} textAnchor="end" className="fill-ok-text font-semibold">
-              {t('simple.chart.interviewZone')}
-            </text>
-            {interviewZoneEmpty && (
-              <text x={x(100) - 8} y={y(100) + 36} textAnchor="end" className="fill-ok-text">
-                {t('simple.chart.interviewZoneEmpty')}
-              </text>
-            )}
-            <text x={x(100) - 8} y={y(0) - 10} textAnchor="end" className="fill-info-text font-semibold">
-              {t('simple.chart.proofZone')}
-            </text>
-            <text
-              x={(PAD.left + W - PAD.right) / 2}
-              y={H - 2}
-              textAnchor="middle"
-              className="fill-text-2 font-semibold"
+        // Below 640 px the chart keeps its drawn width and scrolls sideways in a named, focusable region; the fade at
+        // its end says there is more (AIV-P1-357).
+        <div className="relative">
+          <div
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll box takes focus so the keyboard can scroll it (WCAG 2.1.1)
+            tabIndex={0}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a scroll box that must be named and focusable
+            role="region"
+            aria-label={tc('chartScroll')}
+            className="overflow-x-auto rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="block h-auto w-full max-w-4xl text-text max-sm:min-w-155"
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG chart: a group of named marks, not a form
+              role="group"
+              aria-label={t('simple.chart.label', { count: points.length })}
             >
-              {t('simple.chart.xAxis')}
-            </text>
-            <text
-              x={12}
-              y={(PAD.top + H - PAD.bottom) / 2}
-              textAnchor="middle"
-              transform={`rotate(-90 12 ${(PAD.top + H - PAD.bottom) / 2})`}
-              className="fill-text-2 font-semibold"
-            >
-              {t('simple.chart.yAxis')}
-            </text>
-            {Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => low + i * 10).map((v) => (
-              <text key={`x${v}`} x={x(v)} y={H - 16} textAnchor="middle" className="fill-text-2">
-                {v}
-              </text>
-            ))}
-            {[0, 20, 40, 60, 80, 100].map((v) => (
-              <g key={`y${v}`}>
-                <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} className="stroke-border" />
-                <text x={PAD.left - 8} y={y(v) + 4} textAnchor="end" className="fill-text-2">
-                  {t('simple.percent', { value: v })}
-                </text>
-              </g>
-            ))}
-          </g>
-          {points.map((p) => (
-            <g
-              key={p.id}
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG mark, named for assistive technology
-              role="img"
-              aria-label={label(p)}
-              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a dot is a stop so a keyboard user hears who it is
-              tabIndex={0}
-              className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <title>{label(p)}</title>
-              {p.upTo > p.match && (
-                // Hatched, never solid: what claims could add is not backed (AGENTS.md 1.6).
+              <defs>
+                <pattern
+                  id="claim-hatch"
+                  width="5"
+                  height="5"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <line x1="0" y1="0" x2="0" y2="5" stroke="currentColor" strokeWidth="2" />
+                </pattern>
+              </defs>
+              {/* The two zones the suggestions name: Interview (match 70+, verified 50+) and Verify first (match 60+). */}
+              <g aria-hidden="true" className="text-meta">
                 <rect
-                  x={x(p.match)}
-                  y={y(p.verified) - 3}
-                  width={x(Math.min(100, p.upTo)) - x(p.match)}
-                  height="6"
-                  fill="url(#claim-hatch)"
-                  aria-hidden="true"
+                  x={x(Math.max(low, 70))}
+                  y={y(100)}
+                  width={x(100) - x(Math.max(low, 70))}
+                  height={y(50) - y(100)}
+                  className="fill-ok-bg"
                 />
-              )}
-              <circle
-                cx={x(p.match)}
-                cy={y(p.verified)}
-                r="11"
-                strokeWidth="2"
-                className={p.top ? 'fill-text stroke-text' : 'fill-surface stroke-text'}
-              />
-              <text
-                x={x(p.match)}
-                y={y(p.verified) - 16}
-                textAnchor="middle"
-                aria-hidden="true"
-                // In the chart's own units; the halo keeps the name readable over a zone or a line.
-                fontSize={11}
-                paintOrder="stroke"
-                className="fill-text stroke-surface stroke-[3px] font-bold"
-              >
-                {firstName(p.name, p.named)}
-              </text>
-            </g>
-          ))}
-        </svg>
+                <rect
+                  x={x(Math.max(low, 60))}
+                  y={y(50)}
+                  width={x(100) - x(Math.max(low, 60))}
+                  height={y(0) - y(50)}
+                  className="fill-info-bg"
+                />
+                <text x={x(100) - 8} y={y(100) + 18} textAnchor="end" className="fill-ok-text font-semibold">
+                  {t('simple.chart.interviewZone')}
+                </text>
+                {interviewZoneEmpty && (
+                  <text x={x(100) - 8} y={y(100) + 36} textAnchor="end" className="fill-ok-text">
+                    {t('simple.chart.interviewZoneEmpty')}
+                  </text>
+                )}
+                <text x={x(100) - 8} y={y(0) - 10} textAnchor="end" className="fill-info-text font-semibold">
+                  {t('simple.chart.proofZone')}
+                </text>
+                <text
+                  x={(PAD.left + W - PAD.right) / 2}
+                  y={H - 2}
+                  textAnchor="middle"
+                  className="fill-text-2 font-semibold"
+                >
+                  {t('simple.chart.xAxis')}
+                </text>
+                <text
+                  x={12}
+                  y={(PAD.top + H - PAD.bottom) / 2}
+                  textAnchor="middle"
+                  transform={`rotate(-90 12 ${(PAD.top + H - PAD.bottom) / 2})`}
+                  className="fill-text-2 font-semibold"
+                >
+                  {t('simple.chart.yAxis')}
+                </text>
+                {Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => low + i * 10).map((v) => (
+                  <text key={`x${v}`} x={x(v)} y={H - 16} textAnchor="middle" className="fill-text-2">
+                    {v}
+                  </text>
+                ))}
+                {[0, 20, 40, 60, 80, 100].map((v) => (
+                  <g key={`y${v}`}>
+                    <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} className="stroke-border" />
+                    <text x={PAD.left - 8} y={y(v) + 4} textAnchor="end" className="fill-text-2">
+                      {t('simple.percent', { value: v })}
+                    </text>
+                  </g>
+                ))}
+              </g>
+              {points.map((p) => (
+                <g
+                  key={p.id}
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an SVG mark, named for assistive technology
+                  role="img"
+                  aria-label={label(p)}
+                  // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a dot is a stop so a keyboard user hears who it is
+                  tabIndex={0}
+                  className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <title>{label(p)}</title>
+                  {p.upTo > p.match && (
+                    // Hatched, never solid: what claims could add is not backed (AGENTS.md 1.6).
+                    <rect
+                      x={x(p.match)}
+                      y={y(p.verified) - 3}
+                      width={x(Math.min(100, p.upTo)) - x(p.match)}
+                      height="6"
+                      fill="url(#claim-hatch)"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <circle
+                    cx={x(p.match)}
+                    cy={y(p.verified)}
+                    r="11"
+                    strokeWidth="2"
+                    className={p.top ? 'fill-text stroke-text' : 'fill-surface stroke-text'}
+                  />
+                  <text
+                    x={x(p.match)}
+                    y={y(p.verified) - 16}
+                    textAnchor="middle"
+                    aria-hidden="true"
+                    // In the chart's own units; the halo keeps the name readable over a zone or a line.
+                    fontSize={11}
+                    paintOrder="stroke"
+                    className="fill-text stroke-surface stroke-[3px] font-bold"
+                  >
+                    {firstName(p.name, p.named)}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-0 w-8 bg-linear-to-l from-surface to-transparent sm:hidden rtl:bg-linear-to-r"
+          />
+        </div>
       )}
       {points.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-meta text-text-2">

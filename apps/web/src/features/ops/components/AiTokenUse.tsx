@@ -17,8 +17,13 @@ export function AiTokenUse({ ai, children }: { ai: WorkspaceRow['ai']; children?
   const observed = <ValueBasis basis="observed" label={t('observed')} />;
   const columns = [
     { id: 'day', header: t('day'), cell: (row: Day) => row.day },
-    { id: 'tokens', header: t('tokens'), numeric: true, cell: (row: Day) => count('count', { count: row.tokens }) },
-    { id: 'basis', header: t('basis'), cell: () => observed },
+    {
+      id: 'tokens',
+      header: t('tokens'),
+      numeric: true,
+      basis: { kind: 'observed' as const, label: t('observed') },
+      cell: (row: Day) => count('count', { count: row.tokens }),
+    },
   ];
 
   return (

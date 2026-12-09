@@ -6,7 +6,7 @@ import { css, expectAccessible, themes } from './gallery.ts';
 // the role, the Apply card, the company kept hidden by the descriptor, and the keyboard path.
 const open = async (page: Page, title: string) => {
   await page.goto('/jobs');
-  await page.getByRole('link', { name: `View job: ${title}` }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 };
 

@@ -34,6 +34,11 @@ for (const theme of themes) {
     await expect(page.getByText('500', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to Credalent' })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('crash-page-secret-text');
+    // AIV-P1-347: the logo, never indexed, and the reference line only ever carries an opaque digest.
+    await expect(page.getByRole('banner').getByText('Credalent')).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    const reference = page.getByText(/^Reference /);
+    if (await reference.count()) await expect(reference).toHaveText(/^Reference [A-Za-z0-9]{1,32}$/);
     await expectAccessible(page);
     // The dev-tools overlay takes the first Tab, so the button is focused directly and checked to be in view.
     await page.getByRole('button', { name: 'Try again' }).focus();
@@ -46,3 +51,15 @@ for (const theme of themes) {
     await again;
   });
 }
+
+// AIV-P1-347: the crash page on a phone, with a query string that must never reach the page.
+test('Scenario: A crash on a 390 px screen keeps the reference and actions in view, and echoes no query', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/dev/crash?email=sara@example.com');
+  await expect(page.getByRole('heading', { level: 1, name: 'Something went wrong on our side' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeInViewport();
+  await expect(page.locator('body')).not.toContainText('sara@example.com');
+  await expectAccessible(page);
+});

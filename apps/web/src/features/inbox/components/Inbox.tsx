@@ -1,4 +1,5 @@
 'use client';
+// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: the person heads the card; the suggested next step is its last, 44 px link, and the card is not itself a link.
 
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';
@@ -79,6 +80,7 @@ const cells: (Omit<DataTableColumn<InboxRow>, 'header'> & { id: keyof Messages['
 /** New applications, one row per person, strongest first pass first. Nobody is rejected or hidden (AGENTS.md 1.5). */
 export function Inbox({ view, bulk, firstPass }: { view: InboxView; bulk?: InboxBulkView; firstPass?: FirstPassView }) {
   const t = useTranslations('inbox');
+  const tc = useTranslations('tableCards');
   const ready = view.status === 'ready' ? view : null;
   const shown = shownColumns(ready?.rows ?? []);
   const columns = cells
@@ -103,6 +105,13 @@ export function Inbox({ view, bulk, firstPass }: { view: InboxView; bulk?: Inbox
       <DataTable
         caption={t('caption')}
         columns={columns}
+        stackBelow={{
+          title: 'person',
+          action: 'nextStep',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
         rows={ready?.rows ?? []}
         getRowId={(row) => row.personId}
         {...(bulk &&

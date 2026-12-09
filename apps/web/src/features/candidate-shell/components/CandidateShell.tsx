@@ -1,13 +1,14 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Logo, PublicFooter, PublicHeader } from '@credalent/ui';
-import type { Route } from 'next';
+import { buttonClassName, Logo, PublicFooter, PublicHeader } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink, signInLink } from '../domain/links.ts';
+import { AccountMenu, type AccountMenuProps } from './AccountMenu.tsx';
 
-// Deviation from the artboards: a "Sign in" link before "Create free account" when signed out (AIV-P1-348 A-03), which
-// the artboards do not draw. Deviation from the artboards: no Free CV check, Plans or Portfolio links until those pages exist (AIV-P1-095).
+// Deviation from the artboards: no Free CV check, Plans or Portfolio links until those pages exist (AIV-P1-095).
+// Deviation from the artboards: signed in, My applications is a text link and an Account menu holds My applications and
+// Sign out (AIV-P1-335); signed out shows Jobs, a "Sign in" link (AIV-P1-348 A-03) and a Create account button.
 // Deviation from the artboards: the footer no longer carries the pay rule; it moved to the Plus band on the home page and
 // the sign-up card, where it sits next to the offer it qualifies. The header and footer are the shared PublicHeader and
 // PublicFooter (AIV-P1-334), with the footer's theme switch passed in as `themeControl` (AIV-P1-355).
@@ -16,6 +17,8 @@ export type CandidateShellProps = {
   pathname: string;
   /** Ends only the candidate session and lands on the candidate sign-in page. */
   signOutAction: () => Promise<void>;
+  /** State of the signed-in account menu (from the controller). */
+  accountMenu: AccountMenuProps['menu'];
   /** The copyright year, read on the server so it does not differ between server and browser render. */
   year: number;
   /** The footer's theme switch (a server-rendered element, as it reads the theme cookie). */
@@ -29,7 +32,7 @@ const navLink =
   'inline-flex min-h-11 items-center px-1.5 font-medium text-text-2 hover:text-text ' +
   'bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-position-[6px_calc(100%-10px)] rtl:bg-position-[calc(100%-6px)_calc(100%-10px)] bg-size-[0_1.5px] ' +
   'transition-[background-size,color] duration-120 ease-case hover:bg-size-[calc(100%-12px)_1.5px] motion-reduce:transition-none ' +
-  'aria-[current=page]:font-semibold aria-[current=page]:text-text aria-[current=page]:bg-size-[calc(100%-12px)_1.5px]';
+  'aria-[current=page]:text-text aria-[current=page]:bg-size-[calc(100%-12px)_1.5px]';
 
 // The artboard's 1120 px column with fluid gutters.
 const container = 'mx-auto w-full max-w-280 px-[clamp(20px,4vw,40px)]';
@@ -38,14 +41,15 @@ export function CandidateShell({
   signedIn,
   pathname,
   signOutAction,
+  accountMenu,
   year,
   themeControl,
   children,
 }: CandidateShellProps) {
   const t = useTranslations('candidate.shell');
   const footer = useTranslations('publicShell.footer');
-  const account = signedIn ? myApplicationsLink : accountLink;
   const current = (href: string) => (isCurrent(pathname, href) ? 'page' : undefined);
+  const links = signedIn ? [...headerLinks, myApplicationsLink] : headerLinks;
   return (
     <div className="flex min-h-screen flex-col">
       <PublicHeader
@@ -64,7 +68,7 @@ export function CandidateShell({
         navClassName="md:flex-1"
       >
         <ul className="flex flex-col md:mx-auto md:flex-row md:flex-wrap md:gap-x-4">
-          {headerLinks.map(({ key, href }) => (
+          {links.map(({ key, href }) => (
             <li key={key}>
               <Link href={href} aria-current={current(href)} className={navLink}>
                 {t(`nav.${key}`)}
@@ -78,19 +82,16 @@ export function CandidateShell({
           </Link>
         )}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
-        <Link
-          href={account.href as Route}
-          aria-current={current(account.href)}
-          className={`${buttonClassName('secondary')} self-start md:self-auto`}
-        >
-          {t(account.key)}
-        </Link>
-        {signedIn && (
-          <form action={signOutAction} className="self-start md:self-auto">
-            <Button type="submit" variant="ghost">
-              {t('signOut')}
-            </Button>
-          </form>
+        {signedIn ? (
+          <AccountMenu menu={accountMenu} signOutAction={signOutAction} />
+        ) : (
+          <Link
+            href={accountLink.href}
+            aria-current={current(accountLink.href)}
+            className={`${buttonClassName('secondary')} self-start md:self-auto`}
+          >
+            {t(accountLink.key)}
+          </Link>
         )}
       </PublicHeader>
       <main id="content" tabIndex={-1} className={`${container} flex-1 pt-[clamp(24px,4vw,48px)] pb-16`}>

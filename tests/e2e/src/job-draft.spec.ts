@@ -41,7 +41,7 @@ for (const theme of themes) {
     await page.keyboard.press('Enter');
 
     await expect(page.getByRole('heading', { name: 'From your job description · 4 competencies' })).toBeVisible();
-    await expect(page.getByText('2. Competencies, drafted and suggested')).toHaveAttribute('aria-current', 'step');
+    await expect(page.getByText('2. Draft')).toHaveAttribute('aria-current', 'step');
     await expect(saveButton).toBeVisible();
     // AIV-P1-165 "After drafting, the job fields collapse and the list leads": one line to expand, which takes the
     // focus, and at 1280 x 800 the stepper, the summary and the first competencies share the screen.

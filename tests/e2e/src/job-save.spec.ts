@@ -115,11 +115,8 @@ test('Scenario: Save fails: the edits stay and nothing is half-saved', async ({ 
 
 test('Scenario: Discard draft', async ({ page }) => {
   await draft(page, 'Discarded AI Engineer');
-  await page.getByRole('button', { name: 'Discard draft' }).click();
-  await page
-    .getByRole('dialog', { name: 'Discard this job?' })
-    .getByRole('button', { name: 'Discard', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('dialog', { name: 'Discard this job?' }).getByRole('button', { name: 'Discard job' }).click();
   await expect(page).toHaveURL(/\/app\/jobs$/);
   await expect(page.getByText('Discarded AI Engineer')).toHaveCount(0);
 });

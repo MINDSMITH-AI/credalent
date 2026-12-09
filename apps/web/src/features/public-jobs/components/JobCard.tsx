@@ -1,32 +1,35 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Card } from '@credalent/ui';
 import Link from 'next/link';
 import type { JobCardData } from '../domain/jobs-list.ts';
 
-const link = 'font-semibold text-text underline-offset-4 hover:underline';
+// AIV-P1-375: the one job card, on the candidate home and /jobs. Deviations from the CHome / CJobs artboards:
+// - no "View job" button or chip: the whole card is one link (its title), so keyboard users get one tab stop a card;
+// - it adds the job's top three competencies and its pay when disclosed (the artboard shows neither); no pay line
+//   at all when undisclosed;
+// - job type and posted age sit on one muted line under the facts, separated by middle dots.
+const SEP = ' · ';
 
-/** One open job: title, who and where, job type, posted age and "View job". Used by the jobs list. */
-export function JobCard({ job }: { job: JobCardData }) {
-  const t = useTranslations();
+/** One open job: title, who, where and pay, what it needs, job type and posted age. The title link covers the card. */
+export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLevel?: 2 | 3 }) {
+  const t = useTranslations('candidate.jobs');
+  const Heading = `h${headingLevel}` as const;
+  const facts = [job.descriptor, job.location, job.pay].filter(Boolean).join(SEP);
   return (
-    <Card level={2} title={job.title}>
-      <p className="text-text-2">
-        {job.location
-          ? t('candidate.jobs.descriptorAndLocation', { descriptor: job.descriptor, location: job.location })
-          : job.descriptor}
-      </p>
-      <p className="mt-1 flex flex-wrap gap-x-3 text-meta text-text-2">
-        <span>{job.jobTypeLabel}</span>
-        <span>{t('candidate.jobs.posted', { days: job.postedDays })}</span>
-      </p>
-      {/* The visible words lead the name, so voice users can say what they see (WCAG 2.5.3). */}
-      <Link
-        href={`/jobs/${job.slug}`}
-        aria-label={t('candidate.jobs.viewJobFor', { title: job.title })}
-        className={`${link} mt-3 inline-flex min-h-10 items-center`}
-      >
-        {t('candidate.jobs.viewJob')}
-      </Link>
-    </Card>
+    <article className="relative flex w-full min-w-0 flex-col gap-1.5 rounded-card border border-border bg-surface p-5 shadow-1 transition-[border-color] duration-120 ease-case hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus motion-reduce:transition-none">
+      <Heading className="text-[17px] leading-6 font-semibold text-balance">
+        {/* The stretched link: its ::after covers the card, so a click anywhere opens the job. */}
+        <Link
+          href={`/jobs/${job.slug}`}
+          className="text-text underline-offset-4 outline-none after:absolute after:inset-0 after:content-[''] hover:underline"
+        >
+          {job.title}
+        </Link>
+      </Heading>
+      <p className="text-text-2">{facts}</p>
+      {job.competencies.length > 0 && (
+        <p className="font-medium">{t('needs', { skills: job.competencies.join(SEP) })}</p>
+      )}
+      <p className="text-meta text-text-2">{[job.jobTypeLabel, t('posted', { days: job.postedDays })].join(SEP)}</p>
+    </article>
   );
 }

@@ -582,6 +582,8 @@ test('Scenario: A phone opens on List, with no sideways scroll', async ({ page }
     [document.documentElement, ...document.querySelectorAll('main *')]
       .filter((el) => el.scrollWidth > el.clientWidth + 1 && /auto|scroll|visible/.test(getComputedStyle(el).overflowX))
       .filter((el) => el.clientWidth > 0 && getComputedStyle(el).display !== 'inline')
+      // A filter-tab strip scrolls sideways on a phone by design (AIV-P1-358), marked by its edge fade.
+      .filter((el) => !el.classList.contains('max-md:scroll-fade-end'))
       .map((el) => el.className),
   );
   expect(wide).toEqual([]);

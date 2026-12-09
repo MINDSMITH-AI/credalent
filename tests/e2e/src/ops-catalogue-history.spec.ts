@@ -7,7 +7,7 @@ import { expectAccessible, themes } from './gallery.ts';
 // so every assertion here is about version 1, the last row. playwright.config.ts makes Theo Platform an operator. Synthetic people only.
 
 const THEO = 'theo.platform@example.com';
-const SEED_REASON = 'Catalogue version 1 from code (AIV-P1-004, AIV-P1-061)';
+const SEED_REASON = 'Catalogue version 1 from the code catalogue';
 
 test('Scenario: The list shows each version with its reason: the last row is version 1 by System', async ({ page }) => {
   await signIn(page, { email: THEO });

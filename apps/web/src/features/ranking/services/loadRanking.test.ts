@@ -23,6 +23,7 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
+  workspaceTimeZone: async () => 'Asia/Dubai',
 }));
 // AIV-P1-036: the `compare` flag is on here, so the role alone decides the bulk actions.
 vi.mock('@/server/flags', () => ({ enabledFlags: () => new Set(['compare']) }));

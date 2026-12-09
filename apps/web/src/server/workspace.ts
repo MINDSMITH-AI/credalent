@@ -69,6 +69,8 @@ export async function sessionLimits(userId: string): Promise<SessionLimits | nul
     throw error;
   }
 }
+/** The zone the workspace's times are shown in (AIV-P1-353); a time is never shown in the machine's or the browser's zone. */
+export const workspaceTimeZone = async (ctx: WorkspaceContext) => (await getWorkspaces().getSettings(ctx)).timeZone;
 
 /**
  * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives

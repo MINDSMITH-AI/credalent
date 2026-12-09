@@ -1,14 +1,15 @@
 import 'server-only';
+import { personLabel } from '@credalent/identity';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getCandidates } from '@/server/people';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { NoteRow } from '../domain/notes.ts';
 
-/** The member's name, or their email when they gave none, as the interview history shows them; null once gone. */
+/** The member's name, or a masked email when they gave none, as the interview history shows them; null once gone. */
 async function authorName(userId: string, ctx: WorkspaceContext) {
   const user = await getIdentity().getUser(userId, ctx);
-  return user ? (user.displayName ?? user.email) : null;
+  return user ? personLabel(user) : null;
 }
 
 /**

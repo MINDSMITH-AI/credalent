@@ -2,15 +2,17 @@
 // AIV-P1-228: "Connected apps" on the member's account page. There is no artboard; it follows the Settings pages'
 // pattern (the Members table: a heading, the shared DataTable, a compact button per row and a Dialog to confirm).
 // Deviations, until the canvas draws it:
-// - the page is /app/account, reached from the avatar in the top bar (now a link), not from a menu: the shell has no
-//   account menu, and a sidebar entry would move the shell's artboard layout;
+// - the page is /app/account, reached from the avatar and its "Your account" label in the top bar (a link), not from a
+//   menu: the shell has no account menu, and a sidebar entry would move the shell's artboard layout;
+// - with no connections the section shows the Packs empty state (a bordered card, one line, one link);
 // - one row per connection, its name ("ChatGPT", "Claude") as text from the hosts' allowlist, never a remote logo;
 //   "connected" and "last used" on a line under it, in the workspace time zone, named;
 // - "Disconnect" asks in a plain Dialog, not the preview-confirm card: it is the member's own change, not the
 //   assistant's or a bulk action (DESIGN.md).
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, DataTable, Dialog, DialogFooter, type DataTableColumn } from '@credalent/ui';
+import { Button, buttonClassName, DataTable, Dialog, DialogFooter, type DataTableColumn } from '@credalent/ui';
+import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
 import type { ConnectedApp, ConnectedAppsView } from '../domain/connectedApps.ts';
 
@@ -69,13 +71,23 @@ export function ConnectedAppsSection({ view }: { view: ConnectedAppsView }) {
       <output className="text-body text-text">
         {view.disconnected && t('disconnected', { app: view.disconnected })}
       </output>
-      <DataTable
-        caption={t('caption')}
-        columns={columns}
-        rows={rows}
-        getRowId={(app) => app.id}
-        emptyMessage={t('empty')}
-      />
+      {rows.length === 0 ? (
+        // The Packs empty state (AIV-P1-382): a bordered card with one line and one way forward.
+        <div className="flex flex-col items-start gap-3 rounded-card border border-border p-5 text-body text-text-2">
+          <p>{t('empty')}</p>
+          <Link href="/app/settings#integrations" className={buttonClassName('secondary')}>
+            {t('toIntegrations')}
+          </Link>
+        </div>
+      ) : (
+        <DataTable
+          caption={t('caption')}
+          columns={columns}
+          rows={rows}
+          getRowId={(app) => app.id}
+          emptyMessage={null}
+        />
+      )}
       {confirming && (
         <Dialog
           open

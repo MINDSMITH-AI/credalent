@@ -27,9 +27,11 @@ import {
 import { sample } from '../domain/sample.ts';
 import { Section } from './Section.tsx';
 import { EvidenceSections } from './EvidenceSections.tsx';
+import { AccordionSection } from './AccordionSection.tsx';
 import { BrandSection } from './BrandSection.tsx';
 import { NavMenuSection } from './NavMenuSection.tsx';
 import { PageHeaderSection } from './PageHeaderSection.tsx';
+import { PhoneControlsSection } from './PhoneControlsSection.tsx';
 import { PublicShellSection } from './PublicShellSection.tsx';
 import { UploadSection } from './UploadSection.tsx';
 import { WorkflowSections, type WorkflowProps } from './WorkflowSections.tsx';
@@ -254,6 +256,8 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         <BrandSection />
         <NavMenuSection />
         <PageHeaderSection />
+        <PhoneControlsSection />
+        <AccordionSection />
         <PublicShellSection />
       </main>
     </ToastProvider>

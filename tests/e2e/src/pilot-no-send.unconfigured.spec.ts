@@ -22,7 +22,7 @@ test('Add a job offers no Members link to a workspace with no hiring owner', asy
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Invite a hiring owner' })).toHaveCount(0);
   // "The stepper says the recruiter approves" (#677 section 2), as the pilot runs it.
-  await expect(page.getByText('4. You approve')).toBeVisible();
+  await expect(page.getByText('4. Approve')).toBeVisible();
   await expect(page.getByText('who signs off the hire, approves')).toHaveCount(0);
 });
 

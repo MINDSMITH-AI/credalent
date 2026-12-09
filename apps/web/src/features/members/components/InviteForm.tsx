@@ -49,6 +49,20 @@ export function InviteForm(props: InviteFormProps) {
           aria-invalid={state.error === 'email' || undefined}
           aria-describedby={state.error === 'email' ? 'invite-error' : undefined}
         />
+        <Label htmlFor="invite-name">
+          {t('invite.name')} <span className="ms-1 font-normal text-text-2">{t('invite.optional')}</span>
+        </Label>
+        <Input
+          id="invite-name"
+          name="name"
+          maxLength={120}
+          autoComplete="off"
+          defaultValue={state.values.name}
+          aria-describedby="invite-name-hint"
+        />
+        <p id="invite-name-hint" className="text-meta text-text-2">
+          {t('invite.nameHint')}
+        </p>
         <Label htmlFor="invite-role">{t('invite.role')}</Label>
         <Select
           id="invite-role"

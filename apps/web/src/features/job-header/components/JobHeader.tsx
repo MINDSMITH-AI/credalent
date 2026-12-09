@@ -28,13 +28,13 @@ const check = (
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
- * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Primary
- * when adding CVs is the job's one next step (`addCvsIsNext`, AIV-P1-165), secondary otherwise.
+ * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Always
+ * secondary, so it looks and sits the same on every job page (AIV-P1-337); the page keeps the one primary.
  */
-export function AddCvsButton({ primary, ...props }: ButtonProps & { primary: boolean }) {
+export function AddCvsButton(props: ButtonProps) {
   const t = useTranslations('jobHeader');
   return (
-    <Button {...props} variant={primary ? 'primary' : 'secondary'}>
+    <Button {...props} variant="secondary">
       <UploadIcon />
       {t('addCvs')}
     </Button>

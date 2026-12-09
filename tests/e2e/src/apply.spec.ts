@@ -12,12 +12,23 @@ import { expectAccessible, primaryButtons, themes } from './gallery.ts';
 
 const EMPLOYER = 'employer@example.com';
 
+// The apply limiter allows 10 sends and uploads a minute per caller address (candidate-apply/services/limit.ts), and
+// here every request comes from one, so a fast run spends the minute and the next send answers "Too many tries". Each
+// test is its own caller. Same-origin requests only: a custom header on the browser's upload to Azurite would need a
+// CORS preflight.
+test.beforeEach(async ({ page, baseURL }) => {
+  const caller = `10.57.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+  await page.route(`${baseURL}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': caller } }),
+  );
+});
+
 const formHeading = (page: Page, title: string) => page.getByRole('heading', { level: 1, name: `Apply for ${title}` });
 
 /** The job from the list, and Apply on it: the form when signed in, candidate sign-in when not. */
 const chooseApply = async (page: Page, title: string) => {
   await page.goto('/jobs');
-  await page.getByRole('link', { name: `View job: ${title}` }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
   await page.getByRole('link', { name: 'Apply' }).click();
 };

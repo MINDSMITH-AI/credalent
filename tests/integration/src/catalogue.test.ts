@@ -112,7 +112,7 @@ describe('Feature: Catalogue tables seeded with version 1', () => {
     const [first] = await admin.execute<{ reason: string }>(
       sql`select reason from jobs.catalogue_version where version = 1 and status = 'published'`,
     );
-    expect(first?.reason).toBe('Catalogue version 1 from code (AIV-P1-004, AIV-P1-061)');
+    expect(first?.reason).toBe('Catalogue version 1 from the code catalogue');
     // The snapshot really reaches every entry, so an empty catalogue on both sides cannot pass.
     expect(catalogue.jobTypes).toHaveLength(10);
     expect(catalogue.packs).toHaveLength(8);

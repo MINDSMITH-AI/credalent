@@ -152,6 +152,8 @@ export const ACTIONS = [
   'candidate_accounts.application_linked',
   // AIV-P1-209: a member downloaded a job's ranking as CSV; the number of rows in the file, never a name or a score.
   'ranking.exported',
+  // AIV-P1-382: a person changed their own display name on Your account; the member's user id only, never the name.
+  'member.display_name_changed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

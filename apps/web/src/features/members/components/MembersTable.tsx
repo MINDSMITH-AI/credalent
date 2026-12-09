@@ -1,6 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ROLES } from '@credalent/workspaces';
-import { Button, DataTable, Dialog, DialogFooter, Select, type DataTableColumn } from '@credalent/ui';
+import { Button, DataTable, Dialog, DialogFooter, IconButton, Select, type DataTableColumn } from '@credalent/ui';
+import { Briefcase, Link2, Pencil, Trash2, X } from 'lucide-react';
 import {
   JOB_SCOPED,
   jobsCell,
@@ -10,12 +11,14 @@ import {
   type MemberRow,
   type Option,
 } from '../domain/members.ts';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
 // Not on the Settings artboard (AIV-P1-205, outbound email off): the "Link copied, not emailed" status and "Make a new
 // link" on an invitation sent by link, and the copy-link panel above the table after it.
+// AIV-P1-381: no "Edit" column. The artboard's Edit link opened one dialog for every change; each change is now an icon
+// button in the last column, its words in a tooltip and its name. A row names the person, never their login.
 
 type MembersTableProps = {
   rows: MemberRow[];
@@ -30,8 +33,6 @@ type MembersTableProps = {
   /** The link "Make a new link" just made, shown once (AIV-P1-205). */
   link: InviteLinkPanelProps | null;
 };
-
-type RowActions = Pick<MembersTableProps, 'action' | 'pending' | 'onOpenDialog'>;
 
 const Hidden = ({ name, value }: { name: string; value: string }) => <input type="hidden" name={name} value={value} />;
 
@@ -58,82 +59,84 @@ function JobsCell({ row }: { row: MemberRow }) {
   return <span className="text-text-2">{jobsCell(row, { all: t('allJobs'), none: t('noJobs') })}</span>;
 }
 
-type Row = MemberRow & { edit: ReactNode };
+type Row = MemberRow & { actions: ReactNode };
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'member' | 'role' | 'jobs' | 'edit' })[] = [
+const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'member' | 'role' | 'jobs' | 'actions' })[] = [
   { id: 'member', cell: (row) => <MemberCell row={row} /> },
   { id: 'role', cell: (row) => <RoleCell row={row} /> },
   { id: 'jobs', cell: (row) => <JobsCell row={row} /> },
-  { id: 'edit', cell: (row) => row.edit },
+  { id: 'actions', cell: (row) => row.actions },
 ];
 
-function ActionsCell({ row, action, pending, onOpenDialog }: RowActions & { row: MemberRow }) {
-  const t = useTranslations('members');
+const iconClass = 'size-4';
+
+type RowActionsProps = Pick<MembersTableProps, 'action' | 'pending'> & {
+  row: MemberRow;
+  /** Opens a dialog for the row from the button pressed, which gets the focus back when the dialog closes. */
+  open: (kind: MemberDialog['kind']) => (event: MouseEvent<HTMLButtonElement>) => void;
+};
+
+/** A row's icon buttons: a member's role, jobs and removal; an invitation's new link and revoke. */
+function RowActions({ row, action, pending, open }: RowActionsProps) {
+  const t = useTranslations('members.actions');
   if (row.kind === 'invitation')
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1">
         {row.channel === 'link' && (
           <form action={action}>
             <Hidden name="intent" value="reissue" />
             <Hidden name="invitationId" value={row.id} />
-            <Button
+            <IconButton
               type="submit"
-              size="compact"
+              variant="ghost"
               disabled={pending}
-              aria-label={t('actions.newLinkFor', { email: row.email })}
-            >
-              {t('actions.newLink')}
-            </Button>
+              label={t('newLink')}
+              aria-label={t('newLinkFor', { person: row.label })}
+              icon={<Link2 aria-hidden="true" className={iconClass} />}
+            />
           </form>
         )}
         <form action={action}>
           <Hidden name="intent" value="revoke" />
           <Hidden name="invitationId" value={row.id} />
-          <Button
+          <IconButton
             type="submit"
-            size="compact"
+            variant="ghost"
             disabled={pending}
-            aria-label={t('actions.revokeFor', { email: row.email })}
-          >
-            {t('actions.revoke')}
-          </Button>
+            label={t('revoke')}
+            aria-label={t('revokeFor', { person: row.label })}
+            icon={<X aria-hidden="true" className={iconClass} />}
+          />
         </form>
       </div>
     );
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <form action={action} className="flex items-center gap-2">
-        <Hidden name="intent" value="role" />
-        <Hidden name="userId" value={row.id} />
-        <Select name="role" defaultValue={row.role} aria-label={t('actions.roleFor', { email: row.email })}>
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {t(`roles.${r}`)}
-            </option>
-          ))}
-        </Select>
-        <Button type="submit" size="compact" disabled={pending}>
-          {t('actions.changeRole')}
-        </Button>
-      </form>
+    <div className="flex items-center gap-1">
+      <IconButton
+        variant="ghost"
+        label={t('changeRole')}
+        aria-label={t('changeRoleFor', { person: row.label })}
+        icon={<Pencil aria-hidden="true" className={iconClass} />}
+        onClick={open('role')}
+      />
       {JOB_SCOPED.includes(row.role) && (
-        <Button
-          size="compact"
-          aria-label={t('actions.editJobsFor', { email: row.email })}
-          onClick={() => onOpenDialog({ kind: 'jobs', id: row.id })}
-        >
-          {t('actions.editJobs')}
-        </Button>
+        <IconButton
+          variant="ghost"
+          label={t('editJobs')}
+          aria-label={t('editJobsFor', { person: row.label })}
+          icon={<Briefcase aria-hidden="true" className={iconClass} />}
+          onClick={open('jobs')}
+        />
       )}
       {!row.self && (
-        <Button
-          size="compact"
-          aria-label={t('actions.removeFor', { email: row.email })}
-          onClick={() => onOpenDialog({ kind: 'remove', id: row.id })}
-        >
-          {t('actions.remove')}
-        </Button>
+        <IconButton
+          variant="ghost"
+          label={t('remove')}
+          aria-label={t('removeFor', { person: row.label })}
+          icon={<Trash2 aria-hidden="true" className={iconClass} />}
+          onClick={open('remove')}
+        />
       )}
     </div>
   );
@@ -141,16 +144,20 @@ function ActionsCell({ row, action, pending, onOpenDialog }: RowActions & { row:
 
 /**
  * Members and open invitations (AIV-P1-003, re-ported to the Settings artboard in AIV-P1-108): each row's member, role
- * ("Hiring owner · invited"), the jobs they can see ("All jobs", or the job and client names), and "Edit". Edit opens
- * the row's changes: the member's role, a hiring owner's or interviewer's jobs, removing the member; or revoking the
- * invitation, and for one sent by link "Make a new link" (AIV-P1-205).
+ * ("Hiring owner · invited"), the jobs they can see ("All jobs", or the job and client names), and its icon buttons: a
+ * member's role, a hiring owner's or interviewer's jobs, removing the member; an invitation's "Make a new link" for one
+ * sent by link (AIV-P1-205), and revoke. Deviation (AIV-P1-357): below 640 px each row is a card headed by the member,
+ * its icon buttons last, which no artboard draws.
  */
 export function MembersTable(props: MembersTableProps) {
   const { rows, jobs, clients, action, state, pending, dialog, onOpenDialog, onCloseDialog, link } = props;
   const t = useTranslations('members');
-  const open = dialog && rows.find((r) => r.id === dialog.id);
-  // Edit can hand over to the Jobs or Remove dialog, which has no trigger: focus goes back to the row's Edit button, or
-  // stays put if the row is gone.
+  const tc = useTranslations('tableCards');
+  // A member whose identity row is gone has no label; the buttons and dialogs still name someone.
+  const named = rows.map((row) => (row.label ? row : { ...row, label: t('unknownMember') }));
+  const open = dialog && named.find((r) => r.id === dialog.id);
+  // The dialogs have no trigger of their own: focus goes back to the row's button that opened it, or stays put if the
+  // row is gone.
   const opener = useRef<HTMLElement | null>(null);
   const returnFocus = (event: Event) => {
     if (!opener.current?.isConnected) return;
@@ -158,20 +165,18 @@ export function MembersTable(props: MembersTableProps) {
     opener.current.focus();
   };
   const columns = cells.map((column) => ({ ...column, header: t(`table.${column.id}`) }));
-  const withEdit = rows.map((row) => ({
+  const withActions = named.map((row) => ({
     ...row,
-    edit: (
-      <Button
-        variant="ghost"
-        size="compact"
-        aria-label={t('actions.editFor', { email: row.email })}
-        onClick={(event) => {
+    actions: (
+      <RowActions
+        row={row}
+        action={action}
+        pending={pending}
+        open={(kind) => (event) => {
           opener.current = event.currentTarget;
-          onOpenDialog({ kind: 'edit', id: row.id });
+          onOpenDialog({ kind, id: row.id });
         }}
-      >
-        {t('actions.edit')}
-      </Button>
+      />
     ),
   }));
   const error = state.error && (
@@ -186,31 +191,54 @@ export function MembersTable(props: MembersTableProps) {
       <DataTable
         caption={t('table.caption')}
         columns={columns}
-        rows={withEdit}
+        stackBelow={{
+          title: 'member',
+          action: 'actions',
+          sortLabel: tc('sortLabel'),
+          ascendingLabel: tc('ascending'),
+          descendingLabel: tc('descending'),
+        }}
+        rows={withActions}
         getRowId={(row) => row.id}
         emptyMessage={t('table.empty')}
       />
-      {open && dialog.kind === 'edit' && (
+      {open && dialog.kind === 'role' && (
         <Dialog
           open
           onOpenChange={(next) => !next && onCloseDialog()}
           onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
-          title={t('editDialog.title', { email: open.email })}
+          title={t('roleDialog.title', { person: open.label })}
         >
-          <div className="flex flex-col gap-4 pb-4">
+          <form action={action} className="flex flex-col gap-4 pb-4">
             {error}
-            <ActionsCell row={open} action={action} pending={pending} onOpenDialog={onOpenDialog} />
-          </div>
+            <Hidden name="intent" value="role" />
+            <Hidden name="userId" value={open.id} />
+            <Select name="role" defaultValue={open.role} aria-label={t('actions.roleFor', { person: open.label })}>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`roles.${r}`)}
+                </option>
+              ))}
+            </Select>
+            <DialogFooter>
+              <Button type="button" onClick={onCloseDialog}>
+                {t('actions.cancel')}
+              </Button>
+              <Button type="submit" variant="primary" disabled={pending}>
+                {t('actions.changeRole')}
+              </Button>
+            </DialogFooter>
+          </form>
         </Dialog>
       )}
-      {open && dialog.kind !== 'edit' && (
+      {open && dialog.kind !== 'role' && (
         <Dialog
           open
           onOpenChange={(next) => !next && onCloseDialog()}
           onCloseAutoFocus={returnFocus}
           closeLabel={t('actions.close')}
-          title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { email: open.email })}
+          title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { person: open.label })}
           description={dialog.kind === 'remove' ? t('removeDialog.body') : undefined}
         >
           <form action={action} className="flex flex-col gap-4">

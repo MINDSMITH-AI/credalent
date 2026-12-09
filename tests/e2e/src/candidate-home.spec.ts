@@ -13,14 +13,18 @@ test('the hero states the promise, and New this week lists the three newest jobs
   await expect(fresh.getByRole('heading', { level: 3 })).toHaveCount(3);
   await expect(fresh.getByRole('heading', { level: 3 }).nth(0)).toHaveText('Real Estate Sales Consultant');
   await expect(fresh.getByRole('heading', { level: 3 }).nth(1)).toHaveText('Senior AI Engineer');
-  await expect(fresh).toContainText('A BNPL fintech · DIFC, Dubai');
+  // The same card as /jobs (AIV-P1-375): facts, pay when disclosed, what the job needs, one link.
+  await expect(fresh).toContainText('A BNPL fintech · DIFC, Dubai · AED 35,000 to 48,000 a month');
+  await expect(fresh).toContainText('Needs: Retrieval · Python · Product judgement');
+  await expect(fresh.getByRole('link')).toHaveCount(4); // one link a card, plus All jobs
   await expect(fresh.getByRole('link', { name: 'All jobs' })).toHaveAttribute('href', '/jobs');
-  await expect(page.getByText(/is not open yet\.$/)).toBeVisible();
+  await expect(page.getByText(/is not open yet\./)).toBeVisible();
   await expect(page.getByText('AED 49')).toHaveCount(0);
   await expect(page.getByRole('contentinfo')).not.toContainText('Paying never changes how recruiters rank you.');
-  await expect(page.getByRole('region', { name: 'Want help showing your best work?' })).toContainText(
-    'Paying never changes how recruiters rank you.',
-  );
+  // The Plus band is one honest line with no button or link: nothing to buy yet.
+  const band = page.getByText(/is not open yet\./);
+  await expect(band).toContainText('Paying never changes how recruiters rank you.');
+  await expect(band.getByRole('link')).toHaveCount(0);
 });
 
 test('searching from the hero opens the jobs list filtered by the words', async ({ page }) => {
@@ -54,3 +58,13 @@ for (const theme of themes) {
     await expectAccessible(page);
   });
 }
+
+test('on a 390 px screen the New this week cards stack with no sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/candidates');
+  const fresh = page.getByRole('region', { name: 'New this week' });
+  await expect(fresh.getByRole('heading', { level: 3 })).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expectAccessible(page);
+});

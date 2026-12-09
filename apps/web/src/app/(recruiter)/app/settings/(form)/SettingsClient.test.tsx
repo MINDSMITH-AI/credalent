@@ -55,6 +55,8 @@ const reminders = () => screen.getByLabelText<HTMLSelectElement>('Evidence reque
 const feedback = () => screen.getByLabelText<HTMLSelectElement>('Feedback to candidates not taken forward');
 const shortlist = () => screen.getByLabelText<HTMLInputElement>('Client shortlist link lasts');
 const saveDefaults = () => screen.getByRole('button', { name: 'Save defaults' });
+const timings = (name: string) => screen.getByRole('button', { name });
+const openTimings = (name: string) => userEvent.click(timings(name));
 const selected = (select: HTMLSelectElement) => select.selectedOptions[0]?.textContent;
 
 describe('Hiring defaults', () => {
@@ -71,7 +73,7 @@ describe('Hiring defaults', () => {
     }
     expect(screen.getAllByRole('button', { name: 'Save defaults' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Edit rounds' }).getAttribute('href')).toBe('/app/settings/rounds');
-    expect(screen.getByText('Links and reminders').closest('details')?.open).toBe(false);
+    expect(timings('Links and reminders').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('Scenario: Reminder presets save the stored timings, and only the defaults', async () => {
@@ -112,19 +114,21 @@ describe('Hiring defaults', () => {
   it('Scenario: A value out of range opens its folded timings, is explained, and is not saved', async () => {
     const save = vi.fn(echo);
     render(<Defaults save={save} />);
+    await openTimings('Links and reminders');
     await userEvent.clear(shortlist());
     await userEvent.type(shortlist(), '45');
     await userEvent.click(saveDefaults());
     const error = screen.getByText('Enter a number from 1 to 30');
     expect(shortlist().getAttribute('aria-describedby')).toContain(error.id);
     expect(shortlist().getAttribute('aria-invalid')).toBe('true');
-    expect(shortlist().closest('details')?.open).toBe(true);
+    expect(timings('Links and reminders').getAttribute('aria-expanded')).toBe('true');
     expect(save).not.toHaveBeenCalled();
   });
 
   it('Scenario: Saving a timing, then restoring its default', async () => {
     const save = vi.fn(echo);
     render(<Defaults save={save} />);
+    await openTimings('Links and reminders');
     await userEvent.clear(shortlist());
     await userEvent.type(shortlist(), '7');
     await userEvent.click(saveDefaults());
@@ -159,6 +163,7 @@ describe('Members and roles > Invitations and sign-in', () => {
   it('saves only its own timings, with a secondary button', async () => {
     const save = vi.fn(echo);
     render(<SignIn save={save} />);
+    await openTimings('Invitations and sign-in');
     const invitations = screen.getByLabelText('Team invitations last');
     await userEvent.clear(invitations);
     await userEvent.type(invitations, '10');
@@ -171,6 +176,7 @@ describe('Members and roles > Invitations and sign-in', () => {
   it('explains a value out of range and saves nothing', async () => {
     const save = vi.fn(echo);
     render(<SignIn save={save} />);
+    await openTimings('Invitations and sign-in');
     const idle = screen.getByLabelText('Sign out after inactivity');
     await userEvent.clear(idle);
     await userEvent.type(idle, '24');

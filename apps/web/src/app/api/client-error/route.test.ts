@@ -20,18 +20,27 @@ const post = async (body: string, address = '203.0.113.7') => {
 describe('POST /api/client-error', () => {
   // SAFETY: mutation check: logged the parsed report object next to the build -> this test failed (extra key in the line)
   it('logs only the digest, surface and build, and refuses a report with a message or url', async () => {
-    expect((await post(JSON.stringify({ digest: 'a1b2c3', surface: 'candidate' }), '203.0.113.1')).status).toBe(204);
+    expect(
+      (await post(JSON.stringify({ digest: 'a1b2c3', surface: 'candidate', route: '/candidates/me' }), '203.0.113.1'))
+        .status,
+    ).toBe(204);
     expect(error).toHaveBeenCalledWith(
       {
         area: 'browser',
         'credalent.error.digest': 'a1b2c3',
         'credalent.error.surface': 'candidate',
+        'credalent.error.route': '/candidates/me',
         'credalent.error.build': 'abc1234',
       },
       'browser render error',
     );
     error.mockClear();
-    const body = JSON.stringify({ digest: 'a1b2c3', surface: 'candidate', message: 'Hana Candidate hana@example.com' });
+    const body = JSON.stringify({
+      digest: 'a1b2c3',
+      surface: 'candidate',
+      route: '/candidates/me',
+      message: 'Hana Candidate hana@example.com',
+    });
     expect((await post(body, '203.0.113.2')).status).toBe(400);
     expect((await post('not json', '203.0.113.2')).status).toBe(400);
     expect((await post('x'.repeat(300), '203.0.113.2')).status).toBe(413);
@@ -39,7 +48,7 @@ describe('POST /api/client-error', () => {
   });
 
   it('refuses a caller that reports too often', async () => {
-    const ok = JSON.stringify({ surface: 'site' });
+    const ok = JSON.stringify({ surface: 'site', route: '/' });
     const statuses = [];
     for (let i = 0; i < 22; i++) statuses.push((await post(ok, '203.0.113.9')).status);
     expect(statuses.at(-1)).toBe(429);
@@ -78,6 +87,6 @@ describe('POST /api/client-error', () => {
     expect(pulled).toBeLessThan(10);
     // 130 characters of two bytes each: under the cap as characters, over it as bytes.
     expect((await post('é'.repeat(130), '203.0.113.21')).status).toBe(413);
-    expect((await post(JSON.stringify({ surface: 'site' }), '203.0.113.22')).status).toBe(204);
+    expect((await post(JSON.stringify({ surface: 'site', route: '/' }), '203.0.113.22')).status).toBe(204);
   });
 });

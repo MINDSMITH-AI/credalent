@@ -1,5 +1,6 @@
 'use server';
 
+import { personLabel } from '@credalent/identity';
 import type { Tx } from '@credalent/db';
 import type { Picked } from '@credalent/interviews';
 import { credalentSender } from '@credalent/notifications';
@@ -32,7 +33,7 @@ async function tellTheTeam(
   const recruiter = (await recruitsAsSystem(scope.tx, scope.workspaceId, offeredBy))
     ? await getIdentity().getUser(offeredBy, scope)
     : null;
-  const name = recruiter && (recruiter.displayName ?? recruiter.email);
+  const name = recruiter && personLabel(recruiter);
   await queueCalendarFile(scope, {
     interview,
     jobTitle,

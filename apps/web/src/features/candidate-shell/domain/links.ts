@@ -2,10 +2,10 @@
 // their tickets (AIV-P3-010, AIV-P4) ship.
 export const headerLinks = [{ key: 'jobs', href: '/jobs' }] as const;
 
-/** Beside the links: signed out, then signed in (AIV-P3-012). */
 export const accountLink = { key: 'createAccount', href: '/candidates/signup' } as const;
 /** Signed out, before the account link: a returning candidate's way back in (AIV-P1-348 A-03). */
 export const signInLink = { key: 'signIn', href: '/candidates/sign-in' } as const;
+/** Signed in: a header link and the first item of the account menu. */
 export const myApplicationsLink = { key: 'myApplications', href: '/candidates/me' } as const;
 
 // "For recruiters" goes to the marketing site, which is the root page until AIV-P5-E01 builds it.

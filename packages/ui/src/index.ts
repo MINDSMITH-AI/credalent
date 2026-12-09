@@ -1,3 +1,5 @@
+export { Accordion } from './Accordion.tsx';
+export type { AccordionProps } from './Accordion.tsx';
 export { Button, buttonClassName } from './Button.tsx';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button.tsx';
 export { Card, Skeleton } from './Card.tsx';
@@ -52,6 +54,7 @@ export type {
   DataTableProps,
   DataTableSelection,
   DataTableSort,
+  DataTableStack,
   SortDirection,
 } from './DataTable.tsx';
 export { FilterTabs } from './FilterTabs.tsx';
@@ -83,6 +86,10 @@ export type { BrandAccent } from './BrandTile.tsx';
 // AIV-P1-360: the site header's navigation behind a labelled Menu on a phone, shared by the website and candidate site
 export { NavMenu } from './NavMenu.tsx';
 export type { NavMenuProps } from './NavMenu.tsx';
+
+// AIV-P1-358: a header's actions behind "Actions" on a phone, one primary visible
+export { ActionsMenu } from './ActionsMenu.tsx';
+export type { ActionsMenuProps } from './ActionsMenu.tsx';
 
 // AIV-P1-338: the one header every recruiter page starts with
 export { PageHeader } from './PageHeader.tsx';

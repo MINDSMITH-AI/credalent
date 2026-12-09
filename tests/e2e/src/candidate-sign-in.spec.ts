@@ -41,10 +41,14 @@ for (const button of ['Continue with email'] as const) {
     await candidateSignIn(page, 'sara@example.com', button);
     await expect(page).toHaveURL(/\/candidates\/me$/);
     await expect(page.getByRole('heading', { level: 1, name: 'My applications' })).toBeVisible();
-    // The candidate layout reads the candidate session: the header offers Sign out and My applications, not Create
-    // account.
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('link', { name: 'My applications' })).toBeVisible();
+    // The candidate layout reads the candidate session: the header offers an Account menu (Sign out inside) and My
+    // applications, not Create account (AIV-P1-335).
+    const banner = page.getByRole('banner');
+    await expect(banner.getByRole('link', { name: 'My applications' })).toBeVisible();
+    await banner.getByRole('button', { name: 'Account' }).click();
+    await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    // The header's link and the menu's item.
+    await expect(banner.getByRole('link', { name: 'My applications' })).toHaveCount(2);
     await expect(page.getByRole('banner').getByRole('link', { name: 'Create free account' })).toHaveCount(0);
     expect(await cookie(context, CANDIDATE_COOKIE)).toMatchObject({
       httpOnly: true,

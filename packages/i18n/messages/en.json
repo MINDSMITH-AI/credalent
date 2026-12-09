@@ -137,8 +137,11 @@
       "nav": {
         "label": "Candidate site",
         "menu": "Menu",
-        "jobs": "Jobs"
+        "jobs": "Jobs",
+        "signIn": "Sign in",
+        "myApplications": "My applications"
       },
+      "account": "Account",
       "signIn": "Sign in",
       "createAccount": "Create free account",
       "myApplications": "My applications",
@@ -156,7 +159,9 @@
       "searchLabel": "Search jobs",
       "searchHint": "Job title or skill",
       "search": "Search",
-      "filtersLabel": "Filter jobs",
+      "familyLabel": "Filter jobs by function",
+      "cityLabel": "Filter jobs by location",
+      "needs": "Needs: {skills}",
       "filters": {
         "all": "All",
         "engineering": "Engineering",
@@ -173,6 +178,8 @@
       "viewJobFor": "View job: {title}",
       "empty": "No jobs match. Try a different word or clear the filters.",
       "clearFilters": "Clear filters",
+      "noneOpen": "No open jobs right now",
+      "noneOpenAction": "Create a free account to be ready",
       "failed": "We could not load jobs. Try again.",
       "retry": "Try again",
       "pages": "Pages",
@@ -301,7 +308,6 @@
       "newTitle": "New this week",
       "noNew": "No new jobs this week. Check back soon.",
       "allJobs": "All jobs",
-      "plusTitle": "Want help showing your best work?",
       "plusBody": "Credalent Plus, with a portfolio page and a CV tailored to each job, is not open yet.",
       "payRule": "Paying never changes how recruiters rank you."
     },
@@ -543,8 +549,9 @@
     "wordmark": "Credalent",
     "nav": {
       "label": "Primary",
-      "open": "Open navigation",
-      "close": "Close navigation",
+      "menu": "Menu",
+      "open": "Open menu",
+      "close": "Close menu",
       "desk": "My desk",
       "inbox": "Inbox",
       "jobs": "Jobs",
@@ -564,6 +571,7 @@
       "toLight": "Switch to light theme"
     },
     "account": "Your account, signed in as {name}",
+    "accountEntry": "Your account",
     "signOut": "Sign out",
     "placeholder": "This page is not available yet.",
     "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",
@@ -924,11 +932,10 @@
     "title": "Add a job",
     "breadcrumb": "Breadcrumb",
     "steps": "Steps",
-    "step1": "1. Job and description",
-    "step2": "2. Competencies, drafted and suggested",
-    "step3": "3. Save to the job as its scoring guide",
-    "step4": "4. The hiring owner, who signs off the hire, approves",
-    "step4Self": "4. You approve",
+    "step1": "1. Describe",
+    "step2": "2. Draft",
+    "step3": "3. Review",
+    "step4": "4. Approve",
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
     "chooseJobType": "Choose a job type",
@@ -952,10 +959,10 @@
     "drafting": "Drafting competencies…",
     "save": "Save job and scoring guide",
     "submitting": "Saving the job and scoring guide…",
-    "cancel": "Discard draft",
+    "cancel": "Discard",
     "discardTitle": "Discard this job?",
     "discardBody": "What you typed is not saved.",
-    "discard": "Discard",
+    "discard": "Discard job",
     "keepEditing": "Keep editing",
     "redraft": {
       "title": "Draft competencies again?",
@@ -1304,8 +1311,15 @@
     "error": "We could not load your inbox. Try again.",
     "retry": "Try again"
   },
+  "tableCards": {
+    "sortLabel": "Sort by",
+    "ascending": "ascending",
+    "descending": "descending",
+    "chartScroll": "Scroll sideways to see the whole chart"
+  },
   "zone": {
     "gulf": "Gulf time",
+    "utc": "UTC",
     "city": "{city} time"
   },
   "jobsList": {
@@ -1371,8 +1385,6 @@
   },
   "ops": {
     "title": "Credalent operations",
-    "signedIn": "Signed in as a Credalent operator.",
-    "operator": "Operator",
     "metadataOnly": "Platform metadata only. Candidate data never appears here.",
     "home": {
       "tiles": "Platform counts",
@@ -1403,10 +1415,11 @@
     },
     "nav": {
       "label": "Operations",
+      "title": "Platform admin",
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
-      "master-data": "Master data",
+      "master-data": "Competency library",
       "audit": "Audit log",
       "quality": "Scoring quality"
     },
@@ -1436,6 +1449,7 @@
         "rejected": "Not approved"
       },
       "synthetic": "Synthetic",
+      "identity": "ID {id}",
       "createdOn": "{value, date, fullDate}",
       "count": "{count, number}",
       "empty": "No workspaces yet.",
@@ -1481,7 +1495,6 @@
         "days": "AI tokens, last 7 UTC days",
         "day": "Day (UTC)",
         "tokens": "Tokens",
-        "basis": "Basis",
         "change": "Change the daily AI budget",
         "newBudget": "New daily budget (tokens)",
         "hint": "Between {min, number} and {max, number} tokens per UTC day.",
@@ -1548,8 +1561,8 @@
       }
     },
     "catalogue": {
-      "title": "Master data",
-      "description": "The lists that suggest each new job’s competencies. A save is live to recruiters at once.",
+      "title": "Competency library",
+      "description": "The lists that suggest each new job’s competencies. Every save is live to recruiters at once and recorded as a new version in the history.",
       "jobTypes": "Job types · version {version, number}",
       "columns": {
         "jobType": "Job type",
@@ -1623,6 +1636,9 @@
         "addCompetency": "Add a competency",
         "editCompetency": "Edit competency",
         "edit": "Edit",
+        "keyLabel": "Key",
+        "copyKey": "Copy key {key}",
+        "keyCopied": "Key {key} copied",
         "editNamed": "Edit {name}",
         "removeNamed": "Retire {name}",
         "addCompetencyTo": "Add a competency to {name}",
@@ -1884,19 +1900,19 @@
       "anyOperator": "Any operator",
       "target": "Record",
       "targetHint": "The id of a workspace or another record, copied from its page.",
-      "from": "From (UTC)",
-      "to": "To (UTC)",
+      "from": "From ({zone})",
+      "to": "To ({zone})",
       "apply": "Apply filters",
       "clear": "Clear filters",
       "columns": {
-        "time": "Time (UTC)",
+        "time": "Time ({zone})",
         "operator": "Operator",
         "action": "Action",
         "target": "Target",
         "reason": "Reason",
         "change": "Before → after"
       },
-      "time": "{time} (UTC)",
+      "time": "{at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone}",
       "noName": "Name not set",
       "none": "— Not recorded",
       "workspace": "Workspace {id}",
@@ -1983,7 +1999,7 @@
       "label": "Preview: what a candidate sees",
       "poweredBy": "powered by Credalent",
       "job": "Senior AI Engineer",
-      "where": "Falcon Pay · DIFC, Dubai",
+      "where": "{name} · Each job shows its own location",
       "apply": "Apply"
     },
     "poweredBy": "Powered by Credalent",
@@ -2039,6 +2055,23 @@
         "sun_thu": "Sun to Thu",
         "seven": "7 days"
       }
+    },
+    "timeZone": {
+      "name": "Time zone",
+      "description": "Every time in this workspace is shown in this zone, and says so.",
+      "readOnly": "Only an admin can change the time zone.",
+      "change": "Change",
+      "preview": "Preview: change the time zone for {workspace}",
+      "consequence": "Every time in {workspace} is shown in the new zone for everyone. No interview or deadline is moved. Only how it reads changes.",
+      "choice": "Time zone",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason.",
+      "confirm": "Change time zone",
+      "pending": "Changing…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "That did not go through. Nothing was changed."
     },
     "default": "Default: {value}",
     "useDefault": "Use default",
@@ -2173,7 +2206,8 @@
     "app": "App",
     "actions": "Actions",
     "detail": "connected {connectedAt, date, fullDate} · last used {lastUsedAt, date, fullDate}, {lastUsedAt, time, clock} ({timeZone})",
-    "empty": "No apps are connected to your account.",
+    "empty": "No apps are connected to your account. Connect ChatGPT or Claude from its own app once an admin has turned the connector on in Settings.",
+    "toIntegrations": "Go to Integrations",
     "disconnect": "Disconnect",
     "disconnectFor": "Disconnect {app}",
     "dialogTitle": "Disconnect {app}?",
@@ -2185,6 +2219,25 @@
     "loading": "Loading connected apps…",
     "loadFailed": "We could not load your connected apps. Try again.",
     "retry": "Try again"
+  },
+  "account": {
+    "profile": {
+      "title": "Profile",
+      "intro": "How you appear to the people you work with in this workspace.",
+      "displayName": "Display name",
+      "displayNameHint": "Shown on your jobs, notes and decisions.",
+      "invalid": "Enter a display name of up to 120 characters.",
+      "email": "Email",
+      "emailHint": "You sign in with this email, so it cannot be changed here.",
+      "timeZone": "Time zone",
+      "language": "Language",
+      "english": "English",
+      "workspaceHint": "Your workspace sets the time zone and language. An admin changes the time zone in Settings.",
+      "save": "Save profile",
+      "saving": "Saving…",
+      "saved": "Profile saved.",
+      "failed": "That did not go through. Your name was not changed."
+    }
   },
   "clients": {
     "title": "Clients",
@@ -2797,6 +2850,7 @@
     }
   },
   "members": {
+    "unknownMember": "Unknown member",
     "roles": {
       "admin": "Workspace admin",
       "recruiter": "Recruiter",
@@ -2808,24 +2862,23 @@
       "member": "Member",
       "role": "Role",
       "jobs": "Jobs they can see",
-      "edit": "Edit",
+      "actions": "Actions",
       "allJobs": "All jobs",
       "noJobs": "No jobs yet",
       "empty": "No members yet."
     },
     "actions": {
-      "edit": "Edit",
-      "editFor": "Edit {email}",
-      "roleFor": "Role for {email}",
+      "changeRoleFor": "Change the role of {person}",
+      "roleFor": "Role for {person}",
       "changeRole": "Change role",
       "editJobs": "Edit jobs",
-      "editJobsFor": "Edit jobs for {email}",
+      "editJobsFor": "Edit jobs for {person}",
       "remove": "Remove",
-      "removeFor": "Remove {email}",
+      "removeFor": "Remove {person}",
       "newLink": "Make a new link",
-      "newLinkFor": "Make a new link for {email}",
+      "newLinkFor": "Make a new link for {person}",
       "revoke": "Revoke",
-      "revokeFor": "Revoke the invitation for {email}",
+      "revokeFor": "Revoke the invitation for {person}",
       "cancel": "Cancel",
       "close": "Close"
     },
@@ -2834,11 +2887,11 @@
       "failed": "That change did not go through. Try again."
     },
     "jobsDialog": {
-      "title": "Jobs for {email}",
+      "title": "Jobs for {person}",
       "save": "Save jobs"
     },
     "removeDialog": {
-      "title": "Remove {email}?",
+      "title": "Remove {person}?",
       "body": "They lose access to this workspace from the next page they open. Their job access is removed too.",
       "confirm": "Remove member"
     },
@@ -2854,6 +2907,8 @@
       "jobTitle": "Job title",
       "optional": "(optional)",
       "jobTitleHint": "Shown in the app, such as “CPO, Payments”.",
+      "name": "Name",
+      "nameHint": "How this person appears in Credalent, such as “Hana Owner”. They can change it after they join.",
       "allJobs": "Workspace admins and recruiters see every job.",
       "submit": "Send invitation",
       "submitLink": "Create invitation link",
@@ -2918,8 +2973,8 @@
       "expired": "{role} · invitation expired",
       "linked": "{role} · link copied, not emailed"
     },
-    "editDialog": {
-      "title": "Edit {email}"
+    "roleDialog": {
+      "title": "Change the role of {person}"
     },
     "roleGuide": {
       "title": "What each role can do",
@@ -4053,6 +4108,7 @@
   "candidateProfile": {
     "title": "Candidate profile",
     "backToRanking": "Back to the {job} ranking",
+    "actions": "Actions",
     "fitTitle": "Fit for {job}",
     "upTo": "up to {upTo} if {claims, plural, =0 {claims hold} =1 {their one open claim holds} =2 {their two open claims hold} other {their # open claims hold}}",
     "meetsNeed": "at the needed level on {meets} of {count} competencies",
@@ -4715,11 +4771,12 @@
       "built_in": "Three standard rounds until you change them."
     },
     "roundNumber": "Round {n}",
-    "inUse": "Has interviews, so it stays in this place. You can still rename or change it.",
+    "inUse": "Interviews are booked for this round, so it keeps its place. You can still rename it.",
     "name": "Name",
+    "nameHint": "Left empty, it reads “{round}”.",
     "format": "How it is held",
     "formats": {
-      "video_call": "Video call (your own meeting software)",
+      "video_call": "Video call",
       "phone": "Phone",
       "in_person": "In person"
     },

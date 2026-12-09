@@ -1,8 +1,7 @@
-import { jobTypeLabel } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { newJobs } from '@/features/candidate-home/domain/new-jobs.ts';
-import { postedDaysAgo } from '@/features/public-jobs/domain/jobs-list.ts';
 import { candidateSite } from '@/server/flags';
+import { toJobCards } from '@/server/jobCards';
 import { getCatalogue } from '@/server/jobs';
 import { getPublicJobs } from '@/server/publicJobs';
 import { HomeView } from './HomeView.tsx';
@@ -26,22 +25,5 @@ export default async function CandidateHome() {
       return null;
     },
   );
-  // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the web app
-  // has one. Reading the jobs per request also relies on the root layout's cookie read keeping this page dynamic.
-  const now = new Date();
-  return (
-    <HomeView
-      newJobs={
-        read &&
-        newJobs(read[0]).map(({ slug, title, descriptor, location, jobType, postedAt }) => ({
-          slug,
-          title,
-          descriptor,
-          location,
-          jobTypeLabel: jobTypeLabel(read[1], jobType),
-          postedDays: postedDaysAgo(postedAt, now),
-        }))
-      }
-    />
-  );
+  return <HomeView newJobs={read && (await toJobCards(newJobs(read[0]), read[1]))} />;
 }

@@ -1,4 +1,5 @@
 import 'server-only';
+import { personLabel } from '@credalent/identity';
 import type { RankingRow } from '@credalent/assessment';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -37,7 +38,7 @@ async function historyIn(ctx: WorkspaceContext, candidateId: string, jobId: stri
     }
     if (step.actorId && step.actorId !== ctx.userId && !members.has(step.actorId)) {
       const user = await getIdentity().getUser(step.actorId, ctx);
-      members.set(step.actorId, user?.displayName ?? user?.email ?? '');
+      members.set(step.actorId, user ? personLabel(user) : '');
     }
   }
   return historyView(steps, {

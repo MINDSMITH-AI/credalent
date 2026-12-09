@@ -16,11 +16,17 @@ beforeAll(async () => {
 
 const props: JobsListProps = {
   q: '',
-  filter: 'all',
-  chips: [
+  family: 'all',
+  city: 'all',
+  families: [
     { value: 'all', count: 5 },
     { value: 'engineering', count: 3 },
     { value: 'sales', count: 1 },
+  ],
+  cities: [
+    { value: 'all', count: 5 },
+    { value: 'dubai', count: 4 },
+    { value: 'riyadh', count: 1 },
   ],
   jobs: [
     {
@@ -28,6 +34,8 @@ const props: JobsListProps = {
       title: 'Real Estate Sales Consultant',
       descriptor: 'A property brokerage',
       location: 'Dubai',
+      pay: 'AED 15,000 to 20,000 a month',
+      competencies: ['Closing sales', 'Negotiation'],
       jobTypeLabel: 'Sales',
       postedDays: 2,
     },
@@ -40,47 +48,61 @@ const withIntl = (ui: ReactNode) => render(<IntlProvider {...intl}>{ui}</IntlPro
 const renderList = (more: Partial<JobsListProps> = {}) => withIntl(<JobsList {...props} {...more} />);
 
 describe('JobsList (AIV-P3-004)', () => {
-  it('shows the intro, the chips with counts and each card, with no fit badge for free visitors', () => {
+  it('shows the intro, two separate filter groups with counts and each card', () => {
     renderList();
     expect(
       screen.getByText('Posted by recruiters who hire on evidence. Every listing shows what the job needs.'),
     ).toBeDefined();
-    const chips = within(screen.getByRole('radiogroup', { name: 'Filter jobs' }));
-    expect(chips.getByRole('radio', { name: 'All 5' })).toHaveProperty('checked', true);
-    expect(chips.getByRole('radio', { name: 'Engineering 3' })).toBeDefined();
+    const functions = within(screen.getByRole('radiogroup', { name: 'Filter jobs by function' }));
+    expect(functions.getByRole('radio', { name: 'All 5' })).toHaveProperty('checked', true);
+    expect(functions.getByRole('radio', { name: 'Engineering 3' })).toBeDefined();
+    const locations = within(screen.getByRole('radiogroup', { name: 'Filter jobs by location' }));
+    expect(locations.getByRole('radio', { name: 'Dubai 4' })).toBeDefined();
     const card = within(screen.getByRole('listitem'));
     expect(card.getByRole('heading', { level: 2, name: 'Real Estate Sales Consultant' })).toBeDefined();
-    expect(card.getByText('A property brokerage · Dubai')).toBeDefined();
-    expect(card.getByText('Sales')).toBeDefined();
-    expect(card.getByText('Posted 2 days ago')).toBeDefined();
-    expect(card.getByRole('link', { name: 'View job: Real Estate Sales Consultant' })).toHaveProperty(
+    expect(card.getByText('A property brokerage · Dubai · AED 15,000 to 20,000 a month')).toBeDefined();
+    expect(card.getByText('Needs: Closing sales · Negotiation')).toBeDefined();
+    expect(card.getByText('Sales · Posted 2 days ago')).toBeDefined();
+    expect(card.getAllByRole('link')).toHaveLength(1);
+    expect(card.getByRole('link', { name: 'Real Estate Sales Consultant' })).toHaveProperty(
       'pathname',
       '/jobs/real-estate-sales-consultant-3f9a1c0b2d4e',
     );
-    expect(screen.queryByText(/You meet/)).toBeNull();
   });
 
-  it('a chip chosen with the keyboard reports its value', async () => {
+  it('a function chosen with the keyboard reports its group and value', async () => {
     const onFilterChange = vi.fn();
     renderList({ onFilterChange });
-    screen.getByRole('radio', { name: 'All 5' }).focus();
+    within(screen.getByRole('radiogroup', { name: 'Filter jobs by function' }))
+      .getByRole('radio', { name: 'All 5' })
+      .focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(onFilterChange).toHaveBeenCalledWith('engineering');
+    expect(onFilterChange).toHaveBeenCalledWith('family', 'engineering');
+  });
+
+  it('no open jobs at all: the message and a way to sign up', () => {
+    renderList({ jobs: [] });
+    expect(screen.getByText('No open jobs right now')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Create a free account to be ready' })).toHaveProperty(
+      'pathname',
+      '/candidates/signup',
+    );
   });
 
   it('no results: the message and a Clear filters link back to the full list; the search keeps its filter', () => {
-    renderList({ jobs: [], q: 'Pastry chef', filter: 'engineering' });
+    renderList({ jobs: [], q: 'Pastry chef', family: 'engineering', city: 'riyadh' });
     expect(screen.getByText('No jobs match. Try a different word or clear the filters.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveProperty('pathname', '/jobs');
     expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toHaveProperty('value', 'Pastry chef');
-    expect(document.querySelector('input[type=hidden][name=filter]')).toHaveProperty('value', 'engineering');
+    expect(document.querySelector('input[type=hidden][name=family]')).toHaveProperty('value', 'engineering');
+    expect(document.querySelector('input[type=hidden][name=city]')).toHaveProperty('value', 'riyadh');
   });
 
   it('pages: Previous and Next keep the search and filter', () => {
-    renderList({ q: 'AI', filter: 'engineering', page: 2, pageCount: 3 });
+    renderList({ q: 'AI', family: 'engineering', page: 2, pageCount: 3 });
     const pages = within(screen.getByRole('navigation', { name: 'Pages' }));
-    expect(pages.getByRole('link', { name: 'Previous page' })).toHaveProperty('search', '?q=AI&filter=engineering');
-    expect(pages.getByRole('link', { name: 'Next page' })).toHaveProperty('search', '?q=AI&filter=engineering&page=3');
+    expect(pages.getByRole('link', { name: 'Previous page' })).toHaveProperty('search', '?q=AI&family=engineering');
+    expect(pages.getByRole('link', { name: 'Next page' })).toHaveProperty('search', '?q=AI&family=engineering&page=3');
     expect(pages.getByText('Page 2 of 3')).toBeDefined();
   });
 

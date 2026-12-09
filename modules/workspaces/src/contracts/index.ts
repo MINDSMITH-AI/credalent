@@ -7,7 +7,13 @@ import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clien
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput } from '../application/status.ts';
 import type { Branding } from '../domain/branding.ts';
-import type { ConnectorChange, SettingsPatch, WorkspaceSettings, WorkWeekChange } from '../domain/settings.ts';
+import type {
+  ConnectorChange,
+  SettingsPatch,
+  TimeZoneChange,
+  WorkspaceSettings,
+  WorkWeekChange,
+} from '../domain/settings.ts';
 import type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
 import type { Invitation } from '../domain/invitation.ts';
 import type {
@@ -60,6 +66,8 @@ export {
   SETTING_BOUNDS,
   SettingsError,
   settingsPatchSchema,
+  TIME_ZONES,
+  timeZoneChangeSchema,
   WORK_WEEKS,
   workWeekChangeSchema,
 } from '../domain/settings.ts';
@@ -68,6 +76,8 @@ export type {
   EditableSettings,
   NumberSetting,
   SettingsPatch,
+  TimeZone,
+  TimeZoneChange,
   WorkspaceSettings,
   WorkWeek,
   WorkWeekChange,
@@ -238,6 +248,11 @@ export interface WorkspacesContract {
    * (AIV-P1-354). Returns the settings now in force.
    */
   setWorkWeek(ctx: WorkspaceContext, change: WorkWeekChange): Promise<WorkspaceSettings>;
+  /**
+   * Admins (`ForbiddenError` otherwise). Sets the zone the workspace's times are shown in (one of `TIME_ZONES`, `Asia/Dubai`
+   * until changed). Same reason, audit and no-change rules as `setWorkWeek` (AIV-P1-353). Returns the settings now in force.
+   */
+  setTimeZone(ctx: WorkspaceContext, change: TimeZoneChange): Promise<WorkspaceSettings>;
   // A connector write tool's preview and confirm (AIV-P1-230, ADR-021 point 3). The caller authorises the tool's action.
   /** Records a preview of `tool` with this input for the context's member; the opaque confirmationId, valid 10 minutes. */
   prepareConfirmation(ctx: WorkspaceContext, tool: string, input: unknown): Promise<string>;

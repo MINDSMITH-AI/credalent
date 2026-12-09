@@ -341,7 +341,7 @@ describe('Recruiter app shell', () => {
   // SAFETY: mutation check: nav always "flex" -> this test failed
   it('Scenario: Narrow screens collapse the sidebar', async () => {
     renderShell();
-    const menu = screen.getByRole('button', { name: 'Open navigation' });
+    const menu = screen.getByRole('button', { name: 'Open menu' });
     // jsdom has no layout: assert the classes that hide the nav under lg (1024px) and the button above it.
     expect(menu.className).toContain('lg:hidden');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
@@ -350,21 +350,46 @@ describe('Recruiter app shell', () => {
     expect(sidebar().className).toContain('lg:flex');
     await userEvent.click(menu);
     expect(menu.getAttribute('aria-expanded')).toBe('true');
-    expect(menu.getAttribute('aria-label')).toBe('Close navigation');
+    expect(menu.getAttribute('aria-label')).toBe('Close menu');
     expect(sidebar().className).not.toMatch(/(^|\s)hidden(\s|$)/);
     await userEvent.click(within(sidebar()).getByRole('link', { name: 'Jobs' }));
-    expect(screen.getByRole('button', { name: 'Open navigation' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy();
   });
 
   // SAFETY: mutation check: removed the focus effect -> this test failed; removed the Escape handler -> this test failed
   it('the opened menu takes focus, and Escape closes it with focus back on the menu button', async () => {
     renderShell();
-    const menu = screen.getByRole('button', { name: 'Open navigation' });
+    const menu = screen.getByRole('button', { name: 'Open menu' });
     await userEvent.click(menu);
     expect(document.activeElement).toBe(within(sidebar()).getByRole('link', { name: 'My desk' }));
     await userEvent.keyboard('{Escape}');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(menu);
+  });
+
+  // SAFETY: mutation check: removed the Tab wrap in AppShell -> this test failed (focus left the menu for the page)
+  it('Tab stays inside the opened menu: after the last control it returns to the menu button, and back', async () => {
+    // jsdom has no layout, so every element reads as hidden; say they are all drawn.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    renderShell();
+    const menu = screen.getByRole('button', { name: 'Open menu' });
+    await userEvent.click(menu);
+    const signOutButton = within(sidebar()).getByRole('button', { name: 'Sign out' });
+    signOutButton.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(menu);
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(signOutButton);
+    // Focus left on the page behind the open menu is sent back in: Tab to the first stop, Shift+Tab to the last.
+    const outside = document.body.appendChild(document.createElement('button'));
+    outside.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('banner').querySelector('a[href], button:not([disabled])'));
+    outside.focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(signOutButton);
+    outside.remove();
+    vi.restoreAllMocks();
   });
 
   it('switches the theme on <html> at once and stores it in the cookie', async () => {

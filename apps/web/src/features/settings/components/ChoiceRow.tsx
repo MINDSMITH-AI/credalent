@@ -1,5 +1,5 @@
 'use client';
-// AIV-P1-354: the workspace's work week, a row in the Hiring defaults card in the pattern of the Integrations row
+// AIV-P1-354 and AIV-P1-353: a workspace choice (the work week, the time zone) with a reason, a row in the Hiring defaults card in the pattern of the Integrations row
 // (title and line on the start side, the action on the end side, a rule above). "Change" opens the shared preview-confirm
 // card with the week and a required reason. Deviations:
 // - the Settings artboard (docs/01-design/artboards/Settings.dc.html) draws no work-week row: its copy is the ticket's,
@@ -7,15 +7,47 @@
 // - a recruiter sees the week read-only with a line saying only an admin changes it, and no button: only an admin holds
 //   `workspace.settings`.
 
-import { useTranslations } from '@credalent/i18n/react';
 import { Button, Label, PreviewConfirmCard, Select, Textarea } from '@credalent/ui';
 import { useId } from 'react';
-import { WORK_WEEK_REASON_MAX, WORK_WEEKS, type WorkWeek, type WorkWeekView } from '../domain/workWeek.ts';
+import { REASON_MAX, type ChoiceView } from '../domain/choice.ts';
+
+/** The words a row reads: the parent's `useTranslations('settings.workWeek')` or `('settings.timeZone')`. */
+type RowKey =
+  | 'name'
+  | 'description'
+  | 'readOnly'
+  | 'change'
+  | 'preview'
+  | 'consequence'
+  | 'choice'
+  | 'reason'
+  | 'reasonRequired'
+  | 'confirm'
+  | 'pending'
+  | 'cancel'
+  | 'close'
+  | 'footer'
+  | 'failed';
 
 const note = 'text-meta text-text-2';
 
-export function WorkWeekRow({ view, canEdit, workspace }: { view: WorkWeekView; canEdit: boolean; workspace: string }) {
-  const t = useTranslations('settings.workWeek');
+export function ChoiceRow<T extends string>({
+  view,
+  canEdit,
+  workspace,
+  t,
+  options,
+  label,
+  testId,
+}: {
+  view: ChoiceView<T>;
+  canEdit: boolean;
+  workspace: string;
+  t: (key: RowKey, values?: { workspace: string }) => string;
+  options: readonly T[];
+  label: (option: T) => string;
+  testId: string;
+}) {
   const weekId = useId();
   const reasonId = useId();
   const errorId = useId();
@@ -27,8 +59,8 @@ export function WorkWeekRow({ view, canEdit, workspace }: { view: WorkWeekView; 
         {!canEdit && <p className={note}>{t('readOnly')}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-body font-semibold text-text" data-testid="work-week">
-          {t(`week.${view.saved}`)}
+        <span className="text-body font-semibold text-text" data-testid={testId}>
+          {label(view.saved)}
         </span>
         {canEdit && (
           <PreviewConfirmCard
@@ -52,11 +84,14 @@ export function WorkWeekRow({ view, canEdit, workspace }: { view: WorkWeekView; 
                 <Select
                   id={weekId}
                   value={view.draft}
-                  onChange={(event) => view.onDraftChange(event.target.value as WorkWeek)}
+                  onChange={(event) => {
+                    const picked = options.find((option) => option === event.target.value);
+                    if (picked) view.onDraftChange(picked);
+                  }}
                 >
-                  {WORK_WEEKS.map((week) => (
-                    <option key={week} value={week}>
-                      {t(`week.${week}`)}
+                  {options.map((option) => (
+                    <option key={option} value={option}>
+                      {label(option)}
                     </option>
                   ))}
                 </Select>
@@ -67,7 +102,7 @@ export function WorkWeekRow({ view, canEdit, workspace }: { view: WorkWeekView; 
                   id={reasonId}
                   required
                   rows={3}
-                  maxLength={WORK_WEEK_REASON_MAX}
+                  maxLength={REASON_MAX}
                   aria-invalid={view.reasonError || undefined}
                   aria-describedby={view.reasonError ? errorId : undefined}
                   value={view.reason}

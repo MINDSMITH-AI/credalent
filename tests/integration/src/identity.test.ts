@@ -279,6 +279,20 @@ describe('upsertUserFromIdToken', () => {
   it('getUser returns null for an unknown id', async () => {
     expect(await identity.getUser('0190d4a2-0000-7000-8000-00000000ffff')).toBeNull();
   });
+
+  it('setDisplayName stores a trimmed name, refuses an empty or long one, and onlyIfEmpty keeps an existing name', async () => {
+    const user = await identity.upsertUserFromIdToken(
+      token({ subject: 'hana-1', email: 'hana@example.com', displayName: null }),
+    );
+    await identity.setDisplayName(user.id, '  Hana Owner ', { onlyIfEmpty: true });
+    expect((await identity.getUser(user.id))?.displayName).toBe('Hana Owner');
+    await identity.setDisplayName(user.id, 'Someone Else', { onlyIfEmpty: true });
+    expect((await identity.getUser(user.id))?.displayName).toBe('Hana Owner');
+    await identity.setDisplayName(user.id, 'Hana O.');
+    expect((await identity.getUser(user.id))?.displayName).toBe('Hana O.');
+    await expect(identity.setDisplayName(user.id, '   ')).rejects.toThrow(IdentityError);
+    await expect(identity.setDisplayName(user.id, 'x'.repeat(121))).rejects.toThrow(IdentityError);
+  });
 });
 
 // AIV-P1-398: "Sign out everywhere" and a password reset revoke sessions through identity.user.sessions_valid_after,

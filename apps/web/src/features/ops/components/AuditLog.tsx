@@ -2,12 +2,12 @@
 
 import { PLATFORM_ACTIONS, type PlatformAction } from '@credalent/audit';
 import type { Messages } from '@credalent/i18n';
-import { useTranslations } from '@credalent/i18n/react';
+import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, buttonClassName, DataTable, Input, Label, Select, type DataTableColumn } from '@credalent/ui';
 import type { Route } from 'next';
 import Form from 'next/form';
 import Link from 'next/link';
-import { auditQuery, utcMinute, type AuditLogView, type AuditRow } from '../domain/audit.ts';
+import { auditQuery, type AuditLogView, type AuditRow } from '../domain/audit.ts';
 import { workspaceHref } from '../domain/workspaces.ts';
 
 type ColumnId = keyof Messages['ops']['audit']['columns'];
@@ -35,7 +35,20 @@ const field = 'flex min-w-44 flex-col gap-1.5';
  */
 export function AuditLog({ filters, table }: AuditLogView) {
   const t = useTranslations('ops.audit');
-  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  const format = useFormatter();
+  const zone = zoneLabel(useTimeZone());
+  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`, { zone }) }));
+  // A day field shows and reads the full-date token's format ("8 December 2026"); the URL keeps the ISO day.
+  const dayField = (name: 'from' | 'to') => {
+    const iso = filters?.params[name];
+    return {
+      name,
+      type: 'text',
+      autoComplete: 'off',
+      placeholder: format.dateTime(new Date('2026-12-08T00:00:00Z'), 'fullDate'),
+      defaultValue: iso ? format.dateTime(new Date(`${iso}T00:00:00Z`), 'fullDate') : '',
+    } as const;
+  };
   const ready = table.status === 'ready' ? table : null;
 
   return (
@@ -47,7 +60,8 @@ export function AuditLog({ filters, table }: AuditLogView) {
             aria-label={t('filters')}
             // Uncontrolled fields: a new URL starts a new form with its values.
             key={auditQuery(filters.params)}
-            className="flex flex-wrap items-end gap-3"
+            // Two rows from 1024 px: what to find, then when; each field keeps its own top edge so a hint breaks nothing.
+            className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
           >
             <div className={field}>
               <Label htmlFor="ops-audit-action">{t('action')}</Label>
@@ -90,14 +104,14 @@ export function AuditLog({ filters, table }: AuditLogView) {
               </p>
             </div>
             <div className={field}>
-              <Label htmlFor="ops-audit-from">{t('from')}</Label>
-              <Input id="ops-audit-from" name="from" type="date" defaultValue={filters.params.from ?? ''} />
+              <Label htmlFor="ops-audit-from">{t('from', { zone })}</Label>
+              <Input id="ops-audit-from" {...dayField('from')} />
             </div>
             <div className={field}>
-              <Label htmlFor="ops-audit-to">{t('to')}</Label>
-              <Input id="ops-audit-to" name="to" type="date" defaultValue={filters.params.to ?? ''} />
+              <Label htmlFor="ops-audit-to">{t('to', { zone })}</Label>
+              <Input id="ops-audit-to" {...dayField('to')} />
             </div>
-            <span className="flex gap-2">
+            <span className="flex gap-2 sm:col-span-2 lg:col-span-1 lg:self-end">
               <Button type="submit" variant="primary">
                 {t('apply')}
               </Button>
@@ -138,7 +152,7 @@ function ActionName({ action }: { action: PlatformAction }) {
 
 function TimeCell({ row }: { row: AuditRow }) {
   const t = useTranslations('ops.audit');
-  return <span className="whitespace-nowrap">{t('time', { time: utcMinute(row.occurredAt) })}</span>;
+  return <span className="whitespace-nowrap">{t('time', { at: row.occurredAt, zone: zoneLabel(useTimeZone()) })}</span>;
 }
 
 function OperatorCell({ row }: { row: AuditRow }) {

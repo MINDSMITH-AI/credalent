@@ -155,7 +155,7 @@ it('the recruiter-facing member views hold no candidate field', () => {
   expectTypeOf<keyof Member>().toEqualTypeOf<'userId' | 'workspaceId' | 'role' | 'status' | 'title'>();
   expectTypeOf<keyof User>().toEqualTypeOf<'id' | 'email' | 'displayName' | 'createdAt'>();
   expectTypeOf<keyof IdentityContract>().toEqualTypeOf<
-    'upsertUserFromIdToken' | 'getUser' | 'revokeSessions' | 'sessionsValidAfter'
+    'upsertUserFromIdToken' | 'getUser' | 'setDisplayName' | 'revokeSessions' | 'sessionsValidAfter'
   >();
   expectTypeOf<keyof NonNullable<Awaited<ReturnType<typeof currentMembership>>>>().toEqualTypeOf<
     'name' | 'role' | 'workspaceId' | 'workspaceName' | 'synthetic' | 'status'

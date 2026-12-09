@@ -1,4 +1,5 @@
 'use client';
+// Deviation (AIV-P1-357): below 640 px the table is a stack of cards (DataTable `stackBelow`), which no artboard draws: the competency heads the card; weight, level and type are labelled lines, editable in place in edit mode.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
 // Deviation (AIV-P1-190): a competency with code anchors shows "What each level looks like in code" under its evidence;
@@ -38,6 +39,7 @@ type Props = {
  */
 export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: Props) {
   const t = useTranslations('rubric');
+  const tc = useTranslations('tableCards');
   const ta = useTranslations('access');
   const tEvidence = useTranslations('evidence');
   const successId = useId();
@@ -82,6 +84,12 @@ export function Rubric({ state, editor, hiringOwner = null, aside, asideEnd }: P
         <DataTable
           caption={t('tableCaption')}
           columns={columns}
+          stackBelow={{
+            title: 'competency',
+            sortLabel: tc('sortLabel'),
+            ascendingLabel: tc('ascending'),
+            descendingLabel: tc('descending'),
+          }}
           rows={rows}
           getRowId={(c) => c.id}
           emptyMessage={t('noRubric')}

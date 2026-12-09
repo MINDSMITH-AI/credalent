@@ -123,7 +123,7 @@ for (const theme of themes) {
     await expect(round(page, 3).getByLabel('Name')).toHaveValue('Panel');
     await expect(round(page, 3).getByRole('button', { name: 'Move up, Round 3' })).toBeFocused();
     // Round 1 already has an interview, so it stays in its place.
-    await expect(round(page, 1)).toContainText('Has interviews, so it stays in this place.');
+    await expect(round(page, 1)).toContainText('Interviews are booked for this round, so it keeps its place.');
     await expect(round(page, 1).getByRole('button', { name: 'Remove Round 1' })).toBeDisabled();
     await expect(round(page, 2).getByRole('button', { name: 'Move up, Round 2' })).toBeDisabled();
     await expectAccessible(page);
@@ -233,4 +233,21 @@ test('Scenario: A refused "Save rounds" shows the No access page and stores noth
   await addRound();
   await save.click();
   await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
+});
+
+// AIV-P1-381: the workspace default's page has one primary, "Save rounds"; the format select shows short, unclipped
+// words, and a round's name field is a plain field (no placeholder that reads as a value).
+test('Scenario: Interview rounds in Settings: Save rounds is the primary, short select labels, a real Name field', async ({
+  page,
+}) => {
+  await signIn(page, { email: defaults });
+  await page.goto('/app/settings/rounds');
+  const editor = page.getByRole('region', { name: 'Interview rounds' });
+  await expect(editor.locator(':is(a, button).bg-action')).toHaveText(['Save rounds']);
+  const format = round(page, 1).getByLabel('How it is held');
+  await expect(format.locator('option')).toHaveText(['Video call', 'Phone', 'In person']);
+  await expect(round(page, 1).getByLabel('Name')).not.toHaveAttribute('placeholder', /./);
+  await expect(round(page, 1).getByText('Left empty, it reads “Round 1”.')).toBeVisible();
+  await expect(page.getByText('Has interviews, so it stays in this place')).toHaveCount(0);
+  await expectAccessible(page);
 });

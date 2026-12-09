@@ -3,29 +3,56 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { OpsShell, type OpsShellProps } from '@/features/ops/components/OpsShell.tsx';
-import { activeOpsSection } from '@/features/ops/domain/ops.ts';
-import type { ThemeChoice } from '@/features/shell/domain/shell.ts';
+import { opsNavIcons } from '@/features/ops/components/opsNavIcons.tsx';
+import { activeOpsSection, OPS_SECTION_PAGES, OPS_SECTIONS } from '@/features/ops/domain/ops.ts';
+import { AppShell } from '@/features/shell/components/AppShell.tsx';
+import { initials, type ThemeChoice } from '@/features/shell/domain/shell.ts';
 import { useShellController } from '@/features/shell/hooks/useShellController.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 
-type Props = Pick<OpsShellProps, 'sections' | 'operator'> & {
-  labels: Omit<OpsShellProps['labels'], 'theme'>;
+// The console is the recruiter shell's frame with the operator's own navigation (AIV-P1-335): the current section comes
+// from the path and the theme switch shares the recruiter app's cookie.
+export function OpsShellClient({
+  operator,
+  theme,
+  children,
+}: {
+  operator: { name: string; email: string };
   theme: ThemeChoice;
   children: ReactNode;
-};
-
-// The console frame with the current section from the path and the recruiter app's theme switch (same cookie).
-export function OpsShellClient({ labels, theme, ...props }: Props) {
-  const t = useTranslations('shell.theme');
+}) {
+  const t = useTranslations('ops');
   const controller = useShellController(theme);
+  const activeId = activeOpsSection(usePathname());
   return (
-    <OpsShell
-      {...props}
-      labels={{ ...labels, theme: controller.theme === 'dark' ? t('toLight') : t('toDark') }}
-      activeId={activeOpsSection(usePathname())}
-      onToggleTheme={controller.onToggleTheme}
+    <AppShell
+      {...controller}
+      activeId={undefined}
+      screens={[]}
+      counts={{}}
+      workspaces={null}
+      search={null}
       signOutAction={signOut}
-    />
+      operator={{
+        home: '/ops',
+        title: t('nav.title'),
+        navLabel: t('nav.label'),
+        activeId,
+        items: [
+          { id: 'home', href: '/ops', label: t('nav.overview'), icon: opsNavIcons.home },
+          ...OPS_SECTIONS.map((id) => ({
+            id,
+            href: OPS_SECTION_PAGES[id],
+            label: t(`nav.${id}`),
+            icon: opsNavIcons[id],
+          })),
+        ],
+        // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
+        who: { ...operator, initials: initials(operator.name) || '·' },
+        notice: t('metadataOnly'),
+      }}
+    >
+      {children}
+    </AppShell>
   );
 }

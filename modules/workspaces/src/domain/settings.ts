@@ -36,6 +36,22 @@ const numbers = Object.fromEntries(
 export const WORK_WEEKS = ['mon_fri', 'sun_thu', 'seven'] as const;
 export type WorkWeek = (typeof WORK_WEEKS)[number];
 
+/** The zones a workspace can pick (AIV-P1-353): the Gulf and KSA first, then the common ones; a person never sees the IANA name. */
+export const TIME_ZONES = [
+  'Asia/Dubai',
+  'Asia/Riyadh',
+  'Asia/Qatar',
+  'Asia/Kuwait',
+  'Asia/Bahrain',
+  'Asia/Muscat',
+  'Africa/Cairo',
+  'Asia/Karachi',
+  'Asia/Kolkata',
+  'Europe/London',
+  'Europe/Berlin',
+] as const;
+export type TimeZone = (typeof TIME_ZONES)[number];
+
 /** A workspace's settings, every key present. */
 export const settingsSchema = z.object({
   ...numbers,
@@ -44,12 +60,14 @@ export const settingsSchema = z.object({
   connectorEnabled: z.boolean({ error: 'connectorEnabled must be true or false' }),
   // No stored value reads as Monday to Friday, so a workspace made before AIV-P1-354 keeps its week; only `setWorkWeek` changes it.
   workWeek: z.enum(WORK_WEEKS, { error: 'workWeek must be mon_fri, sun_thu or seven' }),
+  // No stored value reads as Asia/Dubai, the zone every workspace made before AIV-P1-353 was shown in; only `setTimeZone` changes it.
+  timeZone: z.enum(TIME_ZONES, { error: 'timeZone must be one of the listed zones' }),
 });
 
 export type WorkspaceSettings = z.infer<typeof settingsSchema>;
 
-/** The settings `updateSettings` changes: all but `connectorEnabled` and `workWeek`, which have their own audited calls. */
-export const editableSettingsSchema = settingsSchema.omit({ connectorEnabled: true, workWeek: true });
+/** The settings `updateSettings` changes: all but `connectorEnabled`, `workWeek` and `timeZone`, which have their own audited calls. */
+export const editableSettingsSchema = settingsSchema.omit({ connectorEnabled: true, workWeek: true, timeZone: true });
 export type EditableSettings = z.infer<typeof editableSettingsSchema>;
 
 /** A change to some settings; an unknown key, `connectorEnabled` included, is refused. */
@@ -64,6 +82,7 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   candidateFeedbackEnabled: false,
   connectorEnabled: false,
   workWeek: 'mon_fri',
+  timeZone: 'Asia/Dubai',
 };
 
 /** A refused settings change, with the first reason ("clientShareLinkDays must be between 1 and 30"). */
@@ -115,6 +134,22 @@ export type WorkWeekChange = z.infer<typeof workWeekChangeSchema>;
 /** The change, validated; throws `SettingsError` for an unknown week or a missing or too long reason. */
 export function parseWorkWeekChange(change: unknown): WorkWeekChange {
   const result = workWeekChangeSchema.safeParse(change);
+  if (!result.success) throw new SettingsError(result.error.issues[0]?.message ?? 'Invalid change');
+  return result.data;
+}
+
+/** Changing the workspace time zone (AIV-P1-353): the reason is the audit note. */
+export const timeZoneChangeSchema = z
+  .object({
+    timeZone: settingsSchema.shape.timeZone,
+    reason: workWeekChangeSchema.shape.reason,
+  })
+  .strict();
+export type TimeZoneChange = z.infer<typeof timeZoneChangeSchema>;
+
+/** The change, validated; throws `SettingsError` for an unlisted zone or a missing or too long reason. */
+export function parseTimeZoneChange(change: unknown): TimeZoneChange {
+  const result = timeZoneChangeSchema.safeParse(change);
   if (!result.success) throw new SettingsError(result.error.issues[0]?.message ?? 'Invalid change');
   return result.data;
 }

@@ -20,7 +20,8 @@ const bricolage = localFont({
 const hanken = localFont({ src: './fonts/hanken-grotesk.woff2', weight: '100 900', variable: '--font-hanken' });
 const jetbrains = localFont({ src: './fonts/jetbrains-mono.woff2', weight: '100 800', variable: '--font-jetbrains' });
 
-// shortcut: every visitor gets the default locale and time zone, until the user setting exists (sign-in, AIV-P1).
+// shortcut: every visitor gets the default locale, until a per-user language exists (sign-in, AIV-P1). The time zone is the
+// workspace's inside /app (its own layout, AIV-P1-353); pages outside it have no workspace and use the default zone.
 const locale = defaultLocale;
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // shortcut: reading the cookie makes every route render dynamically; revisit for the marketing and candidate sites
 // (static pages with an inline theme script, or a theme read only in the /app layout).
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Only the strings the error page reads (RootError) cross to the client; nested layouts bring their own provider.
+  // Only the strings the error page reads (RootError and its logo) cross to the client; nested layouts bring their own provider.
   const { messages, ...intl } = await intlConfig(locale, defaultTimeZone);
   const { errors } = messages;
   const t = await getTranslations(locale, defaultTimeZone);
@@ -54,7 +55,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           {t('shell.skipToContent')}
         </a>
-        <RootIntl {...intl} messages={{ errors }}>
+        <RootIntl {...intl} messages={{ errors, shell: { wordmark: messages.shell.wordmark } }}>
           {children}
         </RootIntl>
       </body>

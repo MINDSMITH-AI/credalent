@@ -51,6 +51,9 @@ import { SentShortlist } from './SentShortlist.tsx';
 // - "Preview as Huda" opens the client's page (ClientPage.tsx, board S.7) in a dialog drawn from the draft, its answers
 //   disabled, not the stored pack's preview page: nothing, not even a pack, exists before "Send".
 
+// A button with a long label ('Send to Head of Engineering') wraps on a phone instead of widening the page (200% zoom).
+const WRAP_ON_PHONE = 'max-sm:h-auto max-sm:min-h-12 max-sm:whitespace-normal max-sm:py-2';
+
 export function SendShortlist({ page, view, branding }: { page: SendPage; view: SendView; branding: BrandingView }) {
   const t = useTranslations('decisionPack.send');
   const tPack = useTranslations('decisionPack');
@@ -86,7 +89,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
               {t('undone')}
             </output>
           )}
-          <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-7 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="flex flex-col gap-4">
               {view.showSent && page.sent ? (
                 <SentShortlist page={page} sent={page.sent} view={view} />
@@ -109,13 +112,14 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                     <Button
                       variant="primary"
                       size="large"
+                      className={WRAP_ON_PHONE}
                       disabled={!view.canSend}
                       aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
                       onClick={view.onSend}
                     >
                       {view.pending ? t('sending') : name ? t('send', { name }) : t('sendNoName')}
                     </Button>
-                    <Button size="large" onClick={() => view.onPreview(true)}>
+                    <Button size="large" className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
                       {preview}
                     </Button>
                     {view.ticked.size === 0 && (
@@ -230,7 +234,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <section
       aria-labelledby={id}
-      className="flex items-start gap-4.5 rounded-card border border-border bg-surface p-5.5 shadow-1"
+      className="flex items-start gap-4.5 rounded-card border border-border bg-surface p-5.5 shadow-1 max-sm:flex-col max-sm:gap-3 max-sm:p-4"
     >
       <span
         aria-hidden="true"
@@ -293,7 +297,12 @@ function Candidates({ rows, view, jobId }: { rows: ShortlistRow[]; view: SendVie
         ))}
       </ul>
       {rows.length > first.length && (
-        <Button size="compact" className="self-start" aria-expanded={view.everyone} onClick={view.onEveryone}>
+        <Button
+          size="compact"
+          className={`self-start ${WRAP_ON_PHONE}`}
+          aria-expanded={view.everyone}
+          onClick={view.onEveryone}
+        >
           {view.everyone
             ? t('decisionPack.send.showFewer')
             : t('decisionPack.send.showEveryone', { count: rows.length })}
@@ -379,7 +388,7 @@ function Recipients({ page, view, name }: { page: SendPage; view: SendView; name
         );
       })}
       {view.onAdd && (
-        <Button size="compact" className="self-start" onClick={view.onAdd}>
+        <Button size="compact" className={`self-start ${WRAP_ON_PHONE}`} onClick={view.onAdd}>
           {t('addCopy')}
         </Button>
       )}

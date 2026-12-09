@@ -149,7 +149,13 @@ test('Scenario: Empty state: Rami Panel, an interviewer, has never connected an 
   baseURL,
 }) => {
   await open(page, context, baseURL, rami);
-  await expect(table(page)).toContainText('No apps are connected to your account.');
+  // AIV-P1-382: the Packs empty state, a bordered card with one line and one way forward, in place of an empty table.
+  await expect(table(page)).toHaveCount(0);
+  await expect(page.getByText('No apps are connected to your account.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Integrations' })).toHaveAttribute(
+    'href',
+    '/app/settings#integrations',
+  );
   await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0);
   await expectAccessible(page);
 });

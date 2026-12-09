@@ -49,13 +49,7 @@ export default async function NewJobPage() {
         canSend={outboundOn()}
         labels={{
           steps: t('jobNew.steps'),
-          // With no hiring owner in the workspace the recruiter approves the rubric herself (ADR-014, AIV-P1-165).
-          stepList: [
-            t('jobNew.step1'),
-            t('jobNew.step2'),
-            t('jobNew.step3'),
-            t(hiringOwners.length ? 'jobNew.step4' : 'jobNew.step4Self'),
-          ],
+          stepList: [t('jobNew.step1'), t('jobNew.step2'), t('jobNew.step3'), t('jobNew.step4')],
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
           chooseJobType: t('jobNew.chooseJobType'),

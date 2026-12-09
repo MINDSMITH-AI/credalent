@@ -133,9 +133,10 @@ describe('Scenario: Removing a member cuts their connections', () => {
   });
 });
 
-const invite = () => {
+const invite = (name = '') => {
   const form = new FormData();
   form.set('email', 'hassan@example.com');
+  form.set('name', name);
   form.set('role', 'hiring_owner');
   form.set('title', 'Head of Engineering');
   form.append('jobIds', 'aaaaaaaa-0000-4000-8000-000000000001');
@@ -157,6 +158,16 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
       path: `/invite?${new URLSearchParams({ token: TOKEN })}`,
     });
     expect(state.invited?.path).not.toContain('hassan');
+  });
+
+  // AIV-P1-381: the name typed at invite is stored with the invitation, and none typed is no name.
+  it('passes the invitee’s display name to the invitation, or null when left empty', async () => {
+    outbound = false;
+    jobs.listJobs.mockResolvedValue([job]);
+    await invite('Hassan Idris');
+    await invite();
+    const names = workspaces.inviteMember.mock.calls.map((c) => (c[1] as { name: string | null }).name);
+    expect(names.slice(-2)).toEqual(['Hassan Idris', null]);
   });
 
   it('outbound on: the email is queued alongside and no link is shown', async () => {

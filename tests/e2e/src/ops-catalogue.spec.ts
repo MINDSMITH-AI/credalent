@@ -33,11 +33,11 @@ async function openMasterData(page: Page, path = '') {
 
 test('Scenario: Every master data list is listed, each with its own table', async ({ page }) => {
   await openMasterData(page);
-  await expect(page).toHaveTitle('Master data · Credalent operations');
+  await expect(page).toHaveTitle('Competency library · Credalent operations');
   await expect(
-    page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Master data' }),
+    page.getByRole('navigation', { name: 'Operations' }).getByRole('link', { name: 'Competency library' }),
   ).toBeVisible();
-  const lists = page.getByRole('table', { name: 'Master data' });
+  const lists = page.getByRole('table', { name: 'Competency library' });
   for (const [name, count] of [
     ['Job types', '10'],
     ['Industry kits', '8'],
@@ -95,10 +95,7 @@ test('every old catalogue address redirects permanently, query string kept', asy
 
 test('the keyboard path: from the lists into a pack, then Delete asks once more', async ({ page }) => {
   await openMasterData(page);
-  await page
-    .getByRole('navigation', { name: 'Master data lists' })
-    .getByRole('link', { name: 'Industry kits' })
-    .focus();
+  await page.getByRole('table', { name: 'Competency library' }).getByRole('link', { name: 'Industry kits' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/ops/master-data/industry-packs');
   await page.getByRole('link', { name: 'Payments and fintech' }).focus();

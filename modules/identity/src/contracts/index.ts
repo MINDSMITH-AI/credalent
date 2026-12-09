@@ -4,7 +4,7 @@ import type { ConnectedGrant, GrantChoice, TokenHolder, Tokens } from '../applic
 import type { AuthorizeRequest, RefreshRequest, TokenRequest } from '../domain/oauth.ts';
 import type { IdTokenIdentity, User } from '../domain/user.ts';
 
-export { IdentityError } from '../domain/user.ts';
+export { DISPLAY_NAME_MAX, IdentityError, maskEmail, personLabel } from '../domain/user.ts';
 export type { IdTokenIdentity, User } from '../domain/user.ts';
 export {
   checkAuthorizeRequest,
@@ -90,6 +90,13 @@ export interface IdentityContract {
    * one from the pool while the first is held (AIV-P2-061).
    */
   getUser(id: string, within?: { tx: Tx }): Promise<User | null>;
+  /**
+   * Sets a person's display name (AIV-P1-381): trimmed, 1 to `DISPLAY_NAME_MAX` characters, else
+   * `IdentityError('invalid_display_name')`. With `onlyIfEmpty` a name already set stays, so an invitation's name never
+   * overwrites the person's own. Pass `{ tx }` to share the caller's transaction. The caller authorises: only the
+   * person themselves, or the invitation they accept.
+   */
+  setDisplayName(userId: string, displayName: string, options?: { tx?: Tx; onlyIfEmpty?: boolean }): Promise<void>;
   /**
    * Ends every session of the user signed in before now (AIV-P1-398): "Sign out everywhere" (a password reset or a disable, when the app can see one). The
    * session check refuses an older one on its next request (`sessionsValidAfter`).

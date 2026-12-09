@@ -501,3 +501,36 @@ test('Scenario: The recruiter can correct a name, audited, by keyboard', async (
   expect(entries[0]).toMatchObject({ actor_id: creatorUserId, note: 'Typo in read name', values: '' });
   expect(Date.now() - new Date(entries[0]?.at ?? 0).getTime()).toBeLessThan(120_000);
 });
+
+// AIV-P1-358 "The profile header keeps one primary": on a phone the header's other actions sit behind "Actions" and
+// work as they do inline (the links are the same ranking neighbours); Escape closes the menu.
+for (const theme of themes) {
+  test(`Scenario: On a phone the profile header's other actions are behind Actions (${theme})`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, { email: creator });
+    await openProfile(page, 'Daniel Novak');
+    const actions = page.getByRole('main').getByRole('button', { name: 'Actions', exact: true });
+    const previous = page.getByRole('link', { name: 'Previous candidate' });
+    await expect(actions).toBeVisible();
+    await expect(previous).toBeHidden();
+    await expect(async () => {
+      await actions.focus();
+      await page.keyboard.press('Enter');
+      await expect(actions).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+    }).toPass();
+    // The first item of the opened menu takes the focus: the comparison link when there is one, else Previous.
+    const menu = page.locator(`[id="${await actions.getAttribute('aria-controls')}"]`);
+    await expect(menu.locator('a[href], button:not(:disabled)').first()).toBeFocused();
+    await expect(previous).toHaveAttribute('href', profilePath('Maria Santo'));
+    await expect(page.getByRole('link', { name: 'Next candidate' })).toHaveAttribute('href', profilePath('Priya Nair'));
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(previous).toBeHidden();
+    await expect(actions).toBeFocused();
+  });
+}

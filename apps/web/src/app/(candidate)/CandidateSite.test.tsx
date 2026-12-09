@@ -27,7 +27,7 @@ const signOut = vi.fn(async () => undefined);
 const header = () => within(screen.getByRole('banner'));
 
 describe('CandidateSite', () => {
-  it('shows the candidate navigation, Sign in and Create free account when signed out (AIV-P1-348)', () => {
+  it('Scenario: Signed-out candidate: Jobs, Sign in and Create account, and no account menu', () => {
     renderSite(false);
     expect(header().getByRole('link', { name: /^Credalent for candidates/ })).toHaveProperty('pathname', '/candidates');
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
@@ -37,21 +37,45 @@ describe('CandidateSite', () => {
       'Create free account',
     ]);
     expect(nav.getByRole('link', { name: 'Sign in' })).toHaveProperty('pathname', '/candidates/sign-in');
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'My applications' })).toBeNull();
   });
 
   // mutation check: swapped the signedIn branch in CandidateShell -> both header tests failed
-  it('shows My applications in place of Create account when signed in (AIV-P3-012)', () => {
+  it('signed in: Jobs and My applications are links, the account menu replaces Create account (AIV-P3-012)', async () => {
     renderSite(true);
-    expect(header().getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
+    const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['Jobs', 'My applications']);
+    expect(nav.getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
     expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
-    expect(header().getByRole('button', { name: 'Sign out' })).toBeDefined();
+    expect(nav.getByRole('button', { name: 'Account' }).getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('offers Sign out only when signed in', () => {
+  it('Scenario: Candidate account menu: opens from the keyboard with My applications and Sign out, Escape closes it', async () => {
+    const user = userEvent.setup();
+    renderSite(true);
+    const account = screen.getByRole('button', { name: 'Account' });
+    account.focus();
+    await user.keyboard('{Enter}');
+    expect(account.getAttribute('aria-expanded')).toBe('true');
+    const panel = within(document.getElementById(account.getAttribute('aria-controls') ?? '') as HTMLElement);
+    expect(screen.getAllByRole('link', { name: 'My applications' })).toHaveLength(2); // the header link and the menu item
+    expect(document.activeElement).toBe(panel.getByRole('link', { name: 'My applications' }));
+    expect(panel.getByRole('button', { name: 'Sign out' })).toBeDefined();
+    await user.keyboard('{Escape}');
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(account);
+  });
+
+  it('Sign out is only in the account menu, and only when signed in', async () => {
     renderSite(false);
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    cleanup();
+    renderSite(true);
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull(); // behind the closed menu
+    await userEvent.click(screen.getByRole('button', { name: 'Account' }));
+    expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
   });
 
   it('shows the shared footer: year, residency, Jobs, For recruiters, Privacy, Terms and Contact (AIV-P1-334)', () => {
@@ -74,6 +98,16 @@ describe('CandidateSite', () => {
     renderSite(false);
     const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
     expect(nav.getByRole('link', { name: 'Jobs' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('Scenario: Candidate nav active state: only the current link has aria-current, and no state changes its weight', () => {
+    pathname = '/candidates/me';
+    renderSite(true);
+    const nav = within(screen.getByRole('navigation', { name: 'Candidate site' }));
+    expect(nav.getByRole('link', { name: 'My applications' }).getAttribute('aria-current')).toBe('page');
+    expect(nav.getByRole('link', { name: 'Jobs' }).hasAttribute('aria-current')).toBe(false);
+    // The same classes in every state, with no weight in the current-page variant, so nothing shifts sideways.
+    expect(nav.getByRole('link', { name: 'Jobs' }).className).not.toMatch(/current=page\]:font-/);
   });
 
   it('carries none of the recruiter chrome', () => {

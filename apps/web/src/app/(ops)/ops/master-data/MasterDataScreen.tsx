@@ -40,7 +40,8 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
           ),
         })}
         title={pack?.label ?? t('ops.catalogue.title')}
-        description={t('ops.catalogue.description')}
+        // How a save works is stated once, on the landing page (AIV-P1-390, D-21).
+        {...(section.name === 'overview' && { description: t('ops.catalogue.description') })}
         actions={
           <Link href="/ops/master-data/versions" className={buttonClassName('secondary')}>
             <History aria-hidden="true" className="size-4" />
@@ -49,7 +50,8 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
         }
       />
       <div className="flex flex-col gap-6">
-        <MasterDataTabs {...(list && { current: list })} />
+        {/* The landing's table lists the same three lists, so only a list's own pages show the tabs (D-24). */}
+        {list && <MasterDataTabs current={list} />}
         <MasterDataClient
           section={section}
           draft={model}

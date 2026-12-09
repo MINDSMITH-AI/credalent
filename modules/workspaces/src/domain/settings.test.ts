@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettingsPatch, parseWorkWeekChange, SettingsError, withDefaults } from './settings.ts';
+import {
+  DEFAULT_SETTINGS,
+  parseSettingsPatch,
+  parseTimeZoneChange,
+  TIME_ZONES,
+  parseWorkWeekChange,
+  SettingsError,
+  withDefaults,
+} from './settings.ts';
 
 describe('Scenario: A new workspace gets every approved default', () => {
   it('a workspace with nothing stored gets the owner-approved defaults', () => {
@@ -18,6 +26,7 @@ describe('Scenario: A new workspace gets every approved default', () => {
       candidateFeedbackEnabled: false,
       connectorEnabled: false,
       workWeek: 'mon_fri',
+      timeZone: 'Asia/Dubai',
     });
   });
 
@@ -78,5 +87,28 @@ describe('AIV-P1-354: the work week', () => {
     expect(() => parseWorkWeekChange({ workWeek: 'weekend', reason: 'x' })).toThrow(SettingsError);
     expect(() => parseWorkWeekChange({ workWeek: 'seven', reason: '  ' })).toThrow(SettingsError);
     expect(() => parseWorkWeekChange({ workWeek: 'seven', reason: 'x'.repeat(501) })).toThrow(SettingsError);
+  });
+});
+
+describe('AIV-P1-353: the workspace time zone', () => {
+  it('no stored value reads as Asia/Dubai; an unlisted stored zone falls back; no settings patch changes it', () => {
+    expect(withDefaults(null).timeZone).toBe('Asia/Dubai');
+    expect(withDefaults({ timeZone: 'Europe/London' }).timeZone).toBe('Europe/London');
+    expect(withDefaults({ timeZone: 'Mars/Olympus' }).timeZone).toBe('Asia/Dubai');
+    expect(() => parseSettingsPatch({ timeZone: 'Europe/London' })).toThrow(SettingsError);
+  });
+
+  it('every listed zone is one the platform knows, and the default is listed', () => {
+    for (const timeZone of TIME_ZONES) expect(() => new Intl.DateTimeFormat('en', { timeZone })).not.toThrow();
+    expect(TIME_ZONES).toContain(DEFAULT_SETTINGS.timeZone);
+  });
+
+  it('a change needs a listed zone and a reason of 1 to 500 characters', () => {
+    expect(parseTimeZoneChange({ timeZone: 'Europe/London', reason: ' Head office ' })).toEqual({
+      timeZone: 'Europe/London',
+      reason: 'Head office',
+    });
+    expect(() => parseTimeZoneChange({ timeZone: 'Mars/Olympus', reason: 'x' })).toThrow(SettingsError);
+    expect(() => parseTimeZoneChange({ timeZone: 'Europe/London', reason: ' ' })).toThrow(SettingsError);
   });
 });

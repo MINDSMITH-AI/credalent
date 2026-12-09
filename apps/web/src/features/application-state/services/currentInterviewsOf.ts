@@ -1,9 +1,9 @@
 import 'server-only';
-import { defaultTimeZone } from '@credalent/i18n';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { sameDay } from '@/features/interviews/domain/interviews.ts';
 import { currentInterviews } from '@/features/ranking/domain/ranking.ts';
 import { getInterviews } from '@/server/interviews';
+import { workspaceTimeZone } from '@/server/workspace';
 
 /**
  * Each application's current interview round (AIV-P2-007), from the interviews the member may see: the contract checks
@@ -14,8 +14,9 @@ import { getInterviews } from '@/server/interviews';
 export async function currentInterviewsOf(ctx: WorkspaceContext) {
   const interviews = getInterviews();
   const now = new Date();
+  const timeZone = await workspaceTimeZone(ctx);
   return currentInterviews(
     [...(await interviews.listInterviews(ctx, 'ongoing')), ...(await interviews.listInterviews(ctx, 'completed'))],
-    (at) => sameDay(at, now, defaultTimeZone),
+    (at) => sameDay(at, now, timeZone),
   );
 }

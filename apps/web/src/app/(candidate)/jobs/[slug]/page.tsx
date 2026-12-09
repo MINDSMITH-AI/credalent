@@ -1,4 +1,4 @@
-import { defaultLocale, defaultTimeZone, formatAmount, formatMoney, getTranslations } from '@credalent/i18n';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobTypeLabel, SLUG } from '@credalent/jobs';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { postedDaysAgo } from '@/features/public-jobs/domain/jobs-list.ts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
+import { payLine } from '@/server/jobCards';
 import { getCatalogue } from '@/server/jobs';
 import { getPublicJobs } from '@/server/publicJobs';
 import { JobDetailView } from './JobDetailView.tsx';
@@ -38,12 +39,7 @@ export default async function JobPage({ params }: Props) {
     getTranslations(defaultLocale, defaultTimeZone),
     getCatalogue().getPublishedCatalogue(),
   ]);
-  const pay = job.payBand
-    ? t('money.monthlyRange', {
-        min: formatMoney({ amountMinor: job.payBand.minMinor, currency: job.payBand.currency }, defaultLocale),
-        max: formatAmount({ amountMinor: job.payBand.maxMinor, currency: job.payBand.currency }, defaultLocale),
-      })
-    : t('candidate.job.payNotDisclosed');
+  const pay = job.payBand ? await payLine(job.payBand) : t('candidate.job.payNotDisclosed');
   return (
     <JobDetailView
       title={job.title}

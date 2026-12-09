@@ -10,6 +10,7 @@ const ctx = { userId: 'u-huda', workspaceId: 'w1', role: 'hiring_owner', status:
 const fake = vi.hoisted(() => ({
   invitation: {} as Record<string, unknown>,
   user: vi.fn(async (): Promise<{ email: string } | null> => ({ email: 'huda@example.com' })),
+  setName: vi.fn(async () => {}),
   accept: vi.fn(),
   assign: vi.fn(async () => true),
   versions: vi.fn(async () => [{ id: 'v1', status: 'awaiting_approval' }]),
@@ -30,7 +31,7 @@ vi.mock('@/server/jobs', () => ({
 vi.mock('@/features/rubric/server.ts', () => ({ queueApprovalRequest: fake.queue }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u-huda',
-  getIdentity: () => ({ getUser: fake.user }),
+  getIdentity: () => ({ getUser: fake.user, setDisplayName: fake.setName }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -65,6 +66,20 @@ describe('accepting an invitation', () => {
     expect(fake.assign).toHaveBeenCalledWith(ctx, QA, { invitationId: 'inv-1', invitedBy: 'u-ayesha' });
     // A scoring guide waiting for approval goes to her, as on an admin's assignment (AIV-P1-097).
     expect(fake.queue).toHaveBeenCalledWith(ctx, { id: 'v1', status: 'awaiting_approval' });
+  });
+
+  // AIV-P1-381
+  // SAFETY: mutation check: dropped onlyIfEmpty -> this test failed (the invitation's name could replace the person's own)
+  it("the name the inviter typed names the invitee, in the acceptance's transaction, and never replaces their own", async () => {
+    fake.invitation = invitation({ name: 'Huda Client', role: 'interviewer' });
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.setName).toHaveBeenCalledWith('u-huda', 'Huda Client', { tx: ctx.tx, onlyIfEmpty: true });
+  });
+
+  it('an invitation with no name sets none', async () => {
+    fake.invitation = invitation({ name: null });
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.setName).not.toHaveBeenCalled();
   });
 
   it('a job that kept its owner sends no approval request', async () => {

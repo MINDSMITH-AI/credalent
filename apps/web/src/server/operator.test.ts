@@ -324,6 +324,20 @@ describe('dashboardReads (AIV-P2-051)', () => {
   });
 });
 
+describe('listWorkspaceFacts: operators only (AIV-P1-359, AIV-P1-390)', () => {
+  // SAFETY: mutation check: removed `await platformOperator()` from listWorkspaceFacts -> this test failed (names and creators read)
+  it('a signed-in non-operator gets 403 and no workspace name or creator is read', async () => {
+    session.mockResolvedValue(ALEX);
+    listSummaries.mockClear();
+    getUser.mockClear();
+    await expect(listWorkspaceFacts({ query: '', offset: 0, limit: 50 })).rejects.toThrow(
+      'NEXT_HTTP_ERROR_FALLBACK;403',
+    );
+    expect(listSummaries).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalledWith(PIA);
+  });
+});
+
 describe('listWorkspaceFacts sorted by AI (AIV-P2-051)', () => {
   beforeEach(() => session.mockResolvedValue(PIA));
 
