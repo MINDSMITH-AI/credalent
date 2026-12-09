@@ -1,5 +1,5 @@
 // The platform audit log page (AIV-P2-054, ADR-012 point 8). Pure: no React, no I/O (ADR-003).
-import { parseFullDate } from '@credalent/i18n/react';
+import { parseFullDate } from '@credalent/i18n';
 import { PLATFORM_ACTIONS, type PlatformEntry, type PlatformEntryQuery } from '@credalent/audit';
 import { z } from 'zod';
 

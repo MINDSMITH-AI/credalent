@@ -108,7 +108,9 @@ test('Scenario: Every route is covered: each route in screens.md is in the sweep
 
 const hrefs = (page: Page, prefix: string) =>
   page.locator(`a[href^="${prefix}"]`).evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
-const lastSegment = (href: string | undefined) => (href ?? '').split('?')[0]?.split('/').pop() ?? '';
+const uuidIn = (list: (string | null)[]) =>
+  list.map((h) => /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(h ?? '')?.[0]).find(Boolean) ??
+  '';
 
 let ids: Ids;
 
@@ -131,7 +133,9 @@ test.beforeAll(async ({ browser }) => {
   };
   const visitor = await newPage(browser);
   await visitor.page.goto('/jobs');
-  found.slug = lastSegment((await hrefs(visitor.page, '/jobs/'))[0]) || found.slug;
+  found.slug =
+    (await hrefs(visitor.page, '/jobs/')).map((h) => h.split('/')[2]?.split('?')[0]).find((s) => s && s !== 'search') ??
+    found.slug;
   await visitor.context.close();
 
   const recruiter = await newPage(browser);
@@ -139,20 +143,22 @@ test.beforeAll(async ({ browser }) => {
   await recruiter.page.waitForURL(/\/app/);
   await recruiter.page.goto('/app/jobs');
   const job = recruiter.page.getByRole('link', { name: /Senior AI Engineer/ }).first();
-  found.jobId = lastSegment(await job.getAttribute('href')) || found.jobId;
+  found.jobId = uuidIn([await job.getAttribute('href')]) || found.jobId;
   await recruiter.page.goto(`/app/jobs/${found.jobId}/candidates`);
-  found.candidateId = lastSegment((await hrefs(recruiter.page, '/app/candidates/'))[0]) || found.candidateId;
+  found.candidateId = uuidIn(await hrefs(recruiter.page, '/app/candidates/')) || found.candidateId;
   await recruiter.page.goto('/app/interviews');
-  found.interviewId = lastSegment((await hrefs(recruiter.page, '/app/interviews/'))[0]) || found.interviewId;
+  found.interviewId = uuidIn(await hrefs(recruiter.page, '/app/interviews/')) || found.interviewId;
   await recruiter.context.close();
 
   const operator = await newPage(browser);
   await signInOperator(operator.page, 'pia.platform@example.com');
   await operator.page.goto('/ops/workspaces');
-  found.opsWorkspace = lastSegment((await hrefs(operator.page, '/ops/workspaces/'))[0]) || found.opsWorkspace;
+  found.opsWorkspace = uuidIn(await hrefs(operator.page, '/ops/workspaces/')) || found.opsWorkspace;
   await operator.page.goto('/ops/master-data');
-  found.jobTypeId = lastSegment((await hrefs(operator.page, '/ops/master-data/job-types/'))[0]) || found.jobTypeId;
+  found.jobTypeId = uuidIn(await hrefs(operator.page, '/ops/master-data/job-types/')) || found.jobTypeId;
   await operator.context.close();
+  // A route whose id is missing would audit the 404 in its place and pass.
+  expect(Object.entries(found).filter(([k, v]) => k !== 'jobTypeId' && (v === NONE || v === 'nowhere'))).toEqual([]);
   ids = found;
 });
 
@@ -252,7 +258,7 @@ test('Scenario: Meaning does not depend on the theme: hatched claim range, solid
   expect(style.fill).not.toBe('rgba(0, 0, 0, 0)');
   // Status chips carry an icon with their word (DESIGN.md): a chip with colour and no icon is a finding.
   const bare = await page
-    .locator('[data-status]')
+    .locator('main [class*="bg-ok-bg"], main [class*="bg-warn-bg"], main [class*="bg-err-bg"]')
     .evaluateAll((els) =>
       els
         .filter((el) => !el.querySelector('svg') || !(el.textContent ?? '').trim())
