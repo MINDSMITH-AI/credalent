@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { OPENED_COOKIE, signIn } from './auth.ts';
+import { expectAccessibleInBothThemes } from './a11y.ts';
 import { expectAccessible, themes } from './gallery.ts';
 
 // AIV-P2-035 (ADR-012): the operator console at /ops. playwright.config.ts sets PLATFORM_OPERATOR_EMAILS to
@@ -54,13 +55,21 @@ test('Scenario: An operator signing in from the sign-in page lands on the consol
   await expectConsole(page);
 });
 
-// AIV-P1-396: Google proves no second factor, so an operator who signs in with it lands on the 403 page that says why.
+// ADR-012 point 10, amended 9 Dec 2026: a Google sign-in counts as the second factor, so a listed operator gets in.
 // Theo takes the Google case: the unverified-email scenario below needs Pia's Google method to be new.
-test('Scenario: Google sign-in cannot open the console', async ({ page }) => {
+test('Scenario: An operator signed in with Google opens the console', async ({ page }) => {
   await signIn(page, { email: 'theo.platform@example.com', button: 'Continue with Google' });
   await expect(page).toHaveURL(/\/ops$/);
+  await expectConsole(page);
+  await expectAccessibleInBothThemes(page);
+});
+
+// The list still decides: Alex, admin of "Demo Hiring Co" and not an operator, gets the ordinary 403 after Google.
+test('Scenario: A Google sign-in is no way into the console for someone not on the list', async ({ page }) => {
+  await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter', button: 'Continue with Google' });
   await expectRefused(page);
-  await expect(page.getByText('Use your work sign-in with a second factor to open the console.')).toBeVisible();
+  await expect(page.getByText('You do not have access to this. Ask your workspace admin.')).toBeVisible();
+  await expectAccessibleInBothThemes(page);
 });
 
 test('Scenario: An operator with no workspace who opens /app goes to the console', async ({ page }) => {

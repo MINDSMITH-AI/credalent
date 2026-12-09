@@ -62,7 +62,7 @@ Run them on dev, then test, with synthetic accounts only:
 | Check                                                            | Expected                                                                                  |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | An operator signs in with password and email code, opens `/ops`  | The console opens                                                                         |
-| The same operator signs in with Google, opens `/ops`             | 403 with "Use your work sign-in with a second factor to open the console."                |
+| The same operator signs in with Google, opens `/ops`             | The console opens (a Google sign-in counts as the second factor, AIV-P1-456)              |
 | A workspace admin opens Settings                                 | Settings open; without the second factor, the sign-in page says to sign in again with one |
 | Account, "Sign out everywhere"                                   | Signed out here, and a second browser's next request goes to sign-in                      |
 | Sign out                                                         | The browser goes through the tenant's sign-out and back to `/sign-in`                     |
