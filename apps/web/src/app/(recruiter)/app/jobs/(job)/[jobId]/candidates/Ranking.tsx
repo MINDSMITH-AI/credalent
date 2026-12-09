@@ -96,8 +96,8 @@ export function Ranking({
           </aside>
         </div>
       )}
-      {/* The table's own rows and filters: with nobody assessed there is no chart, so it never contradicts the table. */}
-      {!data.awaitingRubric && view.assessed > 0 && <StageChart rows={view.rows} filtered={view.filtered} />}
+      {/* The table's own rows and filters. With nobody assessed it says so, as the table does; "filters match nobody" needs someone assessed. */}
+      {!data.awaitingRubric && <StageChart rows={view.rows} filtered={view.filtered && view.assessed > 0} />}
       <RankingTable
         view={view}
         duplicates={duplicates}

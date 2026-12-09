@@ -3,11 +3,12 @@ import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { AP } from './demo.ts';
 import { expectAccessible, themes } from './gallery.ts';
+import { approvedWorkspace, jobWithInterview } from './workspaces.ts';
 
 // AIV-P1-035: "Who is ahead, and how sure are we?" on the ranking, as AP, admin of "Demo" (seed.ts). Figures are read
 // from the ranking table on the page, never typed here, so a seed change does not break the spec.
 // Deviation from the ticket's Gherkin: the Stage filter offers intake stages only, so "Not yet interviewed" is not a
-// choice; the chart is shown to follow the search box and the Stage filter instead.
+// choice; the chart is shown to follow the search box instead.
 test.use({ viewport: { width: 1280, height: 800 } });
 
 async function openRanking(page: Page) {
@@ -25,10 +26,10 @@ async function openRanking(page: Page) {
 /** A candidate's backed score and "up to" bound as the table's row shows them. */
 async function figures(table: ReturnType<Page['getByRole']>, name: string) {
   const text = await table.getByRole('row').filter({ hasText: name }).first().innerText();
-  // "68 of 100" then "up to 84 if claims hold", or no "up to" when no claim is open.
-  const found = /(\d+) of 100(?:\s*up to (\d+))?/.exec(text);
-  if (!found) throw new Error(`no score in the row of ${name}`);
-  return { backed: found[1] ?? '', bound: found[2] ?? found[1] ?? '' };
+  // "68 of 100" then "up to 84 if claims hold".
+  const found = /(\d+) of 100\s*up to (\d+)/.exec(text);
+  if (!found) throw new Error(`no score and bound in the row of ${name}`);
+  return { backed: found[1] ?? '', bound: found[2] ?? '' };
 }
 
 test('Scenario: Sara on the chart, with an accessible point', async ({ page }) => {
@@ -64,6 +65,22 @@ test('Scenario: Filters apply to the chart', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search candidates' }).fill('Nobody Called This');
   await expect(chart.getByText('No candidates match these filters.')).toBeVisible();
   await expect(chart.locator('svg')).toHaveCount(0);
+});
+
+test('Scenario: No candidates', async ({ page }) => {
+  // A job with an approved rubric whose only applicant is not assessed (its own workspace, synthetic): the table says
+  // so, and the chart says "No one assessed yet" with no axes, never "No candidates match these filters".
+  const email = `ayesha+stagechart-${Date.now()}@example.com`;
+  const { jobId } = await jobWithInterview(await approvedWorkspace(email, 'Stage chart empty'), {
+    title: 'Senior AI Engineer',
+    candidate: 'Arjun Menon',
+  });
+  await signIn(page, { email });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  const chart = page.getByRole('region', { name: 'Who is ahead, and how sure are we?' });
+  await expect(chart.getByText('No one assessed yet')).toBeVisible();
+  await expect(chart.locator('svg')).toHaveCount(0);
+  await expect(page.getByText('No candidates match these filters.')).toHaveCount(0);
 });
 
 test('Scenario: Neutral colours', async ({ page }) => {

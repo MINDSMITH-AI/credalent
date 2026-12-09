@@ -5,13 +5,14 @@
 //   and the Stage filter (the filter offers intake stages, so "Not yet interviewed" is not a literal choice);
 // - each dot is a keyboard stop named "<name>, <backed>, <range>, <stage>", and the same figures
 //   follow as a table for screen readers (the artboard's one label for the whole chart has no per-dot stop);
-// - no scored row draws a one-line reason and no axes ("No one assessed yet", "No evidence to score yet" or "No candidates
-//   match these filters."; the artboard has no empty state), and a job with no applications shows no chart at all;
+// - the artboard has no empty state: with no scored row the card keeps its title and caption and draws no axes, one line
+//   saying why ("No one assessed yet", "No evidence to score yet" or "No candidates match these filters.");
 // - the caption reads "The dot is what the evidence backs so far", not "what is proven so far" (copy lint, AIV-P1-323);
 // - a claims-only row's dashed line ends in two caps, the band's ends, as its range reads in the table;
 // - dots are kept at least 31 apart in a column so seven never overlap;
 // - the artboard's 820 px minimum width and sideways scroll stay, but only inside a focusable, named scroll region, so
-//   the page never scrolls sideways; its height is a whole 304 px (the artboard's `auto` gave a fractional page height);
+//   the page never scrolls sideways; its height is a whole 304 px (the artboard's `auto` gave a fractional page height),
+//   which leaves empty space above and below under 1000 px wide and centres the drawing above 1000 px;
 // - the card's header gap and caption width follow the artboard; nothing moves, so there is no motion to switch off.
 
 import { useTranslations } from '@credalent/i18n/react';
