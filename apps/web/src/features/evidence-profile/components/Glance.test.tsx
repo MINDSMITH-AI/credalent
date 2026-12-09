@@ -140,6 +140,14 @@ describe('Scenario: A claim is shown as from the CV and counts zero', () => {
   });
 });
 
+/** The classes of the viewed candidate's visible name on the "Where they stand" strip. */
+function at(personId: string, name: string) {
+  const { container, unmount } = show(<WhereTheyStand rows={rows} personId={personId} name={name} />);
+  const classes = (container.querySelector('[data-self] span:not([aria-hidden])') as HTMLElement).className;
+  unmount();
+  return classes.split(' ');
+}
+
 describe('Scenario: Where they stand and what to ask', () => {
   // SAFETY: mutation check: the viewed dot given `bg-hl` -> this test failed
   it('plots all 21 by score, the viewed candidate in ink and named with the score, never the highlighter', () => {
@@ -154,6 +162,14 @@ describe('Scenario: Where they stand and what to ask', () => {
     // Visible, not only to assistive technology.
     expect(within(self).getByText('Priya Nair, 82 of 100, top pick').className).not.toContain('sr-only');
     where.getByText('Karim Nasser, 28 of 100');
+  });
+
+  // AIV-P1-073: a high score's centred name ran past a phone's edge (page-gutters.spec.ts at 390 px).
+  // SAFETY: mutation check: every name centred on its dot -> this test failed
+  it('a name near either end of the strip starts or ends at its dot; one in the middle is centred', () => {
+    expect(at('p-1', 'Priya Nair')).toContain('end-0'); // 82 on a strip from 20
+    expect(at('p-6', 'Anna Schmidt')).toContain('start-1/2'); // 59
+    expect(at('p-21', 'Karim Nasser')).toContain('start-0'); // 28
   });
 
   it("another candidate's page: their dot is ink, the top pick is named, and no dot is yellow", () => {
