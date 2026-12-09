@@ -12,7 +12,10 @@ const fake = vi.hoisted(() => ({
   ranking: vi.fn(),
   packs: vi.fn(async (_ctx: unknown, _jobId: string): Promise<unknown[]> => []),
 }));
-vi.mock('@/server/workspace', () => ({ inActiveWorkspace: fake.workspace }));
+vi.mock('@/server/workspace', () => ({
+  inActiveWorkspace: fake.workspace,
+  workspaceTimeZone: async () => 'Asia/Dubai',
+}));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 vi.mock('@/server/assessment', () => ({ getAssessment: () => ({ listRanking: fake.ranking }) }));

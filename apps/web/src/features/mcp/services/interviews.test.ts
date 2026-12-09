@@ -72,7 +72,7 @@ const names = vi.hoisted<Record<string, string | null>>(() => ({
   '0190d4a2-0000-7000-8000-00000000e240': 'Ayesha Perera',
   '0190d4a2-0000-7000-8000-00000000e241': 'Rami Panel',
 }));
-vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
+vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces, workspaceTimeZone: async () => 'Asia/Dubai' }));
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/jobs', () => ({

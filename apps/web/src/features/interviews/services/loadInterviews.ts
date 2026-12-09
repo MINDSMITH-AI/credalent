@@ -1,5 +1,4 @@
 import 'server-only';
-import { defaultTimeZone } from '@credalent/i18n';
 import { scorecardDueDays, type InterviewFilter, type InterviewView } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -12,7 +11,7 @@ import { getInterviews } from '@/server/interviews';
 import { getDecisions } from '@/server/decisions';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { getCopyableTexts, outboundOn, statusesByCause } from '@/server/notifications';
-import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   inListOrder,
   sameDay,
@@ -35,6 +34,7 @@ export async function toInterviewRows(
   interviews: InterviewView[],
   now: Date,
 ): Promise<InterviewRow[]> {
+  const timeZone = await workspaceTimeZone(ctx);
   type JobNames = {
     title: string;
     /** Applicant names by application id. */
@@ -78,10 +78,9 @@ export async function toInterviewRows(
       interviewer: i.interviewerUserId === ctx.userId ? null : (interviewers.get(i.interviewerUserId) ?? ''),
       interviewerUserId: i.interviewerUserId,
       scheduledAt: i.scheduledAt?.toISOString() ?? null,
-      today: !!i.scheduledAt && sameDay(i.scheduledAt, now, defaultTimeZone),
+      today: !!i.scheduledAt && sameDay(i.scheduledAt, now, timeZone),
       status: i.status,
-      dueDays:
-        i.status === 'scorecard_due' && i.scheduledAt ? scorecardDueDays(i.scheduledAt, now, defaultTimeZone) : null,
+      dueDays: i.status === 'scorecard_due' && i.scheduledAt ? scorecardDueDays(i.scheduledAt, now, timeZone) : null,
       // shortcut: names come from the job's approved rubric now; an interview planned on a version since replaced
       // lists none. Read competencies by version when the jobs contract offers it.
       competencies: i.competencyIds.flatMap((id) => rubric?.get(id) ?? []),

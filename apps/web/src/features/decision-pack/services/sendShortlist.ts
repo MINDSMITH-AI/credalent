@@ -1,7 +1,7 @@
 'use server';
 
 import { PackError, UNDO_MS } from '@credalent/decisions';
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { defaultLocale, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
@@ -11,7 +11,7 @@ import { getIdentity } from '@/server/auth';
 import { getDecisions } from '@/server/decisions';
 import { env } from '@/server/env';
 import { getNotifications, senderFor } from '@/server/notifications';
-import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
+import { clientName, getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { getJobs } from '@/server/jobs';
 import { clientViewOf, sharePath } from '../domain/pack.ts';
 import { answerByChoices, sendShortlistSchema, simpleViewOf, type SendResult } from '../domain/send.ts';
@@ -36,16 +36,16 @@ export async function sendShortlist(input: unknown): Promise<SendResult> {
   let result;
   try {
     result = await inActiveWorkspace(async (ctx): Promise<SendResult | 'notFound'> => {
+      const timeZone = await workspaceTimeZone(ctx);
       // Only the days the page offers: in the workspace's calendar, from today.
-      if (!answerByChoices(new Date(), defaultTimeZone).includes(answerBy))
-        return { status: 'error', error: 'invalid' };
+      if (!answerByChoices(new Date(), timeZone).includes(answerBy)) return { status: 'error', error: 'invalid' };
       const header = await getJobs().getJobHeader(ctx, jobId);
       if (!header) return 'notFound';
       // The ranking now, so the order and the figures are the server's, never the browser's.
       const { rows: ranked, applicants } = await shortlistIn(ctx, jobId);
       const members = ranked.filter((r) => candidateIds.includes(r.candidateId));
       if (members.length !== new Set(candidateIds).size) return { status: 'error', error: 'invalid' };
-      const t = await getTranslations(defaultLocale, defaultTimeZone);
+      const t = await getTranslations(defaultLocale, timeZone);
       const agencyClient = await clientName(ctx, header.job.clientId);
       const client = agencyClient ?? recipients[0]?.name ?? '';
       const decisions = getDecisions();

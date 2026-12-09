@@ -31,6 +31,7 @@ vi.mock('@/server/workspace', () => ({
     listClients: async () => [{ id: 'cl-falcon', name: 'Falcon Pay' }],
     getSettings: async () => ({ workWeek: 'mon_fri' }),
   }),
+  workspaceTimeZone: async () => 'Asia/Dubai',
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({

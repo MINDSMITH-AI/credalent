@@ -31,6 +31,7 @@ vi.mock('@/server/workspace', () => ({
     (raw: unknown) =>
       handler({ tx: {}, workspaceId: 'w1', userId: 'u-ayesha', role: 'recruiter' }, input.parse(raw)),
   getWorkspaces: () => ({ authorize: fake.authorize, getMembership: async () => ({ title: null }) }),
+  workspaceTimeZone: async () => 'Asia/Dubai',
 }));
 const TOKEN = 'synthetic-link-token-for-tests-only-0000000';
 vi.mock('@/server/interviews', () => ({

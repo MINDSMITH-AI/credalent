@@ -2001,6 +2001,23 @@
         "seven": "7 days"
       }
     },
+    "timeZone": {
+      "name": "Time zone",
+      "description": "Every time in this workspace is shown in this zone, and says so.",
+      "readOnly": "Only an admin can change the time zone.",
+      "change": "Change",
+      "preview": "Preview: change the time zone for {workspace}",
+      "consequence": "Every time in {workspace} is shown in the new zone for everyone. No interview or deadline is moved. Only how it reads changes.",
+      "choice": "Time zone",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason.",
+      "confirm": "Change time zone",
+      "pending": "Changing…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "That did not go through. Nothing was changed."
+    },
     "default": "Default: {value}",
     "useDefault": "Use default",
     "useDefaultFor": "Use default for {label}",

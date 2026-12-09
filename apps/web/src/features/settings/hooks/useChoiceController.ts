@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { workWeekChangeSchema, type WorkWeek, type WorkWeekView } from '../domain/workWeek.ts';
-import * as actions from '../services/setWorkWeek.ts';
+import { workWeekChangeSchema, type ChoiceView } from '../domain/choice.ts';
 
 /**
- * The "Work week" row (AIV-P1-354): a week and a required reason, then Confirm, the only thing that writes. A confirm
- * with no reason says so and writes nothing; a failed save keeps the reason so it can be tried again.
+ * A choice row (work week, AIV-P1-354; time zone, AIV-P1-353): a choice and a required reason, then Confirm, the only
+ * thing that writes. A confirm with no reason says so and writes nothing; a failed save keeps the reason so it can be
+ * tried again. `save` resolves to the choice now in force.
  */
-export function useWorkWeekController(initial: WorkWeek, services = actions): WorkWeekView {
+export function useChoiceController<T extends string>(
+  initial: T,
+  save: (choice: T, reason: string) => Promise<T>,
+): ChoiceView<T> {
   const [saved, setSaved] = useState(initial);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(initial);
@@ -32,7 +35,7 @@ export function useWorkWeekController(initial: WorkWeek, services = actions): Wo
         return false;
       }
       // Rejecting shows the card's "nothing was changed" message and keeps the dialog open.
-      setSaved(await services.setWorkWeek({ workWeek: draft, reason }));
+      setSaved(await save(draft, reason));
       setOpen(false);
       setReason('');
       return true;

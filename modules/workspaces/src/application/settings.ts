@@ -1,10 +1,12 @@
 import type { Action } from '../domain/permissions.ts';
 import {
   parseConnectorChange,
+  parseTimeZoneChange,
   parseWorkWeekChange,
   parseSettingsPatch,
   withDefaults,
   type ConnectorChange,
+  type TimeZoneChange,
   type WorkWeekChange,
   type SettingsPatch,
   type WorkspaceSettings,
@@ -19,6 +21,29 @@ export type SettingsPorts<Tx> = {
 
 /** Workspace settings (AIV-P1-051): read at call time, so a change applies going forward only. */
 export function settingsUseCases<Tx>({ storeFor, authorize }: SettingsPorts<Tx>) {
+  /** One reasoned, audited key (work week, time zone): locks so `before` is true; the caller authorises and validates. */
+  async function setOne<K extends 'workWeek' | 'timeZone'>(
+    ctx: WorkspaceContext<Tx>,
+    key: K,
+    value: WorkspaceSettings[K],
+    reason: string,
+  ): Promise<WorkspaceSettings> {
+    const store = storeFor(ctx.tx);
+    await store.lockWorkspace(ctx.workspaceId);
+    const current = withDefaults(await store.readSettings(ctx.workspaceId));
+    if (current[key] === value) return current;
+    const next: WorkspaceSettings = { ...current, [key]: value };
+    await store.writeSettings(ctx.workspaceId, next, ctx.userId);
+    await store.audit(ctx.workspaceId, ctx.userId, {
+      action: 'workspace.settings_changed',
+      subject: { type: 'workspace', id: ctx.workspaceId },
+      before: { [key]: current[key] },
+      after: { [key]: value },
+      note: reason,
+    });
+    return next;
+  }
+
   return {
     /** Every member: the stored values over the approved defaults. */
     async getSettings(ctx: WorkspaceContext<Tx>): Promise<WorkspaceSettings> {
@@ -78,20 +103,14 @@ export function settingsUseCases<Tx>({ storeFor, authorize }: SettingsPorts<Tx>)
     async setWorkWeek(ctx: WorkspaceContext<Tx>, change: WorkWeekChange): Promise<WorkspaceSettings> {
       await authorize(ctx, 'workspace.settings');
       const { workWeek, reason } = parseWorkWeekChange(change);
-      const store = storeFor(ctx.tx);
-      await store.lockWorkspace(ctx.workspaceId);
-      const current = withDefaults(await store.readSettings(ctx.workspaceId));
-      if (current.workWeek === workWeek) return current;
-      const next: WorkspaceSettings = { ...current, workWeek };
-      await store.writeSettings(ctx.workspaceId, next, ctx.userId);
-      await store.audit(ctx.workspaceId, ctx.userId, {
-        action: 'workspace.settings_changed',
-        subject: { type: 'workspace', id: ctx.workspaceId },
-        before: { workWeek: current.workWeek },
-        after: { workWeek },
-        note: reason,
-      });
-      return next;
+      return setOne(ctx, 'workWeek', workWeek, reason);
+    },
+
+    /** Admins only (AIV-P1-353). Sets the zone every time in the workspace is shown in; same rules as `setWorkWeek`. */
+    async setTimeZone(ctx: WorkspaceContext<Tx>, change: TimeZoneChange): Promise<WorkspaceSettings> {
+      await authorize(ctx, 'workspace.settings');
+      const { timeZone, reason } = parseTimeZoneChange(change);
+      return setOne(ctx, 'timeZone', timeZone, reason);
     },
   };
 }
