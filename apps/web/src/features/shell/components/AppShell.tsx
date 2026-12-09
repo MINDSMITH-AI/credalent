@@ -3,6 +3,10 @@
 // Deviation (AIV-P1-166): "Clients" and its client links carry no icon; the artboard draws none for them.
 // Deviation (AIV-P1-228): the avatar is a link to the member's account page (connected apps), drawn as before but
 // 44 px on touch (DESIGN.md target size).
+// AIV-P1-358: under 768 px the top bar is one row of at most 56 px: "Menu", the logo, a search icon button and the
+// avatar. The workspace, "Synthetic demo data", theme and assistant controls open under it with the menu, so nothing
+// loses reachability; from 768 px up the bar is as before. Nothing here is recruiter-only: a later operator console is
+// composed through this frame with its own screens, search and assistant.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
@@ -157,10 +161,9 @@ export function AppShell({
     // Under 1024px the grid falls away: header, then the opened menu, then the page stack in one column.
     // Printed, only the page is: no top bar or sidebar (AIV-P1-165).
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] print:block">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-3 lg:col-start-2 print:hidden">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-[clamp(1rem,3vw,2rem)] py-1 md:py-3 lg:col-start-2 print:hidden">
         <Button
           variant="ghost"
-          size="iconOnly"
           ref={menuRef}
           className="lg:hidden"
           aria-label={navOpen ? t('nav.close') : t('nav.open')}
@@ -171,38 +174,56 @@ export function AppShell({
           <svg {...icon} className="size-5">
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
+          {t('nav.menu')}
         </Button>
-        <search className="min-w-0 flex-1 basis-64 sm:max-w-md">{search}</search>
-        <div className="ms-auto flex flex-wrap items-center gap-2">
-          <WorkspaceSwitcher
-            name={member.workspace.name}
-            options={workspaces}
-            open={switcherOpen}
-            onToggle={onToggleSwitcher}
-            onClose={onCloseSwitcher}
-            onSwitch={onSwitchWorkspace}
+        <Link href="/app" className="flex min-h-11 items-center gap-2 font-display text-section text-text md:hidden">
+          <Image
+            src="/brand/credalent-mark.png"
+            alt=""
+            width={28}
+            height={28}
+            className="rounded-lg ring-1 ring-border-strong"
           />
-          {member.workspace.synthetic && (
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-tag border border-info-border bg-info-bg px-2 text-meta font-semibold text-info-text">
-              <svg {...icon} className="size-4">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 11v5M12 8h.01" />
-              </svg>
-              {t('synthetic')}
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="iconOnly"
-            aria-label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
-            onClick={onToggleTheme}
+          {t('wordmark')}
+        </Link>
+        <search className="max-md:ms-auto max-md:flex-none md:min-w-0 md:flex-1 md:basis-64 md:max-w-md">
+          {search}
+        </search>
+        {/* Under 768 px the avatar stays in the bar and this group is the row under it, shown with the opened menu. */}
+        <div className="contents md:ms-auto md:flex md:flex-wrap md:items-center md:gap-2">
+          <div
+            className={`${navOpen ? 'flex' : 'max-md:hidden'} flex-wrap items-center gap-2 max-md:order-last max-md:basis-full max-md:pb-2`}
           >
-            <svg {...icon} className="size-5">
-              <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
-            </svg>
-          </Button>
-          {/* AIV-P2-029: after the theme toggle, beside the avatar, as the artboards place it. */}
-          {assistant}
+            <WorkspaceSwitcher
+              name={member.workspace.name}
+              options={workspaces}
+              open={switcherOpen}
+              onToggle={onToggleSwitcher}
+              onClose={onCloseSwitcher}
+              onSwitch={onSwitchWorkspace}
+            />
+            {member.workspace.synthetic && (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-tag border border-info-border bg-info-bg px-2 text-meta font-semibold text-info-text">
+                <svg {...icon} className="size-4">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v5M12 8h.01" />
+                </svg>
+                {t('synthetic')}
+              </span>
+            )}
+            <Button
+              variant="ghost"
+              size="iconOnly"
+              aria-label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
+              onClick={onToggleTheme}
+            >
+              <svg {...icon} className="size-5">
+                <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+              </svg>
+            </Button>
+            {/* AIV-P2-029: after the theme toggle, beside the avatar, as the artboards place it. */}
+            {assistant}
+          </div>
           {/* AIV-P1-228: the avatar opens the member's account page (connected apps); it looks as before. */}
           <Link
             href="/app/account"

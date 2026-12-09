@@ -21,6 +21,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  ActionsMenu,
   ArchiveIcon,
   Button,
   buttonClassName,
@@ -258,12 +259,7 @@ export function CandidateProfile({
             )}
           </div>
         }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {score && <CompareLink rows={glance.rows} personId={glance.row?.personId ?? ''} jobId={view.jobId} />}
-            {actions && <Actions actions={actions} />}
-          </div>
-        }
+        actions={<HeaderActions actions={actions} compare={score ? glance : null} jobId={view.jobId} />}
       />
       <div className="flex flex-col gap-6 [&>output:empty]:absolute">
         <nav aria-label={t('candidateProfile.index.label')}>
@@ -410,25 +406,45 @@ function Neighbour({ href, label }: { href: string | null; label: string }) {
   );
 }
 
-/** The header's actions: Previous / Next in the ranking's order, and the interview. */
-function Actions({ actions }: { actions: ProfileActions }) {
+/**
+ * The header's actions: the interview (or, with none, Compare) and Previous / Next in the ranking's order. Under 768 px
+ * only that one stays visible and the rest sit behind "Actions" (AIV-P1-358); the same controls, the same checks.
+ */
+function HeaderActions({
+  actions,
+  compare,
+  jobId,
+}: {
+  actions: ProfileActions | undefined;
+  compare: GlanceData | null;
+  jobId: string;
+}) {
   const t = useTranslations();
-  const { interview, previous, next } = actions;
+  const interview = actions?.interview;
+  const compareLink = compare && (
+    <CompareLink rows={compare.rows} personId={compare.row?.personId ?? ''} jobId={jobId} />
+  );
+  const primary =
+    interview?.kind === 'start' ? (
+      <Button disabled={interview.pending} onClick={interview.onStart}>
+        {t('interviews.start')}
+      </Button>
+    ) : interview?.kind === 'open' ? (
+      // interview.href is built from opaque ids, which typed routes cannot check.
+      <Link href={interview.href as Route} className={buttonClassName('secondary')}>
+        {t('interviews.openScorecard')}
+      </Link>
+    ) : null;
   return (
-    <>
-      <Neighbour href={previous} label={t('candidateProfile.previous')} />
-      <Neighbour href={next} label={t('candidateProfile.next')} />
-      {interview?.kind === 'start' && (
-        <Button disabled={interview.pending} onClick={interview.onStart}>
-          {t('interviews.start')}
-        </Button>
+    <ActionsMenu label={t('candidateProfile.actions')} primary={primary}>
+      {compareLink}
+      {actions && (
+        <>
+          <Neighbour href={actions.previous} label={t('candidateProfile.previous')} />
+          <Neighbour href={actions.next} label={t('candidateProfile.next')} />
+        </>
       )}
-      {interview?.kind === 'open' && (
-        <Link href={interview.href as Route} className={buttonClassName('secondary')}>
-          {t('interviews.openScorecard')}
-        </Link>
-      )}
-    </>
+    </ActionsMenu>
   );
 }
 

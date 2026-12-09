@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Choices, type Look } from './RadioGroup.tsx';
 
 export type FilterTab = { value: string; label: ReactNode; count: number };
@@ -15,10 +15,14 @@ export type FilterTabsProps = {
   onValueChange: (value: string) => void;
 };
 
-// The same native radio group as SegmentedControl, drawn as an underlined tab row.
+// The same native radio group as SegmentedControl, drawn as an underlined tab row. Under 768 px the row never wraps: it
+// scrolls sideways with a fade at its end (AIV-P1-358); the padding keeps the focus ring and the last tab clear of the
+// clip and the fade.
 const tabsLook: Look = {
   legend: 'sr-only',
-  list: 'flex flex-wrap gap-1 border-b border-border',
+  list:
+    'flex gap-1 border-b border-border max-md:overflow-x-auto max-md:p-1 max-md:pe-8 ' +
+    'max-md:scroll-fade-end md:flex-wrap',
   option:
     '-mb-px inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 text-body ' +
     'font-semibold text-text-2 transition-colors duration-120 ease-case motion-reduce:transition-none ' +
@@ -32,23 +36,35 @@ const tabsLook: Look = {
  * native radio group: one Tab stop, and the arrow keys move and select in the reading direction, with no custom code.
  */
 export function FilterTabs({ label, tabs, value, onValueChange }: FilterTabsProps) {
+  const root = useRef<HTMLDivElement>(null);
+  // Centre the current tab in the scrolling row. Scrolls the row only, never the page, and jumps (no smooth scroll).
+  useEffect(() => {
+    const tab = root.current?.querySelector(`input[value="${CSS.escape(value)}"]`)?.closest('label');
+    const row = tab?.parentElement;
+    if (!tab || !row) return;
+    const a = tab.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    row.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+  }, [value]);
   return (
-    <Choices
-      look={tabsLook}
-      legend={label}
-      value={value}
-      onValueChange={onValueChange}
-      options={tabs.map((tab) => ({
-        value: tab.value,
-        label: (
-          <>
-            {tab.label}{' '}
-            <span className="rounded-full bg-surface-subtle px-1.5 text-meta tabular-nums text-text-2">
-              {tab.count}
-            </span>
-          </>
-        ),
-      }))}
-    />
+    <div ref={root}>
+      <Choices
+        look={tabsLook}
+        legend={label}
+        value={value}
+        onValueChange={onValueChange}
+        options={tabs.map((tab) => ({
+          value: tab.value,
+          label: (
+            <>
+              {tab.label}{' '}
+              <span className="rounded-full bg-surface-subtle px-1.5 text-meta tabular-nums text-text-2">
+                {tab.count}
+              </span>
+            </>
+          ),
+        }))}
+      />
+    </div>
   );
 }

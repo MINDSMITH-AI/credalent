@@ -341,7 +341,7 @@ describe('Recruiter app shell', () => {
   // SAFETY: mutation check: nav always "flex" -> this test failed
   it('Scenario: Narrow screens collapse the sidebar', async () => {
     renderShell();
-    const menu = screen.getByRole('button', { name: 'Open navigation' });
+    const menu = screen.getByRole('button', { name: 'Open menu' });
     // jsdom has no layout: assert the classes that hide the nav under lg (1024px) and the button above it.
     expect(menu.className).toContain('lg:hidden');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
@@ -350,16 +350,16 @@ describe('Recruiter app shell', () => {
     expect(sidebar().className).toContain('lg:flex');
     await userEvent.click(menu);
     expect(menu.getAttribute('aria-expanded')).toBe('true');
-    expect(menu.getAttribute('aria-label')).toBe('Close navigation');
+    expect(menu.getAttribute('aria-label')).toBe('Close menu');
     expect(sidebar().className).not.toMatch(/(^|\s)hidden(\s|$)/);
     await userEvent.click(within(sidebar()).getByRole('link', { name: 'Jobs' }));
-    expect(screen.getByRole('button', { name: 'Open navigation' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy();
   });
 
   // SAFETY: mutation check: removed the focus effect -> this test failed; removed the Escape handler -> this test failed
   it('the opened menu takes focus, and Escape closes it with focus back on the menu button', async () => {
     renderShell();
-    const menu = screen.getByRole('button', { name: 'Open navigation' });
+    const menu = screen.getByRole('button', { name: 'Open menu' });
     await userEvent.click(menu);
     expect(document.activeElement).toBe(within(sidebar()).getByRole('link', { name: 'My desk' }));
     await userEvent.keyboard('{Escape}');
