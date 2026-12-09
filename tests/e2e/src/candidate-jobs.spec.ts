@@ -21,7 +21,7 @@ test('the list shows every published job with counts, and a card says what the j
 
   const ai = page.getByRole('listitem').filter({ hasText: 'Senior AI Engineer' });
   await expect(ai).toContainText('A BNPL fintech · DIFC, Dubai · AED 35,000 to 48,000 a month');
-  await expect(ai).toContainText('Needs: LLM systems in production');
+  await expect(ai).toContainText('Needs: Retrieval · Python · Product judgement');
   await expect(ai).toContainText('AI and LLM engineering · Posted 6 days ago');
 
   // Undisclosed pay: no pay line, and never the negative.

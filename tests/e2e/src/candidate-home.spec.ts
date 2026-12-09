@@ -15,7 +15,7 @@ test('the hero states the promise, and New this week lists the three newest jobs
   await expect(fresh.getByRole('heading', { level: 3 }).nth(1)).toHaveText('Senior AI Engineer');
   // The same card as /jobs (AIV-P1-375): facts, pay when disclosed, what the job needs, one link.
   await expect(fresh).toContainText('A BNPL fintech · DIFC, Dubai · AED 35,000 to 48,000 a month');
-  await expect(fresh).toContainText('Needs: LLM systems in production');
+  await expect(fresh).toContainText('Needs: Retrieval · Python · Product judgement');
   await expect(fresh.getByRole('link')).toHaveCount(4); // one link a card, plus All jobs
   await expect(fresh.getByRole('link', { name: 'All jobs' })).toHaveAttribute('href', '/jobs');
   await expect(page.getByText(/is not open yet\./)).toBeVisible();
