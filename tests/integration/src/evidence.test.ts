@@ -228,7 +228,7 @@ describe('Scenario: Recording a repository as evidence', () => {
   });
 
   // SAFETY: mutation check: dropped the audit write from linkToCompetency -> this test failed
-  it('Scenario: Changing a proven level is audited; linking twice keeps one link; another workspace cannot link (AIV-P2-063)', async () => {
+  it('Scenario: Changing a backed level is audited; linking twice keeps one link; another workspace cannot link (AIV-P2-063)', async () => {
     const { itemIds } = await as(ALEX, w1, (ctx) =>
       evidence.recordEvidence(ctx, repository(sara, { competencies: [] })),
     );

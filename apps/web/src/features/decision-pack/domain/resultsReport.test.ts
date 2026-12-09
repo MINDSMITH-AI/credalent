@@ -206,11 +206,11 @@ describe('resultsReport', () => {
         risks: [row('Cost and reliability', 1, 4), row('Arabic NLP', 1, 2), row('Product judgement', 1, 1)],
       },
     });
-    const at = lines.indexOf('- Python services: Proven 4 of 5 · job needs 3');
+    const at = lines.indexOf('- Python services: Backed 4 of 5 · job needs 3');
     expect(lines[at + 1]).toBe('  Source: the assessment');
-    expect(lines).toContain('- Cost and reliability: Proven 1 of 5 · job needs 3 · 2 short, claimed');
-    expect(lines).toContain('- Arabic NLP: Proven 1 of 5 · job needs 3 · 2 short, partly claimed');
-    expect(lines).toContain('- Product judgement: Proven 1 of 5 · job needs 3 · 2 short');
+    expect(lines).toContain('- Cost and reliability: Backed 1 of 5 · job needs 3 · 2 short, claimed');
+    expect(lines).toContain('- Arabic NLP: Backed 1 of 5 · job needs 3 · 2 short, partly claimed');
+    expect(lines).toContain('- Product judgement: Backed 1 of 5 · job needs 3 · 2 short');
     expect(linesOf({ summary: { status: 'unavailable', strengths: [], risks: [] } })).toContain(
       '- Summary unavailable',
     );

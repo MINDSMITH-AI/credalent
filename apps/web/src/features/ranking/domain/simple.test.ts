@@ -125,7 +125,7 @@ describe('topThree', () => {
 const frameworks = (proven: number) => [skill('Test frameworks', 12, 4, proven)];
 
 describe('strongestPerSkill', () => {
-  it('is the one candidate with the strictly highest proven level', () => {
+  it('is the one candidate with the strictly highest backed level', () => {
     expect(
       strongestPerSkill([row('priya', 82, 59, frameworks(5)), row('daniel', 75, 42, frameworks(3))], 'Test frameworks'),
     ).toBe('priya');
@@ -145,7 +145,7 @@ describe('strongestPerSkill', () => {
 
 // SAFETY: mutation check: dropped the `best >= need` check from `strongestPerSkill` -> this test failed ('daniel').
 describe('strongestPerSkill below the need', () => {
-  it('gives no ★ when even the best proven level is below the job’s need', () => {
+  it('gives no ★ when even the best backed level is below the job’s need', () => {
     expect(
       strongestPerSkill([row('priya', 82, 59, frameworks(2)), row('daniel', 75, 42, frameworks(1))], 'Test frameworks'),
     ).toBeNull();

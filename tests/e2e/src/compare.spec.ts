@@ -59,7 +59,7 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
     arabic
       .getByRole('cell')
       .first()
-      .getByRole('img', { name: /^Arabic and bilingual NLP: 0 proven/ }),
+      .getByRole('img', { name: /^Arabic and bilingual NLP: 0 backed/ }),
   ).toBeVisible();
   await expect(arabic.getByRole('img', { name: 'Strongest' })).toHaveCount(1);
   await expect(grid(page).getByRole('img', { name: 'Strongest' })).toHaveCount(5); // one competency’s best level is below the need: no ★ (AIV-P1-386)

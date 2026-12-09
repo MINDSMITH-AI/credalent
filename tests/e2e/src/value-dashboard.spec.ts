@@ -269,7 +269,7 @@ test('Scenario: Next step opens the right place: "1 decision pack is waiting" op
 test('Scenario: Drafting an evidence request sends nothing', async ({ page }) => {
   await openValue(page);
   const draft = page.getByRole('button', {
-    name: 'Draft evidence request for Arabic and bilingual NLP, Senior AI Engineer',
+    name: 'Request evidence for Arabic and bilingual NLP, Senior AI Engineer',
   });
   await expect(async () => {
     await draft.click({ timeout: 1000 });

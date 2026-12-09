@@ -250,7 +250,7 @@ describe('AIV-P1-165 §9: reasons, one cell before scoring, shortcuts and counts
   it('Scenario: Each row gives a one-line cited reason, linking to the evidence item on the profile', () => {
     showRanking([withReason(scoredRow(1, 'Sara Al Qahtani', 68, 84, []), false)]);
     expect(bodyRows()[0]?.textContent).toContain(
-      'Largest part of the evidence score: Evaluation design, proven at 4 of 5.',
+      'Largest part of the evidence score: Evaluation design, backed at 4 of 5.',
     );
     expect(screen.getByRole('link', { name: 'Evaluation design' }).getAttribute('href')).toBe(
       `/app/candidates/p1?job=${JOB}#evidence-item-7`,
@@ -1694,7 +1694,7 @@ describe('Feature: Results in Simple mode (AIV-P1-263)', () => {
     expect(panel().textContent).toContain('#2 of 6');
     expect(panel().textContent).toContain('4 / 6');
     expect(panel().textContent).toContain('56%');
-    expect(within(panel()).getByRole('img', { name: 'API and SQL: 2 proven, need 3' })).toBeTruthy();
+    expect(within(panel()).getByRole('img', { name: 'API and SQL: 2 backed, need 3' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Priya Nair: 82% match, 72% verified' })).toBeTruthy();
     // No candidate name in any link the page builds (AGENTS.md 1.2).
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toMatch(/Priya|Daniel/);

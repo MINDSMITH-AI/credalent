@@ -170,7 +170,7 @@ test('Scenario: The ranking for Senior AI Engineer', async ({ page }) => {
   // for word); the table opens on four columns, so no "High", missing evidence or date here. An admin gets
   // "Re-assess" under each score (AIV-P1-201). AIV-P1-256: the status line sits under the stage.
   await expect(rows.nth(0)).toHaveText(
-    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, proven at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify first—Not yet available$/,
+    /^Select Sara Al Qahtani1Sara Al QahtaniRound 1 completeBest at [^.]+?Largest part of the evidence score: [^.]+, backed at \d of 5\.1 duplicate mergedUndo merge68%up to 84 if claims holdRe-assess0% verifiedVerify first—Not yet available$/,
   );
   await expect(rows.nth(1)).toHaveText(
     // His seeded Round 2 is three days from today (seed.ts), so its date is a pattern.
@@ -208,7 +208,7 @@ test('Scenario: Show all', async ({ page }) => {
   const rows = bodyRows(table);
   await expect(rows).toHaveCount(9);
   await expect(rows.nth(7)).toHaveText(
-    /^Select Maria Santos8Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, proven at 2 of 5\.31%up to 69 if claims hold/,
+    /^Select Maria Santos8Maria SantosNewLargest part of the evidence score: Retrieval and evaluation, backed at 2 of 5\.31%up to 69 if claims hold/,
   );
   // Not assessed yet and still listed: nobody drops out of the ranking (AGENTS.md 1.5).
   await expect(rows.nth(8)).toHaveText(/^Select Youssef AzizYoussef AzizNewNot started: no CV was added/);

@@ -111,7 +111,7 @@ describe('EvidenceCards: a CV role with its dates', () => {
     expect(screen.getByText('CV, page 1')).toBeTruthy();
   });
 
-  it('marks the role and its dates each as their own cited excerpt when the item backs the proven level', () => {
+  it('marks the role and its dates each as their own cited excerpt when the item backs the backed level', () => {
     drawRole(true);
     const marks = [
       ...(screen

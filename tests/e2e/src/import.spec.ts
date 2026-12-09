@@ -35,7 +35,7 @@ async function openFromJobs(page: Page, title: string, addCvsButton = true) {
   if (addCvsButton) await row(page, title).getByRole('link', { name: 'Add CVs' }).click();
   else {
     // Add CVs is the job's Candidates stage when the row's next action is another: "Approve the scoring guide"
-    // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Ask 3 for evidence" (AIV-P1-321).
+    // (AIV-P1-165), or My desk's action, such as Senior AI Engineer's "Request evidence from 3" (AIV-P1-321).
     await row(page, title).getByRole('link', { name: title }).click();
     const stages = page.getByRole('navigation', { name: 'Stages of this job' });
     // Followed, not clicked: a clicked stage keeps its hover and focus, which the page's screenshot would catch.

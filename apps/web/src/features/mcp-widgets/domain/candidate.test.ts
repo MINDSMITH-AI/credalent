@@ -39,7 +39,7 @@ const content = {
       proven: 3,
       upTo: 4,
       needed: 4,
-      text: 'Proven 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
+      text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
       limits: ['Authorship unverified.'],
       evidence: [backed, claim],
     },
