@@ -16,7 +16,7 @@ async function openResults(page: Page) {
   return page.getByRole('table', { name: 'Ranked candidates' });
 }
 
-test('Scenario: the counts, the top 3 and everyone best first, with no verdict word', async ({ page }) => {
+test('Scenario: the counts, the top 3 and everyone highest first, with no verdict word', async ({ page }) => {
   await signIn(page, { email: AP });
   await openResults(page);
   const counts = page.getByRole('region', { name: 'At a glance' });
