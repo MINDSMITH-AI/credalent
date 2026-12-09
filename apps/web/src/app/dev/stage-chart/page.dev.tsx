@@ -1,9 +1,8 @@
 import { defaultLocale, defaultTimeZone, intlConfig } from '@credalent/i18n';
-import { IntlProvider } from '@credalent/i18n/react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { StageChart } from '@/features/ranking/components/StageChart.tsx';
 import type { CandidateRow, RowInterview } from '@/features/ranking/domain/ranking.ts';
+import { StageChartDev as Chart } from './StageChartDev.tsx';
 
 /**
  * The stage chart (AIV-P1-035) on fixed, synthetic data, so its screenshot does not move with the seeded job that other
@@ -67,9 +66,7 @@ export default async function StageChartDev() {
   return (
     <main id="content" tabIndex={-1} className="p-6">
       <h1 className="sr-only">{String(metadata.title)}</h1>
-      <IntlProvider {...await intlConfig(defaultLocale, defaultTimeZone)}>
-        <StageChart rows={rows} filtered={false} />
-      </IntlProvider>
+      <Chart intl={await intlConfig(defaultLocale, defaultTimeZone)} rows={rows} />
     </main>
   );
 }
