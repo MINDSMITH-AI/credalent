@@ -4,12 +4,12 @@ import { asksProtectedTrait } from './assessment.suggestQuestions.ts';
 
 // "Interview guide from evidence gaps" (AIV-P2-003), ADR-006 point 2: for at most three of an interview's evidence
 // gaps, a candidate-facing description, two or three questions and one optional live task with its AI-use policy,
-// each citing the evidence it probes, grounded in the approved rubric's meaning of the competency and the job's domain
-// pack. Question structure adapted from FoloUp's generate-questions.ts (MIT, THIRD_PARTY_NOTICES.md): open-ended, at
-// most 30 words; a description of at most 50 words. A guide is guidance for a person: it changes no score, stage or
+// each citing the evidence it probes, grounded in the competency's name, its cited lines and the job's domain pack.
+// The rubric's meaning of the competency is not sent (AIV-P2-131): live, gpt-main copied its words into questions.
+// Question structure adapted from FoloUp's generate-questions.ts (MIT, THIRD_PARTY_NOTICES.md): open-ended, at most 30
+// words; a description of at most 50 words. A guide is guidance for a person: it changes no score, stage or
 // rank (AGENTS.md 1.5). A citation of a source the model was not given rejects the whole answer, which is asked for
 // once more (the ticket's rule), unlike the profile's suggested questions (AIV-P1-158), which drop the one question.
-// Its own prompt, not assessment.suggestQuestions': the guide must carry the rubric's meaning, which @7 left out.
 /** Bump with any change to the system prompt, the prompt or the schema; it is stored with every guide. */
 export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@3';
 
@@ -27,25 +27,24 @@ export const MAX_PROBE_WORDS = 12;
 export const GENERATE_GUIDE_SYSTEM = [
   'You write the interview guide for one interview. The prompt lists the job, its domain pack and the gaps in one',
   "candidate's evidence the interview tests: competencies whose evidence is below the level the job needs, or rests",
-  'on a claim nobody has inspected, each with what the competency means for this job. For each gap give its',
-  'competencyId, copied exactly from the list, and:',
+  'on a claim nobody has inspected. For each gap give its competencyId, copied exactly from the list, and:',
   `questions, two or three, each an open question of at most ${MAX_GUIDE_QUESTION_WORDS} words that starts with How, What, Which, Why,`,
   '"Walk me through", "Describe" or "Tell me about", never one a yes or a no answers. Each asks about depth, problem',
   "solving and hands-on work in this job's domain and on the cited line: a payments role is asked about",
   'authorisation, declines, retries or reconciliation, never "tell me about a challenge you faced". When the cited',
-  'line states figures, the first question writes each of them exactly as the line does ("How were the 9% and the 4%',
-  'measured, on which data, and what did you do yourself?"). Every question names the tool, system, figure or task',
+  'line states figures, one question asks about them in exactly this form, each figure written as the line writes it',
+  'and no other noun added: "How were the 9% and the 4% measured, on which data, and what did you do yourself?".',
+  'Every question names the tool, system, figure or task',
   'of its cited line in its own words and fits no other candidate: this holds for every question, the third as well,',
-  "which is never written from what the competency means alone but from the line's own figure, tool, system or task.",
-  "The competency's name and what it means only pick which of the line's things to ask about: a question takes no word",
-  'from either that its cited line or the notes do not hold (for the competency "Routing and forecasting", meaning',
-  '"route optimisation models and delivery forecasting", and the line "cut late deliveries from 12% to 5% across two',
-  'warehouses", no question asks about routing, models or forecasting). A question never',
+  "which is never written from the competency's name alone but from the line's own figure, tool, system or task. The",
+  "competency's name only picks which of the line's things to ask about: a question takes no word from it that its",
+  'cited line or the notes do not hold (for the competency "Routing and forecasting" and the line "cut late deliveries',
+  'from 12% to 5% across two warehouses", no question asks about routing or forecasting). A question never',
   'asks about a thing the line does not state: when the line holds only one or two things to ask about, write two',
-  "questions, never a third from the competency's meaning; a third question is only for a further figure, tool or task",
+  "questions, never a third from the competency's name; a third question is only for a further figure, tool or task",
   'the line states (never how something was monitored, measured or decided before or after what the line says). A',
-  'figure the line states is asked about as such: how it was measured, on which data, and what the candidate did',
-  'themselves, not about metrics or decisions the line does not name. At least one question asks for the thing the',
+  'figure the line states is never asked about through metrics, methods or decisions the line does not name. At least',
+  'one question asks for the thing the',
   'gap\'s notes say would change the evidence and still names the work of its cited line (for the notes "the evaluation',
   'set and how its answers were graded" on a line about raising answer accuracy from 71% to 88%: "How was the',
   'evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"), or, with no such',
@@ -57,7 +56,7 @@ export const GENERATE_GUIDE_SYSTEM = [
   'about the cited evidence (never calling an answer vague or generic), and citations.',
   `description, at most ${MAX_DESCRIPTION_WORDS} words to the candidate, in the second person ("In this part you will walk us`,
   'through ..."), saying in its own words which work of the cited line this part covers. Like a question, it names',
-  'nothing the line does not state, and it never copies what the competency means or a phrase of these instructions.',
+  'nothing the line does not state, and it never copies a phrase of these instructions.',
   'It never states a score, a',
   'strength, a level, a source label, the words "gap", "claim", "proven" or "verified", or any judgement.',
   'liveTask, one short task the candidate can work through in the interview. Give one for every gap whose work can be',
@@ -233,7 +232,7 @@ export const generateGuideRequest = (
       ...gaps.map((g) => {
         const cite = g.sources.filter((s) => !s.notes);
         const notes = g.sources.filter((s) => s.notes);
-        return `- ${g.id}: ${g.name}. What it means for this job: ${g.meaning} Level the job needs: ${g.levelNeeded} of 5; shown by inspected work: ${g.provenLevel}; claimed: ${g.claimedLevel}. Cite only: ${cite.map((s) => `${label(s.id)} (${s.evidence})`).join(', ')}.${notes.length ? ` Notes to aim the questions, never cited: ${labels(notes).join(', ')} (the question they aim cites ${labels(cite).join(' or ')}).` : ''}`;
+        return `- ${g.id}: ${g.name}. Level the job needs: ${g.levelNeeded} of 5; shown by inspected work: ${g.provenLevel}; claimed: ${g.claimedLevel}. Cite only: ${cite.map((s) => `${label(s.id)} (${s.evidence})`).join(', ')}.${notes.length ? ` Notes to aim the questions, never cited: ${labels(notes).join(', ')} (the question they aim cites ${labels(cite).join(' or ')}).` : ''}`;
       }),
       ...(cannotShare.length
         ? [
@@ -243,7 +242,7 @@ export const generateGuideRequest = (
       // Repeated after the gaps: live, gpt-main cited a gap's notes beside its evidence with the system prompt's rule alone.
       'Before you answer, check every citation of a question or live task: its sourceId is one listed under that gap\'s "Cite only", never a notes source.',
       // AIV-P2-131: live, gpt-main asked about "retrieval metrics" and "bilingual" models from the gap's name and meaning.
-      'Then check every question and description: it holds no word of its gap\'s name or "What it means for this job" that its cited line and notes do not hold.',
+      "Then check every question and description: it holds no word of its gap's name that its cited line and notes do not hold.",
     ].join('\n'),
     schema: generateGuideSchema(
       gaps.map((g) => ({

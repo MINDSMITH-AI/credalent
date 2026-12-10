@@ -179,7 +179,8 @@ describe('interviews.generateGuide schema (AIV-P2-003)', () => {
 });
 
 describe('interviews.generateGuide request', () => {
-  it("the prompt carries the competency's meaning and the domain pack, and names a Cannot share gap", () => {
+  // AIV-P2-131: the rubric's meaning stays out, so the model cannot copy its words into a question.
+  it("the prompt carries the domain pack, not the competency's meaning, and names a Cannot share gap", () => {
     const request = generateGuideRequest(
       { title: 'Senior Product Manager, Payments', domainPack: 'Payments and fintech' },
       [{ ...GAP, cannotShare: true }],
@@ -187,7 +188,7 @@ describe('interviews.generateGuide request', () => {
     );
     expect(request.task).toBe('interviews.generateGuide');
     expect(request.prompt).toContain('Domain pack: Payments and fintech');
-    expect(request.prompt).toContain(GAP.meaning);
+    expect(request.prompt).not.toContain('retrieval metrics');
     expect(request.prompt).toContain('Cannot share: C1.');
     expect('dropInvalidCitations' in request).toBe(false);
   });
