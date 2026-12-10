@@ -77,5 +77,12 @@ export function useCardsController(
       const { view, text } = state(id);
       if (view) void save(id, view, text);
     },
+    // "Confirm all" stored these (AIV-P2-142): the cards show them as saved, as the server now holds them.
+    onConfirmed(views) {
+      for (const { candidateId, view, reason = '' } of views) {
+        sent.current.set(candidateId, `${view}|${reason}`);
+        patch(candidateId, { view, text: reason, status: 'saved' });
+      }
+    },
   };
 }

@@ -4,7 +4,7 @@ import { log } from '@credalent/observability';
 import { ForbiddenError, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecordedView } from '../domain/calibration.ts';
-import { draftSeal } from '../infrastructure/draftSeal.ts';
+import { draftSeal } from '../infrastructure/calibration.ts';
 import type { RankingRow } from './assessment.ts';
 import { calibrationUseCases, type CalibrationPorts, type CalibrationStore, type DraftedViews } from './calibration.ts';
 

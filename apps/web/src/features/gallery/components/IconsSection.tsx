@@ -1,6 +1,17 @@
 'use client';
 
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, IconButton, IconRadioGroup } from '@credalent/ui';
+import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  Button,
+  CheckIcon,
+  CloseIcon,
+  IconButton,
+  IconRadioGroup,
+  PencilIcon,
+  SparkleIcon,
+} from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
 import { Section } from './Section.tsx';
 
@@ -9,9 +20,14 @@ const icons = [
   [sample.icons.higher, <ArrowUpIcon key="up" />],
   [sample.icons.lower, <ArrowDownIcon key="down" />],
   [sample.icons.next, <ArrowRightIcon key="right" />],
+  [sample.icons.edit, <PencilIcon key="pencil" />],
+  [sample.icons.leaveOut, <CloseIcon key="close" />],
 ] as const;
 
-/** The Calibrate controls' icons (AIV-P2-071), each as an icon-only button with its tooltip and accessible name. */
+/**
+ * The Calibrate controls' icons (AIV-P2-071, AIV-P2-142), each as an icon-only button with its tooltip and accessible
+ * name, and the sparkle beside the words of "Calibrate with AI", never on its own.
+ */
 export function IconsSection() {
   return (
     <Section id="icons" title={sample.sections.icons}>
@@ -19,6 +35,10 @@ export function IconsSection() {
         {icons.map(([label, icon]) => (
           <IconButton key={label} label={label} icon={icon} />
         ))}
+        <Button variant="primary">
+          <SparkleIcon />
+          {sample.icons.ai}
+        </Button>
       </div>
       <IconRadioGroup
         legend={sample.icons.group}

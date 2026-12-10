@@ -1,9 +1,11 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { ArrowRightIcon, buttonClassName, Tooltip } from '@credalent/ui';
+import { ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { CalibrateData, CardsView } from '../domain/calibrate.ts';
+import type { DraftView } from '../domain/draft.ts';
 import { CalibrateCard } from './CalibrateCard.tsx';
+import { DraftPreview } from './DraftPreview.tsx';
 
 type Ready = Extract<CalibrateData, { status: 'ready' }>;
 
@@ -59,12 +61,23 @@ export function AgreementSummary({ data }: { data: Ready }) {
  * The Calibrate page (Calibrate artboard, AIV-P2-071), optional and never a gate. Deviations, each from the owner's
  * word of 10 Dec 2026 unless noted: "Skip to Interviews" beside the title and "Go to Interviews" are icon-only with a
  * tooltip; the view radios are icon-only with a tooltip and the chosen view is also in words on the card; the intro
- * says the step is optional, and leaves out "or let Credalent draft the views" until "Calibrate with AI" ships (#1308);
- * "Calibrate with AI" and the "Drafted by AI" label are not drawn (#1308); the AI count shows only when above 0. Not
- * ported: "Suggested rubric change" and its propose buttons (#514). The app's own header, sidebar and assistant stay
- * the shell's.
+ * says the step is optional and that Credalent can draft the views; "Calibrate with AI" (sparkle and words, the one
+ * primary button), its failure line and its preview of the drafted views (DraftPreview, AIV-P2-142) are not on the
+ * artboard; the AI count shows only when above 0. Not ported: "Suggested rubric change" and its propose buttons
+ * (#514). The app's own header, sidebar and assistant stay the shell's.
  */
-export function Calibrate({ data, cards }: { data: CalibrateData; cards: CardsView }) {
+export function Calibrate({
+  data,
+  cards,
+  draft,
+  canDraft,
+}: {
+  data: CalibrateData;
+  cards: CardsView;
+  draft: DraftView;
+  /** Whether "Calibrate with AI" can run here: off, the button is not shown (no dead control). */
+  canDraft: boolean;
+}) {
   const t = useTranslations('calibrate');
   return (
     <section aria-labelledby="calibrate-title" className="flex flex-col gap-6 self-stretch">
@@ -75,11 +88,24 @@ export function Calibrate({ data, cards }: { data: CalibrateData; cards: CardsVi
           </h2>
           <p className="max-w-[80ch] text-body text-text-2">{t('intro')}</p>
         </div>
-        <ToInterviews jobId={data.jobId} label={t('skip')} />
+        <div className="flex flex-wrap items-center gap-2">
+          {canDraft && data.status === 'ready' && draft.status !== 'open' && (
+            <Button variant="primary" aria-busy={draft.status === 'drafting' || undefined} onClick={draft.onDraft}>
+              <SparkleIcon />
+              {draft.status === 'drafting' ? t('aiPending') : t('ai')}
+            </Button>
+          )}
+          <ToInterviews jobId={data.jobId} label={t('skip')} />
+        </div>
       </div>
+      {draft.status === 'failed' && (
+        <p role="alert" className="text-body text-err-text">
+          {t('aiFailed')}
+        </p>
+      )}
       {data.status === 'ready' ? (
         <div className="flex flex-wrap items-start gap-6">
-          <ReadyBody data={data} cards={cards} />
+          <ReadyBody data={data} cards={cards} draft={draft} />
         </div>
       ) : (
         <p className="max-w-[72ch] text-body text-text-2">
@@ -90,7 +116,7 @@ export function Calibrate({ data, cards }: { data: CalibrateData; cards: CardsVi
   );
 }
 
-function ReadyBody({ data, cards }: { data: Ready; cards: CardsView }) {
+function ReadyBody({ data, cards, draft }: { data: Ready; cards: CardsView; draft: DraftView }) {
   const t = useTranslations('calibrate');
   const six = data.cards.length === 6;
   return (
@@ -105,20 +131,34 @@ function ReadyBody({ data, cards }: { data: Ready; cards: CardsView }) {
           </h2>
           <p className="text-meta text-text-2">{t(six ? 'sixIntro' : 'fewer')}</p>
         </div>
-        <ol className="m-0 list-none p-0">
-          {data.cards.map((card) => (
-            <CalibrateCard
-              key={card.candidateId}
-              card={card}
-              state={cards.state(card.candidateId)}
-              focusReason={cards.focus?.candidateId === card.candidateId ? cards.focus : null}
-              onChoose={(view, focus) => cards.onChoose(card.candidateId, view, focus)}
-              onReason={(text) => cards.onReason(card.candidateId, text)}
-              onLeave={() => cards.onLeave(card.candidateId)}
-              onRetry={() => cards.onRetry(card.candidateId)}
-            />
-          ))}
-        </ol>
+        {draft.status === 'open' ? (
+          <DraftPreview
+            six={data.cards}
+            cards={draft.cards}
+            confirmable={draft.confirmable}
+            onConfirm={draft.onConfirm}
+            onDiscard={draft.onDiscard}
+            onEdit={draft.onEdit}
+            onLeaveOut={draft.onLeaveOut}
+            onChoose={draft.onChoose}
+            onReason={draft.onReason}
+          />
+        ) : (
+          <ol className="m-0 list-none p-0">
+            {data.cards.map((card) => (
+              <CalibrateCard
+                key={card.candidateId}
+                card={card}
+                state={cards.state(card.candidateId)}
+                focusReason={cards.focus?.candidateId === card.candidateId ? cards.focus : null}
+                onChoose={(view, focus) => cards.onChoose(card.candidateId, view, focus)}
+                onReason={(text) => cards.onReason(card.candidateId, text)}
+                onLeave={() => cards.onLeave(card.candidateId)}
+                onRetry={() => cards.onRetry(card.candidateId)}
+              />
+            ))}
+          </ol>
+        )}
       </section>
       <div className="flex min-w-0 flex-[4_1_20rem] flex-col gap-6">
         <AgreementSummary data={data} />

@@ -20,8 +20,7 @@ import { assessForJob, type WorkerPorts } from './application/worker.ts';
 import type { AssessmentContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
-import { calibrationStore } from './infrastructure/calibration.ts';
-import { draftSeal } from './infrastructure/draftSeal.ts';
+import { calibrationStore, draftSeal } from './infrastructure/calibration.ts';
 import { assessmentStore, explanationStore, firstPassStore, questionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 

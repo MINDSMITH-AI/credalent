@@ -135,6 +135,9 @@ export const sample = {
     higher: 'Should be higher',
     lower: 'Should be lower',
     next: 'Go to Interviews',
+    edit: 'Edit your view',
+    leaveOut: 'Leave out this draft',
+    ai: 'Calibrate with AI',
   },
   accordion: {
     closed: 'Links and reminders',

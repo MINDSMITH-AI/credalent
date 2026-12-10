@@ -53,7 +53,7 @@ export type CalibrationSummary =
       movedTogether: MovedTogether[];
     };
 
-/** Seals a draft's fields so a confirm can prove the server produced that view and reason (infrastructure/draftSeal.ts). */
+/** Seals a draft's fields so a confirm can prove the server produced that view and reason (infrastructure/calibration.ts). */
 export type DraftSeal = {
   sign(fields: readonly string[]): string;
   verify(fields: readonly string[], seal: string): boolean;

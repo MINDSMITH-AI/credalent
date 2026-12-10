@@ -9,6 +9,7 @@ import { createApplicationReads, createCandidateJobResolver } from '@credalent/i
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { aiOrUnavailable } from './ai';
 import { getDb } from './db';
+import { env } from './env';
 import { getEvidence } from './evidence';
 import { getInterviews } from './interviews';
 import { getCatalogue, getJobs } from './jobs';
@@ -77,7 +78,34 @@ export const getAssessment = (): AssessmentContract =>
     (ctx, summaryId, competencyId) => getInterviews().proposalSubject(ctx, summaryId, competencyId),
     // The job's evidence by competency (AIV-P1-105): its ranked candidates' evidence in one read.
     readJobEvidenceAsSystem,
+    calibrateWithAi(),
   ));
+
+// shortcut: drafts are sealed with the newest session secret only, so a view confirmed across a secret rotation is
+// stored as the person's; verify with every listed secret if rotations come often.
+const sealSecret = () => env().auth?.secret[0];
+
+// "Calibrate with AI" (AIV-P2-142), lazy as the explanation is; its draft seals derive from the session secret.
+function calibrateWithAi() {
+  const secret = sealSecret();
+  return secret
+    ? {
+        ai: aiOrUnavailable('assessment.draftCalibration'),
+        approvedRubric: createApprovedRubricReads().approvedRubric,
+        evidence: evidenceOf,
+        identifiersOf,
+        sealSecret: secret,
+      }
+    : undefined;
+}
+
+/**
+ * Whether "Calibrate with AI" can run here (AIV-P2-142): a session secret to seal its drafts and a model to ask. Off,
+ * the page shows no button, so no dead control reaches a recruiter.
+ */
+export const canDraftCalibration = (): boolean =>
+  sealSecret() !== undefined &&
+  (process.env['AI_PROVIDER'] === 'fake' || Boolean(process.env['AZURE_OPENAI_RESOURCE_NAME']));
 
 /**
  * One stored assessment by id, unauthorised: only for a read the caller has already authorised, such as a decision
