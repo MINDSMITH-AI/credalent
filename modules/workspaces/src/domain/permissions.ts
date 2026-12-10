@@ -71,6 +71,9 @@ export const PERMISSIONS = {
   'pack.prepare': { scope: 'job', roles: ['admin', 'recruiter'] },
   'pack.view': { reads: true, scope: 'job', roles: ['admin', 'recruiter', 'hiring_owner'] },
   'decision.record': { scope: 'job', roles: ['admin', 'recruiter'] },
+  // Emailing a job's candidates from Message candidates (AIV-P2-073, AIV-P2-074): decision emails and the recruiter's own
+  // message, by the members who record the decisions; never a hiring owner or an interviewer.
+  'candidate.message': { scope: 'job', roles: ['admin', 'recruiter'] },
   // Downloading a job's audit trail as CSV (AIV-P2-133): names, reasons and scores of every candidate on the job, so not
   // the job-scoped roles. A read: a paused workspace can still take its trail out.
   'audit.export': { reads: true, scope: 'job', roles: ['admin', 'recruiter'] },

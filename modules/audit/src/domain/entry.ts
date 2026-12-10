@@ -163,6 +163,11 @@ export const ACTIONS = [
   'calibration.change_proposed',
   // AIV-P2-072: a person kept the approved rubric version instead: the calibration as subject, the job and that version.
   'calibration.change_kept',
+  // AIV-P2-073, AIV-P2-074: a recruiter sent a candidate a decision email or their own message (one entry per person:
+  // the template, job and message ids), or copied a decision email's text to send it themselves where email is off (the
+  // template and job). Never the subject, the text or an address.
+  'candidate.emailed',
+  'candidate.email_copied',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

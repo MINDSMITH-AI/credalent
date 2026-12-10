@@ -102,6 +102,8 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   'evidence_request.view': ['YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: re-added hiring_owner to decision.record -> this matrix failed (AIV-P1-217)
   'decision.record': ['YYY', 'YYY', '---', '---'],
+  // SAFETY: mutation check: added hiring_owner and interviewer to candidate.message -> this matrix failed (AIV-P2-073)
+  'candidate.message': ['YYY', 'YYY', '---', '---'],
   'audit.export': ['YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this matrix failed (AIV-P1-209)
   'ranking.export': ['YYY', 'YYY', '---', '---'],
