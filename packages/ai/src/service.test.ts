@@ -137,6 +137,21 @@ describe('Scenario: Safety checks stay in TypeScript', () => {
     expect(requests[0]?.prompt).toContain('<source id="S1" kind="repo" trust="untrusted">');
   });
 
+  // SAFETY: mutation check: took the in-source run from the unredacted source text -> this test failed
+  it('a retry after a rejected quote carries the in-source run and the last answer, redacted', async () => {
+    const bad = answer([
+      { text: 'Wrote most.', citations: [{ sourceId: 'S1', quote: 'wrote 412 of the 460 commits in the harness' }] },
+    ]);
+    const { requests, service } = fakeService([bad, good]);
+    await ask(client(service));
+    const retry = requests[1]?.prompt ?? '';
+    expect(requests[0]?.prompt).not.toContain('in-source-run');
+    expect(retry).toContain('<in-source-run trust="untrusted">[CANDIDATE] wrote 412 of the 460 commits');
+    expect(retry).toContain('<last-answer trust="untrusted">');
+    for (const identifier of ['Sara', 'Qahtani', 'sara.al.qahtani@example.com', '7700 900123'])
+      expect(JSON.stringify(requests)).not.toContain(identifier);
+  });
+
   // SAFETY: mutation check: sent the question as written when identifiers were absent -> this test failed
   it('refuses a service call without identifiers, even with job-description sources only', async () => {
     const { service } = fakeService([good]);

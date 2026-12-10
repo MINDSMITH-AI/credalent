@@ -94,14 +94,18 @@ export class InvalidCitation extends Error {
     reason: InvalidCitation['reason'],
     /** The quote the model wrote, for the client's second attempt only: never in the message, a log or telemetry. */
     quote?: string,
+    /** The longest run of that quote found in its source (`longestRun`): offered to the second attempt only, same limits. */
+    run?: string,
   ) {
     // The label comes from the model: named only when it has the shape we gave, so no model text reaches the message.
     super(`AI task ${task} cited ${/^S\d{1,4}$/.test(label) ? label : 'a source'}: ${reason}`);
     this.reason = reason;
     // Not enumerable, so no serialiser (pino's `err`, a span's exception event) carries source text out.
     Object.defineProperty(this, 'quote', { value: quote, enumerable: false });
+    Object.defineProperty(this, 'run', { value: run, enumerable: false });
   }
   declare readonly quote?: string;
+  declare readonly run?: string;
 }
 
 export const sourceLabel = (index: number) => `S${index + 1}`;
@@ -197,6 +201,39 @@ export function findQuote(text: string, quote: string): { start: number; end: nu
 }
 
 /**
+ * The sentence or line of `text` around the longest run (in characters) of at least three words and 15 characters of
+ * `quote` that `text` holds, in the source's own characters, or undefined: what a second attempt may quote when its
+ * first quote joined a label to a line or added a word (AIV-P1-150). Runs are compared as `findQuote` does.
+ */
+function longestRun(text: string, quote: string): string | undefined {
+  // shortcut: only the first 40 words of a quote are tried, to bound the work; raise it if a longer quote is mis-quoted.
+  const words = flatten(quote).flat.split(' ').filter(Boolean).slice(0, 40);
+  const { flat, at } = flatten(text); // once: each try below is one search of it
+  let best: { start: number; length: number } | undefined;
+  for (let i = 0; i + 2 < words.length; i++) {
+    let run = '';
+    for (let j = i; j < words.length; j++) {
+      const word = words[j] ?? '';
+      if (word.includes(BOUNDARY)) break;
+      const next = run ? `${run} ${word}` : word;
+      const found = flat.indexOf(next);
+      if (found < 0) break;
+      run = next;
+      if (j - i >= 2 && run.length >= 15 && run.length > (best?.length ?? 0))
+        best = { start: found, length: run.length };
+    }
+  }
+  if (!best) return undefined;
+  const [from, to] = [at[best.start] ?? 0, charEnd(text, at[best.start + best.length - 1] ?? 0)];
+  // The sentence or line around it, so the model quotes a whole item and not a clipped tail (live: a run that began
+  // mid-sentence was copied as it was). Still one unbroken run of the source; a very long one stays the bare run.
+  const open = [...text.slice(0, from).matchAll(/[.!?]\s+|\n\s*/g)].at(-1);
+  const close = /^(?:[^\n.!?]|[.!?](?=\S))*(?:[.!?](?=\s|$))?/.exec(text.slice(to));
+  const [start, end] = [open ? open.index + open[0].length : 0, to + (close?.[0].length ?? 0)];
+  return end - start > 500 ? text.slice(from, to) : text.slice(start, end);
+}
+
+/**
  * Parses the model's raw text against `schema` and the citation contract, or throws one of the three errors above.
  * With `onDropped`, a list element whose citation is invalid is left out (and `onDropped` called once per element)
  * instead of rejecting the whole answer: for extraction, where one bad statement must not lose the rest (AIV-P1-025),
@@ -251,7 +288,14 @@ export function checkOutput<S extends z.ZodType>(
       // The model saw the redacted text, and `<` as `&lt;` (formatSources), so a quote may carry either back.
       const seen = redaction?.sources[index]?.text ?? source.text;
       const found = findQuote(seen, quote) ?? findQuote(seen, quote.replaceAll('&lt;', '<'));
-      if (!found) throw new InvalidCitation(task, label, 'quote not in source', quote);
+      if (!found)
+        throw new InvalidCitation(
+          task,
+          label,
+          'quote not in source',
+          quote,
+          onDropped ? undefined : longestRun(seen, quote),
+        );
       const span = redaction ? redaction.original(index, found) : found;
       if (!span) throw new InvalidCitation(task, label, 'quotes removed text');
       kinds.push(source.kind);
