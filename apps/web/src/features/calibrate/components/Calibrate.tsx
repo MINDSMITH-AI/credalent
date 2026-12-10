@@ -98,7 +98,7 @@ export function Calibrate({
           <h2 id="calibrate-title" className="font-display text-section text-text">
             {t('title')}
           </h2>
-          <p className="max-w-[80ch] text-body text-text-2">{t(canDraft ? 'intro' : 'introManual')}</p>
+          <p className="text-body text-text-2">{t(canDraft ? 'intro' : 'introManual')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canDraft && data.status === 'ready' && draft.status !== 'open' && (

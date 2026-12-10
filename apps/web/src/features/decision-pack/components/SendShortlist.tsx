@@ -111,7 +111,6 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Button
                       variant="primary"
-                      size="large"
                       className={WRAP_ON_PHONE}
                       disabled={!view.canSend}
                       aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
@@ -119,7 +118,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                     >
                       {view.pending ? t('sending') : name ? t('send', { name }) : t('sendNoName')}
                     </Button>
-                    <Button size="large" className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
+                    <Button className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
                       {preview}
                     </Button>
                     {view.ticked.size === 0 && (

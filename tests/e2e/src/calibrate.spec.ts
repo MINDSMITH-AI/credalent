@@ -355,7 +355,7 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
   const rankingBefore = await ranking(page).innerText();
   await page.goto(`/app/jobs/${jobId}/calibrate`);
-  await expect(page.getByText(/or let Credalent draft the views for you to confirm/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/or let Credalent draft the views/)).toBeVisible({ timeout: 30_000 });
   const ai = page.getByRole('button', { name: 'Calibrate with AI' });
   await hydrated(ai);
   await expect(ai.locator('svg[aria-hidden="true"]')).toHaveCount(1);

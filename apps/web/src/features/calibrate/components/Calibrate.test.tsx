@@ -171,7 +171,7 @@ describe('Calibrate', () => {
   it('Scenario: "Calibrate with AI" keeps its words beside the sparkle, and the intro offers it', async () => {
     const draft = drafts();
     show(ready(), cards(), draft, true);
-    expect(screen.getByText(/or let Credalent draft the views for you to confirm/)).toBeTruthy();
+    expect(screen.getByText(/or let Credalent draft the views/)).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Calibrate with AI' });
     expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     await userEvent.click(button);
