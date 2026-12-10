@@ -1,8 +1,10 @@
 // Calibrate (AIV-P2-070): the recruiter and the hiring owner check six candidates against their own judgement. A view
 // writes one row and its audit entry and nothing else: no score, rank or stage changes, and nothing that scores or
 // ranks reads it (architecture rule `calibration-not-ranking`). The reason stays in the database (AGENTS.md 1.2).
+import { CANDIDATE_PLACEHOLDER, draftCalibrationRequest, SchemaMismatch, type AiClient } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
-import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/workspaces';
+import { log } from '@credalent/observability';
+import { ForbiddenError, type Action, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
 import {
   agreement,
   chooseSix,
@@ -15,6 +17,7 @@ import {
   type ViewInput,
 } from '../domain/calibration.ts';
 import type { JobRanking, Ports, RankingRow } from './assessment.ts';
+import { KIND, unusable, type ExplainPorts } from './explain.ts';
 
 export type Calibration = { id: string; jobId: string; rubricVersionId: string; candidateIds: string[] };
 
@@ -50,6 +53,90 @@ export type CalibrationSummary =
       movedTogether: MovedTogether[];
     };
 
+/** Seals a draft's fields so a confirm can prove the server produced that view and reason (infrastructure/draftSeal.ts). */
+export type DraftSeal = {
+  sign(fields: readonly string[]): string;
+  verify(fields: readonly string[], seal: string): boolean;
+};
+
+/** What "Calibrate with AI" reads besides the calibration (AIV-P2-142); the app's composition root wires each. */
+export type DraftPorts = Pick<ExplainPorts, 'evidence' | 'identifiersOf' | 'approvedRubric'> & {
+  ai: Pick<AiClient, 'generateStructured'>;
+  /** The job's title as the context may see it, or null. */
+  jobTitle(ctx: WorkspaceContext, jobId: string): Promise<string | null>;
+  seal: DraftSeal;
+};
+
+/** One cited source of a draft: the evidence item, its source's label and the exact words quoted. */
+export type DraftCitation = { itemId: string; label: string; quote: string };
+/** One drafted view, with the seal a confirm sends back to store it as `ai_draft`. */
+export type CalibrationDraft = { view: View; reason: string | null; citations: DraftCitation[]; seal: string };
+/**
+ * The six drafts, in the calibration's order: `draft` null when that candidate's answer was rejected or could not be
+ * asked for. `failed` when none was drafted (no AI, the budget spent, every answer rejected).
+ */
+export type DraftedViews =
+  | { status: 'drafted'; calibrationId: string; drafts: { candidateId: string; draft: CalibrationDraft | null }[] }
+  | { status: 'failed' };
+
+/** What a seal covers: the person, the calibration, the candidate, the view and the reason as stored. */
+const sealFields = (
+  ctx: Pick<WorkspaceContext, 'workspaceId' | 'userId'>,
+  calibrationId: string,
+  candidateId: string,
+  view: View,
+  reason: string | null,
+) => [ctx.workspaceId, ctx.userId, calibrationId, candidateId, view, reason ?? ''];
+
+// A placeholder the model repeats in a reason reads as words, as in a suggested question.
+const plain = (text: string) => text.replaceAll(CANDIDATE_PLACEHOLDER, 'the candidate');
+
+type DraftAsk = {
+  jobId: string;
+  workspaceId: string;
+  labels: ReadonlyMap<string, string>;
+  identifiers: Awaited<ReturnType<DraftPorts['identifiersOf']>>;
+  request: ReturnType<typeof draftCalibrationRequest>;
+};
+
+/**
+ * One candidate's draft, or null when the model could not be asked or its answer was rejected (off the schema, citing
+ * a source it was not given, "lower" on thin evidence): that card stays blank and the others keep theirs.
+ */
+async function drafted(
+  ai: DraftPorts['ai'],
+  { jobId, workspaceId, labels, identifiers, request }: DraftAsk,
+  seal: (view: View, reason: string | null) => string,
+): Promise<CalibrationDraft | null> {
+  try {
+    // The citation check (AGENTS.md 3.12): every quote is checked against this candidate's own evidence first.
+    const { draft } = await ai.generateStructured({ ...request, workspaceId, jobId, identifiers });
+    const reason = draft.view === 'agree' || !draft.reason ? null : plain(draft.reason).trim();
+    return {
+      view: draft.view,
+      reason,
+      citations: draft.citations.map((c) => ({
+        itemId: c.sourceId,
+        label: labels.get(c.sourceId) ?? '',
+        quote: c.quote,
+      })),
+      seal: seal(draft.view, reason),
+    };
+  } catch (error) {
+    if (!unusable(error)) throw error;
+    // The rule's name only: no output, quote, reason or candidate value reaches the log (AGENTS.md 1.2).
+    log.warn(
+      {
+        'credalent.ai.task': 'assessment.draftCalibration',
+        'error.type': error.name,
+        code: error instanceof SchemaMismatch ? (error.rules[0]?.split(':')[1] ?? 'schema') : error.name,
+      },
+      'calibration view not drafted',
+    );
+    return null;
+  }
+}
+
 export type CalibrationPorts = Pick<Ports, 'authorize' | 'rankingJob' | 'newId' | 'now'> & {
   listRanking(ctx: WorkspaceContext, jobId: string): Promise<JobRanking>;
   calibrationFor(tx: Tx): CalibrationStore;
@@ -59,6 +146,8 @@ export type CalibrationPorts = Pick<Ports, 'authorize' | 'rankingJob' | 'newId' 
     candidateId: string,
     after: { calibrationId: string; jobId: string; view: View; origin: Origin },
   ): Promise<void>;
+  /** "Calibrate with AI"; without it the draft throws and every view is stored as the person's. */
+  draft?: DraftPorts;
 };
 
 export function calibrationUseCases(ports: CalibrationPorts) {
@@ -137,6 +226,9 @@ export function calibrationUseCases(ports: CalibrationPorts) {
       // A calibration of a superseded rubric version is closed: its views would tune a rubric no longer in force.
       if (found.rubricVersionId !== approvedVersionId || !found.candidateIds.includes(input.candidateId))
         throw new ForbiddenError();
+      // SAFETY: the origin is the server's: `ai_draft` only with the seal of this person's draft of this view and reason.
+      const sealed = sealFields(ctx, found.id, input.candidateId, input.view, input.reason);
+      const origin: Origin = input.draft && ports.draft?.seal.verify(sealed, input.draft) ? 'ai_draft' : 'person';
       await store.upsertView({
         workspaceId: ctx.workspaceId,
         calibrationId: found.id,
@@ -144,15 +236,92 @@ export function calibrationUseCases(ports: CalibrationPorts) {
         userId: ctx.userId,
         view: input.view,
         reason: input.reason,
-        origin: input.origin,
+        origin,
         recordedAt: ports.now(),
       });
       await ports.auditView(ctx, input.candidateId, {
         calibrationId: found.id,
         jobId: found.jobId,
         view: input.view,
-        origin: input.origin,
+        origin,
       });
     },
+
+    /**
+     * "Calibrate with AI" (AIV-P2-142): a draft of the person's view of each of the six, one model call per candidate
+     * on their evidence alone (nobody's views are sent), each citing that candidate's evidence. Stores nothing: the
+     * drafts go back to the person, each with its seal, and only `recordView` stores a view once they confirm it.
+     * `calibration.record` on the job, checked before anything is read or asked: `ForbiddenError` otherwise. Null
+     * while the calibration is not started on the approved rubric version. Two steps (AIV-P1-169): authorise and read
+     * in one `inWorkspace` transaction, then ask the model with none open.
+     */
+    async draftCalibration(inWorkspace: InWorkspace, jobId: string): Promise<DraftedViews | null> {
+      const draft = ports.draft;
+      if (!draft) throw new Error('Calibrate with AI is not wired in this app');
+      const prepared = await inWorkspace((ctx) => prepareDraft(ctx, draft, jobId));
+      if (!prepared) return null;
+      const { asks, calibrationId, scope } = prepared;
+      const sign = (candidateId: string) => (view: View, reason: string | null) =>
+        draft.seal.sign(sealFields(scope, calibrationId, candidateId, view, reason));
+      // SAFETY: no transaction is open here: six slow answers hold no pooled connection (AIV-P1-169).
+      const drafts = await Promise.all(
+        asks.map(async ({ candidateId, ask }) => ({
+          candidateId,
+          draft: ask && (await drafted(draft.ai, ask, sign(candidateId))),
+        })),
+      );
+      return drafts.some((d) => d.draft) ? { status: 'drafted', calibrationId, drafts } : { status: 'failed' };
+    },
   };
+
+  /** The read step: authorises, then everything the six model calls need, as plain data. */
+  async function prepareDraft(ctx: WorkspaceContext, draft: DraftPorts, jobId: string) {
+    // SAFETY: authorised before anything is read or any model is asked.
+    const { approvedVersionId } = await onJob(ctx, jobId, 'calibration.record');
+    if (!approvedVersionId) return null;
+    const found = await calibrationFor(ctx.tx).forVersion(ctx.workspaceId, jobId, approvedVersionId);
+    const ranking = found && (await listRanking(ctx, jobId));
+    const rubric = await draft.approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+    const title = await draft.jobTitle(ctx, jobId);
+    if (!found || ranking?.status !== 'ranked' || rubric?.id !== approvedVersionId || title === null) return null;
+    const names = new Map(rubric.competencies.map((c) => [c.id, c.name]));
+    const asks: { candidateId: string; ask: DraftAsk | null }[] = [];
+    for (const candidateId of found.candidateIds) {
+      const row = ranking.rows.find((r) => r.candidateId === candidateId);
+      const items = row ? (await draft.evidence(ctx, candidateId, jobId)).filter((item) => item.excerpt.trim()) : [];
+      if (!row || items.length === 0) {
+        asks.push({ candidateId, ask: null });
+        continue;
+      }
+      const request = draftCalibrationRequest(
+        { title },
+        {
+          rank: row.rank,
+          ranked: ranking.rows.length,
+          backedScore: row.backedScore,
+          upperBound: row.upperBound,
+          competencies: row.skills.flatMap((s) => {
+            const name = names.get(s.competencyId);
+            return name ? [{ ...s, name }] : [];
+          }),
+          evidence: items.map((item) => ({
+            evidence: `${item.strength}, ${item.provenance}`,
+            mappedTo: item.competencies.flatMap((link) => names.get(link.competencyId) ?? []),
+          })),
+        },
+        items.map((item) => ({ id: item.id, kind: KIND[item.source.kind], text: item.excerpt })),
+      );
+      asks.push({
+        candidateId,
+        ask: {
+          jobId,
+          workspaceId: ctx.workspaceId,
+          labels: new Map(items.map((item) => [item.id, item.source.label])),
+          identifiers: await draft.identifiersOf(ctx, candidateId),
+          request,
+        },
+      });
+    }
+    return { asks, calibrationId: found.id, scope: { workspaceId: ctx.workspaceId, userId: ctx.userId } };
+  }
 }

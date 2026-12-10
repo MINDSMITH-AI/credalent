@@ -2,7 +2,7 @@
 // rule `paying-never-changes-ranking`) nor from candidate-accounts (rule `recruiter-side-no-candidate-accounts`).
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import type { AssessCandidateInput, JobEvidence, JobRanking, StoredAssessment } from '../application/assessment.ts';
-import type { CalibrationSummary } from '../application/calibration.ts';
+import type { CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 import type { ViewInput } from '../domain/calibration.ts';
 import type { RankingExplanation } from '../application/explain.ts';
 import type { FirstPassView, JobFirstPasses } from '../application/firstPass.ts';
@@ -58,7 +58,7 @@ export { MAX_COMPARED } from '../domain/tradeoffs.ts';
 export { proposalSubjectId, questionSubjectId, REASON_CODES, SUBJECT_KINDS, VERDICTS } from '../domain/feedback.ts';
 export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/feedback.ts';
 export type { Outcome } from '../domain/outcome.ts';
-export type { CalibrationSummary } from '../application/calibration.ts';
+export type { CalibrationDraft, CalibrationSummary, DraftCitation, DraftedViews } from '../application/calibration.ts';
 export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
 export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
@@ -269,14 +269,25 @@ export interface AssessmentContract {
   startCalibration(ctx: WorkspaceContext, jobId: string): Promise<CalibrationSummary>;
   /**
    * The person's view of one of the six: `agree`, or `higher` / `lower` with a reason (required; a zod error before
-   * anything is read without one, and "agree" takes none). `origin` is `person` (the default) or `ai_draft`, an AI
-   * draft the person confirmed unchanged; the actor is the person either way. One per calibration, candidate and
+   * anything is read without one, and "agree" takes none). The server sets the origin: `ai_draft` when `draft` is the
+   * seal `draftCalibration` gave this person for this view and reason, unchanged; `person` otherwise, an edited draft
+   * included. The actor is the person either way. One per calibration, candidate and
    * person: a second replaces the first. Audited `calibration.view_recorded` (actor, candidate id, calibration and job
    * ids, view, origin, time; never the reason) as the last statement. Changes no score, rank or stage, and nothing that scores or ranks reads it.
    * `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for interviewers, anyone not on
    * the job, a calibration of another workspace or of a rubric version no longer approved, or a candidate not among its six.
    */
   recordView(ctx: WorkspaceContext, input: ViewInput): Promise<void>;
+  /**
+   * "Calibrate with AI" (AIV-P2-142): a drafted view of each of the six for the person asking, one model call per
+   * candidate on that candidate's evidence alone (no one's views are sent; names and contacts are replaced, evidence is
+   * marked as data). Each draft cites that candidate's evidence items and carries a seal for `recordView`; a rejected
+   * answer leaves that candidate's draft null, and `failed` means none was drafted. Stores nothing and audits nothing:
+   * a view is stored only when the person confirms it through `recordView`. `calibration.record` on the job, checked
+   * before anything is read or asked (`ForbiddenError` for interviewers and anyone not on the job). Null while the
+   * calibration is not started on the approved rubric version. Reads in one `inWorkspace` step, asks with none open.
+   */
+  draftCalibration(inWorkspace: InWorkspace, jobId: string): Promise<DraftedViews | null>;
   /**
    * The job's calibration on its approved rubric version: the six, their ranking rows now (rank, backed score,
    * "up to", the one-line reason's citation), every view with its reason and origin, "{agreed} of {six}" and the

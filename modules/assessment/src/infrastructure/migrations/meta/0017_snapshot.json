@@ -124,9 +124,7 @@
           "name": "ai_feedback_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"ai_feedback\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"ai_feedback\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -191,14 +189,10 @@
         "explanation_result_id_result_id_fk": {
           "name": "explanation_result_id_result_id_fk",
           "tableFrom": "explanation",
-          "columnsFrom": [
-            "result_id"
-          ],
+          "columnsFrom": ["result_id"],
           "tableTo": "result",
           "schemaTo": "assessment",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -206,10 +200,7 @@
       "compositePrimaryKeys": {
         "explanation_result_id_prompt_version_pk": {
           "name": "explanation_result_id_prompt_version_pk",
-          "columns": [
-            "result_id",
-            "prompt_version"
-          ]
+          "columns": ["result_id", "prompt_version"]
         }
       },
       "uniqueConstraints": {},
@@ -218,9 +209,7 @@
           "name": "explanation_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"explanation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"explanation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -280,14 +269,10 @@
         "first_pass_result_id_result_id_fk": {
           "name": "first_pass_result_id_result_id_fk",
           "tableFrom": "first_pass",
-          "columnsFrom": [
-            "result_id"
-          ],
+          "columnsFrom": ["result_id"],
           "tableTo": "result",
           "schemaTo": "assessment",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -299,9 +284,7 @@
           "name": "first_pass_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"first_pass\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"first_pass\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -352,10 +335,7 @@
       "compositePrimaryKeys": {
         "inbox_consumer_message_id_pk": {
           "name": "inbox_consumer_message_id_pk",
-          "columns": [
-            "consumer",
-            "message_id"
-          ]
+          "columns": ["consumer", "message_id"]
         }
       },
       "uniqueConstraints": {},
@@ -364,9 +344,7 @@
           "name": "inbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -535,14 +513,10 @@
         "interview_change_result_id_result_id_fk": {
           "name": "interview_change_result_id_result_id_fk",
           "tableFrom": "interview_change",
-          "columnsFrom": [
-            "result_id"
-          ],
+          "columnsFrom": ["result_id"],
           "tableTo": "result",
           "schemaTo": "assessment",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -554,9 +528,7 @@
           "name": "interview_change_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"interview_change\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"interview_change\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -663,14 +635,10 @@
         "interview_outcome_prior_snapshot_id_result_id_fk": {
           "name": "interview_outcome_prior_snapshot_id_result_id_fk",
           "tableFrom": "interview_outcome",
-          "columnsFrom": [
-            "prior_snapshot_id"
-          ],
+          "columnsFrom": ["prior_snapshot_id"],
           "tableTo": "result",
           "schemaTo": "assessment",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -678,11 +646,7 @@
       "compositePrimaryKeys": {
         "interview_outcome_workspace_id_scorecard_id_competency_id_pk": {
           "name": "interview_outcome_workspace_id_scorecard_id_competency_id_pk",
-          "columns": [
-            "workspace_id",
-            "scorecard_id",
-            "competency_id"
-          ]
+          "columns": ["workspace_id", "scorecard_id", "competency_id"]
         }
       },
       "uniqueConstraints": {},
@@ -691,9 +655,7 @@
           "name": "interview_outcome_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"interview_outcome\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"interview_outcome\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -867,9 +829,7 @@
           "name": "result_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"result\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"result\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -930,14 +890,10 @@
         "suggested_questions_result_id_result_id_fk": {
           "name": "suggested_questions_result_id_result_id_fk",
           "tableFrom": "suggested_questions",
-          "columnsFrom": [
-            "result_id"
-          ],
+          "columnsFrom": ["result_id"],
           "tableTo": "result",
           "schemaTo": "assessment",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -949,9 +905,7 @@
           "name": "suggested_questions_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"assessment\".\"suggested_questions\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"suggested_questions\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }

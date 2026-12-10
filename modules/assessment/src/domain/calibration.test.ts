@@ -73,18 +73,11 @@ describe('Scenario: A disagreement needs a reason', () => {
     }
   });
 
-  it('origin is "person" unless given as "ai_draft", and nothing else', () => {
-    expect(input('agree').data?.origin).toBe('person');
-    const draft = viewInput.safeParse({
-      calibrationId: id(100),
-      candidateId: id(19),
-      view: 'agree',
-      origin: 'ai_draft',
-    });
-    expect(draft.data?.origin).toBe('ai_draft');
-    expect(
-      viewInput.safeParse({ calibrationId: id(100), candidateId: id(19), view: 'agree', origin: 'ai' }).success,
-    ).toBe(false);
+  // AIV-P2-142: the origin is never the caller's word; a draft's seal may come with the view, and the server decides.
+  it('takes a draft seal and refuses an origin', () => {
+    const view = { calibrationId: id(100), candidateId: id(19), view: 'agree' };
+    expect(viewInput.safeParse({ ...view, draft: 'c2VhbA' }).data?.draft).toBe('c2VhbA');
+    expect(viewInput.safeParse({ ...view, origin: 'ai_draft' }).success).toBe(false);
   });
 
   it('"agree" takes no reason; a reason is trimmed and at most REASON_MAX characters', () => {

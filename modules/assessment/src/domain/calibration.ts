@@ -52,9 +52,9 @@ export const viewInput = z
     candidateId: z.uuid(),
     view: z.enum(VIEWS),
     reason: z.string().trim().max(REASON_MAX).nullish(),
-    // shortcut: origin is the caller's word; the "Calibrate with AI" ticket stores each draft and sets ai_draft
-    // server-side only when the confirmed view equals it.
-    origin: z.enum(ORIGINS).default('person'),
+    // The seal of the AI draft the person confirms (AIV-P2-142). The origin is never the caller's word: the server
+    // stores `ai_draft` only when the seal is its own for this view and reason, unchanged.
+    draft: z.string().max(100).nullish(),
   })
   .refine((v) => v.view === 'agree' || !!v.reason, { path: ['reason'], message: 'reason_required' })
   .refine((v) => v.view !== 'agree' || !v.reason, { path: ['reason'], message: 'reason_not_taken' })
