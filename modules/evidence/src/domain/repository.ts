@@ -111,18 +111,25 @@ export const authorshipShare = (a: Authorship) => ({
   denominator: a.totalCommits,
 });
 
-/** clear: at least three quarters of the commits are the candidate's; shared: at least a quarter; minor: less. */
-export type AuthorshipClass = 'clear' | 'shared' | 'minor';
+/**
+ * clear: at least three quarters of the commits are the candidate's; shared: at least a quarter; minor: some, but less;
+ * unmatched: no commit of the candidate's own work (none matched, only generated-only ones, or no commits at all). An
+ * unmatched read is an unknown, not a small share: nothing in it is shown to be theirs, so it backs nothing (AIV-P1-459).
+ */
+export type AuthorshipClass = 'clear' | 'shared' | 'minor' | 'unmatched';
 
 export function classifyAuthorship(a: Authorship): AuthorshipClass {
   const { numerator, denominator } = authorshipShare(a);
-  if (denominator === 0) return 'minor';
+  if (numerator <= 0 || denominator === 0) return 'unmatched';
   const share = numerator / denominator;
   return share >= 0.75 ? 'clear' : share >= 0.25 ? 'shared' : 'minor';
 }
 
-/** The strongest evidence a repository can back (the Rubric page: Strong needs authorship clear). */
-export const STRENGTH_CAP: Record<AuthorshipClass, Strength> = {
+/**
+ * The strongest evidence a repository can back (the Rubric page: Strong needs authorship clear). An unmatched read backs
+ * nothing, so it has no strength level (the mapping guards drop its links).
+ */
+export const STRENGTH_CAP: Record<Exclude<AuthorshipClass, 'unmatched'>, Strength> = {
   clear: 'strong',
   shared: 'medium',
   minor: 'supporting',
@@ -152,7 +159,11 @@ export const confirmedLoginOf = (input: string): string | null => {
 };
 
 /** How the Evidence page's "Authorship checks" line reads a stored repository read (AIV-P1-106). */
-export type AuthorshipOutcome = 'own' | 'unclear' | 'shared' | 'small' | 'fork' | 'check_live' | 'checking';
+export type AuthorshipOutcome =
+  'own' | 'unclear' | 'unmatched' | 'shared' | 'small' | 'fork' | 'check_live' | 'checking';
+
+/** Every class but clear, whose outcome also depends on the login. */
+const CLASS_OUTCOME = { shared: 'shared', minor: 'small', unmatched: 'unmatched' } as const;
 
 /** The outcome and the stored numbers its reason quotes; `counts` is null unless the repository was read. */
 export type AuthorshipCheck = {
@@ -174,21 +185,24 @@ export function authorshipCheckOf(read: {
   const a = read.status === 'read' ? read.authorship : null;
   if (!a) return { outcome: 'checking', counts: null };
   const cls = classifyAuthorship(a);
-  const outcome =
-    cls === 'clear' ? (read.githubLogin === null ? 'unclear' : 'own') : cls === 'shared' ? 'shared' : 'small';
+  const outcome = cls === 'clear' ? (read.githubLogin === null ? 'unclear' : 'own') : CLASS_OUTCOME[cls];
   const { totalCommits, authoredCommits, generatedOnlyCommits, truncated } = a;
   return { outcome, counts: { totalCommits, authoredCommits, generatedOnlyCommits, truncated } };
 }
 
 /** The read's cap: with no GitHub login supplied, authorship is unclear, so never above Medium (AIV-P1-076). */
-export const strengthCapOf = (cls: AuthorshipClass, hasLogin: boolean): Strength =>
+export const strengthCapOf = (cls: Exclude<AuthorshipClass, 'unmatched'>, hasLogin: boolean): Strength =>
   hasLogin || cls !== 'clear' ? STRENGTH_CAP[cls] : 'medium';
 
 /**
  * The repository item's own strength: never Strong, which also needs a second source (AIV-P1-029 corroborates);
- * Supporting when the candidate wrote little of it.
+ * Supporting when the candidate wrote little or none of it. The item is what mapping reads, linked to no competency; an
+ * unmatched read's links are dropped by the mapping guards (AIV-P1-459), so it backs nothing.
  */
-export const itemStrength = (a: Authorship): Strength => (classifyAuthorship(a) === 'minor' ? 'supporting' : 'medium');
+export const itemStrength = (a: Authorship): Strength => {
+  const cls = classifyAuthorship(a);
+  return cls === 'minor' || cls === 'unmatched' ? 'supporting' : 'medium';
+};
 
 /** "authored 412 of 460 commits, 38 only touch generated files": measured numbers only, never the README. */
 export function authorshipExcerpt(a: Authorship): string {

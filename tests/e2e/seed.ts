@@ -505,6 +505,8 @@ export default async function seed() {
       'Omar Al Suwaidi': readOf('omar', 'rag-kit', 'fork'),
       'Daniel Novak': readOf('daniel', 'support-search', 'not_accessible'),
       'Priya Nair': readOf('priya', 'eval-notebook', 'pending'),
+      // AIV-P1-459: no commit matched to him, so "Authorship unclear", counting for nothing.
+      'Tarek Mansour': readOf('tarek', 'feature-store', 'read', 0, 17),
     };
     for (const [i, [name, source]] of cast.entries()) {
       received = new Date(Date.UTC(2026, 10, 14, 8, i));

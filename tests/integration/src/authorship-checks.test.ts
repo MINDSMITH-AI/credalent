@@ -27,7 +27,8 @@ const OTHER_JOB = '0190d4a2-0000-7000-8000-000000000b02';
 const NOW = new Date('2026-12-10T09:00:00.000Z');
 const id = (n: number) => `0190d4a2-0000-7000-8000-0000000c${String(n).padStart(4, '0')}`;
 
-// The seven stored shapes of the ticket's outline, one candidate each; Tarek never applied to the job.
+// The seven stored shapes of the ticket's outline, one candidate each, and Youssef's read with no commit matched to him
+// (AIV-P1-459); Tarek never applied to the job.
 const SARA = id(1);
 const PRIYA = id(2);
 const ARJUN = id(3);
@@ -36,6 +37,7 @@ const OMAR = id(5);
 const DANIEL = id(6);
 const RANA = id(7);
 const TAREK = id(8);
+const YOUSSEF = id(9);
 const login = (name: string) => `${name}-credalent-example`;
 const reads = [
   {
@@ -53,12 +55,20 @@ const reads = [
   { candidateId: DANIEL, label: 'support-search', githubLogin: login('daniel'), status: 'not_accessible' },
   { candidateId: RANA, label: 'eval-notebook', githubLogin: login('rana'), status: 'pending' },
   { candidateId: TAREK, label: 'checkout-e2e', githubLogin: login('tarek'), status: 'read', authored: 90, total: 100 },
+  {
+    candidateId: YOUSSEF,
+    label: 'feature-store',
+    githubLogin: login('youssef'),
+    status: 'read',
+    authored: 0,
+    total: 17,
+  },
 ] as const;
 const applied = new Map<string, string[]>(
   reads.filter((r) => r.candidateId !== TAREK).map((r) => [r.candidateId, [JOB]]),
 );
 applied.set(TAREK, [OTHER_JOB]);
-const onJob = [SARA, PRIYA, ARJUN, HUDA, OMAR, DANIEL, RANA, TAREK];
+const onJob = [SARA, PRIYA, ARJUN, HUDA, OMAR, DANIEL, RANA, TAREK, YOUSSEF];
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -142,11 +152,13 @@ describe('Scenario: Each stored status and measure has one outcome', () => {
         [OMAR, 'rag-kit', 'fork', null],
         [DANIEL, 'support-search', 'check_live', null],
         [RANA, 'eval-notebook', 'checking', null],
+        // AIV-P1-459: 0 of 17 is "Authorship unclear", not a small share.
+        [YOUSSEF, 'feature-store', 'unmatched', 0],
       ]),
     );
     // Tarek applied to another job: his read is not this job's, though the caller named him.
     expect(found.map((f) => f.candidateId)).not.toContain(TAREK);
-    expect(found).toHaveLength(7);
+    expect(found).toHaveLength(8);
   });
 
   it('a rerun of the seed stores nothing new', async () => {
@@ -205,7 +217,7 @@ describe('Scenario: Job scope, server-side', () => {
       tx.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
         values (gen_random_uuid(), ${w1}, ${HASSAN}, ${JOB}, ${ALEX})`),
     );
-    expect(await checks(HASSAN, w1)).toHaveLength(7);
+    expect(await checks(HASSAN, w1)).toHaveLength(8);
     // The grant is on one job: another job's candidates give no job to authorise against.
     await expect(as(HASSAN, w1, (ctx) => evidence.listAuthorshipChecks(ctx, OTHER_JOB, [SARA]))).rejects.toThrow(
       ForbiddenError,

@@ -5112,6 +5112,7 @@
     "outcome": {
       "own": "Their own work",
       "unclear": "Authorship unclear",
+      "unmatched": "Authorship unclear",
       "shared": "Shared work",
       "small": "Small share of the work",
       "fork": "Not their work",
@@ -5121,6 +5122,7 @@
     "reason": {
       "own": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}.",
       "unclear": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. No GitHub login supplied, so the match rests on email.",
+      "unmatched": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. {generated, plural, =0 {No commit} other {No commit beyond generated files}} could be matched to the candidate, so none of this repository counts.",
       "shared": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}.",
       "small": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. Counts as supporting evidence only."
     },

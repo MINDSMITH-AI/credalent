@@ -250,6 +250,9 @@ export const createCappedRescoreJob = (config: ReassessConfig) =>
 export const createCvLineRescoreJob = (config: ReassessConfig) =>
   reassessJob(config, 'every', 'Re-assessed so one CV line widens "up to" once.');
 
+/** Why a score fell when a repository with no commit matched to the candidate stopped counting (AIV-P1-459). */
+const UNMATCHED_AUTHORSHIP_NOTE = 'Authorship unclear: no commits matched; evidence no longer counted';
+
 /**
  * The `assessment` queue's worker jobs (AIV-P1-031): each scores the candidates an event touches against the job's
  * approved rubric version and stores a result only when it changed, as the system in the envelope's workspace.
@@ -266,28 +269,36 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       event: EvidenceMappedV1,
       inbox,
       consumer: 'assessment.evidence-mapped',
-      handle: (tx, { candidateId, jobId, rubricVersionId, mappingId, classifierVersion }, envelope) =>
-        assessForJob(
+      handle: (
+        tx,
+        { candidateId, jobId, rubricVersionId, mappingId, classifierVersion, unmatchedAuthorship },
+        envelope,
+      ) => {
+        // shortcut: English literals the score history shows as stored, like the default note above; key them in en.json
+        // when audit notes are translated (Arabic, AIV-P5).
+        const note = [
+          classifierVersion && `repository re-read: classifier version ${classifierVersion}`,
+          unmatchedAuthorship && UNMATCHED_AUTHORSHIP_NOTE,
+        ]
+          .filter(Boolean)
+          .join('; ');
+        return assessForJob(
           ports,
           tx,
           envelope.workspaceId,
           jobId,
           [candidateId],
-          {
-            cause: 'evidence',
-            causeId: mappingId,
-            // shortcut: an English literal the score history shows as stored, like the default note above; key both in
-            // en.json when audit notes are translated (Arabic, AIV-P5).
-            ...(classifierVersion && { note: `repository re-read: classifier version ${classifierVersion}` }),
-          },
+          { cause: 'evidence', causeId: mappingId, ...(note && { note }) },
           rubricVersionId,
-        ),
+        );
+      },
     } satisfies Handler<{
       candidateId: string;
       jobId: string;
       rubricVersionId: string;
       mappingId: string;
       classifierVersion?: number | undefined;
+      unmatchedAuthorship?: true | undefined;
     }>,
     {
       event: ContradictionResolvedV1,

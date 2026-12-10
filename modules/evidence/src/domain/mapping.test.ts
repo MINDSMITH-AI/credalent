@@ -160,6 +160,33 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
     expect(strengthFor(null)).toBe('medium');
   });
 
+  // AIV-P1-459: a repository with no commit matched to the candidate counts zero: no submitted link, and no claim that
+  // would widen "up to N if claims hold". The CV's own claim is judged as before.
+  // SAFETY: mutation check: removed the `source.authorship === 'unmatched'` discard from guardLinks -> this test failed
+  it('Scenario: An unmatched read adds nothing to any competency', () => {
+    const unmatched = repo({ authorship: 'unmatched' });
+    const { links, discarded } = guard(
+      [
+        link({ quote: 'authored 0 of 17 commits', strength: 'supporting', level: 2 }),
+        link({ quote: 'authored 0 of 17 commits', competencyId: COST, label: 'claim', strength: 'supporting' }),
+        link({
+          quote: 'cut cost per request by 40%',
+          sourceId: 'cv',
+          competencyId: COST,
+          label: 'claim',
+          strength: 'supporting',
+          level: 3,
+        }),
+      ],
+      [unmatched, cv],
+    );
+    expect(links.map((l) => [l.sourceId, l.provenance])).toEqual([['cv', 'claim']]);
+    expect(discarded).toEqual([
+      { competencyId: RETRIEVAL, reason: 'unmatched_authorship' },
+      { competencyId: COST, reason: 'unmatched_authorship' },
+    ]);
+  });
+
   // SAFETY: mutation check: removed the declaration cap -> "a link resting only on declarations is capped at Supporting" failed
   it('Scenario: A link resting only on declarations is capped at Supporting', () => {
     // Maria Santos's repository: .py files only under tests/ and requirements.txt; the model over-rates it.
@@ -997,6 +1024,11 @@ describe('Feature: A STRONG skill grade backs its competency with no model citat
     ['a STRONG grade whose line the model was not sent (a source too long to send)', strong, repo()],
   ])('%s backs nothing by itself', (_, grades, from) => {
     expect(guard([], [from], grades)).toEqual({ links: [], discarded: [] });
+  });
+
+  // AIV-P1-459: the grade measures a repository none of whose commits are shown to be hers.
+  it('a STRONG grade on a repository with no commit matched to the candidate backs nothing', () => {
+    expect(guard([], [source({ authorship: 'unmatched' })], strong).links).toEqual([]);
   });
 
   it('a grade whose line reads other than STRONG backs nothing, whatever the grade row says', () => {

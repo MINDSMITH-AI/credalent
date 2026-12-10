@@ -4,7 +4,7 @@
 
 ## Current priority: one job end to end, recruiter side
 
-**Before anything else, one job must work end to end for a pilot recruiter:** create a workspace, add a job and get its rubric approved, take in applications, collect and assess evidence, see the ranking and a candidate's evidence profile, request missing evidence, run a Round 1 scorecard, and record a decision in the decision pack. It must work on the Azure dev environment (real database, real Entra sign-in), not only locally. Dev and test run in Credalent's own `rg-credalent-nonprod` in UAE North with synthetic data only, and test doubles as the demo ([ADR-017](docs/adr/ADR-017-environments-and-telemetry.md)); the pilot runs in UAE North in its own group.
+**Before anything else, one job must work end to end for a pilot recruiter:** create a workspace, add a job and get its rubric approved, take in applications, collect and assess evidence, see the ranking and a candidate's evidence profile, request missing evidence, run a Round 1 scorecard, and record a decision in the decision pack. It must work on the Azure dev environment (real database, real Entra sign-in), not only locally. Dev and test run in Credalent's own `rg-credalent-nonprod` in UAE North (dev may hold real candidates and CVs that the owner or workspace members add, owner decision 10 Dec 2026, AIV-P1-460; the repository, test and demo stay synthetic), and test doubles as the demo ([ADR-017](docs/adr/ADR-017-environments-and-telemetry.md)); the pilot runs in UAE North in its own group.
 
 Rank every task by whether it moves a pilot recruiter closer to that flow safely. The candidate site and Plus come after the pilot gate.
 
