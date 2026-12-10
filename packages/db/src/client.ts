@@ -121,7 +121,11 @@ export function createDb(
   const entra = new URL(url).password ? {} : { password: () => entraToken(env), ssl: 'verify-full' as const };
   const idle = options.idleInTransactionMs && { idle_in_transaction_session_timeout: options.idleInTransactionMs };
   const connection = options.timeouts === false ? {} : { connection: { ...APP_TIMEOUTS, ...idle } };
-  const db: Db = drizzle(postgres(url, { max: options.max ?? 10, onnotice: () => {}, ...connection, ...entra }));
+  // An idle connection closes after 30 s. postgres-js keeps one for ever by default, so a revision that no longer takes
+  // traffic held its share of the app login's limit until it was torn down, and the new revision was refused it (53300).
+  const db: Db = drizzle(
+    postgres(url, { max: options.max ?? 10, idle_timeout: 30, onnotice: () => {}, ...connection, ...entra }),
+  );
   if (options.acquireTimeoutMs) db.transaction = acquiring(db.transaction.bind(db), options.acquireTimeoutMs);
   return db;
 }

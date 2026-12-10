@@ -15,6 +15,16 @@ import { redact } from './redact.ts';
 export { LISTED, registerPersonalDataKeys, type ListedValue } from './redact.ts';
 
 /**
+ * The PostgreSQL error code (SQLSTATE, five characters such as `53300` or `42501`) of a failed query, else undefined.
+ * Log it as `credalent.db.sqlstate`: a code names the kind of failure and never carries a value, while the error's own
+ * name is minified in the production bundle and its message is redacted.
+ */
+export function sqlState(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+}
+
+/**
  * The structured logger (AGENTS.md 3.13): message templates and ids only. Every line is redacted, written to stdout
  * with the active trace and span ids, and emitted to OpenTelemetry (a no-op until `initTelemetry`).
  */
