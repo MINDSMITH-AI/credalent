@@ -1,5 +1,7 @@
 import 'server-only';
+import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
+import { unstable_rethrow } from 'next/navigation';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { emailsForCandidate } from '@/server/notifications';
@@ -9,9 +11,24 @@ import { kindOf, type TimelineEmail } from '../domain/message.ts';
 /**
  * "Emails" on a candidate's profile for one job (AIV-P2-073): the emails queued to them about that job, newest first,
  * for the members who send them (`candidate.message`: admins and recruiters on the job). Null, for anyone else or a
- * person with no application on the job, and when there are none (the block is absent). Never a subject or a text.
+ * person with no application on the job, and when there are none (the block is absent), and when the read failed (logged
+ * by its error's type: the profile stands without it). Never a subject or a text.
  */
 export async function loadEmails(candidateId: string, jobId: string): Promise<TimelineEmail[] | null> {
+  try {
+    return await readEmails(candidateId, jobId);
+  } catch (error) {
+    // A 403 or a redirect to sign-in is the page's own answer, not this block's.
+    unstable_rethrow(error);
+    log.error(
+      { area: 'message-candidates', 'error.type': error instanceof Error ? error.name : 'unknown' },
+      'emails load failed',
+    );
+    return null;
+  }
+}
+
+async function readEmails(candidateId: string, jobId: string): Promise<TimelineEmail[] | null> {
   const result = await inActiveWorkspace(async (ctx) => {
     const job = await getJobs().getJob(ctx, jobId);
     if (!job) return null;
