@@ -35,11 +35,14 @@ describe('Button', () => {
   });
 
   // SAFETY: mutation check: touch h-11 -> h-10 -> the touch row failed
+  // SAFETY: mutation check: whitespace-nowrap back in the base classes -> this test failed (the wrap size stayed one line,
+  // shell-mobile 200% zoom, AIV-P1-458)
   it('wrap grows with its text from 44px, never a fixed height (AIV-P2-029)', () => {
     render(<Button size="wrap">Why is the first candidate ranked above the second?</Button>);
     const classes = classesOf(screen.getByRole('button'));
     expect(classes).toContain('min-h-11');
     expect(classes).toContain('whitespace-normal');
+    expect(classes).not.toContain('whitespace-nowrap');
     expect(classes.filter((c) => /^h-\d/.test(c))).toEqual([]);
   });
 

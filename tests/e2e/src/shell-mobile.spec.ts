@@ -81,7 +81,18 @@ for (const theme of themes) {
     test('Scenario: At 200 percent zoom nothing is cut off the page', async ({ page }) => {
       await page.setViewportSize({ width: 195, height: 400 });
       await page.goto('/app');
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      // The message names what sticks out (tag, first classes, right edge), so a failure says what to fix.
+      const { fits, past } = await page.evaluate(() => ({
+        fits: document.documentElement.scrollWidth <= window.innerWidth,
+        past: [...document.querySelectorAll('body *')]
+          .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5)
+          .slice(0, 12)
+          .map(
+            (el) =>
+              `${el.tagName.toLowerCase()} ${[...el.classList].slice(0, 4).join('.')} → ${Math.round(el.getBoundingClientRect().right)}px`,
+          ),
+      }));
+      expect(fits, `wider than 195px:\n${past.join('\n')}`).toBe(true);
     });
   });
 }
