@@ -72,9 +72,7 @@ export {
   ANSWER_FORMATS,
   ANSWER_MAX,
   answerInputSchema,
-  ATTEMPT_STATUSES,
   DISCLOSURE_MAX,
-  EXTRA_MINUTES,
   MINUTES_MAX,
   MINUTES_MIN,
   revealInputSchema,
@@ -82,8 +80,6 @@ export {
   TITLE_MAX,
   type AiPolicy,
   type AnswerFormat,
-  type AnswerInput,
-  type AttemptStatus,
   type RevealInput,
 } from '../domain/liveTask.ts';
 export { CONSENT_VERSION, type Consent, type ConsentAnswers } from '../domain/consent.ts';

@@ -14,10 +14,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, PreviewBanner, SegmentedControl } from '@credalent/ui';
 import { useId } from 'react';
-import { MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
+import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
 import { minSec, previewSchema, type AiPolicy, type LiveTaskModel, type LiveTaskView } from '../domain/liveTask.ts';
-
-const POLICIES: readonly AiPolicy[] = ['allowed_with_disclosure', 'not_allowed'];
 
 export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const t = useTranslations('liveTask');
@@ -25,14 +23,16 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const titleId = useId();
   const minutesId = useId();
   const linkId = useId();
+  const headingId = useId();
+  const libraryId = useId();
   const nameOf = (competencyId: string) => model.competencies.find((c) => c.competencyId === competencyId)?.name ?? '';
   const guideTasks = model.competencies.filter((c) => c.guideTask);
   const { preview } = model;
   return (
     <Card>
-      <section aria-labelledby="live-task" className="flex flex-col gap-4">
+      <section aria-labelledby={headingId} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="live-task" className="font-display text-section text-text">
+          <h2 id={headingId} className="font-display text-section text-text">
             {t('title')}
           </h2>
           <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
@@ -56,8 +56,8 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
           </ul>
         )}
         {!preview && model.library && (
-          <section aria-labelledby="task-library" className="flex flex-col gap-2">
-            <h3 id="task-library" className="text-body font-semibold">
+          <section aria-labelledby={libraryId} className="flex flex-col gap-2">
+            <h3 id={libraryId} className="text-body font-semibold">
               {t('libraryTitle')}
             </h3>
             {model.library.length === 0 ? (
@@ -117,7 +117,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               <p className="max-w-[72ch] whitespace-pre-line">{preview.scenario}</p>
               <SegmentedControl
                 legend={t('policyLegend')}
-                options={POLICIES.map((value) => ({ value, label: policy(value) }))}
+                options={AI_POLICIES.map((value) => ({ value, label: policy(value) }))}
                 value={preview.aiPolicy}
                 onValueChange={(value) => model.onChange({ aiPolicy: value as AiPolicy })}
               />

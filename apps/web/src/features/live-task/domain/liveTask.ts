@@ -1,10 +1,6 @@
 import {
-  ANSWER_FORMATS,
-  ANSWER_MAX,
-  DISCLOSURE_MAX,
-  MINUTES_MAX,
-  MINUTES_MIN,
-  TITLE_MAX,
+  answerInputSchema,
+  revealInputSchema,
   type AiPolicy,
   type AnswerFormat,
   type LibraryTaskView,
@@ -24,15 +20,8 @@ export const POLL_MS = 5_000;
 /** What the candidate's page posts: the token, what to do and, to save, the answer text, its format and the disclosure. */
 export const taskActionSchema = z.discriminatedUnion('op', [
   z.strictObject({ token: z.string().max(100), op: z.enum(['start', 'ask']) }),
-  z.strictObject({
-    token: z.string().max(100),
-    op: z.enum(['save', 'submit']),
-    answer: z.string().max(ANSWER_MAX),
-    format: z.enum(ANSWER_FORMATS),
-    disclosure: z.string().max(DISCLOSURE_MAX),
-  }),
+  answerInputSchema.extend({ token: z.string().max(100), op: z.enum(['save', 'submit']) }),
 ]);
-export type TaskAction = z.infer<typeof taskActionSchema>;
 
 /** `gone`: the link is not open, whatever the reason. `sent`: the answer was submitted. */
 export type TaskResult = { status: 'open'; page: TaskPage } | { status: 'sent' | 'gone' | 'limited' | 'failed' };
@@ -69,11 +58,7 @@ export function clock(ms: number) {
 export const minSec = (seconds: number) => ({ minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
 
 /** What the interviewer may change in the preview before revealing: the title, the AI-use policy and the minutes. */
-export const previewSchema = z.strictObject({
-  title: z.string().trim().min(1).max(TITLE_MAX),
-  aiPolicy: z.enum(['allowed_with_disclosure', 'not_allowed']),
-  minutes: z.number().int().min(MINUTES_MIN).max(MINUTES_MAX),
-});
+export const previewSchema = revealInputSchema.pick({ title: true, aiPolicy: true, minutes: true });
 export type Preview = z.infer<typeof previewSchema>;
 
 /** A task the interviewer may reveal: the guide's on a competency, or one from the library. */
@@ -83,14 +68,7 @@ export type TaskSource =
 /** A task shown in the preview card: exactly what the candidate will see, bar the time left and the answer box. */
 export type Candidate = Preview & { source: TaskSource; scenario: string };
 
-export const revealSchema = z.strictObject({
-  interviewId: z.uuid(),
-  source: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('guide'), competencyId: z.uuid() }),
-    z.strictObject({ kind: z.literal('library'), taskId: z.uuid() }),
-  ]),
-  ...previewSchema.shape,
-});
+export const revealSchema = revealInputSchema.extend({ interviewId: z.uuid() });
 export const attemptSchema = z.strictObject({ interviewId: z.uuid(), attemptId: z.uuid() });
 
 /** The panel's data for one interview: its competencies' names and guide tasks, and the revealed tasks. */

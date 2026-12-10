@@ -316,7 +316,9 @@ describe('Scenario: The candidate answers on the signed link without signing in'
     expect(page).toEqual({
       jobTitle: 'Senior Product Manager, Payments',
       title: 'Fix the decline mix',
-      scenario: SCENARIO,
+      // SAFETY: mutation check: sent the scenario before the time box started (pageOf without the openedAt check) -> this test failed
+      // No scenario off the clock: a fetch that runs no script cannot read the task before its time starts.
+      scenario: null,
       aiPolicy: 'allowed_with_disclosure',
       minutes: 10,
       extraMinutes: 0,
@@ -330,7 +332,7 @@ describe('Scenario: The candidate answers on the signed link without signing in'
     expect(JSON.stringify(page)).not.toMatch(/Rana|Khoury/);
     expect((await attempts())[0]).toMatchObject({ status: 'revealed' });
     at = min(1);
-    expect(await links.startTask(token)).toMatchObject({ opened: true, remainingMs: 600_000 });
+    expect(await links.startTask(token)).toMatchObject({ opened: true, remainingMs: 600_000, scenario: SCENARIO });
     // A second tab or a reload does not restart the clock.
     at = min(2);
     expect(await links.startTask(token)).toMatchObject({ remainingMs: 540_000 });

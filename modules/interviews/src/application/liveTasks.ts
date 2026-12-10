@@ -317,7 +317,9 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
 };
 
 /** What the candidate's page shows: the job and the task, never a person. The saved answer, so a reload loses nothing. */
-export type TaskPage = TaskSnapshot & {
+export type TaskPage = Omit<TaskSnapshot, 'scenario'> & {
+  /** Null until the time box starts: a fetch that runs no script (a link preview, curl) never reads the task off the clock. */
+  scenario: string | null;
   jobTitle: string;
   extraMinutes: number;
   /** The time box left; the whole suggested time (and extra) until the page opens it. */
@@ -358,7 +360,8 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
   const pageOf = (attempt: LiveTaskAttempt, jobTitle: string): TaskPage => ({
     jobTitle,
     title: attempt.title,
-    scenario: attempt.scenario,
+    // SAFETY: the task is shown only once its clock runs, so the time taken cannot start after it was read.
+    scenario: attempt.openedAt ? attempt.scenario : null,
     aiPolicy: attempt.aiPolicy,
     minutes: attempt.minutes,
     extraMinutes: attempt.extraMinutes,
@@ -371,7 +374,10 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
   });
 
   return {
-    /** The task as it stands. Writes nothing, however often it is opened (a chat app's link preview included). */
+    /**
+     * The task as it stands. Writes nothing, however often it is opened (a chat app's link preview included), and holds
+     * no scenario until `startTask` has started the time box.
+     */
     openTask: (token: string): Promise<TaskPage | null> => open(token, async (_, a, jobTitle) => pageOf(a, jobTitle)),
 
     /**

@@ -48,7 +48,8 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
         <p className={lead}>{t('lead', { jobTitle: page.jobTitle })}</p>
       </div>
       <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-1">
-        <p className="max-w-[72ch] text-[16px] leading-6 whitespace-pre-line">{page.scenario}</p>
+        {/* The server sends the scenario once the page's script has started the time box. */}
+        <p className="max-w-[72ch] text-[16px] leading-6 whitespace-pre-line">{page.scenario ?? t('loading')}</p>
         <p className="text-body font-semibold">{t(`aiPolicy.${page.aiPolicy}`)}</p>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-body text-text-2">
           <span>{t('suggested', { minutes: page.minutes })}</span>

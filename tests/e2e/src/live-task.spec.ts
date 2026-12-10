@@ -97,7 +97,8 @@ async function reveal(page: Page, name: Name, policy: string) {
   await choice.focus();
   await page.keyboard.press('Space');
   await expect(choice).toBeChecked();
-  await card.getByRole('button', { name: 'Reveal and copy link' }).click();
+  await card.getByRole('button', { name: 'Reveal and copy link' }).focus();
+  await page.keyboard.press('Enter');
   const field = panel.getByLabel('Task link to paste into the call’s chat');
   await expect(field).toHaveValue(LINK);
   const path = new URL(await field.inputValue()).pathname;
@@ -148,6 +149,8 @@ for (const [i, theme] of themes.entries())
       const response = await task.goto(path);
       expect(response?.status()).toBe(200);
       expect(response?.headers()['cache-control'] ?? '').toMatch(/no-store|no-cache|private/);
+      // The server's page holds no scenario: the task shows once the page's script has started its clock.
+      expect(await response?.text()).not.toContain(SCENARIO.slice(0, 30));
       await expect(task.getByRole('heading', { level: 1, name: 'Fix the decline mix' })).toBeVisible();
       await expect(task.getByText(SCENARIO)).toBeVisible();
       await expect(task.getByText('AI use: not allowed for this task.')).toBeVisible();
@@ -163,9 +166,10 @@ for (const [i, theme] of themes.entries())
       // The panel follows: opened by the page's script.
       await expect(panel.getByText(/^Open · \d+ min in/)).toBeVisible({ timeout: 15_000 });
 
-      // No request leaves when she switches tabs, leaves the window or pastes.
-      const posts: string[] = [];
-      task.on('request', (request) => request.method() === 'POST' && posts.push(request.url()));
+      // Switching tabs, leaving the window or pasting sends nothing of it: every request the page makes carries the
+      // answer fields only (the 15-second save may land meanwhile, so the bodies are checked, not their count).
+      const bodies: string[] = [];
+      task.on('request', (request) => request.method() === 'POST' && bodies.push(request.postData() ?? ''));
       await task.evaluate(() => {
         window.dispatchEvent(new Event('blur'));
         document.dispatchEvent(new Event('visibilitychange'));
@@ -174,7 +178,8 @@ for (const [i, theme] of themes.entries())
       await task.keyboard.insertText('pasted words');
       await box.dispatchEvent('paste');
       await task.waitForTimeout(2_000);
-      expect(posts).toEqual([]);
+      for (const body of bodies)
+        expect(body).not.toMatch(/"(?:focus|blur|visib|hidden|paste|clipboard|keystroke|key|tab)\w*"\s*:/i);
 
       // Keyboard: the format is a radio group; arrows choose "Code", Tab reaches the box, then Submit.
       const text = task.getByRole('radio', { name: 'Text' });

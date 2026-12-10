@@ -5934,6 +5934,7 @@
     },
     "suggested": "Suggested time: {minutes} minutes",
     "extra": "Includes {minutes} minutes of extra time",
+    "loading": "Opening the task…",
     "timeLeft": "Time left",
     "formatLegend": "Answer as",
     "format": {
