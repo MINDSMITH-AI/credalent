@@ -23,6 +23,7 @@ export const opsNavIcons: Record<OpsSection | 'home', ReactNode> = {
       <path d="m9 13 2.2 2.2L15.5 11" />
     </>
   ),
+  moderation: <path d="M5 21V4h11l-1.5 4L16 12H5" />,
   'master-data': <path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z" />,
   audit: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   quality: <path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z" />,

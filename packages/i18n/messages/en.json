@@ -1452,6 +1452,7 @@
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
+      "moderation": "Moderation",
       "master-data": "Competency library",
       "audit": "Audit log",
       "quality": "Scoring quality"
@@ -1992,8 +1993,78 @@
           "draft_discarded": "Master data draft discarded",
           "eval_requested": "Master data eval requested",
           "published": "Master data published"
+        },
+        "listing": {
+          "moderated": "Job listing moderated"
         }
       }
+    },
+    "moderation": {
+      "title": "Moderation",
+      "description": "Job listings, portfolio addresses and reported content waiting for a person to decide. Nothing is removed automatically.",
+      "filter": "Filter the queue",
+      "tabs": {
+        "all": "All",
+        "listings": "Job listings",
+        "portfolio": "Portfolio addresses",
+        "reports": "Reports"
+      },
+      "notYetAvailable": "Not yet available",
+      "portfolioLater": "Portfolio addresses are not yet available. They come with candidate portfolios.",
+      "reportsLater": "Reports are not yet available. Nothing can be reported yet.",
+      "jobListing": "Job listing",
+      "heading": "{title} · {workspace}",
+      "finding": {
+        "photo": "Asks for a photo. It is not evidence of ability to do the job.",
+        "age": "States an age limit of {age}. It is not evidence of ability to do the job.",
+        "photoAge": "Asks for a photo and states an age limit of {age}. Neither is evidence of ability to do the job.",
+        "pay": "Asks applicants to pay. A job must cost them nothing."
+      },
+      "fix": {
+        "photo": "the photo request",
+        "age": "the age limit",
+        "pay": "the request to pay"
+      },
+      "suggested": "{count, plural, one {Suggested: Remove {first}.} =2 {Suggested: Remove {first}, then remove {second}.} other {Suggested: Remove {first}, then remove {second}, then remove {third}.}}",
+      "decision": "Decision",
+      "chooseDecision": "Choose a decision.",
+      "choices": {
+        "no_problem": "No problem",
+        "fix_asked": "Ask for a fix",
+        "removed": "Remove"
+      },
+      "message": "Message to the owner (required)",
+      "reason": "Reason (required, shown to the owner)",
+      "review": "Review decision",
+      "reviewLabel": "Review decision for {name}",
+      "confirm": {
+        "no_problem": {
+          "title": "No problem with {name}?",
+          "body": "The listing stays published and leaves the queue. If it asks applicants to pay, search engines are told about it again."
+        },
+        "fix_asked": {
+          "title": "Ask the owner to fix {name}?",
+          "body": "The listing stays published and leaves the queue until the owner changes it."
+        },
+        "removed": {
+          "title": "Remove {name}?",
+          "body": "The listing is unpublished, so candidates no longer see it. Nothing is deleted: its applications and candidates stay as they are."
+        }
+      },
+      "emailed": "The owner is emailed your message and reason.",
+      "emailOff": "Sending is off here: tell the owner your message and reason yourself.",
+      "confirmButton": "Confirm",
+      "pending": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "footer": "Nothing changes until you confirm.",
+      "failed": "That did not go through. Nothing was changed.",
+      "done": "Decision recorded.",
+      "empty": "Nothing is waiting for a decision.",
+      "showing": "Showing {shown} of {total}. Owners are told the decision and the reason, and can appeal.",
+      "loading": "Loading the queue…",
+      "error": "We could not load the queue. Try again.",
+      "retry": "Try again"
     }
   },
   "branding": {
@@ -2752,7 +2823,8 @@
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
-      "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website."
+      "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website.",
+      "reasonListing": "You are receiving this because you created this job on Credalent."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -3033,6 +3105,24 @@
       "greetingUnnamed": "Hello,",
       "intro": "{sender} at {workspace} is writing about your application for {jobTitle}.",
       "reply": "Reply to {name}"
+    },
+    "listingModerated": {
+      "fixAsked": {
+        "subject": "A Credalent operator asked for a change to your job listing",
+        "preheader": "Your listing stays published until you change it.",
+        "heading": "Please change {job}",
+        "body": "{operator} at Credalent reviewed your job listing and asks you to change it. It stays published."
+      },
+      "removed": {
+        "subject": "Your job listing was taken off the candidate site",
+        "preheader": "Nothing was deleted. Its applications stay as they are.",
+        "heading": "{job} was taken off the candidate site",
+        "body": "{operator} at Credalent reviewed your job listing and unpublished it. Nothing was deleted: its applications and candidates stay as they are."
+      },
+      "messageLabel": "Message",
+      "reasonLabel": "Reason",
+      "quoted": "“{text}”",
+      "next": "Questions, or think this is wrong? Reply to this email and it goes to {name}."
     }
   },
   "members": {

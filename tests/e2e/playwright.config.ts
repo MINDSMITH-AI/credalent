@@ -67,6 +67,7 @@ export default defineConfig({
         /\.pilot\.spec\.ts$/,
         /publish-job\.spec\.ts$/,
         /j1-workspace-and-first-job\.spec\.ts$/,
+        /ops-moderation\.spec\.ts$/,
         /ops-catalogue-publish\.spec\.ts$/,
       ],
       use: { ...devices['Desktop Chrome'] },
@@ -75,7 +76,7 @@ export default defineConfig({
     // them and is skipped, not passed, when any gallery test fails. CI runs it with --no-deps on its own database.
     {
       name: 'publish',
-      testMatch: [/publish-job\.spec\.ts$/, /j1-workspace-and-first-job\.spec\.ts$/],
+      testMatch: [/publish-job\.spec\.ts$/, /j1-workspace-and-first-job\.spec\.ts$/, /ops-moderation\.spec\.ts$/],
       dependencies: ['gallery'],
       use: { ...devices['Desktop Chrome'] },
     },

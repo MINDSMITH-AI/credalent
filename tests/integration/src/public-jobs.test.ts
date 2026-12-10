@@ -234,7 +234,7 @@ describe('Feature: Public read model of published jobs', () => {
       with public_columns(name) as (values ('slug'), ('title'), ('job_type'), ('descriptor'), ('location'),
         ('pay_min_minor'), ('pay_max_minor'), ('pay_currency'), ('description'), ('contract'), ('work_pattern'),
         ('competencies'), ('posted_at'), ('open'), ('paused'), ('applications_open_on'), ('applications_close_on'),
-        ('workspace_id'))
+        ('moderation'), ('workspace_id'))
       select 'table ' || n.nspname || '.' || c.relname as what
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where c.relkind in ('r', 'p', 'v', 'm', 'f') and n.nspname not in ('pg_catalog', 'information_schema')

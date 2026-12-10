@@ -1,9 +1,10 @@
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import type { ModerationDecision } from '../domain/moderation.ts';
 import { APPLICATIONS_TIME_ZONE, applicationsState } from '../domain/applications.ts';
 import { candidateCompetencies, type PublicJob, type PublicJobLookup } from '../domain/public-job.ts';
 import { jobTitle } from './repository.ts';
-import { publicJob } from './schema.ts';
+import { job, publicJob } from './schema.ts';
 
 // Only the columns aivera_public is granted (grants.sql): selecting workspace_id or job_id would be refused.
 const columns = {
@@ -22,12 +23,14 @@ const columns = {
   postedAt: publicJob.postedAt,
   applicationsOpenOn: publicJob.applicationsOpenOn,
   applicationsCloseOn: publicJob.applicationsCloseOn,
+  moderation: publicJob.moderation,
 };
 
 type Row = { [K in keyof typeof columns]: (typeof publicJob.$inferSelect)[K] };
 
-const toPublicJob = ({ payMinMinor, payMaxMinor, payCurrency, competencies, ...row }: Row): PublicJob => ({
+const toPublicJob = ({ payMinMinor, payMaxMinor, payCurrency, competencies, moderation, ...row }: Row): PublicJob => ({
   ...row,
+  ...(moderation === 'no_problem' && { searchCleared: true }),
   competencies: candidateCompetencies(competencies),
   payBand:
     payMinMinor !== null && payMaxMinor !== null && payCurrency !== null
@@ -124,4 +127,36 @@ export async function listingForApplicant(tx: Tx, workspaceId: string, jobId: st
   }
   const { open, paused, slug, ...listing } = row;
   return { ...listing, slug: open && !paused ? slug : null };
+}
+
+/**
+ * The workspace's published listings no person has decided yet as they read now (#530), for the operator console's
+ * moderation queue, each with its job's creator (the owner who is told the decision). In the workspace's scoped
+ * transaction as aivera_app with the job scope set to all (composition.ts). With `jobId`, that one listing; a decision
+ * locks the job row first, as every listing write does, so no lock is needed here.
+ */
+export async function undecidedListings(tx: Tx, workspaceId: string, jobId?: string) {
+  const rows = await tx
+    .select({ ...columns, jobId: publicJob.jobId, ownerUserId: job.createdBy })
+    .from(publicJob)
+    .innerJoin(job, and(eq(job.workspaceId, publicJob.workspaceId), eq(job.id, publicJob.jobId)))
+    .where(
+      and(
+        eq(publicJob.workspaceId, workspaceId),
+        eq(publicJob.open, true),
+        eq(publicJob.paused, false),
+        isNull(publicJob.moderation),
+        jobId === undefined ? undefined : eq(publicJob.jobId, jobId),
+      ),
+    )
+    .orderBy(publicJob.postedAt, publicJob.jobId);
+  return rows.map(({ jobId: id, ownerUserId, ...row }) => ({ jobId: id, ownerUserId, job: toPublicJob(row) }));
+}
+
+/** Stores an operator's decision on the listing until its next write (#530), in the workspace's scoped transaction. */
+export async function setModeration(tx: Tx, workspaceId: string, jobId: string, decision: ModerationDecision) {
+  await tx
+    .update(publicJob)
+    .set({ moderation: decision })
+    .where(and(eq(publicJob.workspaceId, workspaceId), eq(publicJob.jobId, jobId)));
 }

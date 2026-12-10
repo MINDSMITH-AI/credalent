@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  decisionErrors,
+  type ListingDecisionView,
+  type ModerationFilter,
+  type QueueItem,
+} from '../domain/moderation.ts';
+import { ListingDecision } from './ListingDecision.tsx';
+import { ModerationQueue } from './ModerationQueue.tsx';
+
+// AIV-P5-026 (#530): the moderation queue and one listing's decision card. Synthetic: Sample Logistics LLC.
+afterEach(cleanup);
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+
+const warehouse: QueueItem = {
+  workspaceId: '0190d4a2-0000-7000-8000-0000000005a1',
+  workspaceName: 'Sample Logistics LLC',
+  jobId: '0190d4a2-0000-7000-8000-0000000005b1',
+  title: 'Warehouse Supervisor',
+  flags: [{ rule: 'photo' }, { rule: 'age', limit: 30 }],
+};
+
+/** The card with a real view model: errors appear only after Review, as the controller does. */
+function Card({ item, onConfirm }: { item: QueueItem; onConfirm: () => Promise<void> }) {
+  const [decision, setDecision] = useState<ListingDecisionView['decision']>(null);
+  const [message, setMessage] = useState('');
+  const [reason, setReason] = useState('');
+  const [reviewed, setReviewed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const errors = decisionErrors(decision, message, reason);
+  return (
+    <ListingDecision
+      item={item}
+      emailOn
+      view={{
+        decision,
+        onDecisionChange: setDecision,
+        message,
+        onMessageChange: setMessage,
+        reason,
+        onReasonChange: setReason,
+        errors: reviewed ? errors : { decision: false, message: false, reason: false },
+        open,
+        onOpenChange: (next) => {
+          setReviewed(true);
+          setOpen(next && !errors.decision && !errors.message && !errors.reason);
+        },
+        onConfirm,
+      }}
+    />
+  );
+}
+
+const showCard = (item: QueueItem, onConfirm = vi.fn(async () => {})) =>
+  render(
+    <IntlProvider {...intl}>
+      <Card item={item} onConfirm={onConfirm} />
+    </IntlProvider>,
+  );
+
+describe('Scenario: A listing that asks for a photo and an age limit', () => {
+  it('shows the finding and the suggestion, as the ticket words them', () => {
+    showCard(warehouse);
+    expect(screen.getByRole('heading', { name: 'Warehouse Supervisor · Sample Logistics LLC' })).toBeTruthy();
+    expect(
+      screen.getByText('Asks for a photo and states an age limit of 30. Neither is evidence of ability to do the job.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Suggested: Remove the photo request, then remove the age limit.')).toBeTruthy();
+  });
+
+  it('a listing that asks applicants to pay says so', () => {
+    showCard({ ...warehouse, flags: [{ rule: 'pay' }] });
+    expect(screen.getByText('Asks applicants to pay. A job must cost them nothing.')).toBeTruthy();
+    expect(screen.getByText('Suggested: Remove the request to pay.')).toBeTruthy();
+  });
+});
+
+describe('Scenario: Reason required', () => {
+  it('"Remove" with no reason shows the reason label as an error and opens no preview', async () => {
+    const onConfirm = vi.fn(async () => {});
+    showCard(warehouse, onConfirm);
+    await userEvent.click(screen.getByRole('radio', { name: 'Remove' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message to the owner (required)' }), 'Please fix it.');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Review decision for Warehouse Supervisor · Sample Logistics LLC' }),
+    );
+    const reason = screen.getByRole('textbox', { name: 'Reason (required, shown to the owner)' });
+    expect(reason.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Reason (required, shown to the owner)');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('with both filled, the preview says nothing changes until confirmed, and Confirm applies it', async () => {
+    const onConfirm = vi.fn(async () => {});
+    showCard(warehouse, onConfirm);
+    await userEvent.click(screen.getByRole('radio', { name: 'Remove' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message to the owner (required)' }), 'Please fix it.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason (required, shown to the owner)' }), 'A photo.');
+    await userEvent.click(screen.getByRole('button', { name: /^Review decision/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove Warehouse Supervisor · Sample Logistics LLC?' });
+    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
+    expect(dialog.textContent).toContain('Nothing is deleted');
+    expect(onConfirm).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+});
+
+function Queue() {
+  const [filter, setFilter] = useState<ModerationFilter>('all');
+  return (
+    <ModerationQueue
+      items={[warehouse]}
+      filter={filter}
+      onFilterChange={setFilter}
+      done={false}
+      renderItem={(item) => <p>{item.title}</p>}
+    />
+  );
+}
+
+describe('Scenario: Job listings work before portfolio addresses exist', () => {
+  it('counts job listings, and "Portfolio addresses" and "Reports" read "Not yet available", not 0', async () => {
+    render(
+      <IntlProvider {...intl}>
+        <Queue />
+      </IntlProvider>,
+    );
+    const tabs = screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent);
+    expect(tabs).toEqual([
+      'All 1',
+      'Job listings 1',
+      'Portfolio addresses Not yet available',
+      'Reports Not yet available',
+    ]);
+    expect(screen.getByText('Warehouse Supervisor')).toBeTruthy();
+    expect(
+      screen.getByText('Showing 1 of 1. Owners are told the decision and the reason, and can appeal.'),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: /Portfolio addresses/ }));
+    expect(screen.getByText(/Portfolio addresses are not yet available/)).toBeTruthy();
+    expect(screen.queryByText('Warehouse Supervisor')).toBeNull();
+  });
+});

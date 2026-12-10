@@ -144,6 +144,7 @@ const MESSAGES = {
   application_day: 'An application day is a real calendar day.',
   application_days_order: 'The closing day cannot be before the opening day.',
   application_close_past: 'Choose a closing day that is today or later.',
+  not_in_queue: 'This listing is no longer waiting for a decision. Reload to see the queue.',
 } as const;
 
 export type JobErrorCode = keyof typeof MESSAGES;

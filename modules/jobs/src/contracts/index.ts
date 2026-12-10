@@ -41,6 +41,7 @@ import type {
 } from '../domain/job.ts';
 import type { ApplyCompetency } from '../domain/apply.ts';
 import type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
+import type { ListingFlag, ModerationDecisionInput } from '../domain/moderation.ts';
 
 export {
   CATALOGUE_KEY,
@@ -166,6 +167,8 @@ export {
 } from '../domain/applications.ts';
 export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
 export { indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from '../domain/seo.ts';
+export { MODERATION_DECISIONS, moderationDecisionSchema } from '../domain/moderation.ts';
+export type { ListingFlag, ModerationDecision, ModerationDecisionInput } from '../domain/moderation.ts';
 export type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 
 /**
@@ -564,6 +567,39 @@ export interface ApplyReads {
 export interface JobCounts {
   /** Every job of the workspace, any stage; 0 for an unknown workspace. */
   countJobs(workspaceId: string): Promise<number>;
+}
+
+/** A published listing a rule flagged and no person has decided yet (#530): its public words only, and the owner's id. */
+export type FlaggedListing = {
+  jobId: string;
+  /** The job's creator, the owner who is told the decision (an opaque identity user id). */
+  ownerUserId: string;
+  slug: string;
+  title: string;
+  postedAt: Date;
+  flags: ListingFlag[];
+};
+
+/**
+ * The operator console's moderation of job listings (AIV-P5-026, #530), for `/ops` only: each call in the workspace's own
+ * withWorkspace as the app role (ADR-012 point 6). Callers check the platformOperator policy first; `decide` is called
+ * only from server/operator.ts (architecture rule `operator-only-writes`). The rules only fill the queue: nothing is
+ * removed without a person's decision.
+ */
+export interface ListingModeration {
+  /** The workspace's published, not paused listings a rule flags and no person has decided as they read now. */
+  listFlagged(workspaceId: string): Promise<FlaggedListing[]>;
+  /**
+   * An operator's decision, validated by `moderationDecisionSchema`: "No problem" (a payment-flagged listing may then be
+   * offered to search engines), "Ask for a fix" (stays published) or "Remove" (unpublished as AIV-P1-015 does, never
+   * deleted). Stored until the listing next changes; `alongside` (the owner's email) runs in the same transaction, then
+   * `listing.moderated` is audited in the platform and workspace logs, last. `JobError('not_in_queue')` when the listing
+   * is no longer published, flagged and undecided.
+   */
+  decideListing(
+    input: { operatorId: string; workspaceId: string; jobId: string } & ModerationDecisionInput,
+    alongside?: (tx: Tx) => Promise<void>,
+  ): Promise<void>;
 }
 
 /**

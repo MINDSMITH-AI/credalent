@@ -10,6 +10,11 @@ export type PublicJob = Omit<PublicListing, 'descriptor'> & {
   /** The public address, e.g. "senior-ai-engineer-3f9a1c0b2d4e"; never the internal id. */
   slug: string;
   postedAt: Date;
+  /**
+   * A person chose "No problem" in moderation (#530) for the listing as it reads now: the payment rule no longer keeps
+   * it from search engines. Never leaves in `toPublicJobJson`.
+   */
+  searchCleared?: true;
 };
 
 /**
@@ -73,5 +78,5 @@ export const candidateCompetencies = (
     candidateEvidence: candidateEvidence ?? null,
   }));
 
-export const toPublicJobJson = (job: PublicJob): PublicJobJson =>
+export const toPublicJobJson = ({ searchCleared: _cleared, ...job }: PublicJob): PublicJobJson =>
   publicJobJson.parse({ ...job, postedAt: job.postedAt.toISOString() });

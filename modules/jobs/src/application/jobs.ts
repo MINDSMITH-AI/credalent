@@ -148,7 +148,7 @@ export type Ports = {
   publishRubricApproved(ctx: WorkspaceContext, event: RubricApprovedEvent): Promise<void>;
   /** Writes `JobPublished.v1` or `JobUnpublished.v1` to the jobs outbox in `ctx.tx` (AIV-P1-015). */
   publishListingChange(
-    ctx: WorkspaceContext,
+    ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
     event: { listed: boolean; jobId: string; occurredAt: Date },
   ): Promise<void>;
   /** The audit contract's `record` in `ctx.tx`; always the last write before commit (AGENTS.md 3.6). */
@@ -225,6 +225,27 @@ function changedDays(job: Job, input: ApplicationDaysInput): ApplicationDays | n
     : next;
 }
 
+/**
+ * Takes a published job off the candidate site (AIV-P1-015): unpublished with its descriptor kept, its listing closed,
+ * `JobUnpublished.v1` queued. Never a delete: applications, candidates and scores are untouched. The caller has
+ * authorised and locked the job, and audits; the operator's "Remove" in moderation (#530) takes the same path.
+ */
+export async function unlist(
+  { storeFor, publishListingChange }: Pick<Ports, 'storeFor' | 'publishListingChange'>,
+  ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
+  job: Job,
+  at: Date,
+) {
+  const store = storeFor(ctx.tx);
+  await store.setPublication(ctx.workspaceId, job.id, {
+    published: false,
+    publicDescriptor: job.publicDescriptor,
+    publishedAt: job.publishedAt,
+  });
+  await store.closePublicJob(ctx.workspaceId, job.id);
+  await publishListingChange(ctx, { listed: false, jobId: job.id, occurredAt: at });
+}
+
 export function jobsUseCases({
   storeFor,
   authorize,
@@ -283,14 +304,7 @@ export function jobsUseCases({
 
   /** Takes a published job off the candidate site and audits it; the caller has authorised and locked the job. */
   async function takeDown(ctx: WorkspaceContext, job: Job) {
-    const store = storeFor(ctx.tx);
-    await store.setPublication(ctx.workspaceId, job.id, {
-      published: false,
-      publicDescriptor: job.publicDescriptor,
-      publishedAt: job.publishedAt,
-    });
-    await store.closePublicJob(ctx.workspaceId, job.id);
-    await publishListingChange(ctx, { listed: false, jobId: job.id, occurredAt: now() });
+    await unlist({ storeFor, publishListingChange }, ctx, job, now());
     await audit(ctx, {
       action: 'job.unpublished',
       subject: { type: 'job', id: job.id },

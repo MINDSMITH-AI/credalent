@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicJob } from './public-job.ts';
-import { asksApplicantsToPay, indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from './seo.ts';
+import {
+  ageLimitIn,
+  asksApplicantsToPay,
+  asksForPhoto,
+  indexableJobs,
+  jobPosting,
+  listingAsksToPay,
+  offeredToSearch,
+} from './seo.ts';
 
 const NOW = new Date('2026-12-10T08:00:00Z');
 const origin = 'https://credalent.example';
@@ -159,6 +167,62 @@ describe('Scenario: A job that asks applicants to pay (the payment rule, #530)',
   it('the job titled "Payments" is not flagged', () => {
     expect(listingAsksToPay({ ...job, title: 'Senior Product Manager, Payments' })).toBe(false);
   });
+});
+
+describe('Scenario: "No problem" in moderation releases a payment-flagged listing (#530)', () => {
+  // SAFETY: mutation check: heldFromSearch ignored searchCleared -> this test failed
+  it('a cleared listing is offered to search engines and listed in the sitemap', () => {
+    const flagged = { ...job, description: 'Applicants pay a AED 200 processing fee' };
+    const cleared = { ...flagged, searchCleared: true as const };
+    expect(offeredToSearch(cleared, NOW)).toBe(true);
+    expect(indexableJobs([flagged, cleared], false)).toEqual([cleared]);
+  });
+});
+
+describe('Scenario: A listing that asks for a photo (#530)', () => {
+  it.each([
+    'Send your CV with a recent photo',
+    'Please attach a passport-size photo',
+    'Include a professional headshot with your application',
+    'Photo required',
+    'A colour photograph is mandatory',
+    'Upload your picture with the form',
+  ])('matches "%s"', (phrase) => expect(asksForPhoto(phrase)).toBe(true));
+
+  it.each([
+    'Photographer for product shoots',
+    'Experience with photo editing in Photoshop',
+    'Bring photo ID on your first day',
+    'Upload product photos to the catalogue',
+    'Do not send a photo',
+    'No photo needed',
+    'You will manage our picture library',
+  ])('does not match "%s"', (phrase) => expect(asksForPhoto(phrase)).toBe(false));
+});
+
+describe('Scenario: A listing that states an age limit (#530)', () => {
+  it.each([
+    ['Age limit of 30', 30],
+    ['Age limit: 35', 35],
+    ['Maximum age 40', 40],
+    ['Age: below 30', 30],
+    ['Candidates under the age of 30 only', 30],
+    ['Not older than 35 years', 35],
+    ['30 years or under', 30],
+    ['Aged 22-30', 30],
+    ['Aged between 25 and 35', 35],
+  ])('"%s" states %i', (phrase, age) => expect(ageLimitIn(phrase)).toBe(age));
+
+  it.each([
+    'Minimum age 18 (UAE labour law)',
+    'Aged 18 or over',
+    '5+ years of experience',
+    'Replies in under 30 minutes',
+    'Manage a team of up to 30',
+    'Teach pupils aged 11 to 14',
+    'Average 20-30 tickets a day',
+    'There is no age limit',
+  ])('does not match "%s"', (phrase) => expect(ageLimitIn(phrase)).toBeNull());
 });
 
 describe('Scenario: while PILOT_MODE is on no job is listed', () => {

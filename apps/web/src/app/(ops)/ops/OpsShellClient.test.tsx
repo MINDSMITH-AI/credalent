@@ -53,11 +53,12 @@ describe('The console shell', () => {
       'Overview',
       'Workspaces',
       'Approvals',
+      'Moderation',
       'Competency library',
       'Audit log',
       'Scoring quality',
     ]);
-    expect(nav().textContent).not.toMatch(/Coming later|Master data|Billing|Moderation|Credalent operations/);
+    expect(nav().textContent).not.toMatch(/Coming later|Master data|Billing|Credalent operations/);
   });
 
   it('marks the current section, also for a nested page', () => {

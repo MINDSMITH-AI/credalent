@@ -16,7 +16,8 @@ import { catalogueLive } from './application/catalogue-live.ts';
 import { catalogueEval, runDraftEval, type EvalKeys, type EvalOutcome } from './application/catalogue-eval.ts';
 import { domainDetection } from './application/detect-domain.ts';
 import { competencyDrafting } from './application/draft-competencies.ts';
-import { jobsUseCases } from './application/jobs.ts';
+import { jobsUseCases, type Ports } from './application/jobs.ts';
+import { listingModeration } from './application/moderation.ts';
 import {
   CatalogueEvalRequestedV1,
   JobPublishedV1,
@@ -30,6 +31,7 @@ import {
   type DomainDetecting,
   type JobCounts,
   type JobsContract,
+  type ListingModeration,
   type PublicJobsContract,
 } from './contracts/index.ts';
 import { readPublishedCatalogue } from './infrastructure/catalogue.ts';
@@ -44,6 +46,8 @@ import {
   findBySlug,
   listingForApplicant,
   listOpen,
+  setModeration,
+  undecidedListings,
   workspaceOfOpenSlug,
 } from './infrastructure/public-reads.ts';
 import {
@@ -55,6 +59,15 @@ import {
   jobTitle,
 } from './infrastructure/repository.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
+
+// A job may be published and unpublished many times: each change is its own event.
+const publishListingChange: Ports['publishListingChange'] = (ctx, { listed, jobId, occurredAt }) =>
+  enqueue(ctx.tx, outbox, listed ? JobPublishedV1 : JobUnpublishedV1, {
+    workspaceId: ctx.workspaceId,
+    payload: { jobId },
+    dedupeKey: `${listed ? 'job-published' : 'job-unpublished'}:${jobId}:${occurredAt.toISOString()}`,
+    occurredAt,
+  });
 
 /**
  * Every call runs in the request's `withWorkspace` transaction (`ctx.tx`), so no pool is needed here.
@@ -79,14 +92,7 @@ export function createJobs(
         dedupeKey: `rubric-approved:${payload.rubricVersionId}`,
         occurredAt,
       }),
-    // A job may be published and unpublished many times: each change is its own event.
-    publishListingChange: (ctx, { listed, jobId, occurredAt }) =>
-      enqueue(ctx.tx, outbox, listed ? JobPublishedV1 : JobUnpublishedV1, {
-        workspaceId: ctx.workspaceId,
-        payload: { jobId },
-        dedupeKey: `${listed ? 'job-published' : 'job-unpublished'}:${jobId}:${occurredAt.toISOString()}`,
-        occurredAt,
-      }),
+    publishListingChange,
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     newId: () => uuidv7(),
@@ -150,6 +156,30 @@ export function createApplyReads(db: Db, now: () => Date = () => new Date()): Ap
 /** The operator console's job count (ADR-012 point 6), each call in the workspace's own scoped transaction. */
 export function createJobCounts(db: Db): JobCounts {
   return { countJobs: (workspaceId) => withWorkspace(db, workspaceId, (tx) => countJobs(tx, workspaceId)) };
+}
+
+/**
+ * The operator console's moderation of job listings (AIV-P5-026, #530): each call in the workspace's own scoped
+ * transaction as the app role, with the job scope set to all for that transaction only (ADR-012 point 6).
+ */
+export function createListingModeration(
+  db: Db,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+): ListingModeration {
+  return listingModeration({
+    inWorkspace: (workspaceId, work) =>
+      withWorkspace(db, workspaceId, async (tx) => {
+        await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+        return work(tx);
+      }),
+    storeFor: jobStore,
+    publishListingChange,
+    undecided: undecidedListings,
+    setModeration,
+    audit,
+    now,
+  });
 }
 
 /**
