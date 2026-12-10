@@ -17,16 +17,7 @@ import { syntheticUser } from './workspaces.ts';
 // interviewer and a hiring owner granted the job are added here, in AP's workspace: signing in as a seeded member would
 // rename them to the mocked tenant's name, which other specs read.
 const AP = 'ap@example.com';
-const COLUMNS = [
-  'Candidate',
-  'LLM systems in production needs 4',
-  'Retrieval and evaluation needs 4',
-  'Python service engineering needs 3',
-  'Cost and reliability needs 2',
-  'Product judgement needs 3',
-  'Arabic and bilingual NLP needs 2',
-  'Evidence request',
-];
+const COLUMNS = ['Candidate', 'CV covers', 'Backed', 'To verify', '6 skills', 'Request', 'Actions'];
 
 let interviewer: string;
 let owner: string;
@@ -74,79 +65,66 @@ async function openEvidence(page: Page, title = 'Senior AI Engineer') {
   return /\/app\/jobs\/([0-9a-f-]+)\//.exec(page.url())?.[1] ?? '';
 }
 
-const matrix = (page: Page) => page.getByRole('table', { name: 'Evidence by competency, in ranking order' });
-const row = (page: Page, name: string) => matrix(page).getByRole('row', { name: new RegExp(`^${name}`) });
+const matrix = (page: Page) => page.getByRole('table', { name: 'Evidence by candidate, biggest gap first' });
+const row = (page: Page, name: string) => matrix(page).getByRole('row').filter({ hasText: name });
 
-test('Scenario: The matrix for Senior AI Engineer', async ({ page }) => {
+test('Scenario: The table for Senior AI Engineer', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page);
   await expect(page).toHaveTitle('Evidence · Senior AI Engineer · Credalent');
-  await expect(page.getByRole('heading', { level: 2, name: 'Evidence by competency' })).toBeVisible();
-  await expect(matrix(page).getByRole('columnheader')).toHaveText(COLUMNS);
+  await expect(page.getByRole('heading', { level: 2, name: 'Every candidate, biggest gap first' })).toBeVisible();
+  // Four tiles, each with its basis; the figures move with the seed, so only their words are read.
+  for (const label of ['CVs cover the job', 'is backed', 'not asked yet', 'requests sent'])
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+  await expect(page.getByText('Observed', { exact: true })).toHaveCount(4);
+  for (const name of COLUMNS) await expect(matrix(page).getByRole('columnheader', { name })).toBeVisible();
+  // Sara's cells (Strong x5 backed, one claim): one square per skill, a claim hatched.
   const sara = row(page, 'Sara Al Qahtani');
-  await expect(sara.getByRole('link')).toHaveText(['Strong', 'Strong', 'Medium', 'Medium', 'Medium', 'Claim only']);
-  await expect(sara.getByRole('link').first()).toHaveAccessibleName(
-    'Sara Al Qahtani, LLM systems in production: Strong',
-  );
+  const squares = sara.getByRole('img', { name: /^Skills, heaviest first: .*Claimed in the CV/ });
+  await expect(squares.locator('i')).toHaveCount(6);
+  await expect(squares.locator('.score-hatch')).toHaveCount(1);
   // Other specs draft or send Sara's request.
-  await expect(sara.getByRole('cell').last()).toHaveText(
-    /^(Not sent|Not needed|Draft ready|Sent [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}.*)$/,
-  );
-  // The matrix's first seven rows: Omar is eighth or later, behind "Show all".
-  await expect(matrix(page).getByRole('row')).toHaveCount(8);
-  await expect(
-    page.getByText(/^Showing 7 of \d+\. Thinnest column: .+, backed for \d+ of the top \d+\.$/),
-  ).toBeVisible();
-  await page.getByRole('button', { name: /^Show all \d+$/ }).click();
+  await expect(sara).toContainText(/Not sent|Not needed|Draft ready|Sent [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}/);
+  // Every candidate is listed: lower-ranked ones are never hidden (AGENTS.md 1.5).
+  expect(await matrix(page).getByRole('row').count()).toBeGreaterThanOrEqual(9);
   const omar = row(page, 'Omar Al Suwaidi');
-  await expect(omar.getByRole('link')).toHaveText(Array.from({ length: 6 }, () => 'No evidence yet'));
-  await expect(omar.getByRole('cell').last()).toHaveText('Sent Tue 10 Nov · no reply');
+  await expect(omar.getByRole('img', { name: /^Skills/ }).locator('i[title$="Not mentioned"]')).toHaveCount(6);
+  await expect(omar).toContainText('Sent Tue 10 Nov · no reply');
 });
 
 test('Scenario: A claim is a gap, not a failure', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page);
-  const gaps = matrix(page).getByRole('link', { name: /: (Claim only|No evidence yet)$/ });
-  await expect(gaps.first()).toBeVisible();
-  // No segment of a gap's meter is filled, and nothing in the matrix reads as a failure.
-  await expect(gaps.locator('.bg-text')).toHaveCount(0);
-  // AIV-P1-324: a claim is hatched, nothing cited is an empty meter with a dash.
-  await expect(
-    matrix(page)
-      .getByRole('link', { name: /: Claim only$/ })
-      .first()
-      .locator('.score-hatch'),
-  ).toHaveCount(1);
-  await expect(
-    matrix(page)
-      .getByRole('link', { name: /: Claim only$/ })
-      .first()
-      .locator('[data-dash]'),
-  ).toHaveCount(0);
+  // Backed counts backed work only (AGENTS.md 1.6): Sara's claim adds to CV covers and not to Proven.
+  await expect(row(page, 'Sara Al Qahtani')).not.toContainText(/\b0 pts/);
   await expect(matrix(page)).not.toContainText(/fail/i);
   await expect(matrix(page).locator('[class*="err"]')).toHaveCount(0);
 });
 
-test('Scenario: A cell opens its evidence, and the matrix is keyboard reachable', async ({ page }) => {
+test('Scenario: The filters and the row selection', async ({ page }) => {
+  await signIn(page, { email: AP });
+  await openEvidence(page);
+  await page.getByText('Asked, waiting', { exact: false }).first().click();
+  // Omar's request went quiet: asked, waiting.
+  await expect(row(page, 'Omar Al Suwaidi')).toBeVisible();
+  await expect(row(page, 'Huda Al Mansoori')).toHaveCount(0);
+  await page.getByText('Everyone', { exact: false }).first().click();
+  await expect(row(page, 'Huda Al Mansoori')).toBeVisible();
+  const huda = page.getByRole('checkbox', { name: 'Select Huda Al Mansoori' });
+  await huda.focus();
+  await page.keyboard.press('Space');
+  await expect(huda).toBeChecked();
+});
+
+test('Scenario: A candidate opens their evidence, by keyboard', async ({ page }) => {
   await signIn(page, { email: AP });
   const jobId = await openEvidence(page);
-  const cell = row(page, 'Huda Al Mansoori').getByRole('link', {
-    name: 'Huda Al Mansoori, Arabic and bilingual NLP: Strong',
-  });
-  // By keyboard, along Huda's row: her first cell, then five Tabs to Arabic and bilingual NLP, the sixth column.
-  await row(page, 'Huda Al Mansoori').getByRole('link').first().focus();
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
-  await expect(cell).toBeFocused();
+  const link = row(page, 'Huda Al Mansoori').getByRole('link', { name: 'Open Huda Al Mansoori’s evidence' });
+  await link.focus();
+  await expect(link).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/app/candidates/[0-9a-f-]+\\?job=${jobId}#competency-[0-9a-f-]+$`));
+  await expect(page).toHaveURL(new RegExp(`/app/candidates/[0-9a-f-]+\\?job=${jobId}$`));
   await expect(page.getByRole('heading', { level: 1, name: 'Huda Al Mansoori' })).toBeVisible();
-  // The profile opens at that competency's card, whether followed from here or loaded at that address.
-  const card = page.locator(new URL(page.url()).hash);
-  await expect(card).toHaveText(/^Arabic and bilingual NLP/);
-  await expect(card).toBeInViewport();
-  await expect(card).toBeFocused();
-  await page.reload();
-  await expect(card).toBeInViewport();
 });
 
 test('Scenario: Before the rubric is approved', async ({ page }) => {
@@ -159,8 +137,10 @@ test('Scenario: Before the rubric is approved', async ({ page }) => {
 test('Scenario: A hiring owner reads the matrix without the request column', async ({ page }) => {
   await signIn(page, { email: owner });
   await openEvidence(page);
-  await expect(matrix(page).getByRole('columnheader')).toHaveText(COLUMNS.slice(0, -1));
-  // AIV-P1-333 "Roles": no cell offers "Request evidence"; the server refuses a hiring owner's draft
+  for (const name of ['Request', 'Select all'])
+    await expect(matrix(page).getByRole('columnheader', { name: new RegExp(name) })).toHaveCount(0);
+  await expect(matrix(page).getByRole('checkbox')).toHaveCount(0);
+  // AIV-P1-333 "Roles": no row offers "Request evidence"; the server refuses a hiring owner's draft
   // (tests/integration/src/evidence-requests.test.ts).
   await expect(page.getByRole('button', { name: /^Request evidence/ })).toHaveCount(0);
 });

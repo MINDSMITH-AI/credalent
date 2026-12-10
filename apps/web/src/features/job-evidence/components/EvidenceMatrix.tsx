@@ -1,87 +1,176 @@
 'use client';
-// The Evidence stage (AIV-P1-105), ported from docs/01-design/artboards/Evidence.dc.html. Deviations:
-// - "Request evidence from N" (AIV-P1-107) sits on the section's title row, not in the job header's actions: the
-//   header is the job layout's, which a page's data cannot reach. Its preview is the shared evidence request preview,
-//   under the title as drawn, with each person's message shown (see EvidenceRequestPreview's own deviations). It is
-//   left out for hiring owners, as the request column is, and while nothing is drafted (AIV-P1-333): a disabled button
-//   with an instruction pointing back at this page helped nobody.
-// - AIV-P1-333: a cell resting on a claim has a compact "Request evidence" under its strength, which the artboard does
-//   not draw: it opens that candidate's draft in the shared preview (one request per candidate and job, asking for
-//   every claim still open), and nothing is sent until the person confirms. Left out for hiring owners, as the request
-//   column is, and on a cell with nothing cited (`requestable`'s shortcut).
-// - While any candidate has nothing backed and has not yet been sent a request, the next-step card reads "Next: request
-//   evidence from N candidates with nothing backed" with a secondary "Request evidence" (its preview sends nothing until
-//   confirmed), in place of "Ready for the next step" and its Calibrate line (AIV-P1-278). Secondary, so the title
-//   row's button stays the one primary.
-// - A row with no open request reads "Not sent" until something is backed and every mandatory competency
-//   meets its need, then "Not needed" (AIV-P1-278); never "Not needed yet" for someone with nothing backed.
-// - The "Authorship checks" card is its own panel under this one (AIV-P1-106, features/evidence).
-// - Columns carry the rubric's competency names ("LLM systems in production"), not the artboard's short names: the
-//   rubric has no short name. "needs N" sits on the same line: DataTable headers are text.
-// - The shared StrengthMeter puts its segments beside the word, not above it.
-// - A competency with nothing cited reads "No evidence yet", drawn apart from a claim: calling it a claim would invent one.
-// - "Ready for the next step" says "Top 10 are assessed", not "assessed and checked" (authorship is the panel under it),
-//   and shows only once ten candidates are ranked and every one has something backed (AIV-P1-278). Its line says
-//   "Check the ranking, then choose who to interview", not "Calibrate…": Calibrate is blocked in the pilot (AIV-P1-279, AIV-P2-071).
-// - The request column is left out for hiring owners: evidence requests are admins' and recruiters'.
+// The Evidence stage, redesigned (owner, Dec 2026) from docs/01-design/artboards/EvidenceNum.dc.html, "4.3b Evidence,
+// numeric". It replaces the strength-word matrix of AIV-P1-105 (Evidence.dc.html). Deviations:
+// - "Verified" square left out: no verified level exists, and nothing is called verified without a second independent
+//   source (AGENTS.md 1.6). A square is Supported (Supporting or better), Claimed in the CV (a claim) or Not mentioned.
+// - Authorship column left out: there is no job-wide authorship read; the panel under this one (AIV-P1-106) has it.
+// - "Walk through live" and the per-row reminder buttons are not drawn: a reminder has no action yet (AIV-P1-040), and
+//   "walk through live" would open the same draft as the mail button (the Authorship panel under the table has it).
+// - "Request evidence from N" sits on the section's title row, not beside the page title (the job layout's header).
+// - The request line is plain text with no status icon or info/ok colour (status colour needs icon and word; a later pass).
+// - Column-header tooltips are not ported (a hover is no help on touch); the footer says what the figures count.
+// - Copy: "Not asked" reads "Not sent" or "Not needed" (AIV-P1-278), "work we checked" reads "work that can be inspected",
+//   and the page subtitle is the section intro. A row links to the candidate's profile, not to one competency's card.
+// - "Backed" is the weighted share of skills with Supporting work or better; it is not the ranking's backed score, which
+//   also reads each skill's level against its need.
+// - "Proof by skill" and the "Authorship checks" card beside it are not drawn as the artboard has them: the second is the
+//   panel under the table (features/evidence); a per-skill backed count is a later ticket.
+// - The four stat tiles are the shared StatTile (ink only, with a value-basis marker), not the artboard's orange tile.
+// - The filters are the shared FilterTabs (one Tab stop, arrow keys), not four pressed buttons; the stage bar and the
+//   page title are the job layout's, not this page's.
+// - "CV covers", "Backed" and "To verify" are computed in the browser from the rubric weights and each cell's strength
+//   (`coverage`); a claim counts zero in Backed (AGENTS.md 1.6). They never feed ranking. The bar is drawn here: the
+//   score bar's track is not exported and its caption does not fit two figure columns.
+// - Checkboxes, "Request evidence from N" (the selected rows, else the drafted ones) and each row's mail button open the
+//   shared evidence request preview; nothing is sent until the person confirms. Hiring owners get no checkboxes, filters,
+//   request tiles, request column or mail buttons (evidence requests are admins' and recruiters').
+// - The table shows every candidate, biggest gap first (ties in ranking order); it scrolls sideways inside its box on a
+//   phone. The mail button shows only while no request is sent.
+// - A row with no open request reads "Not sent" until something is backed and every mandatory need is met, then "Not
+//   needed" (AIV-P1-278); a request line has no "reminded" date until the follow-up worker (AIV-P1-040).
+// - While candidates have nothing backed and have not been sent a request, the next-step card says so (AIV-P1-278);
+//   "Ready for the next step" shows only with ten ranked and every one with something backed.
 // - Waiting for approval reads "Starts after scoring guide approval" (the code's one name, DESIGN.md), not "rubric".
-// - A request line has no "· reminded <date>": no reminder is recorded until the follow-up worker (AIV-P1-040).
-// - The first 7 rows show, then "Show all N", as on the ranking: lower-ranked candidates stay reachable (AGENTS.md 1.5).
-// - Competency columns are start-aligned, as DataTable aligns every column, not centred.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, DataTable, IconButton, StrengthMeter, buttonClassName, type DataTableColumn } from '@credalent/ui';
-import { MailQuestion } from 'lucide-react';
+import {
+  Button,
+  DataTable,
+  FilterTabs,
+  IconButton,
+  StatTile,
+  buttonClassName,
+  type DataTableColumn,
+} from '@credalent/ui';
+import { FileText, MailQuestion } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { competencyAnchor, profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import {
+  FILTERS,
   noRequestKey,
-  requestable,
+  requestGroup,
+  skillState,
   type EvidenceColumn,
   type EvidenceMatrixView,
-  type EvidenceRow,
   type RequestLine,
+  type ScoredRow,
+  type SkillState,
 } from '../domain/jobEvidence.ts';
 
 type EvidenceMatrixProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | EvidenceMatrixView;
-  /** A cell's "Request evidence" (AIV-P1-333), for admins and recruiters only; the draft checks it again. */
-  onRequestCell?: ((row: EvidenceRow) => void) | undefined;
+  /** A row's mail button (not yet asked): that candidate's draft in the preview, for admins and recruiters only. */
+  onRequestRow?: ((row: ScoredRow) => void) | undefined;
   /** "Request evidence from N" and its preview, for admins and recruiters only; the send checks it again. */
   request?: { count: number; onPreview: () => void; preview: ReactNode } | undefined;
   /** The next step's "Request evidence" for those with nothing backed: a preview that sends nothing (AIV-P1-278). */
   onRequestUnbacked?: (() => void) | undefined;
 };
 
-// Module-level cell renderers (stable across renders); the component adds the translated headers.
-const nameCell = (row: EvidenceRow) => <NameCell row={row} />;
-const strengthCell =
-  (jobId: string, column: EvidenceColumn, onRequest: ((row: EvidenceRow) => void) | undefined) =>
-  (row: EvidenceRow) => <StrengthCell row={row} jobId={jobId} column={column} onRequest={onRequest} />;
-// Only the short "Not sent" / "Not needed" text stays on one line; "Sent 18 Nov · no reply" may wrap.
-const requestClass = (status: string) => (status === 'none' ? 'whitespace-nowrap text-text-2' : 'text-text-2');
-const requestCell = (row: EvidenceRow) =>
-  row.request ? (
-    <span className={requestClass(row.request.status)}>
-      <RequestText request={row.request} needsMet={row.needsMet} />
-    </span>
-  ) : null;
+// Squares are ink: Supported solid at 55%, a claim hatched (as the score bar's claim stripe), not mentioned empty.
+const squareClass: Record<SkillState, string> = {
+  supported: 'bg-text/55',
+  claimed: 'score-hatch',
+  none: 'border border-border-strong bg-surface',
+};
+const Square = ({ state, title }: { state: SkillState; title?: string }) => (
+  <i title={title} className={`inline-block size-3.25 rounded-xs ${squareClass[state]}`} />
+);
 
-export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestCell }: EvidenceMatrixProps) {
+type T = ReturnType<typeof useTranslations<'jobEvidence'>>;
+
+/** The table's columns, built outside the component so each cell renderer is stable across renders. */
+function evidenceColumns(
+  t: T,
+  ready: EvidenceMatrixView | null,
+  onRequestRow: ((row: ScoredRow) => void) | undefined,
+): DataTableColumn<ScoredRow>[] {
+  const jobId = ready?.jobId ?? '';
+  // profileHref builds the path from opaque ids, which typed routes cannot check.
+  const profile = (row: ScoredRow) => profileHref(row.personId, jobId) as Route;
+  const nameOf = (row: ScoredRow) => row.name ?? t('unnamed');
+  return [
+    {
+      id: 'candidate',
+      header: t('candidate'),
+      cell: (row) => (
+        <Link href={profile(row)} className="font-semibold text-text hover:underline">
+          {nameOf(row)}
+        </Link>
+      ),
+    },
+    { id: 'covers', header: t('covers'), cell: (row) => <CoversCell row={row} /> },
+    {
+      id: 'backed',
+      header: t('backed'),
+      cell: (row) => <b className="font-display text-section tabular-nums">{t('percent', { value: row.backed })}</b>,
+    },
+    {
+      id: 'toVerify',
+      header: t('toVerify'),
+      cell: (row) => (
+        <span className="tabular-nums">
+          <b className="font-display text-section">{row.toVerify}</b>{' '}
+          <span className="text-meta text-text-2">{t('pts')}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'skills',
+      header: t('skills', { count: ready?.columns.length ?? 0 }),
+      cell: (row) => <Squares row={row} columns={ready?.columns ?? []} />,
+    },
+    ...(ready?.requests
+      ? [
+          {
+            id: 'request',
+            header: t('request'),
+            cell: (row: ScoredRow) =>
+              row.request && (
+                <span className={requestGroup(row) === 'notAsked' ? 'whitespace-nowrap text-text-2' : 'text-text-2'}>
+                  <RequestText request={row.request} needsMet={row.needsMet} />
+                </span>
+              ),
+          },
+        ]
+      : []),
+    {
+      id: 'actions',
+      header: t('actions'),
+      cell: (row) => (
+        <span className="flex gap-1.5">
+          {/* shortcut: a row with no claim has nothing for a draft to ask about, so it gets no button; offer it once the
+              evidence module drafts a request for a skill nothing cites (AIV-P1-455, #1280). */}
+          {onRequestRow && requestGroup(row) === 'notAsked' && row.toVerify > 0 && (
+            <IconButton
+              label={t('requestRow')}
+              aria-label={t('requestRowName', { name: nameOf(row) })}
+              icon={<MailQuestion aria-hidden="true" className="size-4" />}
+              onClick={() => onRequestRow(row)}
+            />
+          )}
+          <Link
+            href={profile(row)}
+            aria-label={t('openEvidence', { name: nameOf(row) })}
+            title={t('openEvidenceShort')}
+            className={buttonClassName('secondary', 'iconOnly')}
+          >
+            <FileText aria-hidden="true" className="size-4" />
+          </Link>
+        </span>
+      ),
+    },
+  ];
+}
+
+export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow }: EvidenceMatrixProps) {
   const t = useTranslations('jobEvidence');
   const ready = view.status === 'ready' ? view : null;
-  const columns: DataTableColumn<EvidenceRow>[] = [
-    { id: 'candidate', header: t('candidate'), cell: nameCell },
-    ...(ready?.columns ?? []).map((column) => ({
-      id: column.competencyId,
-      header: t('column', { name: column.name, needed: column.needed }),
-      cell: strengthCell(ready?.jobId ?? '', column, onRequestCell),
-    })),
-    ...(ready?.requests ? [{ id: 'request', header: t('request'), cell: requestCell }] : []),
-  ];
+  const columns = evidenceColumns(t, ready, onRequestRow);
 
   return (
     <section aria-labelledby="evidence-by-competency" className="flex flex-col gap-4 self-stretch">
@@ -98,7 +187,33 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestCell
           </Button>
         )}
       </div>
+      {ready && ready.selectedIds.length > MAX_REQUEST && (
+        <p className="text-meta text-text-2">{t('requestCap', { max: MAX_REQUEST })}</p>
+      )}
       {request?.preview}
+      {ready && <Stats ready={ready} />}
+      <div className="flex flex-col gap-3">
+        {ready?.requests && (
+          <FilterTabs
+            label={t('filter.label')}
+            value={ready.filter}
+            onValueChange={(value) => ready.onFilter(FILTERS.find((f) => f === value) ?? 'all')}
+            tabs={FILTERS.map((f) => ({ value: f, label: t(`filter.${f}`), count: ready.counts[f] }))}
+          />
+        )}
+        <ul
+          aria-label={t('legend.label')}
+          className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-meta text-text-2"
+        >
+          {(['supported', 'claimed', 'none'] as const).map((state) => (
+            <li key={state} className="inline-flex items-center gap-1.5">
+              <Square state={state} />
+              {t(`legend.${state}`)}
+            </li>
+          ))}
+          <li>{t('legend.order')}</li>
+        </ul>
+      </div>
       <DataTable
         caption={t('caption')}
         columns={columns}
@@ -108,27 +223,15 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestCell
         loading={view.status === 'loading'}
         loadingLabel={t('loading')}
         {...(ready &&
-          ready.total > 0 && {
-            footer: (
-              <>
-                <span>
-                  {t('showing', {
-                    shown: ready.rows.length,
-                    total: ready.total,
-                    thinnest: ready.thinnest ? 'yes' : 'no',
-                    name: ready.thinnest?.column.name ?? '',
-                    backed: ready.thinnest?.backed ?? 0,
-                    top: ready.thinnest?.top ?? 0,
-                  })}
-                </span>
-                {ready.rows.length < ready.total && (
-                  <Button size="compact" onClick={ready.onShowAll}>
-                    {t('showAll', { count: ready.total })}
-                  </Button>
-                )}
-              </>
-            ),
+          request && {
+            selection: {
+              selectedIds: ready.selectedIds,
+              onSelectedIdsChange: ready.onSelectedIds,
+              allLabel: t('selectAll', { count: ready.rows.length }),
+              rowLabel: (row: ScoredRow) => t('select', { name: row.name ?? t('unnamed') }),
+            },
           })}
+        {...(ready && ready.rows.length > 0 && { footer: <span>{t('footer')}</span> })}
         {...(view.status === 'error' && {
           error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
         })}
@@ -175,53 +278,75 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestCell
   );
 }
 
-function NameCell({ row }: { row: EvidenceRow }) {
+/** Four tiles, each with its basis: observed from the CVs and requests, or "not yet available" with no candidates. */
+function Stats({ ready }: { ready: EvidenceMatrixView }) {
   const t = useTranslations('jobEvidence');
-  return <span className="font-semibold">{row.name ?? t('unnamed')}</span>;
+  const { stats } = ready;
+  const basis = {
+    basis: 'observed',
+    basisLabel: t('basis.observed'),
+    notAvailableLabel: t('basis.notAvailable'),
+  } as const;
+  const percent = (value: number | null) => (value === null ? null : t('percentAverage', { value }));
+  return (
+    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <StatTile {...basis} label={t('stat.covers')} value={percent(stats.covers)} detail={t('stat.coversDetail')} />
+      <StatTile {...basis} label={t('stat.backed')} value={percent(stats.backed)} detail={t('stat.backedDetail')} />
+      {ready.requests && (
+        <>
+          <StatTile
+            {...basis}
+            label={t('stat.notAsked')}
+            value={t('count', { value: stats.notAsked })}
+            detail={t('stat.notAskedDetail')}
+          />
+          <StatTile
+            {...basis}
+            label={t('stat.sent')}
+            value={t('count', { value: stats.waiting + stats.replied })}
+            detail={t('stat.sentDetail', { replied: stats.replied, waiting: stats.waiting })}
+          />
+        </>
+      )}
+    </div>
+  );
 }
 
-/**
- * The strength word, linked to that competency's evidence on the candidate's profile for this job (AIV-P1-045), and
- * under a cell resting on a claim, "Request evidence" (AIV-P1-333).
- */
-function StrengthCell({
-  row,
-  jobId,
-  column,
-  onRequest,
-}: {
-  row: EvidenceRow;
-  jobId: string;
-  column: EvidenceColumn;
-  onRequest: ((row: EvidenceRow) => void) | undefined;
-}) {
+/** The covered share as a hatched bar with the backed share solid inside it (the score bar's own two marks). */
+function CoversCell({ row }: { row: ScoredRow }) {
   const t = useTranslations('jobEvidence');
-  const tStrength = useTranslations('evidence.strength');
-  const strength = row.cells[column.competencyId] ?? null;
-  const word = tStrength(strength ?? 'none');
-  const name = row.name ?? t('unnamed');
-  const link = (
-    // profileHref builds the path from opaque ids, which typed routes cannot check.
-    <Link
-      href={`${profileHref(row.personId, jobId)}#${competencyAnchor(column.competencyId)}` as Route}
-      aria-label={t('cell', { name, competency: column.name, strength: word })}
-      className="inline-flex min-h-10 items-center rounded-control px-1 hover:bg-surface-subtle"
-    >
-      {/* A claim draws a hatched segment, nothing cited an empty meter with a dash: both zero, neutral ink (AGENTS.md 1.6). */}
-      <StrengthMeter strength={strength ?? 'none'} label={word} />
-    </Link>
-  );
-  if (!onRequest || !requestable(strength)) return link;
   return (
-    <span className="flex flex-col items-start gap-1">
-      {link}
-      {/* The mail icon is the "request evidence" action everywhere; its name says whose cell it is. */}
-      <IconButton
-        label={t('requestCellShort')}
-        aria-label={t('requestCell', { name, competency: column.name })}
-        icon={<MailQuestion aria-hidden="true" className="size-4" />}
-        onClick={() => onRequest(row)}
-      />
+    <span className="flex items-center gap-2.5">
+      <b className="font-display text-section tabular-nums">{t('percent', { value: row.covers })}</b>
+      {/* Decorative: the figure beside it and the Backed column say the same. */}
+      <span
+        aria-hidden="true"
+        className="relative block h-2.5 w-27.5 rounded-full bg-surface-subtle inset-ring inset-ring-border"
+      >
+        <span className="score-hatch absolute inset-y-0 start-0 rounded-full" style={{ width: `${row.covers}%` }} />
+        <span className="score-solid absolute inset-y-0 start-0 rounded-full" style={{ width: `${row.backed}%` }} />
+      </span>
+    </span>
+  );
+}
+
+/** One square per skill, heaviest first; the group's name lists each skill's state for assistive technology. */
+function Squares({ row, columns }: { row: ScoredRow; columns: readonly EvidenceColumn[] }) {
+  const t = useTranslations('jobEvidence');
+  const parts = columns.map((column) => {
+    const state = skillState(row.cells[column.competencyId]);
+    return { column, state, text: t('skill', { name: column.name, state: t(`legend.${state}`) }) };
+  });
+  return (
+    <span
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- CSS-drawn squares, not an image file; ARIA img names them
+      role="img"
+      aria-label={t('skillsLabel', { list: parts.map((p) => p.text).join(', ') })}
+      className="inline-flex gap-0.75"
+    >
+      {parts.map((p) => (
+        <Square key={p.column.competencyId} state={p.state} title={p.text} />
+      ))}
     </span>
   );
 }
