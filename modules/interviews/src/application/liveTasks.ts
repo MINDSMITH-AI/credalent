@@ -1,4 +1,3 @@
-import type { Identifiers } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -434,7 +433,7 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
   workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
   readJobTitle(scope: Scope, jobId: string): Promise<string | null>;
   /** The candidate's identifiers, which the AI client replaces in every text it sends (ADR-006 point 7). */
-  identifiersOf?(scope: Scope, candidateId: string): Promise<Identifiers | undefined>;
+  identifiersOf?(scope: Scope, candidateId: string): Promise<AssistIdentifiers | undefined>;
   /**
    * The AI helper's one model call (`interviews.liveTaskAssist@1` through `@credalent/ai`, AIV-P2-056), made with no
    * transaction open: the task, this attempt's earlier turns and the new prompt, nothing else, and the identifiers the
@@ -447,11 +446,17 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
       scenario: string;
       turns: { prompt: string; reply: string }[];
       prompt: string;
-      identifiers: Identifiers;
+      identifiers: AssistIdentifiers;
     },
   ): Promise<{ reply: string; inputTokens: number; outputTokens: number } | 'budget' | 'unavailable'>;
   newId(): string;
 };
+
+/**
+ * A candidate's names, emails and phones, the shape `@credalent/ai` takes; declared here because nothing of the
+ * scorecard's use cases imports the AI platform (loadScorecard.test.ts).
+ */
+export type AssistIdentifiers = { names: readonly string[]; emails: readonly string[]; phones: readonly string[] };
 
 /** What the candidate's page shows: the job and the task, never a person. The saved answer, so a reload loses nothing. */
 export type TaskPage = Omit<TaskSnapshot, 'scenario'> & {

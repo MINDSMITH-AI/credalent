@@ -5963,7 +5963,7 @@
       "you": "You:",
       "helper": "AI helper:",
       "empty": "No prompts yet.",
-      "allowanceUsed": "You have used this task's AI allowance. You can keep working without it.",
+      "allowanceUsed": "You have used this task’s AI allowance. You can keep working without it.",
       "unavailable": "The AI helper is unavailable right now. You can keep working without it."
     }
   },

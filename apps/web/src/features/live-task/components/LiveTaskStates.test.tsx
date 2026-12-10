@@ -62,7 +62,7 @@ describe('Scenario Outline: The cost cap stops model calls (the page)', () => {
     ["the workspace's daily budget is spent", { assistant: 'allowance_used' as const }],
   ])('%s: the panel says so and takes no prompt', (_, over) => {
     wrap(<TaskPage model={taskModel(over)} />);
-    expect(screen.getByText("You have used this task's AI allowance. You can keep working without it.")).toBeTruthy();
+    expect(screen.getByText('You have used this task’s AI allowance. You can keep working without it.')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Ask the AI helper' })).toHaveProperty('disabled', true);
     expect(screen.getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
   });
