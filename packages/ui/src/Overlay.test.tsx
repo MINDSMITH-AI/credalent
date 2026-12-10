@@ -41,6 +41,27 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  // SAFETY: mutation check: dropped event.stopPropagation() from onEscapeKeyDown -> this test failed (the preview's
+  // Escape handler ran, discarding the drafts)
+  it('an Escape that hides it does not reach the element around it; the next Escape does (AIV-P2-142)', async () => {
+    const onKeyDown = vi.fn();
+    render(
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a stand-in for PreviewBanner's Escape to cancel
+      <div onKeyDown={(e) => e.key === 'Escape' && onKeyDown()}>
+        <Tooltip content="Edit your view">
+          <Button aria-label="Edit your view">✎</Button>
+        </Tooltip>
+      </div>,
+    );
+    await userEvent.tab();
+    await screen.findByRole('tooltip');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(onKeyDown).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+
   // SAFETY: mutation check: dropped the openOnTap click handler -> this test failed (no tooltip on tap)
   it('openOnTap: a tap on a chart value shows it, where touch has no hover or focus (AIV-P1-175)', async () => {
     render(

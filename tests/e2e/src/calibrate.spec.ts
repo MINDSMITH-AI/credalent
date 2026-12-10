@@ -175,7 +175,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
   const skip = page.getByRole('link', { name: 'Skip to Interviews' });
   await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
-  await expect(page.getByRole('button', { name: /Calibrate with AI/ })).toHaveCount(0);
+  // AIV-P2-142: the page's one primary button, with its words (its flow is the test below).
+  await expect(page.getByRole('button', { name: 'Calibrate with AI' })).toBeVisible();
 
   // Scenario: the page for Senior AI Engineer: six cards in rank order.
   const six = cards(page);
@@ -321,4 +322,126 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   // Scenario: Calibration is optional: "Skip to Interviews" opens Interviews.
   await page.getByRole('link', { name: 'Skip to Interviews' }).click();
   await expect(page).toHaveURL(`/app/jobs/${smallJob}/interviews`, { timeout: 30_000 });
+});
+
+// AIV-P2-142, "Calibrate with AI", on the fake model (tests/e2e/ai-fixtures.json answers by rank: rank 3 "higher" on a
+// claim, rank 7 citing a source it was not given, the others "agree"). A workspace of its own, so the first test's
+// views are not in its counts.
+test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank, one edited; whole failure', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const stamp = Date.now();
+  const creator = `ap+calibrate-ai-${stamp}@example.com`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Calibrate AI ${stamp}`);
+  const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp);
+  const smallJob = await jobWith(creatorUserId, workspaceId, 'Data Analyst', PEOPLE.slice(0, 3), stamp);
+  const urls: string[] = [];
+  page.on('request', (request) => urls.push(decodeURIComponent(request.url())));
+
+  await signIn(page, { email: creator });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  const rankingBefore = await ranking(page).innerText();
+  await page.goto(`/app/jobs/${jobId}/calibrate`);
+  await expect(page.getByText(/or let Credalent draft the views for you to confirm/)).toBeVisible({ timeout: 30_000 });
+  const ai = page.getByRole('button', { name: 'Calibrate with AI' });
+  await hydrated(ai);
+  await expect(ai.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  const preview = page.getByRole('region', { name: 'Views drafted by AI' });
+
+  // Scenario: Discard stores nothing.
+  await ai.click();
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await preview.getByRole('button', { name: 'Discard' }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(6);
+  await expect(page.getByRole('link', { name: 'Skip to Interviews' })).toBeVisible();
+  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
+
+  // Scenario: Draft and confirm all: each card prefilled, its view in words and its cited sources; nothing stored yet.
+  await ai.click();
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await expect(preview).toContainText('Nothing changes until you confirm.');
+  const drafts = preview.locator('ol > li');
+  await expect(drafts).toHaveCount(6);
+  await expect(preview.getByText(/^Drafted by AI: /)).toHaveCount(5);
+  const third = drafts.nth(2);
+  await expect(third).toContainText('Drafted by AI: Should be higher');
+  await expect(third).toContainText('The cost cut is a claim a request could back.');
+  await expect(third.locator('mark')).toContainText('cut inference cost by 40%');
+  await expect(page.getByRole('button', { name: 'Calibrate with AI' })).toHaveCount(0);
+  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
+
+  // Scenario: A rejected citation blanks only that card.
+  const blank = drafts.nth(4);
+  await expect(blank).toContainText('#7');
+  await expect(blank).toContainText('No draft for this candidate');
+
+  // Scenario: Icon controls say what they do: a tooltip on hover and on focus, the same words as its name.
+  const top = drafts.first();
+  const edit = top.getByRole('button', { name: /^Edit your view of / });
+  const editName = (await edit.getAttribute('aria-label')) ?? '';
+  await hydrated(edit);
+  await edit.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(editName);
+  await page.mouse.move(0, 0, { steps: 10 });
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(async () => {
+    await edit.blur();
+    await edit.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(editName, { timeout: 1000 });
+  }).toPass();
+  // Escape hides the tooltip and keeps the preview.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(preview).toBeVisible();
+  await expect(top.getByRole('button', { name: /^Leave out the draft for / })).toBeVisible();
+
+  // Scenario: Editing one draft makes it a person's view.
+  await page.keyboard.press('Enter');
+  const higher = top.getByRole('radio', { name: 'Should be higher', exact: true });
+  await higher.locator('xpath=..').hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Should be higher');
+  await higher.locator('xpath=..').click();
+  await expect(top.getByText('Your view: Should be higher')).toBeVisible();
+  const confirm = preview.getByRole('button', { name: 'Confirm all' });
+  await expect(confirm).toBeDisabled();
+  await top.getByLabel(/^Why should .* rank higher\? \(required\)$/).fill(REASON);
+  await expect(confirm).toBeEnabled();
+  await expectAccessibleInBothThemes(page);
+  await expectKeyboardPath(page);
+
+  await confirm.click();
+  await expect(preview).toHaveCount(0, { timeout: 30_000 });
+  // Five stored: four drafts unchanged (three agree, one higher) and the edited one; the blank card stores nothing.
+  const summary = page.getByRole('region', { name: 'Agreement so far' });
+  await expect(summary).toContainText('3 of 6');
+  await expect(summary).toContainText('4 drafted by AI');
+  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate 3 of 6 agreed');
+  await expect(view(cards(page).first(), 'Should be higher')).toBeChecked();
+  await expect(view(cards(page).nth(4), 'Agree')).not.toBeChecked();
+
+  // Scenario: Confirming drafts changes no ranking.
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(ranking(page)).toBeVisible();
+  await expect.poll(() => ranking(page).innerText()).toBe(rankingBefore);
+
+  // Scenario: The whole task fails (no draft for any of Data Analyst's three): the page says so; the cards stay ready.
+  await page.goto(`/app/jobs/${smallJob}/calibrate`);
+  const again = page.getByRole('button', { name: 'Calibrate with AI' });
+  await hydrated(again);
+  await again.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Credalent could not' })).toHaveText(
+    'Credalent could not draft views this time. You can still record them yourself.',
+    { timeout: 30_000 },
+  );
+  await expect(cards(page)).toHaveCount(3);
+  await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
+
+  // No URL carries a reason or a name.
+  for (const url of urls) {
+    expect(url).not.toContain(REASON.slice(0, 20));
+    for (const person of PEOPLE) expect(url).not.toContain(person);
+  }
 });
