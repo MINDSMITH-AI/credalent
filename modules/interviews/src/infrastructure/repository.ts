@@ -31,7 +31,7 @@ export function interviewStore(tx: Tx): InterviewStore {
     async schedule(workspaceId, interviewId, from, scheduledAt, interviewerUserId) {
       const moved = await tx
         .update(interview)
-        .set({ status: 'scheduled', scheduledAt, interviewerUserId, scorecardRemindedDay: 0 })
+        .set({ status: 'scheduled', scheduledAt, interviewerUserId })
         .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, interviewId), eq(interview.status, from)))
         .returning({ id: interview.id });
       return moved.length === 1;
@@ -46,7 +46,7 @@ export function interviewStore(tx: Tx): InterviewStore {
     async move(workspaceId, interviewId, from, to) {
       const moved = await tx
         .update(interview)
-        .set({ scheduledAt: to, timesMoved: sql`${interview.timesMoved} + 1`, scorecardRemindedDay: 0 })
+        .set({ scheduledAt: to, timesMoved: sql`${interview.timesMoved} + 1` })
         .where(
           and(
             eq(interview.workspaceId, workspaceId),

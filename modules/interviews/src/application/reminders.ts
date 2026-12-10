@@ -46,6 +46,9 @@ export async function remindOverdue(p: ReminderPorts, tx: Tx, workspaceId: strin
     if (!job || job.stage === 'closed') continue;
     const resource = { jobId: interview.jobId, clientId: job.clientId };
     if (!(await p.canInterview(tx, workspaceId, interview.interviewerUserId, resource))) continue;
+    // shortcut: an interview booked before AIV-P2-008, or while sending was off, has no sealed reminder and is never
+    // reminded; reminders go at the interview's clock time (a weekend too) and while the application stands withdrawn.
+    // Render reminders in the worker, or seal them again on a resend, if a pilot recruiter misses one.
     if (!(await p.queueReminder(tx, workspaceId, interview))) continue;
     await store.markReminded(workspaceId, interview.id, day);
     reminded++;

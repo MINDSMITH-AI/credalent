@@ -195,4 +195,17 @@ describe('Feature: Overdue scorecard reminders', () => {
       await admin.execute(sql`update workspaces.member set status = 'active' where user_id = ${LINA}`);
     }
   });
+
+  // SAFETY: mutation check: removed `job.stage === 'closed'` from remindOverdue -> this test failed (1 sent)
+  it('nobody is reminded about a closed job', async () => {
+    const anjali = await booked();
+    const [job] = await admin.execute<{ stage: string }>(sql`select stage from jobs.job where id = ${jobId}`);
+    await admin.execute(sql`update jobs.job set stage = 'closed' where id = ${jobId}`);
+    try {
+      await sweepAt(day(1));
+      expect(await reminders(anjali)).toEqual({ sent: 0, day: 0 });
+    } finally {
+      await admin.execute(sql`update jobs.job set stage = ${job?.stage ?? 'defining_rubric'} where id = ${jobId}`);
+    }
+  });
 });

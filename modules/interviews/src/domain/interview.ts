@@ -91,11 +91,11 @@ export function clashingAt(at: Date, others: Pick<Interview, 'scheduledAt'>[]): 
   );
 }
 
+export const DAY_MS = 86_400_000;
+
 /** Whole calendar days in the viewer's time zone from the interview's day to today: "Overdue by 2 days". */
 export const scorecardDueDays = (scheduledAt: Date, now: Date, timeZone: string) =>
-  Math.max(0, Math.round((calendarDay(now, timeZone) - calendarDay(scheduledAt, timeZone)) / 86_400_000));
-
-export const DAY_MS = 86_400_000;
+  Math.max(0, Math.round((calendarDay(now, timeZone) - calendarDay(scheduledAt, timeZone)) / DAY_MS));
 
 /**
  * The day after the interview's time (1, 2, …) whose overdue-scorecard reminder is due at `now` (AIV-P2-008), or null:
