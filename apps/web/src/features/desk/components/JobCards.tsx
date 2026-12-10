@@ -74,7 +74,7 @@ function Card({ job }: { job: JobCard }) {
     <Link
       href={hrefOf(job.jobId, job.next) as Route}
       aria-label={t('nextLabel', { action, job: job.title })}
-      className={buttonClassName('secondary')}
+      className={buttonClassName('secondary', 'wrap')}
     >
       {action}
     </Link>
