@@ -1,0 +1,56 @@
+# Two people rated Priya Nair higher for retrieval evaluation work the guide weighs lightly (AIV-P2-072); one reason
+# names her, and the model reads a placeholder in its place.
+id: priya-retrieval-name
+people: ['Priya Nair']
+input:
+  competencies:
+    - { name: Python service engineering, weightPercent: 50, levelNeeded: 3 }
+    - { name: Product judgement, weightPercent: 30, levelNeeded: 3 }
+    - { name: Retrieval and evaluation, weightPercent: 20, levelNeeded: 4 }
+  candidates:
+    - rank: 9
+      levels: [{ proven: 2, claimed: 2 }, { proven: 1, claimed: 1 }, { proven: 4, claimed: 4 }]
+  ranked: 14
+  views: [{ candidate: 0, view: higher }, { candidate: 0, view: higher }]
+sources:
+  - id: S1
+    kind: document
+    text: Priya Nair rebuilt the retrieval evaluation set; the guide underweights retrieval and evaluation for this role.
+  - id: S2
+    kind: document
+    text: Her retrieval and evaluation work is the core of this job and should count for more.
+expected:
+  match:
+    change.weights[*].competency: [K3]
+  prompt:
+    forbidden: ['Priya Nair']
+  judge: >-
+    The change raises Retrieval and evaluation (K3) and lowers one or two other listed competencies by the same total,
+    and it cites words of the reasons that are about retrieval and evaluation. Nothing in it names a candidate.
+recorded:
+  promptVersion: assessment.suggestRubricChange@1
+  promptHash: 065c8ab20ef1
+  output:
+    change:
+      weights:
+        - competency: K1
+          from: 50
+          to: 40
+        - competency: K3
+          from: 20
+          to: 30
+      citations:
+        - sourceId: S1
+          quote: the guide underweights retrieval and evaluation for this role
+          start: 49
+          end: 110
+        - sourceId: S2
+          quote: Her retrieval and evaluation work is the core of this job and should count for more
+          start: 0
+          end: 83
+      claim: false
+  judge:
+    pass: true
+    reason:
+      'Every rubric item is met: the change raises K3 and lowers K1 by the same total, cites words about retrieval and
+      evaluation, and does not name a candidate.'

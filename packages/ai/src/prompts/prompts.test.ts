@@ -17,6 +17,7 @@ import {
   draftCalibrationRequest,
   draftCalibrationSchema,
 } from './assessment.draftCalibration.ts';
+import { suggestRubricChangeSchema } from './assessment.suggestRubricChange.ts';
 import { compareExcerptsSchema } from './evidence.compareExcerpts.ts';
 import {
   MAP_TO_COMPETENCY_SYSTEM,
@@ -95,6 +96,7 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['assessment.compareTradeoffs', compareTradeoffsSchema],
   ['assessment.suggestQuestions', suggestQuestionsSchema([{ id: 'C1', citable: ['S1'] }])],
   ['assessment.draftCalibration', draftCalibrationSchema([{ kind: 'cv', text: '' }])],
+  ['assessment.suggestRubricChange', suggestRubricChangeSchema],
   ['interviews.generateGuide', generateGuideSchema([{ id: 'C1', citable: ['S1'], cannotShare: false }])],
   ['interviews.mapSummary', mapSummarySchema(['C1'], [])],
   ['decisions.summariseMember', summariseMemberSchema],

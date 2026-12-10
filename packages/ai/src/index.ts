@@ -76,6 +76,16 @@ export {
 } from './prompts/assessment.suggestQuestions.ts';
 export { DRAFT_CALIBRATION_VERSION, draftCalibrationRequest } from './prompts/assessment.draftCalibration.ts';
 export {
+  competencyKey,
+  SUGGEST_RUBRIC_CHANGE_SYSTEM,
+  SUGGEST_RUBRIC_CHANGE_VERSION,
+  suggestRubricChangeRequest,
+  type RubricChangeCandidate,
+  type RubricChangeCompetency,
+  type RubricChangeInput,
+  type RubricChangeView,
+} from './prompts/assessment.suggestRubricChange.ts';
+export {
   AI_POLICIES,
   GENERATE_GUIDE_SYSTEM,
   GENERATE_GUIDE_VERSION,
