@@ -21,3 +21,5 @@ allowBuilds:
 overrides:
   # Vitest pulls Vite transitively; pnpm will not move its lock entry on its own. shortcut: pinned, remove once the lock follows latest.
   vite: 8.4.1
+  # @lhci/cli (web-vitals, AIV-P5-006) pulls basic-ftp through proxy-agent; 6.2.0 has a high advisory. shortcut: pinned, remove once @lhci/cli's lock entry follows.
+  basic-ftp: 6.2.6

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible, themes } from './gallery.ts';
+import { expectAccessibleInBothThemes, expectKeyboardPath } from './a11y.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 
 // J7 step 1: the website hero (AIV-P5-001).
 
@@ -258,6 +259,74 @@ test('Scenario: No public work', async ({ page }) => {
   await expect(note).toBeInViewport();
   // Its reveal has finished: visible means full opacity, which toBeVisible alone does not check.
   await expect(note.locator('xpath=ancestor::*[contains(@class,"mk-reveal")]')).toHaveCSS('opacity', '1');
+});
+
+// J7 step 3: "Tell us the role you need" (AIV-P5-014). That the team inbox gets one email, the limit of five an hour and
+// the honeypot are tests/integration/src/role-family-request.test.ts, on PostgreSQL.
+
+const requestButton = (page: Page) => page.getByRole('button', { name: 'Tell us the role you need' });
+/** A fresh synthetic address per run: the local database keeps every request, and five an hour is the limit. */
+const visitor = () => `nadia.rahman+${Date.now()}@example.com`;
+
+/** Opens the form by keyboard, once React has hydrated the button. */
+async function openRequest(page: Page) {
+  await page.goto('/');
+  const button = requestButton(page);
+  await button.scrollIntoViewIfNeeded();
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Tell us the role you need' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test('Scenario: The button sits under the role table, last in the "This list is a start." row, on the keyboard path', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const button = requestButton(page);
+  await expect(button.locator('xpath=..')).toContainText('This list is a start.');
+  await expect(button.locator('xpath=following-sibling::*')).toHaveCount(0);
+  await expect(page.locator('.mk-reveal').filter({ has: button })).toHaveCSS('opacity', '1');
+  // Every action on the website, this button among them, is a Tab stop with the visible focus ring.
+  await expectKeyboardPath(page);
+});
+
+test('Scenario: Requesting a role family, by keyboard; the form and the thanks pass axe in light and dark', async ({
+  page,
+}) => {
+  const dialog = await openRequest(page);
+  await expect(dialog.getByLabel('Your name')).toBeFocused();
+  await expectAccessibleInBothThemes(page);
+  await page.keyboard.type('Nadia Rahman');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(visitor());
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Actuarial analyst');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByLabel('Anything we should know')).toBeFocused();
+  // The honeypot is no Tab stop: the next one is Send.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Send' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  // Focus moves to the thanks, which replaced the Send button that had it.
+  await expect(dialog.getByText('Thanks. We will reply within two working days.')).toBeFocused();
+  await expectAccessibleInBothThemes(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(requestButton(page)).toBeFocused();
+});
+
+test('Scenario: Validation: sending without a work email says so, and keeps what was typed', async ({ page }) => {
+  const dialog = await openRequest(page);
+  await dialog.getByLabel('Your name').fill('Nadia Rahman');
+  await dialog.getByLabel('Job').fill('Actuarial analyst');
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await expect(dialog.getByText('Enter a valid email address.')).toBeVisible();
+  await expect(dialog.getByLabel('Work email')).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByLabel('Job')).toHaveValue('Actuarial analyst');
+  await expectAccessible(page);
 });
 
 test('the header "Job families" link moves focus to the section heading', async ({ page }) => {

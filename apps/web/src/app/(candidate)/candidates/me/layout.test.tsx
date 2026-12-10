@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import CandidateMeLayout from './layout.tsx';
+import CandidateMeLayout, { generateMetadata } from './layout.tsx';
 
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 const account = vi.hoisted(() => ({ fullName: null as string | null, workType: null as string | null }));
@@ -26,6 +26,11 @@ beforeEach(() => {
 
 // The server-side check behind the proxy (AIV-P0-011): My applications never renders without a candidate session.
 describe('CandidateMeLayout', () => {
+  // SAFETY: mutation check: removed robots from generateMetadata -> this test failed (AIV-P5-005)
+  it('tells search engines not to index My applications', () => {
+    expect(generateMetadata().robots).toEqual({ index: false, follow: false });
+  });
+
   // SAFETY: mutation check: removed the redirect line from layout.tsx -> this test failed
   it('sends a request with no candidate session to the candidate sign-in', async () => {
     await expect(CandidateMeLayout({ children: 'My applications' })).rejects.toThrow(

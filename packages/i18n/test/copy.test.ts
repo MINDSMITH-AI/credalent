@@ -33,6 +33,11 @@ const MEMBER_ROLE_KEYS = new Set([
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).
   'mcp.tools.list_workspaces',
+  // The website's "Tell us the role you need" (AIV-P5-014): the Landing artboard's and the ticket's Gherkin wording, and the
+  // team-inbox email that quotes it. Its fields and messages say "job".
+  'home.roleFamilies.request.button',
+  'home.roleFamilies.request.title',
+  'emails.roleFamilyRequest.intro',
 ]);
 
 // SAFETY: mutation check: put "Free to browse and apply. Always." back in candidate.home.free -> "Always." failed

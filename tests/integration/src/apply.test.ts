@@ -79,6 +79,8 @@ const web = vi.hoisted(() => ({
   db: (): unknown => null,
   uploads: (): unknown => null,
   identity: (): unknown => null,
+  // The candidate site's clock (AIV-P3-017): the real one unless a scenario sets it.
+  now: null as Date | null,
 }));
 vi.mock('../../../apps/web/src/server/env.ts', () => ({
   env: () => ({
@@ -94,10 +96,14 @@ vi.mock('../../../apps/web/src/server/auth.ts', () => ({ getIdentity: () => web.
 vi.mock('../../../apps/web/src/server/candidateAuth.ts', () => ({
   getCandidateSessionUserId: async () => web.session,
 }));
-vi.mock('../../../apps/web/src/server/apply.ts', async (actual) => ({
-  ...(await actual<object>()),
-  getApplyUploads: () => web.uploads(),
-}));
+vi.mock('../../../apps/web/src/server/apply.ts', async (actual) => {
+  const { createApplyReads: reads } = await import('@credalent/jobs/composition');
+  return {
+    ...(await actual<object>()),
+    getApplyUploads: () => web.uploads(),
+    getApplyReads: () => reads(web.db() as Db, () => web.now ?? new Date()),
+  };
+});
 vi.mock('../../../apps/web/src/features/candidate-apply/services/limit.ts', () => ({ applyAllowed: async () => true }));
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
@@ -109,6 +115,8 @@ const KEY = '0190d4a2-0000-7000-8000-00000000a901'; // a form's random upload ke
 const OTHER_KEY = '0190d4a2-0000-7000-8000-00000000a902';
 const PDF = 'application/pdf';
 const NOW = new Date('2026-11-25T09:00:00.000Z');
+/** A wall-clock time in Dubai (UTC+4), the candidate site's zone (AIV-P3-017). */
+const dubai = (wallClock: string) => new Date(`${wallClock}+04:00`);
 
 let pg: StartedPostgreSqlContainer;
 let azurite: StartedAzuriteContainer;
@@ -274,6 +282,11 @@ const setStage = (applicationId: string, stage: string) =>
   admin.execute(sql`update intake.application set stage = ${stage} where id = ${applicationId}`);
 
 const inbox = (jobId: string) => as((ctx) => intake.listNewApplications(ctx, jobId));
+/** The apply form's read of a job taking applications; null otherwise (AIV-P3-017: past its close day too). */
+const openTarget = async (slug: string) => {
+  const found = await reads.findApplyTarget(slug);
+  return found && 'workspaceId' in found ? found : null;
+};
 
 beforeAll(async () => {
   [pg, azurite] = await Promise.all([
@@ -342,13 +355,13 @@ afterAll(async () => {
 
 describe('Feature: Apply for a job', () => {
   it('Scenario Outline: The work section asks for the two heaviest competencies, and no weight leaves the server', async () => {
-    const saeTarget = await reads.findApplyTarget(saeSlug);
+    const saeTarget = await openTarget(saeSlug);
     expect(saeTarget?.competencyCount).toBe(6);
     expect(saeTarget?.competencies.map((c) => c.name)).toEqual([
       'LLM systems in production',
       'Retrieval and evaluation',
     ]);
-    const qaTarget = await reads.findApplyTarget(qaSlug);
+    const qaTarget = await openTarget(qaSlug);
     expect(qaTarget?.competencies.map((c) => c.name)).toEqual([
       'Test automation design',
       'Defect finding and reporting',
@@ -1510,5 +1523,129 @@ describe('Feature: A free account to apply', () => {
     expect(read).not.toHaveBeenCalled();
     expect(await written()).toEqual(before);
     web.pilot = 'off';
+  });
+});
+
+// AIV-P3-017: the apply form's own server actions over the real modules, with the candidate site's clock set per
+// scenario in Dubai (UTC+4). The days are read again by every send and upload, at that moment.
+describe('Feature: Application open and close dates on a job', () => {
+  type Actions = {
+    sendApplication: (input: unknown) => Promise<{ ok: boolean; error?: string; closedOn?: string }>;
+    requestApplyUpload: (slug: unknown, applyKey: unknown, input: unknown) => Promise<{ ok: boolean; error?: string }>;
+  };
+  const CV = { purpose: 'cv', fileName: 'cv.pdf', contentType: PDF, size: 30 };
+  const TABLES = ['intake.application', 'files.file', 'notifications.message', 'candidate_accounts.consent'];
+  const written = () => Promise.all(TABLES.map(count));
+  let actions: Actions;
+  let mle: string;
+  let slug: string;
+  let signUps = 0;
+  /** A fresh candidate account signed in, and its form for this job. */
+  const signedInForm = async (patch: object = {}) => {
+    const email = `dated.${++signUps}@example.com`;
+    web.session = await candidate(email);
+    return applyForm({ slug, shownEmail: email, fullName: 'Synthetic Candidate', ...patch });
+  };
+  const stages = async () =>
+    [
+      ...(await admin.execute<{ stage: string }>(
+        sql`select stage from intake.application where job_id = ${mle} order by received_at, id`,
+      )),
+    ].map((r) => r.stage);
+  const jobStage = async () => (await as((ctx) => jobs.getJob(ctx, mle)))?.stage;
+
+  beforeAll(async () => {
+    web.db = () => app;
+    web.uploads = () => uploads;
+    web.identity = () => createIdentity(app, { trustedIssuer: ISSUER });
+    const path = join(import.meta.dirname, '../../../apps/web/src/features/candidate-apply/services/apply.ts');
+    actions = (await import(path)) as Actions;
+    mle = (
+      await as((ctx) =>
+        jobs.createJob(ctx, {
+          title: 'Applied ML Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Applied ML Engineer, synthetic.',
+          synthetic: true,
+        }),
+      )
+    ).id;
+    await approved(mle, SAE_RUBRIC);
+    await as((ctx) =>
+      jobs.publishJob(ctx, mle, {
+        publicDescriptor: 'An AI start-up',
+        applicationsOpenOn: '2026-12-14',
+        applicationsCloseOn: '2026-12-31',
+      }),
+    );
+    const listed = await createPublicJobs(app, () => dubai('2026-12-20T12:00:00')).listPublicJobs();
+    slug = listed.find((j) => j.title === 'Applied ML Engineer')?.slug ?? '';
+  });
+
+  afterAll(() => {
+    web.now = null;
+  });
+
+  it('Scenario Outline: The clock decides, at the moment of the request: the send', async () => {
+    for (const [time, result] of [
+      ['2026-12-13T23:59:00', { ok: false, error: 'gone' }],
+      ['2026-12-14T00:00:00', { ok: true }],
+      ['2026-12-31T23:59:00', { ok: true }],
+      ['2027-01-01T00:00:00', { ok: false, error: 'closed', closedOn: '2026-12-31' }],
+    ] as const) {
+      web.now = dubai(time);
+      const form = await signedInForm();
+      const before = await written();
+      expect(await actions.sendApplication(form), time).toEqual(result);
+      if (!result.ok) expect(await written(), time).toEqual(before);
+    }
+    expect(await stages()).toEqual(['new', 'new']);
+  });
+
+  // SAFETY: mutation check: sendApplication no longer refused a target past its close day (the days checked only when the
+  // form opened) -> this test failed (not refused as closed)
+  // SAFETY: mutation check: findApplyTarget ignored the days (its state forced to 'open') -> this test failed (the late form was sent)
+  it('Scenario: A form opened before the deadline is refused after it: no application, file or email', async () => {
+    web.now = dubai('2026-12-31T23:50:00');
+    const form = await signedInForm();
+    expect(await createApplyReads(app, () => dubai('2026-12-31T23:50:00')).findApplyTarget(slug)).toMatchObject({
+      title: 'Applied ML Engineer',
+    });
+    web.now = dubai('2027-01-01T00:05:00');
+    const before = await written();
+    expect(await actions.requestApplyUpload(slug, form.applyKey, CV)).toEqual({ ok: false, error: 'failed' });
+    expect(await actions.sendApplication(form)).toEqual({ ok: false, error: 'closed', closedOn: '2026-12-31' });
+    expect(await written()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: updateJobDetails moved the job to the closed stage when its applications closed -> this test failed
+  it('Scenario: Only public applications stop: the stage, every application and nobody contacted; CVs can still be added', async () => {
+    web.now = NOW;
+    const [stage, applications, messages] = [await jobStage(), await stages(), await count('notifications.message')];
+    // The recruiter closes applications now, with a close day already past (the jobs clock is NOW, 25 Nov 2026).
+    await as(async (ctx) => {
+      const job = await jobs.getJob(ctx, mle);
+      if (!job) throw new Error('expected the job');
+      await jobs.updateJobDetails(ctx, mle, {
+        title: job.title,
+        description: job.description,
+        location: job.location,
+        applicationsOpenOn: null,
+        applicationsCloseOn: '2026-11-24',
+      });
+    });
+    expect(await actions.sendApplication(await signedInForm())).toMatchObject({ ok: false, error: 'closed' });
+    expect([await jobStage(), await stages(), await count('notifications.message')]).toEqual([
+      stage,
+      applications,
+      messages,
+    ]);
+    const person = {
+      displayName: 'Synthetic Added',
+      synthetic: true,
+      identifiers: [{ type: 'email' as const, value: 'synthetic.added@example.com' }],
+    };
+    await as((ctx) => intake.receiveApplication(ctx, { jobId: mle, source: 'email', person }));
+    expect(await stages()).toEqual([...applications, 'new']);
   });
 });

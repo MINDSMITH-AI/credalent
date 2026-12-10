@@ -23,6 +23,7 @@ import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { recruiterMessage } from './RecruiterMessage.tsx';
+import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
 import { scorecardOverdue, scorecardReminder } from './ScorecardReminder.tsx';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
@@ -96,10 +97,11 @@ const TEMPLATES: {
   'decision-advance': decisionAdvance,
   'decision-not-advanced': decisionNotAdvanced,
   'recruiter-message': recruiterMessage,
+  'role-family-request': roleFamilyRequest,
 };
 
-/** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, or the
- * creator's new workspace was decided. */
+/** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, the
+ * creator's new workspace was decided, or a website visitor wrote to Credalent's team. */
 const REASONS = {
   'application-received': 'emails.layout.reasonApplied',
   'evidence-request': 'emails.layout.reasonCandidate',
@@ -125,6 +127,7 @@ const REASONS = {
   'decision-advance': 'emails.layout.reasonCandidate',
   'decision-not-advanced': 'emails.layout.reasonCandidate',
   'recruiter-message': 'emails.layout.reasonCandidate',
+  'role-family-request': 'emails.layout.reasonTeam',
 } as const satisfies Record<TemplateName, string>;
 
 export async function renderEmail<T extends TemplateName>(

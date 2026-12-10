@@ -1,7 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { notFound } from 'next/navigation';
 import { loadDesk, needsYouFor } from '@/features/desk';
-import { loadJobFacts } from '@/features/job-header';
+import { loadJobFacts } from '@/features/job-header/server.ts';
 import { jobProgress, toJobRow } from '@/features/jobs-list/domain/jobsList.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getIdentity } from '@/server/auth';

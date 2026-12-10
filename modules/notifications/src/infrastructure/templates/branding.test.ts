@@ -98,6 +98,12 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'workspace-approved': { link },
   'workspace-rejected': { reason: 'The company could not be confirmed.' },
   'link-code': { code: '042917', deleteUrl },
+  'role-family-request': {
+    name: 'Nadia Rahman',
+    email: 'nadia.rahman@example.com',
+    role: 'Actuarial analyst',
+    note: null,
+  },
   'deletion-code': { code: '048213' },
   'decision-advance': {
     jobTitle: 'Senior AI Engineer',
@@ -122,7 +128,13 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     deleteUrl,
   },
 };
-const CREDALENT_OWN: TemplateName[] = ['application-received', 'workspace-approved', 'workspace-rejected', 'link-code'];
+const CREDALENT_OWN: TemplateName[] = [
+  'application-received',
+  'workspace-approved',
+  'workspace-rejected',
+  'link-code',
+  'role-family-request',
+];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));
 // Credalent's own emails are sent as Credalent (the receipt names only a descriptor; an operator decides a workspace).
 const senderOf = (template: TemplateName) =>

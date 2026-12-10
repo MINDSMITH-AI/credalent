@@ -18,6 +18,8 @@ const job: PublicJob = {
   workPattern: null,
   competencies: [{ name: 'LLM systems in production', candidateEvidence: 'An assistant you shipped', levelNeeded: 4 }],
   postedAt: new Date('2026-11-12T09:00:00.000Z'),
+  applicationsOpenOn: null,
+  applicationsCloseOn: null,
 };
 
 const get = async (slug: string) => {
@@ -47,6 +49,8 @@ describe('GET /api/public/jobs/[slug] (AIV-P3-002)', () => {
       'workPattern',
       'competencies',
       'postedAt',
+      'applicationsOpenOn',
+      'applicationsCloseOn',
     ]);
     expect(body['postedAt']).toBe('2026-11-12T09:00:00.000Z');
   });
@@ -57,9 +61,13 @@ describe('GET /api/public/jobs/[slug] (AIV-P3-002)', () => {
     await expect(get(job.slug)).rejects.toThrow();
   });
 
-  it('a job taken down answers 404 no_longer_open; an unknown one 404 not_found', async () => {
-    findPublicJob.mockResolvedValueOnce({ open: false }).mockResolvedValueOnce(null);
+  it('a job taken down answers 404 no_longer_open; one past its close day applications_closed; an unknown one 404 not_found', async () => {
+    findPublicJob
+      .mockResolvedValueOnce({ open: false })
+      .mockResolvedValueOnce({ open: false, job: { ...job, applicationsCloseOn: '2026-12-31' } })
+      .mockResolvedValueOnce(null);
     expect(await get(job.slug)).toEqual({ status: 404, body: { error: 'no_longer_open' } });
+    expect(await get(job.slug)).toEqual({ status: 404, body: { error: 'applications_closed' } });
     expect(await get('no-such-job')).toEqual({ status: 404, body: { error: 'not_found' } });
   });
 

@@ -25,6 +25,12 @@
     "dark": "Dark"
   },
   "home": {
+    "seo": {
+      "title": "Credalent · Hire on evidence, not claims.",
+      "ogScore": "{backed} · up to {upTo}",
+      "ogCaption": "backed by evidence, up to the second number if claims hold",
+      "ogSynthetic": "Synthetic example"
+    },
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
     "createWorkspace": "Create your workspace",
@@ -97,7 +103,30 @@
       "noPublicWork": "No public work? Many testers, analysts and support specialists have none. Credalent requests a short work sample scoped to the job instead.",
       "family": "Job family",
       "evidence": "Evidence that counts",
-      "more": "<strong>This list is a start.</strong> More job families are on the way. Tell us which one you hire for."
+      "more": "<strong>This list is a start.</strong> We are piecing together more job families, and the one you hire for can be next.",
+      "request": {
+        "button": "Tell us the role you need",
+        "title": "Tell us the role you need",
+        "description": "We read every request and tell you whether Credalent can judge that job fairly.",
+        "close": "Close",
+        "name": "Your name",
+        "email": "Work email",
+        "role": "Job",
+        "rolePlaceholder": "For example, Actuarial analyst",
+        "note": "Anything we should know",
+        "optional": "Optional",
+        "honeypot": "Leave this empty",
+        "send": "Send",
+        "sent": "Thanks. We will reply within two working days.",
+        "limited": "Too many requests. Try again later.",
+        "failed": "That did not send. Try again in a moment.",
+        "errors": {
+          "name": "Enter your name.",
+          "email": "Enter a valid email address.",
+          "role": "Enter the job you hire for.",
+          "note": "Keep the note to {max, number} characters."
+        }
+      }
     },
     "trust": {
       "title": "Recommendations you can check. Decisions that stay yours.",
@@ -189,6 +218,8 @@
       "loading": "Loading jobs…"
     },
     "job": {
+      "metaDescription": "{title}: see what this job needs and how Credalent judges candidates, on evidence of their work.",
+      "ogNeeds": "What this job needs",
       "payNotDisclosed": "Pay band not disclosed",
       "needsTitle": "What this job needs",
       "needsIntro": "You see this before you apply, so you know what will be judged.",
@@ -2276,6 +2307,19 @@
       "failed": "That did not work. Try again."
     }
   },
+  "applicationDates": {
+    "legend": "Applications on Credalent jobs (optional)",
+    "openLabel": "Applications open",
+    "closeLabel": "Applications close",
+    "help": "Applications open from the start of the first day and close at the end of the last. Leave a date empty for no limit. Only applications from Credalent jobs stop: you can still add CVs.",
+    "opensOn": "Applications open {day, date, fullDate}",
+    "closesOn": "Applications close {day, date, fullDate}",
+    "closed": "Applications closed",
+    "closedOn": "Applications closed on {day, date, fullDate}",
+    "orderError": "The closing day cannot be before the opening day.",
+    "pastError": "Choose a closing day that is today or later.",
+    "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
+  },
   "jobHeader": {
     "breadcrumb": "Breadcrumb",
     "stagesLabel": "Stages of this job",
@@ -2707,7 +2751,8 @@
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
-      "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened."
+      "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
+      "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -2887,6 +2932,17 @@
       "intro": "Someone signed in to Credalent with another email asked to add the evidence you sent to their applications. Type this code on the page that asked for it to confirm it is you.",
       "expiry": "The code works for 15 minutes.",
       "ignore": "If this was not you, ignore this email. Nothing is added without the code, and your evidence has gone to the hiring team either way."
+    },
+    "roleFamilyRequest": {
+      "subject": "A visitor asked for a new job family",
+      "preheader": "Reply within two working days.",
+      "sentBy": "Sent from the Credalent website",
+      "heading": "A new job family was requested",
+      "intro": "A visitor used “Tell us the role you need” on the website. Reply to this email to answer them within two working days.",
+      "role": "Job",
+      "name": "Name",
+      "email": "Work email",
+      "note": "Their note:"
     },
     "deletionCode": {
       "subject": "Your code to confirm deleting your data",

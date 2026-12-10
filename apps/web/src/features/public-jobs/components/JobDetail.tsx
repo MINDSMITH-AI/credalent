@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import type { Contract, WorkPattern } from '@credalent/jobs';
+import { dayAsDate, type Contract, type WorkPattern } from '@credalent/jobs';
 import { Button, buttonClassName, LevelMeter } from '@credalent/ui';
 import Link from 'next/link';
 import { candidateEvidenceText } from '../domain/jobs-list.ts';
@@ -16,6 +16,8 @@ import { candidateEvidenceText } from '../domain/jobs-list.ts';
 // - Kept from AIV-P3-005: "What this job needs" heads a bordered list rather than one card holding its heading; the
 //   meta is two lines (employer, then family, pay and posted) instead of one; the h1 is the `text-title` token, not the
 //   artboard's clamp(30–40px); no "Jobs / title" breadcrumb, as the shared public header (#1268) leads back to Jobs.
+// - No artboard draws the application days (AIV-P3-017): "Applications close …" sits under Apply, and once closed
+//   "Applications closed on …" takes Apply's place.
 
 export type JobDetailProps = {
   title: string;
@@ -36,6 +38,10 @@ export type JobDetailProps = {
   workPattern: WorkPattern | null;
   /** The candidate-facing wording only (AIV-P1-374); null words a fallback, never the recruiter's text. */
   competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
+  /** The last day applications are taken (AIV-P3-017); null for no limit. */
+  applicationsCloseOn: string | null;
+  /** The close day has passed: the page says so and offers no Apply. */
+  closed: boolean;
 };
 
 const section = 'font-display text-section tracking-tight';
@@ -44,7 +50,8 @@ const card = 'flex flex-col gap-3 rounded-card border border-border bg-surface p
 export function JobDetail(props: JobDetailProps) {
   const t = useTranslations();
   const { title, descriptor, location, jobTypeLabel, pay, postedDays, slug, signedIn, competencies } = props;
-  const { description, contract, workPattern } = props;
+  const { description, contract, workPattern, applicationsCloseOn, closed } = props;
+  const closeDay = applicationsCloseOn && dayAsDate(applicationsCloseOn);
   const facts = [
     [t('candidate.job.family'), jobTypeLabel],
     ...(contract ? [[t('candidate.job.contractLabel'), t(`candidate.job.contracts.${contract}`)]] : []),
@@ -132,10 +139,17 @@ export function JobDetail(props: JobDetailProps) {
           <h2 id="apply-card" className="sr-only lg:not-sr-only lg:font-display lg:text-section">
             {t('candidate.job.applyTitle')}
           </h2>
-          <Link href={`/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>
-            {t('candidate.job.apply')}
-          </Link>
-          {!signedIn && <p className="text-meta text-text-2">{t('candidate.job.accountNeeded')}</p>}
+          {closed && closeDay ? (
+            <p className="font-semibold">{t('applicationDates.closedOn', { day: closeDay })}</p>
+          ) : (
+            <>
+              <Link href={`/jobs/${slug}/apply`} className={buttonClassName('primary', 'large')}>
+                {t('candidate.job.apply')}
+              </Link>
+              {closeDay && <p className="text-meta text-text-2">{t('applicationDates.closesOn', { day: closeDay })}</p>}
+              {!signedIn && <p className="text-meta text-text-2">{t('candidate.job.accountNeeded')}</p>}
+            </>
+          )}
         </aside>
       </div>
     </article>

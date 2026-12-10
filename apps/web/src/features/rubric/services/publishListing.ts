@@ -10,13 +10,19 @@ import { getJobs } from '@/server/jobs';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { outboundOn } from '@/server/notifications';
 import { inActiveWorkspace } from '@/server/workspace';
+import { dayOf, daySchema } from '@/features/job-header/domain/editDetails.ts';
 import type { PublishResult } from '../domain/rubric.ts';
 
 const input = z.object({
   jobId: z.uuid(),
   // Present to publish, absent to unpublish; the jobs module trims it and checks it does not name the client.
   publicDescriptor: z.string().max(PUBLIC_DESCRIPTOR_MAX).optional(),
+  // AIV-P3-017: the days public applications open and close, '' for none; the jobs module checks them.
+  applicationsOpenOn: daySchema,
+  applicationsCloseOn: daySchema,
 });
+
+const DAY_ERRORS = { application_days_order: 'daysOrder', application_close_past: 'closePast' } as const;
 
 /**
  * "Publish" in the preview and "Unpublish" (AIV-P1-015), each in one transaction with its audit entry and its
@@ -28,13 +34,19 @@ const input = z.object({
 export async function publishListing(raw: z.input<typeof input>): Promise<PublishResult> {
   const parsed = input.safeParse(raw);
   if (!parsed.success) return { error: 'failed' };
-  const { jobId, publicDescriptor } = parsed.data;
+  const { jobId, publicDescriptor, applicationsOpenOn, applicationsCloseOn } = parsed.data;
   if (publicDescriptor !== undefined && !outboundOn()) return { error: 'failed' };
   const unpublish = publicDescriptor === undefined;
   let result;
   try {
     result = await inActiveWorkspace((ctx) =>
-      unpublish ? getJobs().unpublishJob(ctx, jobId) : getJobs().publishJob(ctx, jobId, { publicDescriptor }),
+      unpublish
+        ? getJobs().unpublishJob(ctx, jobId)
+        : getJobs().publishJob(ctx, jobId, {
+            publicDescriptor,
+            applicationsOpenOn: dayOf(applicationsOpenOn),
+            applicationsCloseOn: dayOf(applicationsCloseOn),
+          }),
     );
   } catch (error) {
     if (unpublish) {
@@ -44,6 +56,11 @@ export async function publishListing(raw: z.input<typeof input>): Promise<Publis
     }
     unstable_rethrow(error);
     if (error instanceof JobError && error.code === 'public_descriptor') return { error: 'descriptor' };
+    if (
+      error instanceof JobError &&
+      (error.code === 'application_days_order' || error.code === 'application_close_past')
+    )
+      return { error: DAY_ERRORS[error.code] };
     // The name and code only: an error's detail can repeat what was typed (AGENTS.md 1.2).
     log.error(
       {

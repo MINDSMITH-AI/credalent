@@ -1,5 +1,5 @@
 import type { CalibrationSummary } from '@credalent/assessment';
-import type { JobHeader, NextDeadline, RubricState } from '@credalent/jobs';
+import { applicationsNotice, type JobHeader, type NextDeadline, type RubricState } from '@credalent/jobs';
 import type { OwnerChange } from './hiringOwner.ts';
 
 /**
@@ -152,6 +152,11 @@ export type JobHeaderView = {
   location: string | null;
   /** Set from "Edit job details" (AIV-P2-018); null when none is set. */
   nextDeadline: NextDeadline | null;
+  /** When public applications open and close (AIV-P3-017), for "Edit job details"; null is no limit. */
+  applicationsOpenOn: string | null;
+  applicationsCloseOn: string | null;
+  /** "Applications open 14 December 2026", "… close …" or "Applications closed"; null with nothing to say. */
+  applications: ReturnType<typeof applicationsNotice>;
   /** Listed on Credalent jobs: the edit form says candidates see a change. */
   published: boolean;
   hiringOwner: string | null;
@@ -183,7 +188,8 @@ export function jobHeaderView(
   ownerChange: OwnerChange | null,
   client: string | null,
   facts: Omit<JobFacts, 'approved'>,
-  calibration: CalibrationProgress | null = null,
+  calibration: CalibrationProgress | null,
+  now: Date,
 ): JobHeaderView {
   const f: JobFacts = { ...facts, approved: approved !== null };
   const states = jobSteps(f);
@@ -201,6 +207,9 @@ export function jobHeaderView(
     team: job.team,
     location: job.location,
     nextDeadline: job.nextDeadline,
+    applicationsOpenOn: job.applicationsOpenOn,
+    applicationsCloseOn: job.applicationsCloseOn,
+    applications: applicationsNotice(job, now),
     published: job.published,
     hiringOwner,
     client,

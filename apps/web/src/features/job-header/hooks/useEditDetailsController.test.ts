@@ -16,6 +16,8 @@ const saved = {
   location: 'DIFC, Dubai',
   deadlineOn: '',
   deadlineKind: 'shortlist' as const,
+  applicationsOpenOn: '',
+  applicationsCloseOn: '',
 };
 const open = () => {
   const hook = renderHook(() => useEditDetailsController(JOB, saved, { editJobDetails }));
@@ -60,5 +62,16 @@ describe('Edit job details: saving', () => {
     });
     expect(result.current.open).toBe(false);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('AIV-P3-017: a close day before the open day is refused with its own words; the dialog and the days stay', async () => {
+    editJobDetails.mockResolvedValueOnce({ ok: false, error: 'daysOrder' });
+    const result = open();
+    act(() => result.current.onChange('applicationsOpenOn', '2026-12-31'));
+    act(() => result.current.onChange('applicationsCloseOn', '2026-12-14'));
+    await act(() => result.current.onSave());
+    expect([result.current.failed, result.current.open]).toEqual(['daysOrder', true]);
+    expect(result.current.values.applicationsCloseOn).toBe('2026-12-14');
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

@@ -38,6 +38,7 @@ const props: JobsListProps = {
       competencies: ['Closing sales', 'Negotiation'],
       jobTypeLabel: 'Sales',
       postedDays: 2,
+      applicationsCloseOn: null,
     },
   ],
   page: 1,

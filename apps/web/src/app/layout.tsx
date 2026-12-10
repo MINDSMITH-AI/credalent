@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 import { readTheme } from '@/features/shell/services/request.ts';
+import { siteOrigin } from '@/server/seo';
 import './globals.css';
 
 // DESIGN.md typography: Bricolage Grotesque headings, Hanken Grotesk text, JetBrains Mono for evidence.
@@ -27,7 +28,12 @@ const locale = defaultLocale;
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(locale, defaultTimeZone);
   // Every route family inherits the template (AIV-P1-336); the operator console and the page's own entity add to it.
-  return { title: { template: t('shell.titleTemplate'), default: t('app.title') }, description: t('app.description') };
+  return {
+    // Canonical and social-image links are absolute (AIV-P5-005).
+    metadataBase: new URL(siteOrigin()),
+    title: { template: t('shell.titleTemplate'), default: t('app.title') },
+    description: t('app.description'),
+  };
 }
 
 // An explicit theme comes from the cookie on the server, so the first paint already has it (no flash).

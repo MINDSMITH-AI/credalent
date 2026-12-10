@@ -20,6 +20,7 @@
 | Recruiter (not an admin)                           | Zaid Recruiter (`zaid@example.com`), recruiter in the agency "Oasis Talent", whose admin is Leila Agency (`leila@example.com`) and where Faisal Client is also a hiring owner                              | Read-only settings (AIV-P1-052)      |
 | Pilot recruiter (empty workspace)                  | Salma Pilot (`salma.pilot+<run>@example.com`): admin of empty, non-synthetic "Pilot Hiring Co", recruiter in synthetic "Meridian Talent"; Basil Pilot (`basil.pilot+<run>@example.com`): own empty one     | My desk's demo line (AIV-P1-295)     |
 | Platform operator                                  | Pia Platform (`pia.platform@example.com`) and Theo Platform (`theo.platform@example.com`), in tests and the e2e config only; never a workspace member ([ADR-012](../adr/ADR-012-operator-console.md))      | Operator console `/ops`              |
+| Website visitor                                    | Nadia Rahman (`nadia.rahman@example.com`), a hiring leader who asks for a role family the website does not list                                                                                            | "Tell us the role you need"          |
 
 ## Individual recruiters and agencies ([ADR-009](../adr/ADR-009-identity-and-account-model.md))
 

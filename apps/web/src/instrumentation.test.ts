@@ -7,7 +7,11 @@ const { initTelemetry, registerPersonalDataKeys, logError } = vi.hoisted(() => (
   registerPersonalDataKeys: vi.fn(),
 }));
 vi.mock('@credalent/observability/init', () => ({ initTelemetry }));
-vi.mock('@credalent/observability', () => ({ registerPersonalDataKeys, log: { error: logError } }));
+vi.mock('@credalent/observability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@credalent/observability')>()),
+  registerPersonalDataKeys,
+  log: { error: logError },
+}));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -74,5 +78,17 @@ describe('an uncaught request error (onRequestError)', () => {
       'credalent.error.route': '/app/candidates/[candidateId]',
       'err.stack': expect.stringContaining('at saveNotes'),
     });
+  });
+
+  // The production bundle minifies an error's class name, so the PostgreSQL code is what tells a refused role from a lost connection.
+  it('logs the PostgreSQL error code of a failed query, and nothing else from the error', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    await onRequestError(
+      Object.assign(new Error('password=hunter2'), { code: '53300' }),
+      {},
+      { routerKind: 'App Router', routePath: '/app/inbox', routeType: 'render' },
+    );
+    expect(logError.mock.calls[0]?.[0]).toMatchObject({ 'credalent.db.sqlstate': '53300' });
+    expect(JSON.stringify(logError.mock.calls[0])).not.toMatch(/hunter2/);
   });
 });

@@ -4,13 +4,17 @@ import { jobDetailsFields } from '@/features/job-new/domain/jobNew.ts';
 
 /**
  * Editing a job's title, description and location (AIV-P1-207): the add-a-job rules; the server action uses it too.
- * With its next deadline (AIV-P2-018): a day (`YYYY-MM-DD`, '' for none) and what is due on it.
+ * With its next deadline (AIV-P2-018): a day (`YYYY-MM-DD`, '' for none) and what is due on it. With the days public
+ * applications open and close (AIV-P3-017), '' for none; the jobs module checks their order.
  */
+export const daySchema = z.union([z.literal(''), z.iso.date()]).optional();
 export const editDetailsSchema = z.object({
   jobId: z.uuid(),
   ...jobDetailsFields,
-  deadlineOn: z.union([z.literal(''), z.iso.date()]).optional(),
+  deadlineOn: daySchema,
   deadlineKind: z.enum(DEADLINE_KINDS).optional(),
+  applicationsOpenOn: daySchema,
+  applicationsCloseOn: daySchema,
 });
 
 /** The fields as the form holds them; an empty location or deadline day is ''. */
@@ -20,7 +24,13 @@ export type DetailsValues = {
   location: string;
   deadlineOn: string;
   deadlineKind: DeadlineKind;
+  applicationsOpenOn: string;
+  applicationsCloseOn: string;
 };
+
+/** An application day the form sent: left out keeps the job's, '' clears it (AIV-P3-017). */
+export const dayOf = (value: string | undefined): string | null | undefined =>
+  value === undefined ? undefined : value || null;
 
 /** The deadline the form sent: left out keeps the job's, '' clears it. */
 export const deadlineOf = ({
@@ -33,7 +43,7 @@ export const deadlineOf = ({
       ? null
       : { on: deadlineOn, kind: deadlineKind ?? 'shortlist' };
 
-export type EditDetailsResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' };
+export type EditDetailsResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' | 'daysOrder' };
 
 /** What the edit dialog shows and does; the controller hook builds it and the component renders it. */
 export type EditDetailsView = {
@@ -44,7 +54,10 @@ export type EditDetailsView = {
   /** Shown once a save was tried with no title. */
   titleError: boolean;
   pending: boolean;
-  /** Why the last save failed: refused (`saveForbidden`, the 403 page's digest) or anything else. */
-  failed: 'saveForbidden' | 'failed' | null;
+  /**
+   * Why the last save failed: refused (`saveForbidden`, the 403 page's digest), a close day before the open day
+   * (`daysOrder`), or anything else.
+   */
+  failed: 'saveForbidden' | 'daysOrder' | 'failed' | null;
   onSave: () => Promise<void>;
 };

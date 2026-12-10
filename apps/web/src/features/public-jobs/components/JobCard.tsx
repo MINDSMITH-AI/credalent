@@ -1,4 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
+import { dayAsDate } from '@credalent/jobs';
 import Link from 'next/link';
 import type { JobCardData } from '../domain/jobs-list.ts';
 
@@ -6,12 +7,14 @@ import type { JobCardData } from '../domain/jobs-list.ts';
 // - no "View job" button or chip: the whole card is one link (its title), so keyboard users get one tab stop a card;
 // - it adds the job's top three competencies and its pay when disclosed (the artboard shows neither); no pay line
 //   at all when undisclosed;
-// - job type and posted age sit on one muted line under the facts, separated by middle dots.
+// - job type and posted age sit on one muted line under the facts, separated by middle dots;
+// - "Applications close …" ends that line when the job has a close day (AIV-P3-017: no artboard draws the dates).
 const SEP = ' · ';
 
 /** One open job: title, who, where and pay, what it needs, job type and posted age. The title link covers the card. */
 export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLevel?: 2 | 3 }) {
   const t = useTranslations('candidate.jobs');
+  const tDays = useTranslations('applicationDates');
   const Heading = `h${headingLevel}` as const;
   const facts = [job.descriptor, job.location, job.pay].filter(Boolean).join(SEP);
   return (
@@ -29,7 +32,15 @@ export function JobCard({ job, headingLevel = 2 }: { job: JobCardData; headingLe
       {job.competencies.length > 0 && (
         <p className="font-medium">{t('needs', { skills: job.competencies.join(SEP) })}</p>
       )}
-      <p className="text-meta text-text-2">{[job.jobTypeLabel, t('posted', { days: job.postedDays })].join(SEP)}</p>
+      <p className="text-meta text-text-2">
+        {[
+          job.jobTypeLabel,
+          t('posted', { days: job.postedDays }),
+          job.applicationsCloseOn && tDays('closesOn', { day: dayAsDate(job.applicationsCloseOn) }),
+        ]
+          .filter(Boolean)
+          .join(SEP)}
+      </p>
     </article>
   );
 }

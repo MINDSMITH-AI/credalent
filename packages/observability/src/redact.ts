@@ -123,8 +123,12 @@ const ALLOWED = [
   'credalent.error.route',
   'credalent.error.surface',
   'credalent.error.build',
+  // A failed query's PostgreSQL error code (SQLSTATE), pattern-checked by `sqlState` in this package; never the message.
+  'credalent.db.sqlstate',
   // The HMAC of an email's recipient (AIV-P0-017): the only form of an address that may be logged.
   'notifications.recipient_hash',
+  // The HMAC of a website visitor's address on a team-inbox email (AIV-P5-014), the only form of it that may be logged.
+  'notifications.sender_hash',
   'gen_ai.usage.input_tokens',
   'gen_ai.usage.output_tokens',
 ];
@@ -181,6 +185,7 @@ export const LISTED = {
     'decision-advance',
     'decision-not-advanced',
     'recruiter-message',
+    'role-family-request',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.

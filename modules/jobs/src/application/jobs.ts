@@ -26,6 +26,7 @@ import {
   nextAction,
   rebalanceWeights,
   toPublicListing,
+  validApplicationDays,
   validPublicDescriptor,
   validDeadline,
   validReason,
@@ -45,6 +46,12 @@ import {
   type RubricVersion,
   type WorkPattern,
 } from '../domain/job.ts';
+import {
+  APPLICATIONS_TIME_ZONE,
+  dayIn,
+  type ApplicationDays,
+  type ApplicationDaysInput,
+} from '../domain/applications.ts';
 import { slugFor } from '../domain/public-job.ts';
 
 /**
@@ -87,7 +94,7 @@ export type JobStore = {
     workspaceId: string,
     jobId: string,
     publication: Pick<Job, 'published' | 'publicDescriptor' | 'publishedAt'> &
-      Partial<Pick<Job, 'contract' | 'workPattern'>>,
+      Partial<Pick<Job, 'contract' | 'workPattern'> & ApplicationDays>,
   ): Promise<void>;
   /**
    * Writes the job's public listing (AIV-P3-002), open. A job published before keeps its first slug, so its links
@@ -194,15 +201,29 @@ const DONE_ON_DESK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * What the recruiter confirms in the publish preview: the descriptor, and the contract and work pattern candidates see
- * (AIV-P1-374), null or absent when not stated.
+ * (AIV-P1-374), null or absent when not stated; the application days (AIV-P3-017), absent to keep the job's.
  */
 export type PublishJobInput = {
   publicDescriptor: string;
   contract?: Contract | null;
   workPattern?: WorkPattern | null;
-};
+} & ApplicationDaysInput;
 
 const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.clientId });
+
+/**
+ * The application days `input` sets (AIV-P3-017), validated; null when it leaves both as the job has them, so setting
+ * the same days again writes nothing. A day left out keeps the job's.
+ */
+function changedDays(job: Job, input: ApplicationDaysInput): ApplicationDays | null {
+  const next = validApplicationDays({
+    applicationsOpenOn: input.applicationsOpenOn === undefined ? job.applicationsOpenOn : input.applicationsOpenOn,
+    applicationsCloseOn: input.applicationsCloseOn === undefined ? job.applicationsCloseOn : input.applicationsCloseOn,
+  });
+  return next.applicationsOpenOn === job.applicationsOpenOn && next.applicationsCloseOn === job.applicationsCloseOn
+    ? null
+    : next;
+}
 
 export function jobsUseCases({
   storeFor,
@@ -251,6 +272,14 @@ export function jobsUseCases({
       postedAt,
     });
   }
+
+  const auditDays = (ctx: WorkspaceContext, job: Job, after: ApplicationDays) =>
+    audit(ctx, {
+      action: 'job.application_dates_changed',
+      subject: { type: 'job', id: job.id },
+      before: { applicationsOpenOn: job.applicationsOpenOn, applicationsCloseOn: job.applicationsCloseOn },
+      after,
+    });
 
   /** Takes a published job off the candidate site and audits it; the caller has authorised and locked the job. */
   async function takeDown(ctx: WorkspaceContext, job: Job) {
@@ -332,6 +361,8 @@ export function jobsUseCases({
       stageChangedAt: now(),
       closedAt: null,
       nextDeadline: null,
+      applicationsOpenOn: null,
+      applicationsCloseOn: null,
     };
     await storeFor(ctx.tx).insertJob(job);
     return job;
@@ -528,25 +559,30 @@ export function jobsUseCases({
       const job = await visibleJob(ctx, jobId, 'job.edit_details', true);
       const title = input.title.trim();
       if (!title) throw new JobError('title');
-      const next: JobDetails = {
+      const days = changedDays(job, input);
+      const next = {
         title,
         description: input.description.trim(),
         location: input.location?.trim() || null,
         ...(input.nextDeadline !== undefined && { nextDeadline: validDeadline(input.nextDeadline) }),
+        ...days,
       };
       const changed = changedDetails(job, next);
-      if (changed.length === 0) return;
+      if (changed.length === 0 && !days) return;
       const store = storeFor(ctx.tx);
       await store.setDetails(ctx.workspaceId, job.id, next);
       const approved = job.published && (await store.approvedVersion(ctx.workspaceId, job.id));
       if (approved && job.publicDescriptor && job.publishedAt)
         await writePublicJob(ctx, { ...job, ...next }, approved.id, job.publicDescriptor, job.publishedAt);
       // The changed fields' names only ("title,location"), never their text.
-      await audit(ctx, {
-        action: 'job.details_updated',
-        subject: { type: 'job', id: job.id },
-        after: { changed: changed.join(',') },
-      });
+      if (changed.length > 0)
+        await audit(ctx, {
+          action: 'job.details_updated',
+          subject: { type: 'job', id: job.id },
+          after: { changed: changed.join(',') },
+        });
+      // Only the public applications follow the days: the job's stage and its applications stay as they are.
+      if (days) await auditDays(ctx, job, days);
     },
 
     /** Null when the job does not exist or the context's job scope does not reach it. */
@@ -859,13 +895,18 @@ export function jobsUseCases({
         contract: input.contract === undefined ? job.contract : input.contract,
         workPattern: input.workPattern === undefined ? job.workPattern : input.workPattern,
       };
+      const days = changedDays(job, input);
+      const { applicationsCloseOn } = days ?? job;
+      if (applicationsCloseOn !== null && applicationsCloseOn < dayIn(publishedAt, APPLICATIONS_TIME_ZONE))
+        throw new JobError('application_close_past');
       await store.setPublication(ctx.workspaceId, job.id, {
         published: true,
         publicDescriptor,
         publishedAt,
         ...stated,
+        ...days,
       });
-      await writePublicJob(ctx, { ...job, ...stated }, approved.id, publicDescriptor, publishedAt);
+      await writePublicJob(ctx, { ...job, ...stated, ...days }, approved.id, publicDescriptor, publishedAt);
       await publishListingChange(ctx, { listed: true, jobId: job.id, occurredAt: publishedAt });
       await audit(ctx, {
         action: 'job.published',
@@ -878,6 +919,7 @@ export function jobsUseCases({
         },
         after: { published: true, publicDescriptor, ...stated },
       });
+      if (days) await auditDays(ctx, job, days);
     },
 
     /** Takes the job off the candidate site. Applications already received stay where they are. Audited. */

@@ -171,6 +171,9 @@ export const ACTIONS = [
   // AIV-P2-075: a recruiter cancelled an email to a candidate before it went (a scheduled send); the message and job
   // ids and the template, never the subject, the text or an address.
   'candidate.email_cancelled',
+  // AIV-P3-017: a recruiter set when public applications open and close on a job: the job, and the two days (or null)
+  // before and after.
+  'job.application_dates_changed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -356,16 +359,32 @@ const EMAIL = /@/;
 // A whole value of 7 to 15 digits once spaces, dots, dashes and brackets are removed (E.164 length).
 const PHONE = /^\+?\d{7,15}$/;
 
-// shortcut: catches email addresses and phone numbers only, not names; keys are not checked for workspace entries; any 7-15 digit value is refused, so a plain date (2026-11-18) is too; add a zod schema per action when actions carry richer values
+// shortcut: catches email addresses and phone numbers only, not names; keys are not checked for workspace entries; any 7-15 digit value is refused, so a plain date (2026-11-18) is too, except the one exception DAY_VALUES names (job.application_dates_changed: applicationsOpenOn and applicationsCloseOn, checked by z.iso.date().nullable()); add a zod schema per action when actions carry richer values
 const looksPersonal = (value: Values[string]) =>
   typeof value === 'string' && (EMAIL.test(value) || PHONE.test(value.replace(/[\s().-]/g, '')));
+
+/**
+ * The values an action records as calendar days, checked by their own schema instead of the phone-like test, which a
+ * plain date fails (AIV-P3-017: the days public applications open and close, before and after).
+ */
+const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
+  'job.application_dates_changed': ['applicationsOpenOn', 'applicationsCloseOn'],
+};
+const day = z.iso.date().nullable();
 
 /** Throws unless `entry` may be written: a known action, a note where required, no contact details in values. */
 export function assertValidEntry(entry: NewEntry): void {
   if (!ACTIONS.includes(entry.action)) throw new AuditError('unknown_action');
   if (NOTE_REQUIRED.includes(entry.action) && !entry.note?.trim()) throw new AuditError('note_required');
+  const days = DAY_VALUES[entry.action] ?? [];
   for (const values of [entry.before, entry.after])
-    if (values && Object.values(values).some(looksPersonal)) throw new AuditError('personal_data');
+    if (
+      values &&
+      Object.entries(values).some(([key, value]) =>
+        days.includes(key) ? !day.safeParse(value).success : looksPersonal(value),
+      )
+    )
+      throw new AuditError('personal_data');
 }
 
 // shortcut: a platform entry's note is the operator's free-text reason, checked for presence only, not for candidate
