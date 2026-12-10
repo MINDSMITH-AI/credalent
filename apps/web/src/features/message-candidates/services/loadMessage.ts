@@ -89,6 +89,7 @@ export async function loadMessage(
       jobId: job.id,
       job: job.title,
       workspace: (await getWorkspaces().getWorkspace(ctx))?.name ?? '',
+      mayBrand: ctx.role === 'admin',
       sender: (await senderFor(ctx)).name,
       outbound: outboundOn(),
       kind,

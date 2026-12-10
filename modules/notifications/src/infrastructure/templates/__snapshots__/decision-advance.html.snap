@@ -17,6 +17,8 @@
 .e-ok svg{stroke:#8FE0A8!important}
 .e-warn{color:#FDBA8C!important}
 .e-warn svg{stroke:#FDBA8C!important}
+.e-info{color:#F4F1F6!important}
+.e-info svg{stroke:#F4F1F6!important}
 }
 @media (max-width:480px){
 .e-outer{padding:12px!important}

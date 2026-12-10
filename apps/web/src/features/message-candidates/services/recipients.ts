@@ -37,7 +37,7 @@ type Translator = Awaited<ReturnType<typeof getTranslations>>;
 export const translator = () => getTranslations(defaultLocale, defaultTimeZone);
 
 /** "[First name]", "[Job]", "[Round details]": how the page writes each personal field. */
-export const tokensOf = (t: Translator): Record<Field, string> => ({
+const tokensOf = (t: Translator): Record<Field, string> => ({
   firstName: t('messageCandidates.tokens.firstName'),
   job: t('messageCandidates.tokens.job'),
   round: t('messageCandidates.tokens.round'),
@@ -53,9 +53,17 @@ export async function roundOf(
   pack: { jobId: string; members: readonly { candidateId: string }[]; decisions: readonly { decidedAt: Date }[] },
 ): Promise<string | null> {
   const people = new Set(pack.members.map((m) => m.candidateId));
-  const decidedAt = pack.decisions[0]?.decidedAt ?? new Date();
+  const decidedAt = pack.decisions[0]?.decidedAt;
+  // shortcut: as the pack page (loadPack.ts), lists the workspace's completed interviews to find the rounds held, on every
+  // preview and send; add a per-job read to the interviews contract when a workspace holds thousands.
   const held = (await getInterviews().listInterviews(ctx, 'completed'))
-    .filter((i) => i.jobId === pack.jobId && people.has(i.candidateId) && (i.scheduledAt ?? i.createdAt) <= decidedAt)
+    .filter(
+      (i) =>
+        i.jobId === pack.jobId &&
+        people.has(i.candidateId) &&
+        !!decidedAt &&
+        (i.scheduledAt ?? i.createdAt) <= decidedAt,
+    )
     .map((i) => i.round);
   const next = nextRound(await getInterviews().getRoundPlan(ctx, pack.jobId), held);
   return next && (next.name ?? t('interviews.roundNumber', { n: next.n }));

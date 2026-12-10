@@ -1,5 +1,5 @@
 {
-  "id": "babcf0d0-ee20-43ce-8672-b969b9675ea4",
+  "id": "ab7b5817-6d5a-46aa-9913-3a3f95c1f1d1",
   "prevId": "b02fecb2-96c9-4ad1-bf4e-3c1c719fff50",
   "version": "7",
   "dialect": "postgresql",
@@ -241,7 +241,7 @@
               "nulls": "last"
             },
             {
-              "expression": "recipient_hash",
+              "expression": "candidate_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

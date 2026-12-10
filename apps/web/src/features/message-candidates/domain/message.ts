@@ -49,6 +49,8 @@ export function fillFields(
 // "scored", "ranked", "rating", "points", "75%", "75/100", "75 of 100": what reads as a score in a subject line.
 const SCORE = /\b(scor\w*|rank\w*|rat(ed|ing)|points?)\b|\d+\s*(%|\/\s*\d+|of\s+\d+)/i;
 
+// shortcut: any part of a recipient's name as a word is refused, so a first name that is also a common word ("Hope")
+// refuses a subject that uses that word; match whole names only if pilot recruiters hit it.
 /**
  * Why the subject may not go out (AIV-P2-073): it holds a recipient's name (any part of it, as a word) or a score.
  * Null when it may. Every email carries the same subject, so it is checked against every recipient's name.
@@ -80,6 +82,8 @@ export type MessagePage = {
   jobId: string;
   job: string;
   workspace: string;
+  /** "Edit branding": workspace settings are the admin's (`workspace.settings`). */
+  mayBrand: boolean;
   /** The recruiter by display name: "Replies go to you, Ayesha Perera." */
   sender: string;
   /** Whether email leaves here (OUTBOUND); off, each person has "Copy email" and there is no "Send" (AIV-P1-212). */
@@ -106,7 +110,9 @@ export type MessagePage = {
   rankingHref: string;
 };
 
-const ids = z.array(z.uuid()).min(1).max(50);
+/** The most people one message goes to: the ranking offers "Message" up to this many. */
+export const MAX_MESSAGE = 50;
+const ids = z.array(z.uuid()).min(1).max(MAX_MESSAGE);
 
 /** What the person wrote, for whom: the trust boundary of every action on the page (AGENTS.md 3.7). */
 export const messageSchema = z.strictObject({

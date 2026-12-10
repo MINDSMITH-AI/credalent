@@ -1,3 +1,3 @@
 ALTER TABLE "notifications"."message" ADD COLUMN "candidate_id" uuid;--> statement-breakpoint
 ALTER TABLE "notifications"."message" ADD COLUMN "job_id" uuid;--> statement-breakpoint
-CREATE UNIQUE INDEX "message_candidate_message_key" ON "notifications"."message" USING btree ("workspace_id","caused_by","recipient_hash") WHERE "notifications"."message"."template" in ('decision-advance', 'decision-not-advanced', 'recruiter-message');
+CREATE UNIQUE INDEX "message_candidate_message_key" ON "notifications"."message" USING btree ("workspace_id","caused_by","candidate_id") WHERE "notifications"."message"."template" in ('decision-advance', 'decision-not-advanced', 'recruiter-message');

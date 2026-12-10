@@ -75,6 +75,8 @@ const css = (accent: Accent) => `
 .e-ok svg{stroke:${color.dark.ok}!important}
 .e-warn{color:${color.dark.warn}!important}
 .e-warn svg{stroke:${color.dark.warn}!important}
+.e-info{color:${color.dark.text}!important}
+.e-info svg{stroke:${color.dark.text}!important}
 }
 @media (max-width:480px){
 .e-outer{padding:12px!important}
@@ -292,7 +294,7 @@ const STATUS = {
   // A plain fact in ink (EClosed: "Not taken forward"): neither good nor bad news by colour.
   info: {
     colour: c.text,
-    className: 'e-text',
+    className: 'e-info',
     path: (
       <>
         <circle cx="12" cy="12" r="9" />

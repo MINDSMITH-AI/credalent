@@ -15,6 +15,8 @@ export function Delivery({ status, decided }: { status: Recipient['delivery']; d
   if (status === 'sent') return <StatusBadge status="supported" label={t('delivery.sent')} />;
   if (status === 'failed' || status === 'bounced')
     return <StatusBadge status="contradiction" label={t(`delivery.${status}`)} />;
+  // Taken back before it left (a cancelled scheduled send, AIV-P2-075).
+  if (status === 'cancelled') return <StatusBadge status="informational" label={t('delivery.cancelled')} />;
   return decided ? <StatusBadge status="supported" label={t('recorded')} /> : null;
 }
 

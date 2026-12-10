@@ -4156,6 +4156,7 @@
       "request": "Request evidence",
       "requestTooMany": "Request evidence from up to {max} at a time",
       "message": "Message",
+      "messageTooMany": "Message up to {max} at a time",
       "selectAll": "Select all {count} shown",
       "selectRow": "Select {name}",
       "compare": {
@@ -5961,7 +5962,7 @@
   },
   "messageCandidates": {
     "title": "Message candidates",
-    "lead": "{job} · emails go out under {workspace}.",
+    "lead": "{job} · emails go out under {workspace}, with your logo and colour.",
     "kindLegend": "What are you sending?",
     "kinds": {
       "advance": "Decision: through to the next round",
@@ -6011,7 +6012,7 @@
     "nextStage": "the next stage",
     "checks": {
       "title": "Before it goes",
-      "header": "Your workspace’s name in the header. “Powered by Credalent” in the footer.",
+      "header": "Your logo, colour and name in the header. “Powered by Credalent” in the footer.",
       "subject": "No name, score or evidence detail in the subject line.",
       "own": "Each person sees only their own details.",
       "replies": "Replies go to you, {name}."
@@ -6025,8 +6026,7 @@
       "send": "Send",
       "pending": "Sending…",
       "back": "Back to edit",
-      "footer": "Nothing changes until you confirm.",
-      "close": "Close"
+      "footer": "Nothing changes until you confirm."
     },
     "sent": "Sent. Replies will come to your inbox, and each candidate’s timeline shows the email.",
     "errors": {
@@ -6052,6 +6052,7 @@
     "copyFailed": "Could not copy. Try again.",
     "nothing": "There is no one to message yet. Record the decisions on a decision pack, or select people on the ranking.",
     "loading": "Loading the message…",
-    "loadFailed": "Message candidates could not be loaded."
+    "loadFailed": "Message candidates could not be loaded.",
+    "editBranding": "Edit branding"
   }
 }

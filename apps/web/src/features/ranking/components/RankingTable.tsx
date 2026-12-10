@@ -58,6 +58,7 @@ import { saysNothingInspected, type Glance } from '../domain/glance.ts';
 import { SUGGESTIONS, bestAt, suggestion, verifiedPercent, type Suggestion } from '../domain/simple.ts';
 import { packHref, type PackView } from '../domain/pack.ts';
 import { MAX_COMPARE, MIN_COMPARE } from '@/features/compare/domain/compare.ts';
+import { MAX_MESSAGE } from '@/features/message-candidates/domain/message.ts';
 import { MAX_REQUEST, type CompareState } from '../domain/selection.ts';
 import { AddToPack } from './AddToPack.tsx';
 import { ChooseForInterview } from './ChooseForInterview.tsx';
@@ -406,7 +407,11 @@ export function RankingTable({
               ? [
                   {
                     id: 'message',
-                    label: t('bulk.message'),
+                    label:
+                      selection.selectedIds.length > MAX_MESSAGE
+                        ? t('bulk.messageTooMany', { max: MAX_MESSAGE })
+                        : t('bulk.message'),
+                    disabled: selection.selectedIds.length > MAX_MESSAGE,
                     preview: (ids: readonly string[]) => ({ action: 'message' as const, ids }),
                   },
                 ]

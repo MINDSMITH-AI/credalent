@@ -27,7 +27,7 @@ export function MessagePreview({ view, sender, workspace }: { view: MessageView;
         )}
       </div>
       <Card>
-        <div aria-live="polite" aria-busy={preview.status === 'loading'} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <p className="text-meta text-text-2">
             <strong className="text-text">{t('preview.from', { sender, workspace })}</strong>
             <br />
@@ -38,7 +38,8 @@ export function MessagePreview({ view, sender, workspace }: { view: MessageView;
               {preview.text}
             </p>
           ) : (
-            <p className="text-body text-text-2">{t(`preview.${preview.status}`)}</p>
+            // Only the preview's state is announced, never the email's text at every pause in typing.
+            <output className="text-body text-text-2">{t(`preview.${preview.status}`)}</output>
           )}
         </div>
       </Card>

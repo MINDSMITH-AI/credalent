@@ -14,7 +14,7 @@ import {
 import * as actions from '../services/message.ts';
 
 /** The people each kind goes to on this page; a kind with nobody is not offered. */
-export const recipientsOf = (page: MessagePage, kind: Kind): Recipient[] =>
+export const peopleFor = (page: MessagePage, kind: Kind): Recipient[] =>
   (kind === 'own' ? page.selection : page.decisions?.[kind]) ?? [];
 
 /**
@@ -31,11 +31,11 @@ export function useMessageController(
   tokens: Record<Field, string>,
   services = SERVICES,
 ): MessageView {
-  const kinds = KINDS.filter((k) => recipientsOf(page, k).length > 0);
+  const kinds = KINDS.filter((k) => peopleFor(page, k).length > 0);
   const [kind, setKind] = useState<Kind>(kinds.includes(page.kind) ? page.kind : (kinds[0] ?? page.kind));
   const [drafts, setDrafts] = useState(page.drafts);
   const draft = drafts[kind];
-  const people = recipientsOf(page, kind);
+  const people = peopleFor(page, kind);
   // Who the email can reach: someone with no address on record is named, and left out of the send.
   const reachable = people.filter((p) => p.reachable);
   const [previewAs, setPreviewAs] = useState<string | null>(null);
@@ -89,6 +89,7 @@ export function useMessageController(
     kind,
     onKind(next: Kind) {
       setKind(next);
+      setSent(false);
       setPreviewAs(null);
       setError(null);
       setCopied(null);

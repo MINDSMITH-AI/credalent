@@ -47,6 +47,7 @@ const page = (over: Partial<MessagePage> = {}): MessagePage => ({
   jobId: JOB,
   job: 'Senior AI Engineer',
   workspace: 'Meridian Talent',
+  mayBrand: true,
   sender: 'Ayesha Perera',
   outbound: true,
   kind: 'advance',

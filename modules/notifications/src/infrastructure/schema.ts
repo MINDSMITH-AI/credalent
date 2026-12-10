@@ -66,9 +66,9 @@ export const message = notifications
         .where(sql`${t.template} = 'pack-results'`),
       // One email per person and cause for the recruiter's messages (AIV-P2-073, AIV-P2-074): a decision email's cause is
       // its pack (one per recorded decision, however often "Send" is pressed or the page reopened), a recruiter's own
-      // message's the send id made with the preview.
+      // message's the send id made with the preview. By person, not address: two people sharing one address each get theirs.
       uniqueIndex('message_candidate_message_key')
-        .on(t.workspaceId, t.causedBy, t.recipientHash)
+        .on(t.workspaceId, t.causedBy, t.candidateId)
         .where(sql`${t.template} in ('decision-advance', 'decision-not-advanced', 'recruiter-message')`),
       // One reminder per scorecard (AIV-P1-312): its cause is the interview's id.
       uniqueIndex('message_scorecard_reminder_key')

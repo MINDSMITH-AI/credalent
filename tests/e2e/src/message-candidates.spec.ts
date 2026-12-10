@@ -262,8 +262,7 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
     audited: 3,
   });
 
-  // "Decision: not taken forward" for Maria, sent once too.
-  await page.reload();
+  // "Decision: not taken forward" for Maria, on the same page, sent once too.
   await choose(page.getByRole('radio', { name: 'Decision: not taken forward' }));
   await expect(page.getByRole('region', { name: 'To 1 person' })).toContainText('Maria SantosDecision: do not advance');
   await expect(page.getByRole('region', { name: 'Preview' })).toContainText('YOUR APPLICATION IS NOT GOING FURTHER');

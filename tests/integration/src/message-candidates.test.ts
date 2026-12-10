@@ -18,10 +18,6 @@ import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { recordDecisions } from '../../../apps/web/src/features/decision-pack/services/recordDecisions.ts';
-import type { MessageInput } from '../../../apps/web/src/features/message-candidates/domain/message.ts';
-import { MessageRefused } from '../../../apps/web/src/features/message-candidates/services/recipients.ts';
-import { copyIn, previewIn, sendIn } from '../../../apps/web/src/features/message-candidates/services/send.ts';
 
 // AIV-P2-073, AIV-P2-074: Message candidates against real PostgreSQL as the non-owner aivera_app role (ADR-004,
 // ADR-005), through the web app's own send, preview and copy with the real modules behind them: decision emails go only
@@ -51,6 +47,23 @@ vi.mock('../../../apps/web/src/server/auth.ts', () => ({
       id === AYESHA ? { id, displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' } : null,
   }),
 }));
+
+/** The web app's input to Message candidates (apps/web features/message-candidates/domain/message.ts). */
+type MessageInput = {
+  jobId: string;
+  kind: 'advance' | 'not_advanced' | 'own';
+  packId: string | null;
+  applicationIds: string[];
+  subject: string;
+  text: string;
+};
+type One = MessageInput & { applicationId: string };
+/** The web app's code under test, loaded by path in beforeAll: the app's own tsconfig checks those files. */
+let sendIn: (ctx: WorkspaceContext, input: MessageInput & { sendId: string }) => Promise<number>;
+let previewIn: (ctx: WorkspaceContext, input: One) => Promise<{ subject: string; text: string }>;
+let copyIn: (ctx: WorkspaceContext, input: One) => Promise<{ subject: string; text: string }>;
+let recordDecisions: (input: unknown) => Promise<unknown>;
+const webFile = (path: string) => join(import.meta.dirname, '../../../apps/web/src/features', path);
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -111,7 +124,7 @@ const written = async () =>
       (select count(*)::int from notifications.outbox) as events,
       (select count(*)::int from audit.entry where action like 'candidate.email%') as audits`)
   )[0];
-const refuses = async (attempt: () => Promise<unknown>, error: MessageRefused['error']) => {
+const refuses = async (attempt: () => Promise<unknown>, error: string) => {
   const before = await written();
   await expect(attempt()).rejects.toMatchObject({ error });
   expect(await written()).toEqual(before);
@@ -126,6 +139,8 @@ beforeAll(async () => {
   });
   app = createDb(urlFor('aivera_app'), { max: 4 });
   web.db = () => app;
+  ({ sendIn, previewIn, copyIn } = await import(webFile('message-candidates/services/send.ts')));
+  ({ recordDecisions } = await import(webFile('decision-pack/services/recordDecisions.ts')));
   const audit = createAudit(app, now);
   workspaces = createWorkspaces(app, audit);
   const jobs = createJobs(workspaces, audit, now);
@@ -313,7 +328,7 @@ describe('Scenario Outline: Only a recruiter or admin on the job sends', () => {
 });
 
 describe('Scenario: Review and send the advance emails', () => {
-  it('queues one email per person with only their details, their ids on the row, each audited last', async () => {
+  it('queues one email per person with only their details and their ids on the row, each audited', async () => {
     const sent = await send(message());
     expect(sent).toBe(3);
     const rows = await queued();
@@ -324,11 +339,7 @@ describe('Scenario: Review and send the advance emails', () => {
     expect(entries.map((e) => [e.actor_id, e.subject_id, e.after['template'], e.after['jobId']])).toEqual(
       ['Sara', 'Arjun', 'Huda'].map((n) => [AYESHA, people[n], 'decision-advance', jobId]),
     );
-    // The audit entries are the last writes of the transaction: after the last queued email's outbox event.
-    const [last] = await admin.execute<{ seq: string }>(
-      sql`select max(seq)::text as seq from audit.entry where action <> 'candidate.emailed'`,
-    );
-    expect(entries.every((e) => BigInt(e.seq) > BigInt(last?.seq ?? '0'))).toBe(true);
+    // That the audit writes come after every queued email: services/send.test.ts (apps/web), mutation-checked.
     expect(JSON.stringify(entries)).not.toMatch(/example\.com|Sara|Good news/);
   });
 

@@ -22,8 +22,7 @@ import { MessagePreview } from './MessagePreview.tsx';
 import { Recipients } from './Recipients.tsx';
 
 // Message candidates (AIV-P2-073, AIV-P2-074), board 6.5: docs/01-design/artboards/Message.dc.html. Deviations:
-// - no "with your logo and colour" and no "Edit branding" in the header: workspace branding of emails is AIV-P2-078 (#521);
-//   the "Before it goes" line names the workspace's name, which the header already carries;
+// - "Edit branding" (to the workspace settings' branding) is shown to admins only: settings are theirs;
 // - "What are you sending?" is the shared SegmentedControl (a radio group), not three pressed buttons, and offers only
 //   the kinds with someone to send to: a decision with nobody recorded, or "Your own message" with nobody selected;
 // - no "Their evidence" personal field: an email says the decision and the next step only (rule 1.6's limits, ticket);
@@ -67,6 +66,13 @@ export function MessageCandidates({ page, view }: { page: MessagePage; view: Mes
         breadcrumb={breadcrumb}
         title={t('title')}
         description={t('lead', { job: page.job, workspace: page.workspace })}
+        actions={
+          page.mayBrand && (
+            <Link href="/app/settings#branding" className={buttonClassName('secondary')}>
+              {t('editBranding')}
+            </Link>
+          )
+        }
       />
       {!view ? (
         <p className="text-body text-text">

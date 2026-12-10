@@ -1,6 +1,6 @@
 import 'server-only';
 import type { WorkspaceContext } from '@credalent/workspaces';
-import { getCopyableTexts, getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
+import { emailsByCause, getCopyableTexts, getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
 import { getAudit } from '@/server/operator';
 import { getCandidates } from '@/server/people';
 import type { MessageInput } from '../domain/message.ts';
@@ -24,11 +24,14 @@ export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { send
   const scope = { tx: ctx.tx, workspaceId: ctx.workspaceId };
   const causedBy = cause ?? input.sendId;
   const queued: { personId: string; messageId: string }[] = [];
+  // shortcut: a person this cause already emailed is skipped, a "Not delivered" one too, so a failed decision email is
+  // not sent again from here; add "Send again" (as an evidence request's, AIV-P1-170) when a pilot recruiter needs it.
+  const already = await emailsByCause(scope, causedBy);
   for (const r of recipients) {
+    if (already.has(r.personId)) continue;
     // shortcut: the first email on record, as an evidence request does; let the recruiter choose when a person has several.
     const [to] = await getCandidates().contactEmails(ctx, r.personId);
     if (!to) throw new MessageRefused('noEmail');
-    if (await out.notifications.hasQueued(scope, causedBy, to)) continue;
     // SAFETY: queued only here, from the confirm; recording a decision queues nothing (AGENTS.md 1.5).
     const { messageId } = await out.notifications.queueEmail(scope, {
       ...email(r, out.notifications.deleteUrl(ctx.workspaceId, r.personId)),
