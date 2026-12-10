@@ -190,8 +190,8 @@ export function JobHeader({
           })}
         </ol>
       </nav>
-      {/* The Add CVs page draws its own heading, the focus target after a save: one heading per step (AIV-P1-453). */}
-      {heading && current !== 'import' && (
+      {/* Add CVs and Decision draw their own heading (Add CVs: the focus target after a save): one heading per step (AIV-P1-453). */}
+      {heading && current !== 'import' && current !== 'pack' && (
         <div className="mt-6 flex flex-wrap items-baseline gap-x-4">
           <h2 className="font-display text-section text-text">{heading}</h2>
           {onDescription && onEditDescription && (

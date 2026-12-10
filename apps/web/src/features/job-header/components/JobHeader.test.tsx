@@ -96,9 +96,12 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
   });
 
   // mutation check: dropped the `current !== 'import'` guard -> this test failed (two "Add CVs" headings).
-  it('leaves the heading to the Add CVs page, which draws its own', () => {
-    show(null, { current: 'import' });
-    expect(screen.queryByRole('heading', { level: 2, name: 'Add CVs' })).toBeNull();
+  it.each([
+    ['import', 'Add CVs'],
+    ['pack', 'Decision'],
+  ] as const)('leaves the heading to the %s page, which draws its own', (current, name) => {
+    show(null, { current });
+    expect(screen.queryByRole('heading', { level: 2, name })).toBeNull();
   });
 
   it('the job description page has its own heading and an Edit button, and no step is current', () => {
