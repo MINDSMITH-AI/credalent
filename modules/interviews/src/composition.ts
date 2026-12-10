@@ -415,10 +415,7 @@ export function createTaskLinks(config: {
   return taskLinkUseCases({
     ...(assistant && {
       assist,
-      identifiersOf: async ({ tx, workspaceId }, candidateId) => {
-        const found = await assistant.identifiersOf(tx, workspaceId, candidateId);
-        return found && { names: [...found.names], emails: [...found.emails], phones: [...found.phones] };
-      },
+      identifiersOf: ({ tx, workspaceId }, candidateId) => assistant.identifiersOf(tx, workspaceId, candidateId),
     }),
     newId: () => uuidv7(),
     storeFor: interviewStore,

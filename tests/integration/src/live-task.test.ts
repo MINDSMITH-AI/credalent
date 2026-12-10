@@ -810,6 +810,32 @@ describe('The model is called with no transaction open (AIV-P2-056)', () => {
   });
 });
 
+describe('A reservation keeps nothing when its call fails (AIV-P2-056)', () => {
+  // SAFETY: mutation check: removed the catch that drops the reservation -> this test failed
+  it('an unexpected error in the model call drops the reserved turn', async () => {
+    const broken = fakeHelper(async () => {
+      throw new Error('unexpected');
+    });
+    const helper = helperLinks(broken.ai);
+    const { token } = await openedAllowed(helper);
+    await expect(helper.askLiveTaskAssistant(token, PROMPT)).rejects.toThrow('unexpected');
+    expect(await prompts()).toHaveLength(0);
+  });
+
+  it('a reservation left by a stopped process is dropped after two minutes and no longer counts', async () => {
+    const fake = replying();
+    const helper = helperLinks(fake.ai);
+    const { attemptId, token } = await openedAllowed(helper);
+    await storeTurns(attemptId, 20, { at: min(2) });
+    await admin.execute(sql`update interviews.live_task_prompt set reply = null where sequence = 20`);
+    at = min(3);
+    expect(await helper.askLiveTaskAssistant(token, PROMPT)).toMatchObject({ status: 'allowance_used' });
+    at = min(4, 30);
+    expect(await helper.askLiveTaskAssistant(token, PROMPT)).toMatchObject({ status: 'answered' });
+    expect((await prompts()).map((r) => r.sequence)).toEqual([...Array.from({ length: 19 }, (_, i) => i + 1), 20]);
+  });
+});
+
 describe('Scenario: The model is unavailable', () => {
   it('the helper says so, and nothing about the failure is stored against the candidate', async () => {
     const down = fakeHelper(async () => {

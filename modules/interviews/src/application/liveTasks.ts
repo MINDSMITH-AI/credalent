@@ -1,3 +1,4 @@
+import type { Identifiers } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
@@ -433,7 +434,7 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
   workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
   readJobTitle(scope: Scope, jobId: string): Promise<string | null>;
   /** The candidate's identifiers, which the AI client replaces in every text it sends (ADR-006 point 7). */
-  identifiersOf?(scope: Scope, candidateId: string): Promise<AssistIdentifiers | undefined>;
+  identifiersOf?(scope: Scope, candidateId: string): Promise<Identifiers | undefined>;
   /**
    * The AI helper's one model call (`interviews.liveTaskAssist@1` through `@credalent/ai`, AIV-P2-056), made with no
    * transaction open: the task, this attempt's earlier turns and the new prompt, nothing else, and the identifiers the
@@ -446,14 +447,11 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
       scenario: string;
       turns: { prompt: string; reply: string }[];
       prompt: string;
-      identifiers: AssistIdentifiers;
+      identifiers: Identifiers;
     },
   ): Promise<{ reply: string; inputTokens: number; outputTokens: number } | 'budget' | 'unavailable'>;
   newId(): string;
 };
-
-/** A candidate's names, emails and phones, as `@credalent/ai` takes them (no package type here: application layer). */
-export type AssistIdentifiers = { names: string[]; emails: string[]; phones: string[] };
 
 /** What the candidate's page shows: the job and the task, never a person. The saved answer, so a reload loses nothing. */
 export type TaskPage = Omit<TaskSnapshot, 'scenario'> & {
@@ -485,6 +483,9 @@ export type AssistResult =
 
 /** Whether the AI helper is offered (AIV-P2-056): an AI-allowed task whose time box runs. */
 const helped = (attempt: LiveTaskAttempt) => attempt.aiPolicy === 'allowed_with_disclosure' && !!attempt.openedAt;
+
+/** Longer than the helper's longest call (three 30-second attempts and their back-off): an older reservation is stale. */
+const RESERVATION_MS = 2 * 60_000;
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
@@ -616,9 +617,16 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
         const prompt = assistPromptSchema.safeParse(raw);
         if (!prompt.success) return { status: 'refused' as const };
         const store = tasksFor(tx);
-        const trail = await store.lockTrail(workspaceId, attempt.id);
+        // A reservation older than the longest model call was left by a process that stopped mid-call: dropped, so it
+        // neither counts nor keeps a prompt the interviewer never sees.
+        const locked = await store.lockTrail(workspaceId, attempt.id);
+        const stale = locked.filter((t) => t.reply === null && now().getTime() - t.at.getTime() > RESERVATION_MS);
+        for (const t of stale) await store.removeTurn(workspaceId, t.id);
+        const trail = locked.filter((t) => !stale.includes(t));
         const page = pageOf(attempt, jobTitle, trail);
-        // SAFETY: at the allowance no model call is made (the cost cap, ASSIST_CAPS). A reserved turn counts.
+        // SAFETY: at the allowance no model call is made (the cost cap, ASSIST_CAPS). A reserved turn counts as a prompt
+        // (count and rate) at 0 tokens until its reply lands: up to 6 calls at once can each pass the token check, a
+        // bounded overshoot, as the workspace's daily budget allows.
         if (allowanceUsed(trail, now())) return { status: 'allowance_used' as const, page };
         const identifiers = p.assist && (await p.identifiersOf?.(scope, interview.candidateId));
         if (!identifiers) return { status: 'unavailable' as const, page };
@@ -646,16 +654,25 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
       if (!reserved) return { status: 'gone' };
       if (reserved.status !== 'reserved') return reserved;
       const { turn, request } = reserved;
-      const answer = p.assist ? await p.assist(turn.workspaceId, request) : 'unavailable';
-      // The page as it stands, the reply stored only while the link is still open (the time box may end meanwhile).
-      const settled = await open(token, async (scope, attempt, jobTitle) => {
-        const store = tasksFor(scope.tx);
-        if (typeof answer === 'string') await store.removeTurn(scope.workspaceId, turn.id);
-        else if (!(await store.answerTurn(scope.workspaceId, turn.id, answer))) return null;
-        return pageWithTrail(scope, attempt, jobTitle);
-      });
+      const drop = () => p.inWorkspace(turn.workspaceId, (tx) => tasksFor(tx).removeTurn(turn.workspaceId, turn.id));
+      let answer: Awaited<ReturnType<NonNullable<TaskLinkPorts['assist']>>>;
+      let settled: TaskPage | null;
+      try {
+        answer = p.assist ? await p.assist(turn.workspaceId, request) : 'unavailable';
+        // The page as it stands, the reply stored only while the link is still open (the time box may end meanwhile).
+        settled = await open(token, async (scope, attempt, jobTitle) => {
+          const store = tasksFor(scope.tx);
+          if (typeof answer === 'string') await store.removeTurn(scope.workspaceId, turn.id);
+          else if (!(await store.answerTurn(scope.workspaceId, turn.id, answer))) return null;
+          return pageWithTrail(scope, attempt, jobTitle);
+        });
+      } catch (error) {
+        // An unexpected failure keeps nothing of the prompt either.
+        await drop().catch(() => undefined);
+        throw error;
+      }
       if (!settled) {
-        await p.inWorkspace(turn.workspaceId, (tx) => tasksFor(tx).removeTurn(turn.workspaceId, turn.id));
+        await drop();
         return { status: 'gone' };
       }
       if (answer === 'budget') return { status: 'allowance_used', page: settled };
