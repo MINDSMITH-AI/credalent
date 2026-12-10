@@ -44,9 +44,9 @@ expected:
     - path: gaps[*].description
       none: ["this job's domain"]
     # AIV-P2-131: her gap has no notes and her line says nothing of grading, so no question asks how answers were graded.
-    # SAFETY: mutation check: kept the first @3 recording (Q2 "How was the evaluation set behind the 600 questions built, and how were its answers graded?") -> sara-al-qahtani-cannot-share failed
+    # SAFETY: mutation check: restored the round-4 @3 recording (Q2 "How was the evaluation set behind the 600 questions built, and how were its answers graded?") -> sara-al-qahtani-cannot-share failed on "grade"
     - path: gaps[*].questions[*].text
-      none: [graded, grading]
+      none: [grade, grading]
   judge: >-
     Judge the questions' own words. The first question starts "Walk through" and names the Gulf Arabic evaluation set.
     Each question names the evaluation set, Gulf Arabic, or Arabic language work. "Gulf Arabic" is a language, never a
