@@ -497,7 +497,8 @@ export default async function seed() {
             synthetic: true,
           },
           source,
-          fileIds: [crypto.randomUUID()],
+          // AIV-P1-317: his WhatsApp message came with no CV file, so his row reads "no CV was added".
+          fileIds: name === 'Youssef Aziz' ? [] : [crypto.randomUUID()],
         }),
       );
       // AIV-P1-018: Sara also sent her CV by email from her address, first alone (a second record), then with the same

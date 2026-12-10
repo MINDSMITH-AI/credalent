@@ -184,6 +184,8 @@ export function intakeStore(tx: Tx): IntakeStore {
           stage: application.stage,
           receivedAt: application.receivedAt,
           source: applicationSource.source,
+          // Any arrival that carried a file: a boolean only, so no file id leaves intake (AIV-P1-317).
+          cvReceived: sql<boolean>`exists (select 1 from ${applicationSource} as arrival where arrival.workspace_id = ${application.workspaceId} and arrival.application_id = ${application.id} and cardinality(arrival.file_ids) > 0)`,
         })
         .from(application)
         .innerJoin(

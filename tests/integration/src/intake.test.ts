@@ -325,12 +325,43 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
       const { applicationId, personId } = await as(ALEX, w1, (ctx) =>
         intake.receiveApplication(ctx, arrival(jobId, name, 200 + i, source)),
       );
-      expected.unshift({ applicationId, personId, displayName: name, stage: 'new', receivedAt: NOW, source });
+      expected.unshift({
+        applicationId,
+        personId,
+        displayName: name,
+        stage: 'new',
+        receivedAt: NOW,
+        source,
+        cvReceived: true,
+      });
     }
     // A second arrival of Sara's CV adds a source, not a row, and her row keeps the first source.
     await as(ALEX, w1, (ctx) => intake.receiveApplication(ctx, arrival(jobId, 'Sara Al Qahtani', 200, 'whatsapp')));
     // Newest first.
     expect(await as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, jobId))).toEqual(expected);
+  });
+
+  // AIV-P1-317. SAFETY: mutation check: cardinality(file_ids) > 0 changed to true -> the "no file" row below read true; the EXISTS narrowed to the first arrival -> the "later arrival" row read false
+  it('cvReceived is true when any arrival carried a file, false when none did, and carries no file id', async () => {
+    const jobId = await newJob(w1, 'Senior Backend Engineer');
+    const none = await as(ALEX, w1, (ctx) =>
+      intake.receiveApplication(ctx, { ...arrival(jobId, 'Youssef Aziz', 230, 'whatsapp'), fileIds: [] }),
+    );
+    const later = await as(ALEX, w1, (ctx) =>
+      intake.receiveApplication(ctx, { ...arrival(jobId, 'Rana Malik', 231, 'email'), fileIds: [] }),
+    );
+    await as(ALEX, w1, (ctx) => intake.receiveApplication(ctx, arrival(jobId, 'Rana Malik', 231, 'whatsapp')));
+    const one = await as(ALEX, w1, (ctx) =>
+      intake.receiveApplication(ctx, arrival(jobId, 'Sara Al Qahtani', 232, 'email')),
+    );
+    const rows = await as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, jobId));
+    const received = (applicationId: string) => rows.find((r) => r.applicationId === applicationId)?.cvReceived;
+    expect([received(none.applicationId), received(later.applicationId), received(one.applicationId)]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/file/i);
   });
 
   it('a job with no applicants lists none', async () => {

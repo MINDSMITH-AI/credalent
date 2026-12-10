@@ -128,7 +128,10 @@ export async function loadProfile(
       })),
     };
     const none = { resultId: null, explanation: null, competencies: [], needs: [], notes: [], cvFacts: null };
-    const cv = (rubricApproved: boolean) => (status ? cvView(status, { jobId: job, rubricApproved }, seesFiles) : null);
+    const cv = (rubricApproved: boolean) =>
+      status
+        ? cvView({ ...status, cvReceived: applicant.cvReceived }, { jobId: job, rubricApproved }, seesFiles)
+        : null;
     if (ranking.status === 'awaiting_rubric')
       return { ...base, fit: { status: 'awaiting_rubric' }, ...none, cv: cv(false) };
     const row = ranking.rows.find((r) => r.candidateId === candidateId);

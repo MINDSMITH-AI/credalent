@@ -19,6 +19,7 @@ const WORDS = {
   couldNotAssess: 'couldNotAssess',
   notAssessedRefused: 'notAssessedRefused',
   noCv: 'noCv',
+  received: 'received',
   afterApproval: 'afterApproval',
 } as const satisfies Record<CvState, string>;
 
@@ -27,6 +28,7 @@ const BADGE: Record<CvState, StatusBadgeStatus> = {
   waiting: 'informational',
   assessing: 'informational',
   noCv: 'informational',
+  received: 'informational',
   afterApproval: 'informational',
   unreadable: 'needsValidation',
   refused: 'needsValidation',

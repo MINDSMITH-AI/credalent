@@ -480,6 +480,7 @@
       "couldNotAssess": "We could not assess this CV. Try again.",
       "notAssessedRefused": "Not assessed automatically: the AI declined to read this candidate’s evidence. Open the evidence and review it yourself.",
       "noCv": "Not started: no CV was added",
+      "received": "CV received, reading soon",
       "afterApproval": "Starts after scoring guide approval",
       "retry": "Try again",
       "retryFor": "Try again for {name}",
