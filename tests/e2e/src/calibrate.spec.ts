@@ -210,7 +210,10 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await higher.focus();
   await page.keyboard.press('Space');
   await expect(first.getByText('Your view: Should be higher')).toBeVisible();
-  const name = ((await first.getByRole('radiogroup').getAttribute('aria-label')) ?? '').replace('Your view of ', '');
+  const name = ((await first.getByRole('radiogroup').locator('legend').textContent()) ?? '').replace(
+    'Your view of ',
+    '',
+  );
   const reasonField = first.getByLabel(`Why should ${name} rank higher? (required)`);
   await expect(reasonField).toBeFocused();
 
@@ -260,7 +263,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   // Scenario: Nothing changes in the ranking: the same order and scores as before.
   await page.goto(`/app/jobs/${jobId}/candidates`);
   await expect(ranking(page)).toBeVisible();
-  expect(await ranking(page).innerText()).toBe(rankingBefore);
+  // The table first draws as its loading shape, then the rows.
+  await expect.poll(() => ranking(page).innerText()).toBe(rankingBefore);
 
   // Scenario: Save fails: the choice and the reason stay, with the message, and Try again saves.
   await page.goto(`/app/jobs/${jobId}/calibrate`);
