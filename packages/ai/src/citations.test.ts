@@ -466,6 +466,8 @@ describe('Scenario: Schema mismatch', () => {
   // SAFETY: mutation check: annotateSpan({ "credalent.ai.output": text }) before checkOutput -> both cases failed
   // AIV-P1-082: the failed rule is logged as `path:code`, so a live failure can be fixed; never the output.
   // SAFETY: mutation check: logged `text` beside the rules in client.ts -> both cases failed (candidate text in the log)
+  // SAFETY: mutation check: sent the last answer on every retry (dropped the InvalidCitation-with-quote condition in
+  // client.ts) -> both cases failed (a schema retry must be answered afresh, AIV-P1-150)
   it.each([
     ['a weight of "twenty"', twenty, ['strengths.0.weight:invalid_type']],
     ['output that is not JSON', 'weight: twenty', ['json:invalid']],
@@ -491,6 +493,7 @@ describe('Scenario: Schema mismatch', () => {
       warn.mockRestore();
       expect((error as Error).cause).toBeUndefined();
       expect(prompts).toHaveLength(2);
+      expect(prompts[1]).not.toContain('last-answer');
       expect(stackText(error)).not.toMatch(candidateText);
       const telemetry = spans
         .getFinishedSpans()
