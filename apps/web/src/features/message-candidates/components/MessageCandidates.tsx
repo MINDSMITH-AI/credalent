@@ -99,10 +99,12 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[5_1_440px] flex-col gap-4">
           <Recipients page={page} kind={view.kind} people={view.people} onCopy={page.outbound ? null : view.onCopy} />
-          <output className="block text-body text-text">
-            {view.copied &&
-              (view.copied.ok ? t('copied', { name: view.copied.name ?? t('unnamed') }) : t('copyFailed'))}
-          </output>
+          {!page.outbound && (
+            <output className="block text-body text-text">
+              {view.copied &&
+                (view.copied.ok ? t('copied', { name: view.copied.name ?? t('unnamed') }) : t('copyFailed'))}
+            </output>
+          )}
           <Card>
             <section aria-labelledby="message" className="flex flex-col gap-3.5">
               <h2 id="message" className="text-section text-text">

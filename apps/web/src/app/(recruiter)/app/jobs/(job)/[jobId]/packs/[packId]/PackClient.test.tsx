@@ -97,7 +97,12 @@ describe('Scenario: Record decisions', () => {
           .getAllByRole('radio')
           .map((r) => (r as HTMLInputElement).checked),
       ).toEqual([false, false, false]);
-    expect(screen.getByText(/No candidate is contacted until you send a message yourself\./)).toBeTruthy();
+    // AIV-P2-073: recording prepares the decision emails; nothing is sent until the recruiter reviews and sends them.
+    expect(
+      screen.getByText(
+        /Credalent then prepares a decision email for each person, and it waits for you to review and send it\./,
+      ),
+    ).toBeTruthy();
   });
 
   // AIV-P1-287: with no next round the preview never names the Round 2 stage, so it cannot contradict the label.
@@ -175,7 +180,11 @@ describe('Scenario: Record decisions', () => {
     expect(fake.refresh).toHaveBeenCalled();
     // Before the page is read again: the confirmation, the choices read-only as recorded, and no way to record twice.
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. 3 decision emails are ready. Review and send them Schedule Round 2 interviews',
+    );
+    // AIV-P2-073: one email per Advance and Do not advance waits on Message candidates; nothing was sent.
+    expect(screen.getByRole('link', { name: 'Review and send them' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?pack=${PACK}`,
     );
     for (const name of NAMES) {
       const advance = within(group(name)).getByRole('radio', { name: 'Advance to Round 2' });
@@ -194,7 +203,7 @@ describe('Scenario: Record decisions', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. 3 decision emails are ready. Review and send them Schedule Round 2 interviews',
     );
     expect(screen.getByRole('link', { name: 'Schedule Round 2 interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,

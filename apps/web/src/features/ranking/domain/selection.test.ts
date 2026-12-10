@@ -15,8 +15,20 @@ const on = new Set(['compare']);
 describe('bulkActionsFor', () => {
   // SAFETY: mutation check: dropped the role test from bulkActionsFor -> this test failed (an interviewer got 'compare')
   it('offers bulk actions to admins and recruiters only: interviewers and hiring owners get none', () => {
-    expect(bulkActionsFor('admin', on)).toEqual(['compare', 'chooseForInterview', 'addToPack', 'requestEvidence']);
-    expect(bulkActionsFor('recruiter', on)).toEqual(['compare', 'chooseForInterview', 'addToPack', 'requestEvidence']);
+    expect(bulkActionsFor('admin', on)).toEqual([
+      'compare',
+      'chooseForInterview',
+      'addToPack',
+      'requestEvidence',
+      'message',
+    ]);
+    expect(bulkActionsFor('recruiter', on)).toEqual([
+      'compare',
+      'chooseForInterview',
+      'addToPack',
+      'requestEvidence',
+      'message',
+    ]);
     expect(bulkActionsFor('interviewer', on)).toEqual([]);
     expect(bulkActionsFor('hiring_owner', on)).toEqual([]);
   });
@@ -27,6 +39,7 @@ describe('bulkActionsFor', () => {
       'chooseForInterview',
       'addToPack',
       'requestEvidence',
+      'message',
     ]);
   });
 });

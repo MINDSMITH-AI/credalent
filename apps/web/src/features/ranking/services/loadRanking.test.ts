@@ -201,7 +201,7 @@ describe('loadRanking', () => {
       jobId: JOB,
       awaitingRubric: true,
       rows: [{ id: 'a1', personId: 'p1', name: 'Sara Al Qahtani', stage: 'new', score: null }],
-      bulkActions: ['compare', 'chooseForInterview', 'addToPack', 'requestEvidence'],
+      bulkActions: ['compare', 'chooseForInterview', 'addToPack', 'requestEvidence', 'message'],
       canExport: true,
       packs: [],
       jobTitle: 'Senior AI Engineer',
