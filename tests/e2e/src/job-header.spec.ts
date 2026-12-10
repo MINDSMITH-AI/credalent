@@ -374,6 +374,10 @@ test('Scenario: Add CVs is the same button on each job page', async ({ page }) =
     seen.push({ w: box?.width ?? 0, h: box?.height ?? 0, y: box?.y ?? 0, bg });
   }
   expect(new Set(seen.map((s) => JSON.stringify(s))).size).toBe(1);
+  // AIV-P1-453: an icon button, its words in a tooltip on keyboard focus; the Decision step names itself once.
+  await page.getByRole('main').getByRole('button', { name: 'Add CVs' }).first().focus();
+  await expect(page.getByRole('tooltip', { name: 'Add CVs' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Decision' })).toHaveCount(1);
 });
 
 // AIV-P1-358 / AIV-P1-337 "Step bar on a phone": one scrolling row, the current step in view, no animation.

@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
+import { IconButton, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
@@ -28,17 +28,12 @@ const check = (
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
- * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Always
- * secondary, so it looks and sits the same on every job page (AIV-P1-337); the page keeps the one primary.
+ * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). An icon button
+ * (owner, 10 Dec 2026, AIV-P1-453) and always secondary, so it looks and sits the same on every job page (AIV-P1-337); the page keeps the one primary.
  */
 export function AddCvsButton(props: ButtonProps) {
   const t = useTranslations('jobHeader');
-  return (
-    <Button {...props} variant="secondary">
-      <UploadIcon />
-      {t('addCvs')}
-    </Button>
-  );
+  return <IconButton {...props} variant="secondary" label={t('addCvs')} icon={<UploadIcon />} />;
 }
 
 /**
@@ -195,7 +190,8 @@ export function JobHeader({
           })}
         </ol>
       </nav>
-      {heading && (
+      {/* Add CVs and Decision draw their own heading (Add CVs: the focus target after a save): one heading per step (AIV-P1-453). */}
+      {heading && current !== 'import' && current !== 'pack' && (
         <div className="mt-6 flex flex-wrap items-baseline gap-x-4">
           <h2 className="font-display text-section text-text">{heading}</h2>
           {onDescription && onEditDescription && (
