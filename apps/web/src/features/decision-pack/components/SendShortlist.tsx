@@ -29,6 +29,8 @@ import { SentShortlist } from './SentShortlist.tsx';
 
 // AIV-P1-268: "Send the shortlist" in Simple mode, from board S.6 (docs/01-design/artboards/SimplePack.dc.html).
 // Deviations, each with its reason:
+// - "Send to …" and its preview are the 40 px standard, not the board's 48 px (DESIGN.md: `large` is for the website and
+//   sign-in only, AIV-P1-462);
 // - the title is an h2 under the shared job header's h1 and breadcrumb, which the board draws itself;
 // - step 1's copy reads "until the client chooses Interview and the candidate accepts the introduction", not "until the
 //   client says yes" (AGENTS.md 1.9); each row shows the score as "68 of 100", not the board's 52 px ring (AIV-P1-328: one
@@ -111,7 +113,6 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Button
                       variant="primary"
-                      size="large"
                       className={WRAP_ON_PHONE}
                       disabled={!view.canSend}
                       aria-describedby={view.ticked.size === 0 ? 'send-off' : undefined}
@@ -119,7 +120,7 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
                     >
                       {view.pending ? t('sending') : name ? t('send', { name }) : t('sendNoName')}
                     </Button>
-                    <Button size="large" className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
+                    <Button className={WRAP_ON_PHONE} onClick={() => view.onPreview(true)}>
                       {preview}
                     </Button>
                     {view.ticked.size === 0 && (

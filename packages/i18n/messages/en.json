@@ -2503,9 +2503,8 @@
     "retry": "Try again"
   },
   "calibrate": {
-    "title": "Calibrate the ranking",
-    "intro": "Optional. Check six candidates against your judgement, or let Credalent draft the views for you to confirm. Where you disagree, say why. Your reasons tune the scoring guide. They never change a score silently.",
-    "introManual": "Optional. Check six candidates against your own judgement. Where you disagree, say why. Your reasons tune the scoring guide. They never change a score silently.",
+    "title": "Calibrate",
+    "intro": "Optional. Check six candidates. Reasons never change a score silently.",
     "skip": "Skip to Interviews",
     "ai": "Calibrate with AI",
     "aiPending": "Drafting your views…",

@@ -138,6 +138,7 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
   // mutation check: dropped the `current !== 'import'` guard -> this test failed (two "Add CVs" headings).
   it.each([
     ['import', 'Add CVs'],
+    ['calibrate', 'Calibrate'],
     ['pack', 'Decision'],
   ] as const)('leaves the heading to the %s page, which draws its own', (current, name) => {
     show(null, { current });
