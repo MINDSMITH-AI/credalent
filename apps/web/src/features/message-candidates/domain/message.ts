@@ -70,8 +70,20 @@ export function subjectProblem(subject: string, names: readonly (string | null)[
   return named ? 'subject' : null;
 }
 
+/** "When" (AIV-P2-075): now, or tomorrow at 09:00 in the workspace's time zone, worked out on the server. */
+export const WHEN = ['now', 'tomorrow'] as const;
+export type When = (typeof WHEN)[number];
+
+/**
+ * Where an email stands: its send log status, or `scheduled` while a scheduled send waits for its time (AIV-P2-075).
+ */
+export type Delivery = MessageStatus | 'scheduled';
+/** A scheduled email waits `queued` with a send time; any other row is its status. */
+export const deliveryOf = (email: { status: MessageStatus; sendAfter: Date | null }): Delivery =>
+  email.status === 'queued' && email.sendAfter ? 'scheduled' : email.status;
+
 /** The send log's "Not delivered" (AIV-P1-170): failed or bounced. */
-export const notDelivered = (status: MessageStatus | null): boolean => status === 'failed' || status === 'bounced';
+export const notDelivered = (status: Delivery | null): boolean => status === 'failed' || status === 'bounced';
 
 /** One person on the page: an opaque application id, their name, whether an email can reach them, and their email's state. */
 export type Recipient = {
@@ -80,7 +92,7 @@ export type Recipient = {
   /** An email address is on record (never sent to the browser). */
   reachable: boolean;
   /** Their decision email of this pack, or their message of this send: where it stands; null before any. */
-  delivery: MessageStatus | null;
+  delivery: Delivery | null;
 };
 
 /** The page as the server hands it to the browser. */
@@ -132,7 +144,8 @@ const messageSchema = z.strictObject({
 });
 export type MessageInput = z.infer<typeof messageSchema>;
 
-export const sendSchema = messageSchema.extend({ sendId: z.uuid() });
+// "Send now" unless the person chose "Tomorrow at 09:00" (AIV-P2-075).
+export const sendSchema = messageSchema.extend({ sendId: z.uuid(), when: z.enum(WHEN).default('now') });
 /** One person's preview, or their copied email where sending is off. */
 export const oneSchema = messageSchema.extend({ applicationId: z.uuid() });
 
@@ -166,13 +179,35 @@ export type MessageView = {
   onOpenChange: (open: boolean) => void;
   error: MessageError | null;
   sent: boolean;
+  when: When;
+  onWhen: (when: When) => void;
   onSend: () => Promise<void>;
   copied: { name: string | null; ok: boolean } | null;
   onCopy: (person: Recipient) => Promise<void>;
 };
 
-/** One email on a candidate's profile: which kind (null: another email), when, and where it stands. */
-export type TimelineEmail = { messageId: string; kind: Kind | null; at: Date; status: MessageStatus };
+/**
+ * One email on a candidate's profile: which kind (null: another email), when, where it stands, and when a scheduled
+ * one goes (AIV-P2-075).
+ */
+export type TimelineEmail = {
+  messageId: string;
+  kind: Kind | null;
+  at: Date;
+  status: Delivery;
+  sendAfter: Date | null;
+};
+
+/** What "Emails" on a candidate's profile does: "Cancel" on a scheduled email (AIV-P2-075). */
+export type EmailListView = {
+  /** The email being cancelled, so its button waits. */
+  cancelling: string | null;
+  /** The last cancel's outcome, announced; null before any. */
+  outcome: 'cancelled' | 'failed' | null;
+  /** The "Emails" heading, where focus goes once the cancelled row's button is gone. */
+  heading: { current: HTMLHeadingElement | null };
+  onCancel: (messageId: string) => Promise<void>;
+};
 
 /** The kind a template is, or null for any other email. */
 export const kindOf = (template: TemplateName): Kind | null => KINDS.find((k) => TEMPLATE[k] === template) ?? null;

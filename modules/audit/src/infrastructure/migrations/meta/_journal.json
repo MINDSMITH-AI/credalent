@@ -505,6 +505,13 @@
       "when": 1796914324362,
       "tag": "0071_candidate_emailed_action",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796916136615,
+      "tag": "0072_candidate_email_cancelled_action",
+      "breakpoints": true
     }
   ]
 }

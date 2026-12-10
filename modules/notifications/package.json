@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@credalent/audit": "workspace:*",
     "@credalent/db": "workspace:*",
     "@credalent/i18n": "workspace:*",
     "@credalent/observability": "workspace:*",

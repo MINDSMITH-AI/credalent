@@ -20,7 +20,7 @@ import { enqueue, newEnvelope } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { packUseCases, type Ports } from './application/packs.ts';
 import { clientShareUseCases, remindDue, shareUseCases, type ReminderPorts } from './application/shares.ts';
@@ -37,7 +37,7 @@ import {
 import { packStore, shareStore } from './infrastructure/repository.ts';
 import { hashToken, newToken } from './infrastructure/token.ts';
 import { listWorkspacePacks } from './infrastructure/workspacePacks.ts';
-import { inbox, outbox, packShare } from './infrastructure/schema.ts';
+import { decision, inbox, outbox, pack as packTable, packShare } from './infrastructure/schema.ts';
 
 // shortcut: the pack summaries share the `assessment` queue, which every environment already has and consumes, so the
 // pilot needs no infrastructure change (as the meeting-summary analysis does); give decisions its own queue
@@ -326,6 +326,23 @@ export function createClientShares(config: {
  */
 export const readDecisionsAsSystem = (tx: Tx, workspaceId: string, packId: string) =>
   packStore(tx).listDecisions(workspaceId, packId);
+
+/**
+ * The latest decision recorded on a candidate for a job, across the job's packs, or null, as the system reads it: the
+ * worker's send-time check of a scheduled decision email (AIV-P2-075). Not authorised itself.
+ */
+export const latestDecisionAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
+  (
+    await tx
+      .select({ decision: decision.decision })
+      .from(decision)
+      .innerJoin(packTable, and(eq(packTable.workspaceId, decision.workspaceId), eq(packTable.id, decision.packId)))
+      .where(
+        and(eq(decision.workspaceId, workspaceId), eq(decision.candidateId, candidateId), eq(packTable.jobId, jobId)),
+      )
+      .orderBy(desc(decision.decidedAt))
+      .limit(1)
+  )[0]?.decision ?? null;
 
 // The answers a redelivery cannot change: the member is stored `unavailable` and the card shows the snapshot's own
 // strengths. That includes Azure's content filter (an interviewer's "Offer her the job." read as a jailbreak, #614) and

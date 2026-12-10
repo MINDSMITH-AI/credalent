@@ -272,13 +272,14 @@ describe('Scenario: Already decided', () => {
 });
 
 // AIV-P2-073: the line counts the decision emails still unsent; once every one is queued, it says they were sent.
-const reopened = (emailed: string[], notDelivered: string[] = []) =>
+const reopened = (emailed: string[], notDelivered: string[] = [], scheduled: string[] = []) =>
   show(
     pack({
       decided: { by: 'Hassan Haddad', at: decidedAt },
       members: pack().members.map((m, i) => ({ ...m, decision: i === 1 ? 'do_not_advance' : 'advance' })),
       emailed,
       notDelivered,
+      scheduled,
     }),
   );
 
@@ -304,6 +305,13 @@ describe('Scenario: The pack points to the drafts', () => {
     expect(screen.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/message?pack=${PACK}`,
     );
+  });
+
+  // AIV-P2-075: an email scheduled for tomorrow has not gone, so it is never called sent.
+  it('says which are scheduled and which were sent', () => {
+    reopened([SARA, ARJUN, HUDA], [], [ARJUN, HUDA]);
+    expect(screen.getByText(/Decision emails scheduled for 2 people\. Decision email sent to 1 person\./)).toBeTruthy();
+    expect(screen.queryByText(/is ready|are ready/)).toBeNull();
   });
 });
 

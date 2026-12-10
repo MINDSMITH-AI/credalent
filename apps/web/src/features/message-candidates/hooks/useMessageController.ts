@@ -10,6 +10,7 @@ import {
   type MessagePage,
   type MessageView,
   type Recipient,
+  type When,
 } from '../domain/message.ts';
 import * as actions from '../services/message.ts';
 
@@ -44,6 +45,7 @@ export function useMessageController(
   const [answer, setAnswer] = useState<{ key: string; preview: Preview } | null>(null);
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  const [when, setWhen] = useState<When>('now');
   const [error, setError] = useState<MessageError | null>(null);
   const [copied, setCopied] = useState<{ name: string | null; ok: boolean } | null>(null);
   const opening = useRef<HTMLTextAreaElement>(null);
@@ -126,11 +128,14 @@ export function useMessageController(
     },
     error,
     sent,
+    when,
+    onWhen: setWhen,
     /** "Send": rejects with the server's refusal so the card shows it; on success the card closes on the sent state. */
     async onSend() {
       const result = await services.sendMessage({
         ...input(reachable.map((p) => p.applicationId)),
         sendId: page.sendId,
+        when,
       });
       if (result.status === 'error') {
         setError(result.error);

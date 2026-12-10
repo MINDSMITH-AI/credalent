@@ -106,6 +106,8 @@ export type PackPage = {
   emailed?: readonly string[];
   /** Of those, the members whose email failed or bounced ("Not delivered", AIV-P1-170). */
   notDelivered?: readonly string[];
+  /** Of those, the members whose email waits for a later send time (AIV-P2-075): not sent yet. */
+  scheduled?: readonly string[];
 };
 
 /**

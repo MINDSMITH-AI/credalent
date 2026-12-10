@@ -65,6 +65,7 @@ import {
 import { createCandidateSite, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P3-008 "Apply for a job" against real PostgreSQL (as the non-owner aivera_app role) and Azurite: the apply form's
 // read of a published job, its CV upload, and the one workspace transaction that writes the application, its outbox
@@ -763,6 +764,7 @@ async function deliver(applicationId: string, status: number) {
     handlers: [
       createEmailHandler({
         encryptionKey: EMAIL_KEY,
+        recheck: recheckReads,
         now: () => NOW,
         acs: {
           endpoint: 'https://acs.credalent.example',

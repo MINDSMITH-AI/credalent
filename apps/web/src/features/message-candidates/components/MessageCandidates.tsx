@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Button,
   buttonClassName,
@@ -17,14 +17,17 @@ import {
 import type { Route } from 'next';
 import Link from 'next/link';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
-import type { Kind, MessagePage, MessageView } from '../domain/message.ts';
+import { WHEN, type Kind, type MessagePage, type MessageView, type When } from '../domain/message.ts';
 import { MessagePreview } from './MessagePreview.tsx';
 import { Recipients } from './Recipients.tsx';
 
 // Message candidates (AIV-P2-073, AIV-P2-074), board 6.5: docs/01-design/artboards/Message.dc.html. Deviations:
 // - "Edit branding" (to the workspace settings' branding) is shown to admins only: settings are theirs;
-// - "What are you sending?" is the shared SegmentedControl (a radio group), not three pressed buttons, and offers only
-//   the kinds with someone to send to: a decision with nobody recorded, or "Your own message" with nobody selected;
+// - "What are you sending?" and "When" are the shared SegmentedControl (a radio group), not pressed buttons; the kinds
+//   offered are only those with someone to send to: a decision with nobody recorded, or "Your own message" with nobody
+//   selected; "When" is absent where Credalent sends no email (there is nothing to schedule), and "Tomorrow at 09:00"
+//   names the workspace's own time zone ("Gulf time" for Dubai);
+// - after a scheduled send the banner says when it goes and where to cancel it, not "Sent." (AIV-P2-075);
 // - no "Their evidence" personal field: an email says the decision and the next step only (rule 1.6's limits, ticket);
 //   "Round details" is the job's next round from its plan, the same for everyone;
 // - "decision is recorded", not "a hiring owner has recorded": the recruiter or an admin records (AIV-P1-217);
@@ -33,7 +36,7 @@ import { Recipients } from './Recipients.tsx';
 //   someone with no email on record says so and is left out of the send;
 // - the preview is the email's own plain text from the real template, in the product's type, not the email's HTML (as
 //   the pack's "Email the results" preview), and "Preview as" names people in full;
-// - no "When": scheduled send is AIV-P2-075 (#517); no assistant panel: AI wording help is AIV-P2-E06.
+// - no assistant panel: AI wording help is AIV-P2-E06.
 
 export function MessageCandidates({ page, view }: { page: MessagePage; view: MessageView | null }) {
   const t = useTranslations('messageCandidates');
@@ -87,7 +90,9 @@ export function MessageCandidates({ page, view }: { page: MessagePage; view: Mes
 
 function Form({ page, view, back }: { page: MessagePage; view: MessageView; back: React.ReactNode }) {
   const t = useTranslations('messageCandidates');
+  const zone = zoneLabel(useTimeZone());
   const own = view.kind === 'own';
+  const later = view.when === 'tomorrow';
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -180,13 +185,20 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   </li>
                 ))}
               </ul>
-              {/* AIV-P2-075 (scheduled send) adds "When" here, above the actions. */}
+              {page.outbound && !view.sent && !view.open && (
+                <SegmentedControl
+                  legend={t('when.legend')}
+                  options={WHEN.map((w) => ({ value: w, label: t(`when.${w}`, { zone }) }))}
+                  value={view.when}
+                  onValueChange={(w) => view.onWhen(w as When)}
+                />
+              )}
               {/* Mounted empty with the page where sending is on, so "Sent." is announced when it arrives. */}
               {page.outbound && (
                 <SuccessBanner>
                   {view.sent && (
                     <>
-                      {t('sent')}{' '}
+                      {later ? t('scheduled', { zone }) : t('sent')}{' '}
                       <Link href={page.rankingHref as Route} className="underline underline-offset-2">
                         {t('backToRanking')}
                       </Link>

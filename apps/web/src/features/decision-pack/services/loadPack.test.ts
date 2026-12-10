@@ -9,7 +9,7 @@ const [JOB, OTHER_JOB, PACK, V2] = [id(1), id(2), id(3), id(4)];
 const at = new Date('2026-11-17T08:00:00.000Z');
 const AYESHA = id(6);
 const fake = vi.hoisted(() => ({
-  emailed: new Map<string, { status: 'sent' | 'failed' | 'bounced' }>(),
+  emailed: new Map<string, { status: 'sent' | 'failed' | 'bounced' | 'queued'; sendAfter?: Date | null }>(),
   workspace: true,
   ctx: {} as object,
   getPack: vi.fn(),
@@ -356,6 +356,10 @@ describe('loadPack', () => {
       ['a', 'b', 'c'],
       ['b', 'c'],
     ]);
+    // AIV-P2-075: one scheduled for tomorrow is counted apart, never as sent.
+    fake.emailed = new Map([['d', { status: 'queued', sendAfter: new Date('2026-11-19T05:00:00.000Z') }]]);
+    const later = await loadPack(JOB, PACK);
+    expect(later !== 'notFound' && later && later.scheduled).toEqual(['d']);
   });
 
   // SAFETY: mutation check: used the page's `decided` (email fallback) in the preview -> this test failed (an address in the view)

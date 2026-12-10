@@ -62,7 +62,7 @@ const { createAiClient, providerFromEnv } = await import('@credalent/ai');
 const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, readAssessmentAsSystem } =
   await import('@credalent/assessment/composition');
 const { createAudit } = await import('@credalent/audit/composition');
-const { createContactRecorder, nameUnnamedPerson, readPersonAsSystem } =
+const { contactableAsSystem, createContactRecorder, nameUnnamedPerson, readPersonAsSystem } =
   await import('@credalent/candidates/composition');
 const {
   CvParseRequestedV1,
@@ -99,8 +99,13 @@ const {
 const { createIdentity } = await import('@credalent/identity/composition');
 const { DecisionsRecordedV1, HireCompletedV1, PackMembersAddedV1, PackReadyV1 } = await import('@credalent/decisions');
 const { defaultTimeZone } = await import('@credalent/i18n');
-const { createPackReminderSweep, createPackSummaryHandlers, PACK_SUMMARY_QUEUE, readDecisionsAsSystem } =
-  await import('@credalent/decisions/composition');
+const {
+  createPackReminderSweep,
+  createPackSummaryHandlers,
+  latestDecisionAsSystem,
+  PACK_SUMMARY_QUEUE,
+  readDecisionsAsSystem,
+} = await import('@credalent/decisions/composition');
 const { InterviewCompletedV1, InterviewScheduledV1, MeetingSummarySubmittedV1 } = await import('@credalent/interviews');
 const {
   createGuideHandlers,
@@ -120,6 +125,7 @@ const {
   createSheetImportHandler,
   readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
+  readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
 const { createAiTokenBudget, createWorkspaceDirectory } = await import('@credalent/workspaces/composition');
 const { CatalogueEvalRequestedV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
@@ -327,6 +333,13 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     createEmailHandler({
       encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
       now,
+      // AIV-P2-075: an email about an application goes only while it stands.
+      recheck: {
+        decision: latestDecisionAsSystem,
+        stage: async (tx, workspaceId, personId, jobId) =>
+          (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
+        person: contactableAsSystem,
+      },
       acs: {
         endpoint: env.ACS_ENDPOINT,
         senderAddress: env.EMAIL_SENDER,

@@ -4,6 +4,7 @@ import type { Tx } from '@credalent/db';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomInt } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
@@ -13,7 +14,7 @@ import { PersonCreatedV1, type CandidatesContract } from './contracts/index.ts';
 import { isEmailOnFile, UNNAMED_APPLICANT } from './domain/person.ts';
 import { checkCode, deletionCodeHash, issued, onOpen } from './domain/deletionCode.ts';
 import { candidateStore, deletionStore, noteStore } from './infrastructure/repository.ts';
-import { outbox } from './infrastructure/schema.ts';
+import { deletionRequest, outbox, person as personTable } from './infrastructure/schema.ts';
 
 /**
  * What merging duplicates (AIV-P1-018) needs from other modules, wired by the app: the audit log (which a name
@@ -162,6 +163,22 @@ export const readPersonAsSystem = async (tx: Tx, workspaceId: string, personId: 
     }
   );
 };
+
+/**
+ * Whether a person may still be emailed, as the system reads it for a scheduled email's send-time check (AIV-P2-075):
+ * still on file, and no request to delete their data (AIV-P2-090; erasure itself is AIV-P3-014). Not authorised itself.
+ */
+export async function contactableAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<boolean> {
+  const [onFile] = await tx
+    .select({ id: personTable.id })
+    .from(personTable)
+    .where(and(eq(personTable.workspaceId, workspaceId), eq(personTable.id, personId)));
+  const [asked] = await tx
+    .select({ id: deletionRequest.id })
+    .from(deletionRequest)
+    .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, personId)));
+  return !!onFile && !asked;
+}
 
 /**
  * The person an account's link leads to now (AIV-P3-012), following duplicate merges (AIV-P1-018), as the system reads it

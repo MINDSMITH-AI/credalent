@@ -1,9 +1,11 @@
 import 'server-only';
+import { tomorrowMorning } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { emailsByCause, getCopyableTexts, getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
 import { getAudit } from '@/server/operator';
 import { getCandidates } from '@/server/people';
-import type { MessageInput } from '../domain/message.ts';
+import { workspaceTimeZone } from '@/server/workspace';
+import type { MessageInput, When } from '../domain/message.ts';
 import { MessageRefused, recipientsOf } from './recipients.ts';
 
 // What Message candidates does once the person confirms (AIV-P2-073, AIV-P2-074), inside a workspace context the caller
@@ -15,17 +17,21 @@ import { MessageRefused, recipientsOf } from './recipients.ts';
  * written last: all in the caller's transaction, or none. Its cause is the decided pack for a decision email (one per
  * person and pack), else `sendId`: a repeat queues and audits nothing more. Throws `MessageRefused` (`recipientsOf`'s
  * refusals; `emailOff` where sending is off; `noEmail` when someone has no address on record), writing nothing.
+ * `when: 'tomorrow'` (AIV-P2-075) holds every email until 09:00 tomorrow in the workspace's time zone, worked out here
+ * from the server's clock, never the browser's; the worker checks each person again when it goes.
  */
-export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { sendId: string }) {
+export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { sendId: string; when?: When }) {
   const { job, cause, template, recipients, email } = await recipientsOf(ctx, input);
   const out = getNotifications();
   if (!out) throw new MessageRefused('emailOff');
   const sender = await senderFor(ctx);
   const scope = { tx: ctx.tx, workspaceId: ctx.workspaceId };
   const causedBy = cause ?? input.sendId;
+  const notBefore = input.when === 'tomorrow' ? tomorrowMorning(new Date(), await workspaceTimeZone(ctx)) : undefined;
   const queued: { personId: string; messageId: string }[] = [];
   // shortcut: a person this cause already emailed is skipped, a "Not delivered" one too, so a failed decision email is
   // not sent again from here; add "Send again" (as an evidence request's, AIV-P1-170) when a pilot recruiter needs it.
+  // A cancelled scheduled decision email (AIV-P2-075) is skipped as well: "Your own message" reaches that person.
   // Only this template's: an email of another template under the same cause takes no place here.
   const already = await emailsByCause(scope, causedBy, [template]);
   for (const r of recipients) {
@@ -41,6 +47,7 @@ export async function sendIn(ctx: WorkspaceContext, input: MessageInput & { send
       sender,
       candidateId: r.personId,
       jobId: job.id,
+      ...(notBefore && { notBefore }),
     });
     queued.push({ personId: r.personId, messageId });
   }

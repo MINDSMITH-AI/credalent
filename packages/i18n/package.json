@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./zone": "./src/zone.ts"
   },
   "scripts": {
     "lint": "oxlint --deny-warnings . && node src/copyLint.ts",

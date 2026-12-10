@@ -344,6 +344,65 @@ test('Scenario: Message from the ranking lands on Message candidates, nothing se
   expect(after.audited).toBe(before.audited + 3);
 });
 
+// AIV-P2-075: "Tomorrow at 09:00, Gulf time" holds the email; the candidate's profile shows when it goes, and "Cancel"
+// takes it back before then, audited. Priya (on hold) gets the recruiter's own message.
+test('Scenarios: Schedule for tomorrow, then cancel before it goes, by keyboard', async ({ page }) => {
+  const priya = people['Priya Nair'];
+  const scheduled = () =>
+    inWorkspace(async (tx) => ({
+      emails: [
+        ...(await tx.execute<{ status: string; send_after: string | null }>(
+          sql`select status, send_after from notifications.message where candidate_id = ${priya?.personId}`,
+        )),
+      ].map((r) => ({ status: r.status, at: r.send_after && new Date(r.send_after).toISOString() })),
+      cancelled: Number(
+        (
+          await tx.execute<{ n: number }>(
+            sql`select count(*)::int as n from audit.entry where action = 'candidate.email_cancelled'`,
+          )
+        )[0]?.n,
+      ),
+    }));
+  await signIn(page, { email: recruiter });
+  await page.goto(`/app/jobs/${jobId}/message?selected=${priya?.applicationId}`);
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Interview dates have moved: Senior AI Engineer');
+  await page
+    .getByRole('textbox', { name: 'Opening paragraph' })
+    .fill('Round 2 interviews have moved to the week of 1 December.');
+  const when = page.getByRole('radiogroup', { name: 'When' });
+  await expect(when.getByRole('radio', { name: 'Send now' })).toBeChecked();
+  await choose(when.getByRole('radio', { name: 'Tomorrow at 09:00, Gulf time' }));
+  await accessible(page);
+  await page.getByRole('button', { name: 'Review and send' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('region', { name: 'Send these emails?' }).getByRole('button', { name: 'Send' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Scheduled for' })).toHaveText(
+    'Scheduled for tomorrow at 09:00, Gulf time. Until then you can cancel it on each candidate’s profile. Back to the ranking',
+  );
+  // Nothing goes now: the email waits, queued, for 09:00 Gulf time (05:00 UTC).
+  const held = await scheduled();
+  expect(held.emails).toEqual([{ status: 'queued', at: expect.stringMatching(/T05:00:00\.000Z$/) }]);
+
+  await page.goto(`/app/candidates/${priya?.personId}?job=${jobId}`);
+  const emails = page.getByRole('region', { name: 'Emails' });
+  await expect(emails.getByRole('listitem')).toHaveText([
+    /^Your own message · \d{1,2} [A-Z][a-z]+ \d{4}Scheduled for \d{1,2} [A-Z][a-z]{2}, 09:00 Gulf timeCancel$/,
+  ]);
+  await accessible(page);
+  const cancel = emails.getByRole('button', {
+    name: /^Cancel the email scheduled for \d{1,2} [A-Z][a-z]{2}, 09:00 Gulf time$/,
+  });
+  await hydrated(cancel);
+  await cancel.focus();
+  await page.keyboard.press('Enter');
+  await expect(emails.getByRole('listitem')).toHaveText([/^Your own message · \d{1,2} [A-Z][a-z]+ \d{4}Not sent$/]);
+  // The button it was on is gone: focus moves to the list's heading, and the outcome is announced.
+  await expect(emails.getByRole('heading', { name: 'Emails' })).toBeFocused();
+  await expect(emails.getByRole('status')).toHaveText('Cancelled. It will not be sent.');
+  expect(await scheduled()).toEqual({ emails: [{ status: 'cancelled', at: held.emails[0]?.at }], cancelled: 1 });
+});
+
 test('Scenario: Interviewers do not get Message', async ({ page }) => {
   await signIn(page, { email: interviewer });
   await page.goto(`/app/jobs/${jobId}/candidates`);

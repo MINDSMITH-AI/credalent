@@ -22,6 +22,7 @@ import {
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P2-077 acceptance scenarios against real PostgreSQL (as the non-owner aivera_app role) and Azurite: workspace
 // branding saved and read, admins only, audited last, and invisible to another workspace. Synthetic cast only.
@@ -293,6 +294,7 @@ describe('AIV-P2-078: branded email', () => {
     const sent: { content: { html: string; plainText: string } }[] = [];
     const handler = createEmailHandler({
       encryptionKey: key,
+      recheck: recheckReads,
       acs: {
         endpoint: 'https://acs-aivera-dev.communication.azure.com',
         senderAddress: 'DoNotReply@credalent.example',

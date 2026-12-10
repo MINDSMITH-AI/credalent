@@ -1,0 +1,12 @@
+import { contactableAsSystem } from '@credalent/candidates/composition';
+import { latestDecisionAsSystem } from '@credalent/decisions/composition';
+import { readApplicationStageAsSystem } from '@credalent/intake/composition';
+import type { RecheckReads } from '@credalent/notifications/composition';
+
+/** The send-time re-check's reads as the worker wires them (apps/backend/worker/src/main.ts, AIV-P2-075). */
+export const recheckReads: RecheckReads = {
+  decision: latestDecisionAsSystem,
+  stage: async (tx, workspaceId, personId, jobId) =>
+    (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
+  person: contactableAsSystem,
+};

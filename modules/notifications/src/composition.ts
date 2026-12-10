@@ -1,20 +1,25 @@
 // Builds the notifications module for an app (ADR-002: only apps and tests import this).
+import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import type { Branding } from '@credalent/workspaces';
+import type { Branding, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
+  cancelScheduled,
   queueEmail,
   queueReminder,
   renderText,
   sendQueued,
+  stillDue,
   type MessageRow,
   type QueuePorts,
+  type RecheckReads,
   type SealedEmail,
+  type SendPorts,
 } from './application/emails.ts';
 import {
   EmailNotDeliveredV1,
@@ -32,6 +37,7 @@ import { inbox, message, outbox } from './infrastructure/schema.ts';
 import { createSealer } from './infrastructure/seal.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
+export type { RecheckReads } from './application/emails.ts';
 /** The public delete-data page's check of a link's token (AIV-P2-090, AIV-P1-408): the ids it was signed for, or null. */
 export { createDeleteLinks, fallbackDeleteLinkKeys, type DeleteLinks } from './infrastructure/deleteLink.ts';
 /** The public email-logo route's check of a token (AIV-P2-078): the workspace and logo file ids it was signed for, or null. */
@@ -41,6 +47,8 @@ export { createLogoLinks, type LogoLinks } from './infrastructure/deleteLink.ts'
 export const NOTIFICATIONS_QUEUE = 'notifications';
 
 const insert: QueuePorts['insert'] = async (tx, row) => void (await tx.insert(message).values(row));
+const mark: SendPorts['mark'] = async (tx, id, change) =>
+  void (await tx.update(message).set(change).where(eq(message.id, id)));
 const publishQueued: QueuePorts['publishQueued'] = (tx, row, notBefore) =>
   enqueue(tx, outbox, EmailQueuedV1, {
     workspaceId: row.workspaceId,
@@ -117,6 +125,8 @@ export type CandidateEmail = {
   jobId: string | null;
   at: Date;
   status: MessageStatus;
+  /** Not sent before this time: a scheduled send (AIV-P2-075); null for one sent at once. */
+  sendAfter: Date | null;
 };
 
 const candidateEmail = {
@@ -125,6 +135,7 @@ const candidateEmail = {
   jobId: message.jobId,
   at: message.createdAt,
   status: message.status,
+  sendAfter: message.sendAfter,
   candidateId: message.candidateId,
 };
 // The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
@@ -134,6 +145,7 @@ const asEmail = (row: Omit<CandidateEmail, 'template'> & { template: string }): 
   jobId: row.jobId,
   at: row.at,
   status: row.status,
+  sendAfter: row.sendAfter,
 });
 
 /**
@@ -202,6 +214,12 @@ export function createNotifications(config: {
   origin: string;
   synthetic: boolean;
   branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
+  /** What "Cancel" on a scheduled email needs (AIV-P2-075): the job as the member may see it, the policy and the audit. */
+  cancel?: {
+    job(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+    authorize: WorkspacesContract['authorize'];
+    audit: Pick<AuditContract, 'record'>;
+  };
   now?: () => Date;
 }): NotificationsContract {
   const sealer = createSealer(config.encryptionKey);
@@ -234,6 +252,37 @@ export function createNotifications(config: {
     renderText: (template, data, sender) => renderText(render, template, data, sender),
     deleteUrl: (workspaceId, candidateId) => `${config.origin}/l/delete/${deleteLinks.token(workspaceId, candidateId)}`,
     cancelQueued,
+    cancelScheduled: async (ctx, messageId) => {
+      const cancel = config.cancel;
+      if (!cancel) throw new Error('Cancelling a scheduled email is not wired in this app');
+      return cancelScheduled(
+        {
+          find: async (tx, workspaceId, id) =>
+            (
+              await tx
+                .select()
+                .from(message)
+                .where(and(eq(message.workspaceId, workspaceId), eq(message.id, id)))
+                .for('update')
+            )[0] as MessageRow | undefined,
+          job: cancel.job,
+          authorize: cancel.authorize,
+          mark,
+          // Ids and the template only: never the address or the text (AGENTS.md 1.2).
+          auditCancelled: (c, row) =>
+            cancel.audit.record(
+              { tx: c.tx, workspaceId: c.workspaceId, actor: { type: 'user', id: c.userId } },
+              {
+                action: 'candidate.email_cancelled',
+                subject: row.candidateId ? { type: 'candidate', id: row.candidateId } : { type: 'email', id: row.id },
+                after: { messageId: row.id, jobId: row.jobId ?? null, template: row.template },
+              },
+            ),
+        },
+        ctx,
+        messageId,
+      );
+    },
     hasQueued: async (ctx, causedBy, to) =>
       (
         await ctx.tx
@@ -306,6 +355,8 @@ export function createReminderQueue(config: { encryptionKey: string; now?: () =>
 export function createEmailHandler(config: {
   encryptionKey: string;
   acs: AcsConfig;
+  /** The send-time re-check's reads (AIV-P2-075), wired from the decisions, intake and candidates modules. */
+  recheck: RecheckReads;
   now?: () => Date;
 }): Handler<{ messageId: string }> {
   const sealer = createSealer(config.encryptionKey);
@@ -323,7 +374,7 @@ export function createEmailHandler(config: {
             (await t.select().from(message).where(eq(message.id, id)).for('update'))[0] as MessageRow | undefined,
           open: (sealed) => sealer.open<SealedEmail>(sealed),
           send,
-          mark: async (t, id, change) => void (await t.update(message).set(change).where(eq(message.id, id))),
+          mark,
           // The recipient appears only as its HMAC (AGENTS.md 1.2).
           logSent: (row, status) =>
             log.info(
@@ -332,9 +383,14 @@ export function createEmailHandler(config: {
                 'notification.template': row.template,
                 'notifications.recipient_hash': row.recipientHash,
               },
-              status === 'sent' ? 'email sent' : 'email refused by ACS',
+              status === 'sent'
+                ? 'email sent'
+                : status === 'cancelled'
+                  ? 'email not sent: its application no longer stands'
+                  : 'email refused by ACS',
             ),
           publishNotDelivered: publishNotDelivered(now),
+          stillDue: (tx, row) => stillDue(config.recheck, tx, row),
           now,
         },
         steps,

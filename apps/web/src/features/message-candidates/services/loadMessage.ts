@@ -9,7 +9,14 @@ import { getJobs } from '@/server/jobs';
 import { emailsByCause, outboundOn, senderFor } from '@/server/notifications';
 import { getCandidates } from '@/server/people';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
-import { DECISION_OF, DECISION_TEMPLATES, type Kind, type MessagePage, type Recipient } from '../domain/message.ts';
+import {
+  DECISION_OF,
+  DECISION_TEMPLATES,
+  deliveryOf,
+  type Kind,
+  type MessagePage,
+  type Recipient,
+} from '../domain/message.ts';
 import { recorderOf, roundOf, translator } from './recipients.ts';
 
 // Bounded before it is split: the address bar is a trust boundary (AGENTS.md 3.7).
@@ -67,7 +74,8 @@ export async function loadMessage(
       const rows: Recipient[] = [];
       for (const d of people) {
         const a = byPerson.get(d.candidateId);
-        if (a) rows.push(await recipient(a, sent.get(d.candidateId)?.status ?? null));
+        const email = sent.get(d.candidateId);
+        if (a) rows.push(await recipient(a, email ? deliveryOf(email) : null));
       }
       return rows;
     };
