@@ -148,13 +148,16 @@ describe('Scenario: The bootstrap stops when isolation breaks', () => {
       { length: 20 },
       () => createDb(url('credalent_test_app', 'credalent_test'), { max: 1 }).$client,
     );
+    // Reserved, so the pool's 30 s idle timeout cannot close a connection while the 21st waits out its retries.
+    const held: { release(): void }[] = [];
     try {
-      await Promise.all(full.map((c) => c`select 1`));
+      held.push(...(await Promise.all(full.map((c) => c.reserve()))));
       const extra = createDb(url('credalent_test_app', 'credalent_test'), { max: 1 }).$client;
       opened.push(extra);
       expect(await errorCode(extra`select 1`)).toBe('53300'); // too many connections for role
       expect(await errorCode(client('credalent_dev_app', 'credalent_dev')`select 1`)).toBe('connected');
     } finally {
+      for (const r of held) r.release();
       await Promise.all(full.map((c) => c.end()));
     }
   });
