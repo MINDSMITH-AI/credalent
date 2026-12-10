@@ -15,6 +15,7 @@ export type CvState =
   | 'couldNotAssess'
   | 'notAssessedRefused'
   | 'noCv'
+  | 'received'
   | 'afterApproval';
 
 /**
@@ -48,7 +49,7 @@ export const retryKey = (target: RetryTarget) =>
 export type CvView = { state: CvState; retry: RetryTarget | null };
 
 /** States that end without anyone acting: the page refreshes itself while any CV is in one. */
-export const IN_PROGRESS: readonly CvState[] = ['reading', 'assessing'];
+export const IN_PROGRESS: readonly CvState[] = ['reading', 'assessing', 'received'];
 
 /** How often the ranking and a profile refresh while a CV is read or assessed. */
 export const LIVE_REFRESH_MS = 5000;
@@ -66,7 +67,7 @@ export const REASSESS_WAIT_MS = 2 * 60_000;
  * would be refused again, and the server refuses it too. `mayRetry` is the server's answer (admins and recruiters).
  */
 export function cvView(
-  { candidateId, cv, mappingFailed }: CvStatusView,
+  { candidateId, cv, mappingFailed, cvReceived }: CvStatusView & { cvReceived: boolean },
   job: { jobId: string; rubricApproved: boolean },
   mayRetry: boolean,
 ): CvView {
@@ -76,7 +77,13 @@ export function cvView(
       : mappingFailed
         ? 'couldNotAssess'
         : !cv
-          ? 'noCv'
+          ? // SAFETY: an applicant with no file never reads as "being read", and a CV that arrived never reads as missing.
+            // shortcut: if the worker never handles the arrival the row stays "received" until the live refresh stops
+            // (15 min); it never turns "failed", as there is no source to retry. Upgrade when pilot data shows arrivals
+            // with files and no CV source after PARSE_GIVE_UP_MS.
+            cvReceived
+            ? 'received'
+            : 'noCv'
           : cv.status === 'pending'
             ? 'reading'
             : cv.status === 'parsed'

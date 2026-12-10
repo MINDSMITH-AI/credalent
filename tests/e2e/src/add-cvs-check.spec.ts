@@ -29,7 +29,7 @@ const b = pdf('cv-sample-b.pdf');
 const c = pdf('cv-sample-c.pdf');
 
 /** A fresh workspace with Senior AI Engineer (scoring guide approved), and Tarek Mansour on Staff Backend Engineer. */
-async function setup(tag: string, tarekCv?: Buffer) {
+async function setup(tag: string, tarekCv?: Buffer, sheetRow = false) {
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `ap+${tag}-${stamp}@example.com`;
   const made = await approvedWorkspace(email, `Add CVs ${tag} ${stamp}`);
@@ -61,6 +61,20 @@ async function setup(tag: string, tarekCv?: Buffer) {
       });
       const sent = await jobs.submitRubric(ctx, saved.id);
       await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+      if (sheetRow)
+        // A spreadsheet row with no CV link: no file arrived, so it reads "no CV was added" (AIV-P1-317).
+        await receiveConfirmed(intake, ctx, {
+          jobId: job.id,
+          person: {
+            displayName: 'Rana Malik',
+            identifiers: [
+              { type: 'cv_hash', value: createHash('sha256').update('rana-malik-sheet-row').digest('hex') },
+            ],
+            synthetic: true,
+          },
+          source: 'spreadsheet',
+          fileIds: [],
+        });
       if (tarekCv) {
         const other = await jobs.createJob(ctx, {
           title: 'Staff Backend Engineer',
@@ -104,7 +118,8 @@ async function openDialog(page: Page, jobId: string) {
 }
 
 test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', async ({ page }) => {
-  const { email, jobId } = await setup('batch');
+  test.setTimeout(60_000); // the refresh wait below adds up to one 5 s tick on a slow runner
+  const { email, jobId } = await setup('batch', undefined, true);
   await signIn(page, { email });
   const dialog = await openDialog(page, jobId);
   await dialog.getByRole('radio', { name: 'Referral' }).check();
@@ -128,10 +143,36 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${jobId}/candidates$`));
   // Both people are listed, unnamed until the worker reads their CVs (it does not run in this harness).
-  await expect(page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link')).toHaveText([
-    'Unnamed applicant',
-    'Unnamed applicant',
-  ]);
+  const notAssessed = page.getByRole('list', { name: 'Not assessed yet' });
+  await expect(notAssessed.getByRole('link', { name: 'Unnamed applicant' })).toHaveCount(2);
+  // AIV-P1-317: their CVs arrived, so the rows say so (the worker has not stored a CV source) and keep refreshing.
+  const unnamed = notAssessed.getByRole('listitem').filter({ hasText: 'Unnamed applicant' });
+  for (const row of await unnamed.all()) {
+    await expect(row).toContainText('CV received, reading soon');
+    await expect(row).not.toContainText('no CV was added');
+    await expect(row.getByRole('button', { name: /Try again/ })).toHaveCount(0);
+  }
+  await expect(page.getByText('Assessing 2 CVs')).toBeVisible();
+  // The page refreshes itself every 5 s while a row reads "received": one ranking refresh request within a few ticks.
+  await page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname === `/app/jobs/${jobId}/candidates` &&
+      request.url().includes('_rsc') &&
+      !request.headers()['next-router-prefetch'],
+    { timeout: 12_000 },
+  );
+  // The sheet row with no CV link still reads "no CV was added" and is not counted as assessing.
+  await expect(notAssessed.getByRole('listitem').filter({ hasText: 'Rana Malik' })).toContainText(
+    'Not started: no CV was added',
+  );
+  // The profile says the same, and its URL carries opaque ids only.
+  // SAFETY: mutation check: loadProfile passed cvReceived: false -> this test failed (profile read "no CV was added")
+  await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click();
+  // Wait for the profile itself: the ranking, still on screen until then, carries the same words.
+  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
+  expect(page.url()).not.toMatch(/cv-sample/);
 });
 
 test("Scenario: An earlier person's CV warns but does not block (J2 Playwright step)", async ({ page }) => {
@@ -188,5 +229,16 @@ for (const theme of themes) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Add CVs' })).toBeFocused();
+    // AIV-P1-317: the received row and its profile are reached by keyboard and are accessible.
+    await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
+    await expectAccessible(page);
+    const profile = page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link').first();
+    await tabTo(page, profile);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
+    await expectAccessible(page);
+    await expectKeyboardPath(page);
   });
 }

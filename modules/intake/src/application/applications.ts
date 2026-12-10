@@ -64,7 +64,9 @@ export type IntakeStore = {
   listForJob(
     workspaceId: string,
     jobId: string,
-  ): Promise<{ applicationId: string; personId: string; stage: Stage; receivedAt: Date; source: Source }[]>;
+  ): Promise<
+    { applicationId: string; personId: string; stage: Stage; receivedAt: Date; source: Source; cvReceived: boolean }[]
+  >;
   /** The job's applications not yet assessed (`NOT_YET_ASSESSED`), each with every arrival, oldest first. */
   listNewForJob(workspaceId: string, jobId: string): Promise<Omit<NewApplication, 'displayName'>[]>;
   /** Every application of the listed people, in any job and stage, newest first. */
@@ -254,6 +256,8 @@ export type ApplicationListItem = {
   stage: Stage;
   receivedAt: Date;
   source: Source;
+  /** True when any arrival carried a CV file, even before the worker has stored it: "CV received, reading soon". */
+  cvReceived: boolean;
   /** Present only while the person is archived (AIV-P2-140): the ranking keeps them with an "Archived" badge. */
   archivedAt?: Date;
 };

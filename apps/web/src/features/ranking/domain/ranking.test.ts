@@ -8,6 +8,7 @@ import {
   HIDEABLE_COLUMNS,
   NO_FILTERS,
   filterRows,
+  inProgress,
   labelName,
   rowName,
   missingOptions,
@@ -28,6 +29,7 @@ const applicant = (n: number, displayName: string | null, stage: ApplicationList
   stage,
   receivedAt: at,
   source: 'email' as const,
+  cvReceived: false,
 });
 const ranked = (n: number, rank: number, backed: number, upTo: number, missing: string[]): RankingRow => ({
   candidateId: `p${n}`,
@@ -346,6 +348,14 @@ describe('rowName', () => {
 
 const label = (row: { name: string | null; fileName?: string }) =>
   labelName(row, 'Unnamed applicant', `Name not read yet, ${row.fileName ?? ''}`);
+
+const cvRow = (state: 'received' | 'noCv') => ({ score: null, cv: { state, retry: null } }) as unknown as CandidateRow;
+
+describe('inProgress (AIV-P1-317)', () => {
+  it('counts a row whose CV was received, and not one with no CV', () => {
+    expect(inProgress([cvRow('received'), cvRow('received'), cvRow('noCv')])).toBe(2);
+  });
+});
 
 // Several unread rows: their checkbox and "Try again" labels must differ (WCAG 2.4.6).
 describe('labelName', () => {

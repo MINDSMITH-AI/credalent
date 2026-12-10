@@ -148,7 +148,8 @@ test.beforeAll(async () => {
             synthetic: true,
           },
           source: 'linkedin',
-          fileIds: [crypto.randomUUID()],
+          // AIV-P1-317: Maria sent no CV file, so her row reads "no CV was added" and not "CV received".
+          fileIds: name === 'Maria Santos' ? [] : [crypto.randomUUID()],
         });
         if (!ASSESSED.includes(name)) continue;
         for (const [competencyName, level, kind] of [
