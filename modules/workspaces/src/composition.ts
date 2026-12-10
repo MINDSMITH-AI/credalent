@@ -23,6 +23,7 @@ import {
   type WorkspacesContract,
 } from './contracts/index.ts';
 import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
+import { withDefaults } from './domain/settings.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError } from './domain/workspace.ts';
 import {
   aiTokenUsageStore,
@@ -31,6 +32,7 @@ import {
   listOwnMemberships,
   readAccess,
   readCreator,
+  readSettings,
   readStatus,
   readSummary,
   workspaceStore,
@@ -137,6 +139,13 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
  */
 export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readStatus(tx, workspaceId))?.status === 'active';
+
+/**
+ * The workspace's settings with their defaults, as the system reads them in a worker job's scoped transaction: the
+ * overdue-scorecard reminders' `scorecardReminderMax` (AIV-P2-008).
+ */
+export const settingsAsSystem = async (tx: Tx, workspaceId: string) =>
+  withDefaults(await readSettings(tx, workspaceId));
 
 /** The workspace's name as the system reads it, for an email no member sends (AIV-P1-312); null with no such workspace. */
 export const workspaceNameAsSystem = async (tx: Tx, workspaceId: string) =>

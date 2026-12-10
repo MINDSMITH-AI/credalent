@@ -1,6 +1,14 @@
 import { getTranslations } from '@credalent/i18n';
 import { describe, expect, it } from 'vitest';
-import { canMove, clashingAt, effectiveStatus, scorecardDueDays, STATUSES, type InterviewStatus } from './interview.ts';
+import {
+  canMove,
+  clashingAt,
+  effectiveStatus,
+  reminderDay,
+  scorecardDueDays,
+  STATUSES,
+  type InterviewStatus,
+} from './interview.ts';
 
 // AIV-P2-001: the status transition table, round labels and the computed scorecard due. Synthetic cast only.
 const t = await getTranslations('en', 'Asia/Dubai');
@@ -95,5 +103,41 @@ describe('Scenario: Interviewer clash (AIV-P2-007)', () => {
     expect(clashingAt(at, [shifted(90), shifted(-30)])).toEqual(shifted(-30).scheduledAt);
     expect(clashingAt(at, [shifted(60), shifted(-60), { scheduledAt: null }])).toBeNull();
     expect(clashingAt(at, [])).toBeNull();
+  });
+});
+
+describe('Feature: Overdue scorecard reminders (AIV-P2-008): the schedule and the cap', () => {
+  const round1 = { status: 'scheduled' as const, scheduledAt: new Date('2026-11-16T06:00:00.000Z') }; // 16 Nov, 10:00
+  const at = (day: number, hours = 0) => new Date(round1.scheduledAt.getTime() + (day * 24 + hours) * 3_600_000);
+
+  it('First reminder: not before a whole day has passed, then on the day after at 10:00', () => {
+    expect(reminderDay(round1, 0, at(0, 23), 3)).toBeNull();
+    expect(reminderDay(round1, 0, at(1), 3)).toBe(1);
+  });
+
+  it('one a day: the day already reminded waits for the next; a missed day is not caught up', () => {
+    expect(reminderDay(round1, 1, at(1, 23), 3)).toBeNull();
+    expect(reminderDay(round1, 1, at(2), 3)).toBe(2);
+    expect(reminderDay(round1, 1, at(3, 5), 3)).toBe(3);
+  });
+
+  // SAFETY: mutation check: removed `day <= max` from reminderDay -> this test failed (a fourth reminder on day 4)
+  it('At most three reminders: after the third, and past the workspace maximum, none', () => {
+    expect(reminderDay(round1, 3, at(4), 3)).toBeNull();
+    expect(reminderDay(round1, 2, at(4), 3)).toBeNull();
+    expect(reminderDay(round1, 0, at(1), 0)).toBeNull();
+    expect(reminderDay(round1, 3, at(4), 5)).toBe(4);
+  });
+
+  it.each([
+    ['submitted', 'completed'],
+    ['cancelled', 'cancelled'],
+  ] as const)('Submitted scorecards stop reminders: none once %s', (_label, status) => {
+    expect(reminderDay({ ...round1, status }, 1, at(2), 3)).toBeNull();
+  });
+
+  it('an interview started and not submitted is reminded; one with no time is not', () => {
+    expect(reminderDay({ ...round1, status: 'in_progress' }, 0, at(1), 3)).toBe(1);
+    expect(reminderDay({ status: 'to_schedule', scheduledAt: null }, 0, at(1), 3)).toBeNull();
   });
 });

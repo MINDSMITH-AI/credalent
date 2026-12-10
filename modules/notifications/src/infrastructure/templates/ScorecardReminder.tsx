@@ -1,4 +1,4 @@
-import type { ScorecardReminderData } from '../../domain/email.ts';
+import type { ScorecardOverdueData, ScorecardReminderData } from '../../domain/email.ts';
 import { Button, Callout, CopyLink, EmailLayout, Heading, StatusLine, Text, type LayoutCopy } from './components.tsx';
 import type { TemplateContext } from './render.ts';
 
@@ -8,11 +8,24 @@ import type { TemplateContext } from './render.ts';
 // - "is due", not "is due today": the interview may have been held days ago;
 // - the competencies are counted, not listed: the scorecard page lists them, and no candidate is named (AGENTS.md 1.2);
 // - no workspace logo or "Powered by Credalent": workspace branding of emails is AIV-P2-078.
+// The automatic reminder of an overdue scorecard (`scorecard-overdue`, AIV-P2-008) is the same email in its own words:
+// "is overdue", why it came, and no competency count (its booking email, which seals it, has none).
 
-export function scorecardReminder(data: ScorecardReminderData, { t, layout }: TemplateContext) {
+export function scorecardReminder(data: ScorecardReminderData, context: TemplateContext) {
+  return scorecardEmail(data, context, 'emails.scorecardReminder');
+}
+
+export function scorecardOverdue(data: ScorecardOverdueData, context: TemplateContext) {
+  return scorecardEmail(data, context, 'emails.scorecardOverdue');
+}
+
+function scorecardEmail(
+  data: ScorecardOverdueData & { competencies?: number },
+  { t, layout }: TemplateContext,
+  k: 'emails.scorecardReminder' | 'emails.scorecardOverdue',
+) {
   const { dir } = layout;
-  const k = 'emails.scorecardReminder';
-  const { jobTitle, round, competencies } = data;
+  const { jobTitle, round, competencies = 0 } = data;
   const copy: LayoutCopy = {
     ...layout,
     title: t(`${k}.subject`, { round, jobTitle }),

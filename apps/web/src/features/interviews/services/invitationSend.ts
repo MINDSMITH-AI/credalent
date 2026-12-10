@@ -11,7 +11,7 @@ import { getWorkspaces } from '@/server/workspace';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import type { InvitationError } from '../domain/invitation.ts';
 import { toInterviewRows } from './loadInterviews.ts';
-import { slotId } from './slot.ts';
+import { slotId } from '@credalent/interviews/composition';
 
 // The candidate's interview invitation (AIV-P2-090), shared by the Schedule dialog's "Send invitation" and the
 // assistant's send_interview_invitation (AIV-P1-248), so both check and send the same way. Server only: no 'use server',

@@ -2943,6 +2943,17 @@
       "callout": "The candidate’s score does not change until you submit.",
       "button": "Open the scorecard"
     },
+    "scorecardOverdue": {
+      "subject": "Scorecard due: Round {round}, {jobTitle}",
+      "preheader": "The interview was a day or more ago.",
+      "sentBy": "Sent by Credalent, because your scorecard is not in yet",
+      "status": "Overdue",
+      "detail": "Round {round} scorecard",
+      "heading": "Your Round {round} scorecard is overdue",
+      "body": "The {jobTitle} interview was on {at, date, weekdayLong} {at, date, dayMonthLong}. Open the scorecard and record what you saw while it is fresh.",
+      "callout": "The candidate’s score does not change until you submit.",
+      "button": "Open the scorecard"
+    },
     "decisionAdvance": {
       "subject": "An update on your application: {jobTitle}",
       "preheader": "There is news about the next stage of this job.",

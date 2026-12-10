@@ -69,6 +69,7 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   },
   'interview-time-picked': { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: at, link },
   'scorecard-reminder': { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: at, competencies: 4, link },
+  'scorecard-overdue': { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: at, link },
   'member-invitation': { role: 'recruiter', scope: null, expiresAt: at, link },
   'rubric-approval': {
     jobTitle: 'Senior AI Engineer',
