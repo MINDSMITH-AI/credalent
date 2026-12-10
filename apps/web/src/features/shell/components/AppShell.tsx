@@ -11,6 +11,8 @@
 // its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Deviations from AOverview: no
 // "Billing and plans", "Moderation", "System health" or "Privacy requests" items (their screens are not built), no
 // "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
+// Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
+// shares the 64 px top bar's centre line (the operator console's sidebar too).
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
@@ -260,7 +262,7 @@ export function AppShell({
         {/* Under 768 px the avatar stays in the bar and this group is the row under it, shown with the opened menu. */}
         <div className="contents md:ms-auto md:flex md:shrink-0 md:items-center md:gap-2">
           <div
-            className={`${navOpen ? 'flex' : 'max-md:hidden'} flex-wrap items-center gap-2 md:flex-nowrap max-md:order-last max-md:basis-full max-md:pb-2`}
+            className={`${navOpen ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2 md:flex-nowrap max-md:order-last max-md:basis-full max-md:pb-2`}
           >
             {member && (
               <WorkspaceSwitcher
@@ -330,7 +332,7 @@ export function AppShell({
         ref={navRef}
         id={navId}
         aria-label={operator?.navLabel ?? t('nav.label')}
-        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
+        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-3 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
       >
         <Link
           href={operator?.home ?? '/app'}
