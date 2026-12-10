@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db/client';
 import { and, desc, eq } from 'drizzle-orm';
+import { APPLICATIONS_TIME_ZONE, applicationsState } from '../domain/applications.ts';
 import { candidateCompetencies, type PublicJob, type PublicJobLookup } from '../domain/public-job.ts';
 import { jobTitle } from './repository.ts';
 import { publicJob } from './schema.ts';
@@ -19,6 +20,8 @@ const columns = {
   workPattern: publicJob.workPattern,
   competencies: publicJob.competencies,
   postedAt: publicJob.postedAt,
+  applicationsOpenOn: publicJob.applicationsOpenOn,
+  applicationsCloseOn: publicJob.applicationsCloseOn,
 };
 
 type Row = { [K in keyof typeof columns]: (typeof publicJob.$inferSelect)[K] };
@@ -32,28 +35,36 @@ const toPublicJob = ({ payMinMinor, payMaxMinor, payCurrency, competencies, ...r
       : null,
 });
 
-/** Every open job of a workspace that is not suspended, newest first. `tx` runs as aivera_public (composition.ts). */
-export const listOpen = async (tx: Tx): Promise<PublicJob[]> =>
+/**
+ * Every open job of a workspace that is not suspended and taking applications at `at`, newest first. `tx` runs as
+ * aivera_public (composition.ts).
+ */
+export const listOpen = async (tx: Tx, at: Date): Promise<PublicJob[]> =>
   (
     await tx
       .select(columns)
       .from(publicJob)
       .where(and(eq(publicJob.open, true), eq(publicJob.paused, false)))
       .orderBy(desc(publicJob.postedAt), publicJob.slug)
-  ).map(toPublicJob);
+  )
+    .filter((row) => applicationsState(row, APPLICATIONS_TIME_ZONE, at) === 'open')
+    .map(toPublicJob);
 
 /**
- * The job at this slug, open or no longer open (a suspended workspace's job reads as no longer open); null when no job
- * ever had it. `tx` runs as aivera_public.
+ * The job at this slug at `at`: open, closed to applications (with the job), or no longer open (a suspended workspace's
+ * job reads so); null when no job ever had it, or its applications open later. `tx` runs as aivera_public.
  */
-export async function findBySlug(tx: Tx, slug: string): Promise<PublicJobLookup> {
+export async function findBySlug(tx: Tx, slug: string, at: Date): Promise<PublicJobLookup> {
   const [row] = await tx
     .select({ ...columns, open: publicJob.open, paused: publicJob.paused })
     .from(publicJob)
     .where(eq(publicJob.slug, slug));
   if (!row) return null;
   const { open, paused, ...listing } = row;
-  return open && !paused ? { open: true, job: toPublicJob(listing) } : { open: false };
+  if (!open || paused) return { open: false };
+  const state = applicationsState(listing, APPLICATIONS_TIME_ZONE, at);
+  if (state === 'not_open_yet') return null;
+  return state === 'open' ? { open: true, job: toPublicJob(listing) } : { open: false, job: toPublicJob(listing) };
 }
 
 /** The workspace of an open job at this slug, or null. `tx` runs as aivera_public, which may read this column only for this. */
@@ -65,14 +76,19 @@ export async function workspaceOfOpenSlug(tx: Tx, slug: string): Promise<string 
   return row?.workspaceId ?? null;
 }
 
-/** The job's id and title for an open slug, in the workspace's scoped transaction (the tenant policy). */
-export async function findApplyJob(
-  tx: Tx,
-  workspaceId: string,
-  slug: string,
-): Promise<{ jobId: string; title: string; descriptor: string } | null> {
+/**
+ * The job's id, title and application days for an open slug, in the workspace's scoped transaction (the tenant
+ * policy); the caller applies `applicationsState`.
+ */
+export async function findApplyJob(tx: Tx, workspaceId: string, slug: string) {
   const [row] = await tx
-    .select({ jobId: publicJob.jobId, title: publicJob.title, descriptor: publicJob.descriptor })
+    .select({
+      jobId: publicJob.jobId,
+      title: publicJob.title,
+      descriptor: publicJob.descriptor,
+      applicationsOpenOn: publicJob.applicationsOpenOn,
+      applicationsCloseOn: publicJob.applicationsCloseOn,
+    })
     .from(publicJob)
     .where(
       and(

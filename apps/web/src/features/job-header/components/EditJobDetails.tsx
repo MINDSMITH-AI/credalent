@@ -8,12 +8,15 @@ import { useId } from 'react';
 import { DESCRIPTION_MAX, TEXT_MAX } from '@/features/job-new/domain/jobNew.ts';
 import type { EditDetailsView } from '../domain/editDetails.ts';
 import { jobPageHref } from '../domain/jobHeader.ts';
+import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 
 /**
  * "Edit job details" in the job header's menu (AIV-P1-207): the job's title, description, location and next deadline
  * (AIV-P2-018, what "Jobs by pace" on My desk measures it against), prefilled, with
  * "Save details" as the one primary button. The scoring guide never changes here; the form says so and links to it.
- * Deviations: the Rubric artboard draws no edit form for the job fields (this ticket adds it); a controller hook with
+ * With the days public applications open and close (AIV-P3-017).
+ * Deviations: the Rubric artboard draws no edit form for the job fields (this ticket adds it), nor the application days
+ * (no artboard draws them); a controller hook with
  * the add-a-job zod rules instead of React Hook Form, which is not installed (AGENTS.md 4 allows a small form).
  */
 export function EditJobDetails({
@@ -28,6 +31,7 @@ export function EditJobDetails({
   const t = useTranslations('jobHeader.details');
   const tCard = useTranslations('jobHeader.owner');
   const ta = useTranslations('access');
+  const tDays = useTranslations('applicationDates');
   const id = useId();
   return (
     <Dialog
@@ -120,10 +124,21 @@ export function EditJobDetails({
             </div>
           </div>
         </fieldset>
+        <ApplicationDaysFields
+          openOn={view.values.applicationsOpenOn}
+          closeOn={view.values.applicationsCloseOn}
+          onChange={view.onChange}
+          invalid={view.failed === 'daysOrder'}
+          errorId={`${id}-failed`}
+        />
         <DialogFooter>
           {view.failed && (
-            <p role="alert" className="w-full text-meta text-err-text">
-              {view.failed === 'saveForbidden' ? ta('saveForbidden') : t('failed')}
+            <p id={`${id}-failed`} role="alert" className="w-full text-meta text-err-text">
+              {view.failed === 'saveForbidden'
+                ? ta('saveForbidden')
+                : view.failed === 'daysOrder'
+                  ? tDays('orderError')
+                  : t('failed')}
             </p>
           )}
           <DialogClose asChild>

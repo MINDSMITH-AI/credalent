@@ -32,6 +32,8 @@ const props: Omit<JobDetailProps, 'signedIn'> = {
     },
     { name: 'Product judgement', candidateEvidence: null, levelNeeded: 3 },
   ],
+  applicationsCloseOn: null,
+  closed: false,
 };
 const renderDetail = (signedIn = false) =>
   render(
@@ -88,6 +90,25 @@ describe('JobDetail (AIV-P3-005)', () => {
     renderDetail();
     const card = within(screen.getByRole('complementary', { name: 'Apply' }));
     expect(card.getByRole('link', { name: 'Apply for this job' })).toBeDefined();
+  });
+
+  // AIV-P3-017: the close day beside Apply; after it, the day it closed in Apply's place.
+  it('says when applications close, and once closed, when they did, with no Apply', () => {
+    render(
+      <IntlProvider {...intl}>
+        <JobDetail {...props} applicationsCloseOn="2026-12-31" signedIn={false} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Applications close 31 December 2026')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Apply for this job' })).toBeDefined();
+    cleanup();
+    render(
+      <IntlProvider {...intl}>
+        <JobDetail {...props} applicationsCloseOn="2026-12-31" closed signedIn={false} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Applications closed on 31 December 2026')).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Apply for this job' })).toBeNull();
   });
 
   it('states how candidates are judged', () => {

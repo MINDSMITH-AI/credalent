@@ -53,7 +53,9 @@ export function useApplyController(
     if (result.error === 'cvNotAccepted') {
       setUpload({ phase: 'error', message: 'notAccepted' });
       setChosen(null);
-    } else setFailure(result.error);
+    } else {
+      setFailure(result.error === 'closed' ? { closedOn: result.closedOn } : result.error);
+    }
   }
 
   return {

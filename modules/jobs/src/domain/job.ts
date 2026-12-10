@@ -1,5 +1,6 @@
 // A job and its own versioned rubric (AIV-P1-005). Assessment reads only the approved version; editing an approved
 // rubric starts a new version, and the approved one stays in force until the new one is approved.
+import type { ApplicationDays, ApplicationDaysInput } from './applications.ts';
 import { isRegionalHint, nameKey, type CatalogueVersion } from './catalogue.ts';
 
 /** Must list exactly the `job_stage_check` values (infrastructure/schema.ts); changing it needs a new migration. */
@@ -69,6 +70,9 @@ export type Job = {
   closedAt: Date | null;
   /** Set from the job page (AIV-P2-018); null when none is set. */
   nextDeadline: NextDeadline | null;
+  /** When public applications open and close (AIV-P3-017): calendar days, null for no limit (`applicationsState`). */
+  applicationsOpenOn: string | null;
+  applicationsCloseOn: string | null;
 };
 
 export type Competency = {
@@ -137,6 +141,9 @@ const MESSAGES = {
   public_descriptor: 'Describe the employer for candidates, without its name, in up to 80 characters.',
   reason: 'Say why, in up to 500 characters.',
   deadline: 'A deadline is a real calendar day with what is due on it: a shortlist or a decision.',
+  application_day: 'An application day is a real calendar day.',
+  application_days_order: 'The closing day cannot be before the opening day.',
+  application_close_past: 'Choose a closing day that is today or later.',
 } as const;
 
 export type JobErrorCode = keyof typeof MESSAGES;
@@ -325,8 +332,13 @@ export function validApprovalReason(value: string): string {
 }
 
 /** The fields a recruiter corrects after adding the job (AIV-P1-207). */
-/** The details a job page edits; `nextDeadline` left out keeps the job's (AIV-P2-018). */
-export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & { nextDeadline?: NextDeadline | null };
+/**
+ * The details a job page edits; `nextDeadline` (AIV-P2-018) and the application days (AIV-P3-017) left out keep the
+ * job's.
+ */
+export type JobDetails = Pick<Job, 'title' | 'description' | 'location'> & {
+  nextDeadline?: NextDeadline | null;
+} & ApplicationDaysInput;
 
 const same = (a: NextDeadline | null | undefined, b: NextDeadline | null | undefined) =>
   (a ?? null) === (b ?? null) || (!!a && !!b && a.on === b.on && a.kind === b.kind);
@@ -339,13 +351,27 @@ export const changedDetails = (job: JobDetails, next: JobDetails) =>
       : job[field] !== next[field],
   );
 
+/** A real `YYYY-MM-DD` calendar day ("2026-02-30" is not). */
+const isDay = (value: string) => {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(`${value}T00:00:00Z`) : Number.NaN;
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
+};
+
+/**
+ * The application days as given; throws `JobError('application_day')` for one that is not a real day and
+ * `JobError('application_days_order')` for a close day before the open day (job_application_days_check repeats it).
+ */
+export function validApplicationDays(days: ApplicationDays): ApplicationDays {
+  const { applicationsOpenOn: open, applicationsCloseOn: close } = days;
+  if ((open !== null && !isDay(open)) || (close !== null && !isDay(close))) throw new JobError('application_day');
+  if (open !== null && close !== null && close < open) throw new JobError('application_days_order');
+  return { applicationsOpenOn: open, applicationsCloseOn: close };
+}
+
 /** The deadline as given, or null; throws `JobError('deadline')` for a day that is not a real `YYYY-MM-DD` or an unknown kind. */
 export function validDeadline(value: NextDeadline | null): NextDeadline | null {
   if (value === null) return null;
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(value.on) ? new Date(`${value.on}T00:00:00Z`) : null;
-  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value.on)
-    throw new JobError('deadline');
-  if (!DEADLINE_KINDS.includes(value.kind)) throw new JobError('deadline');
+  if (!isDay(value.on) || !DEADLINE_KINDS.includes(value.kind)) throw new JobError('deadline');
   return { on: value.on, kind: value.kind };
 }
 
@@ -396,7 +422,7 @@ export type PublicListing = {
   workPattern: WorkPattern | null;
   /** Candidate-facing text only: the recruiter's `evidenceExpected` never reaches the candidate site (AIV-P1-374). */
   competencies: { name: string; candidateEvidence: string | null; levelNeeded: number }[];
-};
+} & ApplicationDays;
 
 export const toPublicListing = (job: Job, competencies: readonly Competency[]): PublicListing => ({
   title: job.title,
@@ -413,6 +439,8 @@ export const toPublicListing = (job: Job, competencies: readonly Competency[]): 
   description: job.clientId ? null : job.description.trim() || null,
   contract: job.contract,
   workPattern: job.workPattern,
+  applicationsOpenOn: job.applicationsOpenOn,
+  applicationsCloseOn: job.applicationsCloseOn,
   competencies: competencies.map(({ name, candidateEvidence, levelNeeded }) => ({
     name,
     candidateEvidence: candidateEvidence?.trim() || null,

@@ -23,6 +23,9 @@ export default async function JobLayout({ children, params }: LayoutProps<'/app/
             loaded.client,
             loaded.facts,
             loaded.calibration,
+            // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the
+            // web app has one.
+            new Date(),
           )}
           canImport={loaded.canImport}
           hired={loaded.hired}

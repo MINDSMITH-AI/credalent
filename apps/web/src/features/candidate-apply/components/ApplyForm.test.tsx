@@ -162,6 +162,13 @@ describe('ApplyForm', () => {
     );
     expect(screen.getByRole('button', { name: 'Send application' })).toBeDefined();
   });
+
+  it('AIV-P3-017: a form sent after the close day says so, with the day, and that nothing was sent', () => {
+    show(model({ failure: { closedOn: '2026-12-31' } }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Applications for this job closed on 31 December 2026. Your application was not sent.',
+    );
+  });
 });
 
 const sent = (withoutLinks: boolean) =>

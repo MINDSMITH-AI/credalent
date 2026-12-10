@@ -1,4 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { applicationsNotice } from '@credalent/jobs';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -62,6 +63,11 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
         slug: pilotMode() ? null : (header?.publicSlug ?? null),
         descriptor: header?.job.publicDescriptor ?? null,
         competencies: loaded.rubric.approvedCompetencies,
+        applicationsOpenOn: header?.job.applicationsOpenOn ?? '',
+        applicationsCloseOn: header?.job.applicationsCloseOn ?? '',
+        // shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the web
+        // app has one.
+        applications: header ? applicationsNotice(header.job, new Date()) : null,
       }}
     />,
   );

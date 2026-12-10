@@ -55,7 +55,7 @@ export function useEditDetailsController(
         busy.current = false;
         setPending(false);
       }
-      if (!result.ok) return setFailed('failed');
+      if (!result.ok) return setFailed(result.error === 'daysOrder' ? 'daysOrder' : 'failed');
       setOpen(false);
       router.refresh();
     },

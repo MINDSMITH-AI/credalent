@@ -1,4 +1,4 @@
-import type { CodeAnchors, Competency, Rubric, RubricStatus } from '@credalent/jobs';
+import type { applicationsNotice, CodeAnchors, Competency, Rubric, RubricStatus } from '@credalent/jobs';
 import { z } from 'zod';
 import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 
@@ -140,6 +140,11 @@ export type PublicationView = {
   descriptor: string | null;
   /** How many competencies candidates see. */
   competencies: number;
+  /** When public applications open and close (AIV-P3-017), prefilled in the preview; '' is no limit. */
+  applicationsOpenOn: string;
+  applicationsCloseOn: string;
+  /** The published card's "Applications close 31 December 2026" (AIV-P3-017); null with nothing to say. */
+  applications: ReturnType<typeof applicationsNotice>;
 };
 
 /** The Publish panel's controller: the preview, the descriptor typed in it, and the outcome (AIV-P1-015). */
@@ -147,10 +152,13 @@ export type PublishView = {
   previewing: boolean;
   descriptor: string;
   pending: boolean;
-  status: 'idle' | 'published' | 'unpublished' | 'descriptor' | 'failed';
+  status: 'idle' | 'published' | 'unpublished' | 'descriptor' | 'daysOrder' | 'closePast' | 'failed';
+  /** The application days typed in the preview (AIV-P3-017), '' for none. */
+  days: { applicationsOpenOn: string; applicationsCloseOn: string };
   onPreview: () => void;
   onCancel: () => void;
   onDescriptor: (value: string) => void;
+  onDay: (field: 'applicationsOpenOn' | 'applicationsCloseOn', value: string) => void;
   /** Rejects when nothing was published, so the preview shows why. */
   onPublish: () => Promise<void>;
   onUnpublish: () => void;
@@ -158,7 +166,7 @@ export type PublishView = {
   returnFocus: boolean;
 };
 
-export type PublishResult = { ok: true } | { error: 'descriptor' | 'failed' };
+export type PublishResult = { ok: true } | { error: 'descriptor' | 'daysOrder' | 'closePast' | 'failed' };
 
 /** The candidate site's page for a published job. */
 export const publicListingPath = (slug: string) => `/jobs/${slug}`;

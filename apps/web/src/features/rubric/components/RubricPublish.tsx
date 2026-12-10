@@ -6,6 +6,7 @@ import { Button, buttonClassName, Card, Input, Label, PreviewBanner, StatusBadge
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
+import { ApplicationDaysFields, ApplicationsBadge } from '@/features/job-header';
 import { publicListingPath, type PublicationView, type PublishView } from '../domain/rubric.ts';
 
 type Props = { publication: PublicationView; publish: PublishView };
@@ -19,12 +20,16 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
  * preview asks how candidates see the employer ("A BNPL fintech"), which the listing needs and the artboard omits; it is
  * the shared PreviewBanner (AGENTS.md 4: the preview-confirm card, with its "Nothing changes until you confirm."
  * footer), with paragraphs for its lines and 40 px buttons (the standard target) instead of the artboard's small ones.
+ * The preview also sets when applications open and close, and the published card says when (AIV-P3-017): no artboard
+ * draws the dates.
  */
 export function RubricPublish({ publication, publish }: Props) {
   const t = useTranslations('rubric.publish');
+  const tDays = useTranslations('applicationDates');
   const descriptorId = useId();
   const hintId = useId();
   const reasonId = useId();
+  const daysErrorId = useId();
   const descriptor = publish.descriptor.trim();
 
   return (
@@ -38,6 +43,7 @@ export function RubricPublish({ publication, publish }: Props) {
           <>
             <p className="flex flex-col items-start gap-1">
               <StatusBadge status="supported" label={t('published')} />
+              {publication.applications && <ApplicationsBadge notice={publication.applications} />}
               <span className="sr-only">{t('separator')}</span>
               <span className="text-meta text-text-2">{t('live')}</span>
             </p>
@@ -62,7 +68,13 @@ export function RubricPublish({ publication, publish }: Props) {
             cancelLabel={t('cancel')}
             footer={t('footer')}
             errorMessage={
-              publish.status === 'descriptor' ? t('descriptorError', { max: PUBLIC_DESCRIPTOR_MAX }) : t('failed')
+              publish.status === 'descriptor' ? (
+                t('descriptorError', { max: PUBLIC_DESCRIPTOR_MAX })
+              ) : publish.status === 'daysOrder' || publish.status === 'closePast' ? (
+                <span id={daysErrorId}>{tDays(publish.status === 'daysOrder' ? 'orderError' : 'pastError')}</span>
+              ) : (
+                t('failed')
+              )
             }
             onConfirm={publish.onPublish}
             onCancel={publish.onCancel}
@@ -83,6 +95,15 @@ export function RubricPublish({ publication, publish }: Props) {
               <span id={hintId} className="text-meta text-text-2">
                 {t('descriptorHint', { max: PUBLIC_DESCRIPTOR_MAX })}
               </span>
+            </div>
+            <div className="mt-3">
+              <ApplicationDaysFields
+                openOn={publish.days.applicationsOpenOn}
+                closeOn={publish.days.applicationsCloseOn}
+                onChange={publish.onDay}
+                invalid={publish.status === 'daysOrder' || publish.status === 'closePast'}
+                errorId={daysErrorId}
+              />
             </div>
           </PreviewBanner>
         ) : (

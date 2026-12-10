@@ -14,6 +14,8 @@ import {
 const CANDIDATE = { type: 'candidate', id: '0190d4a2-0000-7000-8000-00000000d001' };
 const entry = (action: Action, extra: Partial<NewEntry> = {}): NewEntry => ({ action, subject: CANDIDATE, ...extra });
 const merged = (before: Values, after: Values) => entry('candidate.merged', { before, after });
+const dates = (before: Values, after: Values) =>
+  entry('job.application_dates_changed', { subject: { type: 'job', id: CANDIDATE.id }, before, after });
 
 describe('the action list', () => {
   it('refuses an action that is not on the list', () => {
@@ -126,6 +128,27 @@ describe('Scenario: No raw personal data in before and after', () => {
 
   it('a plain date is refused as phone-like (deliberate, see the shortcut in entry.ts)', () => {
     expect(() => assertValidEntry(merged({}, { decidedOn: '2026-11-18' }))).toThrow(new AuditError('personal_data'));
+  });
+
+  // SAFETY: mutation check: DAY_VALUES looked up without entry.action (every action's day keys) -> this test failed
+  it('AIV-P3-017: a day key under any other action is still refused as phone-like', () => {
+    expect(() => assertValidEntry(merged({}, { applicationsCloseOn: '2026-12-31' }))).toThrow(
+      new AuditError('personal_data'),
+    );
+  });
+
+  // SAFETY: mutation check: accepted any value under a day key (no day schema) -> this test failed (the phone number passed)
+  it('AIV-P3-017: the application days are days by their own schema; anything else in them, or beside them, is refused', () => {
+    const none = { applicationsOpenOn: null, applicationsCloseOn: null };
+    expect(() =>
+      assertValidEntry(dates(none, { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' })),
+    ).not.toThrow();
+    for (const after of [
+      { applicationsOpenOn: null, applicationsCloseOn: '+971 50 123 4567' },
+      { applicationsOpenOn: 'a.candidate@example.com', applicationsCloseOn: null },
+      { ...none, note: '+971 50 123 4567' },
+    ])
+      expect(() => assertValidEntry(dates(none, after))).toThrow(new AuditError('personal_data'));
   });
 
   it('an email address in before is refused', () => {

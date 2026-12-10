@@ -242,6 +242,8 @@ export function jobStore(tx: Tx): JobStore {
         contract: listing.contract,
         workPattern: listing.workPattern,
         competencies: listing.competencies,
+        applicationsOpenOn: listing.applicationsOpenOn,
+        applicationsCloseOn: listing.applicationsCloseOn,
         postedAt,
         open: true,
       };

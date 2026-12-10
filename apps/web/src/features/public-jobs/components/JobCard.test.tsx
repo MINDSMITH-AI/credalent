@@ -22,6 +22,7 @@ const job: JobCardData = {
   competencies: ['LLM systems', 'Retrieval', 'Python'],
   jobTypeLabel: 'AI and LLM engineering',
   postedDays: 6,
+  applicationsCloseOn: null,
 };
 const show = (more: Partial<JobCardData> = {}, headingLevel?: 2 | 3) =>
   render(
@@ -59,6 +60,13 @@ describe('JobCard (AIV-P1-375)', () => {
     cleanup();
     show({ competencies: ['Closing sales'] });
     expect(screen.getByText('Needs: Closing sales')).toBeDefined();
+  });
+
+  it('AIV-P3-017: a job with a close day ends its last line with it', () => {
+    show({ applicationsCloseOn: '2026-12-31' });
+    expect(
+      screen.getByText('AI and LLM engineering · Posted 6 days ago · Applications close 31 December 2026'),
+    ).toBeDefined();
   });
 
   it('a job with no location leaves no stray separator, and the heading level follows the page', () => {

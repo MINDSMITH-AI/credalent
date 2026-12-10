@@ -13,6 +13,8 @@ const job: PublicJob = {
   workPattern: 'hybrid',
   competencies: [{ name: 'LLM systems in production', candidateEvidence: 'An assistant you shipped', levelNeeded: 4 }],
   postedAt: new Date('2026-11-12T09:00:00.000Z'),
+  applicationsOpenOn: null,
+  applicationsCloseOn: '2026-12-31',
 };
 
 describe('slugFor', () => {
@@ -37,6 +39,8 @@ describe('the public contract (publicJobJson)', () => {
       'workPattern',
       'competencies',
       'postedAt',
+      'applicationsOpenOn',
+      'applicationsCloseOn',
     ]);
     expect(Object.keys(publicJobJson.shape.competencies.element.shape)).toEqual([
       'name',
@@ -49,6 +53,7 @@ describe('the public contract (publicJobJson)', () => {
   it('refuses a response carrying a weight, a client name or a workspace id', () => {
     const json = toPublicJobJson(job);
     expect(json.postedAt).toBe('2026-11-12T09:00:00.000Z');
+    expect(json.applicationsCloseOn).toBe('2026-12-31');
     expect(publicJobJson.safeParse({ ...json, clientName: 'Falcon Pay' }).success).toBe(false);
     expect(publicJobJson.safeParse({ ...json, workspaceId: 'w1' }).success).toBe(false);
     const weighted = { ...json, competencies: [{ ...job.competencies[0], weightPercent: 25 }] };

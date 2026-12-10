@@ -51,7 +51,10 @@ export function RubricEditable({
     review,
     review && jobTitle ? t('defaultReason', { version: review.version, job: jobTitle }) : '',
   );
-  const publish = useRubricPublishController(jobId, publication.descriptor);
+  const publish = useRubricPublishController(jobId, publication.descriptor, {
+    applicationsOpenOn: publication.applicationsOpenOn,
+    applicationsCloseOn: publication.applicationsCloseOn,
+  });
   const view = approverView(rubric, link);
   return (
     <Rubric

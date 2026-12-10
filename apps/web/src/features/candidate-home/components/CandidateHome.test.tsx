@@ -22,6 +22,7 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
     competencies: ['LLM systems', 'Retrieval', 'Python'],
     jobTypeLabel: 'AI and LLM engineering',
     postedDays: 6,
+    applicationsCloseOn: null,
   },
   {
     slug: 'qa-automation-engineer-0a1b2c3d4e5f',
@@ -32,6 +33,7 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
     competencies: [],
     jobTypeLabel: 'QA and test automation',
     postedDays: 9,
+    applicationsCloseOn: null,
   },
   {
     slug: 'senior-product-manager-payments-1a2b3c4d5e6f',
@@ -42,6 +44,7 @@ const three: NonNullable<CandidateHomeProps['newJobs']> = [
     competencies: ['Discovery'],
     jobTypeLabel: 'Product management',
     postedDays: 9,
+    applicationsCloseOn: null,
   },
 ];
 const renderHome = (newJobs: CandidateHomeProps['newJobs'] = three) =>
