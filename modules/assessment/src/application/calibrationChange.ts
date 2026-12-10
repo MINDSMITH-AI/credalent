@@ -178,13 +178,15 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
     const ranked = await results(ctx, jobId);
     const rows = rank(ranked, rubric.id);
     // A reason is a view of someone still ranked: one whose candidate left the ranking has nothing to move.
-    // SAFETY: a reason holding text aimed at an AI ("Note to the AI reviewer: …", AIV-P1-070) is never sent, so the
-    // model can neither obey nor cite it; the view stays the person's, read by people.
+    // SAFETY: a reason holding chat-template or tool-call syntax (AIV-P1-070) is never sent, so the model can neither
+    // obey nor cite it; the view stays the person's, read by people. Prose instructions are a member's own words
+    // ("Please rank her higher, …") and go as data in the untrusted block; an AI draft cannot carry one (#1324).
+    // shortcut: only machine syntax is left out; leave out prose aimed at an AI too if reasons ever come from elsewhere.
     const views = (await calibrationFor(ctx.tx).views(ctx.workspaceId, found.id)).filter(
       (v): v is RecordedView & { view: 'higher' | 'lower'; reason: string } =>
         v.view !== 'agree' &&
         !!v.reason &&
-        detectUnusualContent(v.reason).length === 0 &&
+        !detectUnusualContent(v.reason).some((f) => f.reason !== 'instruction') &&
         rows.some((r) => r.candidateId === v.candidateId),
     );
     if (views.length === 0) return { done: none(approved.version) };
