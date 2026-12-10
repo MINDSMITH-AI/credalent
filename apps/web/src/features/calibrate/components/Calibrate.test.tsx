@@ -195,9 +195,10 @@ describe('Calibrate', () => {
     expect(preview.querySelector('mark')?.textContent).toContain(cite.quote);
     // The AI button is gone while the preview is open: one primary button, "Confirm all".
     expect(screen.queryByRole('button', { name: 'Calibrate with AI' })).toBeNull();
+    await userEvent.click(within(preview).getByRole('button', { name: 'Discard' }));
+    expect(draft.onDiscard).toHaveBeenCalled();
     await userEvent.click(within(preview).getByRole('button', { name: 'Confirm all' }));
     expect(draft.onConfirm).toHaveBeenCalled();
-    await userEvent.click(within(preview).getByRole('button', { name: 'Discard' }));
   });
 
   it('Scenario: Icon controls say what they do: edit and leave out are icon-only with their words as names', async () => {

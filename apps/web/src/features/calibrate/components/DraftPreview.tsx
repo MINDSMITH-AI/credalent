@@ -16,6 +16,9 @@ import { useId, type ReactNode } from 'react';
 import { needsReason, REASON_MAX, VIEWS, type CalibrateCard, type View } from '../domain/calibrate.ts';
 import { edited, type DraftCard as Card } from '../domain/draft.ts';
 
+// The "Calibrate with AI" button that opened it is gone: focus moves into the drafts (WCAG 2.4.3).
+const focusOnOpen = (element: HTMLElement | null) => element?.focus();
+
 const ICONS: Record<View, ReactNode> = {
   agree: <CheckIcon />,
   higher: <ArrowUpIcon />,
@@ -63,7 +66,7 @@ export function DraftPreview({
         onConfirm={onConfirm}
         onCancel={onDiscard}
       >
-        <ol className="m-0 list-none p-0">
+        <ol ref={focusOnOpen} tabIndex={-1} className="m-0 list-none p-0 outline-none">
           {six.map((row) => {
             const card = cards.find((c) => c.candidateId === row.candidateId);
             return card && <DraftCard key={row.candidateId} row={row} card={card} {...handlers} />;

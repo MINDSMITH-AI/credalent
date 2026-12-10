@@ -2,6 +2,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { ArrowRightIcon, Button, buttonClassName, SparkleIcon, Tooltip } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import type { CalibrateData, CardsView } from '../domain/calibrate.ts';
 import type { DraftView } from '../domain/draft.ts';
 import { CalibrateCard } from './CalibrateCard.tsx';
@@ -79,6 +80,13 @@ export function Calibrate({
   canDraft: boolean;
 }) {
   const t = useTranslations('calibrate');
+  // Discard, Escape and "Confirm all" close the preview, which replaced the button: focus returns to it (WCAG 2.4.3).
+  const ai = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && draft.status !== 'open') ai.current?.focus();
+    wasOpen.current = draft.status === 'open';
+  }, [draft.status]);
   return (
     <section aria-labelledby="calibrate-title" className="flex flex-col gap-6 self-stretch">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -90,7 +98,12 @@ export function Calibrate({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canDraft && data.status === 'ready' && draft.status !== 'open' && (
-            <Button variant="primary" aria-busy={draft.status === 'drafting' || undefined} onClick={draft.onDraft}>
+            <Button
+              ref={ai}
+              variant="primary"
+              aria-busy={draft.status === 'drafting' || undefined}
+              onClick={draft.onDraft}
+            >
               <SparkleIcon />
               {draft.status === 'drafting' ? t('aiPending') : t('ai')}
             </Button>

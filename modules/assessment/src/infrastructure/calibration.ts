@@ -73,7 +73,10 @@ export function calibrationStore(tx: Tx): CalibrationStore {
 // in the browser. HMAC-SHA256 with a key derived by HKDF from the app's secret for this purpose alone, so the secret is
 // never used for two things.
 
-/** A seal key from `secret` (the app's session secret, at least 32 characters). */
+/**
+ * A seal key from `secret` (the app's session secret, at least 32 characters). A seal never expires until the secret
+ * rotates: it only labels a confirmed view's origin, and a replay records the same person's same view again.
+ */
 export function draftSeal(secret: string): DraftSeal {
   const key = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), 'credalent calibration draft seal v1', 32));
   const mac = (fields: readonly string[]) => createHmac('sha256', key).update(JSON.stringify(fields)).digest();

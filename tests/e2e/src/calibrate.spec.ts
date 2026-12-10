@@ -350,7 +350,14 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(ai.locator('svg[aria-hidden="true"]')).toHaveCount(1);
   const preview = page.getByRole('region', { name: 'Views drafted by AI' });
 
-  // Scenario: Discard stores nothing.
+  // Scenario: Discard stores nothing. By keyboard: focus moves into the drafts, and Escape brings it back to the button.
+  await ai.focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  await expect(preview.locator('ol').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(ai).toBeFocused();
   await ai.click();
   await expect(preview).toBeVisible({ timeout: 30_000 });
   await preview.getByRole('button', { name: 'Discard' }).click();
@@ -414,6 +421,7 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
 
   await confirm.click();
   await expect(preview).toHaveCount(0, { timeout: 30_000 });
+  await expect(ai).toBeFocused();
   // Five stored: four drafts unchanged (three agree, one higher) and the edited one; the blank card stores nothing.
   const summary = page.getByRole('region', { name: 'Agreement so far' });
   await expect(summary).toContainText('3 of 6');

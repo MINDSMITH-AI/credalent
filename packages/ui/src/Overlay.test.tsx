@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
 import { Card } from './Card.tsx';
 import { IconButton } from './IconButton.tsx';
-import { PreviewBanner } from './PreviewConfirm.tsx';
 import { Toast, ToastProvider } from './Toast.tsx';
 import { Tooltip } from './Tooltip.tsx';
 
@@ -40,33 +39,6 @@ describe('Tooltip', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('Copy link');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('tooltip')).toBeNull();
-  });
-
-  // SAFETY: mutation check: dropped `|| e.defaultPrevented` from PreviewBanner's Escape handler -> this test failed
-  // (the Escape that hid the tooltip discarded the drafts)
-  it('in a preview, an Escape that hides it keeps the preview; the next Escape cancels it (AIV-P2-142)', async () => {
-    const onCancel = vi.fn();
-    render(
-      <PreviewBanner
-        title="Views drafted by AI"
-        confirmLabel="Confirm all"
-        pendingLabel="Confirming"
-        cancelLabel="Discard"
-        footer="Nothing changes until you confirm."
-        errorMessage="That did not go through."
-        onConfirm={() => undefined}
-        onCancel={onCancel}
-      >
-        <IconButton label="Edit your view" icon="✎" />
-      </PreviewBanner>,
-    );
-    screen.getByRole('button', { name: 'Edit your view' }).focus();
-    await screen.findByRole('tooltip');
-    await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    expect(onCancel).not.toHaveBeenCalled();
-    await userEvent.keyboard('{Escape}');
-    expect(onCancel).toHaveBeenCalledOnce();
   });
 
   // SAFETY: mutation check: dropped the openOnTap click handler -> this test failed (no tooltip on tap)

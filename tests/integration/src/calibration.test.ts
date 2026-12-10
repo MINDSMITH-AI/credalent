@@ -383,8 +383,16 @@ describe('Scenario: Agreement counts per person', () => {
     const sealOf = (candidateId: string) => draft.drafts.find((d) => d.candidateId === candidateId)?.draft?.seal;
     const confirm = (input: Omit<ViewInput, 'calibrationId'>) =>
       as(HASSAN, w1, (ctx) => drafting.recordView(ctx, { calibrationId, ...input }));
-    await confirm({ candidateId: first, view: 'agree', draft: sealOf(first) ?? null });
-    await confirm({ candidateId: second, view: 'agree', draft: sealOf(second) ?? null });
+    // "Confirm all" is all or none: with one candidate outside the six, nothing is written and nothing audited.
+    const confirmAll = (ids: string[]) =>
+      as(HASSAN, w1, (ctx) =>
+        drafting.recordViews(
+          ctx,
+          ids.map((candidateId) => ({ calibrationId, candidateId, view: 'agree', draft: sealOf(candidateId) ?? null })),
+        ),
+      );
+    await nothingSaved(() => confirmAll([first, ranked[4] ?? '']), ForbiddenError);
+    await confirmAll([first, second]);
     await confirm({
       candidateId: second,
       view: 'lower',
