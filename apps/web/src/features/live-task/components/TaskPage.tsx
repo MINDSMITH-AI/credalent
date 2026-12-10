@@ -4,7 +4,8 @@
 // (Portal.dc.html), whose frame the route puts around it: heading, lead, one card, fields, 48 px primary action. Layout
 // choices the artboard does not make, each a deviation until the canvas draws the page:
 // - the heading is the task's title and the lead names the job; the page names nobody (AGENTS.md 1.2);
-// - the card holds the scenario, the AI-use policy line, "Suggested time" and "Time left" as a counter;
+// - the card holds the scenario, the AI-use policy line, "Suggested time" and "Time left" as a counter; until the
+//   page's script has started the time box the scenario reads "Opening the task…" and the answer box is disabled;
 // - "Answer as" is the shared SegmentedControl ("Text" / "Code"); the code box is the same Textarea in monospace, with no
 //   highlighting and nothing run, spell check off, left to right;
 // - "Which AI did you use, and for what?" appears only on an AI-allowed task, optional, with its note that telling is
@@ -15,7 +16,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, SegmentedControl, Textarea } from '@credalent/ui';
 import { useId } from 'react';
-import { ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
+import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
 
 const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
@@ -65,7 +66,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
       <div className="flex flex-col gap-4">
         <SegmentedControl
           legend={t('formatLegend')}
-          options={(['text', 'code'] as const).map((value) => ({ value, label: t(`format.${value}`) }))}
+          options={ANSWER_FORMATS.map((value) => ({ value, label: t(`format.${value}`) }))}
           value={model.format}
           onValueChange={(value) => model.onFormat(value as AnswerFormat)}
         />
@@ -77,6 +78,8 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
             value={model.answer}
             maxLength={ANSWER_MAX}
             onChange={(event) => model.onAnswer(event.target.value)}
+            // Nothing to answer before the task is shown.
+            disabled={page.scenario === null}
             aria-describedby={hintId}
             {...(code && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', dir: 'ltr' })}
             className={code ? 'font-mono text-[13px] leading-5' : undefined}

@@ -166,10 +166,11 @@ for (const [i, theme] of themes.entries())
       // The panel follows: opened by the page's script.
       await expect(panel.getByText(/^Open · \d+ min in/)).toBeVisible({ timeout: 15_000 });
 
-      // Switching tabs, leaving the window or pasting sends nothing of it: every request the page makes carries the
-      // answer fields only (the 15-second save may land meanwhile, so the bodies are checked, not their count).
-      const bodies: string[] = [];
-      task.on('request', (request) => request.method() === 'POST' && bodies.push(request.postData() ?? ''));
+      // No request leaves when she switches tabs, leaves the window or pastes. The window opens right after a 15-second
+      // save has landed, so the next one cannot fall inside it.
+      await task.waitForResponse((saved) => saved.request().method() === 'POST', { timeout: 20_000 });
+      const posts: string[] = [];
+      task.on('request', (request) => request.method() === 'POST' && posts.push(request.url()));
       await task.evaluate(() => {
         window.dispatchEvent(new Event('blur'));
         document.dispatchEvent(new Event('visibilitychange'));
@@ -178,8 +179,7 @@ for (const [i, theme] of themes.entries())
       await task.keyboard.insertText('pasted words');
       await box.dispatchEvent('paste');
       await task.waitForTimeout(2_000);
-      for (const body of bodies)
-        expect(body).not.toMatch(/"(?:focus|blur|visib|hidden|paste|clipboard|keystroke|key|tab)\w*"\s*:/i);
+      expect(posts).toEqual([]);
 
       // Keyboard: the format is a radio group; arrows choose "Code", Tab reaches the box, then Submit.
       const text = task.getByRole('radio', { name: 'Text' });
