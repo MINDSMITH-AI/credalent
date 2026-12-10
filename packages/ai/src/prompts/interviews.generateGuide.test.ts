@@ -47,8 +47,6 @@ const rulesOf = (gap: object, cannotShare = false) => {
 
 const GAP = {
   id: 'C1',
-  name: 'Retrieval and evaluation',
-  meaning: 'Eval sets and retrieval metrics they built, and how they changed decisions.',
   levelNeeded: 4,
   provenLevel: 0,
   claimedLevel: 4,
@@ -104,7 +102,7 @@ function asked(completions: object[]) {
 
 describe('interviews.generateGuide schema (AIV-P2-003)', () => {
   it('accepts a gap with a description, two cited questions and a cited live task, or no live task', () => {
-    expect(GENERATE_GUIDE_VERSION).toBe('interviews.generateGuide@2');
+    expect(GENERATE_GUIDE_VERSION).toBe('interviews.generateGuide@3');
     // AIV-P2-130: the rules that stopped live flakes stay in the prompt.
     expect(GENERATE_GUIDE_SYSTEM).toContain('every question, the third as well');
     expect(GENERATE_GUIDE_SYSTEM).toContain('Never null by default');
@@ -179,7 +177,8 @@ describe('interviews.generateGuide schema (AIV-P2-003)', () => {
 });
 
 describe('interviews.generateGuide request', () => {
-  it("the prompt carries the competency's meaning and the domain pack, and names a Cannot share gap", () => {
+  // AIV-P2-131: a gap is its label, levels and sources; the competency's name and meaning never reach the model.
+  it('the prompt carries the domain pack and each gap by its label only, and names a Cannot share gap', () => {
     const request = generateGuideRequest(
       { title: 'Senior Product Manager, Payments', domainPack: 'Payments and fintech' },
       [{ ...GAP, cannotShare: true }],
@@ -187,7 +186,7 @@ describe('interviews.generateGuide request', () => {
     );
     expect(request.task).toBe('interviews.generateGuide');
     expect(request.prompt).toContain('Domain pack: Payments and fintech');
-    expect(request.prompt).toContain(GAP.meaning);
+    expect(request.prompt).toContain('- C1. Level the job needs: 4 of 5');
     expect(request.prompt).toContain('Cannot share: C1.');
     expect('dropInvalidCitations' in request).toBe(false);
   });

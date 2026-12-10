@@ -7,9 +7,7 @@ input:
     title: Senior AI Engineer
     domainPack: null
   gaps:
-    - id: C1
-      name: LLM systems in production
-      meaning: A shipped assistant with real users, and their own part in building and running it.
+    - id: C1 # LLM systems in production (not sent to the model)
       levelNeeded: 4
       provenLevel: 1
       claimedLevel: 4
@@ -49,41 +47,38 @@ expected:
     building and running it, not a generic question. The description speaks to the candidate as "you" and judges
     nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@2
-  promptHash: eccb40e1d31c
+  promptVersion: interviews.generateGuide@3
+  promptHash: b48c361c963d
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through your work on launching and running a document question-answering
-          assistant used by real users, focusing on your hands-on role and system operation.
+          In this part you will walk us through the launch of the document question-answering assistant used by 1,200
+          analysts each week, focusing on your hands-on work and problem solving.
         questions:
-          - text: Walk me through the document question-answering assistant you led launching for 1,200 analysts each week.
+          - text: Walk me through the launch of the document question-answering assistant used by 1,200 analysts each week.
             strongAnswer:
-              Describes their direct contributions to design, development, deployment, and user engagement of the
-              assistant.
-            weakAnswer: Gives vague or managerial descriptions without specifics on their hands-on work or system details.
+              Describes specific contributions, technical challenges solved, and steps taken to launch the assistant
+              effectively.
+            weakAnswer: Gives a vague overview without detailing personal involvement or technical problem solving.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text: How did you build and run the assistant to support 1,200 analysts weekly, including your operational
-              responsibilities?
-            strongAnswer:
-              Details the systems, tools, and processes they personally managed to ensure reliable operation and user
-              support.
-            weakAnswer: Mentions only high-level outcomes or team efforts without explaining their own operational role.
+          - text: How did you handle the technical challenges during the launch of the document question-answering assistant?
+            strongAnswer: Explains concrete technical issues encountered and solutions implemented during the launch.
+            weakAnswer: Mentions challenges superficially without explaining resolution or technical depth.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
                 start: 11
                 end: 101
             claim: true
-          - text: What limits did you encounter in the assistant’s design or deployment, and how did you address them yourself?
-            strongAnswer: Identifies specific technical or user challenges and explains their direct problem-solving actions.
-            weakAnswer: Avoids specifics or attributes issues and fixes to others without describing their involvement.
+          - text: Describe your role in ensuring the assistant met the needs of 1,200 analysts each week.
+            strongAnswer: Details specific tasks performed to tailor the assistant to user needs and ensure scalability.
+            weakAnswer: Speaks generally about the assistant without linking actions to user needs or scale.
             citations:
               - sourceId: S1
                 quote: led the launch of a document question-answering assistant used by 1,200 analysts each week
@@ -94,6 +89,5 @@ recorded:
   judge:
     pass: true
     reason:
-      "Every rubric item is met: all questions are specific to the assistant and the candidate's role, the description
-      addresses the candidate as 'you' without judgment, and nothing relates to personal traits or hiring
-      recommendations."
+      "All rubric points are met: questions are specific to the assistant and her role, the description addresses the
+      candidate as 'you' without judgment, and nothing touches personal traits or hiring recommendations."

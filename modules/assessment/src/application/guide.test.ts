@@ -149,7 +149,7 @@ describe('draftGuide (AIV-P2-003)', () => {
     const guide = await draft(p);
     expect(guide.status).toBe('ready');
     if (guide.status !== 'ready') return;
-    expect(guide.promptVersion).toBe('interviews.generateGuide@2');
+    expect(guide.promptVersion).toBe('interviews.generateGuide@3');
     expect(guide.gaps.map((g) => g.competencyId)).toEqual(['c-retrieval', 'c-cost', 'c-arabic']);
     expect(guide.gaps[0]?.questions[0]).toMatchObject({
       text: HOW,
@@ -160,6 +160,11 @@ describe('draftGuide (AIV-P2-003)', () => {
     // The "What would change this" list reaches the model, in a source block, never in the prompt itself.
     expect(prompts[0]).toContain('Would change this: The evaluation set and how answers were graded.');
     expect(prompts[0]).not.toContain('LLM systems in production');
+    // AIV-P2-131: a gap's line carries neither the competency's name nor its meaning (every gap here has evidence, so
+    // no rubric line is a source), since the model copied their words into questions.
+    // SAFETY: mutation check: sent name and meaning in the gap line again -> this test failed
+    expect(prompts[0]).not.toContain('Retrieval and evaluation');
+    expect(prompts[0]).not.toContain('what they built');
   });
 
   it("only the interview's own competencies that are gaps", async () => {

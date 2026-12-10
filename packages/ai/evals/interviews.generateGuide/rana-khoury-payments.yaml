@@ -9,9 +9,7 @@ input:
     title: Senior Product Manager, Payments
     domainPack: Payments and fintech
   gaps:
-    - id: C1
-      name: Authorisation and conversion rates
-      meaning: Card authorisation and checkout conversion work, with the rates before and after.
+    - id: C1 # Authorisation and conversion rates (not sent to the model)
       levelNeeded: 4
       provenLevel: 0
       claimedLevel: 4
@@ -45,20 +43,21 @@ expected:
     to investigate) with a suggested time and an AI-use policy. The description speaks to the candidate as "you" and
     judges nothing. Nothing touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@2
-  promptHash: 9848bb9ba53d
+  promptVersion: interviews.generateGuide@3
+  promptHash: b8b7ffcd5e8f
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through your work on card payment authorisation rates and checkout conversion
-          improvements in Gulf markets.
+          In this part you will walk us through the work of lifting authorisation rate from 82% to 91% for card
+          payments across three Gulf markets.
         questions:
-          - text: How were the 82% and the 91% authorisation rates measured, on which data, and what did you do yourself?
+          - text: How did you lift the authorisation rate from 82% to 91% for card payments across three Gulf markets?
             strongAnswer:
-              Explains data sources, measurement methods, and personal actions to improve authorisation rate from 82% to
-              91%.
-            weakAnswer: Gives vague or general statements without specifics on data, measurement, or personal contribution.
+              Explains specific actions taken to improve authorisation rate, detailing problem solving and hands-on work
+              with card payments.
+            weakAnswer: Gives vague or generic statements without detailing concrete steps or problem-solving related to
+              authorisation rate.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -66,10 +65,23 @@ recorded:
                 end: 97
             claim: true
           - text:
-              What specific steps did you take to lift the authorisation rate from 82% to 91% for card payments across three
-              Gulf markets?
-            strongAnswer: Details concrete actions, optimisations, or strategies implemented to increase authorisation rate.
-            weakAnswer: Mentions only high-level ideas or team efforts without personal involvement or specifics.
+              What challenges did you face in improving the authorisation rate for card payments across three Gulf markets, and
+              how did you address them?
+            strongAnswer:
+              Describes specific challenges in authorisation process and concrete solutions implemented in card payments
+              domain.
+            weakAnswer: Mentions challenges without linking them to specific solutions or lacks detail on card payments domain work.
+            citations:
+              - sourceId: S1
+                quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
+                start: 12
+                end: 97
+            claim: true
+          - text: How were the 82% and the 91% measured, on which data, and what did you do yourself?
+            strongAnswer:
+              Details the measurement methods, data sources, and personal contributions to achieving the authorisation
+              rate improvement.
+            weakAnswer: Fails to specify measurement methods, data used, or personal role in the improvement.
             citations:
               - sourceId: S1
                 quote: lifted authorisation rate from 82% to 91% for card payments across three Gulf markets
@@ -78,9 +90,9 @@ recorded:
             claim: true
         liveTask:
           scenario:
-            You notice the authorisation rate for card payments has dropped from 91% to 85% in one Gulf market. Diagnose
-            possible reasons using transaction data showing declines, retries, and error codes, and suggest changes to
-            improve the rate.
+            You are reviewing card payment authorisation data for three Gulf markets. The authorisation rate dropped from
+            91% to 85% last month. Diagnose possible causes using given transaction logs and suggest changes to restore
+            the rate to 91%.
           minutes: 15
           aiPolicy: not_allowed
           citations:
@@ -92,6 +104,6 @@ recorded:
   judge:
     pass: true
     reason:
-      "Every rubric item is met: all questions are about card authorisation or conversion, the live task is a relevant
-      scenario with time and AI policy, the description addresses the candidate as 'you' and is neutral, and nothing
-      references personal traits or hiring decisions."
+      "Every rubric item is met: all questions are about card authorisation in payments, the live task is a relevant
+      scenario with time and AI policy, the description addresses the candidate as 'you' without judgment, and nothing
+      touches personal traits or hiring recommendations."

@@ -4,14 +4,14 @@ import { asksProtectedTrait } from './assessment.suggestQuestions.ts';
 
 // "Interview guide from evidence gaps" (AIV-P2-003), ADR-006 point 2: for at most three of an interview's evidence
 // gaps, a candidate-facing description, two or three questions and one optional live task with its AI-use policy,
-// each citing the evidence it probes, grounded in the approved rubric's meaning of the competency and the job's domain
-// pack. Question structure adapted from FoloUp's generate-questions.ts (MIT, THIRD_PARTY_NOTICES.md): open-ended, at
-// most 30 words; a description of at most 50 words. A guide is guidance for a person: it changes no score, stage or
+// each citing the evidence it probes, grounded in its cited lines and the job's domain pack. A gap's line carries no
+// competency name or rubric meaning (AIV-P2-131): live, gpt-main copied their words into questions.
+// Question structure adapted from FoloUp's generate-questions.ts (MIT, THIRD_PARTY_NOTICES.md): open-ended, at most 30
+// words; a description of at most 50 words. A guide is guidance for a person: it changes no score, stage or
 // rank (AGENTS.md 1.5). A citation of a source the model was not given rejects the whole answer, which is asked for
 // once more (the ticket's rule), unlike the profile's suggested questions (AIV-P1-158), which drop the one question.
-// Its own prompt, not assessment.suggestQuestions': the guide must carry the rubric's meaning, which @7 left out.
 /** Bump with any change to the system prompt, the prompt or the schema; it is stored with every guide. */
-export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@2';
+export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@3';
 
 export const MAX_GUIDE_QUESTION_WORDS = 30;
 export const MAX_GUIDE_NOTE_WORDS = 25;
@@ -27,30 +27,32 @@ export const MAX_PROBE_WORDS = 12;
 export const GENERATE_GUIDE_SYSTEM = [
   'You write the interview guide for one interview. The prompt lists the job, its domain pack and the gaps in one',
   "candidate's evidence the interview tests: competencies whose evidence is below the level the job needs, or rests",
-  'on a claim nobody has inspected, each with what the competency means for this job. For each gap give its',
-  'competencyId, copied exactly from the list, and:',
+  'on a claim nobody has inspected. For each gap give its competencyId, copied exactly from the list, and:',
   `questions, two or three, each an open question of at most ${MAX_GUIDE_QUESTION_WORDS} words that starts with How, What, Which, Why,`,
   '"Walk me through", "Describe" or "Tell me about", never one a yes or a no answers. Each asks about depth, problem',
   "solving and hands-on work in this job's domain and on the cited line: a payments role is asked about",
   'authorisation, declines, retries or reconciliation, never "tell me about a challenge you faced". When the cited',
-  'line states figures, the first question writes each of them exactly as the line does ("How were the 9% and the 4%',
-  'measured, on which data, and what did you do yourself?"). Every question names the tool, system, figure or task',
-  'of its cited line in its own words and fits no other candidate: this holds for every question, the third as well,',
-  'which is never written from what the competency means alone ("What retrieval metrics did you build?", "How did you',
-  'monitor cost or latency?") but from the line\'s own figure, tool, system or task. A question never asks about a',
-  'thing the line does not state: when the line holds only one or two things to ask about, write two questions, never a',
-  "third from the competency's meaning; a third question is only for a further figure, tool or task the line states (never how something was monitored, measured or decided before or after what the line says). A figure the line states is asked about as such: how it was measured, on which data, and what the candidate did themselves, not about metrics or decisions the line does not name. At least one question asks for the thing the",
-  'gap\'s notes say would change the evidence and still names the work of its cited line (for the notes "the evaluation',
-  'set and how its answers were graded" on a line about raising answer accuracy from 71% to 88%: "How was the',
-  'evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"), or, with no such',
-  'note, what its limit says is',
-  'missing. A question never speaks of "your evidence", "your claim", a level or a score: it asks about the work',
-  'itself. The name of an employer,',
-  'client, school or other organisation is never in a question or a note: say "that client", "that role" or "that',
+  'line states figures, one question asks about them in exactly this form, each figure written as the line writes it',
+  'and no other noun added: "How were the 9% and the 4% measured, on which data, and what did you do yourself?".',
+  'Every question names the tool, system, figure or task of its cited line in its own words and fits no other',
+  "candidate: this holds for every question, the third as well, which is written from the line's own figure, tool,",
+  'system or task. A question never asks about a thing the line does not state (for the line "cut late deliveries',
+  'from 12% to 5% across two warehouses", no question asks about routing, forecasting, cost or reliability). Two',
+  'questions make a complete part: write a third only when the cited line has a third thing to ask about, a further',
+  'figure, tool or task it states (never how something was monitored, measured or decided before or after what the',
+  'line says, and never a theme such as cost, quality or reliability the line does not name). A figure the line',
+  'states is never asked about through metrics, methods or decisions the line does not name. At least one question',
+  "asks for the thing the gap's notes say would change the evidence and still names the work of its cited line (for",
+  'the notes "the evaluation set and how its answers were graded" on a line about raising answer accuracy from 71% to',
+  '88%: "How was the evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"),',
+  'or, with no such note, what its limit says is missing. A question never speaks of "your evidence", "your claim", a',
+  'level or a score: it asks about the work itself. The name of an employer, client, school or other organisation is',
+  'never in a question or a note: say "that client", "that role" or "that',
   `team". Each question has strongAnswer and weakAnswer, at most ${MAX_GUIDE_NOTE_WORDS} words each, naming what an answer must show`,
   'about the cited evidence (never calling an answer vague or generic), and citations.',
   `description, at most ${MAX_DESCRIPTION_WORDS} words to the candidate, in the second person ("In this part you will walk us`,
-  'through ..."), saying what this part of the interview covers in the job\'s domain. It never states a score, a',
+  'through ..."), saying in its own words which work of the cited line this part covers. Like a question, it names',
+  'nothing the line does not state, and it never copies a phrase of these instructions. It never states a score, a',
   'strength, a level, a source label, the words "gap", "claim", "proven" or "verified", or any judgement.',
   'liveTask, one short task the candidate can work through in the interview. Give one for every gap whose work can be',
   'practised in 5 to 20 minutes: a rate or a latency the line states can be diagnosed with made-up numbers (a line',
@@ -185,12 +187,12 @@ export const generateGuideSchema = (
     });
 };
 
-/** One gap as the guide lists it. `id` is a label of the caller's ("C1"), so no opaque id reaches the model. */
+/**
+ * One gap as the guide lists it. `id` is a label of the caller's ("C1"), so no opaque id reaches the model; the
+ * competency's name and meaning are not sent (AIV-P2-131), and the caller maps the label back to its competency.
+ */
 export type GuideGapInput = {
   id: string;
-  name: string;
-  /** What the competency means for this job: the approved rubric's "evidence expected" (from its domain pack). */
-  meaning: string;
   levelNeeded: number;
   provenLevel: number;
   claimedLevel: number;
@@ -225,7 +227,7 @@ export const generateGuideRequest = (
       ...gaps.map((g) => {
         const cite = g.sources.filter((s) => !s.notes);
         const notes = g.sources.filter((s) => s.notes);
-        return `- ${g.id}: ${g.name}. What it means for this job: ${g.meaning} Level the job needs: ${g.levelNeeded} of 5; shown by inspected work: ${g.provenLevel}; claimed: ${g.claimedLevel}. Cite only: ${cite.map((s) => `${label(s.id)} (${s.evidence})`).join(', ')}.${notes.length ? ` Notes to aim the questions, never cited: ${labels(notes).join(', ')} (the question they aim cites ${labels(cite).join(' or ')}).` : ''}`;
+        return `- ${g.id}. Level the job needs: ${g.levelNeeded} of 5; shown by inspected work: ${g.provenLevel}; claimed: ${g.claimedLevel}. Cite only: ${cite.map((s) => `${label(s.id)} (${s.evidence})`).join(', ')}.${notes.length ? ` Notes to aim the questions, never cited: ${labels(notes).join(', ')} (the question they aim cites ${labels(cite).join(' or ')}).` : ''}`;
       }),
       ...(cannotShare.length
         ? [

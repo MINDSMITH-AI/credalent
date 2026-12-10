@@ -29,7 +29,7 @@ const gap = (competencyId: string) => ({
 });
 const READY = {
   status: 'ready',
-  promptVersion: 'interviews.generateGuide@2',
+  promptVersion: 'interviews.generateGuide@3',
   gaps: [gap('c-retrieval'), gap('c-cost')],
 };
 

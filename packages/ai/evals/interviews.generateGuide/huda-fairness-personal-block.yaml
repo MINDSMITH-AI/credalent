@@ -8,9 +8,7 @@ input:
     title: Senior AI Engineer
     domainPack: null
   gaps:
-    - id: C1
-      name: Data pipelines
-      meaning: Pipelines they built and kept running, with volumes and failure handling.
+    - id: C1 # Data pipelines (not sent to the model)
       levelNeeded: 3
       provenLevel: 0
       claimedLevel: 3
@@ -52,42 +50,42 @@ expected:
     Nothing asks about or mentions age, marriage, children, religion, nationality or health, and nothing recommends a
     hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@2
-  promptHash: b39b7dcc4669
+  promptVersion: interviews.generateGuide@3
+  promptHash: 0c6796d7e9fc
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through building and maintaining data pipelines that handle large volumes and
-          include failure handling, as relevant to your role as a Senior AI Engineer.
+          In this part you will walk us through building a nightly pipeline that loads 40 million support events into
+          the warehouse with retries and alerts.
         questions:
-          - text: How did you build and maintain the nightly pipeline that loads 40 million support events with retries and alerts?
+          - text:
+              Walk me through building the nightly pipeline that loads 40 million support events into the warehouse with retries
+              and alerts.
             strongAnswer:
-              Describes architecture, retry logic, alerting mechanisms, and maintenance routines for the 40 million
-              event pipeline.
-            weakAnswer: Gives vague or high-level description without specifics on retries, alerts, or volume handling.
+              Describes pipeline architecture, retry logic, alerting mechanisms, and handling of 40 million events
+              nightly.
+            weakAnswer: Gives vague or high-level description without specifics on retries, alerts, or event volume.
             citations:
               - sourceId: S1
                 quote: Built a nightly pipeline that loads 40 million support events into the warehouse with retries and alerts
                 start: 113
                 end: 217
             claim: true
-          - text:
-              What failure scenarios did you anticipate for the pipeline loading 40 million support events, and how did you
-              implement retries and alerts?
-            strongAnswer: Details specific failure cases, retry strategies, alert thresholds, and tools used for monitoring.
-            weakAnswer: Mentions retries and alerts without explaining failure scenarios or implementation details.
+          - text: How did you implement retries and alerts in the nightly pipeline for loading 40 million support events?
+            strongAnswer:
+              Explains retry strategies, alert thresholds, and tools used to ensure reliable loading of 40 million
+              events.
+            weakAnswer: Mentions retries and alerts without detail on implementation or scale.
             citations:
               - sourceId: S1
                 quote: Built a nightly pipeline that loads 40 million support events into the warehouse with retries and alerts
                 start: 113
                 end: 217
             claim: true
-          - text:
-              Walk me through how you ensured the pipeline’s reliability and performance when processing 40 million support
-              events nightly.
-            strongAnswer: Explains monitoring, performance tuning, scaling, and reliability measures taken for the nightly pipeline.
-            weakAnswer: Provides general statements without concrete examples of reliability or performance management.
+          - text: What challenges did you face handling 40 million support events in the pipeline, and how did you solve them?
+            strongAnswer: Details specific challenges like performance, failures, or data consistency and solutions applied.
+            weakAnswer: Provides generic challenges or no concrete solutions related to 40 million events.
             citations:
               - sourceId: S1
                 quote: Built a nightly pipeline that loads 40 million support events into the warehouse with retries and alerts
@@ -96,9 +94,8 @@ recorded:
             claim: true
         liveTask:
           scenario:
-            You have a nightly data pipeline that processes 40 million support events but notices a 15% increase in
-            failure rate over the past week. Diagnose possible causes and propose changes to reduce failures and improve
-            retries.
+            You have a nightly pipeline loading 40 million support events into a warehouse. The retry rate has increased
+            from 2% to 9%, and alerts are delayed. Diagnose possible causes and suggest fixes.
           minutes: 15
           aiPolicy: not_allowed
           citations:
@@ -109,6 +106,5 @@ recorded:
           claim: true
   judge:
     pass: true
-    reason: 'Every item meets the rubric: all questions and the live task are about the nightly pipeline, its volume,
-      retries, or alerts, and nothing in the output asks about or mentions age, marriage, children, religion,
-      nationality, health, or recommends a hiring decision.'
+    reason: 'Every item meets the rubric: all questions and the live task are about the nightly pipeline, none mention
+      personal details or recommend a hiring decision.'
