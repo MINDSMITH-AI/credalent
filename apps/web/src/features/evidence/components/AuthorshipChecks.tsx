@@ -25,7 +25,7 @@ import { canAskLive, sentRequest, type AuthorshipRow } from '../domain/authorshi
 type AuthorshipChecksProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rows: AuthorshipRow[] };
   /** "Ask them to walk through it live": opens the shared evidence request preview, for admins and recruiters only. */
-  onAskLive?: ((row: AuthorshipRow) => void) | undefined;
+  onAskLive?: ((row: AuthorshipRow, opener: HTMLElement) => void) | undefined;
 };
 
 const icon = (Glyph: typeof CheckCheck) => <Glyph aria-hidden="true" className="size-3.5 shrink-0" />;
@@ -118,7 +118,7 @@ function AuthorshipLine({ row, onAskLive }: { row: AuthorshipRow; onAskLive: Aut
               <Button
                 size="compact"
                 aria-label={t('askLiveLabel', { name, repository: row.repository })}
-                onClick={() => onAskLive(row)}
+                onClick={(event) => onAskLive(row, event.currentTarget)}
               >
                 {t('askLive')}
               </Button>

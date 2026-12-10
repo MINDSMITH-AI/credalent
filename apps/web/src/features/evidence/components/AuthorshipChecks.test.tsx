@@ -81,7 +81,7 @@ describe('AuthorshipChecks', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(onAskLive).not.toHaveBeenCalled();
     await userEvent.click(ask);
-    expect(onAskLive).toHaveBeenCalledExactlyOnceWith(daniel);
+    expect(onAskLive).toHaveBeenCalledExactlyOnceWith(daniel, ask);
   });
 
   it('shows a sent request’s stored state and date instead of the action, and none for a hiring owner', () => {

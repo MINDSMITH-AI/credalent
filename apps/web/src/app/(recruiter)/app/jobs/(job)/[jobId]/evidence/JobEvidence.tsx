@@ -2,6 +2,7 @@
 
 import type { FollowUpPolicy } from '@credalent/evidence';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { AuthorshipChecks } from '@/features/evidence/components/AuthorshipChecks.tsx';
 import type { AuthorshipChecksData } from '@/features/evidence/domain/authorshipChecks.ts';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
@@ -32,6 +33,14 @@ export function JobEvidence({
     // The request column and the count re-read the sent requests.
     onSent: router.refresh,
   });
+  // The preview opens above the panel and takes focus; when it closes, focus goes back to the button that opened it (a
+  // sent request removes that button, so nothing is refocused then).
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (request.status !== 'idle' || !opener.current) return;
+    if (opener.current.isConnected) opener.current.focus();
+    opener.current = null;
+  }, [request.status]);
   const drafted = draftReady(data.rows);
   const canRequest = data.requests && data.jobTitle !== null;
   const open = (rows: typeof data.rows) =>
@@ -61,7 +70,12 @@ export function JobEvidence({
         // "Ask them to walk through it live" (AIV-P1-106): that candidate's draft in the same preview; nothing is sent
         // until the person confirms. Left out for hiring owners, as every request action is.
         onAskLive={
-          canRequest ? (row) => void request.onOpen([{ candidateId: row.candidateId, name: row.name }]) : undefined
+          canRequest
+            ? (row, button) => {
+                opener.current = button;
+                void request.onOpen([{ candidateId: row.candidateId, name: row.name }]);
+              }
+            : undefined
         }
       />
     </>

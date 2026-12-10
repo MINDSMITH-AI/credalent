@@ -98,6 +98,8 @@ test('Scenario: A private or deleted repository offers an action, which opens th
   // Cancelling closes it, and neither opening nor cancelling sent anything.
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
+  // Closing returns focus to the button that opened it.
+  await expect(ask).toBeFocused();
   expect(await sentRequests()).toEqual(before);
 });
 
