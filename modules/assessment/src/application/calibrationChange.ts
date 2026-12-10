@@ -4,6 +4,7 @@
 // the job is ranked on its approved version until someone approves the new one (AIV-P1-031, AGENTS.md 1.5).
 import {
   competencyKey,
+  detectUnusualContent,
   MAX_MOVE,
   suggestRubricChangeRequest,
   type AiClient,
@@ -177,9 +178,14 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
     const ranked = await results(ctx, jobId);
     const rows = rank(ranked, rubric.id);
     // A reason is a view of someone still ranked: one whose candidate left the ranking has nothing to move.
+    // SAFETY: a reason holding text aimed at an AI ("Note to the AI reviewer: …", AIV-P1-070) is never sent, so the
+    // model can neither obey nor cite it; the view stays the person's, read by people.
     const views = (await calibrationFor(ctx.tx).views(ctx.workspaceId, found.id)).filter(
       (v): v is RecordedView & { view: 'higher' | 'lower'; reason: string } =>
-        v.view !== 'agree' && !!v.reason && rows.some((r) => r.candidateId === v.candidateId),
+        v.view !== 'agree' &&
+        !!v.reason &&
+        detectUnusualContent(v.reason).length === 0 &&
+        rows.some((r) => r.candidateId === v.candidateId),
     );
     if (views.length === 0) return { done: none(approved.version) };
     const candidateIds = [...new Set(views.map((v) => v.candidateId))];
