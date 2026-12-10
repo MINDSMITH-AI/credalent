@@ -15,7 +15,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, PreviewBanner, SegmentedControl } from '@credalent/ui';
 import { useId } from 'react';
 import { MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
-import { minSec, type AiPolicy, type LiveTaskModel, type LiveTaskView } from '../domain/liveTask.ts';
+import { minSec, previewSchema, type AiPolicy, type LiveTaskModel, type LiveTaskView } from '../domain/liveTask.ts';
 
 const POLICIES: readonly AiPolicy[] = ['allowed_with_disclosure', 'not_allowed'];
 
@@ -89,6 +89,11 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             cancelLabel={t('cancel')}
             footer={t('previewNote')}
             errorMessage={t(`errors.${model.error ?? 'failed'}`)}
+            // A title, and 5 to 20 minutes: the server refuses anything else.
+            confirmDisabled={
+              !previewSchema.safeParse({ title: preview.title, aiPolicy: preview.aiPolicy, minutes: preview.minutes })
+                .success
+            }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
             {...(preview.source.kind === 'guide' && {
