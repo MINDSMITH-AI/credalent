@@ -38,7 +38,7 @@ describe('cvView: a refused mapping', () => {
 });
 
 describe('cvView: a CV that arrived (AIV-P1-317)', () => {
-  // SAFETY: mutation check: dropped the `cvReceived` branch -> "reads received" failed
+  // SAFETY: mutation check: dropped the `cvReceived` branch -> "reads received" failed; `received` made to offer the mapping retry -> same test failed
   it('reads received, with no retry, when the arrival carried a file and no CV source exists yet', () => {
     expect(cvView({ candidateId: 'p1', cv: null, mappingFailed: null, cvReceived: true }, JOB, true)).toEqual({
       state: 'received',
@@ -47,16 +47,32 @@ describe('cvView: a CV that arrived (AIV-P1-317)', () => {
     expect(IN_PROGRESS).toContain('received');
   });
 
-  // SAFETY: mutation check: made noCv follow `cvReceived: true` too -> "no file" failed
+  // SAFETY: mutation check: `received` for every no-CV row -> "still reads noCv when no file arrived" failed
   it('still reads noCv when no file arrived', () => {
     expect(cvView({ candidateId: 'p1', cv: null, mappingFailed: null, cvReceived: false }, JOB, true).state).toBe(
       'noCv',
     );
   });
 
-  it.each(['failed', 'refused'] as const)('lets a %s mapping win over received', (mappingFailed) => {
-    expect(cvView({ candidateId: 'p1', cv: null, mappingFailed, cvReceived: true }, JOB, true).state).not.toBe(
-      'received',
-    );
+  it.each([
+    ['failed', 'couldNotAssess'],
+    ['refused', 'notAssessedRefused'],
+  ] as const)('lets a %s mapping win over received', (mappingFailed, state) => {
+    expect(cvView({ candidateId: 'p1', cv: null, mappingFailed, cvReceived: true }, JOB, true).state).toBe(state);
+  });
+
+  it.each([
+    ['pending', 'reading'],
+    ['waiting', 'waiting'],
+    ['parsed', 'assessing'],
+    ['unreadable', 'unreadable'],
+  ] as const)('follows the CV source once it exists: %s reads %s, not received', (status, state) => {
+    expect(
+      cvView(
+        { candidateId: 'p1', cv: { sourceId: 's1', fileId: null, status }, mappingFailed: null, cvReceived: true },
+        JOB,
+        true,
+      ).state,
+    ).toBe(state);
   });
 });

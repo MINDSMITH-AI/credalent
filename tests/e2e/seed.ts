@@ -497,7 +497,7 @@ export default async function seed() {
             synthetic: true,
           },
           source,
-          // AIV-P1-317: his WhatsApp message came with no CV file, so his row reads "no CV was added".
+          // AIV-P1-317: this arrival carried no CV file, so his row on this job reads "no CV was added".
           fileIds: name === 'Youssef Aziz' ? [] : [crypto.randomUUID()],
         }),
       );

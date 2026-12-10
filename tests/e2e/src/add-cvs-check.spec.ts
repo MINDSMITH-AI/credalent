@@ -157,7 +157,11 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
     'Not started: no CV was added',
   );
   // The profile says the same, and its URL carries opaque ids only.
+  // SAFETY: mutation check: loadProfile passed cvReceived: false -> this test failed (profile read "no CV was added")
   await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click();
+  // Wait for the profile itself: the ranking, still on screen until then, carries the same words.
+  await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
   expect(page.url()).not.toMatch(/cv-sample/);
 });
@@ -222,6 +226,8 @@ for (const theme of themes) {
     const profile = page.getByRole('list', { name: 'Not assessed yet' }).getByRole('link').first();
     await tabTo(page, profile);
     await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
     await expectAccessible(page);
     await expectKeyboardPath(page);

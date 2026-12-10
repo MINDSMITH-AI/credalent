@@ -396,6 +396,13 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
       sql`select count(*)::int as n from intake.application where job_id = ${w2Job}`,
     );
     expect(all?.n).toBe(1); // the row exists, so the empty read above is row-level security
+    // AIV-P1-317: the arrival's file column is hidden too, so `cvReceived` is never read for W2's application.
+    const files = await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`select 1 from intake.application_source where cardinality(file_ids) > 0 and application_id in (select id from intake.application where job_id = ${w2Job})`,
+      ),
+    );
+    expect([...files]).toEqual([]);
   });
 });
 
