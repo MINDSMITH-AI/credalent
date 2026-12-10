@@ -47,3 +47,4 @@ blob-report/
 
 # Agent and preview worktrees (AGENTS.md 2.10)
 .claude/worktrees/
+.lighthouseci/
