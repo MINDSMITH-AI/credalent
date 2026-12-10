@@ -66,6 +66,7 @@ describe('cvView: a CV that arrived (AIV-P1-317)', () => {
     ['waiting', 'waiting'],
     ['parsed', 'assessing'],
     ['unreadable', 'unreadable'],
+    ['failed', 'failed'],
   ] as const)('follows the CV source once it exists: %s reads %s, not received', (status, state) => {
     expect(
       cvView(

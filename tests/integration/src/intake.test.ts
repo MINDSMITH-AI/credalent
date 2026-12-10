@@ -386,7 +386,9 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
   // SAFETY: mutation check: ALTER POLICY application_tenant_isolation ON intake.application USING (true) WITH CHECK (true) -> this test failed (W1 read W2's application); the job-scope mutation above also failed it (no "Job not found")
   it("Scenario: Another workspace cannot read the list, with the repository's workspace filter removed as well", async () => {
     const w2Job = await newJob(w2, 'Gulf job');
-    await as(ALEX, w2, (ctx) => intake.receiveApplication(ctx, arrival(w2Job, 'Sara Al Qahtani', 220, 'linkedin')));
+    const w2App = await as(ALEX, w2, (ctx) =>
+      intake.receiveApplication(ctx, arrival(w2Job, 'Sara Al Qahtani', 220, 'linkedin')),
+    );
     await expect(as(ALEX, w1, (ctx) => intake.listApplicationsForJob(ctx, w2Job))).rejects.toThrow('Job not found');
     const seen = await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`select id from intake.application where job_id = ${w2Job}`),
@@ -396,13 +398,17 @@ describe('AIV-P1-086: listApplicationsForJob', () => {
       sql`select count(*)::int as n from intake.application where job_id = ${w2Job}`,
     );
     expect(all?.n).toBe(1); // the row exists, so the empty read above is row-level security
-    // AIV-P1-317: the arrival's file column is hidden too, so `cvReceived` is never read for W2's application.
+    // AIV-P1-317: the arrival's file ids are hidden too, so `cvReceived` is never read for W2's application.
     const files = await withWorkspace(app, w1, (tx) =>
       tx.execute(
-        sql`select 1 from intake.application_source where cardinality(file_ids) > 0 and application_id in (select id from intake.application where job_id = ${w2Job})`,
+        sql`select 1 from intake.application_source where application_id = ${w2App.applicationId} and cardinality(file_ids) > 0`,
       ),
     );
     expect([...files]).toEqual([]);
+    const [own] = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from intake.application_source where application_id = ${w2App.applicationId} and cardinality(file_ids) > 0`,
+    );
+    expect(own?.n).toBe(1); // the row exists, so the empty read above is row-level security
   });
 });
 

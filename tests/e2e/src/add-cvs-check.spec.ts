@@ -154,7 +154,10 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   await expect(page.getByText('Assessing 2 CVs')).toBeVisible();
   // The page refreshes itself every 5 s while a row reads "received": one ranking refresh request within 7 s.
   await page.waitForRequest(
-    (request) => new URL(request.url()).pathname === `/app/jobs/${jobId}/candidates` && request.url().includes('_rsc'),
+    (request) =>
+      new URL(request.url()).pathname === `/app/jobs/${jobId}/candidates` &&
+      request.url().includes('_rsc') &&
+      !request.headers()['next-router-prefetch'],
     { timeout: 7000 },
   );
   // The sheet row with no CV link still reads "no CV was added" and is not counted as assessing.
