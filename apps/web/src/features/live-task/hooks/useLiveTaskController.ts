@@ -8,8 +8,17 @@ import {
   type LiveTaskView,
   type PanelError,
   type Preview,
+  type TaskVariant,
 } from '../domain/liveTask.ts';
-import { closeTask, extendTask, refreshTasks, revealTask, saveToLibrary, taskLibrary } from '../services/liveTasks.ts';
+import {
+  closeTask,
+  draftVariant,
+  extendTask,
+  refreshTasks,
+  revealTask,
+  saveToLibrary,
+  taskLibrary,
+} from '../services/liveTasks.ts';
 
 const OPEN: readonly LiveTaskView['status'][] = ['revealed', 'opened'];
 
@@ -33,6 +42,8 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [variant, setVariant] = useState<TaskVariant | null>(null);
+  const [drafting, setDrafting] = useState(false);
   const open = tasks.some((task) => OPEN.includes(task.status));
 
   useEffect(() => {
@@ -64,11 +75,15 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     setPreview(candidate);
     setSaved(false);
     setError(null);
+    setVariant(null);
   };
 
-  const posted = (candidate: Candidate) => ({
+  /** The preview as the server takes it; with a variant shown, "Use this variant" sends it with the task it came from. */
+  const posted = (candidate: Candidate, drafted: TaskVariant | null = null) => ({
     interviewId,
-    source: sourceOf(candidate),
+    source: drafted
+      ? { kind: 'variant' as const, of: sourceOf(candidate), scenario: drafted.scenario }
+      : sourceOf(candidate),
     title: candidate.title,
     aiPolicy: candidate.aiPolicy,
     minutes: candidate.minutes,
@@ -84,6 +99,8 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     link,
     saved,
     busy,
+    variant,
+    drafting,
     /** "Reveal task" on the guide's task of a competency: the preview, nothing stored. */
     onReveal: (competencyId: string) => {
       const task = data.competencies.find((c) => c.competencyId === competencyId)?.guideTask;
@@ -98,11 +115,14 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
       show({ ...shown, source: { kind: 'library', taskId: id, competencyId } });
     },
     onChange: (patch: Partial<Preview>) => setPreview((current) => current && { ...current, ...patch }),
-    onCancel: () => setPreview(null),
+    onCancel: () => {
+      setPreview(null);
+      setVariant(null);
+    },
     /** "Reveal and copy link": the one path that stores the task. Rejects on a refusal, so the card says why. */
     onConfirm: async () => {
       if (!preview) return false;
-      const outcome = await act(() => revealTask(posted(preview)));
+      const outcome = await act(() => revealTask(posted(preview, variant)));
       if (!outcome) throw new Error('not revealed');
       const url = new URL(outcome.path, window.location.origin).toString();
       const copied = await navigator.clipboard.writeText(url).then(
@@ -112,6 +132,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
       setLink({ url, copied });
       setTasks(outcome.tasks);
       setPreview(null);
+      setVariant(null);
       setLibrary(null);
       return true;
     },
@@ -122,6 +143,18 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     onExtend: async (attemptId: string) => {
       const outcome = await act(() => extendTask({ interviewId, attemptId }));
       if (outcome) setTasks(outcome.tasks);
+    },
+    /** "Make a variant for this candidate" and "Make another": nothing is stored until "Use this variant". */
+    onVariant: async () => {
+      if (!preview) return;
+      setDrafting(true);
+      const outcome = await act(() => draftVariant({ interviewId, source: sourceOf(preview) }));
+      setDrafting(false);
+      if (outcome) setVariant(outcome.variant);
+    },
+    onOriginal: () => {
+      setVariant(null);
+      setError(null);
     },
     onClose: async (attemptId: string) => {
       const outcome = await act(() => closeTask({ interviewId, attemptId }));

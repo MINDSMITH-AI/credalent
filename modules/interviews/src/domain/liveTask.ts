@@ -58,10 +58,25 @@ export type LibraryTask = TaskSnapshot & {
   createdAt: Date;
 };
 
+/** The guide's or library's own task. */
+export const originSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('guide'), competencyId: z.uuid() }),
+  z.strictObject({ kind: z.literal('library'), taskId: z.uuid() }),
+]);
+export type TaskOrigin = z.infer<typeof originSchema>;
+
+/** A task's scenario, as the guide's own range (domain/guide.ts). */
+export const SCENARIO_MAX = 2_000;
+
 export const revealInputSchema = z.strictObject({
   source: z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('guide'), competencyId: z.uuid() }),
-    z.strictObject({ kind: z.literal('library'), taskId: z.uuid() }),
+    ...originSchema.options,
+    // "Use this variant" (AIV-P2-056): the variant the interviewer was shown beside the task it was made from.
+    z.strictObject({
+      kind: z.literal('variant'),
+      of: originSchema,
+      scenario: z.string().trim().min(1).max(SCENARIO_MAX),
+    }),
   ]),
   title: z.string().trim().min(1).max(TITLE_MAX),
   aiPolicy: z.enum(AI_POLICIES),
@@ -122,3 +137,56 @@ export const withExtraTime = <T extends Pick<LiveTaskAttempt, 'closesAt' | 'extr
   extraMinutes: attempt.extraMinutes + EXTRA_MINUTES,
   closesAt: new Date(attempt.closesAt.getTime() + EXTRA_MINUTES * 60_000),
 });
+
+// The AI helper on an AI-allowed task (AIV-P2-056): the candidate's own tool, its every prompt and reply shared with the
+// interviewer. It grades nothing and nothing scores or ranks from it (AGENTS.md 1.5).
+
+/**
+ * What one attempt's AI helper may spend: at or past any cap no model call is made and the panel says the allowance is
+ * used. A prompt longer than `promptChars` is refused before anything else.
+ */
+export const ASSIST_CAPS = { prompts: 20, tokens: 20_000, perMinute: 6, promptChars: 2_000 } as const;
+
+/** One prompt and its reply, as stored in `interviews.live_task_prompt`. Personal data: database only (AGENTS.md 1.2). */
+export type AssistTurn = {
+  id: string;
+  workspaceId: string;
+  attemptId: string;
+  /** 1, 2, … in the order sent. */
+  sequence: number;
+  prompt: string;
+  /** Null while its model call runs: the prompt counts against the allowance before the reply is in. */
+  reply: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  at: Date;
+};
+
+export const assistPromptSchema = z.string().trim().min(1).max(ASSIST_CAPS.promptChars);
+
+/**
+ * Whether the attempt has used its AI allowance at `now`: 20 prompts, 20,000 tokens, or 6 prompts in the last minute.
+ * One call may end past the token cap by its own size, as the workspace's daily budget does (it is a cap, not a meter).
+ */
+export const allowanceUsed = (trail: readonly Pick<AssistTurn, 'inputTokens' | 'outputTokens' | 'at'>[], now: Date) =>
+  trail.length >= ASSIST_CAPS.prompts ||
+  trail.reduce((sum, t) => sum + t.inputTokens + t.outputTokens, 0) >= ASSIST_CAPS.tokens ||
+  trail.filter((t) => now.getTime() - t.at.getTime() < 60_000).length >= ASSIST_CAPS.perMinute;
+
+/** The turns with a reply: what the model, the candidate and the interviewer see. */
+export const answered = <T extends Pick<AssistTurn, 'reply'>>(trail: readonly T[]) =>
+  trail.filter((t): t is T & { reply: string } => t.reply !== null);
+
+/** The next turn's number: after the highest, so a dropped turn's number is never reused for a turn still running. */
+export const nextSequence = (trail: readonly Pick<AssistTurn, 'sequence'>[]) =>
+  Math.max(0, ...trail.map((t) => t.sequence)) + 1;
+
+/** A task's text as compared for sameness: case, spacing and punctuation aside. */
+const bare = (text: string) =>
+  text
+    .toLocaleLowerCase('en')
+    .replace(/[^\p{L}\p{N}%]+/gu, ' ')
+    .trim();
+
+/** Whether a drafted variant is a task already revealed on the job, or the original itself (AIV-P2-056). */
+export const sameTask = (variant: string, others: readonly string[]) => others.some((o) => bare(o) === bare(variant));

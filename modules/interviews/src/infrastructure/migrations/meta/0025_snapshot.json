@@ -1,0 +1,2097 @@
+{
+  "id": "9a7b0c4e-5c89-43e4-ad07-647b4afeff37",
+  "prevId": "d49e47b0-f86f-41aa-bb98-62b8ac38a7d4",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "interviews.candidate_consents": {
+      "name": "candidate_consents",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transcription": {
+          "name": "transcription",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "challenges": {
+          "name": "challenges",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra_time": {
+          "name": "extra_time",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wording_version": {
+          "name": "wording_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "candidate_consents_interview_idx": {
+          "name": "candidate_consents_interview_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "answered_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "candidate_consents_interview_fk": {
+          "name": "candidate_consents_interview_fk",
+          "tableFrom": "candidate_consents",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "candidate_consents_tenant_isolation": {
+          "name": "candidate_consents_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"candidate_consents\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"candidate_consents\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "interviews.candidate_links": {
+      "name": "candidate_links",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guidelines_read_at": {
+          "name": "guidelines_read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guidelines_version": {
+          "name": "guidelines_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "candidate_links_interview_idx": {
+          "name": "candidate_links_interview_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "candidate_links_interview_fk": {
+          "name": "candidate_links_interview_fk",
+          "tableFrom": "candidate_links",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "candidate_links_token_hash_key": {
+          "name": "candidate_links_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {
+        "candidate_links_tenant_isolation": {
+          "name": "candidate_links_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"candidate_links\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"candidate_links\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "candidate_links_public_read": {
+          "name": "candidate_links_public_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "public"
+          ],
+          "using": "current_user = 'aivera_public' and \"interviews\".\"candidate_links\".\"token_hash\" = nullif(current_setting('app.candidate_link_token_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "candidate_links_token_hash_check": {
+          "name": "candidate_links_token_hash_check",
+          "value": "\"interviews\".\"candidate_links\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "candidate_links_guidelines_check": {
+          "name": "candidate_links_guidelines_check",
+          "value": "(\"interviews\".\"candidate_links\".\"guidelines_read_at\" is null) = (\"interviews\".\"candidate_links\".\"guidelines_version\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.guides": {
+      "name": "guides",
+      "schema": "interviews",
+      "columns": {
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gaps": {
+          "name": "gaps",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "guides_interview_fk": {
+          "name": "guides_interview_fk",
+          "tableFrom": "guides",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "guides_tenant_isolation": {
+          "name": "guides_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"guides\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"guides\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "guides_status_check": {
+          "name": "guides_status_check",
+          "value": "\"interviews\".\"guides\".\"status\" in ('ready', 'no_gaps', 'failed')"
+        },
+        "guides_ready_check": {
+          "name": "guides_ready_check",
+          "value": "(\"interviews\".\"guides\".\"status\" = 'ready') = (jsonb_array_length(\"interviews\".\"guides\".\"gaps\") > 0 and \"interviews\".\"guides\".\"prompt_version\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.inbox": {
+      "name": "inbox",
+      "schema": "interviews",
+      "columns": {
+        "consumer": {
+          "name": "consumer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "handled_at": {
+          "name": "handled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "inbox_consumer_message_id_pk": {
+          "name": "inbox_consumer_message_id_pk",
+          "columns": [
+            "consumer",
+            "message_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "inbox_tenant_isolation": {
+          "name": "inbox_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "interviews.interview": {
+      "name": "interview",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application_id": {
+          "name": "application_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "candidate_id": {
+          "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round": {
+          "name": "round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round_name": {
+          "name": "round_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "round_format": {
+          "name": "round_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interviewer_user_id": {
+          "name": "interviewer_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rubric_version_id": {
+          "name": "rubric_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency_ids": {
+          "name": "competency_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meeting_url": {
+          "name": "meeting_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "times_moved": {
+          "name": "times_moved",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "scorecard_reminded_day": {
+          "name": "scorecard_reminded_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "interview_status_idx": {
+          "name": "interview_status_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "interview_workspace_id_key": {
+          "name": "interview_workspace_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "interview_tenant_isolation": {
+          "name": "interview_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"interview\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"interview\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "interview_round_check": {
+          "name": "interview_round_check",
+          "value": "\"interviews\".\"interview\".\"round\" between 1 and 10"
+        },
+        "interview_round_format_check": {
+          "name": "interview_round_format_check",
+          "value": "\"interviews\".\"interview\".\"round_format\" in ('video_call', 'phone', 'in_person')"
+        },
+        "interview_status_check": {
+          "name": "interview_status_check",
+          "value": "\"interviews\".\"interview\".\"status\" in ('to_schedule', 'scheduled', 'in_progress', 'scorecard_due', 'completed', 'cancelled')"
+        },
+        "interview_scheduled_at_check": {
+          "name": "interview_scheduled_at_check",
+          "value": "(\"interviews\".\"interview\".\"status\" <> 'scheduled' or \"interviews\".\"interview\".\"scheduled_at\" is not null) and (\"interviews\".\"interview\".\"status\" <> 'to_schedule' or \"interviews\".\"interview\".\"scheduled_at\" is null)"
+        },
+        "interview_meeting_url_check": {
+          "name": "interview_meeting_url_check",
+          "value": "char_length(\"interviews\".\"interview\".\"meeting_url\") <= 2000"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.live_task_attempt": {
+      "name": "live_task_attempt",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency_id": {
+          "name": "competency_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scenario": {
+          "name": "scenario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ai_policy": {
+          "name": "ai_policy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revealed_at": {
+          "name": "revealed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closes_at": {
+          "name": "closes_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extra_minutes": {
+          "name": "extra_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "time_requested_at": {
+          "name": "time_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "answer_format": {
+          "name": "answer_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'text'"
+        },
+        "disclosure": {
+          "name": "disclosure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        }
+      },
+      "indexes": {
+        "live_task_attempt_interview_idx": {
+          "name": "live_task_attempt_interview_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "revealed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "live_task_attempt_interview_fk": {
+          "name": "live_task_attempt_interview_fk",
+          "tableFrom": "live_task_attempt",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "live_task_attempt_token_hash_key": {
+          "name": "live_task_attempt_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        },
+        "live_task_attempt_workspace_id_key": {
+          "name": "live_task_attempt_workspace_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "live_task_attempt_tenant_isolation": {
+          "name": "live_task_attempt_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"live_task_attempt\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"live_task_attempt\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "live_task_attempt_public_read": {
+          "name": "live_task_attempt_public_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "public"
+          ],
+          "using": "current_user = 'aivera_public' and \"interviews\".\"live_task_attempt\".\"token_hash\" = nullif(current_setting('app.live_task_token_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "live_task_attempt_token_hash_check": {
+          "name": "live_task_attempt_token_hash_check",
+          "value": "\"interviews\".\"live_task_attempt\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "live_task_attempt_status_check": {
+          "name": "live_task_attempt_status_check",
+          "value": "\"interviews\".\"live_task_attempt\".\"status\" in ('revealed', 'opened', 'submitted', 'closed')"
+        },
+        "live_task_attempt_ai_policy_check": {
+          "name": "live_task_attempt_ai_policy_check",
+          "value": "\"interviews\".\"live_task_attempt\".\"ai_policy\" in ('allowed_with_disclosure', 'not_allowed')"
+        },
+        "live_task_attempt_format_check": {
+          "name": "live_task_attempt_format_check",
+          "value": "\"interviews\".\"live_task_attempt\".\"answer_format\" in ('text', 'code')"
+        },
+        "live_task_attempt_minutes_check": {
+          "name": "live_task_attempt_minutes_check",
+          "value": "\"interviews\".\"live_task_attempt\".\"minutes\" between 5 and 20 and \"interviews\".\"live_task_attempt\".\"extra_minutes\" >= 0"
+        },
+        "live_task_attempt_answer_check": {
+          "name": "live_task_attempt_answer_check",
+          "value": "char_length(\"interviews\".\"live_task_attempt\".\"answer\") <= 20000"
+        },
+        "live_task_attempt_disclosure_check": {
+          "name": "live_task_attempt_disclosure_check",
+          "value": "char_length(\"interviews\".\"live_task_attempt\".\"disclosure\") <= 1000"
+        },
+        "live_task_attempt_times_check": {
+          "name": "live_task_attempt_times_check",
+          "value": "(\"interviews\".\"live_task_attempt\".\"status\" = 'revealed') = (\"interviews\".\"live_task_attempt\".\"opened_at\" is null) or \"interviews\".\"live_task_attempt\".\"status\" = 'closed'"
+        },
+        "live_task_attempt_submitted_check": {
+          "name": "live_task_attempt_submitted_check",
+          "value": "\"interviews\".\"live_task_attempt\".\"submitted_at\" is null or \"interviews\".\"live_task_attempt\".\"opened_at\" is not null"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.live_task_library": {
+      "name": "live_task_library",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scenario": {
+          "name": "scenario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ai_policy": {
+          "name": "ai_policy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency_name": {
+          "name": "competency_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_job_id": {
+          "name": "source_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "live_task_library_workspace_idx": {
+          "name": "live_task_library_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "live_task_library_tenant_isolation": {
+          "name": "live_task_library_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"live_task_library\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"live_task_library\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "live_task_library_ai_policy_check": {
+          "name": "live_task_library_ai_policy_check",
+          "value": "\"interviews\".\"live_task_library\".\"ai_policy\" in ('allowed_with_disclosure', 'not_allowed')"
+        },
+        "live_task_library_minutes_check": {
+          "name": "live_task_library_minutes_check",
+          "value": "\"interviews\".\"live_task_library\".\"minutes\" between 5 and 20"
+        },
+        "live_task_library_title_check": {
+          "name": "live_task_library_title_check",
+          "value": "char_length(\"interviews\".\"live_task_library\".\"title\") between 1 and 120"
+        },
+        "live_task_library_scenario_check": {
+          "name": "live_task_library_scenario_check",
+          "value": "char_length(\"interviews\".\"live_task_library\".\"scenario\") between 1 and 2000"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.live_task_prompt": {
+      "name": "live_task_prompt",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reply": {
+          "name": "reply",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "live_task_prompt_attempt_fk": {
+          "name": "live_task_prompt_attempt_fk",
+          "tableFrom": "live_task_prompt",
+          "tableTo": "live_task_attempt",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "live_task_prompt_sequence_key": {
+          "name": "live_task_prompt_sequence_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "workspace_id",
+            "attempt_id",
+            "sequence"
+          ]
+        }
+      },
+      "policies": {
+        "live_task_prompt_tenant_isolation": {
+          "name": "live_task_prompt_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"live_task_prompt\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"live_task_prompt\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "live_task_prompt_sequence_check": {
+          "name": "live_task_prompt_sequence_check",
+          "value": "\"interviews\".\"live_task_prompt\".\"sequence\" >= 1"
+        },
+        "live_task_prompt_prompt_check": {
+          "name": "live_task_prompt_prompt_check",
+          "value": "char_length(\"interviews\".\"live_task_prompt\".\"prompt\") between 1 and 2000"
+        },
+        "live_task_prompt_tokens_check": {
+          "name": "live_task_prompt_tokens_check",
+          "value": "\"interviews\".\"live_task_prompt\".\"input_tokens\" >= 0 and \"interviews\".\"live_task_prompt\".\"output_tokens\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.meeting_summaries": {
+      "name": "meeting_summaries",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_user_id": {
+          "name": "author_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "transcript_id": {
+          "name": "transcript_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unusual": {
+          "name": "unusual",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prompt_version": {
+          "name": "prompt_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "meeting_summaries_interview_idx": {
+          "name": "meeting_summaries_interview_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "meeting_summaries_interview_fk": {
+          "name": "meeting_summaries_interview_fk",
+          "tableFrom": "meeting_summaries",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "meeting_summaries_workspace_id_key": {
+          "name": "meeting_summaries_workspace_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "meeting_summaries_tenant_isolation": {
+          "name": "meeting_summaries_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"meeting_summaries\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"meeting_summaries\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "meeting_summaries_status_check": {
+          "name": "meeting_summaries_status_check",
+          "value": "\"interviews\".\"meeting_summaries\".\"status\" in ('analysing', 'waiting', 'failed', 'refused', 'proposed', 'applied', 'filled', 'declined')"
+        },
+        "meeting_summaries_text_check": {
+          "name": "meeting_summaries_text_check",
+          "value": "char_length(\"interviews\".\"meeting_summaries\".\"text\") between 1 and 60000"
+        },
+        "meeting_summaries_source_check": {
+          "name": "meeting_summaries_source_check",
+          "value": "(\"interviews\".\"meeting_summaries\".\"text\" is null) <> (\"interviews\".\"meeting_summaries\".\"transcript_id\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.outbox": {
+      "name": "outbox",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "outbox_unsent_idx": {
+          "name": "outbox_unsent_idx",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"interviews\".\"outbox\".\"sent_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "outbox_workspace_dedupe_key": {
+          "name": "outbox_workspace_dedupe_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "workspace_id",
+            "dedupe_key"
+          ]
+        }
+      },
+      "policies": {
+        "outbox_relay_read": {
+          "name": "outbox_relay_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "aivera_relay"
+          ],
+          "using": "true"
+        },
+        "outbox_relay_mark": {
+          "name": "outbox_relay_mark",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "aivera_relay"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "outbox_tenant_isolation": {
+          "name": "outbox_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "interviews.round_plans": {
+      "name": "round_plans",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rounds": {
+          "name": "rounds",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "round_plans_job_key": {
+          "name": "round_plans_job_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "workspace_id",
+            "job_id"
+          ]
+        }
+      },
+      "policies": {
+        "round_plans_tenant_isolation": {
+          "name": "round_plans_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"round_plans\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"round_plans\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "round_plans_rounds_check": {
+          "name": "round_plans_rounds_check",
+          "value": "jsonb_typeof(\"interviews\".\"round_plans\".\"rounds\") = 'array' and jsonb_array_length(\"interviews\".\"round_plans\".\"rounds\") between 1 and 10"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.scorecard_drafts": {
+      "name": "scorecard_drafts",
+      "schema": "interviews",
+      "columns": {
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competencies": {
+          "name": "competencies",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommendation": {
+          "name": "recommendation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scorecard_drafts_interview_fk": {
+          "name": "scorecard_drafts_interview_fk",
+          "tableFrom": "scorecard_drafts",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "scorecard_drafts_tenant_isolation": {
+          "name": "scorecard_drafts_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"scorecard_drafts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"scorecard_drafts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "scorecard_drafts_recommendation_check": {
+          "name": "scorecard_drafts_recommendation_check",
+          "value": "\"interviews\".\"scorecard_drafts\".\"recommendation\" in ('shortlist', 'more_evidence', 'not_recommended')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.summary_proposals": {
+      "name": "summary_proposals",
+      "schema": "interviews",
+      "columns": {
+        "summary_id": {
+          "name": "summary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency_id": {
+          "name": "competency_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finding": {
+          "name": "finding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "excerpt": {
+          "name": "excerpt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "excerpt_start": {
+          "name": "excerpt_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "excerpt_end": {
+          "name": "excerpt_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "excerpt_at_ms": {
+          "name": "excerpt_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposed_strength": {
+          "name": "proposed_strength",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "summary_proposals_summary_fk": {
+          "name": "summary_proposals_summary_fk",
+          "tableFrom": "summary_proposals",
+          "tableTo": "meeting_summaries",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "summary_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "summary_proposals_summary_id_competency_id_pk": {
+          "name": "summary_proposals_summary_id_competency_id_pk",
+          "columns": [
+            "summary_id",
+            "competency_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "summary_proposals_tenant_isolation": {
+          "name": "summary_proposals_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"summary_proposals\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"summary_proposals\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "summary_proposals_finding_check": {
+          "name": "summary_proposals_finding_check",
+          "value": "\"interviews\".\"summary_proposals\".\"finding\" in ('not_mentioned', 'not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown')"
+        },
+        "summary_proposals_status_check": {
+          "name": "summary_proposals_status_check",
+          "value": "\"interviews\".\"summary_proposals\".\"status\" in ('proposed', 'applied', 'declined')"
+        },
+        "summary_proposals_note_check": {
+          "name": "summary_proposals_note_check",
+          "value": "\"interviews\".\"summary_proposals\".\"note\" in ('led_by_interviewer', 'unclear') and \"interviews\".\"summary_proposals\".\"finding\" = 'not_mentioned' or \"interviews\".\"summary_proposals\".\"note\" is null"
+        },
+        "summary_proposals_strength_check": {
+          "name": "summary_proposals_strength_check",
+          "value": "\"interviews\".\"summary_proposals\".\"proposed_strength\" in ('claim', 'medium')"
+        },
+        "summary_proposals_excerpt_check": {
+          "name": "summary_proposals_excerpt_check",
+          "value": "(\"interviews\".\"summary_proposals\".\"finding\" = 'not_mentioned') = (\"interviews\".\"summary_proposals\".\"excerpt\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.time_offers": {
+      "name": "time_offers",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interviewer_user_id": {
+          "name": "interviewer_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "times": {
+          "name": "times",
+          "type": "timestamp with time zone[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offered_by": {
+          "name": "offered_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "picked_at": {
+          "name": "picked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "undelivered_at": {
+          "name": "undelivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "time_offers_interview_fk": {
+          "name": "time_offers_interview_fk",
+          "tableFrom": "time_offers",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "time_offers_id_key": {
+          "name": "time_offers_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id"
+          ]
+        },
+        "time_offers_token_hash_key": {
+          "name": "time_offers_token_hash_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {
+        "time_offers_tenant_isolation": {
+          "name": "time_offers_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"time_offers\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"time_offers\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "time_offers_public_read": {
+          "name": "time_offers_public_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "public"
+          ],
+          "using": "current_user = 'aivera_public' and \"interviews\".\"time_offers\".\"token_hash\" = nullif(current_setting('app.time_offer_token_hash', true), '')"
+        }
+      },
+      "checkConstraints": {
+        "time_offers_times_check": {
+          "name": "time_offers_times_check",
+          "value": "cardinality(\"interviews\".\"time_offers\".\"times\") between 1 and 3"
+        },
+        "time_offers_channel_check": {
+          "name": "time_offers_channel_check",
+          "value": "\"interviews\".\"time_offers\".\"channel\" in ('email', 'link')"
+        },
+        "time_offers_token_hash_check": {
+          "name": "time_offers_token_hash_check",
+          "value": "\"interviews\".\"time_offers\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.transcript_lines": {
+      "name": "transcript_lines",
+      "schema": "interviews",
+      "columns": {
+        "transcript_id": {
+          "name": "transcript_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_ms": {
+          "name": "start_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_ms": {
+          "name": "end_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "transcript_lines_transcript_fk": {
+          "name": "transcript_lines_transcript_fk",
+          "tableFrom": "transcript_lines",
+          "tableTo": "transcripts",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "transcript_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "transcript_lines_transcript_id_sequence_pk": {
+          "name": "transcript_lines_transcript_id_sequence_pk",
+          "columns": [
+            "transcript_id",
+            "sequence"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "transcript_lines_tenant_isolation": {
+          "name": "transcript_lines_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"transcript_lines\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"transcript_lines\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "transcript_lines_role_check": {
+          "name": "transcript_lines_role_check",
+          "value": "\"interviews\".\"transcript_lines\".\"role\" in ('candidate', 'interviewer', 'other', 'unclear')"
+        },
+        "transcript_lines_text_check": {
+          "name": "transcript_lines_text_check",
+          "value": "char_length(\"interviews\".\"transcript_lines\".\"text\") between 1 and 4000"
+        },
+        "transcript_lines_offsets_check": {
+          "name": "transcript_lines_offsets_check",
+          "value": "\"interviews\".\"transcript_lines\".\"start_ms\" >= 0 and \"interviews\".\"transcript_lines\".\"end_ms\" >= \"interviews\".\"transcript_lines\".\"start_ms\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "interviews.transcripts": {
+      "name": "transcripts",
+      "schema": "interviews",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interview_id": {
+          "name": "interview_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purge_after": {
+          "name": "purge_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purged_at": {
+          "name": "purged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "transcripts_interview_idx": {
+          "name": "transcripts_interview_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transcripts_purge_idx": {
+          "name": "transcripts_purge_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "purge_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"interviews\".\"transcripts\".\"purged_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "transcripts_interview_fk": {
+          "name": "transcripts_interview_fk",
+          "tableFrom": "transcripts",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
+          "columnsFrom": [
+            "workspace_id",
+            "interview_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "transcripts_workspace_id_key": {
+          "name": "transcripts_workspace_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "workspace_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "transcripts_tenant_isolation": {
+          "name": "transcripts_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"interviews\".\"transcripts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"interviews\".\"transcripts\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "transcripts_source_check": {
+          "name": "transcripts_source_check",
+          "value": "\"interviews\".\"transcripts\".\"source\" in ('upload', 'teams')"
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "interviews": "interviews"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

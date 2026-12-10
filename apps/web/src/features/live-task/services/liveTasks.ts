@@ -1,20 +1,35 @@
 'use server';
 
-import { InterviewError, taskPath, type LibraryTaskView, type LiveTaskView } from '@credalent/interviews';
+import {
+  InterviewError,
+  taskPath,
+  type LibraryTaskView,
+  type LiveTaskView,
+  type TaskVariant,
+} from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
 import { inActiveWorkspace } from '@/server/workspace';
-import { attemptSchema, revealSchema, type PanelError } from '../domain/liveTask.ts';
+import { attemptSchema, revealSchema, variantSchema, type PanelError } from '../domain/liveTask.ts';
 
 // The interviewer's live task panel (AIV-P2-055). The interviews module authorises each action on the stored interview's
 // job: who holds its scorecard (its interviewer, holding a grant on the job, or an admin); anyone else gets the 403
 // page and nothing is stored. A malformed input, or an interview the workspace does not have, is not found. Nothing here
 // changes a score, stage or status.
 
-const KNOWN: readonly string[] = ['task_not_started', 'task_open', 'no_task_consent', 'task_not_found', 'task_closed'];
+const KNOWN: readonly string[] = [
+  'task_not_started',
+  'task_open',
+  'no_task_consent',
+  'task_not_found',
+  'task_closed',
+  'variant_failed',
+  'variant_duplicate',
+  'variant_invalid',
+];
 
 async function run<T>(what: string, fn: (ctx: WorkspaceContext) => Promise<T>): Promise<T | { error: PanelError }> {
   try {
@@ -51,6 +66,19 @@ export async function revealTask(
     const { token } = await getInterviews().revealLiveTask(ctx, interviewId, task);
     return { path: taskPath(token), ...(await tasksOf(ctx, interviewId)) };
   });
+}
+
+/**
+ * "Make a variant for this candidate" and "Make another" (AIV-P2-056): a variant of the task in the preview, stored
+ * nowhere; the preview shows it beside the original until the interviewer chooses.
+ */
+export async function draftVariant(input: unknown): Promise<{ variant: TaskVariant } | { error: PanelError }> {
+  const parsed = variantSchema.safeParse(input);
+  if (!parsed.success) notFound();
+  const { interviewId, source } = parsed.data;
+  return run('draft live task variant', async (ctx) => ({
+    variant: await getInterviews().draftTaskVariant(ctx, interviewId, { source }),
+  }));
 }
 
 /** The revealed tasks as they stand now: the panel asks every 5 seconds while one is open. */

@@ -75,6 +75,9 @@ export const generateTasks = {
   },
   // One short finding with a quote for each competency an interview tested (AIV-P1-115), as repeatable as the model allows.
   'interviews.mapSummary': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 1_500, temperature: 0 },
+  // One live task rewritten on its surface for one candidate, citing the original and its evidence (AIV-P2-056); warm, so
+  // "Make another" gives another.
+  'interviews.liveTaskVariant': { deployment: 'gpt-main', timeoutMs: 45_000, maxOutputTokens: 800, temperature: 0.7 },
   // At most six short cited statements on one pack member, in the worker when the member joins (AIV-P2-011).
   'decisions.summariseMember': { deployment: 'gpt-main', timeoutMs: 45_000, maxOutputTokens: 1_500, temperature: 0 },
   // A recruiter's question answered from the page's sources (AIV-P2-068), through the Python AI service.
@@ -90,6 +93,18 @@ export const generateTasks = {
   // room for ten items, so a long output is judged, not cut off into a SchemaMismatch.
   'evals.judge': { deployment: 'gpt-judge', timeoutMs: 60_000, maxOutputTokens: 1_500, temperature: 0 },
 } as const satisfies Record<string, TaskSettings>;
+
+/**
+ * The candidate's AI helper on an AI-allowed live task (AIV-P2-056): ADR-006 point 4's one named exception, a reply with
+ * no citations. Not a GenerateTask, so `generateStructured` cannot run it: only the client's `assistLiveTask` does.
+ */
+export const liveTaskAssist = {
+  task: 'interviews.liveTaskAssist',
+  deployment: 'gpt-main',
+  timeoutMs: 30_000,
+  maxOutputTokens: 600,
+  temperature: 0.2,
+} as const satisfies TaskSettings & { task: string };
 
 export const embedTasks = {
   // Indexing and searching search.chunk (AIV-P0-030): one task, so a query and its documents share a model.

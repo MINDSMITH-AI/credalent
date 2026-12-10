@@ -1,0 +1,1 @@
+ALTER TABLE "interviews"."live_task_attempt" ADD CONSTRAINT "live_task_attempt_workspace_id_key" UNIQUE("workspace_id","id");

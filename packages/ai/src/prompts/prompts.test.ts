@@ -29,6 +29,8 @@ import { draftRequestRequest, draftRequestSchema, namedWords } from './evidence.
 import { firstPassRequest, firstPassSchema } from './evidence.firstPass.ts';
 import { PARSE_CV_SYSTEM, PARSE_CV_VERSION, parseCvRequest, parseCvSchema } from './evidence.parseCv.ts';
 import { generateGuideSchema } from './interviews.generateGuide.ts';
+import { liveTaskAssistSchema } from './interviews.liveTaskAssist.ts';
+import { liveTaskVariantSchema } from './interviews.liveTaskVariant.ts';
 import { mapSummarySchema } from './interviews.mapSummary.ts';
 import { summariseMemberRequest, summariseMemberSchema } from './decisions.summariseMember.ts';
 import { detectDomainSchema } from './jobs.detectDomain.ts';
@@ -99,6 +101,8 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['assessment.suggestRubricChange', suggestRubricChangeSchema],
   ['interviews.generateGuide', generateGuideSchema([{ id: 'C1', citable: ['S1'], cannotShare: false }])],
   ['interviews.mapSummary', mapSummarySchema(['C1'], [])],
+  ['interviews.liveTaskAssist', liveTaskAssistSchema],
+  ['interviews.liveTaskVariant', liveTaskVariantSchema],
   ['decisions.summariseMember', summariseMemberSchema],
 ];
 

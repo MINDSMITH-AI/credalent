@@ -11,6 +11,7 @@ import {
   type TokenBudgetStore,
 } from '../src/client.ts';
 import { InvalidCitation } from '../src/citations.ts';
+import { LIVE_TASK_ASSIST_VERSION } from '../src/prompts/interviews.liveTaskAssist.ts';
 import { fakeProvider, type AiProvider } from '../src/providers.ts';
 import { serviceTasks, type AiService } from '../src/service.ts';
 import { costMicros as estimateCostMicros } from '../src/config.ts';
@@ -226,10 +227,14 @@ export async function promptOf(
         }),
     },
   });
-  const recording: Pick<AiClient, 'generateStructured'> = {
+  const recording: Pick<AiClient, 'generateStructured' | 'assistLiveTask'> = {
     generateStructured: (request) => {
       version = request.promptVersion;
       return ai.generateStructured(request);
+    },
+    assistLiveTask: (request) => {
+      version = LIVE_TASK_ASSIST_VERSION;
+      return ai.assistLiveTask(request);
     },
   };
   // The stopped call surfaces as AiUnavailable; anything else, or anything before a request was captured, is a real

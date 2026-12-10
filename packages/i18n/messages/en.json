@@ -6099,7 +6099,19 @@
     "timeUp": "Time is up. Your answer so far has been sent to your interviewer.",
     "gone": "This task link is no longer open. Ask your interviewer for a new one.",
     "limited": "Too many tries from this address. Wait a minute, then reload the page.",
-    "failed": "Your answer could not be saved just now. Keep this page open: it tries again."
+    "failed": "Your answer could not be saved just now. Keep this page open: it tries again.",
+    "assistant": {
+      "title": "AI helper · every prompt and reply is shared with your interviewer",
+      "prompt": "Ask the AI helper",
+      "promptHint": "Up to {max, number} characters. It helps with the task and does not grade your answer.",
+      "send": "Send",
+      "sending": "Asking…",
+      "you": "You:",
+      "helper": "AI helper:",
+      "empty": "No prompts yet.",
+      "allowanceUsed": "You have used this task’s AI allowance. You can keep working without it.",
+      "unavailable": "The AI helper is unavailable right now. You can keep working without it."
+    }
   },
   "liveTask": {
     "title": "Live task",
@@ -6148,8 +6160,26 @@
       "no_task_consent": "The candidate asked not to get live tasks.",
       "task_not_found": "This task is no longer in the guide or the library.",
       "task_closed": "This task is no longer open.",
-      "failed": "That did not work. Try again."
-    }
+      "failed": "That did not work. Try again.",
+      "variant_failed": "Could not make a variant. Use the original or try again.",
+      "variant_duplicate": "Could not make a different variant. Edit the task or use the original.",
+      "variant_invalid": "This variant cannot be revealed. Make another or use the original."
+    },
+    "makeVariant": "Make a variant for this candidate",
+    "variantDrafting": "Making a variant…",
+    "original": "Original",
+    "variant": "Variant for this candidate",
+    "variantCites": "Based on the original: “{quote}”",
+    "variantEvidence": "Probes the same evidence: “{quote}”",
+    "useVariant": "Use this variant",
+    "makeAnother": "Make another",
+    "useOriginal": "Use the original",
+    "variantNote": "Same competency, AI-use policy and suggested time. Nothing is sent until you choose Use this variant.",
+    "aiAllowedNote": "AI use allowed for this task. Using it is not a mark against the candidate.",
+    "trailTitle": "AI helper · {count, plural, =0 {no prompts yet} one {# prompt} other {# prompts}}",
+    "trailAt": "At {minutes} min {seconds} s",
+    "trailPrompt": "Prompt:",
+    "trailReply": "Reply:"
   },
   "interviewJoin": {
     "pageTitle": "Your interview",

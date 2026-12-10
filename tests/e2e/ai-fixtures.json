@@ -1,5 +1,17 @@
 [
   {
+    "when": "Which code would you check first?",
+    "completion": "{\"reply\": \"Start with 91: the issuer was unavailable, so retrying later may approve it.\"}"
+  },
+  {
+    "when": "Group these decline codes by cause",
+    "completion": "{\"reply\": \"Issuer refusals: 05. Funds: 51. Issuer unavailable: 91.\"}"
+  },
+  {
+    "when": "You rewrite one live interview task into a variant for one candidate",
+    "completion": "{\"variant\": {\"scenario\": \"Approvals fell 6 points last month on one card issuer at a made-up wallet. With made-up numbers, say what you would check first.\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Declines rose 4 points last week on one issuer.\"}]}}"
+  },
+  {
     "when": "Question: Why is the first candidate ranked above the second?",
     "completion": "{\"statements\": [{\"text\": \"C1 authored 412 of 460 commits in an eval harness.\", \"citations\": [{\"sourceId\": \"S3\", \"quote\": \"authored 412 of 460 commits\"}]}, {\"text\": \"Retrieval and evaluation is weighted in the scoring guide.\", \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"Retrieval and evaluation: weight\"}]}], \"refusal\": null, \"action\": null}"
   },

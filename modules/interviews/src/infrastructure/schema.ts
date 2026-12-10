@@ -512,6 +512,7 @@ export const liveTaskAttempt = interviews
     },
     (t) => [
       unique('live_task_attempt_token_hash_key').on(t.tokenHash),
+      unique('live_task_attempt_workspace_id_key').on(t.workspaceId, t.id),
       index('live_task_attempt_interview_idx').on(t.workspaceId, t.interviewId, t.revealedAt),
       foreignKey({
         name: 'live_task_attempt_interview_fk',
@@ -540,6 +541,45 @@ export const liveTaskAttempt = interviews
         for: 'select',
         using: sql`current_user = 'aivera_public' and ${t.tokenHash} = nullif(current_setting('app.live_task_token_hash', true), '')`,
       }),
+    ],
+  )
+  .enableRLS();
+
+// The AI helper's trail on an AI-allowed live task (AIV-P2-056): every prompt and reply in order, with its tokens and
+// time. Prompts and replies are candidate personal data: database only, never logged, sent in an event or copied to the
+// audit log (AGENTS.md 1.2). The interviewer reads the trail; nothing that scores or ranks reads this table (architecture
+// test). A row goes with its attempt.
+// shortcut: candidate erasure (AIV-P3-014, #162; per-module participants, AIV-P1-406, #1225) is not built yet; these rows
+// go when their attempt or interview is deleted (cascade), and the erasure participant of this module must delete them
+// by candidate.
+export const liveTaskPrompt = interviews
+  .table(
+    'live_task_prompt',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      attemptId: uuid('attempt_id').notNull(),
+      sequence: integer().notNull(),
+      prompt: text().notNull(),
+      // Null while the turn's model call runs (the turn is reserved, so it counts against the allowance).
+      reply: text(),
+      inputTokens: integer('input_tokens').notNull(),
+      outputTokens: integer('output_tokens').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      at: timestamp({ withTimezone: true }).notNull(),
+    },
+    (t) => [
+      unique('live_task_prompt_sequence_key').on(t.workspaceId, t.attemptId, t.sequence),
+      foreignKey({
+        name: 'live_task_prompt_attempt_fk',
+        columns: [t.workspaceId, t.attemptId],
+        foreignColumns: [liveTaskAttempt.workspaceId, liveTaskAttempt.id],
+      }).onDelete('cascade'),
+      // Must match ASSIST_CAPS (domain/liveTask.ts). A dropped turn's number is not reused, so the sequence may pass 20.
+      check('live_task_prompt_sequence_check', sql`${t.sequence} >= 1`),
+      check('live_task_prompt_prompt_check', sql`char_length(${t.prompt}) between 1 and 2000`),
+      check('live_task_prompt_tokens_check', sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0`),
+      tenantPolicy('live_task_prompt_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

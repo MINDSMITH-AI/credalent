@@ -34,7 +34,7 @@ export const getAi = (): AiClient => {
 export const aiOrUnavailable = (
   task: string,
   get: () => AiClient = getAi,
-): Pick<AiClient, 'generateStructured' | 'embed'> => {
+): Pick<AiClient, 'generateStructured' | 'embed' | 'assistLiveTask'> => {
   const client = () => {
     try {
       return get();
@@ -45,5 +45,6 @@ export const aiOrUnavailable = (
   return {
     generateStructured: async (input) => client().generateStructured(input),
     embed: async (input) => client().embed(input),
+    assistLiveTask: async (input) => client().assistLiveTask(input),
   };
 };

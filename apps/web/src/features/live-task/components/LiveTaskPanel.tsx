@@ -10,7 +10,13 @@
 //   tasks only) a secondary one, and "Nothing is sent until you choose Reveal and copy link." its footer;
 // - the link is copied and also shown in a read-only field, to copy by hand where the browser refuses;
 // - each revealed task reads its status in words ("Not opened yet", "Open · 3 min in", "Answered in 8 min 40 s"), in
-//   ink, with no status colour; the answer is shown in a monospace block for code, with the AI use the candidate described.
+//   ink, with no status colour; the answer is shown in a monospace block for code, with the AI use the candidate described;
+// - AIV-P2-056: "Make a variant for this candidate" is a secondary button of the preview card; once drafted the card
+//   shows the original and the variant side by side (two columns from the medium breakpoint, stacked below it), the
+//   variant with its quote of the original and the evidence it probes, "Use this variant" as the one primary button and
+//   "Make another" and "Use the original" (back to the original's preview) as secondary ones;
+// - an AI-allowed task shows "AI use allowed for this task. Using it is not a mark against the candidate." and the AI
+//   helper's trail as it is sent: each prompt and reply under its time from opening, in ink, with no status colour.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, PreviewBanner, SegmentedControl } from '@credalent/ui';
 import { useId } from 'react';
@@ -84,10 +90,10 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
         {preview && (
           <PreviewBanner
             title={t('previewTitle')}
-            confirmLabel={t('revealAndCopy')}
-            pendingLabel={t('revealAndCopy')}
+            confirmLabel={model.variant ? t('useVariant') : t('revealAndCopy')}
+            pendingLabel={model.variant ? t('useVariant') : t('revealAndCopy')}
             cancelLabel={t('cancel')}
-            footer={t('previewNote')}
+            footer={model.variant ? t('variantNote') : t('previewNote')}
             errorMessage={t(`errors.${model.error ?? 'failed'}`)}
             // A title, and 5 to 20 minutes: the server refuses anything else.
             confirmDisabled={
@@ -96,13 +102,37 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
-            {...(preview.source.kind === 'guide' && {
-              secondaryAction: (
-                <Button disabled={model.saved || model.busy} onClick={() => void model.onSaveToLibrary()}>
-                  {t('saveToLibrary')}
-                </Button>
-              ),
-            })}
+            secondaryAction={
+              model.variant ? (
+                <>
+                  <Button
+                    disabled={model.busy}
+                    aria-busy={model.drafting || undefined}
+                    onClick={() => void model.onVariant()}
+                  >
+                    {model.drafting ? t('variantDrafting') : t('makeAnother')}
+                  </Button>
+                  <Button disabled={model.busy} onClick={model.onOriginal}>
+                    {t('useOriginal')}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {preview.source.kind === 'guide' && (
+                    <Button disabled={model.saved || model.busy} onClick={() => void model.onSaveToLibrary()}>
+                      {t('saveToLibrary')}
+                    </Button>
+                  )}
+                  <Button
+                    disabled={model.busy}
+                    aria-busy={model.drafting || undefined}
+                    onClick={() => void model.onVariant()}
+                  >
+                    {model.drafting ? t('variantDrafting') : t('makeVariant')}
+                  </Button>
+                </>
+              )
+            }
           >
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
@@ -114,7 +144,26 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                   onChange={(event) => model.onChange({ title: event.target.value })}
                 />
               </div>
-              <p className="max-w-[72ch] whitespace-pre-line">{preview.scenario}</p>
+              {model.variant ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <section aria-label={t('original')} className="flex flex-col gap-1.5">
+                    <h3 className="text-body font-semibold">{t('original')}</h3>
+                    <p className="whitespace-pre-line">{preview.scenario}</p>
+                  </section>
+                  <section aria-label={t('variant')} className="flex flex-col gap-1.5">
+                    <h3 className="text-body font-semibold">{t('variant')}</h3>
+                    <p className="whitespace-pre-line">{model.variant.scenario}</p>
+                    <p className="text-meta text-text-2">{t('variantCites', { quote: model.variant.quote })}</p>
+                    {model.variant.evidence.map((quote) => (
+                      <p key={quote} className="text-meta text-text-2">
+                        {t('variantEvidence', { quote })}
+                      </p>
+                    ))}
+                  </section>
+                </div>
+              ) : (
+                <p className="max-w-[72ch] whitespace-pre-line">{preview.scenario}</p>
+              )}
               <SegmentedControl
                 legend={t('policyLegend')}
                 options={AI_POLICIES.map((value) => ({ value, label: policy(value) }))}
@@ -138,6 +187,10 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               </p>
               {/* Mounted empty, so a line that appears is announced. */}
               <output className="block text-meta text-text-2 empty:hidden">{model.saved && t('saved')}</output>
+              <p role="alert" className="text-meta font-semibold text-err-text empty:hidden">
+                {(model.error === 'variant_failed' || model.error === 'variant_duplicate') &&
+                  t(`errors.${model.error}`)}
+              </p>
             </div>
           </PreviewBanner>
         )}
@@ -197,6 +250,27 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
           <Button size="compact" disabled={model.busy} onClick={() => void model.onClose(task.id)}>
             {t('close')}
           </Button>
+        </div>
+      )}
+      {task.aiPolicy === 'allowed_with_disclosure' && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-meta text-text-2">{t('aiAllowedNote')}</p>
+          <h4 className="text-meta font-semibold">{t('trailTitle', { count: task.prompts.length })}</h4>
+          {task.prompts.length > 0 && (
+            <ol className="flex flex-col gap-2">
+              {task.prompts.map((turn, i) => (
+                <li key={i} className="flex flex-col gap-0.5 text-body">
+                  <span className="text-meta text-text-2 tabular-nums">{t('trailAt', minSec(turn.seconds))}</span>
+                  <span className="whitespace-pre-line">
+                    <strong className="font-semibold">{t('trailPrompt')}</strong> {turn.prompt}
+                  </span>
+                  <span className="whitespace-pre-line">
+                    <strong className="font-semibold">{t('trailReply')}</strong> {turn.reply}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       )}
       {task.answer !== null && (

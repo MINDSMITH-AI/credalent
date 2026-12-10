@@ -27,11 +27,14 @@ import type {
 } from '../application/offers.ts';
 import type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
 import type {
+  AssistResult,
   LibraryTaskView,
   LiveTaskView,
   RevealedTask,
   SaveToLibraryInput,
   TaskPage,
+  TaskVariant,
+  VariantInput,
 } from '../application/liveTasks.ts';
 import type { RevealInput } from '../domain/liveTask.ts';
 import type { Consent } from '../domain/consent.ts';
@@ -62,16 +65,21 @@ export { OFFER_TIMES_MAX, pickPath, type OfferChannel } from '../domain/offer.ts
 export type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
 export { GUIDELINES_VERSION, joinPath } from '../domain/candidateLink.ts';
 export type {
+  AssistResult,
   LibraryTaskView,
   LiveTaskView,
   RevealedTask,
   SaveToLibraryInput,
   TaskPage,
+  TaskVariant,
+  VariantInput,
 } from '../application/liveTasks.ts';
 export {
   ANSWER_FORMATS,
   ANSWER_MAX,
   answerInputSchema,
+  ASSIST_CAPS,
+  originSchema,
   DISCLOSURE_MAX,
   MINUTES_MAX,
   MINUTES_MIN,
@@ -250,6 +258,13 @@ export interface TaskLinks {
   saveAnswer(token: string, answer: unknown, submit: boolean): Promise<TaskPage | 'sent' | null>;
   /** "Ask for more time": shown on the interviewer's panel until given. No effect on any rating or score. */
   askForTime(token: string): Promise<TaskPage | null>;
+  /**
+   * One prompt to the AI helper on an AI-allowed task whose time box runs (AIV-P2-056): stored with its reply, tokens and
+   * time, and shown to the interviewer. `allowance_used` at the attempt's cap or the workspace's spent daily budget, with
+   * no model call; `unavailable` when no reply came back, nothing stored; `refused` for a task that does not allow AI or
+   * is not opened, or a prompt off `assistPromptSchema`, and `gone` for a link that is not open, before any model call.
+   */
+  askLiveTaskAssistant(token: string, prompt: unknown): Promise<AssistResult>;
 }
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
@@ -353,12 +368,19 @@ export interface InterviewsContract {
    * one. Returns the link's token once (`taskPath`); only its hash is stored. Its interviewer or an admin, on a job they
    * reach (`ForbiddenError` for anyone else, an interviewer with no grant on the job included). Throws `InterviewError`
    * `task_not_started` unless the interview is in progress, `task_open` while another task takes answers,
-   * `no_task_consent` when the candidate said no to live tasks (AIV-P1-200), `task_not_found`, `interview_not_found`;
+   * `no_task_consent` when the candidate said no to live tasks (AIV-P1-200), `task_not_found`, `interview_not_found`,
+   * `variant_duplicate` for a variant (AIV-P2-056) matching its original or a task already revealed on the job;
    * a zod error for a malformed input. Writes no score, stage or status.
    */
   revealLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<RevealedTask>;
   /** The interview's revealed tasks, newest first, as they stand now; an answer only once sent. Who as `revealLiveTask`. */
   getLiveTasks(ctx: WorkspaceContext, interviewId: string): Promise<LiveTaskView[]>;
+  /**
+   * "Make a variant for this candidate" (AIV-P2-056): the guide's or library's task rewritten on its surface, stored
+   * nowhere until revealed with source `variant`. Who as `revealLiveTask`. `variant_failed` when no variant came back,
+   * `variant_duplicate` when two drafts matched a task already revealed on the job, `task_not_found`.
+   */
+  draftTaskVariant(ctx: WorkspaceContext, interviewId: string, input: VariantInput): Promise<TaskVariant>;
   /**
    * The workspace library's tasks on the interview's competencies (by name), only those saved from jobs the member
    * reaches (a job-scoped member: granted ones). Who as `revealLiveTask`.

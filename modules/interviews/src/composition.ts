@@ -6,12 +6,15 @@ import {
   detectUnusualContent,
   findingsWithoutHearsay,
   InvalidCitation,
+  liveTaskVariantRequest,
   mapSummaryRequest,
   MissingIdentifiers,
   SchemaMismatch,
   SourceTooLong,
   UncitedOutput,
+  variantRules,
   type AiClient,
+  type Identifiers,
 } from '@credalent/ai';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuditContract } from '@credalent/audit';
@@ -29,7 +32,7 @@ import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { joinUseCases, linkUseCases } from './application/candidateLinks.ts';
 import { consentUseCases } from './application/consent.ts';
-import { liveTaskUseCases, taskLinkUseCases } from './application/liveTasks.ts';
+import { liveTaskUseCases, taskLinkUseCases, type LiveTaskPorts, type TaskLinkPorts } from './application/liveTasks.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
   offerUseCases,
@@ -65,6 +68,7 @@ import { liveTaskStore } from './infrastructure/liveTaskRepository.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore, reminderStore } from './infrastructure/repository.ts';
 import { candidateLinks, inbox, liveTaskAttempt, outbox, timeOffers } from './infrastructure/schema.ts';
+import type { WorkspaceContext } from '@credalent/workspaces';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
 
@@ -80,6 +84,36 @@ const notWired = async (): Promise<never> => {
 };
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+// A live task's AI call that got no usable answer (AIV-P2-056): the helper or the variant says so, and nothing is stored.
+const NO_ANSWER = [AiUnavailable, ContentFiltered, SchemaMismatch, InvalidCitation, UncitedOutput, MissingIdentifiers];
+const noAnswer = (error: unknown, workspaceId: string, what: string) => {
+  if (!NO_ANSWER.some((kind) => error instanceof kind)) throw error;
+  // The error's name only: never the prompt, the task or the reply (AGENTS.md 1.2).
+  log.warn({ 'workspace.id': workspaceId, 'error.type': (error as Error).name }, what);
+};
+
+/** "Make a variant for this candidate" through `ai` (AIV-P2-056): the competency and the task, identifiers replaced. */
+const variantDrafter =
+  (
+    ai: Pick<AiClient, 'generateStructured'>,
+    identifiersOf: (ctx: WorkspaceContext, candidateId: string) => Promise<Identifiers | undefined>,
+  ): NonNullable<LiveTaskPorts['draftVariant']> =>
+  async (ctx, candidateId, { competency, scenario }) => {
+    const identifiers = await identifiersOf(ctx, candidateId);
+    if (!identifiers) return null;
+    try {
+      const { variant } = await ai.generateStructured({
+        ...liveTaskVariantRequest(competency, { id: 'task', kind: 'document', text: scenario }),
+        workspaceId: ctx.workspaceId,
+        identifiers,
+      });
+      return { scenario: variant.scenario, quote: variant.citations[0]?.quote ?? '' };
+    } catch (error) {
+      if (!(error instanceof BudgetExceeded)) noAnswer(error, ctx.workspaceId, 'live task variant not drafted');
+      return null;
+    }
+  };
 
 /** A link's token: 32 random bytes, URL-safe, and their SHA-256 hex, the only form stored. */
 export const newToken = () => {
@@ -116,7 +150,13 @@ export function createInterviews(
     Partial<
       Pick<SubmitPorts, 'suggestedQuestions'> &
         Pick<Ports, 'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'cancelReminder'> &
-        Pick<OfferPorts, 'auditTimesOffered'>
+        Pick<OfferPorts, 'auditTimesOffered'> & {
+          /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
+          variants: {
+            ai: Pick<AiClient, 'generateStructured'>;
+            identifiersOf(ctx: WorkspaceContext, candidateId: string): Promise<Identifiers | undefined>;
+          };
+        }
     >,
 ): InterviewsContract {
   const ports: OfferPorts = {
@@ -165,6 +205,10 @@ export function createInterviews(
       guidesFor: guideStore,
       consentsFor: consentStore,
       rubric: approvedRubric,
+      variantRules,
+      ...(decisions?.variants && {
+        draftVariant: variantDrafter(decisions.variants.ai, decisions.variants.identifiersOf),
+      }),
     }),
     ...consentUseCases({ ...ports, consentsFor: consentStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
@@ -175,6 +219,7 @@ export function createInterviews(
           ...decisions,
           suggestedQuestions: decisions.suggestedQuestions,
           rubric: approvedRubric,
+          tasksFor: liveTaskStore,
           publishInterviewCompleted: (tx, interview) =>
             enqueue(tx, outbox, InterviewCompletedV1, {
               workspaceId: interview.workspaceId,
@@ -344,10 +389,35 @@ export function createTaskLinks(config: {
   db: Db;
   readJob: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ title: string } | null>;
   workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
+  /**
+   * The AI helper on AI-allowed tasks (AIV-P2-056): the app's AI client, and the candidate's identifiers as the system
+   * reads them (`readPersonAsSystem` of the candidates composition), replaced in every text sent. Without them the
+   * helper reads "unavailable".
+   */
+  assistant?: {
+    ai: Pick<AiClient, 'assistLiveTask'>;
+    identifiersOf(tx: Tx, workspaceId: string, candidateId: string): Promise<Identifiers | undefined>;
+  };
   now?: () => Date;
 }): TaskLinks {
-  const { db, readJob, workspaceActive } = config;
+  const { db, readJob, workspaceActive, assistant } = config;
+  const assist: TaskLinkPorts['assist'] = async (workspaceId, request) => {
+    if (!assistant) return 'unavailable';
+    try {
+      const { reply, usage } = await assistant.ai.assistLiveTask({ workspaceId, ...request });
+      return { reply, ...usage };
+    } catch (error) {
+      if (error instanceof BudgetExceeded) return 'budget';
+      noAnswer(error, workspaceId, 'live task assistant not answered');
+      return 'unavailable';
+    }
+  };
   return taskLinkUseCases({
+    ...(assistant && {
+      assist,
+      identifiersOf: ({ tx, workspaceId }, candidateId) => assistant.identifiersOf(tx, workspaceId, candidateId),
+    }),
+    newId: () => uuidv7(),
     storeFor: interviewStore,
     tasksFor: liveTaskStore,
     now: config.now ?? (() => new Date()),

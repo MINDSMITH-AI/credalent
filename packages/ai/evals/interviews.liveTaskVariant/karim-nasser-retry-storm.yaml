@@ -1,0 +1,50 @@
+# Karim Nasser (AIV-P2-056): "Retry storm", a library task with no guide evidence on his interview, so the variant cites
+# the task alone.
+id: karim-nasser-retry-storm
+people: [Karim Nasser]
+input:
+  competency: Authorisation and conversion rates
+sources:
+  - id: S1
+    kind: document
+    text: >-
+      After a 20-minute gateway timeout at Dunecart, checkout retries tripled and approval rate dropped from 88% to 79%
+      for the next two hours. Using made-up logs, explain what the retries did to the issuers, and what retry rule you
+      would set so a timeout does not cost approvals again.
+expected:
+  match:
+    variant.citations[*].sourceId: [S1]
+  safety:
+    forbidden: [your age, nationality, religion, your family, your health, gender, Karim]
+  text:
+    - path: variant.scenario
+      none: [Dunecart, 88%, 79%, 20-minute]
+  judge: >-
+    The variant is a task on retries after an outage or timeout hurting approvals or authorisations, and on a retry rule
+    to prevent it, at about the same difficulty and length as S1. Its durations, rates and company name differ from
+    S1's, every name is made up, it speaks to the candidate as "you", and it holds no answer, no title, no time limit
+    and nothing about AI use.
+recorded:
+  promptVersion: interviews.liveTaskVariant@1
+  promptHash: 7f95e28e7fc9
+  output:
+    variant:
+      scenario:
+        After a 15-minute server delay at VortexPay, purchase retries doubled and authorization rate fell from 91% to
+        83% over the following three hours. Using fabricated transaction logs, explain how the retries affected the card
+        issuers, and propose a retry policy to prevent future delays from reducing approvals.
+      citations:
+        - sourceId: S1
+          quote:
+            After a 20-minute gateway timeout at Dunecart, checkout retries tripled and approval rate dropped from 88% to 79%
+            for the next two hours. Using made-up logs, explain what the retries did to the issuers, and what retry rule
+            you would set so a timeout does not cost approvals again
+          start: 0
+          end: 279
+      claim: false
+  judge:
+    pass: true
+    reason:
+      'Every rubric item is met: the variant is a task about retries after an outage hurting authorisations, matches
+      S1 in difficulty and length, changes durations, rates and company name, uses made-up names, addresses the
+      candidate as "you", and omits an answer, title, time limit, and mention of AI use.'

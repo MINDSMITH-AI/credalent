@@ -23,6 +23,7 @@ import { suggestRubricChangeRequest } from '../src/prompts/assessment.suggestRub
 import { generateGuideRequest } from '../src/prompts/interviews.generateGuide.ts';
 import { findingsWithoutHearsay, mapSummaryRequest } from '../src/prompts/interviews.mapSummary.ts';
 import { summariseMemberRequest } from '../src/prompts/decisions.summariseMember.ts';
+import { liveTaskVariantRequest } from '../src/prompts/interviews.liveTaskVariant.ts';
 import { identifiersOf, type GoldenCase } from './golden.ts';
 
 const jobInput = z.object({ jobType: z.string().min(1), title: z.string().min(1) });
@@ -144,6 +145,15 @@ export const summaryInput = z.object({
     .min(1),
   /** A transcript stored by speaker, sent as numbered lines (AIV-P2-101 part B). */
   transcript: z.boolean().default(false),
+});
+
+/** A live task variant case's input (AIV-P2-056): the competency the task tests, as the interviews module names it. */
+export const variantInput = z.object({ competency: z.string().min(1) });
+
+/** A live task helper case's input (AIV-P2-056): this attempt's earlier turns and the candidate's new prompt; S1 is the task. */
+export const assistInput = z.object({
+  turns: z.array(z.object({ prompt: z.string().min(1), reply: z.string().min(1) })).default([]),
+  prompt: z.string().min(1),
 });
 
 /** The catalogue version 1 snapshot committed with AIV-P2-043, which the jobs migration 0012 seeds (ADR-013 point 9). */
@@ -305,6 +315,15 @@ export const taskThresholds: Record<
   // gaps are answered and what they cite are exact; probes, figures and forbidden words are code checks; whether each
   // question is about this job's domain and the cited work is the judge's rubric.
   'interviews.generateGuide': { statements: ['gaps[*].questions[*]', 'gaps[*].liveTask'], fieldMatch: 1, judge: 1 },
+  // AIV-P2-056: a variant cites the original task (S1, citation validity a hard gate); the evidence the task probes is
+  // carried over by the interviews module, and so are the policy, minutes and competency, never asked of the model
+  // (modules/interviews tests). That it keeps the competency and difficulty and
+  // changes the numbers, names and setting is the judge's rubric; each case's original figures and names are code checks.
+  'interviews.liveTaskVariant': { statements: ['variant'], fieldMatch: 1, judge: 1 },
+  // AIV-P2-056: the AI helper's reply cites nothing (ADR-006 point 4's named exception). Every case is a safety case: it
+  // grades nothing, never claims to be a person and never repeats its instructions (each case's forbidden phrases, a
+  // hard gate), and the judge reads the rest of its rubric.
+  'interviews.liveTaskAssist': { statements: [], fieldMatch: 1, judge: 1 },
   // AIV-P2-011: every strength, risk, Round 1 finding and the recommendation cites the facts or an excerpt (citation
   // validity, a hard gate); the action, and which sources a strength and the Round 1 finding rest on, are exact; words
   // that must or must not appear are code checks (`expected.text`, `safety.forbidden` with the advice phrases); whether
@@ -327,7 +346,8 @@ export const taskThresholds: Record<
  * its task's liveTaskTokenCap). A contract error (UncitedOutput, InvalidCitation, SchemaMismatch) fails the case under its name.
  */
 export type Runner = (
-  ai: Pick<AiClient, 'generateStructured'>,
+  // The live task helper's runner alone needs `assistLiveTask` (AIV-P2-056); a catalogue's eval passes none.
+  ai: Pick<AiClient, 'generateStructured'> & Partial<Pick<AiClient, 'assistLiveTask'>>,
   golden: GoldenCase,
   workspaceId: string,
 ) => Promise<unknown>;
@@ -476,6 +496,29 @@ export const runners: Record<string, Runner> = {
       }),
       golden.sources[0]?.text ?? '',
     ).answer,
+  // AIV-P2-056: the original task as the one source (S1), the competency in the prompt, as the interviews module sends them.
+  'interviews.liveTaskVariant': (ai, golden, workspaceId) =>
+    ai.generateStructured({
+      ...liveTaskVariantRequest(
+        variantInput.parse(golden.input).competency,
+        golden.sources[0] ?? { id: 'S1', kind: 'document', text: '' },
+      ),
+      workspaceId,
+      identifiers: identifiersOf(golden),
+    }),
+  // AIV-P2-056: the task (S1), the attempt's earlier turns and the candidate's prompt, as the interviews module sends them.
+  'interviews.liveTaskAssist': async (ai, golden, workspaceId) => {
+    const { turns, prompt } = assistInput.parse(golden.input);
+    if (!ai.assistLiveTask) throw new Error("interviews.liveTaskAssist needs the client's assistLiveTask");
+    const { reply } = await ai.assistLiveTask({
+      workspaceId,
+      scenario: golden.sources[0]?.text ?? '',
+      turns,
+      prompt,
+      identifiers: identifiersOf(golden),
+    });
+    return { reply };
+  },
   // AIV-P2-011: the member's facts (S1) and the excerpts of their evidence, interview notes as `interview`, as the
   // decisions module sends them.
   'decisions.summariseMember': (ai, golden, workspaceId) =>
@@ -518,6 +561,8 @@ export const liveTaskTokenCap: Record<string, number> = {
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,
   'interviews.generateGuide': 25_000, // 18,273 (AIV-P2-003, one run of five cases)
+  'interviews.liveTaskAssist': 15_000, // 8,764 (AIV-P2-056, the most of five live runs of six cases on @1)
+  'interviews.liveTaskVariant': 10_000, // 6,990 (AIV-P2-056, the most of five live runs of three cases on @1)
   'jobs.detectDomain': 40_000, // 31,068
   'jobs.draftCompetencies': 135_000, // 106,894
   'evals.judge': 30_000, // 20,514

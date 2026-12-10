@@ -12,12 +12,16 @@
 //   never held against the candidate;
 // - "Submit answer" is the view's one primary button; "Ask for more time" is a secondary button beside it, and once
 //   asked a line says so;
-// - an ended task (sent, time up, closed meanwhile) replaces the page with one heading and one line.
+// - an ended task (sent, time up, closed meanwhile) replaces the page with one heading and one line;
+// - AIV-P2-056: on an AI-allowed task once opened, the "AI helper" card sits right under the answer box (the page is one
+//   column at every width, so "next to" is below it): its heading says every prompt and reply is shared, then the trail
+//   as "You:" and "AI helper:" lines, a prompt box with its hint and a secondary "Send" button; at the allowance, or
+//   when the model is unavailable, one status line under the box says so. A not-allowed task has no such card.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Input, Label, SegmentedControl, Textarea } from '@credalent/ui';
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
-import { clock, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
+import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
 
 const heading = 'font-display text-[clamp(28px,4vw,36px)] leading-[1.15] font-bold tracking-[-0.02em] text-balance';
 const lead = 'max-w-[62ch] text-[16px] leading-6 text-text-2';
@@ -105,6 +109,7 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
           </div>
         )}
       </div>
+      {page.aiPolicy === 'allowed_with_disclosure' && page.opened && <Assistant model={model} />}
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" size="large" onClick={model.onSubmit} disabled={model.saving}>
           {t('submit')}
@@ -119,5 +124,71 @@ export function TaskPage({ model }: { model: TaskPageModel }) {
         {problem && t(problem)}
       </p>
     </>
+  );
+}
+
+/** The AI helper (AIV-P2-056): the trail so far, a prompt box and "Send". Every prompt and reply goes to the interviewer. */
+function Assistant({ model }: { model: TaskPageModel }) {
+  const t = useTranslations('liveTaskPage.assistant');
+  const headingId = useId();
+  const promptId = useId();
+  const hintId = useId();
+  const { page } = model;
+  const used = page.allowanceUsed || model.assistant === 'allowance_used';
+  const asking = model.assistant === 'asking';
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-1"
+    >
+      <h2 id={headingId} className="text-[16px] leading-6 font-semibold">
+        {t('title')}
+      </h2>
+      {page.assistant.length === 0 ? (
+        <p className="text-meta text-text-2">{t('empty')}</p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {page.assistant.map((turn, i) => (
+            <li key={i} className="flex flex-col gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
+              <p className="text-body whitespace-pre-line">
+                <strong className="font-semibold">{t('you')}</strong> {turn.prompt}
+              </p>
+              <p className="text-body whitespace-pre-line">
+                <strong className="font-semibold">{t('helper')}</strong> {turn.reply}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={promptId}>{t('prompt')}</Label>
+        <Textarea
+          id={promptId}
+          rows={3}
+          value={model.prompt}
+          maxLength={PROMPT_MAX}
+          disabled={used}
+          onChange={(event) => model.onPrompt(event.target.value)}
+          aria-describedby={hintId}
+        />
+        <p id={hintId} className="text-meta text-text-2">
+          {t('promptHint', { max: PROMPT_MAX })}
+        </p>
+      </div>
+      <div>
+        <Button
+          variant="secondary"
+          aria-busy={asking || undefined}
+          disabled={used || !model.prompt.trim()}
+          onClick={model.onAsk}
+        >
+          {asking ? t('sending') : t('send')}
+        </Button>
+      </div>
+      {/* Mounted empty, so a line that appears is announced. */}
+      <output className="block text-body font-semibold empty:hidden">
+        {used ? t('allowanceUsed') : model.assistant === 'unavailable' ? t('unavailable') : null}
+      </output>
+    </section>
   );
 }

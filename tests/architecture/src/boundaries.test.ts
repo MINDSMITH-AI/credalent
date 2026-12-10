@@ -216,6 +216,21 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the assistant-trail-not-ranking check -> this test failed; added
+  // `^modules/assessment/` to its allow-list -> this test failed
+  it("a file outside the AI helper's readers naming its trail, its template or the client call is reported (AIV-P2-056)", () => {
+    expect(
+      findViolations(fixture('assistant-trail-not-ranking'))
+        .filter((v) => v.rule === 'assistant-trail-not-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'modules/assessment/src/application/rank.ts',
+      'modules/decisions/src/application/decide.ts',
+      'packages/ai/src/x.ts',
+    ]);
+  });
+
   // SAFETY: mutation check: removed the notes-not-evidence check -> this test failed
   it('the assessment module, the AI package or a file calling @credalent/ai importing the notes contract is reported (AIV-P1-208)', () => {
     expect(

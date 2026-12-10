@@ -172,6 +172,10 @@ const MESSAGES = {
   task_not_found: 'This task is not in the guide or the library for this interview.',
   task_closed: 'This task is no longer open.',
   no_task_consent: 'The candidate asked not to get live tasks.',
+  // Its variants (AIV-P2-056).
+  variant_failed: 'Could not make a variant. Use the original or try again.',
+  variant_duplicate: 'Could not make a different variant. Edit the task or use the original.',
+  variant_invalid: 'This variant cannot be revealed. Make another or use the original.',
 } as const;
 
 export type InterviewErrorCode = keyof typeof MESSAGES;
