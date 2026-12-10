@@ -8,7 +8,7 @@ import { ContradictionResolvedV1, EvidenceMappedV1, EvidenceRecordedV1 } from '@
 import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { assessmentUseCases, type Ports } from './application/assessment.ts';
-import { calibrationUseCases } from './application/calibration.ts';
+import { calibrationUseCases, type DraftPorts } from './application/calibration.ts';
 import { explainUseCases, type ExplainPorts } from './application/explain.ts';
 import { feedbackUseCases, type FeedbackPorts } from './application/feedback.ts';
 import { draftGuide, type GuidePorts } from './application/guide.ts';
@@ -20,7 +20,7 @@ import { assessForJob, type WorkerPorts } from './application/worker.ts';
 import type { AssessmentContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
-import { calibrationStore } from './infrastructure/calibration.ts';
+import { calibrationStore, draftSeal } from './infrastructure/calibration.ts';
 import { assessmentStore, explanationStore, firstPassStore, questionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 
@@ -71,6 +71,9 @@ export function createAssessment(
   proposalOf?: FeedbackPorts['proposalOf'],
   // Evidence's readJobEvidenceAsSystem, for the job's evidence by competency (AIV-P1-105); without it that read throws.
   jobEvidence?: Ports['jobEvidence'],
+  // The model, rubric names, evidence and identifiers behind "Calibrate with AI" (AIV-P2-142), and the secret its draft
+  // seals derive from; without them the draft throws and every view is stored as the person's.
+  calibrate?: Pick<DraftPorts, 'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf'> & { sealSecret: string },
 ): AssessmentContract {
   const base: Ports = {
     storeFor: assessmentStore,
@@ -105,6 +108,13 @@ export function createAssessment(
           { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
           { action: 'calibration.view_recorded', subject: { type: 'candidate', id: candidateId }, after },
         ),
+      ...(calibrate && {
+        draft: {
+          ...calibrate,
+          jobTitle: async (ctx, jobId) => (await jobs.getJob(ctx, jobId))?.title ?? null,
+          seal: draftSeal(calibrate.sealSecret),
+        },
+      }),
     }),
     ...firstPassUseCases({ ...base, firstPassFor: firstPassStore }),
     explainRanking: explain

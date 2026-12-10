@@ -6,19 +6,16 @@ import { ZodError } from 'zod';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getAssessment } from '@/server/assessment';
 import { inActiveWorkspace } from '@/server/workspace';
-import { recordSchema, type RecordResult } from '../domain/calibrate.ts';
+import { confirmSchema, recordSchema, type RecordInput, type RecordResult } from '../domain/calibrate.ts';
 
-/**
- * Records the member's view of one of the six (AIV-P2-071): admins, recruiters and the hiring owner granted the job
- * (`calibration.record`, checked again by assessment); anyone else gets the 403 page. The origin is always the person's:
- * this page drafts nothing. A view changes no score, rank or stage. Logs ids and error names only, never the reason.
- */
-export async function recordView(input: unknown): Promise<RecordResult> {
-  const parsed = recordSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: 'invalid' };
+/** Stores the views in one transaction, all or none. Logs ids, the views and error names only, never a reason. */
+async function save(views: RecordInput[]): Promise<RecordResult> {
   let result;
   try {
-    result = await inActiveWorkspace((ctx) => getAssessment().recordView(ctx, { ...parsed.data, origin: 'person' }));
+    result = await inActiveWorkspace(async (ctx) => {
+      await getAssessment().recordViews(ctx, views);
+      return true;
+    });
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
@@ -31,6 +28,25 @@ export async function recordView(input: unknown): Promise<RecordResult> {
     return { ok: false, error: 'failed' };
   }
   if (!result) forbidden();
-  log.info({ area: 'calibrate', calibrationId: parsed.data.calibrationId, view: parsed.data.view }, 'view recorded');
+  for (const { calibrationId, view } of views) log.info({ area: 'calibrate', calibrationId, view }, 'view recorded');
   return { ok: true };
+}
+
+/**
+ * Records the member's view of one of the six (AIV-P2-071): admins, recruiters and the hiring owner granted the job
+ * (`calibration.record`, checked again by assessment); anyone else gets the 403 page. A view changes no score, rank or
+ * stage.
+ */
+export async function recordView(input: unknown): Promise<RecordResult> {
+  const parsed = recordSchema.safeParse(input);
+  return parsed.success ? save([parsed.data]) : { ok: false, error: 'invalid' };
+}
+
+/**
+ * "Confirm all" on the AI drafts (AIV-P2-142): every view the person confirms, stored together with the person as
+ * actor, each audited. Assessment sets each origin: `ai_draft` for a draft's own seal, unchanged, `person` otherwise.
+ */
+export async function confirmViews(input: unknown): Promise<RecordResult> {
+  const parsed = confirmSchema.safeParse(input);
+  return parsed.success ? save(parsed.data) : { ok: false, error: 'invalid' };
 }

@@ -5,9 +5,10 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CalibrateData, CardState, CardsView } from '../domain/calibrate.ts';
+import type { DraftCard, DraftView } from '../domain/draft.ts';
 import { Calibrate } from './Calibrate.tsx';
 
-// AIV-P2-071: the page's states with plain props. Synthetic cast only.
+// AIV-P2-071 and AIV-P2-142: the page's states with plain props. Synthetic cast only.
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -44,20 +45,42 @@ const cards = (states: Record<string, Partial<CardState>> = {}, over: Partial<Ca
   onReason: vi.fn(),
   onLeave: vi.fn(),
   onRetry: vi.fn(),
+  onConfirmed: vi.fn(),
   ...over,
 });
-const show = (data: CalibrateData, view = cards()) =>
+const drafts = (over: Partial<DraftView> = {}): DraftView => ({
+  status: 'idle',
+  cards: [],
+  confirmable: true,
+  onDraft: vi.fn(),
+  onDiscard: vi.fn(),
+  onConfirm: vi.fn(async () => undefined),
+  onEdit: vi.fn(),
+  onLeaveOut: vi.fn(),
+  onChoose: vi.fn(),
+  onReason: vi.fn(),
+  ...over,
+});
+const show = (data: CalibrateData, view = cards(), draft = drafts(), canDraft = false) =>
   render(
     <IntlProvider {...intl}>
-      <Calibrate data={data} cards={view} />
+      <Calibrate data={data} cards={view} draft={draft} canDraft={canDraft} />
     </IntlProvider>,
   );
+const cite = { itemId: 'item-rana', label: 'CV', quote: 'Led the decision to drop the manual review queue' };
+const drafted = (candidateId: string, view: 'agree' | 'higher', reason: string | null): DraftCard => ({
+  candidateId,
+  draft: { view, reason, citations: [cite], seal: 'seal' },
+  view,
+  text: reason ?? '',
+  editing: false,
+});
 
 describe('Calibrate', () => {
   it('Scenario: the page: title, optional intro, cards in rank order, "Skip to Interviews" beside the title', () => {
     show(ready());
     expect(screen.getByRole('heading', { name: 'Calibrate the ranking' })).toBeTruthy();
-    expect(screen.getByText(/^Optional\. Check six candidates/)).toBeTruthy();
+    expect(screen.getByText(/^Optional\. Check six candidates/).textContent).not.toContain('let Credalent draft');
     expect(screen.getByRole('link', { name: 'Skip to Interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
     );
@@ -66,7 +89,7 @@ describe('Calibrate', () => {
     expect(items[0]?.textContent).toContain('Sara Al Qahtani · 68 of 100 backed by evidence');
     expect(items[1]?.textContent).toContain('#19');
     expect(items[1]?.textContent).toContain('Largest part of the score: Product judgement, backed at 3 of 5.');
-    // Not shown in this ticket: the AI button and the rubric suggestion.
+    // Not shown where it cannot run (no dead control), nor the rubric suggestion (#514).
     expect(screen.queryByText(/Calibrate with AI|Suggested rubric change/)).toBeNull();
   });
 
@@ -134,5 +157,74 @@ describe('Calibrate', () => {
     show({ status: 'nobody', jobId: JOB });
     expect(screen.getByText(/^Nobody is assessed yet/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Skip to Interviews' })).toBeTruthy();
+  });
+
+  it('Scenario: "Calibrate with AI" keeps its words beside the sparkle, and the intro offers it', async () => {
+    const draft = drafts();
+    show(ready(), cards(), draft, true);
+    expect(screen.getByText(/or let Credalent draft the views for you to confirm/)).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Calibrate with AI' });
+    expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    await userEvent.click(button);
+    expect(draft.onDraft).toHaveBeenCalled();
+  });
+
+  it('Scenario: The whole task fails: the page says so and the six cards stay ready', () => {
+    show(ready(), cards(), drafts({ status: 'failed' }), true);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Credalent could not draft views this time. You can still record them yourself.',
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Your view of Rana Malik' })).toBeTruthy();
+  });
+
+  it('Scenario: Draft and confirm all: the preview, each view in words with its sources, a blank card, Confirm all', async () => {
+    const draft = drafts({
+      status: 'open',
+      cards: [
+        drafted('sara', 'agree', null),
+        { ...drafted('rana', 'higher', 'A claim a request could back.'), draft: null, view: null, text: '' },
+      ],
+    });
+    show(ready(), cards(), draft, true);
+    const preview = screen.getByRole('region', { name: 'Views drafted by AI' });
+    expect(preview.textContent).toContain('Nothing changes until you confirm.');
+    expect(within(preview).getByText('Drafted by AI: Agree')).toBeTruthy();
+    expect(within(preview).getByText('No draft for this candidate')).toBeTruthy();
+    expect(within(preview).getByText('Cited sources')).toBeTruthy();
+    // The cited words are marked as evidence (the highlighter), with their source's label.
+    expect(preview.querySelector('mark')?.textContent).toContain(cite.quote);
+    // The AI button is gone while the preview is open: one primary button, "Confirm all".
+    expect(screen.queryByRole('button', { name: 'Calibrate with AI' })).toBeNull();
+    await userEvent.click(within(preview).getByRole('button', { name: 'Discard' }));
+    expect(draft.onDiscard).toHaveBeenCalled();
+    await userEvent.click(within(preview).getByRole('button', { name: 'Confirm all' }));
+    expect(draft.onConfirm).toHaveBeenCalled();
+  });
+
+  it('Scenario: Icon controls say what they do: edit and leave out are icon-only with their words as names', async () => {
+    const draft = drafts({ status: 'open', cards: [drafted('rana', 'higher', 'A claim a request could back.')] });
+    show(ready(), cards(), draft, true);
+    expect(screen.getByText('Drafted by AI: Should be higher')).toBeTruthy();
+    expect(screen.getByText('A claim a request could back.')).toBeTruthy();
+    const edit = screen.getByRole('button', { name: 'Edit your view of Rana Malik' });
+    const leaveOut = screen.getByRole('button', { name: 'Leave out the draft for Rana Malik' });
+    expect([edit.textContent, leaveOut.textContent]).toEqual(['', '']);
+    await userEvent.click(edit);
+    expect(draft.onEdit).toHaveBeenCalledWith('rana');
+    await userEvent.click(leaveOut);
+    expect(draft.onLeaveOut).toHaveBeenCalledWith('rana');
+  });
+
+  it('Scenario: Editing one draft: its view radios and reason field, and it then reads as your view', async () => {
+    const editing = { ...drafted('rana', 'agree', null), view: 'higher' as const, text: '', editing: true };
+    const draft = drafts({ status: 'open', cards: [editing], confirmable: false });
+    show(ready(), cards(), draft, true);
+    const preview = screen.getByRole('region', { name: 'Views drafted by AI' });
+    expect(within(preview).getByText('Your view: Should be higher')).toBeTruthy();
+    expect(within(preview).getByRole('button', { name: 'Confirm all' }).hasAttribute('disabled')).toBe(true);
+    await userEvent.type(within(preview).getByLabelText('Why should Rana Malik rank higher? (required)'), 'L');
+    expect(draft.onReason).toHaveBeenCalledWith('rana', 'L');
+    await userEvent.click(within(preview).getByRole('radio', { name: 'Should be lower' }));
+    expect(draft.onChoose).toHaveBeenCalledWith('rana', 'lower');
   });
 });

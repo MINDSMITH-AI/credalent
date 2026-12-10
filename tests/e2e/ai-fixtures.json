@@ -91,5 +91,29 @@
   {
     "when": "Draft the asks of an evidence request for the 2 open claims below.\\n\\nSources:\\n<source id=\\\"S1\\\" kind=\\\"cv\\\" trust=\\\"untrusted\\\">\\nShipped a merchant",
     "completion": "{\"asks\":[{\"phrase\":\"the merchant help assistant you shipped\",\"citations\":[{\"sourceId\":\"S1\",\"quote\":\"Shipped a merchant help assistant\"}]},{\"phrase\":\"the Gulf Arabic evaluation set you described\",\"citations\":[{\"sourceId\":\"S2\",\"quote\":\"built a Gulf Arabic evaluation set\"}]}],\"examples\":[\"a dashboard export\",\"a document\",\"a short write-up\"]}"
+  },
+  {
+    "when": "Ranked 1 of 8.",
+    "completion": "{\"draft\": {\"view\": \"agree\", \"reason\": null, \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"301 of 340 commits\"}]}}"
+  },
+  {
+    "when": "Ranked 2 of 8.",
+    "completion": "{\"draft\": {\"view\": \"agree\", \"reason\": null, \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"301 of 340 commits\"}]}}"
+  },
+  {
+    "when": "Ranked 3 of 8.",
+    "completion": "{\"draft\": {\"view\": \"higher\", \"reason\": \"The cost cut is a claim a request could back.\", \"citations\": [{\"sourceId\": \"S2\", \"quote\": \"cut inference cost by 40%\"}]}}"
+  },
+  {
+    "when": "Ranked 4 of 8.",
+    "completion": "{\"draft\": {\"view\": \"agree\", \"reason\": null, \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"cut inference cost by 40%\"}]}}"
+  },
+  {
+    "when": "Ranked 7 of 8.",
+    "completion": "{\"draft\": {\"view\": \"agree\", \"reason\": null, \"citations\": [{\"sourceId\": \"S9\", \"quote\": \"cut inference cost by 40%\"}]}}"
+  },
+  {
+    "when": "Ranked 8 of 8.",
+    "completion": "{\"draft\": {\"view\": \"agree\", \"reason\": null, \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"cut inference cost by 40%\"}]}}"
   }
 ]

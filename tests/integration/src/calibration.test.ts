@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
 import type { AssessmentContract, ViewInput } from '@credalent/assessment';
 import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
@@ -14,7 +15,7 @@ import type { EvidenceItemView } from '@credalent/evidence';
 import type { IntakeContract } from '@credalent/intake';
 import { createApplicationReads, createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
 import type { JobsContract } from '@credalent/jobs';
-import { createJobs } from '@credalent/jobs/composition';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -47,6 +48,7 @@ let workspaces: WorkspacesContract;
 let jobs: JobsContract;
 let intake: IntakeContract;
 let assessment: AssessmentContract;
+let drafting: AssessmentContract;
 let w1: string;
 let w2: string;
 let sae: string;
@@ -133,6 +135,43 @@ beforeAll(async () => {
     () => NOW,
     createCandidateJobResolver(jobs),
     createApplicationReads().candidatesForJob,
+  );
+  // "Calibrate with AI" wired as apps/web wires it, on the fake model: every candidate drafted "agree" on their one item.
+  const answer = {
+    draft: { view: 'agree', reason: null, citations: [{ sourceId: 'S1', quote: 'Synthetic excerpt.' }] },
+  };
+  drafting = createAssessment(
+    workspaces,
+    audit,
+    jobs,
+    () => NOW,
+    createCandidateJobResolver(jobs),
+    createApplicationReads().candidatesForJob,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      ai: createAiClient({
+        provider: fakeProvider({ completion: JSON.stringify(answer) }),
+        budget: memoryTokenBudget(),
+      }),
+      approvedRubric: createApprovedRubricReads().approvedRubric,
+      evidence: async (_ctx, candidateId) => [
+        {
+          id: candidateId,
+          excerpt: 'Synthetic excerpt.',
+          strength: 'medium',
+          provenance: 'submitted',
+          source: { kind: 'repository', label: 'rag-service' },
+          competencies: [],
+        } as unknown as EvidenceItemView,
+      ],
+      identifiersOf: async () => ({ names: [], emails: [], phones: [] }),
+      sealSecret: 'a synthetic seal secret of at least thirty-two characters',
+    },
   );
 
   const workspace = (name: string, creatorUserId: string) =>
@@ -331,13 +370,36 @@ describe('Scenario: Agreement counts per person', () => {
     expect(await viewAudits()).toBe((audits ?? 0) + 2);
   });
 
-  // Owner amendment, 10 Dec 2026: an AI draft the person confirmed unchanged is stored as `ai_draft`, the actor still
-  // the person; an edit makes it `person` again.
-  it('stores both origins, audits each, and counts the AI-drafted views per person', async () => {
+  // AIV-P2-142 (owner amendment, 10 Dec 2026): "Calibrate with AI" stores nothing; a draft the person confirms
+  // unchanged, with its seal, is stored as `ai_draft`, the actor still the person; an edit makes it `person`. The
+  // server sets the origin: the caller sends only the seal.
+  it('drafting stores nothing; confirming stores both origins, audits each, changes no ranking, and counts per person', async () => {
     const [first, second] = [ranked[0] ?? '', ranked[1] ?? ''];
-    await record(HASSAN, { candidateId: first, view: 'agree', origin: 'ai_draft' });
-    await record(HASSAN, { candidateId: second, view: 'agree', origin: 'ai_draft' });
-    await record(HASSAN, { candidateId: second, view: 'lower', reason: 'Little confirmed by a second source.' });
+    const [before, audits] = [await views(), await viewAudits()];
+    const ranking = await as(HASSAN, w1, (ctx) => assessment.listRanking(ctx, sae));
+    const draft = await drafting.draftCalibration((work) => as(HASSAN, w1, work), sae);
+    if (draft?.status !== 'drafted') throw new Error(`Calibration draft ${draft?.status}`);
+    expect([await views(), await viewAudits()]).toEqual([before, audits]);
+    const sealOf = (candidateId: string) => draft.drafts.find((d) => d.candidateId === candidateId)?.draft?.seal;
+    const confirm = (input: Omit<ViewInput, 'calibrationId'>) =>
+      as(HASSAN, w1, (ctx) => drafting.recordView(ctx, { calibrationId, ...input }));
+    // "Confirm all" is all or none: with one candidate outside the six, nothing is written and nothing audited.
+    const confirmAll = (ids: string[]) =>
+      as(HASSAN, w1, (ctx) =>
+        drafting.recordViews(
+          ctx,
+          ids.map((candidateId) => ({ calibrationId, candidateId, view: 'agree', draft: sealOf(candidateId) ?? null })),
+        ),
+      );
+    await nothingSaved(() => confirmAll([first, ranked[4] ?? '']), ForbiddenError);
+    await confirmAll([first, second]);
+    await confirm({
+      candidateId: second,
+      view: 'lower',
+      reason: 'Little confirmed by a second source.',
+      draft: sealOf(second) ?? null,
+    });
+    expect(await as(HASSAN, w1, (ctx) => assessment.listRanking(ctx, sae))).toEqual(ranking);
     const his = (await views()).filter((v) => v.user_id === HASSAN && [first, second].includes(v.candidate_id));
     expect(his.map((v) => [v.candidate_id, v.view, v.origin])).toEqual(
       expect.arrayContaining([
@@ -376,6 +438,9 @@ describe('Scenario: Only people on the job', () => {
       ForbiddenError,
     );
     await expect(summary(DANIEL_REYES)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(drafting.draftCalibration((work) => as(DANIEL_REYES, w1, work), sae)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it('a hiring owner without the job grant is refused; a candidate outside the six is refused', async () => {

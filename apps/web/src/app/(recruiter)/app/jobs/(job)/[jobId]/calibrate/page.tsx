@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { loadCalibrate } from '@/features/calibrate/services/loadCalibrate.ts';
+import { canDraftCalibration } from '@/server/assessment';
 import { jobPageMetadata } from '../metadata.ts';
 import { CalibrateClient } from './CalibrateClient.tsx';
 
@@ -12,5 +13,5 @@ export default async function CalibratePage({ params }: PageProps<'/app/jobs/[jo
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!data) return null;
   if (data === 'notFound') notFound();
-  return <CalibrateClient data={data} />;
+  return <CalibrateClient data={data} canDraft={canDraftCalibration()} />;
 }

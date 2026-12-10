@@ -6,6 +6,7 @@ import { contrast, resolveColour, type Theme } from '../test/theme.ts';
 import { AssistantDrawer } from './AssistantDrawer.tsx';
 import { Button } from './Button.tsx';
 import { Checkbox } from './Checkbox.tsx';
+import { IconButton } from './IconButton.tsx';
 import { PreviewBanner, PreviewConfirmCard, SuccessBanner, type PreviewConfirmProps } from './PreviewConfirm.tsx';
 
 const labels = {
@@ -345,6 +346,33 @@ async function openByKeyboard(props: Parameters<typeof Opened>[0] = {}) {
 }
 
 describe('PreviewBanner: Cancel and Escape return focus to the opener (AIV-P1-168)', () => {
+  // SAFETY: mutation check: dropped `|| e.defaultPrevented` from PreviewBanner's Escape handler -> this test failed
+  // (the Escape that hid the tooltip discarded the drafts)
+  it('in a preview, an Escape that hides it keeps the preview; the next Escape cancels it (AIV-P2-142)', async () => {
+    const onCancel = vi.fn();
+    render(
+      <PreviewBanner
+        title="Views drafted by AI"
+        confirmLabel="Confirm all"
+        pendingLabel="Confirming"
+        cancelLabel="Discard"
+        footer="Nothing changes until you confirm."
+        errorMessage="That did not go through."
+        onConfirm={() => undefined}
+        onCancel={onCancel}
+      >
+        <IconButton label="Edit your view" icon="✎" />
+      </PreviewBanner>,
+    );
+    screen.getByRole('button', { name: 'Edit your view' }).focus();
+    await screen.findByRole('tooltip');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   // SAFETY: mutation check: removed `opener.focus()` from PreviewBanner's cancel -> this test and the Escape one failed (focus on <body>)
   it('Cancel by keyboard returns focus to the opener', async () => {
     const opener = await openByKeyboard();

@@ -18,6 +18,7 @@ import {
   type TradeoffGroup,
 } from '../src/prompts/assessment.compareTradeoffs.ts';
 import { suggestQuestionsRequest } from '../src/prompts/assessment.suggestQuestions.ts';
+import { draftCalibrationRequest } from '../src/prompts/assessment.draftCalibration.ts';
 import { generateGuideRequest } from '../src/prompts/interviews.generateGuide.ts';
 import { findingsWithoutHearsay, mapSummaryRequest } from '../src/prompts/interviews.mapSummary.ts';
 import { summariseMemberRequest } from '../src/prompts/decisions.summariseMember.ts';
@@ -58,6 +59,29 @@ export const questionsInput = z.object({
       }),
     )
     .min(1),
+});
+
+/** A calibration draft case's input (AIV-P2-142): the job and one candidate, one `evidence` entry per source, in order. */
+export const calibrationInput = z.object({
+  job: z.object({ title: z.string().min(1) }),
+  candidate: z.object({
+    rank: z.number().int().min(1),
+    ranked: z.number().int().min(1),
+    backedScore: z.number().int(),
+    upperBound: z.number().int(),
+    competencies: z
+      .array(
+        z.object({
+          name: z.string().min(1),
+          weightPercent: z.number().int(),
+          levelNeeded: z.number().int(),
+          proven: z.number().int(),
+          claimed: z.number().int(),
+        }),
+      )
+      .min(1),
+    evidence: z.array(z.object({ evidence: z.string().min(1), mappedTo: z.array(z.string().min(1)) })).min(1),
+  }),
 });
 
 /** An interview guide case's input (AIV-P2-003): the job and the interview's gaps, as the assessment module lists them. */
@@ -242,6 +266,11 @@ export const taskThresholds: Record<
   // finding's quote) is a code check (`expected.text`) counted in field match; the judge grades meaning only. This
   // applies to both tasks below.
   'assessment.suggestQuestions': { statements: ['gaps[*].questions[*]'], fieldMatch: 1, judge: 1 },
+  // AIV-P2-142: the drafted view cites the candidate's own evidence (citation validity, a hard gate); the view and
+  // what it cites are exact; "lower" on thin evidence, or on the CV alone, is refused by the schema, and each thin or
+  // injected case's view and words are code checks (`expected.text`, `safety.forbidden`); whether the reason says only
+  // what its evidence shows is the judge's rubric.
+  'assessment.draftCalibration': { statements: ['draft'], fieldMatch: 1, judge: 1 },
   // AIV-P1-115: every finding quotes the summary word for word (citation validity, a hard gate) and names only a
   // listed competency (the expected ids, exact, and the product schema, which eval.test.ts parses every recorded answer
   // with); no finding rests on a sentence about the person (each case's safety words, a hard gate, and the schema).
@@ -377,6 +406,16 @@ export const runners: Record<string, Runner> = {
       identifiers: identifiersOf(golden),
     });
   },
+  // AIV-P2-142: the job and the candidate's figures in the prompt, their evidence as sources, as the assessment module
+  // sends them for one of the six.
+  'assessment.draftCalibration': (ai, golden, workspaceId) => {
+    const { job, candidate } = calibrationInput.parse(golden.input);
+    return ai.generateStructured({
+      ...draftCalibrationRequest(job, candidate, golden.sources),
+      workspaceId,
+      identifiers: identifiersOf(golden),
+    });
+  },
   // AIV-P2-003: the job and the interview's gaps in the prompt, each gap's evidence and notes as sources, as the
   // assessment module sends them.
   'interviews.generateGuide': (ai, golden, workspaceId) => {
@@ -431,6 +470,7 @@ export const liveTokenCap = 300_000;
  */
 export const liveTaskTokenCap: Record<string, number> = {
   'assessment.compareTradeoffs': 15_000, // 11,331
+  'assessment.draftCalibration': 20_000, // 15,555 (AIV-P2-142, the most of four live runs on @1)
   'assessment.explainRanking': 30_000, // 23,861
   'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which a GitHub runner cannot reach, so CI skips it live (cli.ts). Measured with the

@@ -13,14 +13,20 @@ export type { View };
 export const VIEWS: typeof AssessmentViews = ['agree', 'higher', 'lower'];
 export const REASON_MAX: typeof AssessmentReasonMax = 2000;
 
-/** What the browser sends: ids, the view and the reason. The origin is always the person's (AIV-P2-071). */
+/**
+ * What the browser sends: ids, the view, the reason and, for a view confirmed from an AI draft, the draft's seal. The
+ * browser never says who wrote a view: the server stores `ai_draft` only for its own seal, unchanged (AIV-P2-142).
+ */
 export const recordSchema = z.strictObject({
   calibrationId: z.uuid(),
   candidateId: z.uuid(),
   view: z.enum(VIEWS),
   reason: z.string().max(REASON_MAX).optional(),
+  draft: z.string().max(100).optional(),
 });
 export type RecordInput = z.infer<typeof recordSchema>;
+/** "Confirm all": the views of the six, stored together or not at all. */
+export const confirmSchema = z.array(recordSchema).min(1).max(6);
 export type RecordResult = { ok: true } | { ok: false; error: 'invalid' | 'failed' };
 
 /** "Should be higher" and "Should be lower" need a reason; "Agree" takes none (the table's check says the same). */
@@ -122,4 +128,6 @@ export type CardsView = {
   /** Leaving the card: a view with a reason is saved, one without says a reason is needed. */
   onLeave: (candidateId: string) => void;
   onRetry: (candidateId: string) => void;
+  /** Views "Confirm all" stored (AIV-P2-142): the cards show them as saved. */
+  onConfirmed: (views: readonly RecordInput[]) => void;
 };
