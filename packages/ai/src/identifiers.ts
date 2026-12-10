@@ -35,6 +35,9 @@ export class MissingIdentifiers extends Error {
 type Cut = { at: number; length: number; from: number; fromLength: number; trait: boolean };
 /** Spacing and separators trimmed off a quote's ends once a placeholder is cut away. */
 export const EDGE = /[\s.,;:!?·•|،–-]/;
+/** Brackets a cut placeholder leaves: a closer at a stretch's start, an opener at its end, with no partner inside it. */
+const CLOSER = /[)\]]/;
+const OPENER = /[([]/;
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // An alternation, not one class: V8 compiles the merged class about twice as slowly, once per use, per call.
@@ -314,8 +317,8 @@ export function redactSources(sources: readonly Source[], record: Identifiers, k
       let from = start;
       for (const cut of [...cuts.filter((c) => c.at < end && c.at + c.length > start), { at: end, length: 0 }]) {
         let [s, e] = [from, Math.min(cut.at, end)];
-        while (s < e && EDGE.test(text[s] ?? '')) s++;
-        while (e > s && EDGE.test(text[e - 1] ?? '')) e--;
+        while (s < e && (EDGE.test(text[s] ?? '') || CLOSER.test(text[s] ?? ''))) s++;
+        while (e > s && (EDGE.test(text[e - 1] ?? '') || OPENER.test(text[e - 1] ?? ''))) e--;
         if (e - s > best.end - best.start) best = { start: s, end: e };
         from = Math.max(from, cut.at + cut.length);
       }
