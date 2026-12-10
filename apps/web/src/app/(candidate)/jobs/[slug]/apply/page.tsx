@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const found = await target((await params).slug);
   return {
+    robots: { index: false, follow: false },
     title:
       found && 'title' in found
         ? t('candidate.apply.pageTitle', { title: found.title })
