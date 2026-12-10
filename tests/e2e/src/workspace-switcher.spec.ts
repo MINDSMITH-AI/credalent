@@ -57,6 +57,29 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
 });
 
+// AIV-P1-462: with a switcher (two workspaces) the bar is one 64 px row: the search, switcher, theme toggle, Ask
+// Credalent and avatar share a centre line with the sidebar logo row (2 px tolerance).
+test("Scenario: The top bar is one row, on the sidebar logo row's centre line", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const header = page.getByRole('banner');
+  const centres = await Promise.all(
+    [
+      header.locator('search'),
+      switcher(page, 'Yara Freelance'),
+      header.getByRole('button', { name: /theme/i }),
+      header.getByRole('button', { name: 'Ask Credalent' }),
+      header.getByRole('link', { name: /Your account/ }),
+      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Credalent' }),
+    ].map(async (locator) => {
+      const box = await locator.boundingBox();
+      return box ? box.y + box.height / 2 : Number.NaN;
+    }),
+  );
+  expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(2);
+  // 64 px plus the 1 px bottom border.
+  expect((await header.boundingBox())?.height).toBeLessThanOrEqual(65);
+});
+
 test('Scenario: The switcher lists my workspaces, the current one selected; axe in light and dark', async ({
   page,
 }) => {
