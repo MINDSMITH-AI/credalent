@@ -27,6 +27,7 @@ playwright-report/
 tests/e2e/results.json
 tests/e2e/timings/
 blob-report/
+.lighthouseci/
 
 # Secrets: only .env.example is committed (AGENTS.md 1.11)
 .env
@@ -47,4 +48,3 @@ blob-report/
 
 # Agent and preview worktrees (AGENTS.md 2.10)
 .claude/worktrees/
-.lighthouseci/

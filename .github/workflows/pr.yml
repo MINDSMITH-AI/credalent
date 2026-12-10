@@ -44,7 +44,7 @@ jobs:
           echo "app=$app" >> "$GITHUB_OUTPUT"
 
   # The required check "web" (ruleset "Required CI on main"): green only when lint, typecheck, unit, infra and
-  # integration all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration may be skipped only
+  # integration and web-vitals all succeeded; a failed, cancelled or skipped one fails it (AIV-P0-936). Integration may be skipped only
   # when "changes" says the pull request touched no code.
   web:
     needs: [changes, lint, typecheck, unit, infra, integration, web-vitals]
@@ -346,6 +346,7 @@ jobs:
         if: always()
         with:
           name: lighthouse-reports
+          include-hidden-files: true
           path: .lighthouseci/
           retention-days: 7
 
