@@ -204,7 +204,7 @@ for (const theme of themes) {
     const steps = timeline.getByRole('list', { name: 'Steps of the score' }).getByRole('listitem');
     await expect(steps).toHaveCount(2);
     await expect(timeline).toContainText('55 → 75');
-    await expect(steps.first()).toContainText('CV read');
+    await expect(steps.first()).toContainText('First assessment');
     await expect(steps.last()).toContainText('Round 1');
     // Scenario: Re-assessing without change adds no history entry: the two re-assessments that changed nothing are not listed.
     await expect(timeline.getByRole('button', { name: /Evidence/ })).toHaveCount(0);

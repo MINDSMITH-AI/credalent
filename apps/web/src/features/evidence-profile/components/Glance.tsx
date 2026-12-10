@@ -106,7 +106,10 @@ export function GlanceSummary({
             <p className="font-display text-title font-bold">
               {t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
             </p>
-            <p className="text-body opacity-80">{caption}</p>
+            {/* The ring already names the caption to assistive technology. */}
+            <p aria-hidden="true" className="text-body opacity-80">
+              {caption}
+            </p>
           </div>
           <div className="flex flex-[0_1_420px] flex-wrap gap-2.5 text-text">
             <Figure

@@ -4196,7 +4196,6 @@
     "error": "We could not load this candidate. Try again.",
     "uncited": "{count, plural, =1 {One line from this CV could not be cited, so it was not mapped.} other {# lines from this CV could not be cited, so they were not mapped.}} The CV is unchanged. Read it in full for them.",
     "history": {
-      "title": "Interview history and score changes",
       "assessed": "Evidence assessed",
       "interview": "Interview",
       "at": "· {at, date, fullDate}",
@@ -4225,6 +4224,9 @@
         "on": "{at, date, fullDate}",
         "start": "CV read",
         "evidence": "Evidence",
+        "first": "First assessment",
+        "range": "{from} → {to}",
+        "stepTitle": "{title}, {date}",
         "startWord": "start",
         "up": "+{n}",
         "down": "−{n}",
@@ -4234,6 +4236,7 @@
         "chipDown": "−{n, plural, one {# point} other {# points}}",
         "chipFlat": "No change",
         "firstLine": "First assessment against the scoring guide.",
+        "firstLineBacked": "First assessment against the scoring guide, with evidence already mapped.",
         "sourceCv": "Source: the CV",
         "sourceEvidence": "Source: evidence mapped to the scoring guide",
         "sourceScorecard": "Source: the interviewer’s scorecard"

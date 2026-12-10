@@ -158,7 +158,7 @@ export function CandidateProfile({
   onArchive,
 }: {
   view: CandidateProfileView;
-  /** Simple mode's summary, "Why", "Where {name} stands" and "Skills" read the job's ranking (AIV-P1-264). */
+  /** Simple mode's summary, the band and "Why" read the job's ranking (AIV-P1-264). */
   glance?: GlanceData;
   /** The server's answer to whether this member may open Candidates (all jobs). */
   linkCandidates?: boolean;

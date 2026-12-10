@@ -760,7 +760,7 @@ for (const theme of themes) {
     const ask = page.getByRole('region', { name: 'Ask in the interview' });
     await expect(ask.getByRole('heading', { level: 3 })).toHaveCount(2);
 
-    // Against what the job needs: a claim is hatched and named as from the CV, never solid.
+    // Against what the job needs sits under the band (claims are covered by against-need.spec.ts).
     await expect(
       page.getByRole('region', { name: 'Against what the job needs' }).getByRole('img').first(),
     ).toBeVisible();

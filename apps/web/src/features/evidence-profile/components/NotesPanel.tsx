@@ -8,7 +8,7 @@ import type { NotesView } from '../domain/notes.ts';
 
 // AIV-P1-208: "Notes" on the candidate evidence profile. The Candidate artboard (docs/01-design/artboards/Candidate.dc.html)
 // draws no notes panel; this ticket adds it. Deviations, each for this ticket or a rule:
-// - a full-width card below "Interview history and score changes", in the style of that card (the shared Card, the
+// - a full-width card below "Why" and "Ask in the interview", in the style of that card (the shared Card, the
 //   section heading and 14 px body);
 // - "Add note" is a secondary button: the profile keeps its one primary action (DESIGN.md);
 // - each note's time is in the workspace's time zone, named, as the Audit trail writes it;

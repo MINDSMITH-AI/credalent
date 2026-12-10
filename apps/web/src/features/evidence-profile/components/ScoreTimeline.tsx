@@ -19,7 +19,10 @@ import { icon } from './icon.tsx';
 //   sentences, and its source is one of three: the CV, evidence mapped to the scoring guide, the interviewer's scorecard;
 // - the score is the backed score, "0 → 85" of 100, never the claim range; the last point is drawn with the ink fill,
 //   not the highlighter, which marks cited evidence (DESIGN.md);
-// - the date carries its year ("14 Nov 2026"), the catalogue's one short date format.
+// - the date carries its year ("14 November 2026"), the catalogue's one date format;
+// - the first step reads "CV read" and "Source: the CV" only at a backed score of 0 (a CV is a claim, AGENTS.md 1.6); a first
+//   assessment that already backs points is "First assessment", sourced to the evidence mapped to the scoring guide;
+// - a step's change is in ink, not green or orange: the detail chip carries the tone with its icon and words.
 
 const check = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />);
 const info = icon(
@@ -47,7 +50,7 @@ const chat = icon(
 const W = 1000;
 const H = 170;
 /** A score's height in the chart: 0 at the baseline, 100 at the top. */
-const yOf = (score: number) => 142 - score * 1.28;
+const yOf = (score: number) => 150 - score * 1.15;
 
 export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headingId: string }) {
   const t = useTranslations('candidateProfile.history');
@@ -62,7 +65,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
   const first = ordered[0];
   const last = ordered.at(-1);
   if (!first || !last) return null;
-  const from = first.kind === 'assessed' ? (first.from ?? 0) : first.from;
+  const from = first.from ?? first.to;
   const days = Math.round((new Date(last.at).getTime() - new Date(first.at).getTime()) / 86_400_000);
   const title = (step: (typeof ordered)[number]) =>
     step.kind === 'interview'
@@ -70,7 +73,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
         ? (step.round.roundName ?? tInterviews('roundNumber', { n: step.round.round }))
         : t('interview')
       : step.from === null
-        ? tTime('start')
+        ? tTime(step.to === 0 ? 'start' : 'first')
         : tTime('evidence');
   const delta = (step: (typeof ordered)[number]) => (step.from === null ? null : step.to - step.from);
   const x = (i: number) => (ordered.length === 1 ? W / 2 : 83 + (i * (W - 2 * 83)) / (ordered.length - 1));
@@ -90,7 +93,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
           </div>
           <p className="flex items-baseline gap-2.5">
             <span className="font-display text-title font-bold text-text tabular-nums">
-              {from} {'→'} {last.to}
+              {tTime('range', { from, to: last.to })}
             </span>
             <span className="text-meta text-text-2">{tTime('span', { days })}</span>
           </p>
@@ -135,8 +138,9 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
         </svg>
         <ol
           aria-label={tTime('steps')}
-          className="grid gap-1"
-          style={{ gridTemplateColumns: `repeat(${ordered.length}, minmax(0, 1fr))` }}
+          // shortcut: a long history scrolls sideways, one column per step; a wrapping layout when histories grow past ~12 steps.
+          className="grid gap-1 overflow-x-auto"
+          style={{ gridTemplateColumns: `repeat(${ordered.length}, minmax(5.5rem, 1fr))` }}
         >
           {ordered.map((step, i) => {
             const d = delta(step);
@@ -153,15 +157,11 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
                       i === at ? 'bg-text text-on-action' : 'bg-surface'
                     }`}
                   >
-                    {step.kind === 'interview' ? chat : step.from === null ? doc : link}
+                    {step.kind === 'interview' ? chat : step.from === null && step.to === 0 ? doc : link}
                   </span>
                   <span className="text-meta text-text-2">{tTime('on', { at: new Date(step.at) })}</span>
                   <b className="text-body">{title(step)}</b>
-                  <span
-                    className={`text-meta font-bold tabular-nums ${
-                      d === null || d === 0 ? 'text-text-3' : d > 0 ? 'text-ok-text' : 'text-warn-text'
-                    }`}
-                  >
+                  <span className="text-meta font-bold text-text tabular-nums">
                     {d === null
                       ? tTime('startWord')
                       : d === 0
@@ -178,12 +178,10 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
         <div className="flex flex-col gap-2 rounded-card bg-surface-subtle p-4">
           <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
             <b className="text-card text-text">
-              {title(current)}
-              {', '}
-              {tTime('on', { at: new Date(current.at) })}
+              {tTime('stepTitle', { title: title(current), date: tTime('on', { at: new Date(current.at) }) })}
             </b>
             <span className="font-display text-section font-bold text-text tabular-nums">
-              {current.from ?? 0} {'→'} {current.to}
+              {tTime('range', { from: current.from ?? 0, to: current.to })}
             </span>
             {/* Status colour always travels with an icon and words. */}
             <Chip
@@ -203,7 +201,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
             {current.kind === 'assessed' ? (
               <li>
                 {current.from === null
-                  ? tTime('firstLine')
+                  ? tTime(current.to === 0 ? 'firstLine' : 'firstLineBacked')
                   : current.cause
                     ? t(`cause.${current.cause}`)
                     : t('assessed')}
@@ -226,7 +224,7 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
           <span className="text-meta text-text-2">
             {current.kind === 'interview'
               ? tTime('sourceScorecard')
-              : current.from === null
+              : current.from === null && current.to === 0
                 ? tTime('sourceCv')
                 : tTime('sourceEvidence')}
           </span>

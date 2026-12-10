@@ -49,12 +49,12 @@ describe('Scenario: How the score got here', () => {
   it('runs from the first step to the last, with the span in days and the backed score only', () => {
     show(STEPS);
     expect(screen.getByRole('heading', { level: 2, name: 'How the score got here' })).toBeTruthy();
-    screen.getByText('55 → 67');
+    expect(screen.getAllByText('55 → 67')).toHaveLength(2); // the header, and the open last step
     screen.getByText('in 4 days');
     screen.getByRole('img', { name: 'Score over time, backed by evidence: 55, 58, 67' });
     const steps = within(screen.getByRole('list', { name: 'Steps of the score' })).getAllByRole('button');
     expect(steps.map((b) => b.textContent)).toEqual([
-      expect.stringContaining('CV read'),
+      expect.stringContaining('First assessment'),
       expect.stringContaining('Evidence'),
       expect.stringContaining('Round 1'),
     ]);
@@ -69,13 +69,30 @@ describe('Scenario: How the score got here', () => {
     screen.getByText('Source: the interviewer’s scorecard');
     fireEvent.click(cv as HTMLElement);
     expect(cv?.getAttribute('aria-pressed')).toBe('true');
-    screen.getByText('First assessment against the scoring guide.');
+    screen.getByText('First assessment against the scoring guide, with evidence already mapped.');
     screen.getByText('Starting point');
-    screen.getByText('Source: the CV');
+    screen.getByText('Source: evidence mapped to the scoring guide');
+    expect(screen.queryByText('Source: the CV')).toBeNull();
   });
 
   it('a step that moved the score down says so in words, never by colour alone', () => {
     show([{ ...INTERVIEW, from: 67, to: 60, changes: [] }]);
     screen.getByText('−7 points');
+  });
+
+  // SAFETY: mutation check: `to === 0` dropped from the "CV read" test -> this test failed
+  it('"CV read", sourced to the CV, only where nothing is backed yet', () => {
+    show([
+      {
+        kind: 'assessed',
+        at: '2026-11-10T09:00:00.000Z',
+        actor: { kind: 'credalent' },
+        from: null,
+        to: 0,
+        cause: null,
+      },
+    ]);
+    screen.getByText('Source: the CV');
+    expect(screen.getAllByText('CV read').length).toBeGreaterThan(0);
   });
 });
