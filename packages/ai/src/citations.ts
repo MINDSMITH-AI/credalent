@@ -201,27 +201,36 @@ export function findQuote(text: string, quote: string): { start: number; end: nu
 }
 
 /**
- * The longest run (in characters) of at least two words of `quote` that `findQuote` finds in `text`, as the source's own characters, or
- * undefined: what a second attempt may quote when its first quote joined a label to a line or added a word (AIV-P1-150).
+ * The sentence or line of `text` around the longest run (in characters) of at least three words and 15 characters of
+ * `quote` that `text` holds, in the source's own characters, or undefined: what a second attempt may quote when its
+ * first quote joined a label to a line or added a word (AIV-P1-150). Runs are compared as `findQuote` does.
  */
-export function longestRun(text: string, quote: string): string | undefined {
-  // shortcut: only the first 60 words of a quote are tried, to bound the work; raise it if a longer quote is mis-quoted.
-  const words = flatten(quote).flat.split(' ').slice(0, 60);
-  let best: { start: number; end: number } | undefined;
-  for (let i = 0; i < words.length - 1; i++) {
-    for (let j = i + 1; j < words.length; j++) {
-      const found = findQuote(text, words.slice(i, j + 1).join(' '));
-      if (!found) break;
-      if (found.end - found.start > (best ? best.end - best.start : 0)) best = found;
+function longestRun(text: string, quote: string): string | undefined {
+  // shortcut: only the first 40 words of a quote are tried, to bound the work; raise it if a longer quote is mis-quoted.
+  const words = flatten(quote).flat.split(' ').filter(Boolean).slice(0, 40);
+  const { flat, at } = flatten(text); // once: each try below is one search of it
+  let best: { start: number; length: number } | undefined;
+  for (let i = 0; i + 2 < words.length; i++) {
+    let run = '';
+    for (let j = i; j < words.length; j++) {
+      const word = words[j] ?? '';
+      if (word.includes(BOUNDARY)) break;
+      const next = run ? `${run} ${word}` : word;
+      const found = flat.indexOf(next);
+      if (found < 0) break;
+      run = next;
+      if (j - i >= 2 && run.length >= 15 && run.length > (best?.length ?? 0))
+        best = { start: found, length: run.length };
     }
   }
   if (!best) return undefined;
+  const [from, to] = [at[best.start] ?? 0, charEnd(text, at[best.start + best.length - 1] ?? 0)];
   // The sentence or line around it, so the model quotes a whole item and not a clipped tail (live: a run that began
   // mid-sentence was copied as it was). Still one unbroken run of the source; a very long one stays the bare run.
-  const open = [...text.slice(0, best.start).matchAll(/[.!?]\s+|\n\s*/g)].at(-1);
-  const close = /^(?:[^\n.!?]|[.!?](?=\S))*(?:[.!?](?=\s|$))?/.exec(text.slice(best.end));
-  const [start, end] = [open ? open.index + open[0].length : 0, best.end + (close?.[0].length ?? 0)];
-  return text.slice(end - start > 500 ? best.start : start, end - start > 500 ? best.end : end);
+  const open = [...text.slice(0, from).matchAll(/[.!?]\s+|\n\s*/g)].at(-1);
+  const close = /^(?:[^\n.!?]|[.!?](?=\S))*(?:[.!?](?=\s|$))?/.exec(text.slice(to));
+  const [start, end] = [open ? open.index + open[0].length : 0, to + (close?.[0].length ?? 0)];
+  return end - start > 500 ? text.slice(from, to) : text.slice(start, end);
 }
 
 /**
@@ -279,7 +288,14 @@ export function checkOutput<S extends z.ZodType>(
       // The model saw the redacted text, and `<` as `&lt;` (formatSources), so a quote may carry either back.
       const seen = redaction?.sources[index]?.text ?? source.text;
       const found = findQuote(seen, quote) ?? findQuote(seen, quote.replaceAll('&lt;', '<'));
-      if (!found) throw new InvalidCitation(task, label, 'quote not in source', quote, longestRun(seen, quote));
+      if (!found)
+        throw new InvalidCitation(
+          task,
+          label,
+          'quote not in source',
+          quote,
+          onDropped ? undefined : longestRun(seen, quote),
+        );
       const span = redaction ? redaction.original(index, found) : found;
       if (!span) throw new InvalidCitation(task, label, 'quotes removed text');
       kinds.push(source.kind);
