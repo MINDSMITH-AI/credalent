@@ -130,8 +130,7 @@ test('Scenario: Watch progress: the share done and the count, announced politely
 }) => {
   await signIn(page, { email: creator });
   await openFromJobs(page, 'Data Engineer');
-  // Two h2 say it: the job header's page heading (AIV-P1-337) and the section's own, so the first stands for both.
-  await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Add CVs' })).toHaveCount(1);
   await expect(page.getByText('Add the CVs for this job. We read them and start the first pass.')).toBeVisible();
   await expect(page.locator('output').filter({ hasText: /^Reading 1 CV…0 done$/ })).toBeVisible();
   await expect(page.getByRole('img', { name: '0% done' })).toBeVisible();

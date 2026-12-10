@@ -95,7 +95,7 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Ranking')).toBeTruthy();
   });
 
-  // SAFETY: mutation check: dropped the `current !== 'import'` guard -> this test failed (two "Add CVs" headings).
+  // mutation check: dropped the `current !== 'import'` guard -> this test failed (two "Add CVs" headings).
   it('leaves the heading to the Add CVs page, which draws its own', () => {
     show(null, { current: 'import' });
     expect(screen.queryByRole('heading', { level: 2, name: 'Add CVs' })).toBeNull();
@@ -199,7 +199,7 @@ const withAddCvs = (current: JobPage) =>
   );
 
 describe('JobHeader: Add CVs on every step', () => {
-  // SAFETY: mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
+  // mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
   it.each(['rubric', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const)(
     'shows it on %s',
     (page) => {

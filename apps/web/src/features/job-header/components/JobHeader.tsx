@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
+import { IconButton, PageHeader, StatusBadge, type ButtonProps, UploadIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
@@ -33,11 +33,7 @@ const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'i
  */
 export function AddCvsButton(props: ButtonProps) {
   const t = useTranslations('jobHeader');
-  return (
-    <Button {...props} variant="secondary" size="iconOnly" aria-label={t('addCvs')} title={t('addCvs')}>
-      <UploadIcon />
-    </Button>
-  );
+  return <IconButton {...props} variant="secondary" label={t('addCvs')} icon={<UploadIcon />} />;
 }
 
 /**
