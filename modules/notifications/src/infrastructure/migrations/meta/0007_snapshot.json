@@ -1,5 +1,5 @@
 {
-  "id": "c3079b5c-0043-4acd-a825-bd998995c03a",
+  "id": "babcf0d0-ee20-43ce-8672-b969b9675ea4",
   "prevId": "b02fecb2-96c9-4ad1-bf4e-3c1c719fff50",
   "version": "7",
   "dialect": "postgresql",
@@ -114,6 +114,12 @@
         },
         "candidate_id": {
           "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "job_id": {
+          "name": "job_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false

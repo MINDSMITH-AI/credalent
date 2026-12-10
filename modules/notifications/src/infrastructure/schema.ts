@@ -38,6 +38,8 @@ export const message = notifications
        * on every other email. Never a name or an address.
        */
       candidateId: uuid('candidate_id'),
+      /** The job a candidate email is about (AIV-P2-073), an opaque id; null on every other email. */
+      jobId: uuid('job_id'),
       createdAt: timestamp('created_at', tz).notNull(),
       sentAt: timestamp('sent_at', tz),
     },

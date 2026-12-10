@@ -14,6 +14,8 @@ import { mayOpen } from '@/features/shell/services/request.ts';
 import { outboundOn } from '@/server/notifications';
 import { Suspense } from 'react';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
+import { EmailList } from '@/features/message-candidates/components/EmailList.tsx';
+import { loadEmails } from '@/features/message-candidates/services/loadEmails.ts';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
 import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
 import { ProfileNotes } from './ProfileNotes.tsx';
@@ -46,6 +48,8 @@ export default async function CandidateProfilePage({
   const probes = await loadProbes(candidateId, profile.jobId);
   // The job's team notes (AIV-P1-208): never read by the ranking or the AI; listNotes authorises the job again.
   const notes = await loadNotes(candidateId, profile.jobId);
+  // "Emails" (AIV-P2-073): what was sent to them about this job, for the members who send it.
+  const emails = await loadEmails(candidateId, profile.jobId);
   // The job's ranking as its page lists it (AIV-P1-165 §11, §12): its order is Previous and Next, and this
   // candidate's row is what "Invite to interview", "Add to shortlist" and "Start interview" act on, and its rows are
   // Simple mode's "#1 of 21" (AIV-P1-264). The ranking
@@ -79,9 +83,12 @@ export default async function CandidateProfilePage({
       openRequest={request === 'open'}
       // "Answers to your request" (AIV-P1-276): streamed in, so the profile never waits on it.
       answers={
-        <Suspense fallback={<RequestAnswersLoading />}>
-          <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
-        </Suspense>
+        <>
+          <Suspense fallback={<RequestAnswersLoading />}>
+            <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
+          </Suspense>
+          {emails && <EmailList emails={emails} />}
+        </>
       }
       // "Not delivered" (AIV-P1-170) and the candidate-confirmed login (AIV-P1-187): only for the members who send
       // requests, whom the evidence module authorises.

@@ -15,8 +15,17 @@ import { env } from './env';
 import { getCleanFileReader } from './files';
 import { getWorkspaces } from './workspace';
 
-/** Whether emails arrived, by message id (AIV-P1-306) or by cause (AIV-P1-312); read where sending is off too. */
-export { messageStatuses, statusesByCause } from '@credalent/notifications/composition';
+/**
+ * Whether emails arrived, by message id (AIV-P1-306) or by cause (AIV-P1-312), and a candidate's emails for their timeline
+ * and by send (AIV-P2-073); read where sending is off too.
+ */
+export {
+  emailsByCause,
+  emailsForCandidate,
+  messageStatuses,
+  statusesByCause,
+  type CandidateEmail,
+} from '@credalent/notifications/composition';
 
 let notifications: NotificationsContract | undefined;
 let deleteLinks: DeleteLinks | undefined;
@@ -99,6 +108,15 @@ export function getCopyableTexts():
       origin: built.origin,
     }
   );
+}
+
+/**
+ * The text an email would carry, for its preview before a person sends or copies it (AIV-P2-073), whether sending is on
+ * or off: renders and signs the delete-data link, never queues. Null without the email key and public origin.
+ */
+export function getEmailPreview(): Pick<NotificationsContract, 'renderText' | 'deleteUrl'> | null {
+  const built = build();
+  return built && { renderText: built.notifications.renderText, deleteUrl: built.notifications.deleteUrl };
 }
 
 /** The member an email is from: named in it, and its replies go to their work email. Read in the context's transaction. */

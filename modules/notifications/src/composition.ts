@@ -110,19 +110,28 @@ export async function statusesByCause(
 }
 
 /** One email on a candidate's timeline: which template, when it was queued and where it stands; never its content. */
-export type CandidateEmail = { messageId: string; template: TemplateName; at: Date; status: MessageStatus };
+export type CandidateEmail = {
+  messageId: string;
+  template: TemplateName;
+  /** The job it was about; null on a row written without one. */
+  jobId: string | null;
+  at: Date;
+  status: MessageStatus;
+};
 
 const candidateEmail = {
   messageId: message.id,
   template: message.template,
+  jobId: message.jobId,
   at: message.createdAt,
   status: message.status,
   candidateId: message.candidateId,
 };
 // The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
-const asEmail = (row: { messageId: string; template: string; at: Date; status: MessageStatus }): CandidateEmail => ({
+const asEmail = (row: Omit<CandidateEmail, 'template'> & { template: string }): CandidateEmail => ({
   messageId: row.messageId,
   template: row.template as TemplateName,
+  jobId: row.jobId,
   at: row.at,
   status: row.status,
 });
