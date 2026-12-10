@@ -54,11 +54,12 @@ function ActionCard({
         <div className="mt-auto pt-2.5">
           {'href' in action ? (
             // The hrefs are built from opaque ids, which typed routes cannot check.
-            <Link href={action.href as Route} aria-label={action.name} className={buttonClassName('secondary')}>
+            // `wrap`: a long label ("Review the scoring guide") wraps at 200% zoom instead of widening the page.
+            <Link href={action.href as Route} aria-label={action.name} className={buttonClassName('secondary', 'wrap')}>
               {action.label}
             </Link>
           ) : (
-            <Button variant="secondary" aria-label={action.name} onClick={action.onClick}>
+            <Button variant="secondary" size="wrap" aria-label={action.name} onClick={action.onClick}>
               {action.label}
             </Button>
           )}
