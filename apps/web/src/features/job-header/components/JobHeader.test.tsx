@@ -95,6 +95,12 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Ranking')).toBeTruthy();
   });
 
+  // SAFETY: mutation check: dropped the `current !== 'import'` guard -> this test failed (two "Add CVs" headings).
+  it('leaves the heading to the Add CVs page, which draws its own', () => {
+    show(null, { current: 'import' });
+    expect(screen.queryByRole('heading', { level: 2, name: 'Add CVs' })).toBeNull();
+  });
+
   it('the job description page has its own heading and an Edit button, and no step is current', () => {
     let edits = 0;
     render(

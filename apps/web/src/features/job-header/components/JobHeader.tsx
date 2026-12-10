@@ -28,15 +28,14 @@ const check = (
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
- * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). Always
- * secondary, so it looks and sits the same on every job page (AIV-P1-337); the page keeps the one primary.
+ * The header's "Add CVs" button, the Add CVs dialog's trigger (it passes the dialog's props and ref through). An icon button
+ * (owner, 10 Dec 2026, AIV-P1-453) and always secondary, so it looks and sits the same on every job page (AIV-P1-337); the page keeps the one primary.
  */
 export function AddCvsButton(props: ButtonProps) {
   const t = useTranslations('jobHeader');
   return (
-    <Button {...props} variant="secondary">
+    <Button {...props} variant="secondary" size="iconOnly" aria-label={t('addCvs')} title={t('addCvs')}>
       <UploadIcon />
-      {t('addCvs')}
     </Button>
   );
 }
@@ -195,7 +194,8 @@ export function JobHeader({
           })}
         </ol>
       </nav>
-      {heading && (
+      {/* The Add CVs page draws its own heading, the focus target after a save: one heading per step (AIV-P1-453). */}
+      {heading && current !== 'import' && (
         <div className="mt-6 flex flex-wrap items-baseline gap-x-4">
           <h2 className="font-display text-section text-text">{heading}</h2>
           {onDescription && onEditDescription && (
