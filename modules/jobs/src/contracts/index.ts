@@ -165,6 +165,7 @@ export {
   dayIn,
 } from '../domain/applications.ts';
 export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
+export { asksApplicantsToPay, indexableJobs, jobPosting, listingAsksToPay } from '../domain/seo.ts';
 export type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 
 /**
