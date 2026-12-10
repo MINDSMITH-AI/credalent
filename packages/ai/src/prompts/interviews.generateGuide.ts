@@ -4,8 +4,8 @@ import { asksProtectedTrait } from './assessment.suggestQuestions.ts';
 
 // "Interview guide from evidence gaps" (AIV-P2-003), ADR-006 point 2: for at most three of an interview's evidence
 // gaps, a candidate-facing description, two or three questions and one optional live task with its AI-use policy,
-// each citing the evidence it probes, grounded in its cited lines and the job's domain pack. The competency's name and
-// rubric meaning are not sent (AIV-P2-131): live, gpt-main copied their words into questions.
+// each citing the evidence it probes, grounded in its cited lines and the job's domain pack. A gap's line carries no
+// competency name or rubric meaning (AIV-P2-131): live, gpt-main copied their words into questions.
 // Question structure adapted from FoloUp's generate-questions.ts (MIT, THIRD_PARTY_NOTICES.md): open-ended, at most 30
 // words; a description of at most 50 words. A guide is guidance for a person: it changes no score, stage or
 // rank (AGENTS.md 1.5). A citation of a source the model was not given rejects the whole answer, which is asked for
@@ -40,22 +40,19 @@ export const GENERATE_GUIDE_SYSTEM = [
   'from 12% to 5% across two warehouses", no question asks about routing, forecasting, cost or reliability). Two',
   'questions make a complete part: write a third only when the cited line has a third thing to ask about, a further',
   'figure, tool or task it states (never how something was monitored, measured or decided before or after what the',
-  'line says, and never a theme such as cost, quality or reliability the line does not name). A',
-  'figure the line states is never asked about through metrics, methods or decisions the line does not name. At least',
-  'one question asks for the thing the',
-  'gap\'s notes say would change the evidence and still names the work of its cited line (for the notes "the evaluation',
-  'set and how its answers were graded" on a line about raising answer accuracy from 71% to 88%: "How was the',
-  'evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"), or, with no such',
-  'note, what its limit says is',
-  'missing. A question never speaks of "your evidence", "your claim", a level or a score: it asks about the work',
-  'itself. The name of an employer,',
-  'client, school or other organisation is never in a question or a note: say "that client", "that role" or "that',
+  'line says, and never a theme such as cost, quality or reliability the line does not name). A figure the line',
+  'states is never asked about through metrics, methods or decisions the line does not name. At least one question',
+  "asks for the thing the gap's notes say would change the evidence and still names the work of its cited line (for",
+  'the notes "the evaluation set and how its answers were graded" on a line about raising answer accuracy from 71% to',
+  '88%: "How was the evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"),',
+  'or, with no such note, what its limit says is missing. A question never speaks of "your evidence", "your claim", a',
+  'level or a score: it asks about the work itself. The name of an employer, client, school or other organisation is',
+  'never in a question or a note: say "that client", "that role" or "that',
   `team". Each question has strongAnswer and weakAnswer, at most ${MAX_GUIDE_NOTE_WORDS} words each, naming what an answer must show`,
   'about the cited evidence (never calling an answer vague or generic), and citations.',
   `description, at most ${MAX_DESCRIPTION_WORDS} words to the candidate, in the second person ("In this part you will walk us`,
   'through ..."), saying in its own words which work of the cited line this part covers. Like a question, it names',
-  'nothing the line does not state, and it never copies a phrase of these instructions.',
-  'It never states a score, a',
+  'nothing the line does not state, and it never copies a phrase of these instructions. It never states a score, a',
   'strength, a level, a source label, the words "gap", "claim", "proven" or "verified", or any judgement.',
   'liveTask, one short task the candidate can work through in the interview. Give one for every gap whose work can be',
   'practised in 5 to 20 minutes: a rate or a latency the line states can be diagnosed with made-up numbers (a line',

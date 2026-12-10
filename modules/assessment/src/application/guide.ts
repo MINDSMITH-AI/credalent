@@ -72,14 +72,14 @@ export type GuidePorts = {
 
 /**
  * What the model reads for each gap, labelled `C1`, `C2`, ... so no opaque id reaches the model: its levels and its
- * sources, never its competency's name or meaning, whose words the model copied into questions (AIV-P2-131); the
- * label maps back to the competency, so the guide shows the rubric's own name. Each cited evidence item's excerpt is a
- * source; a competency with no evidence item is a source of its own (its rubric line); the items' limits and the
- * mapping's "What would change this" checks follow as one notes source a gap, after every evidence source, so an item
- * keeps its label whatever notes there are. `labels` maps each label back to its gap.
+ * sources. The gap's line carries no competency name or meaning, whose words the model copied into questions
+ * (AIV-P2-131); the label maps back to the competency, so the guide shows the rubric's own name. Each cited evidence
+ * item's excerpt is a source; a competency with no evidence item is a source of its own (its rubric line); the items'
+ * limits and the mapping's "What would change this" checks follow as one notes source a gap, after every evidence
+ * source, so an item keeps its label whatever notes there are. `labels` maps each label back to its gap.
  */
 // shortcut: the same sources as assessment.suggestQuestions builds in questions.ts, kept apart while that prompt is
-// being reworked (AIV-P1-215 dropped the meaning the guide needs); share one builder once both settle.
+// being reworked; share one builder once both settle.
 export function guidePrompt(
   gaps: readonly Gap[],
   rubric: readonly { id: string; name: string; evidenceExpected: string }[],
@@ -100,6 +100,8 @@ export function guidePrompt(
           evidence: `${item.strength}, ${item.provenance}`,
         }))
       : [
+          // shortcut: a gap with no evidence item cites its rubric line, name and meaning, so its questions are written
+          // from them (AIV-P2-131); no eval case covers it yet. Add one before pilot recruiters see such gaps.
           {
             source: {
               id: competencySourceId(gap.competencyId),
