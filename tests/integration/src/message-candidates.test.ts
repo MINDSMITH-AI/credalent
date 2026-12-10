@@ -1,0 +1,399 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAssessment } from '@credalent/assessment/composition';
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
+import { createDb, uuidv7, withWorkspace, type Db } from '@credalent/db';
+import type { DecisionsContract } from '@credalent/decisions';
+import { createDecisions } from '@credalent/decisions/composition';
+import { createEvidence } from '@credalent/evidence/composition';
+import type { IntakeContract } from '@credalent/intake';
+import { createIntake } from '@credalent/intake/composition';
+import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { emailsForCandidate } from '@credalent/notifications/composition';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { createWorkspaces } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { recordDecisions } from '../../../apps/web/src/features/decision-pack/services/recordDecisions.ts';
+import type { MessageInput } from '../../../apps/web/src/features/message-candidates/domain/message.ts';
+import { MessageRefused } from '../../../apps/web/src/features/message-candidates/services/recipients.ts';
+import { copyIn, previewIn, sendIn } from '../../../apps/web/src/features/message-candidates/services/send.ts';
+
+// AIV-P2-073, AIV-P2-074: Message candidates against real PostgreSQL as the non-owner aivera_app role (ADR-004,
+// ADR-005), through the web app's own send, preview and copy with the real modules behind them: decision emails go only
+// to people with that recorded decision, a recruiter's message only to this job's applicants, never with a name or a
+// score in the subject, once per person, each audited last; nothing is queued when a decision is recorded; a copied
+// email queues nothing. Synthetic cast only (docs/00-product/personas.md).
+
+// What apps/web's server code reads of the environment and the identity provider; the database and modules are real.
+const web = vi.hoisted(() => ({ db: (): unknown => null, outbound: 'on' as 'on' | 'off' }));
+vi.mock('../../../apps/web/src/server/env.ts', () => ({
+  env: () => ({
+    APP_ENV: 'local',
+    OUTBOUND: web.outbound,
+    AUTH_URL: 'https://credalent.example',
+    NOTIFICATIONS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  }),
+}));
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db() }));
+// The page refresh after recording, which needs a Next.js request.
+vi.mock('../../../apps/web/node_modules/next/cache.js', () => ({ revalidatePath: () => undefined }));
+vi.mock('../../../apps/web/src/server/auth.ts', () => ({
+  // The web app's "Record decisions" runs as Ayesha, signed in, in her active workspace.
+  getSessionUserId: async () => AYESHA,
+  sessionProof: async () => null,
+  getIdentity: () => ({
+    getUser: async (id: string) =>
+      id === AYESHA ? { id, displayName: 'Ayesha Perera', email: 'ayesha.perera@example.com' } : null,
+  }),
+}));
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
+
+const AYESHA = '0190d4a2-0000-7000-8000-00000000a7e5'; // admin of Meridian Talent
+const HASSAN = '0190d4a2-0000-7000-8000-0000000a55a0'; // the job's hiring owner
+const RAMI = '0190d4a2-0000-7000-8000-00000000fa21'; // interviewer, granted the job
+const OMAR = '0190d4a2-0000-7000-8000-00000000a6e0'; // admin of another workspace
+const NOW = new Date('2026-11-18T08:00:00.000Z');
+const SUBJECT = 'An update on your application: Senior AI Engineer';
+const now = () => NOW;
+
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let workspaces: WorkspacesContract;
+let decisions: DecisionsContract;
+let intake: IntakeContract;
+let w1: string;
+let w2: string;
+let jobId: string;
+let otherJobId: string;
+let packId: string;
+/** Application ids on "Senior AI Engineer", by first name; Daniel applied to another job only. */
+const apps: Record<string, string> = {};
+const people: Record<string, string> = {};
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
+  workspaces.withWorkspace({ userId }, workspaceId, fn);
+
+const message = (over: Partial<MessageInput> = {}): MessageInput => ({
+  jobId,
+  kind: 'advance',
+  packId,
+  applicationIds: [apps['Sara'], apps['Arjun'], apps['Huda']].map(String),
+  subject: SUBJECT,
+  text: 'Good news about your application for [Job]. The hiring team would like to meet you in [Round details].',
+  ...over,
+});
+const send = (input: MessageInput, sendId = uuidv7(), userId = AYESHA) =>
+  as(userId, w1, (ctx) => sendIn(ctx, { ...input, sendId }));
+
+type Row = { template: string; candidate_id: string; job_id: string; caused_by: string };
+const queued = () =>
+  admin.execute<Row>(sql`select template, candidate_id, job_id, caused_by from notifications.message
+    where template in ('decision-advance', 'decision-not-advanced', 'recruiter-message') order by created_at, id`);
+const audits = (action: string) =>
+  admin.execute<{ actor_id: string; subject_id: string; after: Record<string, string>; seq: string }>(
+    sql`select actor_id, subject_id, after, seq from audit.entry where action = ${action} order by seq`,
+  );
+/** Everything a send could write: candidate emails, queued events and their audit entries. */
+const written = async () =>
+  (
+    await admin.execute<Record<string, number>>(sql`select
+      (select count(*)::int from notifications.message) as emails,
+      (select count(*)::int from notifications.outbox) as events,
+      (select count(*)::int from audit.entry where action like 'candidate.email%') as audits`)
+  )[0];
+const refuses = async (attempt: () => Promise<unknown>, error: MessageRefused['error']) => {
+  const before = await written();
+  await expect(attempt()).rejects.toMatchObject({ error });
+  expect(await written()).toEqual(before);
+};
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  execFileSync(process.execPath, [dbCli, 'migrate'], {
+    env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
+  });
+  app = createDb(urlFor('aivera_app'), { max: 4 });
+  web.db = () => app;
+  const audit = createAudit(app, now);
+  workspaces = createWorkspaces(app, audit);
+  const jobs = createJobs(workspaces, audit, now);
+  intake = createIntake(workspaces, createCandidates(workspaces, now), jobs, displayNamesInWorkspace, audit, now);
+  const evidence = createEvidence(workspaces, audit, now);
+  const assessment = createAssessment(workspaces, audit, jobs, now);
+  decisions = createDecisions(workspaces, jobs, assessment, audit, now);
+  const newWorkspace = async (name: string, creatorUserId: string) =>
+    (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId })).id;
+  w1 = await newWorkspace('Meridian Talent', AYESHA);
+  w2 = await newWorkspace('Gulf Talent Partners', OMAR);
+  await as(AYESHA, w1, async (ctx) => {
+    await ctx.tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
+      (${w1}, ${HASSAN}, 'hiring_owner', 'active'), (${w1}, ${RAMI}, 'interviewer', 'active')`);
+    const newJob = (title: string) =>
+      jobs.createJob(ctx, {
+        title,
+        jobType: 'ai_llm_engineering',
+        description: `${title}, synthetic.`,
+        synthetic: true,
+        hiringOwnerUserId: HASSAN,
+      });
+    ({ id: jobId } = await newJob('Senior AI Engineer'));
+    ({ id: otherJobId } = await newJob('QA Automation Lead'));
+    await workspaces.grantJobAccess(ctx, { userId: RAMI, jobId });
+    const saved = await jobs.saveRubric(ctx, jobId, {
+      successStatement: 'Ships reliable AI features.',
+      competencies: [
+        {
+          name: 'LLM systems in production',
+          evidenceExpected: 'A repository',
+          weightPercent: 100,
+          levelNeeded: 3,
+          type: 'mandatory',
+          origin: 'from_description',
+        },
+      ],
+    });
+    const sent = await jobs.submitRubric(ctx, saved.id);
+    await jobs.approveRubric(ctx, sent.id, 'Synthetic: approved for the test.', { revision: sent.revision });
+    const rubric = await createApprovedRubricReads().approvedRubric(ctx.tx, w1, jobId);
+    if (!rubric) throw new Error('No approved rubric');
+    const cast = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori', 'Maria Santos', 'Priya Nair'];
+    for (const name of cast) {
+      const first = name.split(' ')[0] ?? name;
+      const { personId } = await intake.receiveApplication(ctx, {
+        jobId,
+        person: {
+          displayName: name,
+          identifiers: [{ type: 'email', value: `${first.toLowerCase()}@example.com` }],
+          synthetic: true,
+        },
+        source: 'careers_page',
+      });
+      people[first] = personId;
+      await assessment.assessCandidate(ctx, {
+        candidateId: personId,
+        jobId,
+        rubric: { versionId: rubric.id, competencies: rubric.competencies },
+        evidence: await evidence.listEvidenceForCandidate(ctx, personId, jobId),
+      });
+    }
+    // Daniel Novak applied to another job only.
+    const daniel = await intake.receiveApplication(ctx, {
+      jobId: otherJobId,
+      person: {
+        displayName: 'Daniel Novak',
+        identifiers: [{ type: 'email', value: 'daniel@example.com' }],
+        synthetic: true,
+      },
+      source: 'careers_page',
+    });
+    people['Daniel'] = daniel.personId;
+    for (const a of [
+      ...(await intake.listApplicationsForJob(ctx, jobId)),
+      ...(await intake.listApplicationsForJob(ctx, otherJobId)),
+    ])
+      apps[a.displayName?.split(' ')[0] ?? ''] = a.applicationId;
+    ({ packId } = await decisions.createPack(ctx, {
+      reason: 'Shortlist for the hiring decision',
+      jobId,
+      name: 'Round 2 shortlist: Senior AI Engineer',
+      members: cast.map((name) => ({ candidateId: String(people[name.split(' ')[0] ?? '']) })),
+    }));
+  });
+}, 180_000);
+
+afterAll(async () => {
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+describe('Scenario: The pack points to the drafts, nothing is sent', () => {
+  // SAFETY: mutation check: queued a decision email per decision in the web app's recordDecisions -> this test failed
+  it('recording the decisions in the web app queues no email to any candidate', async () => {
+    const before = await written();
+    const recorded = await recordDecisions({
+      packId,
+      decisions: [
+        { candidateId: people['Sara'], decision: 'advance', reason: 'Strong evaluation work' },
+        { candidateId: people['Arjun'], decision: 'advance', reason: 'Clear production record' },
+        { candidateId: people['Huda'], decision: 'advance', reason: 'Arabic NLP depth' },
+        { candidateId: people['Maria'], decision: 'do_not_advance', reason: 'No production evidence' },
+        { candidateId: people['Priya'], decision: 'hold', reason: 'Waiting for the cost evidence' },
+      ],
+    });
+    expect(recorded).toMatchObject({ ok: true });
+    expect((await written())?.emails).toBe(before?.emails);
+    expect(await queued()).toEqual([]);
+  });
+});
+
+describe('Scenario Outline: Only people with that recorded decision', () => {
+  // SAFETY: mutation check: dropped the recorded-decision check in recipientsOf -> Priya and Sara rows failed
+  it.each([
+    ['Daniel', 'no recorded decision (and no application on this job)'],
+    ['Priya', 'the recorded decision "Hold"'],
+    ['Sara', '"Advance to Round 2"'],
+  ])('%s, with %s, is refused "Decision: not taken forward" and nothing is queued', async (name) => {
+    await refuses(
+      () =>
+        send(
+          message({
+            kind: 'not_advanced',
+            applicationIds: [String(apps['Maria']), String(apps[name])],
+            text: 'Thank you for applying for [Job].',
+          }),
+        ),
+      'recipients',
+    );
+  });
+});
+
+describe('Scenario: Someone not on this job', () => {
+  // SAFETY: mutation check: dropped the recipient-on-job check in recipientsOf -> this test failed
+  it('refuses the whole own message when one person has no application on the job', async () => {
+    await refuses(
+      () =>
+        send(
+          message({
+            kind: 'own',
+            packId: null,
+            applicationIds: [String(apps['Sara']), String(apps['Daniel'])],
+            subject: 'Interview dates have moved: Senior AI Engineer',
+            text: 'Dear [First name], the dates moved.',
+          }),
+        ),
+      'recipients',
+    );
+  });
+});
+
+describe('Scenario: The decision and the next step only', () => {
+  // SAFETY: mutation check: dropped the subject check in recipientsOf -> this test failed
+  it.each(['Sara, you scored 75', 'News for [First name]'])(
+    'refuses the subject "%s" and queues nothing',
+    async (subject) => {
+      await refuses(() => send(message({ subject })), 'subject');
+    },
+  );
+
+  it('the preview is the person’s own email: the decision and the next step, filled for them, writing nothing', async () => {
+    const before = await written();
+    const preview = await as(AYESHA, w1, (ctx) =>
+      previewIn(ctx, { ...message(), applicationId: String(apps['Sara']) }),
+    );
+    expect(preview.subject).toBe(SUBJECT);
+    expect(preview.text).toContain('Dear Sara,');
+    expect(preview.text).toContain('Good news about your application for Senior AI Engineer.');
+    expect(preview.text).not.toMatch(/Arjun|Huda|Maria|score|Strong evaluation work/);
+    expect(await written()).toEqual(before);
+  });
+});
+
+describe('Scenario Outline: Only a recruiter or admin on the job sends', () => {
+  it.each([
+    [RAMI, 'an interviewer on the job'],
+    [HASSAN, 'the job’s hiring owner'],
+  ])('%s, %s, gets 403 and nothing is queued', async (userId) => {
+    const before = await written();
+    await expect(send(message(), uuidv7(), userId)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await written()).toEqual(before);
+  });
+});
+
+describe('Scenario: Review and send the advance emails', () => {
+  it('queues one email per person with only their details, their ids on the row, each audited last', async () => {
+    const sent = await send(message());
+    expect(sent).toBe(3);
+    const rows = await queued();
+    expect(rows.map((r) => [r.template, r.candidate_id, r.job_id, r.caused_by])).toEqual(
+      ['Sara', 'Arjun', 'Huda'].map((n) => ['decision-advance', people[n], jobId, packId]),
+    );
+    const entries = await audits('candidate.emailed');
+    expect(entries.map((e) => [e.actor_id, e.subject_id, e.after['template'], e.after['jobId']])).toEqual(
+      ['Sara', 'Arjun', 'Huda'].map((n) => [AYESHA, people[n], 'decision-advance', jobId]),
+    );
+    // The audit entries are the last writes of the transaction: after the last queued email's outbox event.
+    const [last] = await admin.execute<{ seq: string }>(
+      sql`select max(seq)::text as seq from audit.entry where action <> 'candidate.emailed'`,
+    );
+    expect(entries.every((e) => BigInt(e.seq) > BigInt(last?.seq ?? '0'))).toBe(true);
+    expect(JSON.stringify(entries)).not.toMatch(/example\.com|Sara|Good news/);
+  });
+
+  it('each candidate’s timeline lists their email, and RLS hides it from another workspace with the filter removed', async () => {
+    const mine = await as(AYESHA, w1, (ctx) => emailsForCandidate(ctx, String(people['Sara'])));
+    expect(mine.map((e) => [e.template, e.jobId, e.status])).toEqual([['decision-advance', jobId, 'queued']]);
+    // Another workspace's context, asking for w1's rows by w1's id: the tenant policy alone must hide them.
+    const leaked = await withWorkspace(app, w2, (tx) =>
+      tx.execute(sql`select id from notifications.message where candidate_id = ${people['Sara']}`),
+    );
+    expect([...leaked]).toEqual([]);
+  });
+});
+
+describe('Scenario: Sending twice sends once', () => {
+  it('two Sends of the same decision emails at once queue one per person', async () => {
+    const results = await Promise.allSettled([
+      send(message({ kind: 'not_advanced', applicationIds: [String(apps['Maria'])], text: 'Thank you.' })),
+      send(message({ kind: 'not_advanced', applicationIds: [String(apps['Maria'])], text: 'Thank you.' })),
+    ]);
+    expect(results.some((r) => r.status === 'fulfilled')).toBe(true);
+    const maria = (await queued()).filter((r) => r.candidate_id === people['Maria']);
+    expect(maria).toHaveLength(1);
+    expect((await audits('candidate.emailed')).filter((e) => e.subject_id === people['Maria'])).toHaveLength(1);
+    // And a later Send, from the page opened again, queues nothing more.
+    expect(
+      await send(message({ kind: 'not_advanced', applicationIds: [String(apps['Maria'])], text: 'Thank you.' })),
+    ).toBe(0);
+  });
+
+  it('a recruiter’s own message repeated with its send id queues nothing more; greeting each by first name', async () => {
+    const own = message({
+      kind: 'own',
+      packId: null,
+      subject: 'Interview dates have moved: Senior AI Engineer',
+      text: 'Round 2 interviews have moved to the week of 1 December.',
+    });
+    const sendId = uuidv7();
+    expect(await send(own, sendId)).toBe(3);
+    expect(await send(own, sendId)).toBe(0);
+    const preview = await as(AYESHA, w1, (ctx) => previewIn(ctx, { ...own, applicationId: String(apps['Huda']) }));
+    expect(preview.text).toContain('Dear Huda,');
+    expect(preview.text).toContain('INTERVIEW DATES HAVE MOVED');
+  });
+});
+
+describe('Scenario: Email is off in the pilot', () => {
+  it('"Copy email" gives the person’s subject and text, queues nothing, and is audited as copied', async () => {
+    web.outbound = 'off';
+    try {
+      const before = await written();
+      const copied = await as(AYESHA, w1, (ctx) => copyIn(ctx, { ...message(), applicationId: String(apps['Arjun']) }));
+      expect(copied.subject).toBe(SUBJECT);
+      expect(copied.text).toContain('Dear Arjun,');
+      expect(copied.text).toContain('Ask us to delete your data: https://credalent.example/l/delete/');
+      const after = await written();
+      expect([after?.emails, after?.events]).toEqual([before?.emails, before?.events]);
+      const entries = await audits('candidate.email_copied');
+      expect(entries.map((e) => [e.actor_id, e.subject_id, e.after['template']])).toEqual([
+        [AYESHA, people['Arjun'], 'decision-advance'],
+      ]);
+      // Sending is refused where email is off.
+      await refuses(() => send(message()), 'emailOff');
+    } finally {
+      web.outbound = 'on';
+    }
+  });
+});

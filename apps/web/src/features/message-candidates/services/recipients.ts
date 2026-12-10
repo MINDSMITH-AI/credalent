@@ -81,7 +81,7 @@ export async function recipientsOf(ctx: WorkspaceContext, input: MessageInput) {
   const applicants = new Map((await getIntake().listApplicationsForJob(ctx, job.id)).map((a) => [a.applicationId, a]));
   const people = [...new Set(input.applicationIds)].map((id) => applicants.get(id));
   // SAFETY: someone with no application on this job refuses the whole send (AIV-P2-074).
-  // SAFETY: mutation check: dropped this check -> message.test.ts "Someone not on this job" failed
+  // SAFETY: mutation check: commented this check out -> tests/integration message-candidates.test.ts "Someone not on this job" failed
   if (people.some((p) => !p)) throw new MessageRefused('recipients');
   const t = await translator();
   let cause: string | null = null;
@@ -93,7 +93,7 @@ export async function recipientsOf(ctx: WorkspaceContext, input: MessageInput) {
       pack.decisions.filter((d) => d.decision === DECISION_OF[input.kind as 'advance']).map((d) => d.candidateId),
     );
     // SAFETY: a decision email goes only to a person whose recorded decision is that one; a Hold has none.
-    // SAFETY: mutation check: dropped this check -> message.test.ts "Only people with that recorded decision" failed
+    // SAFETY: mutation check: commented this check out -> tests/integration message-candidates.test.ts "Only people with that recorded decision" (Priya, Sara) failed
     if (people.some((p) => !p || !decided.has(p.personId))) throw new MessageRefused('recipients');
     cause = pack.id;
     round = (await roundOf(ctx, t, pack)) ?? t('messageCandidates.nextStage');
@@ -114,7 +114,7 @@ export async function recipientsOf(ctx: WorkspaceContext, input: MessageInput) {
     ];
   });
   // SAFETY: no name or score in the subject line, checked after each person's fields are filled.
-  // SAFETY: mutation check: dropped this check -> message.test.ts "The decision and the next step only" failed
+  // SAFETY: mutation check: commented this check out -> tests/integration message-candidates.test.ts "refuses the subject" failed
   if (recipients.some((r) => subjectProblem(r.subject, names))) throw new MessageRefused('subject');
   const template = TEMPLATE[input.kind];
   /** One person's email: their own fields and the signed delete-data link only. */
