@@ -2,10 +2,11 @@ import { detectUnusualContent } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
 import { log } from '@credalent/observability';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import type { JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { EvidenceError, type EvidenceItem, type EvidenceSource, type Strength } from '../domain/evidence.ts';
 import {
   AUTHORSHIP_LIMIT,
+  authorshipCheckOf,
   authorshipExcerpt,
   authorshipShare,
   classifyAuthorship,
@@ -34,6 +35,7 @@ import {
   type MergedPullRequest,
   isStale,
   type RepositoryReadStatus,
+  type AuthorshipCheck,
 } from '../domain/repository.ts';
 import {
   gradeTargets,
@@ -169,6 +171,11 @@ export type RepositoryReadStore = {
    */
   insertOrGet(source: EvidenceSource, read: RepositoryRead): Promise<string | null>;
   find(workspaceId: string, sourceId: string): Promise<{ read: RepositoryRead; source: EvidenceSource } | null>;
+  /** Every repository read of the listed candidates, pending ones included, with its source label, oldest first. */
+  listForCandidates(
+    workspaceId: string,
+    candidateIds: readonly string[],
+  ): Promise<{ read: RepositoryRead; source: EvidenceSource }[]>;
   /** The candidate's repository reads that are no longer pending, with their sources, locked for this transaction. */
   lockForCandidate(
     workspaceId: string,
@@ -215,7 +222,7 @@ export type RepositoryReadStore = {
   }>;
 };
 
-export type RepositoryPorts = Pick<Ports, 'publishRecorded' | 'authorize' | 'newId' | 'now'> & {
+export type RepositoryPorts = Pick<Ports, 'publishRecorded' | 'authorize' | 'candidateJob' | 'newId' | 'now'> & {
   readStoreFor(tx: Tx): RepositoryReadStore;
   /** Writes `RepositoryReadRequested.v1` to the outbox in `tx`. */
   publishReadRequested(tx: Tx, source: EvidenceSource): Promise<void>;
@@ -243,6 +250,15 @@ export type RepositoryReadView = Omit<RepositoryRead, 'githubLogin' | 'emails' |
   share: { numerator: number; denominator: number } | null;
   authorship: AuthorshipClass | null;
   strengthCap: Strength | null;
+};
+
+/** One repository of a job's candidate with its authorship outcome: no commit message, file, login or email (AGENTS.md 1.9). */
+export type AuthorshipCheckView = {
+  candidateId: string;
+  sourceId: string;
+  /** The repository's name as the read stored it (the source label). */
+  repository: string;
+  check: AuthorshipCheck;
 };
 
 const CHECK_METHOD = 'Commit history';
@@ -411,7 +427,7 @@ export async function queueArrivalReads(ports: ArrivalPorts, tx: Tx, workspaceId
 }
 
 export function repositoryReadUseCases(ports: RepositoryPorts) {
-  const { readStoreFor, publishRefreshRequested, authorize, now } = ports;
+  const { readStoreFor, publishRefreshRequested, authorize, candidateJob, now } = ports;
   return {
     /** Stores a pending repository source and asks the worker to read it (`evidence.repository.read`). */
     async requestRepositoryRead(
@@ -436,6 +452,38 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
         authorship: cls,
         strengthCap: cls && strengthCapOf(cls, githubLogin !== null),
       };
+    },
+
+    async listAuthorshipChecks(
+      ctx: WorkspaceContext,
+      jobId: string,
+      candidateIds: readonly string[],
+    ): Promise<AuthorshipCheckView[]> {
+      // Only candidates with an application on the job count, and the first one's stored application names the job the
+      // context is authorised against: an ungranted hiring owner or interviewer finds none and is refused (ADR-005 point 6).
+      // shortcut: one application lookup per candidate; batch it in intake's resolver if a job's list passes ~200 people.
+      // No candidates, nothing to read or leak: a granted hiring owner on a job with no one ranked yet gets an empty panel.
+      if (candidateIds.length === 0) return [];
+      const onJob: string[] = [];
+      let resource: JobResource | undefined;
+      for (const id of new Set(candidateIds)) {
+        const job = await candidateJob(ctx, id, jobId);
+        if (!job) continue;
+        resource ??= job;
+        onJob.push(id);
+      }
+      await authorize(ctx, 'candidate.view', resource);
+      const reads = await readStoreFor(ctx.tx).listForCandidates(ctx.workspaceId, onJob);
+      return reads.map(({ read, source }) => ({
+        candidateId: read.candidateId,
+        sourceId: read.sourceId,
+        repository: source.label,
+        check: authorshipCheckOf({
+          status: read.status,
+          githubLogin: read.githubLogin,
+          authorship: authorshipOf(read),
+        }),
+      }));
     },
 
     /** Queues `evidence.repository.refresh-stale` for the candidate on the job (`RepositoryRefreshRequested.v1`). */

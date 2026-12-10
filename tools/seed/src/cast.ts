@@ -483,6 +483,83 @@ export type CastEvidence = {
 const repo = (handle: string, name: string) => `https://code.credalent.example/${handle}/${name}`;
 
 /**
+ * The stored repository reads of Senior AI Engineer applicants (AIV-P1-106), one per authorship outcome, so the Evidence
+ * page's "Authorship checks" runs on the seed: the numbers and statuses the reader would have stored, never fetched
+ * (the URLs are synthetic hosts). A label that matches a repository source above attaches to it; the others are stored
+ * with it and carry no item, so a fork or an inaccessible repository backs nothing (AGENTS.md 1.6).
+ */
+export type CastRepositoryRead = {
+  candidate: string;
+  label: string;
+  url: string;
+  /** Null: the candidate supplied none, so only emails matched commits. */
+  githubLogin: string | null;
+  status: 'pending' | 'read' | 'not_accessible' | 'fork';
+  authored?: number;
+  total?: number;
+};
+export const REPOSITORY_READS: CastRepositoryRead[] = [
+  {
+    candidate: 'Sara Al Qahtani',
+    label: 'llm-eval-harness',
+    url: repo('sara', 'llm-eval-harness'),
+    githubLogin: 'sara-credalent-example',
+    status: 'read',
+    authored: 412,
+    total: 460,
+  },
+  {
+    candidate: 'Priya Nair',
+    label: 'ticket-router',
+    url: repo('priya', 'ticket-router'),
+    githubLogin: null,
+    status: 'read',
+    authored: 150,
+    total: 160,
+  },
+  {
+    candidate: 'Arjun Menon',
+    label: 'queue library',
+    url: repo('arjun', 'queue'),
+    githubLogin: 'arjun-credalent-example',
+    status: 'read',
+    // 83 of 249 is a third: 58 of 249 is just under a quarter and would read as a small share.
+    authored: 83,
+    total: 249,
+  },
+  {
+    candidate: 'Huda Al Mansoori',
+    label: 'rag-kit',
+    url: repo('huda', 'rag-kit'),
+    githubLogin: 'huda-credalent-example',
+    status: 'read',
+    authored: 3,
+    total: 18,
+  },
+  {
+    candidate: 'Omar Al Suwaidi',
+    label: 'rag-kit',
+    url: repo('omar', 'rag-kit'),
+    githubLogin: 'omar-credalent-example',
+    status: 'fork',
+  },
+  {
+    candidate: 'Daniel Novak',
+    label: 'support-search',
+    url: repo('daniel', 'support-search'),
+    githubLogin: 'daniel-credalent-example',
+    status: 'not_accessible',
+  },
+  {
+    candidate: 'Rana Malik',
+    label: 'search-eval',
+    url: repo('rana', 'search-eval'),
+    githubLogin: 'rana-credalent-example',
+    status: 'pending',
+  },
+];
+
+/**
  * The Senior AI Engineer evidence of the three candidates the Candidate and Compare artboards show (Sara Al Qahtani,
  * Arjun Menon, Huda Al Mansoori), one item per competency the artboards cite, and of Rana Malik, the Calibrate
  * artboard's "#19". A competency an artboard marks as having nothing stated (Arjun's Arabic NLP)

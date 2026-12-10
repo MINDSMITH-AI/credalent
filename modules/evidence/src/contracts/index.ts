@@ -27,7 +27,12 @@ import type {
 } from '../application/requests.ts';
 import type { portalUseCases } from '../application/portal.ts';
 import type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
-import type { RepositoryReadView, RequestRepositoryReadInput, SkillGradeView } from '../application/repositoryRead.ts';
+import type {
+  AuthorshipCheckView,
+  RepositoryReadView,
+  RequestRepositoryReadInput,
+  SkillGradeView,
+} from '../application/repositoryRead.ts';
 import type { CompetencyLink, SourceDescription } from '../domain/evidence.ts';
 import type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.ts';
 
@@ -62,11 +67,21 @@ export type { Comparison, ComparisonOutcome } from '../domain/corroboration.ts';
 export type { EvidenceSearchHit, EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
 export { DUPLICATE_RESOLUTIONS, NEAR_DUPLICATE_THRESHOLD } from '../domain/fingerprint.ts';
 export type { DuplicateFlag, DuplicateResolution } from '../domain/fingerprint.ts';
-export type { RepositoryReadView, RequestRepositoryReadInput, SkillGradeView } from '../application/repositoryRead.ts';
+export type {
+  AuthorshipCheckView,
+  RepositoryReadView,
+  RequestRepositoryReadInput,
+  SkillGradeView,
+} from '../application/repositoryRead.ts';
 export { COVERAGE_GAPS, GRADE_REASONS, SKILL_GRADES, SKILL_SIGNALS_VERSION } from '../domain/skill-signals/classify.ts';
 export type { Citation, CoverageGap, GradeReason, SkillGrade } from '../domain/skill-signals/classify.ts';
 export { parseRepositoryUrl } from '../domain/repository.ts';
-export type { AuthorshipClass, RepositoryReadStatus } from '../domain/repository.ts';
+export type {
+  AuthorshipCheck,
+  AuthorshipClass,
+  AuthorshipOutcome,
+  RepositoryReadStatus,
+} from '../domain/repository.ts';
 export type {
   DraftedAsks,
   EvidenceRequest,
@@ -387,6 +402,18 @@ export interface EvidenceContract {
    * Admins and recruiters.
    */
   getRepositoryRead(ctx: WorkspaceContext, sourceId: string): Promise<RepositoryReadView | null>;
+  /**
+   * The repository reads of the job's candidates among `candidateIds`, each with its authorship outcome (AIV-P1-106):
+   * one of `AuthorshipOutcome`, from the stored status and commit numbers only. A fork or an inaccessible repository
+   * carries no numbers and so counts nothing. A candidate with no application on the job is left out; a hiring owner or
+   * interviewer needs a grant on the job (`candidate.view`: `ForbiddenError` otherwise, returning nothing). Reads only:
+   * it changes no score, stage, rank or visibility.
+   */
+  listAuthorshipChecks(
+    ctx: WorkspaceContext,
+    jobId: string,
+    candidateIds: readonly string[],
+  ): Promise<AuthorshipCheckView[]>;
   /**
    * Stores a pending `cv` source (label "CV") for an uploaded CV file and queues its parse (`CvParseRequested.v1`). The
    * worker parses it only once the files module has settled the file clean (FileClean.v1); every statement becomes a

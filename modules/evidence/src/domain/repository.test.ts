@@ -7,6 +7,7 @@ import {
   confirmedLoginOf,
   heldByLoginCap,
   isStale,
+  authorshipCheckOf,
   authorshipExcerpt,
   authorshipShare,
   classifyAuthorship,
@@ -297,4 +298,69 @@ describe('heldByLoginCap and confirmedLoginOf (AIV-P1-187)', () => {
       expect(confirmedLoginOf(login)).toBeNull();
     },
   );
+});
+
+// AIV-P1-106: one outcome per stored status and measure band, from stored numbers only.
+
+const commits = (authoredCount: number, total: number, over: Partial<Authorship> = {}): Authorship => ({
+  totalCommits: total,
+  authoredCommits: authoredCount,
+  generatedOnlyCommits: 0,
+  generatedChecked: 0,
+  truncated: false,
+  ...over,
+});
+const readOf = (stored: Authorship, githubLogin: string | null = 'sara-credalent-example') =>
+  authorshipCheckOf({ status: 'read', githubLogin, authorship: stored });
+
+describe('authorshipCheckOf', () => {
+  it.each([
+    ['clear with a login', readOf(commits(412, 460)), 'own'],
+    ['clear with no login', readOf(commits(150, 160), null), 'unclear'],
+    ['exactly three quarters', readOf(commits(3, 4)), 'own'],
+    ['shared', readOf(commits(83, 249)), 'shared'],
+    ['58 of 249 is just under a quarter', readOf(commits(58, 249)), 'small'],
+    ['exactly a quarter', readOf(commits(1, 4)), 'shared'],
+    ['small', readOf(commits(3, 18)), 'small'],
+    ['no commits at all', readOf(commits(0, 0)), 'small'],
+    [
+      'generated-only commits left out of the share',
+      readOf(commits(100, 100, { generatedOnlyCommits: 90, generatedChecked: 100 })),
+      'small',
+    ],
+    ['a truncated listing keeps its band', readOf(commits(5000, 5000, { truncated: true })), 'own'],
+  ])('%s -> %s', (_name, check, outcome) => {
+    expect(check.outcome).toBe(outcome);
+  });
+
+  it('quotes the stored numbers for a read repository', () => {
+    expect(readOf(commits(412, 460, { truncated: true })).counts).toEqual({
+      totalCommits: 460,
+      authoredCommits: 412,
+      generatedOnlyCommits: 0,
+      truncated: true,
+    });
+  });
+
+  // SAFETY: mutation check: classify a fork by its stored commits like a read repository -> 'a fork and an inaccessible repository carry no numbers' failed
+  it('a fork and an inaccessible repository carry no numbers, even when numbers are stored', () => {
+    for (const [status, outcome] of [
+      ['fork', 'fork'],
+      ['not_accessible', 'check_live'],
+    ] as const)
+      expect(
+        authorshipCheckOf({ status, githubLogin: 'sara-credalent-example', authorship: commits(412, 460) }),
+      ).toEqual({
+        outcome,
+        counts: null,
+      });
+  });
+
+  it('a pending read, or a read with no numbers, is still being checked', () => {
+    expect(authorshipCheckOf({ status: 'pending', githubLogin: null, authorship: null })).toEqual({
+      outcome: 'checking',
+      counts: null,
+    });
+    expect(authorshipCheckOf({ status: 'read', githubLogin: null, authorship: null }).outcome).toBe('checking');
+  });
 });

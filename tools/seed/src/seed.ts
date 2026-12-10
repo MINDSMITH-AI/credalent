@@ -4,7 +4,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import type { Db } from '@credalent/db/client';
 import { createDecisions } from '@credalent/decisions/composition';
-import { createEvidence } from '@credalent/evidence/composition';
+import { createEvidence, seedRepositoryRead } from '@credalent/evidence/composition';
 import { createIdentity } from '@credalent/identity/composition';
 import { createIntake, findApplication, markInterviewStageForSeed } from '@credalent/intake/composition';
 import { readModelWriter } from '@credalent/insights/composition';
@@ -23,6 +23,7 @@ import {
   INTERVIEWS,
   JOBS,
   RECRUITER,
+  REPOSITORY_READS,
   WORKSPACE,
   type CastCandidate,
   type CastCompetency,
@@ -345,6 +346,17 @@ export async function seedDemo(
           evidence: await evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
         });
       }
+    }
+  });
+
+  // AIV-P1-106: the stored repository reads the Evidence page's "Authorship checks" shows, written as the reader would
+  // have stored them (no read is queued, so nothing reaches GitHub). A rerun finds each and stores nothing new.
+  await asRecruiter(async (ctx) => {
+    const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
+    for (const { candidate, ...read } of REPOSITORY_READS) {
+      const candidateId = people.get(candidate);
+      if (!candidateId) throw new Error('A repository read names a candidate the cast lacks');
+      await seedRepositoryRead(ctx.tx, ctx.workspaceId, { ...read, candidateId, at: day('2026-11-12') });
     }
   });
 

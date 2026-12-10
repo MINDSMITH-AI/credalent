@@ -556,7 +556,7 @@ describe('Scenario: A private or missing repository', () => {
     expect(settled).toEqual(['complete']);
     expect(view).toMatchObject({ status: 'not_accessible', share: null, strengthCap: null, totalCommits: null });
     expect(items).toEqual([]);
-    expect(en.evidence.repositoryStatus.not_accessible).toBe('This repository is private or no longer exists');
+    expect(en.evidence.repositoryStatus.not_accessible).toBe('This repository is private or no longer exists.');
   });
 });
 

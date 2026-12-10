@@ -15,12 +15,12 @@
 //   row's button stays the one primary.
 // - A row with no open request reads "Not sent" until something is backed and every mandatory competency
 //   meets its need, then "Not needed" (AIV-P1-278); never "Not needed yet" for someone with nothing backed.
-// - No "Authorship checks" card: AIV-P1-106.
+// - The "Authorship checks" card is its own panel under this one (AIV-P1-106, features/evidence).
 // - Columns carry the rubric's competency names ("LLM systems in production"), not the artboard's short names: the
 //   rubric has no short name. "needs N" sits on the same line: DataTable headers are text.
 // - The shared StrengthMeter puts its segments beside the word, not above it.
 // - A competency with nothing cited reads "No evidence yet", drawn apart from a claim: calling it a claim would invent one.
-// - "Ready for the next step" says "Top 10 are assessed", not "assessed and checked" (authorship checks are AIV-P1-106),
+// - "Ready for the next step" says "Top 10 are assessed", not "assessed and checked" (authorship is the panel under it),
 //   and shows only once ten candidates are ranked and every one has something backed (AIV-P1-278). Its line says
 //   "Check the ranking, then choose who to interview", not "Calibrate…": Calibrate is blocked in the pilot (AIV-P1-279, AIV-P2-071).
 // - The request column is left out for hiring owners: evidence requests are admins' and recruiters'.

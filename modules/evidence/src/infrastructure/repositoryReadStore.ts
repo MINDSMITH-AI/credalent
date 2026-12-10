@@ -1,7 +1,8 @@
 import type { Tx } from '@credalent/db/client';
+import { uuidv7 } from '@credalent/db/uuidv7';
 import { and, asc, eq, inArray, lt, ne } from 'drizzle-orm';
 import type { RepositoryReadStore } from '../application/repositoryRead.ts';
-import { parseRepositoryUrl } from '../domain/repository.ts';
+import { parseRepositoryUrl, type RepositoryReadStatus } from '../domain/repository.ts';
 import { SKILL_SIGNALS_VERSION, type SkillSignal } from '../domain/skill-signals/classify.ts';
 import {
   item,
@@ -58,6 +59,18 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         )
         .where(and(eq(repositoryRead.workspaceId, workspaceId), eq(repositoryRead.sourceId, sourceId)));
       return row ?? null;
+    },
+    async listForCandidates(workspaceId, candidateIds) {
+      if (candidateIds.length === 0) return [];
+      return tx
+        .select({ read: repositoryRead, source })
+        .from(repositoryRead)
+        .innerJoin(
+          source,
+          and(eq(source.workspaceId, repositoryRead.workspaceId), eq(source.id, repositoryRead.sourceId)),
+        )
+        .where(and(eq(repositoryRead.workspaceId, workspaceId), inArray(repositoryRead.candidateId, [...candidateIds])))
+        .orderBy(asc(source.createdAt), asc(repositoryRead.sourceId));
     },
     async lockForCandidate(workspaceId, candidateId) {
       return tx
@@ -281,4 +294,73 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
       return { logins: [...logins], pulls };
     },
   };
+}
+
+/**
+ * The demo seed's stored repository read (AIV-P1-106): the numbers the reader would have stored, written without
+ * queueing a read, so nothing reaches GitHub. Attaches to the candidate's repository source of that label, or stores
+ * one; a rerun changes nothing. Synthetic only (AGENTS.md 1.1); the seed's `tx` is its workspace transaction.
+ */
+export async function seedRepositoryRead(
+  tx: Tx,
+  workspaceId: string,
+  read: {
+    candidateId: string;
+    label: string;
+    url: string;
+    githubLogin: string | null;
+    status: RepositoryReadStatus;
+    authored?: number;
+    total?: number;
+    at: Date;
+  },
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: source.id })
+    .from(source)
+    .where(
+      and(
+        eq(source.workspaceId, workspaceId),
+        eq(source.candidateId, read.candidateId),
+        eq(source.kind, 'repository'),
+        eq(source.label, read.label),
+      ),
+    );
+  const sourceId = existing?.id ?? uuidv7();
+  if (!existing)
+    await tx.insert(source).values({
+      id: sourceId,
+      workspaceId,
+      candidateId: read.candidateId,
+      kind: 'repository',
+      label: read.label,
+      url: read.url,
+      blobFileId: null,
+      capturedAt: read.at,
+      checkedAt: null,
+      checkMethod: null,
+      synthetic: true,
+      createdAt: read.at,
+      textFingerprint: null,
+    });
+  const measured = read.status === 'read';
+  await tx
+    .insert(repositoryRead)
+    .values({
+      workspaceId,
+      sourceId,
+      candidateId: read.candidateId,
+      url: read.url,
+      githubLogin: read.githubLogin,
+      emails: [],
+      via: null,
+      status: read.status,
+      totalCommits: measured ? (read.total ?? 0) : null,
+      authoredCommits: measured ? (read.authored ?? 0) : null,
+      generatedOnlyCommits: measured ? 0 : null,
+      generatedChecked: measured ? 0 : null,
+      commitsTruncated: measured ? false : null,
+      skillSignalsVersion: SKILL_SIGNALS_VERSION,
+    })
+    .onConflictDoNothing({ target: [repositoryRead.workspaceId, repositoryRead.candidateId, repositoryRead.url] });
 }

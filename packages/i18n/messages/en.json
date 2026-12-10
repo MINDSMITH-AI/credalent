@@ -433,7 +433,7 @@
     },
     "repositoryStatus": {
       "pending": "Reading the commit history…",
-      "not_accessible": "This repository is private or no longer exists",
+      "not_accessible": "This repository is private or no longer exists.",
       "fork": "This repository is a fork. Forked code is not counted as the candidate’s work.",
       "plainLink": "Only public GitHub repository links can be read. This link is kept on the candidate as a plain link."
     },
@@ -5062,6 +5062,33 @@
       "request": "Request evidence",
       "requestLabel": "Request evidence from those with nothing backed"
     }
+  },
+  "authorshipChecks": {
+    "title": "Authorship checks",
+    "intro": "Did the candidate do the work they link to? Checked before any of it counts.",
+    "caption": "Authorship checks, one line per repository read",
+    "outcome": {
+      "own": "Their own work",
+      "unclear": "Authorship unclear",
+      "shared": "Shared work",
+      "small": "Small share of the work",
+      "fork": "Not their work",
+      "check_live": "Check live",
+      "checking": "Being checked"
+    },
+    "reason": {
+      "own": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}.",
+      "unclear": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. No GitHub login supplied, so the match rests on email.",
+      "shared": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}.",
+      "small": "Authored {authored, number} of {truncated, select, yes {the newest } other {}}{total, number} commits{generated, plural, =0 {} other {, # only touch generated files}}. Counts as supporting evidence only."
+    },
+    "askLive": "Ask them to walk through it live",
+    "askLiveLabel": "Ask them to walk through it live: {name}, {repository}",
+    "unnamed": "Unnamed applicant",
+    "empty": "No repositories linked yet. Links found in applications and CVs appear here once read.",
+    "loading": "Loading the authorship checks…",
+    "error": "We could not load the authorship checks. Try again.",
+    "retry": "Try again"
   },
   "compare": {
     "title": "Compare candidates",

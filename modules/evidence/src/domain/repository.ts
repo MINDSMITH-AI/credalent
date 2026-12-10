@@ -151,6 +151,35 @@ export const confirmedLoginOf = (input: string): string | null => {
   return isGitHubLogin(login) ? login : null;
 };
 
+/** How the Evidence page's "Authorship checks" line reads a stored repository read (AIV-P1-106). */
+export type AuthorshipOutcome = 'own' | 'unclear' | 'shared' | 'small' | 'fork' | 'check_live' | 'checking';
+
+/** The outcome and the stored numbers its reason quotes; `counts` is null unless the repository was read. */
+export type AuthorshipCheck = {
+  outcome: AuthorshipOutcome;
+  counts: Pick<Authorship, 'totalCommits' | 'authoredCommits' | 'generatedOnlyCommits' | 'truncated'> | null;
+};
+
+/**
+ * One outcome per stored status and measure band, from stored numbers only (AIV-P1-106). A fork or an inaccessible
+ * repository carries no numbers, so nothing of it can count as the candidate's work (AGENTS.md 1.6).
+ */
+export function authorshipCheckOf(read: {
+  status: RepositoryReadStatus;
+  githubLogin: string | null;
+  authorship: Authorship | null;
+}): AuthorshipCheck {
+  if (read.status === 'fork') return { outcome: 'fork', counts: null };
+  if (read.status === 'not_accessible') return { outcome: 'check_live', counts: null };
+  const a = read.status === 'read' ? read.authorship : null;
+  if (!a) return { outcome: 'checking', counts: null };
+  const cls = classifyAuthorship(a);
+  const outcome =
+    cls === 'clear' ? (read.githubLogin === null ? 'unclear' : 'own') : cls === 'shared' ? 'shared' : 'small';
+  const { totalCommits, authoredCommits, generatedOnlyCommits, truncated } = a;
+  return { outcome, counts: { totalCommits, authoredCommits, generatedOnlyCommits, truncated } };
+}
+
 /** The read's cap: with no GitHub login supplied, authorship is unclear, so never above Medium (AIV-P1-076). */
 export const strengthCapOf = (cls: AuthorshipClass, hasLogin: boolean): Strength =>
   hasLogin || cls !== 'clear' ? STRENGTH_CAP[cls] : 'medium';

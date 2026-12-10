@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { loadAuthorshipChecks } from '@/features/evidence/services/loadAuthorshipChecks.ts';
 import { loadFollowUpPolicy } from '@/features/evidence-requests/services/loadFollowUpPolicy.ts';
 import { EvidenceAwaitingRubric } from '@/features/job-evidence/components/EvidenceMatrix.tsx';
 import { loadJobEvidence } from '@/features/job-evidence/services/loadJobEvidence.ts';
@@ -17,5 +18,17 @@ export default async function EvidencePage({ params }: PageProps<'/app/jobs/[job
   if (data === 'notFound') notFound();
   if (data.status === 'awaitingRubric') return <EvidenceAwaitingRubric />;
   // Off (the pilot), one drafted request is created by copied link and a bulk send is refused (AIV-P1-204).
-  return <JobEvidence {...data} canSendEvidence={outboundOn()} followUpPolicy={await loadFollowUpPolicy()} />;
+  // The authorship checks load apart (AIV-P1-106): a failure shows the panel's own retry, not an error page.
+  const authorship = await loadAuthorshipChecks(
+    data.jobId,
+    data.rows.map(({ personId, name, request }) => ({ personId, name, request })),
+  );
+  return (
+    <JobEvidence
+      {...data}
+      authorship={authorship}
+      canSendEvidence={outboundOn()}
+      followUpPolicy={await loadFollowUpPolicy()}
+    />
+  );
 }
