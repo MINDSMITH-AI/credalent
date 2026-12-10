@@ -223,14 +223,12 @@ describe('job types in the draft (AIV-P2-047)', () => {
     expect((screen.getByLabelText('Position in Add a job') as HTMLInputElement).value).toBe('11');
   });
 
-  it('Scenario: Error: "That did not go through. Nothing was changed."', () => {
+  it('Scenario: Error: "That did not go through."', () => {
     show(
       <CatalogueEditor
         view={viewModel({ jobTypeForm: newJobTypeForm(model), error: { ok: false, error: 'failed' } })}
       />,
     );
-    expect(screen.getByRole('dialog').querySelector('[role="alert"]')?.textContent).toBe(
-      'That did not go through. Nothing was changed.',
-    );
+    expect(screen.getByRole('dialog').querySelector('[role="alert"]')?.textContent).toBe('That did not go through.');
   });
 });

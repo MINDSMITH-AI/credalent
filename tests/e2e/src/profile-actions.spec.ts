@@ -193,11 +193,7 @@ for (const theme of themes) {
     await page.goto(interviewsTab());
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page).toHaveTitle('Interviews · Senior AI Engineer · Credalent');
-    await expect(
-      page.getByText(
-        'No candidate is invited to interview yet. On the ranking, tick the candidates to interview and choose “Invite to interview”. Nobody is contacted.',
-      ),
-    ).toBeVisible();
+    await expect(page.getByText('No candidate is invited to interview yet.')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Interviews' })).toHaveCount(0);
     await expectAccessible(page);
     await page.getByRole('link', { name: 'Go to ranking' }).focus();
@@ -304,7 +300,6 @@ test('Scenario: Invite to interview from the profile, then schedule and start th
   }).toPass();
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 1 person chosen for interview');
   await expect(preview(page)).toContainText('Daniel Novak');
-  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   // Nothing has changed yet.
   await expect(page.getByText('Senior AI Engineer · New', { exact: true })).toBeVisible();
   await preview(page).getByRole('button', { name: 'Choose 1 for interview' }).click();
@@ -413,7 +408,6 @@ test('Scenario: "Add to shortlist" from the profile joins the pack only after a 
     await expect(preview(page)).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: add 1 candidate to a decision pack');
-  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   await preview(page).getByRole('textbox', { name: 'Pack name' }).fill('Round 2 shortlist');
   // Nothing has changed while the preview is open.
   expect(await added()).toHaveLength(0);

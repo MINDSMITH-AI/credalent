@@ -168,7 +168,7 @@ test('Scenario: A refused "Publish" keeps the preview, its message and what was 
     const before = await stored(PUBLICATION);
     expect(before.rows).toMatchObject([{ published: false }]);
     await preview.getByRole('button', { name: 'Publish', exact: true }).click();
-    await expect(preview.getByRole('alert')).toHaveText('That did not go through. Nothing was changed.');
+    await expect(preview.getByRole('alert')).toHaveText('That did not go through.');
     await expect(descriptor).toHaveValue('A Gulf fintech building AI for merchants');
     expect(await stored(PUBLICATION)).toEqual(before);
   });

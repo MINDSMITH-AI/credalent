@@ -30,7 +30,6 @@ const row = (personId: string, firstPass: InboxRow['firstPass'], over: Partial<I
 const data = (rows: InboxRow[]): InboxData => ({
   rows,
   worth: [],
-  lead: { arrivals: rows.length, since: null, sinceThisWeek: false, sources: 1, several: 0 },
 });
 
 describe('Scenario: Inbox offers the first pass', () => {

@@ -146,9 +146,6 @@ test('Scenario: Rate and note, and a competency that was not tested stays a gap:
 
   // A recommendation is not a decision.
   await page.getByRole('radio', { name: 'Recommend for the Round 2 shortlist' }).check();
-  await expect(
-    page.getByText('A recommendation, not a decision. The recruiter records the decision in the decision pack.'),
-  ).toBeVisible();
 
   const save = page.getByRole('button', { name: 'Save and close' });
   await save.focus();

@@ -38,12 +38,9 @@ export function TopSummary({ members }: { members: readonly Row[] }) {
     <section aria-labelledby="pack-top-summary">
       <Card>
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h3 id="pack-top-summary" className="text-section text-text">
-              {t('decisionPack.top.title')}
-            </h3>
-            <p className="text-meta text-text-2">{t('decisionPack.top.order')}</p>
-          </div>
+          <h3 id="pack-top-summary" className="text-section text-text">
+            {t('decisionPack.top.title')}
+          </h3>
           <ol className="flex list-decimal flex-col gap-3 ps-5 text-body text-text">
             {members.map((m, i) => {
               const s = standing(members, i, nameOf(members[i - 1]));

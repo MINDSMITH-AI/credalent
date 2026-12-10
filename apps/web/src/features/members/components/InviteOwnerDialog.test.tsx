@@ -82,7 +82,6 @@ describe('Scenario: Invite from Add a job or the job header', () => {
         'Huda Client gets access to Senior QA Automation Engineer (E2E run 6 Dec) only, as its hiring owner, once they accept.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Nothing changes until you confirm.')).toBeTruthy();
   });
 
   it('Confirm is the only write, and stays disabled until the form is complete', async () => {

@@ -107,7 +107,6 @@ test('Scenario: The admin turns it on after a preview', async ({ page, context, 
     preview.getByText(`Once on, every member of ${name} can connect their own ChatGPT or Claude`, { exact: false }),
   ).toBeVisible();
   await expect(preview.getByRole('link', { name: 'Read the privacy policy' })).toHaveAttribute('href', '/privacy');
-  await expect(preview.getByText('Nothing changes until you confirm.')).toBeVisible();
 
   // Confirm with no reason writes nothing and says so.
   await preview.getByRole('button', { name: 'Turn on' }).click();

@@ -25,7 +25,7 @@ export default async function ApprovalsPage() {
   const now = new Date();
   return (
     <>
-      <PageHeader title={t('ops.approvals.title')} description={t('ops.approvals.description')} />
+      <PageHeader title={t('ops.approvals.title')} />
       <div className="flex flex-col gap-6">
         <ApprovalModeClient required={required} />
         <ApprovalsList

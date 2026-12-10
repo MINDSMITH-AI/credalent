@@ -161,10 +161,6 @@ export function AgainstNeed({ rows }: { rows: readonly NeedRow[] }) {
           <h2 id="needs" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
             {t('againstNeed.title')}
           </h2>
-          <p className="text-meta text-text-2">
-            {t('againstNeed.intro')}
-            {charted && ` ${t('againstNeed.introShape')}`}
-          </p>
           {charted && (
             <>
               <Radar rows={rows} />
@@ -212,11 +208,11 @@ export function AgainstNeed({ rows }: { rows: readonly NeedRow[] }) {
               </li>
             ))}
           </ul>
-          <p className="border-t border-border pt-3 text-meta text-text-2">
-            {t('againstNeed.footnote')}
-            {closing > 0 &&
-              ` ${t(closing === gaps ? 'againstNeed.gapsClose' : 'againstNeed.gapsCloseSome', { gaps, closing })}`}
-          </p>
+          {closing > 0 && (
+            <p className="border-t border-border pt-3 text-meta text-text-2">
+              {t(closing === gaps ? 'againstNeed.gapsClose' : 'againstNeed.gapsCloseSome', { gaps, closing })}
+            </p>
+          )}
         </div>
       </section>
     </Card>

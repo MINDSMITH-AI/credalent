@@ -23,12 +23,16 @@ function NumberField({ k, view, canEdit }: { k: NumberSetting; view: SettingsVie
   const bounds = SETTING_BOUNDS[k];
   const invalid = view.invalid.includes(k);
   const changed = changedFromDefault(view.form, k);
+  const helpKey = `fields.${k}.help` as 'fields.monthlyCloseTarget.help';
+  const hasHelp = t.has(helpKey);
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor={id}>{label}</Label>
-      <p id={`${id}-help`} className={note}>
-        {t(`fields.${k}.help`)}
-      </p>
+      {hasHelp && (
+        <p id={`${id}-help`} className={note}>
+          {t(helpKey)}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Input
           id={id}
@@ -38,7 +42,7 @@ function NumberField({ k, view, canEdit }: { k: NumberSetting; view: SettingsVie
           value={view.form[k]}
           readOnly={!canEdit}
           aria-invalid={invalid || undefined}
-          aria-describedby={[`${id}-help`, `${id}-hint`, invalid && `${id}-error`].filter(Boolean).join(' ')}
+          aria-describedby={[hasHelp && `${id}-help`, `${id}-hint`, invalid && `${id}-error`].filter(Boolean).join(' ')}
           onChange={(event) => view.onChange(k, event.target.value)}
         />
         <span id={`${id}-hint`} className={note}>
@@ -71,16 +75,14 @@ function NumberField({ k, view, canEdit }: { k: NumberSetting; view: SettingsVie
  */
 export function FoldedTimings(props: {
   title: string;
-  help: string;
   keys: readonly NumberSetting[];
   view: SettingsView;
   canEdit: boolean;
   children?: ReactNode;
 }) {
-  const { title, help, keys, view, canEdit, children } = props;
+  const { title, keys, view, canEdit, children } = props;
   return (
     <Accordion title={title} open={view.open} onOpenChange={view.onToggle} className="pt-2 first:pt-0">
-      <p className={`${note} pb-4`}>{help}</p>
       <div className="flex flex-col gap-5">
         {keys.map((k) => (
           <NumberField key={k} k={k} view={view} canEdit={canEdit} />

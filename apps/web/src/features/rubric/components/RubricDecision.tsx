@@ -27,7 +27,6 @@ type Props = {
  */
 export function RubricDecision({ review, decision, outdatedLink, canReturn, canSend, withOwner }: Props) {
   const title = withOwner ? 'titleSent' : canReturn ? 'title' : 'titleDraft';
-  const intro = withOwner ? 'introSent' : canReturn ? 'intro' : 'introDraft';
   const t = useTranslations('rubric.decide');
   const tr = useTranslations('rubric');
   const ta = useTranslations('access');
@@ -60,7 +59,6 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, canS
                 <p className="text-meta text-text-2">{t('newerBody', { version: review.version })}</p>
               </div>
             )}
-            <p className="text-text-2">{t(intro)}</p>
             {review.changeNote && (
               <div className="flex flex-col gap-1">
                 <h3 className="text-card">
@@ -111,7 +109,6 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, canS
                   confirmLabel={t('confirmApprove')}
                   pendingLabel={t('approving')}
                   cancelLabel={t('cancel')}
-                  footer={t('previewFooter')}
                   errorMessage={t('failed')}
                   confirmDisabled={!decision.reason.trim()}
                   onConfirm={decision.onApprove}
@@ -157,7 +154,6 @@ export function RubricDecision({ review, decision, outdatedLink, canReturn, canS
                 )}
               </div>
             )}
-            <p className="text-meta text-text-2">{t('footer')}</p>
           </>
         )}
         {problem && (

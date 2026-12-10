@@ -142,7 +142,6 @@ export function SupportingMetrics({ view }: { view: SupportingView }) {
         <h2 id="supporting-title" className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="text-meta text-text-2">{t('lead')}</p>
       </div>
       {(filled.length > 0 || view.status === 'error') && (
         <DataTable

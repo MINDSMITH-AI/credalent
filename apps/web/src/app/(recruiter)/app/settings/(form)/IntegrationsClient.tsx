@@ -8,7 +8,7 @@ import { useConnectorController } from '@/features/settings/hooks/useConnectorCo
 export function IntegrationsClient(props: { connectorEnabled: boolean; canEdit: boolean; workspace: string }) {
   const t = useTranslations('integrations');
   return (
-    <SettingsSection id="integrations" title={t('title')} lead={t('intro')}>
+    <SettingsSection id="integrations" title={t('title')}>
       <IntegrationsSection
         view={useConnectorController(props.connectorEnabled)}
         canEdit={props.canEdit}

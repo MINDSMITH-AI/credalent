@@ -231,7 +231,6 @@ test('Scenarios: The hiring owner is offered first, Send the link: one email and
   const first = dialog.getByRole('group').first();
   await expect(first).toHaveAccessibleName(`${ownerName}, hiring owner`);
   await expect(first.getByRole('textbox', { name: 'Email' })).toHaveValue(owner);
-  await expect(dialog.getByText('Nothing changes until you confirm.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Add another person' }).click();
   const second = dialog.getByRole('group', { name: 'Person 2' });
   await second.getByRole('textbox', { name: 'Name' }).fill('CPO, Payments');

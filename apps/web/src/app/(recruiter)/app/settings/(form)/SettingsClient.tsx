@@ -29,7 +29,7 @@ export function HiringDefaultsClient(props: { settings: WorkspaceSettings; canEd
     setTimeZone({ timeZone, reason }),
   );
   return (
-    <SettingsSection id="defaults" title={t('title')} lead={t('lead')}>
+    <SettingsSection id="defaults" title={t('title')}>
       <HiringDefaults view={useSettingsController(settings, DEFAULTS_KEYS)} canEdit={canEdit} />
       <ChoiceRow
         view={week}

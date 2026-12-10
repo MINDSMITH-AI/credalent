@@ -889,9 +889,7 @@ test('"Plan Round 2" says what it did beside the record, and the round waits und
   await open(page);
   const done = queue(page).getByRole('region', { name: 'Done without a booked time' });
   await done.getByRole('button', { name: 'Plan Round 2 for Omar Al Suwaidi' }).click();
-  await expect(done.getByRole('status')).toHaveText(
-    'Next round planned, not scheduled yet. Nobody has been contacted.',
-  );
+  await expect(done.getByRole('status')).toHaveText('Next round planned, not scheduled yet.');
   await expect(queue(page).getByRole('region', { name: AI })).toContainText('Round 2');
   await expect(done).toContainText('Omar Al Suwaidi');
 });

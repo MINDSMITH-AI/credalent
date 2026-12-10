@@ -191,9 +191,7 @@ const jobCard = (page: Page, title: string) =>
 for (const theme of themes)
   test(`Scenario: The greeting, the things that need her and her jobs (${theme}, axe)`, async ({ page }) => {
     await openDesk(page, theme);
-    await expect(
-      page.getByText(/^\w+day \d{1,2} \w+\. 3 things need you today\. Everything else is moving on its own\.$/),
-    ).toBeVisible();
+    await expect(page.getByText(/^\w+day \d{1,2} \w+\. 3 things need you today\.$/)).toBeVisible();
     await expect(actionCards(page)).toHaveText([
       // AIV-P1-333: one shape per card, a title, one line of context and a specific verb.
       'Ready to interviewQA Automation EngineerInvite all 3',
@@ -315,7 +313,6 @@ test('Scenario: "Invite all 3" is a preview first; nothing changes until she con
   await expect(page).toHaveURL(new RegExp(`/app/jobs/${qaJob}/candidates`));
   await expect(page).not.toHaveURL(/invite=/);
   for (const name of INTERVIEW) await expect(preview).toContainText(name);
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   expect((await chosen()).stages).toEqual(['assessing', 'assessing', 'assessing']);
 
   await preview.getByRole('textbox', { name: 'Reason' }).fill('First three from the desk');

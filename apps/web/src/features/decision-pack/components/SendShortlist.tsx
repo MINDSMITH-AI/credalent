@@ -80,12 +80,9 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
       <DecisionState page={page} reason={reason} />
       {reason !== 'noGuide' && (
         <>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-title tracking-tight text-text">
-              {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
-            </h2>
-            <p className="max-w-[72ch] text-body text-text-2">{name ? t('lead', { name }) : t('leadNoName')}</p>
-          </div>
+          <h2 className="font-display text-title tracking-tight text-text">
+            {page.client ? t('title', { client: page.client }) : t('titleNoClient')}
+          </h2>
           {view.undo === 'undone' && (
             <output className="block rounded-card border border-border bg-surface-subtle p-4 text-body text-text">
               {t('undone')}
@@ -164,7 +161,6 @@ export function SendShortlist({ page, view, branding }: { page: SendPage; view: 
         open={view.previewing}
         onOpenChange={view.onPreview}
         title={preview}
-        description={t('previewNote')}
         closeLabel={tPack('share.close')}
         className="sm:max-w-295"
       >

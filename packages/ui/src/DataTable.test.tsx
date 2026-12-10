@@ -82,7 +82,6 @@ function InboxHarness({ rows, onPreview }: { rows: Application[]; onPreview: (p:
         selectedIds={selectedIds}
         selectedLabel={`${selectedIds.length} selected`}
         hiddenLabel={hidden ? `${hidden} hidden by the filter` : undefined}
-        previewNote="Bulk actions always show a preview first."
         actions={actions}
         onPreview={onPreview}
       />
@@ -96,12 +95,11 @@ const bodyNames = () =>
     .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
 
 describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
-  // SAFETY: mutation check: rendered the bar's actions when nothing is selected -> 'shows "2 selected", the three actions and the preview line' failed
-  it('shows "2 selected", the three actions and the preview line', async () => {
+  // SAFETY: mutation check: rendered the bar's actions when nothing is selected -> 'shows "2 selected" and the three actions' failed
+  it('shows "2 selected" and the three actions', async () => {
     render(<InboxHarness rows={inbox} onPreview={vi.fn()} />);
     expect(screen.getAllByRole('row')).toHaveLength(8); // header + 7
     expect(screen.queryByRole('button', { name: 'Request evidence' })).toBeNull();
-    expect(screen.queryByText('Bulk actions always show a preview first.')).toBeNull();
     expect(screen.queryByRole('region')).toBeNull(); // the closed bar is not an empty landmark
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Youssef Aziz' }));
@@ -112,7 +110,6 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
     for (const name of ['Request evidence', 'Assess fully', 'Add to talent pool']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    expect(screen.getByText('Bulk actions always show a preview first.')).toBeTruthy();
   });
 
   // SAFETY: mutation check: dropped the indeterminate assignment -> 'select-all is mixed while some rows are ticked, then ticks and clears every row' failed
@@ -157,14 +154,7 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
 });
 
 const bar = (action: BulkAction<object>) => (
-  <BulkActionBar
-    label="Bulk actions"
-    selectedIds={['a5']}
-    selectedLabel="1"
-    previewNote=""
-    actions={[action]}
-    onPreview={vi.fn()}
-  />
+  <BulkActionBar label="Bulk actions" selectedIds={['a5']} selectedLabel="1" actions={[action]} onPreview={vi.fn()} />
 );
 
 describe('Scenario: A bulk action opens a preview, never a direct change', () => {

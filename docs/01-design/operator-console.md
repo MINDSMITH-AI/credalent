@@ -10,7 +10,7 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 - **Platform metadata only.** No page shows a candidate, a member's name or contact, a score or rubric content (ADR-012 point 7). The shell says so on every page.
 - **Every number states its basis** with the shared `ValueBasis` marker (Observed, or Not yet available, never an invented 0).
 - **Status always travels with an icon and a word** (`StatusBadge`): Active (ok), Waiting for approval (info), Suspended (warn), Not approved (err).
-- **Every change is previewed.** Operator actions open the shared preview-confirm card, with "Nothing changes until you confirm." and a reason of at least 10 characters where the action needs one. Every change is audited (ADR-012 point 8).
+- **Every change is previewed.** Operator actions open the shared preview-confirm card, with a reason of at least 10 characters where the action needs one. Every change is audited (ADR-012 point 8).
 - Motion: 120 ms `cubic-bezier(.16,1,.3,1)` on named properties only (`transition-colors`), off under `prefers-reduced-motion`.
 
 ## Shell (`features/ops/components/OpsShell.tsx`)

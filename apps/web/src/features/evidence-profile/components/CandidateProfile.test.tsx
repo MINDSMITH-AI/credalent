@@ -162,7 +162,6 @@ describe('CandidateProfile: CV facts in the summary', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['Led a team of 12 test engineers across three countries.', 'Spoke at a regional testing conference.']);
-    within(details).getByText(/They change no score\./);
   });
 
   it('a member who sees summaries only reads the count, with nothing to open; a closed range reads both years', () => {
@@ -470,9 +469,9 @@ describe('Scenario: The recruiter can correct a name (AIV-P1-165 §8)', () => {
     expect(filled.onSave).toHaveBeenCalledOnce();
   });
 
-  it('a refused save says nothing was changed; a saved one says it is recorded', () => {
+  it('a refused save says it did not go through; a saved one says it is recorded', () => {
     show(ready(scored), false, undefined, { rename: rename({ open: true, failed: true }) });
-    expect(screen.getByRole('alert').textContent).toBe('That did not go through. Nothing was changed. Try again.');
+    expect(screen.getByRole('alert').textContent).toBe('That did not go through.');
     cleanup();
     show(ready(scored), false, undefined, { rename: rename({ done: true }) });
     expect(screen.getByRole('status').textContent).toBe('Name corrected and recorded in the audit log.');
@@ -682,7 +681,6 @@ describe('CandidateProfile: competency by competency', () => {
   it('Scenario: Retrieval and evaluation: strength, provenance, the highlighted words, the sources and the limit', () => {
     showOpen(ready(scored, null, { competencies: [retrieval] }));
     expect(screen.getByRole('heading', { level: 2, name: 'The evidence behind it' })).toBeTruthy();
-    expect(screen.getByText('Highlighted text is the exact evidence the assessment rests on.')).toBeTruthy();
     const card = cardOf('Retrieval and evaluation');
     expect(card.getByRole('heading', { level: 3 }).textContent).toBe('Retrieval and evaluation · weight 20%');
     expect(card.getByText('Strong')).toBeTruthy();

@@ -94,12 +94,11 @@ test('Scenario: The same preview with "Create link", then the link and the text 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signIn(page, { email: creator });
   const card = await schedule(page, 'Daniel Novak', at(1, 14));
-  await expect(card).toContainText('Nothing changes until you confirm.');
   await expect(card.getByRole('button', { name: 'Create link' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Send invitation' })).toHaveCount(0);
   // "Not now" creates no link.
   await card.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByText('Scheduled. Nobody has been contacted.')).toBeVisible();
+  await expect(page.getByText('Scheduled.')).toBeVisible();
   expect(await links('Daniel Novak')).toEqual([]);
 
   // From the row: "Create interview link" opens the same preview.

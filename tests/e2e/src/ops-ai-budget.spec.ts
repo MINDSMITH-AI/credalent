@@ -74,7 +74,6 @@ test('Scenario: Setting an override, the bounds and a reset, by keyboard', async
   await budget.press('Enter');
   const preview = page.getByRole('dialog', { name: 'Preview: change the daily AI budget' });
   await expect(preview).toContainText(/to 500,000 tokens per UTC day\./);
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   await expect(preview.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(preview.getByRole('button', { name: 'Confirm change' })).toBeFocused();

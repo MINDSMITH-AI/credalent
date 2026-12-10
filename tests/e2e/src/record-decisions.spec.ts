@@ -244,7 +244,6 @@ test('Scenario Outline: Who may record: the named hiring owner sees the choices 
 
 test('Scenario Outline: Who may record: an admin not named as hiring owner gets the choices', async ({ page }) => {
   await openPack(page, recruiter);
-  await expect(page.getByText(/^You record the decision for this job\./)).toBeVisible();
   await expect(record(page)).toBeVisible();
   for (const name of NAMES) await expect(group(page, name).getByRole('radio').first()).toBeEnabled();
 });
@@ -410,7 +409,6 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   const before = await stored();
   expect(before.decisions).toBe(0);
   await openPack(page, zaid);
-  await expect(page.getByText(/^You record the decision for this job\./)).toBeVisible();
   // AIV-P1-287: the job's must-have with its level, and Sara's Round 1 scorecard on her card, linked to it.
   await expect(page.getByRole('list', { name: 'Must-haves' })).toHaveText(
     'Python service engineering · level 3 needed',
@@ -445,7 +443,6 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   await page.keyboard.press('Enter');
   const preview = page.getByRole('region', { name: 'Preview: record 3 decisions' });
   await expect(preview.getByText('Advance to Round 2. The stage becomes Round 2 shortlist.')).toHaveCount(3);
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   // AIV-P1-272, by keyboard. Focus moved into the preview, to the optional starting reason; each candidate has their
   // own reason field, and none shows an error on opening (AIV-P1-172 "Give a reason waits for the person").
   const starting = preview.getByRole('textbox', { name: 'Starting reason for everyone (optional)' });

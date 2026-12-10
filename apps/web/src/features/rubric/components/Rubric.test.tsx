@@ -81,11 +81,10 @@ describe('A rubric read on its page', () => {
     codeAnchors: {},
   };
 
-  it('each level has its one-line meaning beside it, and Mandatory is said never to reject', () => {
+  it('each level has its one-line meaning beside it', () => {
     show({ status: 'ready', rubric });
     const cell = screen.getByRole('cell', { name: /Level 2 of 5/ });
     expect(cell.textContent).toBe('Level 2 of 5Does routine tasks alone.');
-    expect(screen.getByText(/^Mandatory never rejects anyone automatically\./)).toBeTruthy();
   });
 
   it('the scoring definitions are collapsed under "Show scoring definitions"', async () => {

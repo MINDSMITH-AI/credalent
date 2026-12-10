@@ -67,7 +67,6 @@ export function AddCvs({ view, hrefs, onFiles, upload }: AddCvsProps) {
         <h2 ref={heading} tabIndex={-1} className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
       </div>
       <input
         ref={input}

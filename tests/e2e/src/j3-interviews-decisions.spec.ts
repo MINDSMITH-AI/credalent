@@ -228,7 +228,6 @@ async function sharePack(page: Page) {
   await person.getByRole('textbox', { name: 'Name' }).fill('CPO, Payments');
   await person.getByRole('textbox', { name: 'Email' }).fill('cpo.payments@example.com');
   await expect(dialog.getByText('Not sent yet')).toBeVisible();
-  await expect(dialog.getByText('Nothing changes until you confirm.')).toBeVisible();
   await expectAccessible(page);
   return dialog;
 }
@@ -293,7 +292,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
     .getByRole('button', { name: 'Add to decision pack' })
     .click();
   const packPreview = page.getByRole('region', { name: /^Preview: add 3 candidates to a decision pack/ });
-  await expect(packPreview).toContainText('Nothing changes until you confirm.');
   await packPreview.getByRole('textbox', { name: 'Pack name' }).fill('Round 2 shortlist');
   await packPreview.getByRole('button', { name: 'Add 3 to the pack' }).click();
   await expect(page.getByText('3 candidates added to Round 2 shortlist.')).toBeVisible();
@@ -373,7 +371,6 @@ test('Scenario: J3 interviews and decisions', async ({ page, browser }) => {
   }
   await page.getByRole('button', { name: 'Record decisions' }).click();
   const recording = page.getByRole('region', { name: 'Preview: record 3 decisions' });
-  await expect(recording).toContainText('Nothing changes until you confirm.');
   for (const name of NAMES)
     await recording
       .getByRole('textbox', { name: `Reason for ${name}` })
@@ -435,7 +432,6 @@ test('AIV-P1-306 Scenarios: preview, confirm, send the results; an email that do
   // Never the scorecard's note, the CV's words or the recorded reason.
   await expect(email).not.toContainText(/200-question|71% to 88%|evidence reviewed|Recommendation/);
   await expect(dialog).toContainText('You cannot unsend this email.');
-  await expect(dialog).toContainText('Nothing changes until you confirm.');
 
   const people = [
     ['Hassan Barakat', 'hassan.barakat@example.com'],

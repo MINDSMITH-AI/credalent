@@ -148,29 +148,6 @@ export function Inbox({ view, bulk, firstPass }: { view: InboxView; bulk?: Inbox
   );
 }
 
-/** The header line: "212 since Friday from 5 sources, merged into 181 people. 38 of them applied to more than one …". */
-export function InboxLead({ lead, people }: { lead: InboxData['lead']; people: number }) {
-  const t = useTranslations('inbox');
-  return (
-    <>
-      {t('intro')}
-      {lead.since && (
-        <>
-          {' '}
-          {t('lead', {
-            arrivals: lead.arrivals,
-            since: lead.since,
-            thisWeek: String(lead.sinceThisWeek),
-            sources: lead.sources,
-            people,
-            several: lead.several,
-          })}
-        </>
-      )}
-    </>
-  );
-}
-
 function PersonCell({ row }: { row: InboxRow }) {
   const t = useTranslations();
   return (

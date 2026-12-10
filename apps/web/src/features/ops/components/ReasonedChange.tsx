@@ -15,7 +15,6 @@ export type ReasonedChangeProps = {
     pending: string;
     cancel: string;
     close: string;
-    footer: string;
     failed: string;
     reason: string;
   };
@@ -73,7 +72,6 @@ export function ReasonedChange({
         confirmLabel={labels.confirm}
         pendingLabel={labels.pending}
         cancelLabel={labels.cancel}
-        footer={labels.footer}
         errorMessage={labels.failed}
         confirmDisabled={!canConfirm}
         onConfirm={onConfirm}

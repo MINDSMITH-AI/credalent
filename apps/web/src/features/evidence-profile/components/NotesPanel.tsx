@@ -25,7 +25,6 @@ export function NotesPanel({ view }: { view: NotesView }) {
         <h2 id="notes" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {

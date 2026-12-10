@@ -88,7 +88,6 @@ export function WorkflowSections(c: WorkflowProps) {
           label={tb.bulk}
           selectedIds={c.selectedIds}
           selectedLabel={tb.selected(c.selectedIds.length)}
-          previewNote={tb.previewNote}
           actions={[{ id: 'request', label: tb.request, preview: (ids) => ({ ids }) }]}
           onPreview={() => c.onBulkOpenChange(true)}
         />
@@ -146,7 +145,6 @@ export function WorkflowSections(c: WorkflowProps) {
           confirmLabel={p.bulkConfirm}
           pendingLabel={p.bulkPending}
           cancelLabel={p.cancel}
-          footer={p.footer}
           errorMessage={p.error}
           closeLabel={p.close}
           onConfirm={c.onConfirmNeverSettles}
@@ -167,7 +165,6 @@ export function WorkflowSections(c: WorkflowProps) {
             editLabel={p.edit}
             onEdit={noop}
             cancelLabel={p.cancel}
-            footer={p.footer}
             errorMessage={p.error}
             closeLabel={p.close}
             onConfirm={c.onConfirmFails}
@@ -184,7 +181,6 @@ export function WorkflowSections(c: WorkflowProps) {
             confirmLabel={p.bulkConfirm}
             pendingLabel={p.bulkPending}
             cancelLabel={p.cancel}
-            footer={p.footer}
             errorMessage={p.error}
             onConfirm={c.onBannerConfirm}
             onCancel={c.onBannerCancel}
@@ -208,7 +204,6 @@ export function WorkflowSections(c: WorkflowProps) {
             context={a.context}
             inputLabel={a.input}
             askLabel={a.ask}
-            footer={a.footer}
             closeLabel={a.close}
             onAsk={noop}
             trigger={<Button>{a.open}</Button>}

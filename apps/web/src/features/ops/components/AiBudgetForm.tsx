@@ -91,7 +91,6 @@ export function AiBudgetForm({ overridden, view }: { overridden: boolean; view: 
         pendingLabel={t('pending')}
         cancelLabel={t('cancel')}
         closeLabel={t('close')}
-        footer={t('footer')}
         errorMessage={t('failed')}
         onConfirm={view.onConfirm}
         onCancel={view.onCancel}

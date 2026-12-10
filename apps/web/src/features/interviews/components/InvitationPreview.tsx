@@ -32,7 +32,6 @@ export function InvitationPreview({ view, draft }: { view: ScheduleView; draft: 
       confirmLabel={link ? t('link.create') : t('send')}
       pendingLabel={link ? t('link.creating') : t('sending')}
       cancelLabel={t('notNow')}
-      footer={t('footer')}
       errorMessage={link ? t('link.errors.failed') : t('errors.failed')}
       consequence={link ? t('link.consequence', { name }) : t('consequence', { name })}
       onConfirm={view.onSendInvitation}

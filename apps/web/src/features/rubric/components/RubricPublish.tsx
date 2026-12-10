@@ -18,8 +18,8 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
  * "Publish on Credalent jobs" on the rubric page (Rubric artboard, AIV-P1-015): not published, the preview of what
  * candidates see and what stays hidden, then published with "View public listing" and "Unpublish". Deviations: the
  * preview asks how candidates see the employer ("A BNPL fintech"), which the listing needs and the artboard omits; it is
- * the shared PreviewBanner (AGENTS.md 4: the preview-confirm card, with its "Nothing changes until you confirm."
- * footer), with paragraphs for its lines and 40 px buttons (the standard target) instead of the artboard's small ones.
+ * the shared PreviewBanner (AGENTS.md 4: the preview-confirm card),
+ * with paragraphs for its lines and 40 px buttons (the standard target) instead of the artboard's small ones.
  * The preview also sets when applications open and close, and the published card says when (AIV-P3-017): no artboard
  * draws the dates.
  */
@@ -66,7 +66,6 @@ export function RubricPublish({ publication, publish }: Props) {
             pendingLabel={t('publishing')}
             confirmDisabled={!descriptor || descriptor.length > PUBLIC_DESCRIPTOR_MAX}
             cancelLabel={t('cancel')}
-            footer={t('footer')}
             errorMessage={
               publish.status === 'descriptor' ? (
                 t('descriptorError', { max: PUBLIC_DESCRIPTOR_MAX })

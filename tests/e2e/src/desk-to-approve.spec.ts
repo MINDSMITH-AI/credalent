@@ -51,9 +51,7 @@ for (const theme of themes) {
     // "{title}. Assessment cannot start." card)
     await expect(page.getByText(`${title}. Assessment cannot start.`)).toBeVisible();
     // Counted in what needs her today; its job's card waits on the scoring guide, so it asks for nothing else.
-    await expect(
-      page.getByText(/^\w+day \d{1,2} \w+\. 1 thing needs you today\. Everything else is moving on its own\.$/),
-    ).toBeVisible();
+    await expect(page.getByText(/^\w+day \d{1,2} \w+\. 1 thing needs you today\.$/)).toBeVisible();
     await expectAccessible(page);
 
     // Tab through the page to the row's link, which shows a focus ring, then open it with Enter.

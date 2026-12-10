@@ -46,7 +46,7 @@ const reasonOf = (over: Partial<JobTrailEntry>) => rows([entry(over)])[0]?.[6];
 const madeBy = (actor: JobTrailEntry['actor']) => rows([entry({ actor })])[0]?.slice(2, 4);
 
 const HEADER = ['Time (UTC)', 'Action', 'Made by', 'Actor type', 'Kind', 'About', 'Reason', 'Change', 'Entry id'];
-const INTRO = `Audit trail for job ${JOB}, exported 2026-12-06 10:15:00 UTC by Ayesha Perera. Credalent records every change. Nobody is rejected without a person’s decision.`;
+const INTRO = `Audit trail for job ${JOB}, exported 2026-12-06 10:15:00 UTC by Ayesha Perera.`;
 
 describe('auditCsv', () => {
   it.each<[Partial<JobTrailEntry>, string, string, string, string]>([

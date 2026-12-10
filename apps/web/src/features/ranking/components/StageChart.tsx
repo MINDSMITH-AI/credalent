@@ -56,7 +56,6 @@ export function StageChart({ rows, anyAssessed }: { rows: CandidateRow[]; anyAss
         <h2 id="stage-chart" className="font-display text-section text-text">
           {t('stageChart.title')}
         </h2>
-        <p className="text-meta text-text-2">{t('stageChart.caption')}</p>
       </div>
       {points.length === 0 ? (
         <p className="px-5 pb-5 text-body text-text">{empty}</p>

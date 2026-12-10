@@ -253,11 +253,6 @@ describe('Feature: Thin evidence (AIV-P2-027)', () => {
       thin('Stakeholder communication', 'Senior Product Manager, Payments', 10, 3),
     ];
     show(<ThinEvidence rows={rows} drafts={new Map()} />);
-    expect(
-      screen.getByText(
-        'Competencies backed by real work for 3 or fewer of the top 10 candidates. Thin evidence is a gap to close, not a reason to reject.',
-      ),
-    ).toBeTruthy();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual([
       'Arabic and bilingual NLPSenior AI Engineer · weight 10%2 of 10 backed',

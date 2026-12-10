@@ -75,12 +75,7 @@ export default async function JobsPage() {
   });
   return (
     <>
-      <JobsHeader
-        title={t('shell.nav.jobs')}
-        intro={t('jobsList.intro')}
-        hints={jobsHints(t)}
-        add={canAdd ? t('jobsList.add') : null}
-      />
+      <JobsHeader title={t('shell.nav.jobs')} hints={jobsHints(t)} add={canAdd ? t('jobsList.add') : null} />
       <JobsListClient
         rows={rows}
         // The filter offers every active client, and an archived one while a job still names it; null for an in-house team.

@@ -33,9 +33,6 @@ export function PackOverview({ preview }: { preview: PackPreview }) {
         <h2 id="preview-title" className="font-display text-title tracking-tight text-text">
           {t('overview.title')}
         </h2>
-        <p className="max-w-[66ch] text-[16px] leading-6 text-text-2">
-          {t('preview.lead', { count: members.length, competencies: competencies?.length ?? 0 })}
-        </p>
       </div>
       {preview.note && (
         <section

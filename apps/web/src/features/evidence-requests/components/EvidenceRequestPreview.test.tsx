@@ -189,7 +189,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     ['drafting', 'Drafting the message…'],
     ['nothing', 'Nothing rests on a claim for this job, so there is nothing to request.'],
     ['alreadySent', 'An evidence request to this candidate is already on its way for this job.'],
-    ['failed', 'The request could not be drafted. Nothing was sent.'],
+    ['failed', 'The request could not be drafted.'],
   ] as const)('the %s state says so, with no preview', (status, text) => {
     show(view([], { status }));
     expect(screen.getByText(text).tagName).toBe('OUTPUT');
@@ -265,7 +265,7 @@ describe('Feature: Send evidence requests after the preview', () => {
   it.each([
     ['alreadySent', 'This request was sent already. Nothing was sent again.'],
     ['noEmail', 'There is no email address on file for this candidate. Nothing was sent.'],
-    ['failed', 'That did not go through. Nothing was sent.'],
+    ['failed', 'That did not go through.'],
   ] as const)('a refused send (%s) says why, and Send can be pressed again', async (sendError, text) => {
     const v = view([person('Sara Al Qahtani', 'Hi Sara,')], {
       sendError,
@@ -286,7 +286,6 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
     const card = screen.getByRole('region', { name: 'Preview: evidence request to Sara Al Qahtani' });
     const confirm = within(card).getByRole<HTMLButtonElement>('button', { name: 'Create request and copy link' });
     expect(confirm.disabled).toBe(false);
-    expect(card.textContent).toContain('Nothing changes until you confirm.');
     expect(card.textContent).toContain('Credalent does not email it');
     expect(within(card).queryByRole('button', { name: 'Send request' })).toBeNull();
     // Credalent sends nothing, so it offers no automatic follow-up.
@@ -306,7 +305,7 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
     show(view([sara, person('Arjun Menon', 'Hi Arjun,')], { canSend: false }));
     // The bulk preview is unchanged (AIV-P1-107): "Send 2 requests", disabled, saying why.
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send 2 requests' }).disabled).toBe(true);
-    expect(screen.getByText(/sending is not switched on yet/)).toBeTruthy();
+    expect(screen.getByText(/Sending is not switched on yet/)).toBeTruthy();
   });
 
   it('Scenario: Confirming creates the request and shows the link once, each with a Copy button', async () => {
@@ -369,7 +368,6 @@ describe('Feature: Send an evidence request yourself when Credalent’s email is
     );
     const card = screen.getByRole('region', { name: 'Preview: a new upload-page link for Sara Al Qahtani' });
     expect(card.textContent).toContain('The link you have now stops working at once.');
-    expect(card.textContent).toContain('Nothing changes until you confirm.');
     await userEvent.click(within(card).getByRole('button', { name: 'Make a new link' }));
     expect(v.onReissue).toHaveBeenCalledOnce();
   });
@@ -379,22 +377,13 @@ describe('Feature: The bulk preview names who has no email and names its own but
   const three = ['Sara Al Qahtani', 'Arjun Menon', 'Huda Al Mansoori'].map((name) => person(name, `Hi ${name},`));
 
   it.each([
-    [true, 3, 'Send 3 requests', 'Nothing is sent until you choose Send 3 requests. Replies go to you.'],
-    [true, 1, 'Send request', 'Nothing is sent until you choose Send request. Replies go to you.'],
-    [
-      false,
-      3,
-      'Send 3 requests',
-      'Nothing is sent until you choose Send 3 requests, and sending is not switched on yet: nothing leaves Credalent.',
-    ],
-  ] as const)(
-    'Scenario Outline: The footer names the button shown (sending on: %s, %i people)',
-    (canSend, n, button, footer) => {
-      show(view(three.slice(0, n), { canSend }));
-      expect(screen.getByRole('button', { name: button })).toBeTruthy();
-      expect(screen.getByText(footer)).toBeTruthy();
-    },
-  );
+    [true, 3, 'Send 3 requests'],
+    [true, 1, 'Send request'],
+    [false, 3, 'Send 3 requests'],
+  ] as const)('Scenario Outline: The button names the people (sending on: %s, %i people)', (canSend, n, button) => {
+    show(view(three.slice(0, n), { canSend }));
+    expect(screen.getByRole('button', { name: button })).toBeTruthy();
+  });
 
   it('Scenario: A refused bulk send names the person with no email', async () => {
     const onSend = vi.fn(async () => Promise.reject(new Error('noEmail')));

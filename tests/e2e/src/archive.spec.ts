@@ -98,8 +98,6 @@ test('Scenario: Archive one person after a preview, by keyboard; the profile say
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Archive 1 person' });
   await expect(dialog).toContainText(HALA);
-  await expect(dialog).toContainText('Nothing is sent or deleted, and no score or stage changes.');
-  await expect(dialog).toContainText('Nothing changes until you confirm.');
   // Confirming with no reason changes nothing.
   await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(dialog.getByText('Give a reason')).toBeVisible();

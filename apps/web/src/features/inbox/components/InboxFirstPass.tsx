@@ -39,11 +39,9 @@ export function InboxFirstPass({ firstPass }: { firstPass: FirstPassView }) {
           key={firstPass.opened}
           level={2}
           title={t('preview', { count: preview.length })}
-          consequence={t('consequence')}
           confirmLabel={t('confirm', { count: preview.length })}
           pendingLabel={t('pending')}
           cancelLabel={t('cancel')}
-          footer={t('footer')}
           errorMessage={t('failed')}
           onConfirm={firstPass.onConfirm}
           onCancel={firstPass.onCancel}

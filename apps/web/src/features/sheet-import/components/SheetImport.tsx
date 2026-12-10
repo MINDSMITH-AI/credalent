@@ -79,7 +79,7 @@ export function SheetImport(props: Props) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-section text-text">{t('title')}</h2>
-        <p className="max-w-[80ch] text-body text-text-2">{props.readOnly ? tAccess('forbidden') : t('intro')}</p>
+        {props.readOnly && <p className="max-w-[80ch] text-body text-text-2">{tAccess('forbidden')}</p>}
       </div>
       {!props.readOnly && <Step {...props} />}
     </div>
@@ -162,10 +162,7 @@ function Mapping(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView
   return (
     <Card>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-card text-text">{t('title')}</h3>
-          <p className="text-meta text-text-2">{t('intro')}</p>
-        </div>
+        <h3 className="text-card text-text">{t('title')}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           {FIELDS.map(({ field, required }) => (
             <div key={field} className="flex flex-col gap-1.5">
@@ -287,7 +284,6 @@ function Check(p: Exclude<Props, { readOnly: true }> & { view: SheetImportView }
           pendingLabel={t('adding')}
           confirmDisabled={!p.confirmed}
           cancelLabel={tSheet('another')}
-          footer={t('footer')}
           errorMessage={t('error')}
           onConfirm={p.onAdd}
           onCancel={p.onStartOver}

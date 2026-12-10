@@ -17,7 +17,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const PREVIEW_BODY = 'Members can still read everything. New work, AI calls and emails stop. Nothing is deleted.';
+const PREVIEW_BODY = 'Members can still read everything. New work, AI calls and emails stop.';
 
 function Card({
   onConfirm,
@@ -53,7 +53,6 @@ describe('Scenario: Suspending needs a reason and a confirmation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Suspend workspace Gulf Talent Partners' }));
     const dialog = screen.getByRole('dialog', { name: 'Suspend Gulf Talent Partners?' });
     expect(dialog.textContent).toContain(PREVIEW_BODY);
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     const confirm = within(dialog).getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
     const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
     await userEvent.type(reason, '  123456789 ');

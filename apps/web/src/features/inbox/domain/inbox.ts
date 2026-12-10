@@ -51,7 +51,6 @@ export type InboxData = {
   rows: InboxRow[];
   /** "Worth your time today", in row order: the assessment contract's `worthYourTime`. */
   worth: string[];
-  lead: { arrivals: number; since: Date | null; sinceThisWeek: boolean; sources: number; several: number };
 };
 
 /** What the page loads per job: its new applications and their first passes. */
@@ -65,9 +64,6 @@ export type InboxJob = {
   /** The people who answered this job's open evidence request (AIV-P1-276); absent: none. */
   answered?: ReadonlySet<string>;
 };
-
-// Within 6 days a weekday names one day unambiguously ("since Friday"); older, the date does.
-const WEEKDAY_WINDOW_MS = 6 * 24 * 60 * 60 * 1000;
 
 const backed = (row: Pick<InboxRow, 'firstPass'>) => (row.firstPass.status === 'done' ? row.firstPass.backed : -1);
 // A job still waiting for its scoring guide ranks below one whose first pass is merely not run yet: best fit is only
@@ -107,7 +103,6 @@ const shown = (firstPasses: JobFirstPasses, candidateId: string): RowFirstPass =
 export function toInbox(
   jobs: readonly InboxJob[],
   worthYourTime: <T extends { backed: number }>(rows: readonly T[]) => T[],
-  now: Date,
 ): InboxData {
   const byPerson = new Map<string, { row: InboxRow; application: NewApplication }[]>();
   for (const job of jobs)
@@ -160,18 +155,9 @@ export function toInbox(
       };
     })
     .toSorted(stronger);
-  const arrivals = jobs.flatMap((j) => j.applications.flatMap((a) => a.arrivals));
-  const since = arrivals.length > 0 ? new Date(Math.min(...arrivals.map((a) => a.receivedAt.getTime()))) : null;
   return {
     rows,
     worth: worthYourTime(rows.map((row) => ({ personId: row.personId, backed: backed(row) }))).map((r) => r.personId),
-    lead: {
-      arrivals: arrivals.length,
-      since,
-      sinceThisWeek: since !== null && now.getTime() - since.getTime() < WEEKDAY_WINDOW_MS,
-      sources: new Set(arrivals.map((a) => a.source)).size,
-      several: rows.filter((row) => row.jobs > 1).length,
-    },
   };
 }
 

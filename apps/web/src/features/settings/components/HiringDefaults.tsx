@@ -16,7 +16,7 @@ const row = 'flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-borde
 const titleCol = 'flex min-w-0 flex-[1_1_280px] flex-col gap-0.5';
 const note = 'text-meta text-text-2';
 
-function Row({ title, help, children }: { title: ReactNode; help: ReactNode; children: ReactNode }) {
+function Row({ title, help, children }: { title: ReactNode; help?: ReactNode; children: ReactNode }) {
   return (
     <div className={row}>
       <div className={titleCol}>
@@ -32,10 +32,7 @@ function Row({ title, help, children }: { title: ReactNode; help: ReactNode; chi
 function Locked({ name }: { name: 'noRejection' | 'humanDecision' }) {
   const t = useTranslations('settings.defaults');
   return (
-    <Row
-      title={<span className="font-semibold text-text">{t(`${name}.label`)}</span>}
-      help={<p className={note}>{t(`${name}.help`)}</p>}
-    >
+    <Row title={<span className="font-semibold text-text">{t(`${name}.label`)}</span>}>
       <Chip icon={<Lock aria-hidden="true" className="size-3.5 shrink-0" />}>{t('alwaysOn')}</Chip>
     </Row>
   );
@@ -89,14 +86,7 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
           )}
         </Select>
       </Row>
-      <Row
-        title={<Label htmlFor="setting-feedback">{t('feedback.label')}</Label>}
-        help={
-          <p id="setting-feedback-help" className={note}>
-            {t('feedback.help')}
-          </p>
-        }
-      >
+      <Row title={<Label htmlFor="setting-feedback">{t('feedback.label')}</Label>}>
         <Select
           id="setting-feedback"
           className="min-w-50"
@@ -104,7 +94,6 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
           // and no job overrides; upgrade when AIV-P4-019 builds the per-decision feedback choice.
           value={view.form.candidateFeedbackEnabled ? 'perJob' : 'never'}
           disabled={!canEdit}
-          aria-describedby="setting-feedback-help"
           onChange={(event) => view.onChange('candidateFeedbackEnabled', event.target.value === 'perJob')}
         >
           <option value="perJob">{t('feedback.perJob')}</option>
@@ -113,10 +102,7 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
       </Row>
       {/* The default interview rounds (AIV-P2-096) have their own editor; only an admin opens it. */}
       {canEdit && (
-        <Row
-          title={<span className="font-semibold text-text">{t('rounds.label')}</span>}
-          help={<p className={note}>{t('rounds.help')}</p>}
-        >
+        <Row title={<span className="font-semibold text-text">{t('rounds.label')}</span>}>
           <Link href="/app/settings/rounds" className={buttonClassName('secondary', 'compact')}>
             {t('rounds.edit')}
           </Link>
@@ -124,7 +110,7 @@ export function HiringDefaults({ view, canEdit }: { view: SettingsView; canEdit:
       )}
       <Locked name="noRejection" />
       <Locked name="humanDecision" />
-      <FoldedTimings title={t('links.title')} help={t('links.help')} keys={LINK_KEYS} view={view} canEdit={canEdit} />
+      <FoldedTimings title={t('links.title')} keys={LINK_KEYS} view={view} canEdit={canEdit} />
       {canEdit && <SaveArea view={view} label={t('save')} variant="primary" />}
     </form>
   );

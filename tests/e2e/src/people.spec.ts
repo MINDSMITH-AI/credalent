@@ -16,9 +16,6 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Candidates' }).click();
   await expect(page).toHaveURL(/\/app\/candidates$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Candidates' })).toBeVisible();
-  await expect(
-    page.getByText(/^Everyone across your jobs who is in a live process: \d+ people on \d+ jobs?\./),
-  ).toBeVisible();
   await expect(page.getByRole('radio', { name: /^All jobs \d+$/ })).toBeChecked();
 
   const sara = personRow(page, 'Sara Al Qahtani');

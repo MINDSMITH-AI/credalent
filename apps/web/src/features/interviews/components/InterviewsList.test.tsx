@@ -310,11 +310,7 @@ describe('Scenario: Plan the next round (AIV-P2-096)', () => {
 describe('Scenario: Empty state', () => {
   it('a workspace with no interviews says how to choose candidates', () => {
     show(ready({ rows: [], counts: { ongoing: 0, completed: 0, cancelled: 0 } }));
-    expect(
-      screen.getByText(
-        'No interviews yet. To invite candidates to interview, open a job’s ranking, tick them and choose “Invite to interview”.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('No interviews yet.')).toBeTruthy();
   });
 
   // AIV-P1-165 §12: a job’s Interviews tab teaches the next step in place of an empty table.

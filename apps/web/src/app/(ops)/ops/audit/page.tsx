@@ -31,7 +31,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'
   ]);
   return (
     <>
-      <PageHeader title={t('ops.audit.title')} description={t('ops.audit.description')} />
+      <PageHeader title={t('ops.audit.title')} />
       {/* The log is bucketed by UTC day, so its times and day filters read in UTC, stated beside them (AIV-P1-353). */}
       <RootIntl {...utc}>
         <AuditLog

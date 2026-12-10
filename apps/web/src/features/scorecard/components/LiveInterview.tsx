@@ -161,14 +161,12 @@ export function LiveInterview({ view, scorecardHref }: { view: Ready; scorecardH
                     style={{ width: `${coverage.competencies ? (coverage.rated / coverage.competencies) * 100 : 0}%` }}
                   />
                 </div>
-                <p className="text-meta text-text-2">{t('scorecard.live.coverageHelp')}</p>
               </section>
             </Card>
             <RatingScale />
             {view.competencies.map((competency) => (
               <Competency key={competency.competencyId} competency={competency} view={view} />
             ))}
-            <p className="text-meta text-text-2">{t('scorecard.live.afterCall')}</p>
           </div>
         </div>
       </div>

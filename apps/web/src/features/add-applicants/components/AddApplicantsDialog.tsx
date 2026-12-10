@@ -163,7 +163,6 @@ export function AddApplicantsDialog(props: AddApplicantsDialogProps) {
       open={props.open}
       onOpenChange={props.onOpenChange}
       title={t('title')}
-      description={t('description')}
       closeLabel={t('close')}
       trigger={
         props.trigger === undefined ? (

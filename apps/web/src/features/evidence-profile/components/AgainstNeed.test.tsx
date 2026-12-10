@@ -50,7 +50,7 @@ const chipOf = (name: string) => rowOf(name).firstElementChild?.lastElementChild
 const read = () => ({
   heading: screen.getByRole('heading', { level: 3 }).textContent,
   bars: screen.getAllByRole('img').map((img) => img.getAttribute('aria-label')),
-  footnote: screen.getByText(/^Solid is backed/).textContent,
+  footnote: screen.getByText(/would close/).textContent,
 });
 
 describe('Feature: Against what the job needs', () => {
@@ -64,24 +64,15 @@ describe('Feature: Against what the job needs', () => {
     expect(rowOf(name).textContent).toBe(name + line + verdict);
   });
 
-  it('Scenario: Summary count, with the legend, the intro and the footnote', () => {
+  it('Scenario: Summary count, with the legend and the footnote', () => {
     show(SARA);
     const section = screen.getByRole('region', { name: 'Against what the job needs' });
     expect(within(section).getByRole('heading', { level: 3 }).textContent).toBe(
       'At the needed level on 4 of 6 competencies',
     );
-    expect(
-      within(section).getByText(
-        'Each competency (what the job needs) is judged against the level this job needs, set in the scoring guide. Where the backed shape falls inside the needed one, there is a gap.',
-      ),
-    ).toBeTruthy();
     for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
       expect(within(section).getByText(legend, { exact: true })).toBeTruthy();
-    expect(
-      within(section).getByText(
-        'Solid is backed, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
-      ),
-    ).toBeTruthy();
+    expect(within(section).getByText('The two gaps would close if their claims hold.')).toBeTruthy();
   });
 
   it('Scenario: Screen reader text: every bar and the radar have a text equivalent that names the competency', () => {

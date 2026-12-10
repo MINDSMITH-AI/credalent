@@ -25,8 +25,6 @@ export type PreviewConfirmProps = {
   /** A link beside Confirm, such as "See what Sara will see" (the Candidate artboard); it changes nothing. */
   secondaryAction?: ReactNode;
   cancelLabel: string;
-  /** "Nothing changes until you confirm." */
-  footer: ReactNode;
   /** Shown when onConfirm rejects: "That did not go through. Nothing was changed." */
   errorMessage: ReactNode;
   /**
@@ -143,7 +141,6 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
           </>
         )}
       </div>
-      <p className="mt-3 text-meta text-text-2">{p.footer}</p>
     </>
   );
   return (

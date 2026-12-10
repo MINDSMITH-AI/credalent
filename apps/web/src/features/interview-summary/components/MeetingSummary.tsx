@@ -74,12 +74,9 @@ export function MeetingSummary({ view }: { view: MeetingSummaryView }) {
   return (
     <Card>
       <section aria-labelledby="meeting-summary-title" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <h2 id="meeting-summary-title" className="font-display text-section text-text">
-            {t('interviewSummary.title')}
-          </h2>
-          <p className="max-w-[72ch] text-body text-text-2">{t('interviewSummary.intro')}</p>
-        </div>
+        <h2 id="meeting-summary-title" className="font-display text-section text-text">
+          {t('interviewSummary.title')}
+        </h2>
         {/* Stays mounted so a change of its text is announced. */}
         <output className="text-body text-text">
           {status === 'analysing' ||
@@ -188,7 +185,6 @@ function Proposals({ view, proposals }: { view: MeetingSummaryView; proposals: S
         pendingLabel={t('interviewSummary.filling')}
         confirmDisabled={count === 0 || view.busy}
         cancelLabel={t('interviewSummary.decline')}
-        footer={t('interviewSummary.footer')}
         errorMessage={t('interviewSummary.notFilled')}
         onConfirm={view.onFill}
         onCancel={view.onDecline}

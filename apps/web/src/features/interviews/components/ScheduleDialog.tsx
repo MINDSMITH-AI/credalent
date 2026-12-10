@@ -180,11 +180,11 @@ export function ScheduleDialog({
               </p>
             </div>
           )}
-          <p className="text-meta text-text-2">
-            {t(`schedule.${view.canInvite ? (moving ? 'moveNoContactYet' : 'noContactYet') : 'noContact'}`, {
-              count: view.interviewerCount,
-            })}
-          </p>
+          {view.canInvite && (
+            <p className="text-meta text-text-2">
+              {t(`schedule.${moving ? 'moveNoContactYet' : 'noContactYet'}`, { count: view.interviewerCount })}
+            </p>
+          )}
           <DialogFooter>
             {view.error && (
               <p id={errorId} role="alert" className="w-full text-meta font-semibold text-err-text">

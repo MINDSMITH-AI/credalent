@@ -9,7 +9,7 @@ import { SettingsSection } from '@/features/settings/components/SettingsSection.
 export function BrandingClient({ branding, canEdit }: { branding: Branding; canEdit: boolean }) {
   const t = useTranslations('branding');
   return (
-    <SettingsSection id="branding" title={t('title')} lead={t('intro')}>
+    <SettingsSection id="branding" title={t('title')}>
       <BrandingSection view={useBrandingController(branding)} canEdit={canEdit} />
     </SettingsSection>
   );

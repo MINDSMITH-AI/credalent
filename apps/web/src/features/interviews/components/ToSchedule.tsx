@@ -44,12 +44,7 @@ export function ToSchedule({ view, schedule }: { view: CalendarView; schedule: S
           </ul>
         </section>
       ))}
-      {schedule && waiting.length > 0 && (
-        <p className="text-meta text-text-2">
-          {view.show !== 'list' && <span className="hidden sm:inline">{c('tip')} </span>}
-          {c('limit')}
-        </p>
-      )}
+      {schedule && waiting.length > 0 && <p className="text-meta text-text-2">{c('limit')}</p>}
       {RECORDS.map((status) => {
         const records = view.untimed.filter((row) => row.status === status);
         return (

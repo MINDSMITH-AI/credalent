@@ -53,7 +53,6 @@ export function CvFacts({ facts }: { facts: Facts }) {
               {lines}
               {t('unscored', { count: unscored.count })}
             </summary>
-            <p className="mt-1.5">{t('unscoredNote')}</p>
             <ul className="mt-1 flex max-w-[72ch] list-disc flex-col gap-1 ps-4.5 text-text">
               {unscored.lines.map((line) => (
                 <li key={line.id}>{line.text}</li>

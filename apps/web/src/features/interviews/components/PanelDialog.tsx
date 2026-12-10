@@ -32,7 +32,6 @@ export function PanelDialog({ view, interviewers }: { view: PanelView; interview
       confirmLabel={t(adding ? 'confirmAdd' : 'confirmWithdraw')}
       pendingLabel={t('pending')}
       cancelLabel={t('cancel')}
-      footer={t('footer')}
       errorMessage={t(view.error && view.error !== 'failed' ? `errors.${view.error}` : 'failed')}
       confirmDisabled={!view.canConfirm}
       onConfirm={view.onConfirm}

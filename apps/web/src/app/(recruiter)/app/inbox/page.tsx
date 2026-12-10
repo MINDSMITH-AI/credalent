@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { mayOpen, requireScreen } from '@/features/shell/services/request.ts';
 import { screenMetadata } from '../Placeholder.tsx';
-import { InboxLead } from '@/features/inbox/components/Inbox.tsx';
 import { InboxClient } from './InboxClient.tsx';
 import { notYetAssessed } from '@/features/inbox/domain/firstPass.ts';
 import { loadInbox } from '@/features/inbox/services/loadInbox.ts';
@@ -26,7 +25,6 @@ export default async function InboxPage() {
     <>
       <PageHeader
         title={t('shell.nav.inbox')}
-        description={<InboxLead lead={data.lead} people={data.rows.length} />}
         actions={
           <>
             {/* Importing is per job: Jobs, where the recruiter picks one. */}

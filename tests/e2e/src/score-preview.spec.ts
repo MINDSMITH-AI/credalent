@@ -195,12 +195,7 @@ for (const theme of themes) {
 
     // Scenario: Before any rating.
     await expect(
-      effect(page).getByText(
-        'Rate Retrieval and evaluation to preview how the score would change. Nothing is applied until you submit.',
-      ),
-    ).toBeVisible();
-    await expect(
-      effect(page).getByText('Every change is logged with your name, the time and your note.'),
+      effect(page).getByText('Rate Retrieval and evaluation to preview how the score would change.'),
     ).toBeVisible();
     await expectAccessible(page);
 

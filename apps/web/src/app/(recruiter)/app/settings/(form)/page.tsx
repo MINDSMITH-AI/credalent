@@ -97,7 +97,7 @@ export default async function SettingsPage() {
   const sections = SETTINGS_SECTIONS.filter((id) => id !== 'clients' || clients);
   return (
     <>
-      <PageHeader title={t('settings.title')} description={t('settings.intro', { workspace: name })} />
+      <PageHeader title={t('settings.title')} />
       {!canEdit && (
         <p className="mb-6 max-w-3xl rounded-card border border-border bg-surface-subtle p-4 text-body">
           {t('settings.readOnly')}

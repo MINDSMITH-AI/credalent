@@ -59,7 +59,6 @@ for (const theme of themes) {
     await approve.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: `Approve ${name}?` });
-    await expect(dialog).toContainText('Nothing changes until you confirm.');
     await expectAccessible(page);
     const confirm = dialog.getByRole('button', { name: 'Confirm' });
     await confirm.focus();

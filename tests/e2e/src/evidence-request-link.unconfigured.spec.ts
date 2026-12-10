@@ -104,7 +104,6 @@ async function createByLink(page: Page, { candidateId, jobId }: { candidateId: s
   await expect(card).toBeVisible();
   // Scenario: The preview offers to copy a link instead of a disabled send.
   await expect(card.getByRole('button', { name: 'Create request and copy link' })).toBeDisabled();
-  await expect(card).toContainText('Nothing changes until you confirm.');
   await expect(page.getByRole('button', { name: 'Send request' })).toHaveCount(0);
   // AIV-P1-210: her CV lists a GitHub profile that could not be read (seed.ts): its own item, after her claim, which
   // AP keeps; the message no longer carries a separate sentence about it.
@@ -213,7 +212,6 @@ for (const theme of themes)
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Make a new link' }).click();
     const card = page.getByRole('region', { name: `Preview: a new upload-page link for ${MARIA}` });
-    await expect(card).toContainText('Nothing changes until you confirm.');
     await expectAccessible(page);
     await card.getByRole('button', { name: 'Make a new link' }).click();
     const fresh = await page

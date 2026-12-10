@@ -226,7 +226,6 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   const invitation = dialog.getByRole('region', { name: 'Preview: invitation to Hala Saleh' });
   await expect(invitation).toContainText('Not sent yet');
-  await expect(invitation).toContainText('Nothing changes until you confirm.');
   await expectAccessible(page);
   // SAFETY: mutation check: clicked "Send invitation" before this count -> the "queued is 0" check failed (1)
   expect(await queued('interview-invitation')).toBe(0);
@@ -253,7 +252,6 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   await drawer.getByLabel('Ask about what is on this page').fill('Move Sara to Round 2');
   await drawer.getByRole('button', { name: 'Ask', exact: true }).click();
   const move = drawer.getByRole('region', { name: 'Preview: move Sara Al Qahtani to Round 2' });
-  await expect(move.getByText('Nothing changes until you confirm.')).toBeVisible();
   await expect(move.getByText('Round 1 complete')).toBeVisible();
   expect(await interviewRounds(sara)).toEqual([1]);
   await expectAccessibleInBothThemes(page);

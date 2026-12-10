@@ -328,8 +328,6 @@ test('Scenarios: Claims-only candidates are grouped in bands of 10, in applicati
 
 // AIV-P1-255: one line of explanation above the table; the detail is behind "How this is ordered".
 const SHORT = 'Ranked by the score backed by evidence: only inspected work counts. A claim counts 0.';
-const INTRO =
-  'Ranked by the score backed by evidence, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.';
 const BASIS = 'Scores and needed levels met are counted from inspected work.';
 const how = (page: Page) => page.locator('summary').filter({ hasText: 'How this is ordered' });
 const stages = (page: Page) => page.getByRole('navigation', { name: 'Stages of this job' }).getByRole('link');
@@ -359,12 +357,12 @@ test('Scenario: The band width states its basis, behind "How this is ordered"', 
   // Hessa has backed evidence, so there is no "Not verified" banner.
   await expect(page.getByText('Not verified', { exact: true })).toHaveCount(0);
   await expect(page.locator('details').filter({ has: how(page) })).not.toHaveAttribute('open');
-  for (const text of [INTRO, RULE, BASIS]) await expect(page.getByText(text)).toBeHidden();
+  for (const text of [RULE, BASIS]) await expect(page.getByText(text)).toBeHidden();
   // Tab to it and press Enter: the full intro, the band rule with its own marker, and the scores' basis.
   await tabToHow(page);
   expect(await how(page).evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
-  for (const text of [INTRO, RULE, BASIS]) await expect(page.getByText(text)).toBeVisible();
+  for (const text of [RULE, BASIS]) await expect(page.getByText(text)).toBeVisible();
   await expect(page.locator('p').filter({ hasText: RULE })).toContainText('Observed');
   // The basis sentence is there once: the line under the filters is gone.
   await expect(page.getByText(BASIS)).toHaveCount(1);
@@ -414,7 +412,7 @@ test('Scenario: Each step is numbered, with its icon, name, count and state word
 
 test('Scenario: Nothing else on the ranking changes', async ({ page }) => {
   await openRanking(page);
-  await expect(page.getByText(/Ranking orders your attention\. Nobody is rejected automatically\.$/)).toBeVisible();
+  await expect(page.getByText(/^Showing \d+ of \d+$/)).toBeVisible();
   // The explanation is text and a disclosure; the page's one primary button is its main action (AIV-P1-332).
   await expect(primaryButtons(page)).toHaveCount(1);
 });
@@ -428,7 +426,7 @@ test('Scenario: Nobody is hidden, rejected or advanced by the bands', async ({ p
   expect(await named(boxes(page))).toEqual(ORDER);
   expect(await named(band(page, '0–9').getByRole('checkbox'))).toEqual(['Paolo Garcia']);
   await expect(row(page, 'Paolo Garcia').getByRole('cell').nth(1)).toHaveText('Claims only');
-  await expect(page.getByText(/^Showing 8 of 8\./)).toBeVisible();
+  await expect(page.getByText(/^Showing 8 of 8$/)).toBeVisible();
   // The address carries no band, score or name.
   expect(new URL(page.url()).pathname).toBe(`/app/jobs/${jobId}/candidates`);
   expect(new URL(page.url()).search).toBe('');

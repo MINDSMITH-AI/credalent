@@ -91,7 +91,6 @@ for (const theme of themes) {
     await expect(editor.getByRole('heading', { level: 2, name: 'Interview rounds' })).toBeFocused();
 
     // Scenario: A job with no plan of its own starts from three rounds on the candidate's evidence gaps.
-    await expect(editor.getByText('Three standard rounds until you change them.')).toBeVisible();
     await expect(editor.getByRole('listitem')).toHaveCount(3);
     await expectAccessible(page);
 
@@ -136,7 +135,6 @@ for (const theme of themes) {
     await expect(page.getByText('4 rounds: Phone screen, Technical, Panel, Round 4', { exact: true })).toBeVisible();
     await hydrated(editRounds);
     await editRounds.click();
-    await expect(editor.getByText('This job’s own rounds.')).toBeVisible();
     await expect(round(page, 2).getByLabel('Name')).toHaveValue('Technical');
     await expect(round(page, 2).getByRole('checkbox', { name: 'System design' })).toBeChecked();
     await expect(round(page, 2).getByRole('checkbox', { name: 'Debugging' })).not.toBeChecked();
@@ -172,7 +170,6 @@ test('Scenario: An admin sets the rounds every new job starts with', async ({ pa
   await page.getByRole('link', { name: 'Edit rounds' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Interview rounds' })).toBeVisible();
   const editor = page.getByRole('region', { name: 'Interview rounds' });
-  await expect(editor.getByText('The rounds every new job starts with.', { exact: false })).toBeVisible();
   // The default belongs to no scoring guide, so a round tests the gaps or nothing.
   await expect(round(page, 1).getByRole('radio', { name: 'Competencies I choose' })).toHaveCount(0);
   await expect(async () => {

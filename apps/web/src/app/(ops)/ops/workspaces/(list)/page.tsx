@@ -20,7 +20,7 @@ export default async function WorkspacesPage({ searchParams }: PageProps<'/ops/w
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
-      <PageHeader title={t('ops.workspaces.title')} description={t('ops.workspaces.description')} />
+      <PageHeader title={t('ops.workspaces.title')} />
       {/* Keyed on the URL filter: a soft navigation between ?status= / ?sort= keeps the page mounted. */}
       <WorkspacesClient
         key={`${filter.status ?? ''}:${filter.sort ?? ''}`}

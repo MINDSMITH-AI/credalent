@@ -124,7 +124,6 @@ describe('Scenario: Nothing is sent before I confirm', () => {
     expect(card.textContent).toContain('Not sent yet');
     expect(card.textContent).toContain('Choose your interview time: Senior AI Engineer');
     expect(card.textContent).toContain('14:00 Gulf time');
-    expect(card.textContent).toContain('Nothing changes until you confirm.');
     expect(services.sendTimeOffer).not.toHaveBeenCalled();
     await press('Send times');
     expect(services.sendTimeOffer).toHaveBeenCalledExactlyOnceWith({ ...input, offerId: 'offer-1' });
@@ -153,7 +152,7 @@ describe('Scenario: Nothing is sent before I confirm', () => {
     for (const [error, says] of [
       ['noTime', 'Choose at least one time.'],
       ['sameTime', 'Two of these times are the same. Change one.'],
-      ['notInterviewing', 'The job is closed, or this candidate is no longer in it. Nothing was sent.'],
+      ['notInterviewing', 'The job is closed, or this candidate is no longer in it.'],
     ] as const) {
       services.previewTimeOffer.mockResolvedValueOnce({ status: 'refused', error });
       await press('Preview');

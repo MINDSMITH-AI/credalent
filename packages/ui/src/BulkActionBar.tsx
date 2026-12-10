@@ -29,8 +29,6 @@ export type BulkActionBarProps<P extends object> = {
    * e.g. "1 hidden by the filter", so a preview never covers a row the person cannot see without saying so.
    */
   hiddenLabel?: string | undefined;
-  /** From i18n: "Bulk actions always show a preview first." */
-  previewNote: string;
   actions: BulkAction<P>[];
   /** Receives the preview an action built; the caller opens the preview-confirm card with it. */
   onPreview: (preview: P) => void;
@@ -44,7 +42,6 @@ export function BulkActionBar<P extends object>({
   selectedIds,
   selectedLabel,
   hiddenLabel,
-  previewNote,
   actions,
   onPreview,
   className,
@@ -63,16 +60,13 @@ export function BulkActionBar<P extends object>({
         {open ? [selectedLabel, hiddenLabel].filter(Boolean).join(' · ') : ''}
       </output>
       {open && (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {actions.map((action) => (
-              <Button key={action.id} disabled={action.disabled} onClick={() => onPreview(action.preview(selectedIds))}>
-                {action.label}
-              </Button>
-            ))}
-          </div>
-          <p className="text-meta text-text-2">{previewNote}</p>
-        </>
+        <div className="flex flex-wrap gap-2">
+          {actions.map((action) => (
+            <Button key={action.id} disabled={action.disabled} onClick={() => onPreview(action.preview(selectedIds))}>
+              {action.label}
+            </Button>
+          ))}
+        </div>
       )}
     </section>
   );

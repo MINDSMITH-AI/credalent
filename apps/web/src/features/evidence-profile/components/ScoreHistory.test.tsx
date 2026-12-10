@@ -127,9 +127,7 @@ describe('AcrossJobs', () => {
 
   it('Scenario: Across roles: every job with its rank and score, the best fit marked', () => {
     wrap(<AcrossJobs roles={roles} />);
-    expect(
-      screen.getByText('One profile, however many jobs they apply to. They applied to 3 of your 5.'),
-    ).toBeDefined();
+    expect(screen.getByText('Applied to 3 of 5 jobs.')).toBeDefined();
     const [ai, backend, design] = screen.getAllByRole('listitem');
     expect(ai?.textContent).toContain('Senior AI Engineer · best fit, rank 1 of 64');
     expect(backend?.textContent).toContain('Staff Backend Engineer · rank 11 of 31');

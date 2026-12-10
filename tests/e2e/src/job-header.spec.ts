@@ -178,7 +178,6 @@ for (const theme of themes) {
     await openJob(page, 'Senior AI Engineer');
     await page.getByRole('button', { name: 'Change hiring owner' }).click();
     const dialog = page.getByRole('dialog', { name: 'Change hiring owner' });
-    await expect(dialog.getByText('Nothing changes until you confirm.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Confirm change' })).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expectAccessible(page);

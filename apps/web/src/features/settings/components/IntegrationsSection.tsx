@@ -55,7 +55,6 @@ export function IntegrationsSection({
             confirmLabel={turn}
             pendingLabel={view.enabled ? tc('pendingOff') : tc('pendingOn')}
             cancelLabel={tc('cancel')}
-            footer={tc('footer')}
             errorMessage={tc('failed')}
             onConfirm={view.onConfirm}
             onCancel={() => {}}

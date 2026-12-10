@@ -83,7 +83,6 @@ describe('the summary box', () => {
     expect(screen.getByText('Names, emails and phone numbers are removed before Credalent reads it.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Analyse summary' }));
     expect(view.onAnalyse).toHaveBeenCalledOnce();
-    expect(screen.queryByText('Nothing changes until the scorecard is submitted.')).toBeNull();
   });
 
   it('a chosen transcript file goes to the controller, which reads it in the browser', async () => {
@@ -156,12 +155,11 @@ describe('the summary box', () => {
 });
 
 describe('Scenario: Analysing a summary proposes ratings to fill the scorecard with', () => {
-  it('shows the rating with its excerpt highlighted, "Nothing changes until you submit the scorecard" and one primary button', () => {
+  it('shows the rating with its excerpt highlighted and one primary button', () => {
     show(panelOf('proposed'));
     const card = screen.getByRole('region', { name: 'Fill the scorecard from the summary' });
     expect(within(card).getByText('Retrieval and evaluation: Clearly shown')).toBeTruthy();
     expect(card.querySelector('mark')?.textContent).toBe(`cited evidence ${QUOTE}`);
-    expect(within(card).getByText('Nothing changes until the scorecard is submitted.')).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Fill the scorecard' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Decline' })).toBeTruthy();
     expect((within(card).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
@@ -226,17 +224,13 @@ describe('Scenario: Analysing a summary proposes ratings to fill the scorecard w
 describe('after a decision', () => {
   it('filled: says to check the scorecard and submit it, and offers the box again', () => {
     show(panelOf('filled', []));
-    expect(
-      screen.getByText(
-        'The scorecard is filled from the summary. Check each rating and note before the scorecard is submitted.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('The scorecard is filled from the summary. Check each rating and note.')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Summary or transcript of the interview' })).toBeTruthy();
   });
 
   it('declined: nothing changed', () => {
     show(panelOf('declined', []));
-    expect(screen.getByText('Declined. Nothing changed, and the summary stays on this interview.')).toBeTruthy();
+    expect(screen.getByText('Declined.')).toBeTruthy();
   });
 });
 

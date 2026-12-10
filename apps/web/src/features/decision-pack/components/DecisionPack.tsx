@@ -255,9 +255,7 @@ function Pack({
         <ValueBasis basis="observed" label={t('ranking.observed')} />
         {t('decisionPack.basis')}
       </p>
-      <p className="text-meta text-text-2">
-        {t('decisionPack.shared')} {t('decisionPack.others', { count: pack.others })}
-      </p>
+      <p className="text-meta text-text-2">{t('decisionPack.others', { count: pack.others })}</p>
       {pack.members.length > 0 && ranking(t('decisionPack.back'), 'secondary')}
     </section>
   );

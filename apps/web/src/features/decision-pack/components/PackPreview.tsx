@@ -67,10 +67,7 @@ export function PackPreview({
     <div className="flex flex-col gap-4 self-stretch">
       {!where.share && (
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <p className="flex flex-wrap items-center gap-2 text-body text-text-2">
-            <Chip>{t('decisionPack.preview.badge')}</Chip>
-            {t('decisionPack.preview.note')}
-          </p>
+          <Chip>{t('decisionPack.preview.badge')}</Chip>
           {/* packHref builds the path from opaque ids, which typed routes cannot check. */}
           <Link href={packHref(where.jobId, where.packId) as Route} className={buttonClassName('secondary')}>
             {t('decisionPack.preview.back')}
@@ -122,12 +119,9 @@ export function PackPreview({
             <>
               <TopSummary members={preview.members} />
               <section aria-labelledby="pack-candidates" className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1">
-                  <h3 id="pack-candidates" className="text-section text-text">
-                    {t('decisionPack.preview.candidates')}
-                  </h3>
-                  <p className="text-meta text-text-2">{t('decisionPack.preview.order')}</p>
-                </div>
+                <h3 id="pack-candidates" className="text-section text-text">
+                  {t('decisionPack.preview.candidates')}
+                </h3>
                 {preview.members.map((m, i) => (
                   <PreviewCard
                     key={m.candidateId}

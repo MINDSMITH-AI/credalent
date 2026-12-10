@@ -71,7 +71,7 @@ for (const width of [390, 1280])
       await expect(page.getByLabel('Language')).toHaveValue('English');
       await expect(page.getByText('Your workspace sets the time zone and language', { exact: false })).toBeVisible();
       // The Packs empty state: a bordered card with one line and one way forward.
-      await expect(page.getByText('No apps are connected to your account.', { exact: false })).toBeVisible();
+      await expect(page.getByText('No apps connected.', { exact: false })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Go to Integrations' })).toBeVisible();
       await expectAccessible(page);
     });

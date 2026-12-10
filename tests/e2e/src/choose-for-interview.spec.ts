@@ -156,7 +156,6 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
 
   await expect(preview(page).getByRole('heading')).toHaveText('Preview: 2 people chosen for interview');
-  await expect(preview(page)).toContainText('Nothing changes until you confirm.');
   for (const name of ['Daniel Novak', 'Priya Nair']) {
     const person = preview(page).getByRole('listitem').filter({ hasText: name });
     await expect(
@@ -224,11 +223,7 @@ test('Scenario: Preview, then confirm, by keyboard', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
   await dialog.getByRole('button', { name: 'Not now' }).click();
-  await expect(
-    page.getByText(
-      'Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(daniel).toContainText('Scheduled');
   await expect(daniel).toContainText('11:00');

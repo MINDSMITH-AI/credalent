@@ -89,7 +89,6 @@ export function ScoreTimeline({ steps, headingId }: { steps: HistoryView; headin
             <h2 id={headingId} tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
               {tTime('title')}
             </h2>
-            <p className="text-meta text-text-2">{tTime('intro')}</p>
           </div>
           <p className="flex items-baseline gap-2.5">
             <span className="font-display text-title font-bold text-text tabular-nums">

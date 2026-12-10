@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { PAGE_SIZE, parseView, rowsInView, toInbox, type InboxJob } from './inbox.ts';
 
 // AIV-P1-021: the Inbox fold. The Inbox artboard's applicants, synthetic cast only (docs/00-product/personas.md).
-const NOW = new Date('2026-11-17T08:00:00.000Z');
 const day = (d: number, h = 8) => new Date(Date.UTC(2026, 10, d, h));
 
 const application = (
@@ -71,23 +70,12 @@ const BACKEND: InboxJob = {
   firstPasses: { status: 'awaiting_rubric' },
 };
 
-const inbox = toInbox([QA, AI, BACKEND], worthYourTime, NOW);
+const inbox = toInbox([QA, AI, BACKEND], worthYourTime);
 const names = (view: Parameters<typeof rowsInView>[1]) => rowsInView(inbox, view).map((row) => row.name);
 
 describe('Scenario: Header and views', () => {
-  it('counts arrivals, sources and people, merged one row per person', () => {
-    expect(inbox.lead).toEqual({
-      arrivals: 8,
-      since: day(14),
-      sinceThisWeek: true,
-      sources: 5,
-      several: 1,
-    });
+  it('merges arrivals into one row per person', () => {
     expect(inbox.rows).toHaveLength(6);
-  });
-
-  it('names an arrival older than a week by its date, not its weekday', () => {
-    expect(toInbox([QA], worthYourTime, new Date('2026-11-30T08:00:00.000Z')).lead.sinceThisWeek).toBe(false);
   });
 
   it('fills each view by its rule', () => {
@@ -100,7 +88,7 @@ describe('Scenario: Header and views', () => {
 
   // AIV-P1-276. SAFETY: mutation check: kept answered rows in "Needs evidence" -> this test failed
   it('someone who answered the request reviews the answer: out of "Needs evidence", no longer asked again', () => {
-    const answered = toInbox([QA, { ...AI, answered: new Set(['p-paolo']) }, BACKEND], worthYourTime, NOW);
+    const answered = toInbox([QA, { ...AI, answered: new Set(['p-paolo']) }, BACKEND], worthYourTime);
     const paolo = answered.rows.find((row) => row.personId === 'p-paolo');
     expect(paolo?.answered).toBe(true);
     expect(rowsInView(answered, 'needsEvidence').map((row) => row.name)).not.toContain('Paolo Garcia');
@@ -147,10 +135,9 @@ describe('Scenario: Strongest first, nobody rejected', () => {
 
 describe('Scenario: Empty inbox', () => {
   it('has no rows and no arrivals', () => {
-    expect(toInbox([{ ...QA, applications: [] }], worthYourTime, NOW)).toEqual({
+    expect(toInbox([{ ...QA, applications: [] }], worthYourTime)).toEqual({
       rows: [],
       worth: [],
-      lead: { arrivals: 0, since: null, sinceThisWeek: false, sources: 0, several: 0 },
     });
   });
 });
@@ -173,7 +160,7 @@ describe('Scenario: Best fit only among jobs with an approved rubric', () => {
       applications: [application('p-sneha', 'Sneha Iyer', [['linkedin', day(17)]])],
       firstPasses: { status: 'awaiting_rubric' },
     };
-    const sneha = toInbox([AI, draft], worthYourTime, NOW).rows.find((row) => row.name === 'Sneha Iyer');
+    const sneha = toInbox([AI, draft], worthYourTime).rows.find((row) => row.name === 'Sneha Iyer');
     expect(sneha).toMatchObject({ jobTitle: 'Senior AI Engineer', jobs: 2, firstPass: { status: 'pending' } });
   });
 });
@@ -188,7 +175,7 @@ describe('Scenario: Already submitted', () => {
       firstPasses: ready(),
     };
     const late = { ...QA, applications: QA.applications.map((a) => ({ ...a, submittedToClientAt: day(2) })) };
-    const fatima = toInbox([late, elsewhere], worthYourTime, NOW).rows.find((r) => r.name === 'Fatima Al Hammadi');
+    const fatima = toInbox([late, elsewhere], worthYourTime).rows.find((r) => r.name === 'Fatima Al Hammadi');
     expect(fatima).toMatchObject({
       jobTitle: 'QA Automation Engineer',
       submittedAt: day(5),
@@ -207,7 +194,7 @@ const jobsWith = (...arrivals: [Source, Date, cvHash?: string][][]): InboxJob[] 
     applications: [application('p-youssef', 'Youssef Aziz', a)],
     firstPasses: ready(pass('p-youssef', 0, 'request_evidence')),
   }));
-const sameCv = (jobs: InboxJob[]) => toInbox(jobs, worthYourTime, NOW).rows[0]?.sameCv;
+const sameCv = (jobs: InboxJob[]) => toInbox(jobs, worthYourTime).rows[0]?.sameCv;
 
 describe('Scenario: Same CV to five roles', () => {
   // SAFETY: mutation check: dropped the one-hash check in `sameCv` -> "is not the same CV for one job, ..." failed

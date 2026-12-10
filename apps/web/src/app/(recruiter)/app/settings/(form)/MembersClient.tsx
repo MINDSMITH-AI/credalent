@@ -32,8 +32,7 @@ export function MembersClient({ members, settings, canEdit, outbound }: Props) {
       <SignInTimings view={timings} canEdit={canEdit} />
     </>
   );
-  if (!members)
-    return <SettingsSection id="members" title={t('section.title')} lead={t('section.lead')} after={after} />;
+  if (!members) return <SettingsSection id="members" title={t('section.title')} after={after} />;
   return <ManageMembers {...members} outbound={outbound} after={after} />;
 }
 

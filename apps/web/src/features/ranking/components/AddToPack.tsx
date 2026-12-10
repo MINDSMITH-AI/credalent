@@ -28,12 +28,10 @@ export function AddToPack({ view }: { view: PackView }) {
       key={view.opened}
       level={2}
       title={t('title', { count: preview.toAdd.length })}
-      consequence={t('consequence')}
       confirmLabel={t('confirm', { count: preview.toAdd.length })}
       pendingLabel={t('pending')}
       confirmDisabled={!view.canConfirm}
       cancelLabel={t('cancel')}
-      footer={t('footer')}
       errorMessage={t(view.error === 'notOnJob' ? 'notOnJob' : 'failed')}
       onConfirm={view.onConfirm}
       onCancel={view.onCancel}

@@ -151,7 +151,7 @@ test('Scenario: Empty state: Rami Panel, an interviewer, has never connected an 
   await open(page, context, baseURL, rami);
   // AIV-P1-382: the Packs empty state, a bordered card with one line and one way forward, in place of an empty table.
   await expect(table(page)).toHaveCount(0);
-  await expect(page.getByText('No apps are connected to your account.', { exact: false })).toBeVisible();
+  await expect(page.getByText('No apps connected.', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Integrations' })).toHaveAttribute(
     'href',
     '/app/settings#integrations',
@@ -178,9 +178,7 @@ test('Scenario: Disconnect stops the assistant; a failed disconnect changes noth
     await expect(dialog(page, 'Claude')).toBeVisible({ timeout: 1000 });
   }).toPass();
   await dialog(page, 'Claude').getByRole('button', { name: 'Disconnect', exact: true }).click();
-  await expect(dialog(page, 'Claude').getByRole('alert')).toHaveText(
-    'Claude could not be disconnected. Nothing was changed. Try again.',
-  );
+  await expect(dialog(page, 'Claude').getByRole('alert')).toHaveText('Claude could not be disconnected.');
   expect((await mcpCall(request, claude.accessToken)).status()).toBe(200);
   await page.unroute('**/app/account');
 

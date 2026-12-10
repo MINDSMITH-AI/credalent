@@ -46,7 +46,6 @@ export function ThinEvidence({
         <h2 id="thin-title" className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="text-meta text-text-2">{t('lead')}</p>
       </div>
       {rows === null ? (
         <p role="alert" className="max-w-none border-t border-border px-5 py-4 text-body text-text-2">

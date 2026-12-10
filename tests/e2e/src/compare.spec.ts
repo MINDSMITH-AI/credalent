@@ -44,7 +44,6 @@ test('Scenario: Three compared, one row per competency, with computed stars and 
   await compare(page, TRIO);
   const [sara, arjun, huda] = await Promise.all([seededScore(TRIO[0]), seededScore(TRIO[1]), seededScore(TRIO[2])]);
   await expect(page).toHaveTitle('Compare candidates · Credalent');
-  await expect(page.getByText('One row per competency. ★ marks who is strongest on it.')).toBeVisible();
   // Each column: the name, the suggestion and the score in the one notation (AIV-P1-328). Sara's checked repository
   // verifies most of her match.
   await expect(grid(page).getByRole('columnheader')).toHaveText([
@@ -139,7 +138,6 @@ test('Scenario: Sending opens the shortlist preview and sends nothing', async ({
   await page.getByRole('button', { name: 'Add these to a shortlist' }).click();
   const preview = page.getByRole('region', { name: /^Preview: / });
   await expect(preview.getByRole('heading')).toHaveText('Preview: add 3 candidates to a decision pack');
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   await preview.getByRole('button', { name: 'Cancel' }).click();
   await expect(preview).toBeHidden();
   // Opening and cancelling the preview called no action.

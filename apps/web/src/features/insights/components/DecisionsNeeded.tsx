@@ -13,7 +13,6 @@ export function DecisionsNeeded({ empty, children }: { empty: boolean; children:
         <h2 id="decisions-title" className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="text-body text-text-2">{t('lead')}</p>
       </div>
       {empty ? <p className="text-body text-text-2">{t('none')}</p> : children}
     </section>

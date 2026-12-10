@@ -13,7 +13,7 @@ import { REASON_MAX } from '../domain/hiringOwner.ts';
  */
 export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean }) {
   const t = useTranslations(reopen ? 'jobHeader.reopen' : 'jobHeader.close');
-  // The card's close, cancel, footer and failure copy is the header's one set, shared with "Change hiring owner".
+  // The card's close, cancel and failure copy is the header's one set, shared with "Change hiring owner".
   const tCard = useTranslations('jobHeader.owner');
   const reasonId = useId();
   const errorId = useId();
@@ -28,7 +28,6 @@ export function CloseJob({ view, reopen }: { view: CloseJobView; reopen: boolean
       confirmLabel={t('open')}
       pendingLabel={t('pending')}
       cancelLabel={tCard('cancel')}
-      footer={tCard('footer')}
       errorMessage={tCard('failed')}
       onConfirm={view.onConfirm}
       onCancel={() => {}}

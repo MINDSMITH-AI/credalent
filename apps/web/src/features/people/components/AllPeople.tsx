@@ -92,7 +92,6 @@ export function AllPeople({ view, archive }: { view: AllPeopleView; archive: Arc
   ];
   return (
     <div className="flex flex-col gap-4">
-      <p className="max-w-prose text-body text-text-2">{t('all.intro')}</p>
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex w-full max-w-sm flex-col gap-1.5">
           <Label htmlFor="people-search">{t('all.searchLabel')}</Label>
@@ -119,7 +118,6 @@ export function AllPeople({ view, archive }: { view: AllPeopleView; archive: Arc
         label={t('archive.bulkLabel')}
         selectedIds={view.selectedIds}
         selectedLabel={t('archive.selected', { count: view.selectedIds.length })}
-        previewNote={t('archive.previewNote')}
         actions={[
           {
             id: mode,

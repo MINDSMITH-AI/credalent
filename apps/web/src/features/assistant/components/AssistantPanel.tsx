@@ -46,7 +46,6 @@ export function AssistantPanel({ view }: { view: AssistantView }) {
       context={view.context ? t(`context.${view.context.page}`, contextValues(view.context)) : t('contextLoading')}
       inputLabel={t('inputLabel')}
       askLabel={t('ask')}
-      footer={t('footer')}
       closeLabel={t('close')}
       onAsk={view.onAsk}
       trigger={
@@ -162,7 +161,6 @@ function PreviewItem({
       confirmLabel={move ? t('confirmMove') : t('confirmRequest')}
       pendingLabel={move ? t('moving') : t('saving')}
       cancelLabel={t('cancel')}
-      footer={t('footer')}
       errorMessage={t('failed')}
       onConfirm={onConfirm}
       onCancel={onCancel}

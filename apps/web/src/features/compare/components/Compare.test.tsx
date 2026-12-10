@@ -112,7 +112,6 @@ describe('Scenario: The top 3 compared, with computed stars and recommendation l
   it('shows one row per skill with its weight and need', () => {
     show(ready(TRIO));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Compare candidates');
-    expect(screen.getByText('One row per competency. ★ marks who is strongest on it.')).toBeTruthy();
     expect(within(row('Risk-based testing')).getByRole('rowheader').textContent).toBe(
       'Risk-based testingweight 9% · needs 3',
     );
@@ -307,7 +306,7 @@ const tradeoffs = (view: TradeoffsView | null, columns = [sara, huda], pending =
 describe('Scenario: Trade-offs cite evidence', () => {
   it('is shown only when a person asks', async () => {
     const onWrite = tradeoffs(null);
-    expect(screen.getByText(/^Picked by AI from each candidate’s assessment and cited evidence/)).toBeTruthy();
+    expect(screen.getByText(/^Written by AI from each candidate’s assessment and cited evidence/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show how they differ' }));
     expect(onWrite).toHaveBeenCalledOnce();
   });

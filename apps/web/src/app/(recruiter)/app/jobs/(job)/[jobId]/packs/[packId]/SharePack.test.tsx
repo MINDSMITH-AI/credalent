@@ -62,11 +62,10 @@ async function open(value = links()) {
 const row = (dialog: HTMLElement, name: string) => within(dialog).getByRole('group', { name });
 
 describe('Scenario: The hiring owner is offered first', () => {
-  it('lists Hassan Barakat, hiring owner, first, removable, with "Nothing changes until you confirm."', async () => {
+  it('lists Hassan Barakat, hiring owner, first, removable', async () => {
     const dialog = await open();
     const owner = row(dialog, 'Hassan Barakat, hiring owner');
     expect(within(owner).getByRole('textbox', { name: 'Email' })).toHaveProperty('value', HASSAN.email);
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     expect(dialog.textContent).toContain('1 person gets their own link by email, with replies to you.');
   });
 });

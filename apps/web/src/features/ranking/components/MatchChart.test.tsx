@@ -65,7 +65,6 @@ describe('Scenario: Top 3 rule matches the data', () => {
   // SAFETY: mutation check: the unplotted top-3 line dropped -> this test failed (Huda not named).
   it('names a top-3 candidate who is not plotted for want of a verified share', () => {
     show([row(1, 'Sara Haddad', 80, 60), row(2, 'Arjun Menon', 64, 30), row(3, 'Huda Rahman', 61, null)]);
-    expect(screen.getByText(/Filled dots are your top 3 with a score\./)).toBeTruthy();
     expect(screen.getByText('Huda Rahman is in your top 3 but not plotted: no verified share yet.')).toBeTruthy();
   });
 });

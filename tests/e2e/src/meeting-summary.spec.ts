@@ -401,7 +401,6 @@ for (const theme of themes) {
     // Scenario: Analysing a transcript proposes ratings and changes nothing.
     await expect(proposals(page).getByText('Retrieval and evaluation: Clearly shown')).toBeVisible();
     await expect(proposals(page).locator('mark')).toHaveText(`cited evidence ${QUOTE}`);
-    await expect(proposals(page).getByText('Nothing changes until the scorecard is submitted.')).toBeVisible();
     await expect(
       proposals(page).getByText('Cost and reliability: not covered in the summary · stays a gap'),
     ).toBeVisible();

@@ -426,7 +426,6 @@ test('Scenario: Sending opens the shortlist flow and sends nothing until a perso
     await expect(preview).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expect(preview.getByRole('heading')).toHaveText('Preview: add 3 candidates to a decision pack');
-  await expect(preview).toContainText('Nothing changes until you confirm.');
   await expect(preview.getByRole('listitem')).toHaveCount(3);
   await preview.getByLabel('Pack name').fill('Shortlist');
   await preview.getByRole('button', { name: 'Add 3 to the pack' }).focus();

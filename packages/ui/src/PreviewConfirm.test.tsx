@@ -14,7 +14,6 @@ const labels = {
   pendingLabel: 'Moving…',
   editLabel: 'Edit',
   cancelLabel: 'Cancel',
-  footer: 'Nothing changes until you confirm.',
   errorMessage: 'That did not go through. Nothing was changed.',
 };
 
@@ -103,7 +102,7 @@ describe('PreviewConfirmCard', () => {
   it('Scenario: The preview shows the change and waits', async () => {
     const onConfirm = vi.fn();
     const { dialog } = await openPreview({ onConfirm });
-    for (const text of ['Round 1 complete', 'Round 2 interview', 'Nothing changes until you confirm.']) {
+    for (const text of ['Round 1 complete', 'Round 2 interview']) {
       expect(dialog.textContent).toContain(text);
     }
     for (const name of ['Confirm move', 'Edit', 'Cancel']) expect(screen.getByRole('button', { name })).toBeTruthy();
@@ -272,7 +271,6 @@ describe('PreviewBanner', () => {
     render(<Bulk onCancel={onCancel} onConfirm={onConfirm} />);
     const region = screen.getByRole('region', { name: 'Preview: evidence request to 3 people' });
     expect(region.textContent).toContain('Not sent yet');
-    expect(region.textContent).toContain('Nothing changes until you confirm.');
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull(); // no onEdit, no Edit
     await userEvent.tab();
     await userEvent.tab();
@@ -356,7 +354,6 @@ describe('PreviewBanner: Cancel and Escape return focus to the opener (AIV-P1-16
         confirmLabel="Confirm all"
         pendingLabel="Confirming"
         cancelLabel="Discard"
-        footer="Nothing changes until you confirm."
         errorMessage="That did not go through."
         onConfirm={() => undefined}
         onCancel={onCancel}
@@ -443,7 +440,6 @@ function Drawer({ onAsk = () => {} }: { onAsk?: (q: string) => void }) {
         context="Context: Senior AI Engineer, 64 candidates"
         inputLabel="Ask about what is on this page"
         askLabel="Ask"
-        footer="Answers cite the evidence they use. Any change is shown as a preview and waits for your confirmation."
         closeLabel="Close assistant"
         onAsk={onAsk}
         trigger={<Button>Ask Credalent</Button>}
@@ -464,9 +460,6 @@ describe('AssistantDrawer', () => {
     );
     expect(screen.getByRole('textbox', { name: 'Ask about what is on this page' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask' })).toBeTruthy();
-    expect(drawer.textContent).toContain(
-      'Answers cite the evidence they use. Any change is shown as a preview and waits for your confirmation.',
-    );
     expect(drawer.textContent).toContain('Who has the strongest evidence for evaluation?');
   });
 

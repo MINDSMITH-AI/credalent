@@ -213,7 +213,6 @@ function Form({ page, view, back }: { page: MessagePage; view: MessageView; back
                   confirmLabel={t('confirm.send')}
                   pendingLabel={t('confirm.pending')}
                   cancelLabel={t('confirm.back')}
-                  footer={t('confirm.footer')}
                   errorMessage={t(`errors.${view.error ?? 'failed'}`)}
                   onConfirm={view.onSend}
                   onCancel={() => view.onOpenChange(false)}

@@ -20,11 +20,6 @@ test('Scenario: Header and views: opened from the sidebar, with its count', asyn
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Inbox 5' }).click();
   await expect(page).toHaveURL(/\/app\/inbox$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
-  await expect(
-    page.getByText(
-      /^New work to triage: applications that have had a first pass\. 38 since \w+ from 5 sources, merged into 31 people. 2 of them applied to more than one of your jobs\.$/,
-    ),
-  ).toBeVisible();
   // AIV-P1-333: a view with nobody in it ("CV needs a look") is not offered.
   await expect(views(page).getByRole('radio')).toHaveCount(5);
   for (const name of [
@@ -107,13 +102,11 @@ test('Scenario: Strongest first, nobody rejected: Show more loads the next 25', 
   await expect(names(page).first()).toHaveText(/Fatima Al Hammadi|Tarek Mansour/);
   await expect(names(page).nth(5)).toHaveText('Paolo Garcia');
   await expect(page.getByText('First pass not run yet').first()).toBeVisible();
-  await expect(
-    page.getByText('Showing 25 of 31. The first pass orders your attention. Nobody is rejected automatically.'),
-  ).toBeVisible();
+  await expect(page.getByText('Showing 25 of 31')).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(names(page)).toHaveCount(31);
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
-  await expect(page.getByText(/^Showing 31 of 31\./)).toBeVisible();
+  await expect(page.getByText('Showing 31 of 31')).toBeVisible();
 });
 
 test('Scenario: Needs evidence: Paolo Garcia, 0 of 3, "Request evidence"', async ({ page }) => {
@@ -134,7 +127,7 @@ test('Scenario: Empty inbox', async ({ page }) => {
   // Nadia's workspace has no jobs (seed.ts).
   await signIn(page, { email: 'nadia@example.com' });
   await page.goto('/app/inbox');
-  await expect(page.getByText('Nothing new. Applications appear here as they arrive.')).toBeVisible();
+  await expect(page.getByText('Nothing new.')).toBeVisible();
   await expect(page.getByRole('radio')).toHaveCount(0);
 });
 
@@ -175,7 +168,7 @@ for (const theme of themes) {
     await context.clearCookies({ name: '__Host-credalent-session' });
     await signIn(page, { email: 'nadia@example.com' });
     await page.goto('/app/inbox');
-    await expect(page.getByText('Nothing new. Applications appear here as they arrive.')).toBeVisible();
+    await expect(page.getByText('Nothing new.')).toBeVisible();
     await expectAccessible(page);
   });
 }
@@ -204,8 +197,6 @@ for (const theme of themes)
       await expect(preview).toBeVisible({ timeout: 2000 });
     }).toPass();
     await expect(preview).toContainText('Synthetic applicant 01');
-    await expect(preview).toContainText('Nothing changes until you confirm.');
-    await expect(preview).toContainText('Nobody is rejected, moved or contacted.');
     await expectAccessible(page);
     // Cancel by keyboard: nothing runs, and focus returns to the button.
     await preview.getByRole('button', { name: 'Cancel' }).focus();
@@ -260,7 +251,6 @@ test.describe('Inbox bulk actions', () => {
     // Cancel changes nothing, and the selection stays.
     await page.getByRole('checkbox', { name: 'Select Fatima Al Hammadi' }).check();
     await bar.getByRole('button', { name: 'Assess fully' }).click();
-    await expect(preview(/^Assess 1 person fully/)).toContainText('Nothing changes until you confirm.');
     await expect(bar.getByRole('button', { name: /reject|decline/i })).toHaveCount(0);
     await expectAccessible(page);
     await preview(/^Assess 1 person fully/)

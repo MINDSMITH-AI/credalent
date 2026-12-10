@@ -219,9 +219,7 @@ describe('Scenario: The ranking for Senior AI Engineer', () => {
     expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All 8' })).toBeTruthy();
     expect(within(table()).getByRole('checkbox', { name: 'Select all 8 shown' })).toBeTruthy();
-    expect(
-      screen.getByText('Showing 8 of 8. Ranking orders your attention. Nobody is rejected automatically.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Showing 8 of 8')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
     expect(screen.getByRole('heading', { name: /^1 not assessed yet/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Run first pass' }).getAttribute('href')).toBe('/app/inbox');
@@ -420,7 +418,7 @@ describe('Scenario: Filter by missing evidence', () => {
   it('under a search the footer says "Showing 1 of 8" and the other counts stay at 8', async () => {
     showRanking(nine, false, ['compare']);
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search candidates' }), 'Sara');
-    expect(screen.getByText(/^Showing 1 of 8\. Ranking orders your attention/)).toBeTruthy();
+    expect(screen.getByText(/^Showing 1 of 8$/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: '8 assessed for this job, highest first' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'All 8' })).toBeTruthy();
     expect(within(table()).getByRole('checkbox', { name: 'Select all 1 shown' })).toBeTruthy();
@@ -528,14 +526,11 @@ describe('One line of explanation, the detail behind "How this is ordered" (AIV-
     expect(disclosure().open).toBe(true);
   });
 
-  it('with backed evidence: the short intro and "Observed", the full intro and the basis in the disclosure', () => {
+  it('with backed evidence: the short intro and "Observed", the basis in the disclosure', () => {
     showRanking([scoredRow(1, 'Hessa Al Mazrouei', 35, 85, [])]);
     expect(disclosure().open).toBe(false);
     expect(line()).toEqual([SHORT, 'Observed']);
-    expect([...disclosure().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
-      'Ranked by the score backed by evidence, out of 100: only work that can be inspected counts. The striped part of each bar is what still rests on claims, things a CV says that no work shows yet. A claim counts 0.',
-      BASIS,
-    ]);
+    expect([...disclosure().querySelectorAll('p')].map((p) => p.textContent)).toEqual([BASIS]);
     // The line under the filters is gone: the basis sentence is on the page once.
     expect(screen.getAllByText(BASIS)).toHaveLength(1);
   });
@@ -700,7 +695,6 @@ describe('Scenario: Merge preview', () => {
         'this job: the applications combine at the stage of the one that stays, In process.WhatsApp1 evidence source',
     );
     expect(dialog.textContent).toContain('Nothing is deleted.');
-    expect(dialog.textContent).toContain('Nothing changes until you confirm.');
     const confirm = within(dialog).getByRole('button', { name: 'Merge' });
     await userEvent.click(confirm);
     expect(fake.merge).not.toHaveBeenCalled();
@@ -718,7 +712,7 @@ describe('Scenario: Merge preview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Same CV');
     await userEvent.click(screen.getByRole('button', { name: 'Merge' }));
-    expect(screen.getByRole('alert').textContent).toBe('That did not go through. Nothing was changed. Try again.');
+    expect(screen.getByRole('alert').textContent).toBe('That did not go through.');
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });
@@ -763,7 +757,6 @@ describe('Scenario: Compare three (AIV-P1-036)', () => {
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).toBeNull();
     for (const name of ['Huda Al Mansoori', 'Sara Al Qahtani', 'Arjun Menon']) await pick(name);
     expect(within(bar()).getByRole('status').textContent).toBe('3 selected');
-    expect(bar().textContent).toContain('Bulk actions always show a preview first.');
     // The selection is in the URL as opaque application ids; the comparison gets the person ids in rank order.
     expect(new URLSearchParams(window.location.search).get('selected')?.split(',').toSorted()).toEqual([
       'a1',
@@ -966,8 +959,6 @@ describe('Scenario: Preview, then confirm (AIV-P1-114)', () => {
     // AIV-P1-281: no fixed "Interviewer: You"; the panel is picked when scheduling.
     expect(text).toContain('Interviewers: you, until you schedule.');
     expect(text).not.toContain('Interviewer: You');
-    expect(text).toContain('Nobody is contacted');
-    expect(text).toContain('Nothing changes until you confirm.');
     const reason = within(preview()).getByRole<HTMLTextAreaElement>('textbox', { name: 'Reason' });
     expect(reason.value).toBe('First shortlist');
     // Focus moves into the preview, so the keyboard path continues there.
@@ -1006,7 +997,6 @@ describe('Scenario: "Invite all 3" from My desk is a preview first (AIV-P1-266)'
     replaceState(null, '', '/?invite=a3,a1,a2,a404');
     choosable();
     expect(within(preview()).getByRole('heading').textContent).toBe('Preview: 3 people chosen for interview');
-    expect(preview().textContent).toContain('Nothing changes until you confirm.');
     expect(fake.choose).not.toHaveBeenCalled();
     // SAFETY: mutation check: removed dropInviteFromUrl’s call in Ranking -> this assertion failed
     // Read once: a reload after confirming does not reopen the preview.
@@ -1148,7 +1138,6 @@ describe('Scenario: Preview, then add (AIV-P2-010)', () => {
           name: `${backed} of 100 backed by evidence · up to ${upTo} if claims hold`,
         }),
       ).toBeTruthy();
-    expect(preview().textContent).toContain('Nothing changes until you confirm.');
     expect(within(preview()).getByRole<HTMLInputElement>('radio', { name: 'New pack' }).checked).toBe(true);
     // AIV-P1-290: a new pack’s name starts as "{job title} shortlist", editable; cleared, Confirm waits for one.
     const name = within(preview()).getByRole<HTMLInputElement>('textbox', { name: 'Pack name' });
@@ -1334,7 +1323,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
 
   it('the footer counts the assessed, the line under it the rest, and "Assessing N CVs" those read or assessed', () => {
     showRanking(six);
-    expect(screen.getByText(/^Showing 1 of 1\./)).toBeTruthy();
+    expect(screen.getByText(/^Showing 1 of 1$/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: /^5 not assessed yet/ })).toBeTruthy();
     expect(screen.getByText('Assessing 2 CVs')).toBeTruthy();
     cleanup();
@@ -1744,7 +1733,7 @@ describe('Feature: Results in Simple mode (AIV-P1-263)', () => {
   it('Scenario: "Invite to interview" changes nothing until a person confirms', async () => {
     showRanking(qa, false, ['chooseForInterview']);
     await userEvent.click(within(topThree()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
-    expect(await screen.findByText('Nothing changes until you confirm.')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: /^Preview: / })).toBeTruthy();
     expect(fake.choose).not.toHaveBeenCalled();
   });
 
@@ -1780,7 +1769,7 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
     };
     requestable(true, [...nine.slice(0, 8), tarek, ...nine.slice(8)]);
     expect(screen.getByRole('heading', { name: '9 assessed for this job, highest first' })).toBeTruthy();
-    expect(screen.getByText(/^Showing 9 of 9\./)).toBeTruthy();
+    expect(screen.getByText(/^Showing 9 of 9$/)).toBeTruthy();
     const row = bodyRows().find((r) => r.textContent?.includes('Tarek Mansour')) as HTMLElement;
     expect(row.textContent).toContain('Not yet scored');
     expect(within(row).queryByRole('button', { name: /^More actions/ })).toBeNull();
@@ -1799,7 +1788,7 @@ describe('Feature: Every row says what to do next (AIV-P1-332)', () => {
       ['chooseForInterview'],
     );
     await userEvent.click(within(table()).getByRole('button', { name: 'Invite to interview, Priya Nair' }));
-    expect(await screen.findByText('Nothing changes until you confirm.')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: /^Preview: / })).toBeTruthy();
     expect(screen.getByRole('region', { name: /^Preview: / }).textContent).toContain('Priya Nair');
     expect(fake.choose).not.toHaveBeenCalled();
   });
