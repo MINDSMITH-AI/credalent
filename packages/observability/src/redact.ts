@@ -125,6 +125,8 @@ const ALLOWED = [
   'credalent.error.build',
   // The HMAC of an email's recipient (AIV-P0-017): the only form of an address that may be logged.
   'notifications.recipient_hash',
+  // The HMAC of a website visitor's address on a team-inbox email (AIV-P5-014), the only form of it that may be logged.
+  'notifications.sender_hash',
   'gen_ai.usage.input_tokens',
   'gen_ai.usage.output_tokens',
 ];
@@ -181,6 +183,7 @@ export const LISTED = {
     'decision-advance',
     'decision-not-advanced',
     'recruiter-message',
+    'role-family-request',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.
@@ -280,9 +283,10 @@ export const isPersonalDataKey = (key: string): boolean => words(key).some((word
 
 // A URL or path anywhere in a string loses its query string and fragment: "GET /portal/r?token=abc" -> "GET /portal/r".
 // shortcut: a relative path without a leading slash ("portal/r?x") keeps its query; none is emitted today, widen the pattern if one is
-// Link tokens are credentials (AIV-P1-041, 231, 312, 199; client share, delete and logo links): a token in a path goes.
+// Link tokens are credentials (AIV-P1-041, 231, 312, 199, the live task's AIV-P2-055; client share, delete and logo
+// links): a token in a path goes.
 // The explicit routes are the documented list; the 32+ character segment rule below catches a future route.
-const TOKEN_ROUTES = /\/(r|upload|pick|i|share|l\/delete|l\/logo)\/[A-Za-z0-9_-]{16,}/g;
+const TOKEN_ROUTES = /\/(r|upload|pick|i|t|share|l\/delete|l\/logo)\/[A-Za-z0-9_-]{16,}/g;
 // A UUID is an opaque id operators follow in a trace, not a credential.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const stripQuery = (value: string): string =>

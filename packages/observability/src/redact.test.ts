@@ -290,7 +290,7 @@ const TOKEN = 'synthetic_share_token_for_tests_only_000000'; // 43 base64url cha
 
 describe('Scenario: Tokens never reach telemetry (AIV-P1-403)', () => {
   // Token-bearing routes as they appear in the address, one row each; the route-table test below keeps it complete.
-  const ROUTES = ['/r/', '/upload/', '/pick/', '/i/', '/share/', '/l/delete/', '/l/logo/'];
+  const ROUTES = ['/r/', '/upload/', '/pick/', '/i/', '/t/', '/share/', '/l/delete/', '/l/logo/'];
 
   // SAFETY: mutation check: 32-char segment rule and /share/ pattern removed -> share-token-redacted test failed
   it.each(ROUTES)('%s<token> is exported without the token in every URL attribute and the span name', (route) => {

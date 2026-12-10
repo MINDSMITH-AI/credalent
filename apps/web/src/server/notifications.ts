@@ -9,6 +9,7 @@ import {
   fallbackDeleteLinkKeys,
   type DeleteLinks,
   type LogoLinks,
+  type TeamInbox,
 } from '@credalent/notifications/composition';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -31,7 +32,7 @@ export {
   type CandidateEmail,
 } from '@credalent/notifications/composition';
 
-let notifications: NotificationsContract | undefined;
+let notifications: (NotificationsContract & TeamInbox) | undefined;
 let audit: AuditContract | undefined;
 let deleteLinks: DeleteLinks | undefined;
 let logoLinks: LogoLinks | undefined;
@@ -75,7 +76,7 @@ function emailBranding(ctx: Scope) {
   return read;
 }
 
-function build(): { notifications: NotificationsContract; origin: string } | null {
+function build(): { notifications: NotificationsContract & TeamInbox; origin: string } | null {
   const { NOTIFICATIONS_ENCRYPTION_KEY: encryptionKey, AUTH_URL: origin, APP_ENV, DELETE_LINK_KEYS } = env();
   if (!encryptionKey || !origin) return null;
   // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
@@ -106,6 +107,16 @@ function build(): { notifications: NotificationsContract; origin: string } | nul
  */
 export const getNotifications = (): { notifications: NotificationsContract; origin: string } | null =>
   outboundOn() ? build() : null;
+
+/**
+ * Credalent's own team inbox and the module that writes to it (AIV-P5-014, ADR-022): the website's "Tell us the role you
+ * need". Null where sending is off or TEAM_INBOX is unset: the button is hidden and nothing is sent.
+ */
+export function getTeamInbox(): { to: string; inbox: TeamInbox } | null {
+  const to = env().TEAM_INBOX;
+  const built = outboundOn() && to ? build() : null;
+  return built && to ? { to, inbox: built.notifications } : null;
+}
 
 /**
  * What a person copies where sending is off (AIV-P1-307): the invitation's text and the signed delete-data link, and the

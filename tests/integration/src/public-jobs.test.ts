@@ -228,7 +228,7 @@ describe('Feature: Public read model of published jobs', () => {
   // SAFETY: mutation check: removed the REVOKE ... FROM PUBLIC on audit.list_platform_entries -> this test failed
   // SAFETY: mutation check: added a second SECURITY DEFINER function, revoked from PUBLIC -> this test failed
   // The upload portal (AIV-P1-041) adds the one other read: a link's hash, workspace, request and expiry.
-  it("aivera_public's only privileges are SELECT on public_job's public columns and the portal_token, pack_share, time_offers and candidate_links lookup columns", async () => {
+  it("aivera_public's only privileges are SELECT on public_job's public columns and the portal_token, pack_share, time_offers, candidate_links and live_task_attempt lookup columns", async () => {
     const reach = await admin.execute<{ what: string }>(sql`
       with public_columns(name) as (values ('slug'), ('title'), ('job_type'), ('descriptor'), ('location'),
         ('pay_min_minor'), ('pay_max_minor'), ('pay_currency'), ('description'), ('contract'), ('work_pattern'),
@@ -254,7 +254,9 @@ describe('Feature: Public read model of published jobs', () => {
               -- The candidate's choose-a-time link's lookup (AIV-P1-312, interviews grants.sql).
               and not (c.oid = 'interviews.time_offers'::regclass and a.attname in ('token_hash', 'workspace_id'))
               -- The candidate's interview page link's lookup (AIV-P1-199, the same two columns).
-              and not (c.oid = 'interviews.candidate_links'::regclass and a.attname in ('token_hash', 'workspace_id'))))
+              and not (c.oid = 'interviews.candidate_links'::regclass and a.attname in ('token_hash', 'workspace_id'))
+              -- The candidate's live task link's lookup (AIV-P2-055, the same two columns).
+              and not (c.oid = 'interviews.live_task_attempt'::regclass and a.attname in ('token_hash', 'workspace_id'))))
       union all
       select 'sequence ' || n.nspname || '.' || c.relname
         from pg_class c join pg_namespace n on n.oid = c.relnamespace

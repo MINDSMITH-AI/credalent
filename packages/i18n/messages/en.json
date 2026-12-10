@@ -97,7 +97,30 @@
       "noPublicWork": "No public work? Many testers, analysts and support specialists have none. Credalent requests a short work sample scoped to the job instead.",
       "family": "Job family",
       "evidence": "Evidence that counts",
-      "more": "<strong>This list is a start.</strong> More job families are on the way. Tell us which one you hire for."
+      "more": "<strong>This list is a start.</strong> We are piecing together more job families, and the one you hire for can be next.",
+      "request": {
+        "button": "Tell us the role you need",
+        "title": "Tell us the role you need",
+        "description": "We read every request and tell you whether Credalent can judge that job fairly.",
+        "close": "Close",
+        "name": "Your name",
+        "email": "Work email",
+        "role": "Job",
+        "rolePlaceholder": "For example, Actuarial analyst",
+        "note": "Anything we should know",
+        "optional": "Optional",
+        "honeypot": "Leave this empty",
+        "send": "Send",
+        "sent": "Thanks. We will reply within two working days.",
+        "limited": "Too many requests. Try again later.",
+        "failed": "That did not send. Try again in a moment.",
+        "errors": {
+          "name": "Enter your name.",
+          "email": "Enter a valid email address.",
+          "role": "Enter the job you hire for.",
+          "note": "Keep the note to {max, number} characters."
+        }
+      }
     },
     "trust": {
       "title": "Recommendations you can check. Decisions that stay yours.",
@@ -2720,7 +2743,8 @@
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
-      "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened."
+      "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
+      "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -2900,6 +2924,17 @@
       "intro": "Someone signed in to Credalent with another email asked to add the evidence you sent to their applications. Type this code on the page that asked for it to confirm it is you.",
       "expiry": "The code works for 15 minutes.",
       "ignore": "If this was not you, ignore this email. Nothing is added without the code, and your evidence has gone to the hiring team either way."
+    },
+    "roleFamilyRequest": {
+      "subject": "A visitor asked for a new job family",
+      "preheader": "Reply within two working days.",
+      "sentBy": "Sent from the Credalent website",
+      "heading": "A new job family was requested",
+      "intro": "A visitor used “Tell us the role you need” on the website. Reply to this email to answer them within two working days.",
+      "role": "Job",
+      "name": "Name",
+      "email": "Work email",
+      "note": "Their note:"
     },
     "deletionCode": {
       "subject": "Your code to confirm deleting your data",
@@ -5936,6 +5971,87 @@
     "gone": "This link is not open. If you already chose a time, your recruiter has it. If you need a new link, ask your recruiter.",
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "We could not confirm this. Press the button again: a time that was booked is not booked twice."
+  },
+  "liveTaskPage": {
+    "pageTitle": "Your task",
+    "header": "Interview task · {jobTitle}",
+    "lead": "A short task for {jobTitle}. Write your answer below: it is saved as you go.",
+    "aiPolicy": {
+      "allowed_with_disclosure": "AI use: allowed. Tell us what you used it for.",
+      "not_allowed": "AI use: not allowed for this task."
+    },
+    "suggested": "Suggested time: {minutes} minutes",
+    "extra": "Includes {minutes} minutes of extra time",
+    "loading": "Opening the task…",
+    "timeLeft": "Time left",
+    "formatLegend": "Answer as",
+    "format": {
+      "text": "Text",
+      "code": "Code"
+    },
+    "answer": "Your answer",
+    "answerHint": "Saved every 15 seconds. Your interviewer sees it when you submit it, or when the time is up.",
+    "disclosure": "Which AI did you use, and for what?",
+    "disclosureHint": "Optional. Telling us is never held against you.",
+    "submit": "Submit answer",
+    "askForTime": "Ask for more time",
+    "asked": "Your interviewer has been asked for more time.",
+    "sentTitle": "Answer sent",
+    "sent": "Your answer has been sent to your interviewer.",
+    "timeUp": "Time is up. Your answer so far has been sent to your interviewer.",
+    "gone": "This task link is no longer open. Ask your interviewer for a new one.",
+    "limited": "Too many tries from this address. Wait a minute, then reload the page.",
+    "failed": "Your answer could not be saved just now. Keep this page open: it tries again."
+  },
+  "liveTask": {
+    "title": "Live task",
+    "intro": "Reveal a short task during the call. The candidate answers on a link you paste into the call’s chat, and you rate what they did. Nothing is scored by itself.",
+    "guideTask": "From the guide: {competency}",
+    "reveal": "Reveal task",
+    "pick": "Pick from library",
+    "libraryTitle": "Library tasks for this interview",
+    "libraryEmpty": "No library task matches the competencies of this interview yet.",
+    "useTask": "Use {title}",
+    "previewTitle": "What the candidate will see",
+    "titleLabel": "Task title",
+    "policyLegend": "AI use",
+    "minutesLabel": "Suggested time (minutes)",
+    "previewNote": "Nothing is sent until you choose Reveal and copy link.",
+    "revealAndCopy": "Reveal and copy link",
+    "saveToLibrary": "Save to library",
+    "saved": "Saved to the library.",
+    "cancel": "Cancel",
+    "copied": "Link copied. Paste it into the call’s chat.",
+    "copyLabel": "Task link to paste into the call’s chat",
+    "probes": "Probes {competency}",
+    "status": {
+      "revealed": "Not opened yet",
+      "opened": "Open · {minutes} min in",
+      "submitted": "Answered in {minutes} min {seconds} s",
+      "closed": "Closed before the candidate opened it",
+      "closedAnswered": "Closed by you after {minutes} min {seconds} s"
+    },
+    "extraGiven": "includes {minutes} minutes of extra time",
+    "requested": "The candidate asked for more time",
+    "giveTime": "Give 10 more minutes",
+    "close": "Close task",
+    "answerLabel": "Answer · {format}",
+    "format": {
+      "text": "Text",
+      "code": "Code"
+    },
+    "noAnswer": "No answer was written.",
+    "disclosureLabel": "AI use they described:",
+    "noDisclosure": "No AI use described.",
+    "rateNote": "Rate it under {competency}. The answer changes no score by itself.",
+    "errors": {
+      "task_not_started": "Start the interview before revealing a task.",
+      "task_open": "Close the open task before revealing another.",
+      "no_task_consent": "The candidate asked not to get live tasks.",
+      "task_not_found": "This task is no longer in the guide or the library.",
+      "task_closed": "This task is no longer open.",
+      "failed": "That did not work. Try again."
+    }
   },
   "interviewJoin": {
     "pageTitle": "Your interview",

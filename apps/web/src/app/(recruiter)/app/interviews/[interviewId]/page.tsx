@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { loadInterviewHistory } from '@/features/evidence-profile/services/loadHistory.ts';
 import { loadSummary } from '@/features/interview-summary/services/loadSummary.ts';
+import { loadLiveTasks } from '@/features/live-task/services/loadLiveTasks.ts';
 import { loadScorecard } from '@/features/scorecard/services/loadScorecard.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { ScorecardClient } from './ScorecardClient.tsx';
@@ -28,5 +29,9 @@ export default async function ScorecardPage({ params }: PageProps<'/app/intervie
   const summary = await loadSummary(interviewId);
   // The Audit trail card (AIV-P1-046): the candidate's score history for the job, read after the scorecard's own checks.
   const history = await loadInterviewHistory(interviewId);
-  return <ScorecardClient key={interviewId} data={scorecard} summary={summary} history={history} />;
+  // The live task panel (AIV-P2-055): null for who does not hold the scorecard.
+  const liveTasks = await loadLiveTasks(interviewId);
+  return (
+    <ScorecardClient key={interviewId} data={scorecard} summary={summary} history={history} liveTasks={liveTasks} />
+  );
 }

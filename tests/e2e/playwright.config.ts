@@ -156,6 +156,8 @@ export default defineConfig({
         // AIV-P1-165: sending on, for the specs of the send features (invitations, rubric emails, publishing); the
         // unconfigured app below keeps the pilot's default, off (pilot-no-send.unconfigured.spec.ts).
         OUTBOUND: 'on',
+        // AIV-P5-014: the website's "Tell us the role you need" writes here; the other apps have none, so no button.
+        TEAM_INBOX: 'team@credalent.example',
         // AIV-P2-094: the candidate site open, for the J5 candidate specs; the pilot-mode app below has it closed.
         PILOT_MODE: 'off',
         // AIV-P1-008: the fake model answers "Draft competencies" from recorded fixtures, by description text.

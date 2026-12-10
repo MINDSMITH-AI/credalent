@@ -99,6 +99,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'signup',
   'stage-chart',
   'start',
+  't',
   'token',
   'upload',
   'value',

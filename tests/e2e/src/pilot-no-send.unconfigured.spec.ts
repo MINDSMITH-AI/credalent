@@ -46,3 +46,10 @@ test('The rubric page offers no send or publish, in reading and in edit mode', a
 
 // §16 "Add a job, Invite a hiring owner: the Members invitation": Members makes a link the admin sends themselves instead
 // (AIV-P1-205), invite-link.unconfigured.spec.ts.
+
+// AIV-P5-014 (ADR-022 point 5): with sending off, the website offers no "Tell us the role you need".
+test('The website offers no role family request', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('This list is a start.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tell us the role you need' })).toHaveCount(0);
+});
