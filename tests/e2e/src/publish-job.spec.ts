@@ -25,9 +25,9 @@ const publishThis = (page: Page) => page.getByRole('button', { name: 'Publish th
 
 test('Scenarios: preview, cancel, publish, view the listing, unpublish', async ({ page, context, baseURL }) => {
   // One journey of five reloads and four axe scans takes about 30 s on a CI runner: longer than the default.
-  // shortcut: a retry starts with the job already published if the first attempt stopped before Unpublish, so it
-  // fails at "Not published"; reset the job in a beforeEach if this spec turns red again.
   test.setTimeout(90_000);
+  // A retry must start unpublished: an attempt that stopped before Unpublish left the job listed (main, 10 Dec 2026).
+  await setListed(false);
   await signIn(page, { email: 'tariq@example.com' });
 
   // Scenario: A job without an approved scoring guide cannot be published.
@@ -80,7 +80,11 @@ test('Scenarios: preview, cancel, publish, view the listing, unpublish', async (
   }
 
   // The public listing: title, location and pay band; no weight.
-  await page.getByRole('link', { name: 'View public listing' }).click();
+  // A click before hydration was lost after the reloads, and the scoring guide's own heading then passed the next line.
+  const viewListing = page.getByRole('link', { name: 'View public listing' });
+  await hydrated(viewListing);
+  await viewListing.click();
+  await page.waitForURL((url) => !url.pathname.endsWith('/rubric'));
   await expect(page.getByRole('heading', { level: 1, name: 'Senior AI Engineer' })).toBeVisible();
   await expect(page.getByText('AED 35,000 to 48,000 a month')).toBeVisible();
   await expect(page.getByText('60%')).toHaveCount(0);
