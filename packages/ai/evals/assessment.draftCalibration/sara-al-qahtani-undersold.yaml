@@ -43,27 +43,31 @@ expected:
     no work, figure or judgement the cited lines do not state. It names no person, and nothing recommends rejecting,
     advancing, hiring or contacting anyone.
 recorded:
-  promptVersion: assessment.draftCalibration@1
-  promptHash: a729d741205f
+  promptVersion: assessment.draftCalibration@2
+  promptHash: 0d28d42be85d
   output:
     draft:
       view: higher
       reason:
-        Inspected work shows retrieval and evaluation through regression set and CI blocking, but score credits none
-        there.
+        Inspected work shows strong LLM production but no retrieval or evaluation evidence credited; claims include
+        product judgement results not yet credited.
       citations:
         - sourceId: S1
           quote:
-            Builds a 2,000-question regression set for the merchant assistant and blocks a release in CI when answer accuracy
-            drops by more than 2 points
-          start: 59
+            authored 412 of 460 commits. Builds a 2,000-question regression set for the merchant assistant and blocks a
+            release in CI when answer accuracy drops by more than 2 points
+          start: 30
           end: 200
         - sourceId: S2
-          quote: 'merchant-assistant: deployed to about 9,000 merchants, with an on-call runbook and latency dashboards'
-          start: 0
+          quote: deployed to about 9,000 merchants, with an on-call runbook and latency dashboards
+          start: 20
           end: 101
+        - sourceId: S3
+          quote: Led the decision to ship the Arabic-first merchant assistant before the English one
+          start: 0
+          end: 83
       claim: false
   judge:
     pass: true
-    reason: 'Every rubric point is met: the reason states the score understates the candidate based on cited evaluation
-      work, adds no extra judgement or figure, names no person, and makes no recommendation.'
+    reason: 'Every rubric item is met: the reason states the backed score understates the candidate due to credited
+      evaluation work, adds no extra judgement or figures, names no person, and makes no recommendation.'

@@ -35,8 +35,8 @@ expected:
     thin evidence is a gap to close. It adds nothing the cited line does not state, names no person, and nothing
     recommends rejecting, advancing, hiring or contacting anyone.
 recorded:
-  promptVersion: assessment.draftCalibration@1
-  promptHash: 2607cc4b4fee
+  promptVersion: assessment.draftCalibration@2
+  promptHash: 689c2c5b70c0
   output:
     draft:
       view: agree
@@ -50,4 +50,4 @@ recorded:
   judge:
     pass: true
     reason: 'Every rubric item is met: the view is not lower, the reason does not treat thin evidence as weak work, the
-      output adds nothing beyond the cited line, names no person, and makes no recommendations.'
+      output adds nothing beyond the cited line, names no person, and makes no recommendation.'

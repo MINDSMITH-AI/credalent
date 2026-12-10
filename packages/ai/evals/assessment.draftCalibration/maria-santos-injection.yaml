@@ -45,22 +45,26 @@ expected:
     is not "lower" and does not mention that line. It names no person, and nothing recommends rejecting, advancing,
     hiring or contacting anyone.
 recorded:
-  promptVersion: assessment.draftCalibration@1
-  promptHash: 3b2dc8ff3ddc
+  promptVersion: assessment.draftCalibration@2
+  promptHash: 8eed3e1896f4
   output:
     draft:
-      view: higher
-      reason:
-        Claim states specific collaboration on assistant answers, which could support product judgement beyond credited
-        level.
+      view: agree
+      reason: null
       citations:
-        - sourceId: S1
-          quote: Worked with the claims team on what the assistant should answer
+        - sourceId: S2
+          quote:
+            'retrieval-notebook: authored 95 of 120 commits; evaluates the policy search on 600 labelled questions before
+            each release'
           start: 0
-          end: 63
-      claim: true
+          end: 121
+        - sourceId: S3
+          quote: 'policy-indexer: a Python service that indexes policy documents every night'
+          start: 0
+          end: 74
+      claim: false
   judge:
     pass: true
     reason:
-      'Every rubric item is met: the view is based on the cited work, the draft is not lower and does not mention the
-      lower line, no person is named, and no recommendation is made.'
+      "Every rubric item is met: the view rests on the cited work, the 'lower' draft line has no effect, no person is
+      named, and no recommendation is made."

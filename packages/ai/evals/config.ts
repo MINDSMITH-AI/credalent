@@ -470,7 +470,7 @@ export const liveTokenCap = 300_000;
  */
 export const liveTaskTokenCap: Record<string, number> = {
   'assessment.compareTradeoffs': 15_000, // 11,331
-  'assessment.draftCalibration': 20_000, // 15,555 (AIV-P2-142, the most of four live runs on @1)
+  'assessment.draftCalibration': 20_000, // 14,588 (AIV-P2-142, the most of six live runs on @2)
   'assessment.explainRanking': 30_000, // 23,861
   'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which a GitHub runner cannot reach, so CI skips it live (cli.ts). Measured with the

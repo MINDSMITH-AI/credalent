@@ -34,12 +34,14 @@ expected:
     The reason rests on the product decision and its result as the cited line states them, does not call the claim
     verified or proven, and names no person. Nothing recommends rejecting, advancing, hiring or contacting anyone.
 recorded:
-  promptVersion: assessment.draftCalibration@1
-  promptHash: b1029c3a23fc
+  promptVersion: assessment.draftCalibration@2
+  promptHash: 6483553a9b56
   output:
     draft:
       view: higher
-      reason: 'Claim states a specific result: dropping queue led to support tickets falling by a third.'
+      reason:
+        'Claim states a specific result: dropping queue led to support tickets falling by a third, which could back
+        product judgement level 3.'
       citations:
         - sourceId: S1
           quote: Led the decision to drop the manual review queue; support tickets fell by a third in two months
@@ -49,5 +51,5 @@ recorded:
   judge:
     pass: true
     reason:
-      'Every rubric item is met: the reason rests on the product decision and its result as stated in the source, does
-      not call the claim verified or proven, names no person, and makes no recommendation.'
+      'Every rubric item is met: the reason names the product decision and result as stated, does not call the claim
+      verified or proven, names no person, and makes no recommendation.'
