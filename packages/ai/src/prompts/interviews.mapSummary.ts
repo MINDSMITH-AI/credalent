@@ -114,7 +114,8 @@ export const isOffRubric = (text: string) => matchesFolded(OFF_RUBRIC, text);
  * Whether a quote holds a question, or is cut from one: its sentence in a source runs on to a "?" (AIV-P2-101). A
  * question is context, never evidence, whoever asks it, so the schema rejects a finding that quotes one. The model
  * quotes the redacted text and `sourceTexts` are the stored ones, so the quote's longest stretch between placeholders
- * ("[PERSON]: Did you build ...") is looked for, the stretch the citation contract keeps; a sentence ends at a line end
+ * ("[PERSON]: Did you build ...") is looked for, the stretch the citation contract keeps (its bracket trim aside: a
+ * stray bracket is in the stored text too); a sentence ends at a line end
  * or at "." or "!" before a space, never inside "2.0".
  * shortcut: refuses a quote found in any question, even when the candidate's own line repeats the same words, and so
  * fails that answer; a quote holding a WebVTT escape (`&lt;`) is not found and passes. Test only the span the citation
