@@ -58,7 +58,7 @@ import { LimitLine, Standing } from './Standing.tsx';
 // - "Also submitted by another applicant" (AIV-P1-133, DuplicateNotes) sits under the source chips of a card that
 //   cites a flagged source, for admins and recruiters: the artboard draws no such note.
 // - AIV-P1-264, board S.4 (docs/01-design/artboards/SimpleCandidate.dc.html): headed "The proof behind it" in the right
-//   column under "Skills". It keeps one collapsed row per competency with its cited items, each with its source and
+//   column. It keeps one collapsed row per competency with its cited items, each with its source and
 //   provenance tag, not the board's flat list of items behind one "Show" button: an item is read with the competency
 //   it backs. A corroborated item's tag reads "Confirmed by a second source" where the board writes "Verified": the
 //   catalogue's one label, and no other item is called verified (AGENTS.md 1.6);
