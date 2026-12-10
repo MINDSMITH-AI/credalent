@@ -14,7 +14,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes, expectKeyboardPath, setTheme } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { hydrated, themes } from './gallery.ts';
+import { expectAccessible, hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-071, the J2 step "Calibrate" (docs/01-design/journeys.md), in a workspace of its own so the shared Demo's rows
@@ -292,7 +292,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await expectKeyboardPath(page);
   for (const theme of themes.toReversed()) {
     await setTheme(page, theme);
-    await expectAccessibleInBothThemes(page);
+    await expectAccessible(page);
     await expect(page).toHaveScreenshot(`calibrate-${theme}.png`, {
       fullPage: true,
       // This run's workspace name and the member's name carry its timestamp.
