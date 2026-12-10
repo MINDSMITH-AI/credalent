@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { jobPosting, jobTypeLabel, listingAsksToPay, SLUG } from '@credalent/jobs';
+import { jobPosting, jobTypeLabel, offeredToSearch, SLUG, type PublicJob } from '@credalent/jobs';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -23,6 +23,9 @@ const openJob = cache(async (slug: string) => {
   return found?.job ? { job: found.job, closed: !found.open } : null;
 });
 
+// shortcut: the system clock, not the injected Clock port (AGENTS.md 3.9); take it from the port when the web app has one.
+const offered = (job: PublicJob, closed: boolean) => !closed && offeredToSearch(job, new Date());
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   candidateSite();
   const slug = (await params).slug;
@@ -30,14 +33,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   if (!found) return { title: t('candidate.job.closedTitle') };
   const { job, closed } = found;
+  const description = t('candidate.job.metaDescription', { title: job.title });
   return {
     title: job.title,
-    description: t('candidate.job.metaDescription', { title: job.title }),
+    description,
     alternates: { canonical: `/jobs/${slug}` },
+    openGraph: { title: job.title, description },
     twitter: { card: 'summary_large_image' },
     // A job closed to applications stays reachable but is no longer offered to search engines, nor is one that asks
     // applicants to pay (#530's rule) until a person decides.
-    ...((closed || listingAsksToPay(job)) && { robots: { index: false } }),
+    ...(!offered(job, closed) && { robots: { index: false } }),
   };
 }
 
@@ -56,7 +61,7 @@ export default async function JobPage({ params }: Props) {
   const pay = job.payBand ? await payLine(job.payBand) : t('candidate.job.payNotDisclosed');
   // JobPosting data only for a job open now that does not ask applicants to pay; `<` is escaped so no listing text can
   // end the script element.
-  const posting = closed || listingAsksToPay(job) ? null : jobPosting(job, { origin: siteOrigin(), now: new Date() });
+  const posting = offered(job, closed) ? jobPosting(job, { origin: siteOrigin(), now: new Date() }) : null;
   return (
     <>
       {posting && (

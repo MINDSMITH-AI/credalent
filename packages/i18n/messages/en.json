@@ -28,7 +28,7 @@
     "seo": {
       "title": "Credalent · Hire on evidence, not claims.",
       "ogScore": "{backed} · up to {upTo}",
-      "ogCaption": "backed by evidence · up to {upTo} if claims hold",
+      "ogCaption": "backed by evidence, up to the second number if claims hold",
       "ogSynthetic": "Synthetic example"
     },
     "headline": "Hire on <mark>evidence</mark>, not claims.",

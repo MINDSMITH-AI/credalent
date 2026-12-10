@@ -9,7 +9,10 @@ import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 
 // Never indexed (AIV-P5-005): these pages belong to one person.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export function generateMetadata(): Metadata {
+  candidateSite();
+  return { robots: { index: false, follow: false } };
+}
 
 // My applications needs a candidate session (AIV-P0-011): the proxy redirects first, this checks again on the server.
 // A signed-in person who has not given their full name and kind of work yet finishes sign-up first (AIV-P3-007).

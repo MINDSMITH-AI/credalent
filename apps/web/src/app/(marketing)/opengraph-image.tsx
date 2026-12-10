@@ -39,12 +39,10 @@ export default async function Image() {
           }}
         >
           <div style={{ display: 'flex', fontSize: 120, fontWeight: 700, lineHeight: 1 }}>
-            <span style={{ background: c.hl, padding: '0 16px' }}>
-              {t('home.seo.ogScore', { backed: h.backed, upTo: h.upTo })}
-            </span>
+            {t('home.seo.ogScore', { backed: h.backed, upTo: h.upTo })}
           </div>
           <div style={{ display: 'flex', fontSize: 32, marginTop: 16, color: c['text-2'] }}>
-            {t('home.seo.ogCaption', { upTo: h.upTo })}
+            {t('home.seo.ogCaption')}
           </div>
         </div>
       </div>

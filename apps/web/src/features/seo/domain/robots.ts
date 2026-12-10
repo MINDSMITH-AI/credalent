@@ -1,7 +1,7 @@
 // What crawlers may not fetch (AIV-P5-005): the recruiter app, the portal, the client view, My applications (which
 // holds the portfolio editor), the apply form, the operator console and the API. Those pages also send "noindex" from
 // their own layouts; robots.txt alone does not keep a linked page out of a search index.
-export const disallowed = [
+const disallowed = [
   '/app',
   '/i/',
   '/l/',

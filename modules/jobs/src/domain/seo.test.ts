@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicJob } from './public-job.ts';
-import { asksApplicantsToPay, indexableJobs, jobPosting, listingAsksToPay } from './seo.ts';
+import { asksApplicantsToPay, indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from './seo.ts';
 
 const NOW = new Date('2026-12-10T08:00:00Z');
 const origin = 'https://credalent.example';
@@ -94,6 +94,13 @@ describe('validThrough and openness (AIV-P3-017)', () => {
     expect(remote && googleProblems(remote)).toEqual([]);
     expect(jobPosting({ ...job, location: null }, { origin, now: NOW })).toBeNull();
   });
+  it('the country follows the listing, never a guess: Riyadh is SA, an unplaced job in no known currency has no posting', () => {
+    const riyadh = { ...job, location: 'Riyadh', payBand: null };
+    expect(jobPosting(riyadh, { origin, now: NOW })).toMatchObject({
+      jobLocation: { address: { addressCountry: 'SA' } },
+    });
+    expect(jobPosting({ ...riyadh, location: 'Somewhere' }, { origin, now: NOW })).toBeNull();
+  });
 });
 
 describe('Scenario: A job that asks applicants to pay (the payment rule, #530)', () => {
@@ -105,6 +112,15 @@ describe('Scenario: A job that asks applicants to pay (the payment rule, #530)',
     'Paid training course, AED 1,500, before you start',
     'You pay for your own training',
     'Registration fee: AED 100',
+    'The candidate pays AED 300 before the interview',
+    'Applicants are charged AED 200',
+    'A fee of AED 200 is payable before your interview',
+    'Candidates will be required to pay AED 500',
+    'Applicants must first pay AED 200',
+    'An interview fee of AED 100 applies',
+    'Pay AED 500 to book your interview',
+    'Payment of AED 300 required to secure your slot',
+    'We charge a one-time fee of AED 250 to applicants',
   ])('matches "%s"', (phrase) => expect(asksApplicantsToPay(phrase)).toBe(true));
 
   it.each([
@@ -116,12 +132,29 @@ describe('Scenario: A job that asks applicants to pay (the payment rule, #530)',
     'There is no application fee',
     'Applicants never pay anything',
     'Paid training from day one',
+    'You pay close attention to detail',
+    'Candidates pay attention to user needs',
+    'You will pay down technical debt',
+    'We cover your visa and medical costs',
+    'Visa fees paid by the company',
+    'Training costs are covered by us',
+    'Onboarding costs reimbursed',
+    'No application or processing fees',
+    'We never charge recruitment fees',
+    'Free of any application fee',
   ])('does not match "%s"', (phrase) => expect(asksApplicantsToPay(phrase)).toBe(false));
 
   it('reads the description, and keeps a flagged listing out of the sitemap', () => {
     const flagged = { ...job, slug: 'x-1', description: 'Applicants pay a AED 200 processing fee' };
     expect(listingAsksToPay(flagged)).toBe(true);
     expect(indexableJobs([job, flagged], false)).toEqual([job]);
+  });
+  // SAFETY: mutation check: offeredToSearch without the payment rule -> the flagged assertion failed
+  it('a flagged or closed job is not offered to search engines (the noindex and the JobPosting)', () => {
+    const flagged = { ...job, description: 'Applicants pay a AED 200 processing fee' };
+    expect(offeredToSearch(job, NOW)).toBe(true);
+    expect(offeredToSearch(flagged, NOW)).toBe(false);
+    expect(offeredToSearch({ ...job, applicationsCloseOn: '2026-12-09' }, NOW)).toBe(false);
   });
   it('the job titled "Payments" is not flagged', () => {
     expect(listingAsksToPay({ ...job, title: 'Senior Product Manager, Payments' })).toBe(false);
