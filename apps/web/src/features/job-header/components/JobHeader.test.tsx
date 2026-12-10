@@ -95,6 +95,15 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Ranking')).toBeTruthy();
   });
 
+  // mutation check: dropped the `current !== 'import'` guard -> this test failed (two "Add CVs" headings).
+  it.each([
+    ['import', 'Add CVs'],
+    ['pack', 'Decision'],
+  ] as const)('leaves the heading to the %s page, which draws its own', (current, name) => {
+    show(null, { current });
+    expect(screen.queryByRole('heading', { level: 2, name })).toBeNull();
+  });
+
   it('the job description page has its own heading and an Edit button, and no step is current', () => {
     let edits = 0;
     render(
@@ -193,7 +202,7 @@ const withAddCvs = (current: JobPage) =>
   );
 
 describe('JobHeader: Add CVs on every step', () => {
-  // SAFETY: mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
+  // mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
   it.each(['rubric', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const)(
     'shows it on %s',
     (page) => {
