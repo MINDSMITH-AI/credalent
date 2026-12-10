@@ -173,7 +173,7 @@ const ASSIST_READERS = [
   /^packages\/ai\/evals\/(?:config|run)\.ts$/,
   /^modules\/interviews\/src\/(?:application\/liveTasks|contracts\/index|composition)\.ts$/,
   /^modules\/interviews\/src\/infrastructure\/(?:(?:liveTaskRepository|schema)\.ts|migrations\/)/,
-  /^apps\/web\/src\/server\/interviews\.ts$/,
+  /^apps\/web\/src\/server\/(?:ai|interviews)\.ts$/,
 ];
 // SAFETY: a comment that names the concept is not a reader.
 const noComments = (text: string) => text.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '');
