@@ -66,10 +66,23 @@ async function openRealJobStages(context: BrowserContext) {
   const href = await page.getByRole('link', { name: 'Senior AI Engineer' }).getAttribute('href', { timeout: 120_000 });
   const job = /^\/app\/jobs\/[0-9a-f-]+/.exec(href ?? '')?.[0];
   if (!job) throw new Error('warm.ts: no Senior AI Engineer link on /app/jobs');
-  for (const stage of ['rubric', 'description', 'import', 'evidence', 'interviews', 'pack'])
+  for (const stage of ['rubric', 'description', 'import', 'evidence', 'interviews', 'pack', 'candidates', 'compare'])
     await page.goto(`${job}/${stage}`, { timeout: 120_000 });
   await page.close();
 }
+
+/**
+ * The real job's pages, both apps: the pilot-mode shard once warmed only made-up ids, so the pilot journey's first visit
+ * to the rubric, ranking and compare pages compiled during its 5 s steps (traces of main runs 48303513131 and
+ * 48410955935: first GET of /candidates 4.4 s, the next 0.8 s; the compare GET and the rubric POST still pending at 5 s).
+ * Best effort: a warm-up only saves compile time, so a click lost before hydration must not fail the shard.
+ */
+const openRealPages = (context: BrowserContext) =>
+  Promise.all(
+    [openRealProfile, openRealJobStages].map((warmOne) =>
+      warmOne(context).catch(() => console.warn(`warm.ts: ${warmOne.name} failed; its pages compile in the tests`)),
+    ),
+  );
 
 /** Signs in through the mocked tenant (the proxy sends a request without a session to sign-in, uncompiled). */
 async function signedIn(context: BrowserContext, baseURL: string, from: string, email: string) {
@@ -112,10 +125,7 @@ export default async function warm(config: FullConfig) {
         ),
         open(candidateContext, candidate),
       ]);
-      // Best effort: a warm-up only saves compile time, so a click lost before hydration must not fail the shard.
-      await Promise.all(
-        [openRealProfile(recruiter), openRealJobStages(recruiter)].map((p) => p.catch(() => undefined)),
-      );
+      await openRealPages(recruiter);
     };
     // The candidate site is closed there (AIV-P2-094), so only the recruiter and console pages compile.
     const warmPilot = async () => {
@@ -125,6 +135,7 @@ export default async function warm(config: FullConfig) {
         recruiter,
         paths.filter((path) => !/^\/(?:candidates|jobs)(?:\/|$)/.test(path)),
       );
+      await openRealPages(recruiter);
     };
     await Promise.all([
       ...(selected.length === 0 || selected.some((name) => name !== 'pilot-mode') ? [warmMain()] : []),
