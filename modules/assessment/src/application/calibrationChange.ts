@@ -14,8 +14,8 @@ import type { Tx } from '@credalent/db';
 import { JobError, type JobsContract, type RubricVersion } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type Action, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
-import type { RecordedView } from '../domain/calibration.ts';
 import { z } from 'zod';
+import type { RecordedView } from '../domain/calibration.ts';
 import { reweighed, type WeightChange } from '../domain/reweigh.ts';
 import { rank, type Ports } from './assessment.ts';
 import type { CalibrationStore } from './calibration.ts';
@@ -26,7 +26,7 @@ import { unusable } from './explain.ts';
  * views it cites. The changes keep the total (what one competency gains others lose), name each competency once and
  * change each by at most `MAX_MOVE` points; the use case checks `from` against the approved version. Issue messages name the rule only.
  */
-export const proposalInput = z
+const proposalInput = z
   .strictObject({
     jobId: z.uuid(),
     rubricVersionId: z.uuid(),
