@@ -12,6 +12,6 @@ Workspace isolation (row-level security), authorisation on server actions, route
 
 ## Data handling
 
-- All data in the repository, CI and the dev environment is synthetic.
+- All data in the repository and CI is synthetic; the dev environment may also hold real candidate data ([ADR-008](docs/adr/ADR-008-dev-environment-shares-medvya-dev.md), amended 10 Dec 2026).
 - Production data stays in Azure UAE North.
 - Secrets live in Azure Key Vault; nothing secret is committed.
