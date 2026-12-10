@@ -127,6 +127,12 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     body: 'Round 2 interviews have moved to the week of 1 December.',
     deleteUrl,
   },
+  'listing-moderated': {
+    decision: 'fix_asked',
+    jobTitle: 'Warehouse Supervisor',
+    message: 'Please take out the photo request.',
+    reason: 'A photo is not evidence of ability to do the job.',
+  },
 };
 const CREDALENT_OWN: TemplateName[] = [
   'application-received',
@@ -134,6 +140,7 @@ const CREDALENT_OWN: TemplateName[] = [
   'workspace-rejected',
   'link-code',
   'role-family-request',
+  'listing-moderated',
 ];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));
 // Credalent's own emails are sent as Credalent (the receipt names only a descriptor; an operator decides a workspace).

@@ -174,6 +174,9 @@ export const ACTIONS = [
   // AIV-P3-017: a recruiter set when public applications open and close on a job: the job, and the two days (or null)
   // before and after.
   'job.application_dates_changed',
+  // AIV-P5-026: an operator decided a flagged job listing in moderation (no_problem, fix_asked or removed), with whether
+  // it stays published; the reason shown to the owner is the note. Never the message or the listing's text.
+  'listing.moderated',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -215,6 +218,8 @@ export const PLATFORM_ACTIONS = [
   'catalogue.draft_discarded',
   'catalogue.eval_requested',
   'catalogue.published',
+  // AIV-P5-026: a moderation decision on a job listing, by the job id.
+  'listing.moderated',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -241,6 +246,10 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'added',
   'edited',
   'retired',
+  // AIV-P5-026: a moderation decision, whether the listing stays published, and its workspace's opaque id.
+  'decision',
+  'published',
+  'workspaceId',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

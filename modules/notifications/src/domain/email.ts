@@ -59,6 +59,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'workspace-rejected',
   'link-code',
   'role-family-request',
+  'listing-moderated',
 ]);
 
 /**
@@ -341,6 +342,19 @@ export const workspaceRejectedData = z.strictObject({ reason: z.string().trim().
 export type WorkspaceRejectedData = z.infer<typeof workspaceRejectedData>;
 
 /**
+ * An operator's moderation decision on the owner's job listing (AIV-P5-026, #530): "Ask for a fix" (it stays published)
+ * or "Remove" (unpublished), with the job's title, the operator's message and the reason, as the console requires them
+ * (moderationDecisionSchema in modules/jobs). Credalent's own: the operator is not a member of the workspace.
+ */
+export const listingModeratedData = z.strictObject({
+  decision: z.enum(['fix_asked', 'removed']),
+  jobTitle: z.string().min(1),
+  message: z.string().trim().min(1).max(1000),
+  reason: z.string().trim().min(1).max(500),
+});
+export type ListingModeratedData = z.infer<typeof listingModeratedData>;
+
+/**
  * The code a candidate account types to add an answered evidence request when its email is not the one on file
  * (AIV-P1-409), sent to that address. Six digits; no link, workspace or job.
  */
@@ -427,6 +441,7 @@ export const TEMPLATES = {
   'decision-not-advanced': decisionNotAdvancedData,
   'recruiter-message': recruiterMessageData,
   'role-family-request': roleFamilyRequestData,
+  'listing-moderated': listingModeratedData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

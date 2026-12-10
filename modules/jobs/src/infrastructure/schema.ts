@@ -31,6 +31,7 @@ import {
 } from '../domain/job.ts';
 import { CATALOGUE_STATUSES, type CodeAnchors, type Labels } from '../domain/catalogue.ts';
 import { EVAL_RUN_STATUSES } from '../domain/catalogue-eval.ts';
+import { MODERATION_DECISIONS } from '../domain/moderation.ts';
 
 export const jobs = pgSchema('jobs');
 
@@ -281,8 +282,13 @@ export const publicJob = jobs
       // The job's application days (AIV-P3-017), copied on every listing write; `applicationsState` decides from them.
       applicationsOpenOn: date('applications_open_on', { mode: 'string' }),
       applicationsCloseOn: date('applications_close_on', { mode: 'string' }),
+      // An operator's moderation decision (#530) on the listing as it reads now; every listing write clears it, so a
+      // changed listing is checked again. Null: no person has decided.
+      moderation: text({ enum: MODERATION_DECISIONS }),
     },
     (t) => [
+      // Must list exactly MODERATION_DECISIONS.
+      check('public_job_moderation_check', sql`${t.moderation} in ('no_problem', 'fix_asked', 'removed')`),
       foreignKey({
         name: 'public_job_job_fk',
         columns: [t.workspaceId, t.jobId],

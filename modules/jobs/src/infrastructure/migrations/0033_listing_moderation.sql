@@ -1,0 +1,2 @@
+ALTER TABLE "jobs"."public_job" ADD COLUMN "moderation" text;--> statement-breakpoint
+ALTER TABLE "jobs"."public_job" ADD CONSTRAINT "public_job_moderation_check" CHECK ("jobs"."public_job"."moderation" in ('no_problem', 'fix_asked', 'removed'));

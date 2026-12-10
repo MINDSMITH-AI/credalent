@@ -71,6 +71,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'me',
   'members',
   'message',
+  'moderation',
   'new',
   'no-access',
   'oauth',

@@ -9,7 +9,7 @@
 // composed through this frame with its own screens, search and assistant.
 // AIV-P1-335: the operator console is composed through this same frame: `operator` replaces the recruiter sections with
 // its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Deviations from AOverview: no
-// "Billing and plans", "Moderation", "System health" or "Privacy requests" items (their screens are not built), no
+// "Billing and plans", "System health" or "Privacy requests" items (their screens are not built), no
 // "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).

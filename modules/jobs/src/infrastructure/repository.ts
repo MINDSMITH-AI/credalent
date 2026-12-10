@@ -246,6 +246,8 @@ export function jobStore(tx: Tx): JobStore {
         applicationsCloseOn: listing.applicationsCloseOn,
         postedAt,
         open: true,
+        // A changed listing waits for a person again (#530).
+        moderation: null,
       };
       await tx
         .insert(publicJob)

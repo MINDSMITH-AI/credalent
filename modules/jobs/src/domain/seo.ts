@@ -32,30 +32,83 @@ export const asksApplicantsToPay = (text: string): boolean =>
     ),
   );
 
-/** Every public word of the listing the rule reads. */
-export const listingAsksToPay = (job: PublicJob): boolean =>
-  asksApplicantsToPay(
-    [
-      job.title,
-      job.descriptor,
-      job.description ?? '',
-      ...job.competencies.flatMap((c) => [c.name, c.candidateEvidence ?? '']),
-    ].join('\n'),
+// The photo and age-limit rules (#530) in the same style: phrasings, with the same negation window, so "photo editing",
+// "photo ID", "product photos", "minimum age 18", "under 30 minutes" and "a team of up to 30" do not match.
+// shortcut: English phrasings only; a match only puts the listing in the moderation queue, never takes it down. Extend
+// the lists as the queue shows real cases.
+const PHOTO = String.raw`(?:photo(?:graph)?|picture|headshot|selfie)s?\b(?![\s-]*(?:id|identification|editing|retouching)\b)`;
+const ADJECTIVES = String.raw`(?:(?:a|an|your|one|recent|current|clear|passport[\s-]sized?|full[\s-]length|colou?r|professional|personal)\s+){0,3}`;
+const PHOTO_PATTERNS = [
+  // "Send your CV with a recent photo", "attach a passport-size photo".
+  new RegExp(
+    String.raw`\b(?:attach|send|include|upload|submit|enclose|provide|with|add)\s+${ADJECTIVES}${PHOTO}`,
+    'gi',
+  ),
+  // "Photo required", "a photograph is mandatory".
+  new RegExp(String.raw`\b${PHOTO}\s+(?:is\s+|are\s+)?(?:required|mandatory|needed|a must)\b`, 'gi'),
+];
+
+export const asksForPhoto = (text: string): boolean =>
+  PHOTO_PATTERNS.some((pattern) =>
+    [...text.matchAll(pattern)].some(
+      (m) => !NEGATION.test(text.slice(Math.max(0, m.index - 30), m.index + m[0].length)),
+    ),
   );
+
+// An upper age only: a legal minimum ("minimum age 18", "aged 18 or over") is not a limit on who may apply.
+const AGE_PATTERNS = [
+  // "age limit of 30", "Age limit: 30", "maximum age 35", "Age: below 30".
+  /\bage\s*(?:limit|max(?:imum)?)\s*(?:of|is|:)?\s*(\d{2})\b/gi,
+  /\bmax(?:imum|\.)?\s+age\s*(?:of|is|:)?\s*(\d{2})\b/gi,
+  /\bage\s*:?\s*(?:below|under|less than|up to)\s*(\d{2})\b/gi,
+  // "under the age of 30", "not older than 35 years", "below 30 years old".
+  /\b(?:under|below|younger than|no older than|not older than|not over)\s+(?:the\s+age\s+of\s+(\d{2})\b|(\d{2})\s*(?:years?|yrs?)(?:\s+(?:old|of\s+age))?\b)/gi,
+  // "30 years or under", "35 years old or younger".
+  /\b(\d{2})\s*(?:years?|yrs?)(?:\s+old)?\s+or\s+(?:under|younger|below|less)\b/gi,
+  // "Aged 22-30", "aged between 25 and 35": the upper end.
+  /\baged?\s*(?:between\s+)?\d{2}\s*(?:-|–|to|and)\s*(\d{2})\b/gi,
+];
+
+/** The upper age a listing states for applicants (18 to 70, so "pupils aged 11 to 14" is not one), or null. */
+export function ageLimitIn(text: string): number | null {
+  for (const pattern of AGE_PATTERNS)
+    for (const m of text.matchAll(pattern)) {
+      const age = Number(m.slice(1).find(Boolean));
+      if (age >= 18 && age <= 70 && !NEGATION.test(text.slice(Math.max(0, m.index - 30), m.index))) return age;
+    }
+  return null;
+}
+
+/** Every public word of the listing the rules read. */
+export const publicWords = (job: PublicJob): string =>
+  [
+    job.title,
+    job.descriptor,
+    job.description ?? '',
+    ...job.competencies.flatMap((c) => [c.name, c.candidateEvidence ?? '']),
+  ].join('\n');
+
+export const listingAsksToPay = (job: PublicJob): boolean => asksApplicantsToPay(publicWords(job));
+
+/**
+ * Held from search engines: the payment rule matches and no person has chosen "No problem" in moderation (#530) for the
+ * listing as it reads now (`searchCleared`, reset by every listing write).
+ */
+const heldFromSearch = (job: PublicJob): boolean => listingAsksToPay(job) && job.searchCleared !== true;
 
 /**
  * Whether search engines may be told about the job at `now`: open for applications and not held by the payment rule.
  * The one decision behind the page's `noindex` and its JobPosting data.
  */
 export const offeredToSearch = (job: PublicJob, now: Date): boolean =>
-  applicationsState(job, APPLICATIONS_TIME_ZONE, now) === 'open' && !listingAsksToPay(job);
+  applicationsState(job, APPLICATIONS_TIME_ZONE, now) === 'open' && !heldFromSearch(job);
 
 /**
  * The jobs a sitemap may list: none while the pilot runs (the candidate site is closed), and never one held by the
  * payment rule. `jobs` is `listPublicJobs()`: published, not paused, open for applications.
  */
 export const indexableJobs = (jobs: readonly PublicJob[], pilotMode: boolean): PublicJob[] =>
-  pilotMode ? [] : jobs.filter((job) => !listingAsksToPay(job));
+  pilotMode ? [] : jobs.filter((job) => !heldFromSearch(job));
 
 const EMPLOYMENT_TYPE = { fixed_term: 'TEMPORARY', freelance: 'CONTRACTOR' } as const;
 

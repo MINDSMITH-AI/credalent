@@ -3,7 +3,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Choices, type Look } from './RadioGroup.tsx';
 
-export type FilterTab = { value: string; label: ReactNode; count: number };
+/** `count` is a word where a number would mislead, e.g. "Not yet available" for a source not built (AGENTS.md 1.7). */
+export type FilterTab = { value: string; label: ReactNode; count: number | string };
 
 export type FilterTabsProps = {
   /** Names the group for assistive technology, from i18n, e.g. "Filter applications". */

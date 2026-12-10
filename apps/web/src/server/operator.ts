@@ -14,12 +14,16 @@ import type {
   DraftJobTypeInput,
   DraftPackInput,
   EvalRequestInput,
+  FlaggedListing,
   JobCounts,
+  ListingFlag,
+  ListingModeration,
+  ModerationDecisionInput,
   RetireEntryInput,
 } from '@credalent/jobs';
 import { SEED_ACTOR } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { createCatalogueEditor, createJobCounts } from '@credalent/jobs/composition';
+import { createCatalogueEditor, createJobCounts, createListingModeration } from '@credalent/jobs/composition';
 import {
   STATUS_CHANGES,
   type AiBudgetConsole,
@@ -39,7 +43,7 @@ import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { getDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
-import { getNotifications } from './notifications';
+import { getNotifications, outboundOn } from './notifications';
 import { getPlatformSettings } from './platformSettings';
 import { getWorkspaces } from './workspace';
 
@@ -304,6 +308,109 @@ export async function dashboardReads(): Promise<DashboardReads> {
   return { workspaces, ai, catalogue };
 }
 
+/** Every workspace's summary, for the console reads that go through each workspace in turn. */
+// shortcut: reads every workspace, as the AI sort of the workspaces list does; fine up to a few hundred (ADR-012
+// point 6), upgrade with aivera_ops.
+const allWorkspaces = async () =>
+  (await opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })).summaries;
+
+let moderation: ListingModeration | undefined;
+// Moderation of job listings (AIV-P5-026, #530): only this file calls its decision (operator-only-writes).
+const listingModeration = () => (moderation ??= createListingModeration(getDb(), getAudit()));
+
+/** Whether a moderation decision emails the owner here (OUTBOUND); off, the operator tells them. Checks the policy too. */
+export async function moderationEmailsOn(): Promise<boolean> {
+  await platformOperator();
+  return outboundOn();
+}
+
+/** A flagged listing in the moderation queue, with its workspace by id and name. */
+export type QueuedListing = FlaggedListing & { workspaceId: string; workspaceName: string };
+
+/**
+ * The moderation queue (AIV-P5-026, #530): every workspace's published listings a rule flags and no person has decided,
+ * oldest first, each read in its own withWorkspace(<it>) through the jobs contract (ADR-012 point 6). Public listing
+ * words only, never a candidate. Reading it changes nothing. Checks the policy itself too.
+ */
+export async function moderationQueue(): Promise<QueuedListing[]> {
+  await platformOperator();
+  const lists = await Promise.all(
+    (await allWorkspaces()).map(async ({ id, name }) =>
+      (await listingModeration().listFlagged(id)).map((listing) => ({
+        ...listing,
+        workspaceId: id,
+        workspaceName: name,
+      })),
+    ),
+  );
+  return lists.flat().toSorted((a, b) => a.postedAt.getTime() - b.postedAt.getTime());
+}
+
+/**
+ * An operator's decision on a flagged listing as the signed-in operator (#530): through the jobs contract inside
+ * withWorkspace(<it>), "Remove" unpublishing as AIV-P1-015 does, the owner's email queued and both audit entries written
+ * in the same transaction. Checks the policy itself too. Throws `JobError` (`not_in_queue`) from the contract.
+ */
+export async function decideListing(
+  input: { workspaceId: string; jobId: string; shown: ListingFlag[] } & ModerationDecisionInput,
+): Promise<void> {
+  const operator = await platformOperator();
+  await listingModeration().decideListing(
+    { operatorId: operator.userId, ...input },
+    input.decision === 'no_problem'
+      ? undefined
+      : await moderationEmail({ ...input, decision: input.decision }, operator),
+  );
+}
+
+/**
+ * "A Credalent operator asked for a change to your job listing" or "... took your job listing off the candidate site" to
+ * the job's creator, with the message and the reason, queued in the decision's transaction. Undefined where sending is
+ * off (the pilot: the operator tells the owner by hand), or when the listing left the queue (the decision then refuses)
+ * or its creator is gone. Read before the transaction, which holds a connection.
+ */
+async function moderationEmail(
+  input: { workspaceId: string; jobId: string } & Exclude<ModerationDecisionInput, { decision: 'no_problem' }>,
+  operator: PlatformOperator,
+): Promise<((tx: Tx) => Promise<void>) | undefined> {
+  const email = getNotifications();
+  if (!email) return undefined;
+  const [listing, summary] = await Promise.all([
+    listingModeration()
+      .listFlagged(input.workspaceId)
+      .then((all) => all.find((l) => l.jobId === input.jobId)),
+    opsReads().workspaces.getSummary(input.workspaceId),
+  ]);
+  if (!listing || !summary) return undefined;
+  const owner = await getIdentity().getUser(listing.ownerUserId);
+  if (!owner) {
+    // The opaque ids only, so the operator can tell the owner by hand (AGENTS.md 1.2).
+    // shortcut: the decision still goes through and the card says the owner was emailed; a job's creator is an identity
+    // user that is never deleted today, so this does not happen. Refuse the decision here once identity users can be.
+    log.warn({ area: 'ops', 'workspace.id': input.workspaceId, 'job.id': input.jobId }, 'moderation email not queued');
+    return undefined;
+  }
+  const sender = {
+    name: operator.name,
+    shortName: operator.name.split(' ')[0] ?? operator.name,
+    email: operator.email,
+    workspace: summary.name,
+  };
+  const { decision, message, reason } = input;
+  return async (tx) => {
+    await email.notifications.queueEmail(
+      { tx, workspaceId: input.workspaceId },
+      {
+        to: owner.email,
+        causedBy: input.jobId,
+        sender,
+        template: 'listing-moderated',
+        data: { decision, jobTitle: listing.title, message, reason },
+      },
+    );
+  };
+}
+
 let quality: QualitySignals | undefined;
 
 /**
@@ -314,15 +421,10 @@ let quality: QualitySignals | undefined;
 export async function qualityReads(now = new Date()): Promise<WorkspaceQuality[]> {
   await platformOperator();
   const signals = (quality ??= createQualitySignals(getDb()));
-  // shortcut: reads every workspace, as the AI sort of the workspaces list does; fine up to a few hundred (ADR-012
-  // point 6), upgrade with aivera_ops.
-  const { summaries } = await opsReads().workspaces.listSummaries({
-    query: '',
-    offset: 0,
-    limit: Number.MAX_SAFE_INTEGER,
-  });
   const since = qualitySince(now);
-  return Promise.all(summaries.map(async ({ id, name }) => ({ id, name, counts: await signals.countsFor(id, since) })));
+  return Promise.all(
+    (await allWorkspaces()).map(async ({ id, name }) => ({ id, name, counts: await signals.countsFor(id, since) })),
+  );
 }
 
 let editor: CatalogueEditor | undefined;

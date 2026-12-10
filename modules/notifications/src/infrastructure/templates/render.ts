@@ -26,6 +26,7 @@ import { recruiterMessage } from './RecruiterMessage.tsx';
 import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
 import { scorecardOverdue, scorecardReminder } from './ScorecardReminder.tsx';
+import { listingModerated } from './ListingModerated.tsx';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
 
 // Renders a template to subject, HTML and plain text with React Email, every string from packages/i18n.
@@ -98,6 +99,7 @@ const TEMPLATES: {
   'decision-not-advanced': decisionNotAdvanced,
   'recruiter-message': recruiterMessage,
   'role-family-request': roleFamilyRequest,
+  'listing-moderated': listingModerated,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, the
@@ -128,6 +130,7 @@ const REASONS = {
   'decision-not-advanced': 'emails.layout.reasonCandidate',
   'recruiter-message': 'emails.layout.reasonCandidate',
   'role-family-request': 'emails.layout.reasonTeam',
+  'listing-moderated': 'emails.layout.reasonListing',
 } as const satisfies Record<TemplateName, string>;
 
 export async function renderEmail<T extends TemplateName>(
