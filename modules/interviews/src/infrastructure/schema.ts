@@ -54,6 +54,9 @@ export const interview = interviews
       meetingUrl: text('meeting_url'),
       // How many times its booked time was moved (AIV-P1-310); the old times are in the audit log.
       timesMoved: integer('times_moved').notNull().default(0),
+      // The last day after its time (1, 2, …) its interviewer was reminded of the overdue scorecard (AIV-P2-008); 0 for
+      // none. Back to 0 whenever the time is set or moved, so a new time counts its own days.
+      scorecardRemindedDay: integer('scorecard_reminded_day').notNull().default(0),
       createdBy: uuid('created_by').notNull(),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

@@ -7,7 +7,7 @@ import { getIdentity } from '@/server/auth';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, senderFor } from '@/server/notifications';
-import { slotId } from './slot.ts';
+import { slotId } from '@credalent/interviews/composition';
 
 /**
  * "Round 2 interview: Senior AI Engineer, 3 Dec 2026, 11:00 Gulf time" to the interviewer, with the scorecard link and

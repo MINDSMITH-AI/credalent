@@ -1,6 +1,7 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, inArray, isNotNull, isNull, max, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
+import type { ReminderStore } from '../application/reminders.ts';
 import { candidateLinks, interview, roundPlans, scorecardDrafts } from './schema.ts';
 
 /**
@@ -30,7 +31,7 @@ export function interviewStore(tx: Tx): InterviewStore {
     async schedule(workspaceId, interviewId, from, scheduledAt, interviewerUserId) {
       const moved = await tx
         .update(interview)
-        .set({ status: 'scheduled', scheduledAt, interviewerUserId })
+        .set({ status: 'scheduled', scheduledAt, interviewerUserId, scorecardRemindedDay: 0 })
         .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, interviewId), eq(interview.status, from)))
         .returning({ id: interview.id });
       return moved.length === 1;
@@ -45,7 +46,7 @@ export function interviewStore(tx: Tx): InterviewStore {
     async move(workspaceId, interviewId, from, to) {
       const moved = await tx
         .update(interview)
-        .set({ scheduledAt: to, timesMoved: sql`${interview.timesMoved} + 1` })
+        .set({ scheduledAt: to, timesMoved: sql`${interview.timesMoved} + 1`, scorecardRemindedDay: 0 })
         .where(
           and(
             eq(interview.workspaceId, workspaceId),
@@ -187,6 +188,34 @@ export function interviewStore(tx: Tx): InterviewStore {
     async deleteAll(workspaceId) {
       await tx.delete(interview).where(eq(interview.workspaceId, workspaceId));
       await tx.delete(roundPlans).where(eq(roundPlans.workspaceId, workspaceId));
+    },
+  };
+}
+
+/** The overdue-scorecard reminders' reads and marks (AIV-P2-008), over a workspace-scoped transaction like `interviewStore`. */
+export function reminderStore(tx: Tx): ReminderStore {
+  return {
+    listOpen(workspaceId, from, to) {
+      // Locked until commit, so two passes never remind one interview twice; one a submit holds is left to it.
+      return tx
+        .select()
+        .from(interview)
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            inArray(interview.status, ['scheduled', 'in_progress', 'scorecard_due']),
+            gt(interview.scheduledAt, from),
+            lte(interview.scheduledAt, to),
+          ),
+        )
+        .orderBy(asc(interview.scheduledAt), asc(interview.id))
+        .for('update', { skipLocked: true });
+    },
+    async markReminded(workspaceId, interviewId, day) {
+      await tx
+        .update(interview)
+        .set({ scorecardRemindedDay: day })
+        .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, interviewId)));
     },
   };
 }

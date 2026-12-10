@@ -95,6 +95,26 @@ export function clashingAt(at: Date, others: Pick<Interview, 'scheduledAt'>[]): 
 export const scorecardDueDays = (scheduledAt: Date, now: Date, timeZone: string) =>
   Math.max(0, Math.round((calendarDay(now, timeZone) - calendarDay(scheduledAt, timeZone)) / 86_400_000));
 
+export const DAY_MS = 86_400_000;
+
+/**
+ * The day after the interview's time (1, 2, …) whose overdue-scorecard reminder is due at `now` (AIV-P2-008), or null:
+ * the scorecard is still open (due or in progress), a whole day or more has passed, that day was not reminded yet
+ * (`remindedDay`), and it is within the workspace's `max` reminders, so at most `max` and at most one a day. A day the
+ * worker missed is not caught up.
+ */
+export function reminderDay(
+  interview: Pick<Interview, 'status' | 'scheduledAt'>,
+  remindedDay: number,
+  now: Date,
+  max: number,
+): number | null {
+  const status = effectiveStatus(interview, now);
+  if (!interview.scheduledAt || (status !== 'scorecard_due' && status !== 'in_progress')) return null;
+  const day = Math.floor((now.getTime() - interview.scheduledAt.getTime()) / DAY_MS);
+  return day >= 1 && day > remindedDay && day <= max ? day : null;
+}
+
 const MESSAGES = {
   application_not_found: 'Application not found',
   job_not_found: 'Job not found',

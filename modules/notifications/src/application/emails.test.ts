@@ -190,6 +190,24 @@ describe('queueEmail with an attachment', () => {
     expect(p.seal).toHaveBeenCalledWith(expect.objectContaining({ attachments: [ics] }));
   });
 
+  // AIV-P2-008: the worker renders no email, so the booking email seals its overdue-scorecard reminder: the round, the
+  // job, the time and the scorecard link, nothing of the candidate.
+  it('seals the overdue-scorecard reminder, which the sweep queues as scorecard-overdue', async () => {
+    const p = queuePorts({ name: 'interview.ics', contentType: 'text/calendar', content: 'BEGIN:VCALENDAR\r\n' });
+    await queueEmail(p, ctx, input);
+    expect(p.render).toHaveBeenLastCalledWith(
+      'scorecard-overdue',
+      { jobTitle: 'Senior AI Engineer', round: 2, scheduledAt: input.data.scheduledAt, link: input.data.link },
+      replyTo,
+      expect.anything(),
+    );
+    expect(p.seal).toHaveBeenCalledWith(expect.objectContaining({ reminders: [expect.anything()] }));
+    const r = ports({ ...original, template: 'interview-scheduled' }, { ...sealed, reminders: [body('overdue')] });
+    await queueReminder(r, ctx, { causedBy: 'r1', last: false, template: 'interview-scheduled' });
+    expect(r.insert).toHaveBeenCalledWith(ctx.tx, expect.objectContaining({ template: 'scorecard-overdue' }));
+    expect(r.seal).toHaveBeenCalledWith({ to: sealed.to, replyTo, ...body('overdue') });
+  });
+
   it.each([
     ['a PDF', { name: 'cv.pdf', contentType: 'application/pdf', content: '%PDF-1.7' }],
     ['a file over 64 KB', { name: 'interview.ics', contentType: 'text/calendar', content: 'x'.repeat(64 * 1024 + 1) }],

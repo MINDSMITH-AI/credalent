@@ -216,6 +216,13 @@ export const scorecardReminderData = z.strictObject({
 });
 export type ScorecardReminderData = z.infer<typeof scorecardReminderData>;
 
+/**
+ * The automatic reminder of an overdue scorecard (AIV-P2-008), sealed with the interviewer's booking email
+ * (`interview-scheduled`) and sent by the worker a day or more after the interview: never the candidate.
+ */
+export const scorecardOverdueData = scorecardReminderData.omit({ competencies: true });
+export type ScorecardOverdueData = z.infer<typeof scorecardOverdueData>;
+
 /** The most an attachment may hold, in bytes (AIV-P2-091). */
 export const ATTACHMENT_MAX_BYTES = 64 * 1024;
 
@@ -387,6 +394,7 @@ export const TEMPLATES = {
   'interview-times': interviewTimesData,
   'interview-time-picked': interviewTimePickedData,
   'scorecard-reminder': scorecardReminderData,
+  'scorecard-overdue': scorecardOverdueData,
   'member-invitation': memberInvitationData,
   'rubric-approval': rubricApprovalData,
   'rubric-approved': rubricApprovedData,

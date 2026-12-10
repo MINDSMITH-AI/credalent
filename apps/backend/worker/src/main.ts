@@ -111,6 +111,7 @@ const {
   createGuideHandlers,
   createSummaryHandlers,
   createTimesNotDeliveredHandler,
+  createScorecardReminderSweep,
   createTranscriptPurgeJob,
   isInterviewerAsSystem,
   readInterviewJobAsSystem,
@@ -127,13 +128,15 @@ const {
   readApplicationSourceAsSystem,
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
-const { createAiTokenBudget, createWorkspaceDirectory } = await import('@credalent/workspaces/composition');
+const { canSeeJobAsSystem, createAiTokenBudget, createWorkspaceDirectory, settingsAsSystem } =
+  await import('@credalent/workspaces/composition');
 const { CatalogueEvalRequestedV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
   await import('@credalent/jobs');
 const {
   CATALOGUE_EVAL_QUEUE,
   createApprovedRubricReads,
   createCatalogueEvalHandler,
+  readJobAsSystem,
   readJobDomainAsSystem,
   readJobHiringOwnerAsSystem,
 } = await import('@credalent/jobs/composition');
@@ -712,6 +715,23 @@ const remindShortlists = systemConsumer(
 const REMIND_EVERY_MS = 10 * 60_000;
 let remindedAt = 0;
 
+// Overdue scorecards (AIV-P2-008) on the same 10-minute pass: each interviewer whose scorecard is still open a day or more
+// after the interview is reminded once a day, up to the workspace's scorecardReminderMax. Only interviews whose booking
+// email was queued are reminded (the reminder is sealed with it), so where OUTBOUND is off none is, as above.
+const remindScorecards = systemConsumer(
+  'remind interviewers of overdue scorecards: every active workspace in its own transaction, under its RLS',
+  createScorecardReminderSweep({
+    db: appDb,
+    reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
+    maxReminders: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).scorecardReminderMax,
+    readJob: readJobAsSystem,
+    canInterview: canSeeJobAsSystem,
+    workspaceIds: async () =>
+      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+    now,
+  }),
+);
+
 log.info('worker started');
 while (!stop.signal.aborted) {
   try {
@@ -736,6 +756,12 @@ while (!stop.signal.aborted) {
       log.info(await remindShortlists(), 'shortlist reminders swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'shortlist reminder sweep failed');
+    }
+    try {
+      // Counts only, never an interviewer or candidate (AGENTS.md 1.2).
+      log.info(await remindScorecards(), 'scorecard reminders swept');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard reminder sweep failed');
     }
   }
   // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014.
