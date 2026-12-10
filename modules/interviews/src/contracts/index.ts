@@ -26,6 +26,14 @@ import type {
   TimeOfferView,
 } from '../application/offers.ts';
 import type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
+import type {
+  LibraryTaskView,
+  LiveTaskView,
+  RevealedTask,
+  SaveToLibraryInput,
+  TaskPage,
+} from '../application/liveTasks.ts';
+import type { RevealInput } from '../domain/liveTask.ts';
 import type { Consent } from '../domain/consent.ts';
 import type { StoredGuide } from '../application/guide.ts';
 import type { SubmitScorecardInput, SubmittedScorecard } from '../application/submit.ts';
@@ -53,6 +61,27 @@ export type {
 export { OFFER_TIMES_MAX, pickPath, type OfferChannel } from '../domain/offer.ts';
 export type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
 export { GUIDELINES_VERSION, joinPath } from '../domain/candidateLink.ts';
+export type {
+  LibraryTaskView,
+  LiveTaskView,
+  RevealedTask,
+  SaveToLibraryInput,
+  TaskPage,
+} from '../application/liveTasks.ts';
+export {
+  ANSWER_FORMATS,
+  ANSWER_MAX,
+  answerInputSchema,
+  DISCLOSURE_MAX,
+  MINUTES_MAX,
+  MINUTES_MIN,
+  revealInputSchema,
+  taskPath,
+  TITLE_MAX,
+  type AiPolicy,
+  type AnswerFormat,
+  type RevealInput,
+} from '../domain/liveTask.ts';
 export { CONSENT_VERSION, type Consent, type ConsentAnswers } from '../domain/consent.ts';
 export type { StoredGuide } from '../application/guide.ts';
 export { AI_POLICIES, GUIDE_STATUSES, type GuideGap, type GuideStatus } from '../domain/guide.ts';
@@ -117,6 +146,7 @@ export {
 export type {
   DraftCompetency,
   InterviewNoteEvidence,
+  LiveTaskNote,
   Mark,
   Rating,
   Recommendation,
@@ -200,6 +230,26 @@ export interface InterviewJoin {
    * booleans. Joining never depends on it, and nothing that scores, ranks or moves a candidate reads it.
    */
   recordConsent(token: string, version: string, answers: unknown): Promise<{ page: JoinPage; taken: boolean } | null>;
+}
+
+/**
+ * The candidate's live task page (AIV-P2-055), built by `createTaskLinks`. No session: the link's token is the only
+ * credential, and it reaches its own task only. Null for every link that is not open (unknown, past its close, closed by
+ * the interviewer, answered, time up, its interview no longer in progress, its workspace suspended), so the answer is the
+ * same for all. Nothing that scores, ranks or moves a candidate reads what it stores.
+ */
+export interface TaskLinks {
+  /** The job and the task, the time left and the saved answer. Writes nothing, however often it is opened. */
+  openTask(token: string): Promise<TaskPage | null>;
+  /** The page's script has the task in front of the candidate: the time box starts, once. */
+  startTask(token: string): Promise<TaskPage | null>;
+  /**
+   * Saves the answer text, its format and, on an AI-allowed task, the disclosure (`answerInputSchema`); nothing else is
+   * taken. With `submit` the task is answered and the link closes (`sent`). Null for a closed link or a malformed input.
+   */
+  saveAnswer(token: string, answer: unknown, submit: boolean): Promise<TaskPage | 'sent' | null>;
+  /** "Ask for more time": shown on the interviewer's panel until given. No effect on any rating or score. */
+  askForTime(token: string): Promise<TaskPage | null>;
 }
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
@@ -297,6 +347,29 @@ export interface InterviewsContract {
    * no email: only for admins and recruiters on each interview's job, nothing for the rest. Writes nothing, returns no token.
    */
   listOpenLinks(ctx: WorkspaceContext, interviewIds: string[]): Promise<string[]>;
+  /**
+   * Reveals a live task (AIV-P2-055): the guide's task on one of the interview's competencies, or a library task offered
+   * for it (`listTaskLibrary`), with the title, AI-use policy and minutes from the preview; the scenario is the stored
+   * one. Returns the link's token once (`taskPath`); only its hash is stored. Its interviewer or an admin, on a job they
+   * reach (`ForbiddenError` for anyone else, an interviewer with no grant on the job included). Throws `InterviewError`
+   * `task_not_started` unless the interview is in progress, `task_open` while another task takes answers,
+   * `no_task_consent` when the candidate said no to live tasks (AIV-P1-200), `task_not_found`, `interview_not_found`;
+   * a zod error for a malformed input. Writes no score, stage or status.
+   */
+  revealLiveTask(ctx: WorkspaceContext, interviewId: string, input: RevealInput): Promise<RevealedTask>;
+  /** The interview's revealed tasks, newest first, as they stand now; an answer only once sent. Who as `revealLiveTask`. */
+  getLiveTasks(ctx: WorkspaceContext, interviewId: string): Promise<LiveTaskView[]>;
+  /**
+   * The workspace library's tasks on the interview's competencies (by name), only those saved from jobs the member
+   * reaches (a job-scoped member: granted ones). Who as `revealLiveTask`.
+   */
+  listTaskLibrary(ctx: WorkspaceContext, interviewId: string): Promise<LibraryTaskView[]>;
+  /** Saves the guide's task on a competency of the interview to the library, with the preview's title, policy and minutes. */
+  saveTaskToLibrary(ctx: WorkspaceContext, interviewId: string, input: SaveToLibraryInput): Promise<{ taskId: string }>;
+  /** "Give 10 more minutes": the time box and the link move on together. `task_closed` once it takes no answers. */
+  extendLiveTask(ctx: WorkspaceContext, attemptId: string): Promise<void>;
+  /** "Close task": the link stops working; an opened task keeps its last saved answer. `task_closed` once it takes none. */
+  closeLiveTask(ctx: WorkspaceContext, attemptId: string): Promise<void>;
   /**
    * The candidate's answer in force for an interview (AIV-P1-200): null when there is none (counts as no), undefined when
    * the member is neither a holder of `interview.schedule` on its job (admins, recruiters) nor its own interviewer, so a

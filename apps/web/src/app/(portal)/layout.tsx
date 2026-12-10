@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Only the strings the portal reads cross to the browser: a public page carries none of the product's other copy.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const { messages, ...intl } = await intlConfig(defaultLocale, defaultTimeZone);
-  const { portal, files, shell, deleteData, pickTime, interviewJoin, branding, access } = messages;
+  const { portal, files, shell, deleteData, pickTime, interviewJoin, liveTaskPage, branding, access } = messages;
   return (
     <RootIntl
       {...intl}
@@ -24,6 +24,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
         deleteData,
         pickTime,
         interviewJoin,
+        liveTaskPage,
         shell: { wordmark: shell.wordmark },
         // A link that closes mid-visit says what the 404 page says (JoinClosed).
         access: { linkTitle: access.linkTitle, linkBody: access.linkBody },

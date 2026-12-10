@@ -5924,6 +5924,87 @@
     "limited": "Too many tries from here. Wait a minute, then try again.",
     "failed": "We could not confirm this. Press the button again: a time that was booked is not booked twice."
   },
+  "liveTaskPage": {
+    "pageTitle": "Your task",
+    "header": "Interview task · {jobTitle}",
+    "lead": "A short task for {jobTitle}. Write your answer below: it is saved as you go.",
+    "aiPolicy": {
+      "allowed_with_disclosure": "AI use: allowed. Tell us what you used it for.",
+      "not_allowed": "AI use: not allowed for this task."
+    },
+    "suggested": "Suggested time: {minutes} minutes",
+    "extra": "Includes {minutes} minutes of extra time",
+    "loading": "Opening the task…",
+    "timeLeft": "Time left",
+    "formatLegend": "Answer as",
+    "format": {
+      "text": "Text",
+      "code": "Code"
+    },
+    "answer": "Your answer",
+    "answerHint": "Saved every 15 seconds. Your interviewer sees it when you submit it, or when the time is up.",
+    "disclosure": "Which AI did you use, and for what?",
+    "disclosureHint": "Optional. Telling us is never held against you.",
+    "submit": "Submit answer",
+    "askForTime": "Ask for more time",
+    "asked": "Your interviewer has been asked for more time.",
+    "sentTitle": "Answer sent",
+    "sent": "Your answer has been sent to your interviewer.",
+    "timeUp": "Time is up. Your answer so far has been sent to your interviewer.",
+    "gone": "This task link is no longer open. Ask your interviewer for a new one.",
+    "limited": "Too many tries from this address. Wait a minute, then reload the page.",
+    "failed": "Your answer could not be saved just now. Keep this page open: it tries again."
+  },
+  "liveTask": {
+    "title": "Live task",
+    "intro": "Reveal a short task during the call. The candidate answers on a link you paste into the call’s chat, and you rate what they did. Nothing is scored by itself.",
+    "guideTask": "From the guide: {competency}",
+    "reveal": "Reveal task",
+    "pick": "Pick from library",
+    "libraryTitle": "Library tasks for this interview",
+    "libraryEmpty": "No library task matches the competencies of this interview yet.",
+    "useTask": "Use {title}",
+    "previewTitle": "What the candidate will see",
+    "titleLabel": "Task title",
+    "policyLegend": "AI use",
+    "minutesLabel": "Suggested time (minutes)",
+    "previewNote": "Nothing is sent until you choose Reveal and copy link.",
+    "revealAndCopy": "Reveal and copy link",
+    "saveToLibrary": "Save to library",
+    "saved": "Saved to the library.",
+    "cancel": "Cancel",
+    "copied": "Link copied. Paste it into the call’s chat.",
+    "copyLabel": "Task link to paste into the call’s chat",
+    "probes": "Probes {competency}",
+    "status": {
+      "revealed": "Not opened yet",
+      "opened": "Open · {minutes} min in",
+      "submitted": "Answered in {minutes} min {seconds} s",
+      "closed": "Closed before the candidate opened it",
+      "closedAnswered": "Closed by you after {minutes} min {seconds} s"
+    },
+    "extraGiven": "includes {minutes} minutes of extra time",
+    "requested": "The candidate asked for more time",
+    "giveTime": "Give 10 more minutes",
+    "close": "Close task",
+    "answerLabel": "Answer · {format}",
+    "format": {
+      "text": "Text",
+      "code": "Code"
+    },
+    "noAnswer": "No answer was written.",
+    "disclosureLabel": "AI use they described:",
+    "noDisclosure": "No AI use described.",
+    "rateNote": "Rate it under {competency}. The answer changes no score by itself.",
+    "errors": {
+      "task_not_started": "Start the interview before revealing a task.",
+      "task_open": "Close the open task before revealing another.",
+      "no_task_consent": "The candidate asked not to get live tasks.",
+      "task_not_found": "This task is no longer in the guide or the library.",
+      "task_closed": "This task is no longer open.",
+      "failed": "That did not work. Try again."
+    }
+  },
   "interviewJoin": {
     "pageTitle": "Your interview",
     "header": "Interview · {jobTitle}",

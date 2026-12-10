@@ -25,7 +25,11 @@ export type ConsentRow = ConsentAnswers & {
 /** The answer in force: the newest row, and when transcription was withdrawn (an agreement taken back), else null. */
 export type Consent = ConsentAnswers & { wordingVersion: string; answeredAt: Date; withdrawnAt: Date | null };
 
-/** The newest answer is the one in force; no answer is null, which every reader counts as no (AGENTS.md 1.2). */
+/**
+ * The newest answer is the one in force; no answer is null, which every reader counts as no (AGENTS.md 1.2), with one
+ * named exception: a live task (AIV-P2-055) is refused only on an answer of no, because the pilot holds interviews
+ * without the candidate's page and the interviewer asks in the call; nothing about the task is scored.
+ */
 // SAFETY: a missing answer is null, never a default of yes.
 export function consentInForce(rows: readonly ConsentRow[]): Consent | null {
   // Ties (two answers in one instant) break by id, which is a uuidv7 and so in creation order.
