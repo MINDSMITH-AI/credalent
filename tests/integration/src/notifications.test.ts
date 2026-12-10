@@ -4,10 +4,17 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAudit } from '@credalent/audit/composition';
 import { createDb, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
-import { EmailError, EmailQueuedV1, type QueueEmailInput, type TemplateName } from '@credalent/notifications';
+import {
+  EmailError,
+  EmailQueuedV1,
+  tomorrowMorning,
+  type QueueEmailInput,
+  type TemplateName,
+} from '@credalent/notifications';
 import {
   createEmailHandler,
   createNotifications,
@@ -17,6 +24,7 @@ import {
 } from '@credalent/notifications/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P0-017 acceptance scenarios against real PostgreSQL as aivera_app, the relay as aivera_relay. Service Bus is the
 // relay's fake sender handing envelopes to the consumer; ACS is faked at the HTTP boundary (fetch). Synthetic cast.
@@ -86,17 +94,18 @@ const notDelivered = async (messageId: string) => [
 ];
 
 /** One relay pass, and every envelope it sent handed to the worker's consumer for the notifications queue. */
-async function relayAndConsume(copies = 1) {
+async function relayAndConsume(copies = 1, relayAt = new Date(NOW.getTime() + 1000)) {
   const sent: Envelope[] = [];
   await createRelay({
     db: relayDb,
     schemas: ['notifications'],
     queueFor: (type) => (type === EmailQueuedV1.type ? NOTIFICATIONS_QUEUE : undefined),
     send: async (_queue, envelope) => void sent.push(envelope),
-    now: () => new Date(NOW.getTime() + 1000),
+    now: () => relayAt,
   })();
   const handler = createEmailHandler({
     encryptionKey: KEY,
+    recheck: recheckReads,
     now: () => NOW,
     acs: {
       endpoint: 'https://acs-aivera-dev.communication.azure.com',
@@ -519,5 +528,109 @@ describe('Scenario: The attachment is sealed and sent through ACS', () => {
       sql`select count(*)::int as n from notifications.message where caused_by = ${input.causedBy}`,
     );
     expect(left?.n).toBe(0);
+  });
+});
+
+// AIV-P2-075: a send scheduled for "Tomorrow at 09:00, Gulf time". NOW is 10 Nov 2026, 14:00 Gulf time, so it is held
+// until 11 Nov 05:00 UTC. The candidates and applications are written as the admin; the re-check reads them as the worker
+// does (recheckReads). The decision re-check runs in message-candidates.test.ts, from the web app's own send.
+describe('Scenario: A send scheduled for tomorrow at 09:00', () => {
+  const JOB = '0190d4a2-0000-7000-8000-0000000000f1';
+  const AYESHA = '0190d4a2-0000-7000-8000-0000000000f2';
+  const NINE = tomorrowMorning(NOW, 'Asia/Dubai');
+  const AFTER_NINE = new Date(NINE.getTime() + 1000);
+
+  /** A synthetic candidate with an application to JOB at `stage`; their person id. */
+  const applicant = async (stage: string) => {
+    const personId = uuidv7();
+    await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic, created_at)
+      values (${personId}, ${W1}, 'Synthetic Person', '{}', '{}', true, ${NOW.toISOString()})`);
+    await admin.execute(sql`insert into intake.application (id, workspace_id, person_id, job_id, stage, received_at)
+      values (${uuidv7()}, ${W1}, ${personId}, ${JOB}, ${stage}, ${NOW.toISOString()})`);
+    return personId;
+  };
+  const schedule = (candidateId: string) =>
+    confirm(evidenceRequest({ candidateId, jobId: JOB, notBefore: NINE }) as QueueEmailInput<TemplateName>);
+
+  it('is held until 09:00 Gulf time tomorrow, 05:00 UTC, and nothing is sent now', async () => {
+    expect(NINE.toISOString()).toBe('2026-11-11T05:00:00.000Z');
+    const { messageId } = await schedule(await applicant('round2_shortlist'));
+    const [stored] = await admin.execute<{ send_after: string }>(
+      sql`select send_after from notifications.message where id = ${messageId}`,
+    );
+    expect(new Date(String(stored?.send_after))).toEqual(NINE);
+    expect(await relayAndConsume()).toEqual([]);
+    expect(acsCalls).toHaveLength(0);
+    expect(await relayAndConsume(1, AFTER_NINE)).toEqual(['complete']);
+    expect((await row(messageId))?.status).toBe('sent');
+    expect(acsCalls).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: removed the stillDue check from sendQueued's claim step -> this test failed (Maria was sent)
+  it('a candidate who withdrew before 09:00 gets no email, and the others are sent', async () => {
+    const sara = await schedule(await applicant('round2_shortlist'));
+    const mariaId = await applicant('round2_shortlist');
+    const maria = await schedule(mariaId);
+    await admin.execute(sql`update intake.application set stage = 'withdrawn' where person_id = ${mariaId}`);
+    await relayAndConsume(1, AFTER_NINE);
+    expect((await row(sara.messageId))?.status).toBe('sent');
+    expect((await row(maria.messageId))?.status).toBe('cancelled');
+    expect(acsCalls.map((call) => call.headers['operation-id'])).toEqual([sara.messageId]);
+  });
+
+  it('a candidate who asked for their data to be deleted before 09:00 gets no email', async () => {
+    const personId = await applicant('round2_shortlist');
+    const { messageId } = await schedule(personId);
+    // Their confirmed "Ask us to delete your data" (AIV-P2-090); the person stays on file until erasure (AIV-P3-014).
+    await admin.execute(sql`insert into candidates.deletion_request (id, workspace_id, candidate_id, requested_at)
+      values (${uuidv7()}, ${W1}, ${personId}, ${NOW.toISOString()})`);
+    await relayAndConsume(1, AFTER_NINE);
+    expect((await row(messageId))?.status).toBe('cancelled');
+    expect(acsCalls).toHaveLength(0);
+  });
+
+  it('a redelivered scheduled message sends the email once', async () => {
+    const { messageId } = await schedule(await applicant('round2_shortlist'));
+    expect(await relayAndConsume(2, AFTER_NINE)).toEqual(['complete', 'complete']);
+    expect((await row(messageId))?.status).toBe('sent');
+    expect(acsCalls).toHaveLength(1);
+  });
+
+  it('cancelled before it goes, nothing is sent at 09:00 and the cancellation is audited', async () => {
+    const candidateId = await applicant('round2_shortlist');
+    const { messageId } = await schedule(candidateId);
+    // The policy (`candidate.message` on the job) is proven in the unit tests; the app wires workspaces.authorize.
+    const cancelling = createNotifications({
+      encryptionKey: KEY,
+      origin: 'https://credalent.example',
+      synthetic: true,
+      now: () => NOW,
+      cancel: {
+        job: async (_ctx, jobId) => ({ jobId }),
+        authorize: async () => undefined,
+        audit: createAudit(app, () => NOW),
+      },
+    });
+    const cancelled = await withWorkspace(app, W1, (tx) =>
+      cancelling.cancelScheduled(
+        { tx, workspaceId: W1, userId: AYESHA, role: 'recruiter', status: 'active' },
+        messageId,
+      ),
+    );
+    expect(cancelled).toBe(true);
+    expect(await relayAndConsume(1, AFTER_NINE)).toEqual(['complete']);
+    expect((await row(messageId))?.status).toBe('cancelled');
+    expect(acsCalls).toHaveLength(0);
+    const entries = await admin.execute<{ actor_id: string; subject_id: string; occurred_at: string; after: unknown }>(
+      sql`select actor_id, subject_id, occurred_at, after from audit.entry where action = 'candidate.email_cancelled'`,
+    );
+    expect([...entries]).toEqual([
+      {
+        actor_id: AYESHA,
+        subject_id: candidateId,
+        occurred_at: expect.anything(),
+        after: { messageId, jobId: JOB, template: 'evidence-request' },
+      },
+    ]);
   });
 });

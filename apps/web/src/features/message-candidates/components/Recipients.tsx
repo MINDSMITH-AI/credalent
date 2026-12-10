@@ -10,7 +10,7 @@ import { notDelivered, type Kind, type MessagePage, type Recipient } from '../do
  */
 export function Delivery({ status, decided }: { status: Recipient['delivery']; decided: boolean }) {
   const t = useTranslations('messageCandidates');
-  if (status === 'queued' || status === 'sending')
+  if (status === 'queued' || status === 'sending' || status === 'scheduled')
     return <Chip icon={<ClockIcon className="size-3.5" />}>{t(`delivery.${status}`)}</Chip>;
   if (status === 'sent') return <StatusBadge status="supported" label={t('delivery.sent')} />;
   if (notDelivered(status)) return <StatusBadge status="contradiction" label={t(`delivery.${status ?? 'failed'}`)} />;

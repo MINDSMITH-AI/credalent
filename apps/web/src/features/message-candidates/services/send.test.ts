@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // so the audit write is the last statement before commit (AGENTS.md 3.6). The database side is the integration suite.
 
 const calls = vi.hoisted(() => [] as string[]);
+const sendTimes = vi.hoisted(() => [] as (Date | undefined)[]);
 const fake = vi.hoisted(() => ({ emailed: new Map<string, unknown>() }));
 vi.mock('server-only', () => ({}));
 vi.mock('./recipients.ts', () => ({
@@ -28,8 +29,9 @@ vi.mock('@/server/notifications', () => ({
   getNotifications: () => ({
     notifications: {
       deleteUrl: () => 'https://credalent.example/l/delete/x',
-      queueEmail: async (_: unknown, input: { candidateId: string }) => {
+      queueEmail: async (_: unknown, input: { candidateId: string; notBefore?: Date }) => {
         calls.push(`queue ${input.candidateId}`);
+        sendTimes.push(input.notBefore);
         return { messageId: `m-${input.candidateId}` };
       },
     },
@@ -40,6 +42,7 @@ vi.mock('@/server/operator', () => ({
     record: async (_: unknown, entry: { subject: { id: string } }) => void calls.push(`audit ${entry.subject.id}`),
   }),
 }));
+vi.mock('@/server/workspace', () => ({ workspaceTimeZone: async () => 'Asia/Dubai' }));
 vi.mock('@/server/people', () => ({
   getCandidates: () => ({ contactEmails: async (_: unknown, id: string) => [`${id}@example.com`] }),
 }));
@@ -58,6 +61,7 @@ const input = {
 
 beforeEach(() => {
   calls.length = 0;
+  sendTimes.length = 0;
   fake.emailed = new Map();
 });
 
@@ -72,5 +76,18 @@ describe('sendIn', () => {
     fake.emailed = new Map([['p1', {}]]);
     expect(await sendIn(ctx, input)).toBe(1);
     expect(calls).toEqual(['queue p2', 'audit p2']);
+  });
+
+  // AIV-P2-075: "Tomorrow at 09:00, Gulf time" is worked out on the server, from its clock and the workspace's zone.
+  it('holds each email until 09:00 tomorrow in the workspace time zone, or sends at once', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-18T17:40:00.000Z'), toFake: ['Date'] });
+    try {
+      await sendIn(ctx, { ...input, when: 'tomorrow' });
+      await sendIn(ctx, { ...input, when: 'now' });
+    } finally {
+      vi.useRealTimers();
+    }
+    const nine = new Date('2026-11-19T05:00:00.000Z');
+    expect(sendTimes).toEqual([nine, nine, undefined, undefined]);
   });
 });

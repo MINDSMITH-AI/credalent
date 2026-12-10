@@ -28,5 +28,30 @@ export function parseFullDate(text: string): string | null {
   return day.getUTCDate() === Number(d) ? day.toISOString().slice(0, 10) : null;
 }
 
+/**
+ * The UTC instant of a wall-clock `date` (YYYY-MM-DD) and `time` (HH:MM) in `timeZone`, or null when either is
+ * missing or malformed. Two passes settle a daylight-saving offset; the Gulf has none.
+ */
+export function zonedToUtc(date: string, time: string, timeZone: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const wall = new Date(`${date}T${time}:00.000Z`);
+  if (Number.isNaN(wall.getTime())) return null;
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  });
+  const offset = (at: Date) => {
+    const part = (type: string) => Number(format.formatToParts(at).find((p) => p.type === type)?.value);
+    return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - at.getTime();
+  };
+  const first = new Date(wall.getTime() - offset(wall));
+  return new Date(wall.getTime() - offset(first));
+}
+
 /** An empty field reads the same everywhere; pair it with "Not recorded" where words are needed. */
 export const emptyValue = '—';

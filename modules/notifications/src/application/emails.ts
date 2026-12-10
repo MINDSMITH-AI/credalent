@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
+import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import {
   attachmentSchema,
@@ -33,7 +34,10 @@ export type QueueEmailInput<T extends TemplateName> = {
   /** The id of the human-confirmed action that caused the send (AGENTS.md 1.5). */
   causedBy: string;
   sender: Sender;
-  /** Not sent before this time (AIV-P1-268: a shortlist's email waits out its "Undo send"). */
+  /**
+   * Not sent before this time (AIV-P1-268: a shortlist's email waits out its "Undo send"; AIV-P2-075: "Tomorrow at
+   * 09:00"). Stored on the row as `sendAfter`.
+   */
   notBefore?: Date;
   /** The candidate an email to a candidate is about, an opaque id: their timeline lists it (AIV-P2-073). */
   candidateId?: string;
@@ -52,6 +56,7 @@ export type MessageRow = {
   candidateId?: string | null;
   jobId?: string | null;
   createdAt: Date;
+  sendAfter?: Date | null;
 };
 
 export type QueuePorts = {
@@ -149,6 +154,7 @@ export async function queueEmail<T extends TemplateName>(
     candidateId: input.candidateId ?? null,
     jobId: input.jobId ?? null,
     createdAt: sentAt,
+    ...(input.notBefore && { sendAfter: input.notBefore }),
   };
   await ports.insert(ctx.tx, row);
   await ports.publishQueued(ctx.tx, row, input.notBefore);
@@ -215,6 +221,8 @@ export type SendPorts = {
   logSent(row: MessageRow, status: MessageStatus): void;
   /** Writes EmailNotDelivered.v1 for the row to the outbox in `tx` (AIV-P1-170). */
   publishNotDelivered(tx: Tx, row: MessageRow, status: 'failed' | 'bounced'): Promise<void>;
+  /** Whether the row may still go, read in the claiming transaction: `stillDue` over the worker's reads (AIV-P2-075). */
+  stillDue(tx: Tx, row: MessageRow): Promise<boolean>;
   now(): Date;
 };
 
@@ -230,6 +238,12 @@ export async function sendQueued(ports: SendPorts, steps: Steps, messageId: stri
   const claimed = await steps.read(async (tx) => {
     const row = await ports.find(tx, messageId);
     if (row?.status !== 'queued') return undefined;
+    // SAFETY: an email about an application goes only while it stands, checked when it goes, not when it was queued.
+    if (!(await ports.stillDue(tx, row))) {
+      await ports.mark(tx, row.id, { status: 'cancelled' });
+      ports.logSent(row, 'cancelled');
+      return undefined;
+    }
     const opened = ports.open(row.sealed);
     await ports.mark(tx, row.id, { status: 'sending' });
     return { row, opened };
@@ -255,4 +269,69 @@ export async function sendQueued(ports: SendPorts, steps: Steps, messageId: stri
     if (!result.accepted) await ports.publishNotDelivered(tx, row, 'failed');
   });
   ports.logSent(row, status);
+}
+
+/** What the worker reads to check an email about an application again when it goes (AIV-P2-075). System reads. */
+export type RecheckReads = {
+  /** The latest decision recorded on the candidate for the job (the decisions module), or null. */
+  decision(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<string | null>;
+  /** The stage of the candidate's application to the job (the intake module), or null when there is none. */
+  stage(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<string | null>;
+  /** Whether the candidate is still on file and has not asked for their data to be deleted (the candidates module). */
+  person(tx: Tx, workspaceId: string, candidateId: string): Promise<boolean>;
+};
+
+/** The decision each decision email announces (AIV-P2-073): it goes only while that is still the recorded decision. */
+const ANNOUNCES: Partial<Record<TemplateName, string>> = {
+  'decision-advance': 'advance',
+  'decision-not-advanced': 'do_not_advance',
+};
+
+/**
+ * Whether an email may still go when the worker sends it (AIV-P2-075): one about a candidate's application goes only
+ * while the person is on file and has not asked for their data to be deleted, the application exists and is not withdrawn, and, for a decision email, its decision is
+ * still the one recorded. An email about no application is always due.
+ */
+// shortcut: a candidate merged into another after the email was queued is skipped (the application moved to the
+// survivor); follow the merge (candidates' survivingPersonAsSystem) if a pilot recruiter meets it.
+export async function stillDue(reads: RecheckReads, tx: Tx, row: MessageRow): Promise<boolean> {
+  const { workspaceId, candidateId, jobId } = row;
+  if (!candidateId || !jobId) return true;
+  if (!(await reads.person(tx, workspaceId, candidateId))) return false;
+  const stage = await reads.stage(tx, workspaceId, candidateId, jobId);
+  if (stage === null || stage === 'withdrawn') return false;
+  // The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
+  const announced = ANNOUNCES[row.template as TemplateName];
+  return !announced || (await reads.decision(tx, workspaceId, candidateId, jobId)) === announced;
+}
+
+export type CancelPorts = {
+  /** The row in the workspace, locked until commit, so a send that is claiming it finishes first (AIV-P1-422). */
+  find(tx: Tx, workspaceId: string, id: string): Promise<MessageRow | undefined>;
+  /** The job as the context may see it (the jobs contract), or null. */
+  job(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  mark: SendPorts['mark'];
+  /** Appends `candidate.email_cancelled` in `ctx.tx`: the last statement before commit (AGENTS.md 3.6). */
+  auditCancelled(ctx: WorkspaceContext, row: MessageRow): Promise<void>;
+};
+
+/**
+ * A recruiter's "Cancel" on an email that has not gone yet, from the candidate's timeline (AIV-P2-075: "Scheduled for
+ * 19 Nov, 09:00 Gulf time · Cancel"): the row is marked `cancelled`, so the worker never sends it, and the cancellation
+ * is audited with who and when. Admins and recruiters on the email's job (`candidate.message`, as they send it). True when
+ * it is cancelled (already, too: audited once), false when it has gone or is going. Throws `EmailError('not_found')`
+ * for an email the context may not see or that is about no job, `ForbiddenError` for any other role.
+ */
+export async function cancelScheduled(ports: CancelPorts, ctx: WorkspaceContext, messageId: string): Promise<boolean> {
+  const row = causedBy.safeParse(messageId).success ? await ports.find(ctx.tx, ctx.workspaceId, messageId) : undefined;
+  const job = row?.jobId ? await ports.job(ctx, row.jobId) : null;
+  if (!row || !job) throw new EmailError('not_found');
+  // SAFETY: authorised on the email's job before anything changes (AGENTS.md 1.3).
+  await ports.authorize(ctx, 'candidate.message', job);
+  if (row.status === 'cancelled') return true;
+  if (row.status !== 'queued') return false;
+  await ports.mark(ctx.tx, row.id, { status: 'cancelled' });
+  await ports.auditCancelled(ctx, row);
+  return true;
 }

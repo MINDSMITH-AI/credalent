@@ -5,9 +5,13 @@ import { LISTED } from '@credalent/observability';
 import { EmailError, TEMPLATES } from '../domain/email.ts';
 import { EmailNotDeliveredV1 } from '../contracts/index.ts';
 import {
+  cancelScheduled,
   queueEmail,
   queueReminder,
   sendQueued,
+  stillDue,
+  type CancelPorts,
+  type RecheckReads,
   type SendPorts,
   type MessageRow,
   type QueuePorts,
@@ -214,6 +218,7 @@ const sendPorts = (accepted: boolean) =>
     mark: vi.fn(async () => undefined),
     logSent: vi.fn(),
     publishNotDelivered: vi.fn(async () => undefined),
+    stillDue: async () => true,
     now: () => new Date('2026-11-12T09:00:00.000Z'),
   }) satisfies SendPorts;
 
@@ -313,5 +318,211 @@ describe('an email that is not delivered', () => {
   it('the event refuses an unknown template or status', () => {
     expect(EmailNotDeliveredV1.payload.safeParse({ ...payload, template: 'Hi Sara' }).success).toBe(false);
     expect(EmailNotDeliveredV1.payload.safeParse({ ...payload, status: 'sent' }).success).toBe(false);
+  });
+});
+
+// AIV-P2-075: a scheduled send. Synthetic cast: Sara is advanced; Maria withdraws at 23:00.
+const SARA = '0190d4a2-0000-7000-9000-0000000000a1';
+const MARIA = '0190d4a2-0000-7000-9000-0000000000a2';
+const JOB = '0190d4a2-0000-7000-9000-0000000000b1';
+const SEND = '0190d4a2-0000-7000-9000-0000000000c1';
+const scheduled = (candidateId: string, template: string): MessageRow => ({
+  ...original,
+  id: `m-${candidateId}`,
+  template,
+  status: 'queued',
+  causedBy: SEND,
+  sendAfter: new Date('2026-11-19T05:00:00.000Z'),
+  candidateId,
+  jobId: JOB,
+});
+
+const scheduledQueuePorts = () =>
+  ({
+    render: vi.fn(async (template: string) => body(template)),
+    branding: vi.fn(async () => undefined),
+    seal: () => 'sealed',
+    hash: () => 'hash',
+    insert: vi.fn(async () => undefined),
+    publishQueued: vi.fn(async () => undefined),
+    newId: () => 'm5',
+    now: () => new Date('2026-11-18T17:40:00.000Z'),
+  }) satisfies QueuePorts;
+
+describe('queueEmail with a send time and the application it is about', () => {
+  const input = {
+    template: 'application-received' as const,
+    to: 'sara.al.qahtani@example.com',
+    causedBy: SEND,
+    sender: replyTo,
+    data: {
+      jobTitle: 'Senior AI Engineer',
+      descriptor: 'Meridian Talent',
+      competencies: 'six',
+      receivedAt: new Date('2026-11-10T09:00:00.000Z'),
+      link: 'https://credalent.example/candidates/me',
+      deleteUrl: 'https://credalent.example/l/delete/token',
+    },
+  };
+
+  it('stores the send time, candidate and job on the row and holds the event until then', async () => {
+    const fake = scheduledQueuePorts();
+    const notBefore = new Date('2026-11-19T05:00:00.000Z');
+    await queueEmail(fake, ctx, { ...input, notBefore, candidateId: SARA, jobId: JOB });
+    expect(fake.insert).toHaveBeenCalledWith(
+      ctx.tx,
+      expect.objectContaining({ status: 'queued', sendAfter: notBefore, candidateId: SARA, jobId: JOB }),
+    );
+    expect(fake.publishQueued).toHaveBeenCalledWith(ctx.tx, expect.objectContaining({ id: 'm5' }), notBefore);
+  });
+
+  it('refuses an application id that is not an opaque id, writing nothing', async () => {
+    const fake = scheduledQueuePorts();
+    await expect(queueEmail(fake, ctx, { ...input, candidateId: 'Sara Al Qahtani', jobId: JOB })).rejects.toEqual(
+      new EmailError('invalid_data', ['candidateId']),
+    );
+    expect(fake.insert).not.toHaveBeenCalled();
+  });
+});
+
+const reads = (over: Partial<{ decision: string | null; stage: string | null; person: boolean }> = {}) => {
+  const facts = { decision: 'advance', stage: 'round2_shortlist', person: true, ...over };
+  return {
+    decision: vi.fn(async () => facts.decision),
+    stage: vi.fn(async () => facts.stage),
+    person: vi.fn(async () => facts.person),
+  } satisfies RecheckReads;
+};
+
+describe('stillDue: the send-time check (AIV-P2-075)', () => {
+  it.each([
+    ['the decision still recorded and the application standing', {}, true],
+    ['the candidate withdrew', { stage: 'withdrawn' }, false],
+    ['the application no longer exists', { stage: null }, false],
+    ['the candidate was deleted', { person: false }, false],
+    ['the recorded decision no longer the one announced', { decision: 'hold' }, false],
+    ['no decision recorded', { decision: null }, false],
+  ])('an advance email with %s is due: %s', async (_case, over, due) => {
+    expect(await stillDue(reads(over), ctx.tx, scheduled(SARA, 'decision-advance'))).toBe(due);
+  });
+
+  it('a not-advanced email needs the "do not advance" decision', async () => {
+    const row = scheduled(MARIA, 'decision-not-advanced');
+    expect(await stillDue(reads({ decision: 'do_not_advance', stage: 'not_advanced' }), ctx.tx, row)).toBe(true);
+    expect(await stillDue(reads({ decision: 'advance', stage: 'not_advanced' }), ctx.tx, row)).toBe(false);
+  });
+
+  it('another email about an application needs only the application standing, not a decision', async () => {
+    const r = reads({ decision: null, stage: 'assessing' });
+    expect(await stillDue(r, ctx.tx, scheduled(SARA, 'application-received'))).toBe(true);
+    expect(r.decision).not.toHaveBeenCalled();
+  });
+
+  it('an email about no application is due without reading anything', async () => {
+    const r = reads({ person: false });
+    expect(await stillDue(r, ctx.tx, { ...original, status: 'queued' })).toBe(true);
+    expect(r.person).not.toHaveBeenCalled();
+  });
+});
+
+// Sara and Maria's advance emails, held in a map as the table holds them, so a second delivery sees the first one's
+// mark. Maria withdrew at 23:00; Sara did not.
+const scheduledRun = () => {
+  const rows = new Map([SARA, MARIA].map((c) => [`m-${c}`, scheduled(c, 'decision-advance')]));
+  const send = vi.fn(async () => ({ accepted: true as const, providerMessageId: 'acs-1' }));
+  const fake: SendPorts = {
+    ...sendPorts(true),
+    find: async (_tx, id) => rows.get(id),
+    send,
+    mark: async (_tx, id, change) => {
+      const row = rows.get(id);
+      if (row) rows.set(id, { ...row, ...change });
+    },
+    stillDue: (tx, row) => stillDue(reads(row.candidateId === MARIA ? { stage: 'withdrawn' } : {}), tx, row),
+  };
+  return { rows, send, fake };
+};
+
+describe('the scheduled send runs (AIV-P2-075)', () => {
+  // SAFETY: mutation check: removed the stillDue check from sendQueued's claim step -> this test failed (Maria was sent)
+  it('sends no email to a candidate who withdrew and sends the others', async () => {
+    const { rows, send, fake } = scheduledRun();
+    for (const id of rows.keys()) await sendQueued(fake, stepsOver(ctx.tx), id);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(`m-${SARA}`, sealed);
+    expect(rows.get(`m-${MARIA}`)?.status).toBe('cancelled');
+    expect(rows.get(`m-${SARA}`)?.status).toBe('sent');
+  });
+
+  it('a redelivered message sends each person exactly one email', async () => {
+    const { rows, send, fake } = scheduledRun();
+    for (let copy = 0; copy < 2; copy++) for (const id of rows.keys()) await sendQueued(fake, stepsOver(ctx.tx), id);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The cancel's ports, recording the order of the authorisation, the write and the audit.
+const cancelPorts = (row: MessageRow | undefined) => {
+  const calls: string[] = [];
+  const fake = {
+    find: async () => row,
+    job: async (_ctx: unknown, jobId: string) => ({ jobId }) as { jobId: string } | null,
+    authorize: vi.fn(async () => void calls.push('authorize')),
+    mark: vi.fn(async () => void calls.push('mark')),
+    auditCancelled: vi.fn(async () => void calls.push('audit')),
+  } satisfies CancelPorts;
+  return { fake, calls };
+};
+
+describe('cancelling a scheduled email (AIV-P2-075)', () => {
+  const member = { tx: ctx.tx, workspaceId: 'w1', userId: 'u-ayesha' } as unknown as Parameters<
+    typeof cancelScheduled
+  >[1];
+  const id = '0190d4a2-0000-7000-9000-0000000000d1';
+
+  it('authorises on the email job, marks it cancelled, then audits last', async () => {
+    const { fake, calls } = cancelPorts({ ...scheduled(SARA, 'decision-advance'), id });
+    expect(await cancelScheduled(fake, member, id)).toBe(true);
+    expect(calls).toEqual(['authorize', 'mark', 'audit']);
+    expect(fake.authorize).toHaveBeenCalledWith(member, 'candidate.message', { jobId: JOB });
+    expect(fake.mark).toHaveBeenCalledWith(ctx.tx, id, { status: 'cancelled' });
+  });
+
+  it.each(['sending', 'sent', 'failed', 'bounced'] as const)('an email already %s is not cancelled', async (status) => {
+    const { fake, calls } = cancelPorts({ ...scheduled(SARA, 'decision-advance'), id, status });
+    expect(await cancelScheduled(fake, member, id)).toBe(false);
+    expect(calls).toEqual(['authorize']);
+  });
+
+  it('a second cancel changes nothing and audits nothing more', async () => {
+    const { fake, calls } = cancelPorts({ ...scheduled(SARA, 'decision-advance'), id, status: 'cancelled' });
+    expect(await cancelScheduled(fake, member, id)).toBe(true);
+    expect(calls).toEqual(['authorize']);
+  });
+
+  // SAFETY: mutation check: removed the authorize call from cancelScheduled -> this test failed (the email was cancelled)
+  it('a member the policy refuses changes nothing', async () => {
+    const { fake } = cancelPorts({ ...scheduled(SARA, 'decision-advance'), id });
+    fake.authorize.mockRejectedValueOnce(new Error('forbidden'));
+    await expect(cancelScheduled(fake, member, id)).rejects.toThrow('forbidden');
+    expect(fake.mark).not.toHaveBeenCalled();
+    expect(fake.auditCancelled).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an unknown email', undefined, id],
+    ['an email about no job', { ...original, id, status: 'queued' as const }, id],
+    ['an id that is not one', undefined, 'not-an-id'],
+  ])('%s is not found', async (_case, row, messageId) => {
+    const { fake } = cancelPorts(row);
+    await expect(cancelScheduled(fake, member, messageId)).rejects.toEqual(new EmailError('not_found'));
+    expect(fake.mark).not.toHaveBeenCalled();
+  });
+
+  it('an email on a job the member may not see is not found', async () => {
+    const { fake } = cancelPorts({ ...scheduled(SARA, 'decision-advance'), id });
+    fake.job = async () => null;
+    await expect(cancelScheduled(fake, member, id)).rejects.toEqual(new EmailError('not_found'));
+    expect(fake.authorize).not.toHaveBeenCalled();
   });
 });

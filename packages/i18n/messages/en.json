@@ -3587,6 +3587,7 @@
       "emailsReady": "{count, plural, one {# decision email is ready.} other {# decision emails are ready.}}",
       "reviewSend": "{count, plural, one {Review and send it} other {Review and send them}}",
       "emailsSent": "{count, plural, one {Decision email sent to # person.} other {Decision emails sent to # people.}}",
+      "emailsScheduled": "{count, plural, one {Decision email scheduled for # person.} other {Decision emails scheduled for # people.}}",
       "emailsNotDelivered": "{count, plural, one {# decision email was not delivered.} other {# decision emails were not delivered.}}",
       "seeNotDelivered": "See who"
     },
@@ -4398,7 +4399,12 @@
       "line": "{template} · {date, date, fullDate}",
       "other": "Email",
       "failed": "We could not load the emails. Try again.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "scheduled": "Scheduled for {at, date, dayMonth}, {at, time, clock} {zone}",
+      "cancel": "Cancel",
+      "cancelLabel": "Cancel the email scheduled for {at, date, dayMonth}, {at, time, clock} {zone}",
+      "cancelFailed": "It could not be cancelled: it may have gone already. Reload the page to see where it stands.",
+      "cancelled": "Cancelled. It will not be sent."
     }
   },
   "aiFeedback": {
@@ -5992,7 +5998,8 @@
       "sent": "Sent",
       "failed": "Not delivered",
       "bounced": "Not delivered",
-      "cancelled": "Not sent"
+      "cancelled": "Not sent",
+      "scheduled": "Scheduled"
     },
     "noEmail": "No email on record",
     "unnamed": "Name not read yet",
@@ -6033,6 +6040,12 @@
       "footer": "Nothing changes until you confirm."
     },
     "sent": "Sent. Replies will come to your inbox, and each candidate’s timeline shows the email.",
+    "scheduled": "Scheduled for tomorrow at 09:00, {zone}. Until then you can cancel it on each candidate’s profile.",
+    "when": {
+      "legend": "When",
+      "now": "Send now",
+      "tomorrow": "Tomorrow at 09:00, {zone}"
+    },
     "errors": {
       "subject": "Remove names and scores from the subject line",
       "recipients": "Someone on this list cannot get this email. Nothing was sent. Reload the page and try again.",

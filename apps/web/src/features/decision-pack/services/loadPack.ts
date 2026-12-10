@@ -230,10 +230,14 @@ async function withPack<T>(
   }
 }
 
-/** The pack's decision emails as the page counts them: who has one, and whose failed or bounced. */
+/**
+ * The pack's decision emails as the page counts them: who has one, whose failed or bounced, and whose waits for its
+ * scheduled time (AIV-P2-075).
+ */
 const emailsOf = (byPerson: Map<string, CandidateEmail>) => ({
   emailed: [...byPerson.keys()],
   notDelivered: [...byPerson].flatMap(([id, e]) => (notDelivered(e.status) ? [id] : [])),
+  scheduled: [...byPerson].flatMap(([id, e]) => (e.status === 'queued' && e.sendAfter ? [id] : [])),
 });
 
 /** `withPack`'s reads in an open context. */

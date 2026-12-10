@@ -1,11 +1,13 @@
 // The only public surface of @credalent/notifications (ADR-002): the one place that sends email.
 import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
+import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
 
 export { credalentSender, EmailError, INTERVIEW_MINUTES, resultsText } from '../domain/email.ts';
+export { tomorrowMorning } from '../domain/schedule.ts';
 export type {
   EmailErrorCode,
   MessageStatus,
@@ -77,6 +79,13 @@ export interface NotificationsContract {
    * of them was already sent, so the caller can refuse the undo. With `template`, only that email.
    */
   cancelQueued(ctx: { tx: Tx; workspaceId: string }, causedBy: string, template?: TemplateName): Promise<boolean>;
+  /**
+   * A recruiter's "Cancel" on one email about a candidate's application that has not gone yet (AIV-P2-075), in the
+   * request's transaction: authorised on the email's job (`candidate.message`), marked `cancelled` and audited
+   * (`candidate.email_cancelled`) last. True when it is cancelled, false when it has already gone. Throws `EmailError`
+   * `not_found`, or `ForbiddenError`. Needs the composition's `cancel` config; without it, it throws.
+   */
+  cancelScheduled(ctx: WorkspaceContext, messageId: string): Promise<boolean>;
 }
 
 /**

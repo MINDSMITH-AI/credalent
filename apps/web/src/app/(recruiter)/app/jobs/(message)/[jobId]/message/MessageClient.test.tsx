@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MessagePage } from '@/features/message-candidates/domain/message.ts';
+import type { EmailListView, MessagePage } from '@/features/message-candidates/domain/message.ts';
 import { EmailList } from '@/features/message-candidates/components/EmailList.tsx';
 import { MessageClient } from './MessageClient.tsx';
 
@@ -99,6 +99,7 @@ describe('Scenario: Review and send the advance emails', () => {
       subject,
       text: 'Good news about your application for Senior AI Engineer.',
       sendId: SEND,
+      when: 'now',
     });
     expect(screen.getByRole('status').textContent).toBe(
       'Sent. Replies will come to your inbox, and each candidate’s timeline shows the email. Back to the ranking',
@@ -250,8 +251,14 @@ describe('Emails on the candidate’s profile', () => {
         <EmailList
           retryHref="/app/candidates/c1?job=j1"
           emails={[
-            { messageId: 'm2', kind: 'own', at: new Date('2026-11-19T09:00:00Z'), status: 'failed' },
-            { messageId: 'm1', kind: 'advance', at: new Date('2026-11-18T09:00:00Z'), status: 'sent' },
+            { messageId: 'm2', kind: 'own', at: new Date('2026-11-19T09:00:00Z'), status: 'failed', sendAfter: null },
+            {
+              messageId: 'm1',
+              kind: 'advance',
+              at: new Date('2026-11-18T09:00:00Z'),
+              status: 'sent',
+              sendAfter: null,
+            },
           ]}
         />
       </IntlProvider>,
@@ -261,5 +268,69 @@ describe('Emails on the candidate’s profile', () => {
       'Your own message · 19 November 2026Not delivered',
       'Decision: through to the next round · 18 November 2026Sent',
     ]);
+  });
+});
+
+// AIV-P2-075: "When", and a scheduled email on the profile with its "Cancel".
+describe('Scenario: Schedule for tomorrow', () => {
+  it('"Tomorrow at 09:00, Gulf time" sends with when "tomorrow" and says when it goes', async () => {
+    show(page());
+    expect(await screen.findByText('Dear Sara,')).toBeTruthy();
+    const when = screen.getByRole('radiogroup', { name: 'When' });
+    expect(within(when).getByRole('radio', { name: 'Send now' })).toHaveProperty('checked', true);
+    await userEvent.click(within(when).getByRole('radio', { name: 'Tomorrow at 09:00, Gulf time' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review and send' }));
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'Send these emails?' })).getByRole('button', { name: 'Send' }),
+    );
+    expect(fake.send).toHaveBeenCalledWith(expect.objectContaining({ when: 'tomorrow', sendId: SEND }));
+    expect(screen.getByRole('status').textContent).toBe(
+      'Scheduled for tomorrow at 09:00, Gulf time. Until then you can cancel it on each candidate’s profile. Back to the ranking',
+    );
+    expect(screen.queryByRole('radiogroup', { name: 'When' })).toBeNull();
+  });
+
+  it('offers no "When" where Credalent sends no email', () => {
+    show(page({ outbound: false }));
+    expect(screen.queryByRole('radiogroup', { name: 'When' })).toBeNull();
+  });
+});
+
+describe('Scenario: Cancel before it goes', () => {
+  const scheduled = {
+    messageId: 'm3',
+    kind: 'advance' as const,
+    at: new Date('2026-11-18T17:40:00Z'),
+    status: 'scheduled' as const,
+    sendAfter: new Date('2026-11-19T05:00:00Z'),
+  };
+  const list = (view: EmailListView) =>
+    render(
+      <IntlProvider {...intl}>
+        <EmailList emails={[scheduled]} retryHref="/app/candidates/c1?job=j1" view={view} />
+      </IntlProvider>,
+    );
+
+  it('reads "Scheduled for 19 Nov, 09:00 Gulf time" with a Cancel that names it', async () => {
+    const onCancel = vi.fn(async () => undefined);
+    list({ cancelling: null, outcome: null, heading: { current: null }, onCancel });
+    const row = within(screen.getByRole('region', { name: 'Emails' })).getByRole('listitem');
+    expect(row.textContent).toContain('Scheduled for 19 Nov, 09:00 Gulf time');
+    await userEvent.click(
+      within(row).getByRole('button', { name: 'Cancel the email scheduled for 19 Nov, 09:00 Gulf time' }),
+    );
+    expect(onCancel).toHaveBeenCalledWith('m3');
+  });
+
+  it('announces a cancel that went through', () => {
+    list({ cancelling: null, outcome: 'cancelled', heading: { current: null }, onCancel: vi.fn() });
+    expect(screen.getByRole('status').textContent).toBe('Cancelled. It will not be sent.');
+  });
+
+  it('says so when it could not be cancelled', () => {
+    list({ cancelling: null, outcome: 'failed', heading: { current: null }, onCancel: vi.fn() });
+    expect(screen.getByRole('alert').textContent).toBe(
+      'It could not be cancelled: it may have gone already. Reload the page to see where it stands.',
+    );
   });
 });

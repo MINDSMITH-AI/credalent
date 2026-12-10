@@ -168,6 +168,9 @@ export const ACTIONS = [
   // template and job). Never the subject, the text or an address.
   'candidate.emailed',
   'candidate.email_copied',
+  // AIV-P2-075: a recruiter cancelled an email to a candidate before it went (a scheduled send); the message and job
+  // ids and the template, never the subject, the text or an address.
+  'candidate.email_cancelled',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

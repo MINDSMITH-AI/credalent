@@ -56,30 +56,8 @@ export type ScheduleResult =
   /** Each interviewer who already has an interview within the hour, at `at` (ISO); nothing was written. */
   | { ok: false; error: 'clash'; clashes: Clash[] };
 
-/**
- * The UTC instant of a wall-clock `date` (YYYY-MM-DD) and `time` (HH:MM) in `timeZone`, or null when either is
- * missing or malformed. Two passes settle a daylight-saving offset; the Gulf has none.
- */
-export function zonedToUtc(date: string, time: string, timeZone: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
-  const wall = new Date(`${date}T${time}:00.000Z`);
-  if (Number.isNaN(wall.getTime())) return null;
-  const format = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-  });
-  const offset = (at: Date) => {
-    const part = (type: string) => Number(format.formatToParts(at).find((p) => p.type === type)?.value);
-    return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - at.getTime();
-  };
-  const first = new Date(wall.getTime() - offset(wall));
-  return new Date(wall.getTime() - offset(first));
-}
+// Shared with the modules (AIV-P2-075: a scheduled email's "tomorrow at 09:00").
+export { zonedToUtc } from '@credalent/i18n/zone';
 
 /** The wall-clock date (YYYY-MM-DD) and time (HH:MM) of a UTC instant in `timeZone`, as the dialog's fields take them. */
 export function zonedParts(iso: string, timeZone: string): { date: string; time: string } {

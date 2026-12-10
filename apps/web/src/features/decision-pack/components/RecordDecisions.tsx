@@ -134,6 +134,8 @@ export function RecordSection({
   const emailed = decided.filter((m) => pack.emailed?.includes(m.candidateId)).length;
   // Failed or bounced (the send log's "Not delivered"): counted apart, never as sent.
   const failed = decided.filter((m) => pack.notDelivered?.includes(m.candidateId)).length;
+  // Scheduled for later (AIV-P2-075): counted apart, never as sent.
+  const later = decided.filter((m) => pack.scheduled?.includes(m.candidateId)).length;
   const ready = decided.length - emailed;
   // messageHref builds the path from opaque ids, which typed routes cannot check.
   const messagePage = messageHref(pack.jobId, { pack: pack.packId }) as Route;
@@ -147,7 +149,8 @@ export function RecordSection({
           </Link>{' '}
         </>
       )}
-      {ready === 0 && emailed - failed > 0 && <>{t('emailsSent', { count: emailed - failed })} </>}
+      {ready === 0 && later > 0 && <>{t('emailsScheduled', { count: later })} </>}
+      {ready === 0 && emailed - failed - later > 0 && <>{t('emailsSent', { count: emailed - failed - later })} </>}
       {failed > 0 && (
         <>
           {t('emailsNotDelivered', { count: failed })}{' '}

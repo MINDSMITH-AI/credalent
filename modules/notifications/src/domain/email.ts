@@ -421,13 +421,14 @@ export function statusForDelivery(deliveryStatus: string): 'failed' | 'bounced' 
   return undefined;
 }
 
-export type EmailErrorCode = 'no_cause' | 'invalid_data' | 'unknown_template' | 'invalid_address';
+export type EmailErrorCode = 'no_cause' | 'invalid_data' | 'unknown_template' | 'invalid_address' | 'not_found';
 
 const MESSAGES: Record<EmailErrorCode, string> = {
   no_cause: 'Every email needs the action that caused it',
   invalid_data: 'The template data is missing or invalid',
   unknown_template: 'There is no such email template',
   invalid_address: 'The recipient or reply-to address is not valid',
+  not_found: 'There is no such email',
 };
 
 /** Refused before anything is written. `fields` names the template fields at fault, never their values. */

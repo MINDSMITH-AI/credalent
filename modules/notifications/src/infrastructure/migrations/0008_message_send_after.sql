@@ -1,0 +1,1 @@
+ALTER TABLE "notifications"."message" ADD COLUMN "send_after" timestamp with time zone;

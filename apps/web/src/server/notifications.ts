@@ -1,4 +1,6 @@
 import 'server-only';
+import type { AuditContract } from '@credalent/audit';
+import { createAudit } from '@credalent/audit/composition';
 import type { NotificationsContract, Sender } from '@credalent/notifications';
 import {
   createDeleteLinks,
@@ -11,8 +13,10 @@ import {
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from './auth';
+import { getDb } from './db';
 import { env } from './env';
 import { getCleanFileReader } from './files';
+import { getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
 /**
@@ -28,6 +32,7 @@ export {
 } from '@credalent/notifications/composition';
 
 let notifications: NotificationsContract | undefined;
+let audit: AuditContract | undefined;
 let deleteLinks: DeleteLinks | undefined;
 let logoLinks: LogoLinks | undefined;
 
@@ -81,6 +86,15 @@ function build(): { notifications: NotificationsContract; origin: string } | nul
     origin,
     synthetic,
     branding: emailBranding,
+    // "Cancel" on a scheduled email (AIV-P2-075): the job as the member may see it, the policy and the audit log.
+    cancel: {
+      job: async (ctx, jobId) => {
+        const job = await getJobs().getJob(ctx, jobId);
+        return job && { jobId: job.id, clientId: job.clientId };
+      },
+      authorize: (ctx, action, resource) => getWorkspaces().authorize(ctx, action, resource),
+      audit: { record: (ctx, entry) => (audit ??= createAudit(getDb())).record(ctx, entry) },
+    },
   });
   return { notifications, origin };
 }

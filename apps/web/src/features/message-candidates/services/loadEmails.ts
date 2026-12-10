@@ -6,7 +6,7 @@ import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { emailsForCandidate } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
-import { kindOf, type TimelineEmail } from '../domain/message.ts';
+import { deliveryOf, kindOf, type TimelineEmail } from '../domain/message.ts';
 
 /**
  * "Emails" on a candidate's profile for one job (AIV-P2-073): the emails queued to them about that job, newest first,
@@ -43,7 +43,13 @@ async function readEmails(candidateId: string, jobId: string): Promise<TimelineE
     if (!onJob) return null;
     const emails = (await emailsForCandidate(ctx, candidateId)).filter((e) => e.jobId === job.id);
     return emails.length
-      ? emails.map((e) => ({ messageId: e.messageId, kind: kindOf(e.template), at: e.at, status: e.status }))
+      ? emails.map((e) => ({
+          messageId: e.messageId,
+          kind: kindOf(e.template),
+          at: e.at,
+          status: deliveryOf(e),
+          sendAfter: e.sendAfter,
+        }))
       : null;
   });
   return result?.value ?? null;

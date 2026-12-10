@@ -7,6 +7,7 @@ import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, uuidv7, withWorkspace, type Db } from '@credalent/db';
+import { handleWith, plainSteps } from '@credalent/db/consumer';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidence } from '@credalent/evidence/composition';
@@ -14,11 +15,13 @@ import type { IntakeContract } from '@credalent/intake';
 import { createIntake, findApplication } from '@credalent/intake/composition';
 import { createInterviews } from '@credalent/interviews/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import { emailsForCandidate } from '@credalent/notifications/composition';
+import { tomorrowMorning } from '@credalent/notifications';
+import { createEmailHandler, emailsForCandidate } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P2-073, AIV-P2-074: Message candidates against real PostgreSQL as the non-owner aivera_app role (ADR-004,
 // ADR-005), through the web app's own send, preview and copy with the real modules behind them: decision emails go only
@@ -60,7 +63,10 @@ type MessageInput = {
 };
 type One = MessageInput & { applicationId: string };
 /** The web app's code under test, loaded by path in beforeAll: the app's own tsconfig checks those files. */
-let sendIn: (ctx: WorkspaceContext, input: MessageInput & { sendId: string }) => Promise<number>;
+let sendIn: (
+  ctx: WorkspaceContext,
+  input: MessageInput & { sendId: string; when?: 'now' | 'tomorrow' },
+) => Promise<number>;
 let previewIn: (ctx: WorkspaceContext, input: One) => Promise<{ subject: string; text: string }>;
 let copyIn: (ctx: WorkspaceContext, input: One) => Promise<{ subject: string; text: string }>;
 let recordDecisions: (input: unknown) => Promise<unknown>;
@@ -106,8 +112,8 @@ const message = (over: Partial<MessageInput> = {}): MessageInput => ({
   text: 'Good news about your application for [Job]. The hiring team would like to meet you in [Round details].',
   ...over,
 });
-const send = (input: MessageInput, sendId = uuidv7(), userId = AYESHA) =>
-  as(userId, w1, (ctx) => sendIn(ctx, { ...input, sendId }));
+const send = (input: MessageInput, sendId = uuidv7(), userId = AYESHA, when: 'now' | 'tomorrow' = 'now') =>
+  as(userId, w1, (ctx) => sendIn(ctx, { ...input, sendId, when }));
 
 type Row = { template: string; candidate_id: string; job_id: string; caused_by: string };
 const queued = () =>
@@ -479,5 +485,74 @@ describe('Scenario: Email is off in the pilot', () => {
     } finally {
       web.outbound = 'on';
     }
+  });
+});
+
+// AIV-P2-075: a decision email scheduled for tomorrow at 09:00 goes only if its decision is still the recorded one.
+describe('Scenario: Eligibility is checked again at send time', () => {
+  // SAFETY: mutation check: removed the stillDue check from sendQueued's claim step -> this test failed (Priya was sent)
+  it('a scheduled advance email whose person is put on hold before 09:00 is not sent', async () => {
+    const pack = (name: string, decision: 'advance' | 'hold', note: string) =>
+      as(AYESHA, w1, async (ctx) => {
+        const created = await decisions.createPack(ctx, {
+          reason: 'A second look after new evidence',
+          jobId,
+          name,
+          members: [{ candidateId: String(people['Priya']) }],
+        });
+        await decisions.recordDecisions(ctx, {
+          packId: created.packId,
+          decisions: [{ candidateId: String(people['Priya']), decision, note }],
+        });
+        return created.packId;
+      });
+    const advanced = await pack('Round 2, second look', 'advance', 'The cost evidence arrived');
+    const before = new Date();
+    expect(
+      await send(message({ packId: advanced, applicationIds: [String(apps['Priya'])] }), uuidv7(), AYESHA, 'tomorrow'),
+    ).toBe(1);
+    const [row] = await admin.execute<{ id: string; status: string; send_after: string }>(
+      sql`select id, status, send_after from notifications.message where caused_by = ${advanced}`,
+    );
+    expect(row?.status).toBe('queued');
+    expect(new Date(String(row?.send_after))).toEqual(tomorrowMorning(before, 'Asia/Dubai'));
+
+    // Before 09:00 a later pack puts her on hold. Both packs are decided at the test's fixed clock, so the later one's
+    // decision is moved an hour on, as it would be recorded.
+    const held = await pack('Round 2, on hold', 'hold', 'Waiting for the reference');
+    await admin.execute(
+      sql`update decisions.decision set decided_at = decided_at + interval '1 hour' where pack_id = ${held}`,
+    );
+
+    const acs = vi.fn();
+    const handler = createEmailHandler({
+      encryptionKey: Buffer.alloc(32, 7).toString('base64'),
+      recheck: recheckReads,
+      acs: {
+        endpoint: 'https://acs.credalent.example',
+        senderAddress: 'DoNotReply@credalent.example',
+        token: async () => 'test-token',
+        fetch: acs,
+      },
+    });
+    const messageId = String(row?.id);
+    await handleWith(
+      handler,
+      plainSteps(app, w1),
+      { messageId },
+      {
+        id: uuidv7(),
+        type: 'EmailQueued.v1',
+        workspaceId: w1,
+        occurredAt: NOW.toISOString(),
+        payload: { messageId },
+        correlationId: null,
+      },
+    );
+    expect(acs).not.toHaveBeenCalled();
+    const [after] = await admin.execute<{ status: string }>(
+      sql`select status from notifications.message where id = ${messageId}`,
+    );
+    expect(after?.status).toBe('cancelled');
   });
 });

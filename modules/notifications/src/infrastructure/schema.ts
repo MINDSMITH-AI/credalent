@@ -42,6 +42,8 @@ export const message = notifications
       jobId: uuid('job_id'),
       createdAt: timestamp('created_at', tz).notNull(),
       sentAt: timestamp('sent_at', tz),
+      /** Not sent before this time (AIV-P2-075 "Tomorrow at 09:00"; AIV-P1-268 a shortlist's "Undo send"). */
+      sendAfter: timestamp('send_after', tz),
     },
     (t) => [
       check(
