@@ -58,6 +58,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'workspace-approved',
   'workspace-rejected',
   'link-code',
+  'role-family-request',
 ]);
 
 /**
@@ -384,6 +385,21 @@ export type DecisionAdvanceData = z.infer<typeof decisionAdvanceData>;
 export const recruiterMessageData = z.strictObject({ ...writtenByRecruiter, body: z.string().trim().min(1).max(5000) });
 export type RecruiterMessageData = z.infer<typeof recruiterMessageData>;
 
+/**
+ * A website visitor's "Tell us the role you need" (AIV-P5-014), to Credalent's team inbox only, never a workspace: the
+ * visitor's own words, which the team reads and replies to. Only `queueTeamEmail` queues it (ADR-022).
+ */
+export const roleFamilyRequestData = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  email: z.email().max(254),
+  role: z.string().trim().min(1).max(200),
+  note: z.string().trim().max(2000).nullable(),
+});
+export type RoleFamilyRequestData = z.infer<typeof roleFamilyRequestData>;
+
+/** Team-inbox emails one sender's address may queue in an hour (AIV-P5-014): the sixth is refused. */
+export const TEAM_EMAILS_PER_HOUR = 5;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -410,6 +426,7 @@ export const TEMPLATES = {
   'decision-advance': decisionAdvanceData,
   'decision-not-advanced': decisionNotAdvancedData,
   'recruiter-message': recruiterMessageData,
+  'role-family-request': roleFamilyRequestData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

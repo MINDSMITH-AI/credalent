@@ -1,0 +1,2 @@
+ALTER TABLE "notifications"."message" ADD COLUMN "sender_hash" text;--> statement-breakpoint
+CREATE INDEX "message_sender_idx" ON "notifications"."message" USING btree ("workspace_id","sender_hash","created_at") WHERE "notifications"."message"."sender_hash" is not null;
