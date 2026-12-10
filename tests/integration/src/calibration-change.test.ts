@@ -126,7 +126,8 @@ beforeAll(async () => {
     () => NOW,
     createCandidateJobResolver(jobs),
     createApplicationReads().candidatesForJob,
-    // No explanation, score change, questions, trade-offs, proposal or job evidence ports: this test reads none.
+    // No explanation, score change, questions, trade-offs, proposal, job evidence or AI draft ports: none is read here.
+    undefined,
     undefined,
     undefined,
     undefined,
