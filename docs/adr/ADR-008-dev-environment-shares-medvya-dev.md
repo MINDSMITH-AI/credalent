@@ -13,7 +13,7 @@ The owner already runs Medvya's dev environment in subscription "Subscription 1"
 
 Credalent's **dev** environment shares Medvya's dev environment in Central India. Credalent creates only what it must own and references the rest with Bicep `existing` (`infra/`, `infra/README.md`).
 
-1. **Synthetic data only.** Dev holds the synthetic cast from `docs/00-product/personas.md` and nothing else (AGENTS.md 1.1). No real candidate, recruiter or client data ever reaches dev, so data residency is not engaged.
+1. **Synthetic data only.** Dev holds the synthetic cast from `docs/00-product/personas.md` and nothing else (AGENTS.md 1.1). No real candidate, recruiter or client data ever reaches dev, so data residency is not engaged. _(Amended 10 Dec 2026: see the last section.)_
 2. **Pilot and production are in UAE North.** Each gets its own resource group, PostgreSQL server, network, Key Vault and identities there, as AGENTS.md 1.10 requires (launch epic AIV-P5-E03, #34). Nothing in dev is promoted or replicated to them.
 3. **Medvya and Credalent stay isolated:**
    - **Database:** a separate `aivera` database on the shared server; `CONNECT` on it is revoked from `PUBLIC`.
@@ -31,3 +31,14 @@ Credalent's **dev** environment shares Medvya's dev environment in Central India
 - Logs and Application Insights data land in Medvya's Log Analytics workspace, which has a shared 1 GB/day ingestion cap: noisy Credalent logging can stop Medvya's logs for the rest of the day, and the reverse.
 - A Medvya incident (server restart, quota, a full log cap) can take Credalent dev down too. That is acceptable for dev and never acceptable for pilot or production.
 - Revisit this decision when Credalent holds any real data: that is the pilot, which is in UAE North.
+
+## Amended 10 Dec 2026 (AIV-P1-460, owner decision)
+
+The owner decided on 10 Dec 2026: "It's a real GitHub, and as owner of this platform, I have added this, and it's fine. If required, we should update the doc file that dev can now have real audience plus synthetic or real candidates, real resumes." This amends point 1 above; the rest of this record stays as written.
+
+- **Where dev runs now.** [ADR-017](ADR-017-environments-and-telemetry.md) superseded the location: dev and test run in Credalent's own `rg-credalent-nonprod` in UAE North, not in Medvya dev in Central India. Point 1 is the only part of this ADR that still describes dev, and this section replaces it.
+- **What dev may hold.** The dev environment (its database, Blob and queues) may hold real candidates, CVs and repositories that the owner or workspace members add, next to the synthetic cast. The repository does not change: code, tests, fixtures, logs, screenshots, CI output, issues, PR text and AI evaluation sets never carry a real person's data (AGENTS.md 1.1). Test and demo stay synthetic; the pilot and production are unchanged.
+- **Privacy rules apply to real data on dev.** AGENTS.md 1.2 holds in full: no candidate data in logs, telemetry, URLs, error messages or exception text, and the telemetry allowlist is not weakened.
+- **Deletion.** Deletion requests (AGENTS.md 1.9) apply to real people on dev. The owner runbook step is in [`operator-console.md`](../runbooks/operator-console.md#deleting-a-real-persons-data-on-dev-owner).
+- **Agents.** Agents and contributors never copy real candidate data from dev into the repository, issues, PR text, fixtures, eval sets, screenshots or chat output beyond what the task strictly needs; a bug found on real data is reproduced with the synthetic cast.
+- **AI inference.** Dev's `gpt-main` runs on Global Standard and may infer outside UAE North, so real CVs on dev are processed there. **Open point for the owner**, not accepted: see [ADR-011](ADR-011-dev-ai-in-uae-north-global.md).

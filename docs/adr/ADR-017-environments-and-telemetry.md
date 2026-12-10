@@ -10,7 +10,7 @@ Dev lives inside Medvya's resource group in Central India and borrows Medvya's P
 
 The subscription ("Subscription 1") is **Pay-As-You-Go** (`quotaId PayAsYouGo_2014-09-01`, checked 29 Nov 2026), not an Azure free account, so the 12-month free PostgreSQL B1ms offer does not apply. The always-free grants that do apply: Container Apps 180,000 vCPU-s, 360,000 GiB-s and 2 million requests a month per subscription; Log Analytics 5 GB a month per billing account; Event Grid 100,000 operations; Entra External ID under 50,000 monthly active users; managed identities. The Container Apps grant and the Log Analytics allowance are shared with Medvya's resources while Credalent stays in the same subscription and billing account (open question 2).
 
-Dev holds synthetic data only (AGENTS.md 1.1), so nothing in it needs moving: the new environments are built empty and seeded from `tools/seed`.
+Dev held synthetic data only when this was decided (AGENTS.md 1.1; amended 10 Dec 2026, AIV-P1-460: dev may now also hold real candidates and CVs, see [ADR-008](ADR-008-dev-environment-shares-medvya-dev.md)), so nothing in it needed moving: the new environments are built empty and seeded from `tools/seed`.
 
 ## Decision
 
@@ -28,11 +28,11 @@ Dev holds synthetic data only (AGENTS.md 1.1), so nothing in it needs moving: th
 
 2. **No Medvya dependency.** Credalent owns every resource it uses. Nothing references `rg-medvya-dev-in` or any resource in it. The current dev is deleted, not migrated, by the owner's runbook [`retire-legacy-dev.md`](../runbooks/retire-legacy-dev.md) (AIV-P1-129, #588), only after the new non-prod environment works (its preconditions).
 
-3. **Region.** Every Azure resource and every backup is in UAE North; geo-redundant backup is off. Two named exceptions, both Microsoft limits, both synthetic-only in non-prod: the External ID tenant's directory data sits in Europe (for country AE the API accepts only `Europe`), and chat inference may be Global Standard (point 4).
+3. **Region.** Every Azure resource and every backup is in UAE North; geo-redundant backup is off. Two named exceptions, both Microsoft limits, both limited to non-prod, and for real data on dev an open point for the owner (ADR-011): the External ID tenant's directory data sits in Europe (for country AE the API accepts only `Europe`), and chat inference may be Global Standard (point 4).
 
 4. **AI.** One AI resource for non-prod, shared by dev and test. On 24 and 29 Nov 2026 (`az cognitiveservices model list -l uaenorth`, #579) `gpt-4.1-mini` was offered in UAE North as GlobalStandard, DeveloperTier and GlobalProvisionedManaged only: no regional `Standard`, no `DataZoneStandard`, no regional `ProvisionedManaged`. `gpt-4.1` (the eval judge `gpt-judge`) and `gpt-4o` add regional `ProvisionedManaged`, but no regional `Standard`. Regional pay-per-token exists only for the embedding and whisper models. The options:
    - (a) a chat model offered as regional `Standard` in UAE North, adopted only after the eval set passes with it (AGENTS.md 3.12); none is offered today;
-   - (b) a documented, synthetic-data-only exception: non-prod runs `gpt-main` and `gpt-judge` on GlobalStandard, and `embedding-main` stays regional `Standard`;
+   - (b) a documented non-prod exception, decided for synthetic data (real CVs on dev: open point, ADR-011): non-prod runs `gpt-main` and `gpt-judge` on GlobalStandard, and `embedding-main` stays regional `Standard`;
    - (c) Provisioned throughput: regional, but only for `gpt-4.1` or `gpt-4o`, so it also changes the model (eval set first), at a fixed hourly cost far above this budget.
 
    **Recommended: (b)**, until the owner answers open question 1. Test predicts the pilot's AI behaviour only if test and the pilot run the same model and version, whatever deployment type each has; the pilot's type is AIV-P1-131. ADR-011's outcome follows the choice: amended to name non-prod if (b), superseded if (a) or (c).
@@ -41,7 +41,7 @@ Dev holds synthetic data only (AGENTS.md 1.1), so nothing in it needs moving: th
    - Applied migrations name the roles `aivera_migrator`, `aivera_app`, `aivera_relay` and `aivera_public`, and PostgreSQL roles are server-wide. So those four become **NOLOGIN group roles**, and each environment gets its own **login** roles mapped to its own managed identities (`credalent_dev_app`, `credalent_dev_migrator`, `credalent_dev_relay`, and the `credalent_test_*` set). Each login role is a member of its group role with `SET`, and each connection switches to the group role at start, so policies, grants and `current_user = 'aivera_public'` checks behave as today.
    - **`CONNECT` on each database is granted to that environment's login roles only, and is revoked from `PUBLIC`.** That grant is the isolation boundary between dev and test; the bootstrap prints, for every role, which databases it can reach.
    - Per-role `CONNECTION LIMIT`s add up to less than the server's `max_connections`: 70 on `Standard_B2ats_v2`, set in Bicep (the default is 25, 15 of them reserved for Azure), so each environment gets 23 app, 2 relay and 2 migrator connections.
-   - Risks, accepted for synthetic data: one outage, one CPU-credit pool and one storage limit for both environments; a server restart or upgrade hits both; a wrong `GRANT CONNECT` to a group role breaks isolation (the bootstrap check catches it).
+   - Risks, accepted for synthetic data (real data on dev: open point for the owner, ADR-008 and ADR-011): one outage, one CPU-credit pool and one storage limit for both environments; a server restart or upgrade hits both; a wrong `GRANT CONNECT` to a group role breaks isolation (the bootstrap check catches it).
 
 6. **Per environment** (dev and test each): web, worker, AI service and migrate job, managed identities, Key Vault, Application Insights, Service Bus Basic, a storage account, Communication Services email and the alerts. **Shared by both:** one Container Apps environment `cae-credalent-nonprod` (workload profiles, Consumption only, on a /27; answer 8), the VNet `vnet-credalent-nonprod` (subnets `snet-credalent-nonprod`, `snet-credalent-nonprod-psql`), the PostgreSQL server, one Log Analytics workspace `log-credalent-nonprod` and the AI resource.
 

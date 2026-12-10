@@ -18,7 +18,7 @@ Stack: <!-- e.g. #4 → **#181** → #2xx, or "none" (AGENTS.md 7.1) -->
 
 - [ ] Every Gherkin scenario of the ticket passes
 - [ ] Written under the Ponytail discipline; `code-reviewer` agent and Copilot findings resolved (AGENTS.md 7.0)
-- [ ] **Synthetic data only**: no real person's data in code, tests, fixtures or logs
+- [ ] **Synthetic data only**: no real person's data in code, tests, fixtures, logs, screenshots, issues or PR text (real data on dev is never copied out)
 - [ ] `pnpm lint`, `pnpm typecheck`, affected tests and `pnpm build` pass locally; CI green
 - [ ] Safety tests mutation-checked, each with its `// SAFETY: mutation check:` comment (name the tests):
 - [ ] Database change: migration generated with `pnpm db:generate`, reviewed, forward-only; or no schema change
