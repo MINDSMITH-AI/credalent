@@ -314,8 +314,9 @@ export function redactSources(sources: readonly Source[], record: Identifiers, k
       let from = start;
       for (const cut of [...cuts.filter((c) => c.at < end && c.at + c.length > start), { at: end, length: 0 }]) {
         let [s, e] = [from, Math.min(cut.at, end)];
-        while (s < e && EDGE.test(text[s] ?? '')) s++;
-        while (e > s && EDGE.test(text[e - 1] ?? '')) e--;
+        // A closing bracket at a stretch's start (opening at its end) has no partner inside it: a cut placeholder's.
+        while (s < e && (EDGE.test(text[s] ?? '') || /[)\]]/.test(text[s] ?? ''))) s++;
+        while (e > s && (EDGE.test(text[e - 1] ?? '') || /[([]/.test(text[e - 1] ?? ''))) e--;
         if (e - s > best.end - best.start) best = { start: s, end: e };
         from = Math.max(from, cut.at + cut.length);
       }

@@ -133,6 +133,60 @@ describe('the replacer', () => {
     expect(mapped && text.slice(mapped.start, mapped.end)).toBe('eval harness replays 460 golden cases');
   });
 
+  describe('Feature: A cited quote never starts or ends on a bracket left by a redacted identifier (AIV-P1-147)', () => {
+    const maria = { names: ['Maria Santos'], emails: ['maria.santos@example.com'], phones: ['+44 7700 900123'] };
+    const spanOf = (text: string, quote: string, who = maria) => {
+      const redaction = redactSources([source(text)], who, false);
+      const seen = redaction.sources[0]?.text ?? '';
+      const start = seen.indexOf(quote);
+      expect(start).toBeGreaterThanOrEqual(0);
+      const mapped = redaction.original(0, { start, end: start + quote.length });
+      return { seen, mapped, quote: mapped && text.slice(mapped.start, mapped.end) };
+    };
+    const summary =
+      'Maria Santos (maria.santos@example.com, +44 7700 900123) explained the retrieval evaluation notebook her team ' +
+      'ran before each release';
+
+    it('the model reads the summary with placeholders', () => {
+      expect(spanOf(summary, 'explained').seen).toBe(
+        '[CANDIDATE] ([EMAIL_1], [PHONE_1]) explained the retrieval evaluation notebook her team ran before each release',
+      );
+    });
+
+    // SAFETY: mutation check: dropped the closing-bracket trim at a stretch's start -> the three rows failed (") explained …")
+    it.each([
+      '[PHONE_1]) explained the retrieval evaluation notebook',
+      '[CANDIDATE] ([EMAIL_1], [PHONE_1]) explained the retrieval evaluation notebook',
+      ') explained the retrieval evaluation notebook',
+    ])('Scenario Outline: a bracket left by a placeholder is trimmed from the start of "%s"', (model) => {
+      const { mapped, quote } = spanOf(summary, model);
+      expect(quote).toBe('explained the retrieval evaluation notebook');
+      expect(mapped?.start).toBe(57);
+      expect(mapped && mapped.end <= summary.length).toBe(true);
+    });
+
+    it('Scenario: An opening bracket before a placeholder at the end of a quote is trimmed', () => {
+      const text = 'Sara Al Qahtani built the merchant assistant (sara.al.qahtani@example.com)';
+      expect(spanOf(text, 'built the merchant assistant ([EMAIL_1])', sara).quote).toBe('built the merchant assistant');
+    });
+
+    // SAFETY: mutation check: trimmed a bracket of either kind at either end -> the second row failed (lost its ")")
+    it.each([
+      'ran the eval notebook (recall at 5 and answer accuracy) before each release',
+      'ran the eval notebook (recall at 5 and answer accuracy)',
+    ])('Scenario: A matched pair of brackets inside "%s" stays', (model) => {
+      const text = 'Maria ran the eval notebook (recall at 5 and answer accuracy) before each release';
+      expect(spanOf(text, model).quote).toBe(model);
+    });
+
+    it('Scenario: Trimming never brings an identifier back and never cites nothing', () => {
+      expect(spanOf(summary, '[CANDIDATE] ([EMAIL_1], [PHONE_1])').mapped).toBeUndefined();
+      for (const model of ['[PHONE_1]) explained the retrieval', 'explained the retrieval evaluation notebook']) {
+        expect(spanOf(summary, model).quote).not.toMatch(/maria|7700|santos/i);
+      }
+    });
+  });
+
   it('keeps emails and phones as written only with keepContact, and only evidence.parseCv gets it', () => {
     const header = 'Sara Al Qahtani · sara.al.qahtani@example.com · +44 7700 900123 · Senior AI Engineer';
     const { sources } = redactSources([source(header, 'cv')], sara, true);
@@ -279,6 +333,21 @@ describe('Feature: Candidate names and contact details never reach the model', (
       const [citation] = out.items[0]?.citations ?? [];
       expect(citation).toEqual({ sourceId: 'e1', quote: 'built the merchant assistant', start: 5, end: 33 });
       expect(writeUp.text.slice(citation?.start, citation?.end)).toBe('built the merchant assistant');
+    });
+
+    it('trims a bracket a placeholder left and the citation still validates on the stored text (AIV-P1-147)', () => {
+      const card = source('Sara (sara.al.qahtani@example.com) built the merchant assistant.');
+      const out = checkOutput(
+        'evidence.mapToCompetency',
+        answer('[EMAIL_1]) built the merchant assistant'),
+        schema,
+        [card],
+        undefined,
+        redactSources([card], sara, false),
+      );
+      const [citation] = out.items[0]?.citations ?? [];
+      expect(citation?.quote).toBe('built the merchant assistant');
+      expect(card.text.slice(citation?.start, citation?.end)).toBe('built the merchant assistant');
     });
 
     it('rejects a quote of the original value, which the model never saw', () => {
