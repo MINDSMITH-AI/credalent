@@ -29,7 +29,8 @@ export type CitedView = { candidateId: string; userId: string };
  * The section's state for the job's calibration on its approved version: `none` ("No rubric change suggested."): nobody
  * gave a reason, the model could not be asked, or its answer was rejected; `suggested` with the weight changes, the views
  * they cite and how many of those an AI drafted, and each cited candidate's rank now and under the change; `proposed`
- * or `kept` once a person chose (the draft's or the kept version's number). `version` is the approved version's number.
+ * or `kept` once a person chose (the draft's or the kept version's number, and for a draft the version still in force).
+ * `version` is the approved version's number.
  */
 export type RubricSuggestion =
   | { status: 'none'; version: number }
@@ -43,7 +44,7 @@ export type RubricSuggestion =
       moves: { candidateId: string; from: number; to: number }[];
       topThreeSame: boolean;
     }
-  | { status: 'proposed'; version: number }
+  | { status: 'proposed'; version: number; inForce: number }
   | { status: 'kept'; version: number };
 
 export type CalibrationChangePorts = Pick<Ports, 'authorize' | 'rankingJob' | 'storeFor' | 'applicants'> & {
@@ -109,7 +110,7 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
     if (!entry) return null;
     const version = Number(entry.after?.['version']);
     return entry.action === 'calibration.change_proposed'
-      ? { status: 'proposed', version }
+      ? { status: 'proposed', version, inForce: Number(entry.after?.['fromVersion']) }
       : { status: 'kept', version };
   };
 
@@ -277,6 +278,7 @@ export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
         rubricVersionId: sent.id,
         version: sent.version,
         fromVersionId: approved.id,
+        fromVersion: approved.version,
         views: input.views.map(viewId).join(' '),
         drafted: cited.filter((v) => v?.origin === 'ai_draft').length,
       });

@@ -1,12 +1,12 @@
 import 'server-only';
 import { log } from '@credalent/observability';
-import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
+import { ForbiddenError, JOB_SCOPED_ROLES } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
-import { inActiveWorkspace } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { calibrateData, type CalibrateData } from '../domain/calibrate.ts';
 
 const userName = async (userId: string) => {
@@ -40,6 +40,18 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
     const names = new Map(
       (await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.personId, a.displayName] as const),
     );
+    // "Propose" and "Keep" are for whoever may change the scoring guide; assessment checks it again (AIV-P2-072).
+    const canPropose =
+      !!job &&
+      (await getWorkspaces()
+        .authorize(ctx, 'rubric.edit', { jobId: job.id, clientId: job.clientId })
+        .then(
+          () => true,
+          (error: unknown) => {
+            if (error instanceof ForbiddenError) return false;
+            throw error;
+          },
+        ));
     // shortcut: one identity read per person who recorded, as the members screen does; batch it with identity.
     const members = new Map(
       await Promise.all(summary.people.map(async (p) => [p.userId, await userName(p.userId)] as const)),
@@ -51,6 +63,7 @@ export async function loadCalibrate(jobId: string): Promise<CalibrateData | 'not
       names,
       members,
       (id) => competencies.get(id),
+      canPropose,
     );
   });
   if (!result) return null;

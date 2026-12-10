@@ -42,3 +42,7 @@ export const SparkleIcon = ({ className = 'size-4' }: IconProps) =>
 /** A pencil: "Edit your view". */
 export const PencilIcon = ({ className = 'size-4' }: IconProps) =>
   icon(className, <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
+
+/** A paper plane: "Propose as scoring guide version N" (AIV-P2-072). */
+export const SendIcon = ({ className = 'size-4' }: IconProps) =>
+  icon(className, <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />);

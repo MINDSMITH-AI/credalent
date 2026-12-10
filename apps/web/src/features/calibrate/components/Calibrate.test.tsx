@@ -34,6 +34,8 @@ const ready = (more: Partial<Extract<CalibrateData, { status: 'ready' }>> = {}):
   mine: { name: 'Layla Haddad', agreed: 4, recorded: 6, drafted: 0, of: 6 },
   others: [{ name: 'Head of Engineering', agreed: 5, of: 6 }],
   movedTogether: [{ name: 'Rana Malik', view: 'higher', rank: 19 }],
+  reasons: 2,
+  canPropose: true,
   ...more,
 });
 
@@ -64,7 +66,13 @@ const drafts = (over: Partial<DraftView> = {}): DraftView => ({
 const show = (data: CalibrateData, view = cards(), draft = drafts(), canDraft = false) =>
   render(
     <IntlProvider {...intl}>
-      <Calibrate data={data} cards={view} draft={draft} canDraft={canDraft} />
+      <Calibrate
+        data={data}
+        cards={view}
+        draft={draft}
+        canDraft={canDraft}
+        suggestion={{ view: { status: 'none' }, pending: false, error: null, onPropose: vi.fn(), onKeep: vi.fn() }}
+      />
     </IntlProvider>,
   );
 const cite = { itemId: 'item-rana', label: 'CV', quote: 'Led the decision to drop the manual review queue' };
@@ -89,8 +97,9 @@ describe('Calibrate', () => {
     expect(items[0]?.textContent).toContain('Sara Al Qahtani · 68 of 100 backed by evidence');
     expect(items[1]?.textContent).toContain('#19');
     expect(items[1]?.textContent).toContain('Largest part of the score: Product judgement, backed at 3 of 5.');
-    // Not shown where it cannot run (no dead control), nor the rubric suggestion (#514).
-    expect(screen.queryByText(/Calibrate with AI|Suggested rubric change/)).toBeNull();
+    // Not shown where it cannot run (no dead control). The suggestion's own states are SuggestedChange.test.tsx's.
+    expect(screen.queryByText(/Calibrate with AI/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'Suggested scoring guide change' })).toBeTruthy();
   });
 
   it('Scenario: every view control is icon-only: an accessible name from the word, in a radio group', () => {

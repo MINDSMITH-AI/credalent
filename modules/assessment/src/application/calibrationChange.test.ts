@@ -288,6 +288,7 @@ describe('Scenario: Propose a new version', () => {
           rubricVersionId: id(20),
           version: 3,
           fromVersionId: V2,
+          fromVersion: 2,
           views: `${RANA}/${LAYLA} ${RANA}/${HASSAN}`,
           drafted: 1,
         },
@@ -298,7 +299,11 @@ describe('Scenario: Propose a new version', () => {
   it('then shows the proposal, asking no model', async () => {
     const { proposeRubricChange, suggestRubricChange, calls } = setup();
     await proposeRubricChange(recruiter, PROPOSAL);
-    expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({ status: 'proposed', version: 3 });
+    expect(await suggestRubricChange(inWorkspace(recruiter), JOB)).toEqual({
+      status: 'proposed',
+      version: 3,
+      inForce: 2,
+    });
     expect(calls.model).toBe(0);
   });
 

@@ -350,6 +350,7 @@ describe('Scenario: Propose a new version', () => {
           rubricVersionId: draft?.id,
           version: 3,
           fromVersionId: v2,
+          fromVersion: 2,
           views: `${rana}/${LAYLA} ${rana}/${HASSAN}`,
           drafted: 0,
         },
@@ -360,6 +361,6 @@ describe('Scenario: Propose a new version', () => {
     );
     expect(last?.action).toBe('calibration.change_proposed');
     expect(JSON.stringify(proposed)).not.toContain('product judgement');
-    expect(await suggest(LAYLA)).toEqual({ status: 'proposed', version: 3 });
+    expect(await suggest(LAYLA)).toEqual({ status: 'proposed', version: 3, inForce: 2 });
   });
 });
