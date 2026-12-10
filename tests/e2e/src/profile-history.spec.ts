@@ -189,26 +189,32 @@ for (const theme of themes) {
 
     // "On this page" moves focus to the section's heading.
     const link = page.getByRole('navigation', { name: 'On this page' }).getByRole('link', {
-      name: 'Interview history and score changes',
+      name: 'How the score got here',
     });
     await expect(async () => {
       await link.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('heading', { level: 2, name: 'Interview history and score changes' })).toBeFocused({
+      await expect(page.getByRole('heading', { level: 2, name: 'How the score got here' })).toBeFocused({
         timeout: 1000,
       });
     }).toPass();
 
-    const steps = region(page, 'Interview history and score changes').getByRole('listitem');
+    // Candidate profile redesign (board 5.2c): the history is a line of steps, the last one open.
+    const timeline = region(page, 'How the score got here');
+    const steps = timeline.getByRole('list', { name: 'Steps of the score' }).getByRole('listitem');
     await expect(steps).toHaveCount(2);
-    await expect(steps.first()).toContainText(/^Round 1 · \d{1,2} [A-Z][a-z]+ \d{4}/);
-    await expect(steps.first()).toContainText(`Retrieval and evaluation: Supporting to Medium. ${NOTE}`);
-    await expect(steps.first()).toContainText('From 55 to 75 of 100 backed by evidence.');
+    await expect(timeline).toContainText('55 → 75');
+    await expect(steps.first()).toContainText('CV read');
+    await expect(steps.last()).toContainText('Round 1');
     // Scenario: Re-assessing without change adds no history entry: the two re-assessments that changed nothing are not listed.
-    await expect(steps.filter({ hasText: 'unchanged' })).toHaveCount(0);
-    // Scenario: No history yet, as it was before the interview: only "Evidence assessed" with the first backed score.
-    await expect(steps.last()).toContainText('Evidence assessed');
-    await expect(steps.last()).toContainText('First assessment: 55 of 100 backed by evidence.');
+    await expect(timeline.getByRole('button', { name: /Evidence/ })).toHaveCount(0);
+    await expect(timeline).toContainText(`Retrieval and evaluation: Supporting to Medium. ${NOTE}`);
+    await expect(timeline).toContainText('+20 points');
+    // Scenario: No history yet, as it was before the interview: only the first assessment, with the first backed score.
+    await steps.first().getByRole('button').click();
+    await expect(timeline).toContainText('First assessment against the scoring guide.');
+    await expect(timeline).toContainText('0 → 55');
+    await expect(steps.first().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 
     const jobs = region(page, 'Across your jobs');
     await expect(jobs).toContainText('One profile, however many jobs they apply to. They applied to 3 of your 3.');

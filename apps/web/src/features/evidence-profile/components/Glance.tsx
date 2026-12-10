@@ -1,48 +1,28 @@
 'use client';
-// AIV-P1-264: "Candidate at a glance", board S.4 (docs/01-design/artboards/SimpleCandidate.dc.html): the summary, "Why",
-// "Where {name} stands" and "Skills". "Ask in the interview" is SuggestedQuestions with the two weakest areas, and
-// "The proof behind it" is EvidenceCards; CandidateProfile lays them out. Deviations, each for a rule or the data:
-// - the summary is a surface card, not the board's ink panel, and "Invite to interview" is the shared ink primary
-//   button, not the board's yellow one: the highlighter marks cited evidence and the top pick only (DESIGN.md);
-// - with a backed score of 0, "Request evidence" is the one primary button and comes first, and "Invite to interview"
-//   is secondary (AIV-P1-278): thin evidence is a gap to close first; both still open a preview that changes nothing;
-// - "Request evidence" sits beside "Add to shortlist" (it was in the header): the suggestion line that asks for
-//   evidence is next to the button that does it; it opens the request's preview, which sends nothing (AGENTS.md 1.5);
+// Candidate profile redesign, board 5.2c (docs/01-design/artboards/CandidateNew.dc.html): the ink band with the score
+// ring, and the "Why" card, on AIV-P1-264's Simple mode rules (AIV-P1-263). Deviations, each for a rule or the data:
+// - the ring and the "Top pick" word are in the band's own colours, not the highlighter: its exception list is frozen
+//   (AIV-P1-384, DESIGN.md), and the figures sit on surface tiles, not translucent ones, so the shared ValueBasis marker reads;
+// - "Request evidence", "Invite to interview" and "Add to shortlist" sit under the band, not inside it: the shared
+//   buttons are drawn for a surface, and the board's "Plan Round 2" is the interview's own action in the header;
+// - the board's fourth figure repeats the score the ring shows, so the tiles are the rank, the skills at the need and the
+//   share checked against real work (not yet available when no score rests on checked work);
+// - with a backed score of 0, "Request evidence" is the one primary button and comes first (AIV-P1-278);
 // - the CV facts are the CV's current position and the years its positions span, marked "From the CV, not verified"
-//   (CvFacts, AIV-P1-256), not the board's "3 yrs in QA automation" and "Dubai · can start in 30 days": CV parsing
-//   stores no count of years, location or notice period, and a range is never turned into a count (AGENTS.md 1.6);
-// - no gendered pronouns: Credalent does not know a candidate's gender, so "Interview her." names the candidate,
-//   "Where she stands" is "Where {name} stands" and "She is the yellow dot" says the filled, named dot (fairness X3);
-// - the viewed candidate's dot is ink, larger and named with the match, not yellow: selection is ink, and the
-//   highlighter may mark the top pick only with a word beside it (DESIGN.md), and the board draws no top pick dot, so
-//   no dot carries it. Every dot is named to assistive technology; the axis starts at the nearest ten below the lowest
-//   match, as S.3's chart and the board's 20%;
-// - the suggestion line is chosen per suggestion (Simple mode's shared rule, AIV-P1-263); only the top pick's says
-//   "Strongest match", and a candidate not assessed yet gets no match, suggestion or line;
-// - a strength resting only on a claim reads "from the CV, not yet checked", and each skill bar's claim is striped and
-//   named that way; nothing a claim says moves the match (AGENTS.md 1.6);
-// - each bar shows "proven / needed", not the board's "5 / 4" for a claim: the claim is the striped part, in words in
-//   the bar's name;
-// - the score is the shared ScoreWithUncertainty, "68 of 100 backed by evidence · up to 84 if claims hold", not the
-//   board's match ring, and each dot of "Where {name} stands" is named "68 of 100 backed by evidence" (AIV-P1-328: one
-//   notation everywhere).
+//   (CvFacts, AIV-P1-256): CV parsing stores no location or notice period, and a range is never turned into a count;
+// - no gendered pronouns (fairness X3): the headline names the candidate;
+// - the headline's second line is ScoreWithUncertainty's caption, "68 of 100 backed by evidence · up to 84 if claims
+//   hold", not the board's sentence: one notation everywhere (AIV-P1-328, AGENTS.md 1.6);
+// - "Why" lists inspected strengths, CV-only strengths (neutral ink, "not yet checked") and the gap, by Simple mode's rules.
 
 import { useTranslations } from '@credalent/i18n/react';
-import {
-  Button,
-  Card,
-  NeedLevelBar,
-  ReviewBadge,
-  ScoreWithUncertainty,
-  ValueBasis,
-  buttonClassName,
-} from '@credalent/ui';
+import { Button, Card, MatchRing, ReviewBadge, ValueBasis, buttonClassName } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { compareHref } from '@/features/compare/domain/compare.ts';
 import { formatScore, scoreOf } from '@/features/ranking/domain/score.ts';
-import { rowName, type CandidateRow, type Skill } from '@/features/ranking/domain/ranking.ts';
+import type { CandidateRow, Skill } from '@/features/ranking/domain/ranking.ts';
 import { gap, scored, strengths, suggestion, topPick, verifiedPercent } from '@/features/ranking/domain/simple.ts';
 import type { CvFacts as Facts } from '../domain/cvFacts.ts';
 import { compareWith, suggestionLine } from '../domain/simple.ts';
@@ -95,83 +75,92 @@ export function GlanceSummary({
   const t = useTranslations();
   const score = row?.score ?? null;
   const percent = score && verifiedPercent(score);
+  const top = score !== null && topPick(rows) === row?.personId;
+  const caption = score ? formatScore(t, scoreOf(score)).caption : '';
   return (
-    <Card>
-      <section aria-labelledby="glance" className="flex flex-wrap items-center gap-x-8 gap-y-5">
-        <h2 id="glance" className="sr-only">
-          {t('evidenceProfile.simple.summary')}
-        </h2>
-        {!score && row?.noEvidence ? (
-          // AIV-P1-325: assessed, nothing cited: no match, and the suggestion the Ranking gives it.
-          <p className="flex flex-[1_1_320px] flex-wrap items-center gap-2 text-body text-text">
-            <ReviewBadge review="moreEvidence" label={t('ranking.suggestion.moreEvidence')} />
-            {t('ranking.noEvidence')}
-          </p>
-        ) : !score ? (
-          <p className="flex flex-[1_1_320px] flex-wrap items-center gap-2 text-body text-text">
-            {t('evidenceProfile.simple.notReady')}
-            <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-          </p>
-        ) : (
-          <div className="flex flex-[2_1_420px] flex-wrap items-center gap-5">
-            <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">
-              <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
-                <span className="tabular-nums">
-                  {t('evidenceProfile.simple.rankOf', { rank: score.rank, total: scored(rows).length })}
+    <section aria-labelledby="glance" className="flex flex-col gap-4">
+      <h2 id="glance" className="sr-only">
+        {t('evidenceProfile.simple.summary')}
+      </h2>
+      {score ? (
+        // The ink band: the page's ink is its background and the on-ink colour its text, so it reads in light and dark.
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-5 rounded-card bg-text p-6 text-on-action">
+          <MatchRing
+            value={score.backedScore}
+            label={caption}
+            unit={t('evidenceProfile.simple.ofHundred')}
+            percentSign=""
+            unavailableLabel={t('score.unavailable')}
+          />
+          <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2.5">
+            <p className="flex flex-wrap items-center gap-2">
+              {top && (
+                // The top pick is the band inverted, with its word: the highlighter exception list is frozen (AIV-P1-384).
+                <span className="rounded-full bg-on-action px-2.5 py-0.5 text-meta font-semibold text-text">
+                  {t('evidenceProfile.simple.topPick')}
                 </span>
-                {/* SAFETY: a suggestion orders attention; it rejects, contacts and hides no one (AGENTS.md 1.5). */}
-                <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
-              </p>
-              <p className="font-display text-section font-bold text-text">
-                {t(`evidenceProfile.simple.line.${suggestionLine(score, topPick(rows) === row?.personId)}`, { name })}
-              </p>
-              {/* The shared bar in formatScore's words, built here: the ranking's index imports this feature, so no second edge. */}
-              <ScoreWithUncertainty
-                backed={score.backedScore}
-                upTo={score.upperBound}
-                backedLabel={() => formatScore(t, scoreOf(score)).caption}
-                captionLabel={() => formatScore(t, scoreOf(score)).caption}
-                upToLabel={() => formatScore(t, scoreOf(score)).upTo ?? ''}
-                unavailableLabel={t('score.unavailable')}
-              />
-            </div>
+              )}
+              {/* SAFETY: a suggestion orders attention; it rejects, contacts and hides no one (AGENTS.md 1.5). */}
+              <ReviewBadge review={suggestion(score)} label={t(`ranking.suggestion.${suggestion(score)}`)} />
+            </p>
+            <p className="font-display text-title font-bold">
+              {t(`evidenceProfile.simple.line.${suggestionLine(score, top)}`, { name })}
+            </p>
+            <p className="text-body opacity-80">{caption}</p>
           </div>
-        )}
-        <div className="flex flex-[1_1_240px] flex-wrap gap-2.5">
-          {score && (
-            <>
-              <Figure
-                value={
-                  percent === null ? (
-                    <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
-                  ) : (
-                    t('ranking.simple.percent', { value: percent })
-                  )
-                }
-                label={t('evidenceProfile.simple.verifiedLabel')}
-              />
-              <Figure
-                value={t('evidenceProfile.simple.atNeed', { meets: score.meetsNeed, count: score.competencyCount })}
-                label={t('evidenceProfile.simple.atNeedLabel')}
-              />
-            </>
-          )}
+          <div className="flex flex-[0_1_420px] flex-wrap gap-2.5 text-text">
+            <Figure
+              value={t('evidenceProfile.simple.rankOf', { rank: score.rank, total: scored(rows).length })}
+              label={t('evidenceProfile.simple.rankLabel')}
+            />
+            <Figure
+              value={t('evidenceProfile.simple.atNeed', { meets: score.meetsNeed, count: score.competencyCount })}
+              label={t('evidenceProfile.simple.atNeedLabel')}
+            />
+            <Figure
+              value={
+                percent === null ? (
+                  <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
+                ) : (
+                  t('ranking.simple.percent', { value: percent })
+                )
+              }
+              label={t('evidenceProfile.simple.verifiedLabel')}
+            />
+          </div>
         </div>
-        {cvFacts && (
-          <div className="flex basis-full items-start gap-2">
-            <span className="mt-0.5 flex text-text-2">{page}</span>
-            <CvFacts facts={cvFacts} />
-          </div>
-        )}
-        <div className="flex basis-full flex-wrap gap-2.5">{actions}</div>
-      </section>
-    </Card>
+      ) : (
+        <Card>
+          <p className="flex flex-wrap items-center gap-2 text-body text-text">
+            {row?.noEvidence ? (
+              // AIV-P1-325: assessed, nothing cited: no match, and the suggestion the Ranking gives it.
+              <>
+                <ReviewBadge review="moreEvidence" label={t('ranking.suggestion.moreEvidence')} />
+                {t('ranking.noEvidence')}
+              </>
+            ) : (
+              <>
+                {t('evidenceProfile.simple.notReady')}
+                <ValueBasis basis="not-available" label={t('ranking.notYetAvailable')} />
+              </>
+            )}
+          </p>
+        </Card>
+      )}
+      {cvFacts && (
+        <div className="flex items-start gap-2">
+          <span className="mt-0.5 flex text-text-2">{page}</span>
+          <CvFacts facts={cvFacts} />
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2.5">{actions}</div>
+    </section>
   );
 }
 
 function Figure({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <p className="flex min-w-30 flex-col rounded-card bg-surface-subtle px-3.5 py-3">
+    <p className="flex min-w-30 flex-[1_1_120px] flex-col rounded-card bg-surface px-3.5 py-3">
       <span className="font-display text-section font-bold text-text tabular-nums">{value}</span>{' '}
       <span className="text-meta text-text-2">{label}</span>
     </p>
@@ -210,118 +199,6 @@ export function GlanceWhy({ skills }: { skills: readonly Skill[] }) {
             )}
           </ul>
         )}
-      </section>
-    </Card>
-  );
-}
-
-/** "Where {name} stands": every assessed candidate by match, the viewed one an ink dot named with the match. */
-export function WhereTheyStand({ rows, personId, name }: { rows: CandidateRow[]; personId: string; name: string }) {
-  const t = useTranslations();
-  const points = scored(rows);
-  const pick = topPick(rows);
-  const low = Math.max(0, Math.floor((Math.min(100, ...points.map((p) => p.score.backedScore)) - 1) / 10) * 10);
-  /** Where a match sits along the strip, from 0 (its start) to 1 (its end). */
-  const share = (match: number) => (match - low) / (100 - low);
-  const self = points.find((p) => p.personId === personId);
-  const selfAt = self ? share(self.score.backedScore) : 0;
-  const labelOf = (p: (typeof points)[number]) =>
-    t(p.personId === pick ? 'evidenceProfile.simple.dotTop' : 'evidenceProfile.simple.dot', {
-      name: rowName(p, t('ranking.unnamed'), t('ranking.nameNotRead')),
-      match: p.score.backedScore,
-    });
-  // The viewed candidate's dot is drawn last, so it sits above any dot at the same match.
-  const ordered = [...points.filter((p) => p !== self), ...(self ? [self] : [])];
-  return (
-    <Card>
-      <section aria-labelledby="where" className="flex flex-col gap-3">
-        <h2 id="where" className="font-display text-section text-text">
-          {t('evidenceProfile.simple.where', { name })}
-        </h2>
-        <p className="text-meta text-text-2">{t('evidenceProfile.simple.whereIntro', { name })}</p>
-        <div className="mt-2 flex flex-col gap-1.5">
-          {self && (
-            // The viewed candidate's name, in the flow above the strip between two spacers that grow by its dot's
-            // share of the strip: it covers its dot and stays within the strip's width, and a long name wraps onto more
-            // lines, pushing the strip down rather than over the text above (AIV-P1-073: a centred name ran past a
-            // 390 px phone). Logical flex, so right to left mirrors it.
-            <div aria-hidden="true" className="mx-2 flex">
-              <span style={{ flexGrow: selfAt }} />
-              <span className="min-w-0 text-meta font-semibold break-words text-text">{labelOf(self)}</span>
-              <span style={{ flexGrow: 1 - selfAt }} />
-            </div>
-          )}
-          <ol
-            aria-label={t('evidenceProfile.simple.whereLabel', { count: points.length, low })}
-            className="relative mx-2 mb-1 h-4.5"
-          >
-            <li aria-hidden="true" className="absolute inset-x-0 top-2 h-0.5 bg-border-strong" />
-            {ordered.map((p) => {
-              const isSelf = p === self;
-              return (
-                <li
-                  key={p.id}
-                  data-self={isSelf || undefined}
-                  className="absolute top-0 -translate-x-1/2 rtl:translate-x-1/2"
-                  style={{ insetInlineStart: `${share(p.score.backedScore) * 100}%` }}
-                >
-                  {/* SAFETY: the viewed candidate is ink, never the highlighter, and no dot is yellow alone. */}
-                  <span
-                    aria-hidden="true"
-                    className={`block rounded-full ring-2 ring-text ${
-                      isSelf ? 'size-4.5 bg-text' : 'mt-0.75 size-3 bg-surface'
-                    }`}
-                  />
-                  <span className="sr-only">{labelOf(p)}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-        <p aria-hidden="true" className="flex justify-between text-meta text-text-2 tabular-nums">
-          {/* The score scale, out of 100: bare numbers, never percentages (AIV-P1-328). */}
-          <span>{low}</span>
-          <span>{Math.round((low + 100) / 2)}</span>
-          <span>{100}</span>
-        </p>
-      </section>
-    </Card>
-  );
-}
-
-/** "Skills": the shared skill bars, solid proven, striped from the CV, tick the need. */
-export function SkillBars({ skills }: { skills: readonly Skill[] }) {
-  const t = useTranslations();
-  return (
-    <Card>
-      <section aria-labelledby="skills" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="skills" tabIndex={-1} className="scroll-mt-6 font-display text-section text-text">
-            {t('evidenceProfile.simple.skills')}
-          </h2>
-          <span className="text-meta text-text-2">{t('evidenceProfile.simple.legend')}</span>
-        </div>
-        <ul className="flex flex-col gap-1">
-          {skills.map((s) => (
-            <li key={s.name} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-3">
-              <span className="text-body break-words text-text">{s.name}</span>
-              {/* SAFETY: a claim is never drawn solid: solid is the proven level only, the claim the striped part. */}
-              <NeedLevelBar
-                proven={s.proven}
-                claimed={s.claimed}
-                needed={s.levelNeeded}
-                text={t('evidenceProfile.simple.barText', { proven: s.proven, needed: s.levelNeeded })}
-                label={t(s.claimed > s.proven ? 'evidenceProfile.simple.barClaimed' : 'evidenceProfile.simple.bar', {
-                  name: s.name,
-                  proven: s.proven,
-                  claimed: s.claimed,
-                  needed: s.levelNeeded,
-                })}
-                unavailableLabel={t('score.unavailable')}
-              />
-            </li>
-          ))}
-        </ul>
       </section>
     </Card>
   );

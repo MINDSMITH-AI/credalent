@@ -153,12 +153,10 @@ describe('the message catalogue', () => {
     }
   });
 
-  // SAFETY: mutation check: "not yet checked" dropped from evidenceProfile.simple.barClaimed -> this test failed
+  // SAFETY: mutation check: "not yet checked" dropped from evidenceProfile.simple.strengthCv -> this test failed
   it('keeps rule 1.6 in Simple mode: a claim is always said to be from the CV and not yet checked', () => {
     for (const key of [
       'evidenceProfile.simple.strengthCv',
-      'evidenceProfile.simple.legend',
-      'evidenceProfile.simple.barClaimed',
       'ranking.simple.strengthCv',
       'ranking.simple.panel.legend',
     ]) {
