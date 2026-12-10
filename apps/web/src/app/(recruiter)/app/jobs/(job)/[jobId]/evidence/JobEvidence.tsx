@@ -35,8 +35,10 @@ export function JobEvidence({
       router.refresh();
     },
   });
-  // The ticked rows, in the table's order, as many as one preview takes (shortcut: MAX_REQUEST, as the next step's); else the drafted.
-  const ticked = view.rows.filter((row) => view.selectedIds.includes(row.personId)).slice(0, MAX_REQUEST);
+  // The ticked rows, in the table's order, as many as one preview takes (shortcut: MAX_REQUEST, as the next step's, said under the title; lift with AIV-P2-119 (#989)); else the drafted.
+  const ticked = view.rows
+    .filter((row) => row.toVerify > 0 && view.selectedIds.includes(row.personId))
+    .slice(0, MAX_REQUEST);
   const target = ticked.length > 0 ? ticked : draftReady(data.rows);
   const canRequest = data.requests && data.jobTitle !== null;
   const open = (rows: typeof data.rows) =>

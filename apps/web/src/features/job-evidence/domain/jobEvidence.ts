@@ -59,7 +59,7 @@ export type EvidenceStats = {
 };
 
 /** The matrix as its component draws it: every row, biggest gap first, with the filter and selection it keeps. */
-export type EvidenceMatrixView = Extract<JobEvidenceData, { status: 'ready' }> & {
+export type EvidenceMatrixView = Omit<Extract<JobEvidenceData, { status: 'ready' }>, 'rows'> & {
   rows: ScoredRow[];
   stats: EvidenceStats;
   filter: EvidenceFilter;
@@ -82,14 +82,6 @@ export const columnOrder = (a: { weightPercent: number }, b: typeof a) => b.weig
  */
 const backed = (strength: Strength | null | undefined) =>
   strength === 'strong' || strength === 'medium' || strength === 'supporting';
-
-/**
- * AIV-P1-333: a cell resting on a claim offers "Request evidence": the candidate's draft asks for proof of every open
- * claim, so it covers this one.
- * shortcut: a cell with nothing cited offers nothing, since a draft asks only about claims and would answer "nothing to
- * request"; offer it there too once the evidence module drafts a request for one competency (AIV-P1-455, #1280).
- */
-export const requestable = (strength: Strength | null | undefined) => strength === 'claim';
 
 /** The candidate's request line from the job's open requests: the send time as ISO, for the viewer's time zone. */
 export function requestLine(requests: readonly OpenRequestStatus[], candidateId: string): RequestLine {

@@ -95,7 +95,7 @@ test('Scenario: The table for Senior AI Engineer', async ({ page }) => {
 test('Scenario: A claim is a gap, not a failure', async ({ page }) => {
   await signIn(page, { email: AP });
   await openEvidence(page);
-  // Proven counts backed work only (AGENTS.md 1.6): Sara's claim adds to CV covers and not to Proven.
+  // Backed counts backed work only (AGENTS.md 1.6): Sara's claim adds to CV covers and not to Proven.
   await expect(row(page, 'Sara Al Qahtani')).not.toContainText(/\b0 pts/);
   await expect(matrix(page)).not.toContainText(/fail/i);
   await expect(matrix(page).locator('[class*="err"]')).toHaveCount(0);

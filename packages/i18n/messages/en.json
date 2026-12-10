@@ -5073,7 +5073,7 @@
     "requestRowName": "Request evidence from {name}",
     "openEvidence": "Open {name}’s evidence",
     "openEvidenceShort": "Open evidence",
-    "footer": "Gaps are things to ask for, never a reason to reject. Hover a square or an icon for the detail.",
+    "footer": "CV covers and Backed are weighted shares of the job’s skills, not the ranking’s score. Gaps are things to ask for, never a reason to reject. The legend above explains each square.",
     "basis": {
       "observed": "Observed",
       "notAvailable": "Not yet available"
@@ -5102,7 +5102,8 @@
       "none": "Not mentioned",
       "order": "· one square per skill, heaviest first"
     },
-    "backed": "Backed"
+    "backed": "Backed",
+    "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next."
   },
   "authorshipChecks": {
     "title": "Authorship checks",

@@ -196,10 +196,10 @@ describe('EvidenceMatrix', () => {
   it('a row’s mail button opens that candidate’s draft, and only while no request is sent', async () => {
     const onRequestRow = vi.fn();
     show(view(), ask, undefined, onRequestRow);
-    // Arjun (none) and Priya (draft) are not asked yet; Sara and Omar were sent one.
+    // Arjun (none, two claims) is asked for; Priya (draft) has no claim, so no button; Sara and Omar were sent one.
     expect(
       screen.getAllByRole('button', { name: /^Request evidence from / }).map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Request evidence from Arjun Menon', 'Request evidence from Priya Nair']);
+    ).toEqual(['Request evidence from Arjun Menon']);
     await userEvent.click(screen.getByRole('button', { name: 'Request evidence from Arjun Menon' }));
     expect(onRequestRow).toHaveBeenCalledWith(expect.objectContaining({ personId: 'arjun' }));
   });

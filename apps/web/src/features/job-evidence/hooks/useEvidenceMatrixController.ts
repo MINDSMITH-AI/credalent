@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  FILTERS,
   byBiggestGap,
   evidenceStats,
   inFilter,
@@ -17,16 +16,14 @@ export function useEvidenceMatrixController(data: Extract<JobEvidenceData, { sta
   const [selected, setSelected] = useState<string[]>([]);
   const all = useMemo(() => byBiggestGap(data.columns, data.rows), [data.columns, data.rows]);
   const rows = all.filter((row) => inFilter(row, filter));
+  const stats = evidenceStats(all);
   const shown = new Set(rows.map((row) => row.personId));
   return {
     ...data,
     rows,
-    stats: evidenceStats(all),
+    stats,
     filter,
-    counts: Object.fromEntries(FILTERS.map((f) => [f, all.filter((row) => inFilter(row, f)).length])) as Record<
-      EvidenceFilter,
-      number
-    >,
+    counts: { all: all.length, notAsked: stats.notAsked, waiting: stats.waiting, replied: stats.replied },
     onFilter: setFilter,
     selectedIds: selected.filter((id) => shown.has(id)),
     onSelectedIds: setSelected,

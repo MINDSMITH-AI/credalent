@@ -4,8 +4,15 @@
 // - "Verified" square left out: no verified level exists, and nothing is called verified without a second independent
 //   source (AGENTS.md 1.6). A square is Supported (Supporting or better), Claimed in the CV (a claim) or Not mentioned.
 // - Authorship column left out: there is no job-wide authorship read; the panel under this one (AIV-P1-106) has it.
-// - "Walk through live" and the per-row reminder buttons are not drawn: this page has no action to wire to a reminder,
-//   and a dead button helps nobody. A row's mail button opens that candidate's draft in the shared preview instead.
+// - "Walk through live" and the per-row reminder buttons are not drawn: a reminder has no action yet (AIV-P1-040), and
+//   "walk through live" would open the same draft as the mail button (the Authorship panel under the table has it).
+// - "Request evidence from N" sits on the section's title row, not beside the page title (the job layout's header).
+// - The request line is plain text with no status icon or info/ok colour (status colour needs icon and word; a later pass).
+// - Column-header tooltips are not ported (a hover is no help on touch); the footer says what the figures count.
+// - Copy: "Not asked" reads "Not sent" or "Not needed" (AIV-P1-278), "work we checked" reads "work that can be inspected",
+//   and the page subtitle is the section intro. A row links to the candidate's profile, not to one competency's card.
+// - "Backed" is the weighted share of skills with Supporting work or better; it is not the ranking's backed score, which
+//   also reads each skill's level against its need.
 // - "Proof by skill" and the "Authorship checks" card beside it are not drawn as the artboard has them: the second is the
 //   panel under the table (features/evidence); a per-skill backed count is a later ticket.
 // - The four stat tiles are the shared StatTile (ink only, with a value-basis marker), not the artboard's orange tile.
@@ -40,6 +47,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
+import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import {
   FILTERS,
@@ -135,7 +143,9 @@ function evidenceColumns(
       header: t('actions'),
       cell: (row) => (
         <span className="flex gap-1.5">
-          {onRequestRow && requestGroup(row) === 'notAsked' && (
+          {/* shortcut: a row with no claim has nothing for a draft to ask about, so it gets no button; offer it once the
+              evidence module drafts a request for a skill nothing cites (AIV-P1-455, #1280). */}
+          {onRequestRow && requestGroup(row) === 'notAsked' && row.toVerify > 0 && (
             <IconButton
               label={t('requestRow')}
               aria-label={t('requestRowName', { name: nameOf(row) })}
@@ -177,6 +187,9 @@ export function EvidenceMatrix({ view, request, onRequestUnbacked, onRequestRow 
           </Button>
         )}
       </div>
+      {ready && ready.selectedIds.length > MAX_REQUEST && (
+        <p className="text-meta text-text-2">{t('requestCap', { max: MAX_REQUEST })}</p>
+      )}
       {request?.preview}
       {ready && <Stats ready={ready} />}
       <div className="flex flex-col gap-3">
