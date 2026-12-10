@@ -245,7 +245,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
   await expect(page.getByRole('heading', { level: 1, name: ASSESSED[0], exact: true })).toBeVisible();
   const glance = page.getByRole('region', { name: t('evidenceProfile.simple.summary') });
   await expect(glance.getByRole('img', { name: /backed by evidence/ })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: t('evidenceProfile.simple.skills') })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: t('againstNeed.title') })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: t('evidenceProfile.simple.detail') })).toBeVisible();
   await expectAccessibleInBothThemes(page);
 

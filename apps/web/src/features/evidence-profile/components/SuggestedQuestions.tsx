@@ -37,7 +37,7 @@ import type { GuideProbe, QuestionsView } from '../domain/questions.ts';
 // given `areas`. Deviations from S.4: "Her two weakest areas against the job." reads "The two weakest areas against the
 // job." (no gendered pronoun, fairness X3); each area keeps every stored question with its citations, answers and
 // feedback, not the board's one line; before questions are asked, the areas are named with "Suggest interview
-// questions" under them; the card sits in the left column, under "Where {name} stands", as the board draws it.
+// questions" under them; the card sits in the left column, under "Why", as the board draws it.
 
 export type SuggestedQuestionsProps = {
   view: QuestionsView;

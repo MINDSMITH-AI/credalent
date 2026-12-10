@@ -142,7 +142,7 @@ describe('CandidateProfile: CV facts in the summary', () => {
     expect(within(fitOf()).queryByText(/Current position on the CV/)).toBeNull();
     expect(fitOf().children[1]?.textContent).toBe('On paper only · nothing inspected yet');
     // Neutral ink with an icon: no status colour, no highlighter, and never a verdict.
-    const facts$ = career.closest('div.flex.basis-full') as HTMLElement;
+    const facts$ = career.closest('div.flex.items-start') as HTMLElement;
     expect(facts$.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(facts$.outerHTML).not.toMatch(/warn|err-|ok-|info-|bg-hl|<mark/);
     expect(facts$.textContent).not.toMatch(/overqualified|senior|junior|years of experience/i);
