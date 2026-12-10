@@ -484,8 +484,11 @@ export type AssistResult =
 /** Whether the AI helper is offered (AIV-P2-056): an AI-allowed task whose time box runs. */
 const helped = (attempt: LiveTaskAttempt) => attempt.aiPolicy === 'allowed_with_disclosure' && !!attempt.openedAt;
 
-/** Longer than the helper's longest call (three 30-second attempts and their back-off): an older reservation is stale. */
-const RESERVATION_MS = 2 * 60_000;
+/**
+ * Longer than the helper's longest call (three 30-second attempts, waits of up to 10 seconds between them, the budget
+ * reads): an older reservation is stale.
+ */
+const RESERVATION_MS = 3 * 60_000;
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
@@ -617,8 +620,8 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
         const prompt = assistPromptSchema.safeParse(raw);
         if (!prompt.success) return { status: 'refused' as const };
         const store = tasksFor(tx);
-        // A reservation older than the longest model call was left by a process that stopped mid-call: dropped, so it
-        // neither counts nor keeps a prompt the interviewer never sees.
+        // A reservation older than the longest model call was left by a process that stopped mid-call: dropped here, so
+        // it no longer counts. Until the next prompt (or the attempt's deletion) it stays, hidden by `answered`.
         const locked = await store.lockTrail(workspaceId, attempt.id);
         const stale = locked.filter((t) => t.reply === null && now().getTime() - t.at.getTime() > RESERVATION_MS);
         for (const t of stale) await store.removeTurn(workspaceId, t.id);

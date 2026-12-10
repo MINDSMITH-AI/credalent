@@ -822,7 +822,7 @@ describe('A reservation keeps nothing when its call fails (AIV-P2-056)', () => {
     expect(await prompts()).toHaveLength(0);
   });
 
-  it('a reservation left by a stopped process is dropped after two minutes and no longer counts', async () => {
+  it('a reservation left by a stopped process is dropped after three minutes and no longer counts', async () => {
     const fake = replying();
     const helper = helperLinks(fake.ai);
     const { attemptId, token } = await openedAllowed(helper);
@@ -830,7 +830,7 @@ describe('A reservation keeps nothing when its call fails (AIV-P2-056)', () => {
     await admin.execute(sql`update interviews.live_task_prompt set reply = null where sequence = 20`);
     at = min(3);
     expect(await helper.askLiveTaskAssistant(token, PROMPT)).toMatchObject({ status: 'allowance_used' });
-    at = min(4, 30);
+    at = min(5, 30);
     expect(await helper.askLiveTaskAssistant(token, PROMPT)).toMatchObject({ status: 'answered' });
     expect((await prompts()).map((r) => r.sequence)).toEqual([...Array.from({ length: 19 }, (_, i) => i + 1), 20]);
   });
