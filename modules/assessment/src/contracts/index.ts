@@ -59,7 +59,7 @@ export { proposalSubjectId, questionSubjectId, REASON_CODES, SUBJECT_KINDS, VERD
 export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/feedback.ts';
 export type { Outcome } from '../domain/outcome.ts';
 export type { CalibrationSummary } from '../application/calibration.ts';
-export { ORIGINS, REASON_MAX, VIEWS } from '../domain/calibration.ts';
+export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
 export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
 /**

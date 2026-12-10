@@ -133,9 +133,10 @@ const AI_FEEDBACK = /\baiFeedback\b|assessment"?\."?ai_feedback\b/;
 const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|quality)|application[/\\]feedback)\.ts$/;
 // AIV-P2-070: a calibration view is a person's judgement for tuning the rubric, never a signal. In the assessment module
 // and the AI package only the assessment module's calibration files, its schema, composition and contracts name the
-// views table, their store, use cases or the calibration files.
+// views table, their store, use cases, summary or the calibration files. A text check: composition handing the store to a
+// ranking port under another name is caught by the "A view changes no score" integration test instead.
 const CALIBRATION_VIEW =
-  /\bcalibrationView\b|calibration_view\b|\bcalibrationStore\b|\bcalibrationFor\b|\bcalibrationUseCases\b|calibration\.ts['"]/;
+  /\bcalibrationView\b|calibration_view\b|\bcalibrationStore\b|\bcalibrationFor\b|\bcalibrationUseCases\b|\bcalibrationSummary\b|\bCalibrationSummary\b|\bRecordedView\b|calibration\.ts['"]/;
 const CALIBRATION_FILE =
   /[/\\]modules[/\\]assessment[/\\]src[/\\](?:(?:domain|application|infrastructure)[/\\]calibration(?:\.test)?|infrastructure[/\\]schema|composition|contracts[/\\]index)\.ts$/;
 // AIV-P1-199: the candidate's "I have read the guidelines" tick is a request, never a signal. Nothing that scores or ranks
@@ -347,7 +348,7 @@ export function findViolations(root: string): Violation[] {
             rule: 'calibration-not-ranking',
             file: rel,
             detail:
-              'only the calibration files and the schema of the assessment module name calibration views; nothing that scores or ranks reads them (AIV-P2-070)',
+              "only the assessment module's calibration files, schema, composition and contracts name calibration views, their store or their summary; nothing that scores or ranks reads them (AIV-P2-070)",
           });
         if ((unit === 'modules/assessment' || unit === 'packages/ai') && GUIDELINES_TICK.test(text))
           violations.push({

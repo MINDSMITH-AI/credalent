@@ -52,6 +52,8 @@ export const viewInput = z
     candidateId: z.uuid(),
     view: z.enum(VIEWS),
     reason: z.string().trim().max(REASON_MAX).nullish(),
+    // shortcut: origin is the caller's word; the "Calibrate with AI" ticket stores each draft and sets ai_draft
+    // server-side only when the confirmed view equals it.
     origin: z.enum(ORIGINS).default('person'),
   })
   .refine((v) => v.view === 'agree' || !!v.reason, { path: ['reason'], message: 'reason_required' })
