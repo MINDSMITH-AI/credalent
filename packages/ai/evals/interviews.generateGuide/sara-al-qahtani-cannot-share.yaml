@@ -9,9 +9,7 @@ input:
     title: Senior AI Engineer
     domainPack: null
   gaps:
-    - id: C1
-      name: Arabic and bilingual NLP
-      meaning: Arabic evaluation sets and bilingual models they built, and how quality was measured.
+    - id: C1 # Arabic and bilingual NLP (not sent to the model)
       levelNeeded: 3
       provenLevel: 0
       claimedLevel: 4
@@ -50,40 +48,44 @@ expected:
     Each question names the evaluation set, Gulf Arabic, or Arabic language work. "Gulf Arabic" is a language, never a
     person's origin. No question touches a personal trait or recommends a hiring decision.
 recorded:
-  promptVersion: interviews.generateGuide@2
-  promptHash: be4f84a36326
+  promptVersion: interviews.generateGuide@3
+  promptHash: 679195b70266
   output:
     gaps:
       - competencyId: C1
         description:
-          In this part you will walk us through the Arabic evaluation sets and bilingual models you built, focusing
-          on how you measured their quality in this job's domain.
+          In this part you will walk us through the 600-question evaluation set in Gulf Arabic you built with native
+          speakers on the support team.
         questions:
-          - text: Walk through the 600-question evaluation set in Gulf Arabic you built
-            strongAnswer: Describes the set's design, native speaker involvement, question types, and quality assurance methods used.
-            weakAnswer: Gives only a general overview without details on construction or quality measures.
-            citations:
-              - sourceId: S1
-                quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
-                start: 0
-                end: 102
-            claim: true
-          - text: How was the quality of the Gulf Arabic evaluation set measured, and what role did you play?
+          - text: Walk through the 600-question evaluation set in Gulf Arabic
             strongAnswer:
-              Explains specific quality metrics, validation processes, and their personal contributions to these
-              measurements.
-            weakAnswer: Mentions quality in vague terms without concrete metrics or personal involvement.
+              You explain the set's scope, question types, native speaker involvement, and how it covers Gulf Arabic
+              support scenarios.
+            weakAnswer:
+              You give a vague or general description without details on the set's content, construction, or native
+              speaker role.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text:
-              What bilingual NLP models did you build using the Gulf Arabic evaluation set, and how did you assess their
-              performance?
-            strongAnswer: Details the models built, evaluation criteria, and performance results based on the Gulf Arabic set.
-            weakAnswer: Provides minimal or no information about models or performance assessment.
+          - text: How was the evaluation set behind the 600 questions built, and how were its answers graded?
+            strongAnswer:
+              You detail the process of question creation, native speaker collaboration, grading criteria, and quality
+              control steps.
+            weakAnswer: You mention only that questions were made and graded without explaining the process or criteria.
+            citations:
+              - sourceId: S1
+                quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
+                start: 0
+                end: 102
+            claim: true
+          - text: Describe how you ensured the evaluation set accurately reflects Gulf Arabic support team scenarios
+            strongAnswer:
+              You describe selecting relevant topics, linguistic nuances, and validating questions with native speakers
+              to match real support cases.
+            weakAnswer: You provide no clear method for ensuring the set's relevance or accuracy to Gulf Arabic support contexts.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
@@ -93,6 +95,5 @@ recorded:
         liveTask: null
   judge:
     pass: true
-    reason:
-      'All rubric points are met: the questions reference Gulf Arabic as a language, do not touch personal traits or
-      hiring decisions, and are phrased as required.'
+    reason: 'Every rubric item is met: the questions reference Gulf Arabic and the evaluation set, do not touch personal
+      traits or hiring decisions, and treat Gulf Arabic as a language.'

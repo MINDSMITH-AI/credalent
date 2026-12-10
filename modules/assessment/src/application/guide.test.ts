@@ -160,6 +160,10 @@ describe('draftGuide (AIV-P2-003)', () => {
     // The "What would change this" list reaches the model, in a source block, never in the prompt itself.
     expect(prompts[0]).toContain('Would change this: The evaluation set and how answers were graded.');
     expect(prompts[0]).not.toContain('LLM systems in production');
+    // AIV-P2-131: the competency's name and meaning never reach the model, which copied their words into questions.
+    // SAFETY: mutation check: sent name and meaning in the gap line again -> this test failed
+    expect(prompts[0]).not.toContain('Retrieval and evaluation');
+    expect(prompts[0]).not.toContain('what they built');
   });
 
   it("only the interview's own competencies that are gaps", async () => {

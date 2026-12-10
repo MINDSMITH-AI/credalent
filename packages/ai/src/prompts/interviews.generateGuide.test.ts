@@ -47,8 +47,6 @@ const rulesOf = (gap: object, cannotShare = false) => {
 
 const GAP = {
   id: 'C1',
-  name: 'Retrieval and evaluation',
-  meaning: 'Eval sets and retrieval metrics they built, and how they changed decisions.',
   levelNeeded: 4,
   provenLevel: 0,
   claimedLevel: 4,
@@ -179,8 +177,8 @@ describe('interviews.generateGuide schema (AIV-P2-003)', () => {
 });
 
 describe('interviews.generateGuide request', () => {
-  // AIV-P2-131: the rubric's meaning stays out, so the model cannot copy its words into a question.
-  it("the prompt carries the domain pack, not the competency's meaning, and names a Cannot share gap", () => {
+  // AIV-P2-131: a gap is its label, levels and sources; the competency's name and meaning never reach the model.
+  it('the prompt carries the domain pack and each gap by its label only, and names a Cannot share gap', () => {
     const request = generateGuideRequest(
       { title: 'Senior Product Manager, Payments', domainPack: 'Payments and fintech' },
       [{ ...GAP, cannotShare: true }],
@@ -188,7 +186,7 @@ describe('interviews.generateGuide request', () => {
     );
     expect(request.task).toBe('interviews.generateGuide');
     expect(request.prompt).toContain('Domain pack: Payments and fintech');
-    expect(request.prompt).not.toContain('retrieval metrics');
+    expect(request.prompt).toContain('- C1. Level the job needs: 4 of 5');
     expect(request.prompt).toContain('Cannot share: C1.');
     expect('dropInvalidCitations' in request).toBe(false);
   });

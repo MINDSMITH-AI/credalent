@@ -71,8 +71,9 @@ export type GuidePorts = {
 };
 
 /**
- * What the model reads for each gap, labelled `C1`, `C2`, ... so no opaque id reaches the model: its competency's name
- * and meaning (the rubric's evidence expected), its levels and its sources. Each cited evidence item's excerpt is a
+ * What the model reads for each gap, labelled `C1`, `C2`, ... so no opaque id reaches the model: its levels and its
+ * sources, never its competency's name or meaning, whose words the model copied into questions (AIV-P2-131); the
+ * label maps back to the competency, so the guide shows the rubric's own name. Each cited evidence item's excerpt is a
  * source; a competency with no evidence item is a source of its own (its rubric line); the items' limits and the
  * mapping's "What would change this" checks follow as one notes source a gap, after every evidence source, so an item
  * keeps its label whatever notes there are. `labels` maps each label back to its gap.
@@ -131,8 +132,6 @@ export function guidePrompt(
     return [
       {
         id: label,
-        name: competency.name,
-        meaning: competency.evidenceExpected,
         levelNeeded: gap.levelNeeded,
         provenLevel: gap.provenLevel,
         claimedLevel: gap.claimedLevel,
