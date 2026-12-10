@@ -193,16 +193,13 @@ test('Scenario: Cancel sends nothing, by keyboard (dark, axe)', async ({ page })
   );
 });
 
-// AIV-P1-333: every cell resting on a claim offers "Request evidence", which opens that candidate's own draft in the
-// same preview; nothing is sent until confirmed. Backed cells (Python service engineering) offer none.
+// A row's mail button (the redesign of AIV-P1-333's cell button) opens that candidate's own draft in the same preview;
+// nothing is sent until confirmed. Ticking rows makes "Request evidence from N" ask for those rows only.
 for (const theme of themes)
-  test(`Scenario: Request evidence from a cell (${theme}, 390 px, keyboard, axe)`, async ({ page }) => {
+  test(`Scenario: Request evidence from a row (${theme}, 390 px, keyboard, axe)`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openEvidence(page, theme);
-    await expect(
-      page.getByRole('button', { name: /^Request evidence from .+ for Python service engineering$/ }),
-    ).toHaveCount(0);
-    const cell = page.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi for Cost and reliability' });
+    const cell = page.getByRole('button', { name: 'Request evidence from Omar Al Suwaidi', exact: true });
     const one = page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' });
     await expect(async () => {
       await cell.focus();
@@ -218,6 +215,21 @@ for (const theme of themes)
       PEOPLE.map(() => ({ status: 'draft', emails: 0 })),
     );
   });
+
+test('Scenario: Ticked rows are the ones asked (light, keyboard)', async ({ page }) => {
+  await openEvidence(page, 'light');
+  const box = page.getByRole('checkbox', { name: 'Select Omar Al Suwaidi' });
+  await box.focus();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Request evidence from 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Request evidence from 1' }).click();
+  await expect(page.getByRole('region', { name: 'Preview: evidence request to Omar Al Suwaidi' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect((await requests()).map(({ status, emails }) => ({ status, emails }))).toEqual(
+    PEOPLE.map(() => ({ status: 'draft', emails: 0 })),
+  );
+});
 
 test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests" (light, axe)', async ({ page }) => {
   await openEvidence(page, 'light');
@@ -240,7 +252,7 @@ test('Scenario: Preview, then send: cancel, preview again, "Send 3 requests" (li
   // The page re-reads the requests: no drafts are left, so no title-row button and no instruction (AIV-P1-333).
   await expect(page.getByRole('button', { name: /^Request evidence from \d/ })).toHaveCount(0);
   await expect(page.getByText(/Evidence tab first/)).toHaveCount(0);
-  await expect(page.getByRole('table', { name: 'Evidence by competency, in ranking order' })).not.toContainText(
+  await expect(page.getByRole('table', { name: 'Evidence by candidate, biggest gap first' })).not.toContainText(
     'Draft ready',
   );
   await expectAccessible(page);

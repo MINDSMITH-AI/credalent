@@ -282,7 +282,7 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   await expect(preview).toHaveCount(0);
 
   await page.goto(rankingPath.replace(/\/candidates$/, '/evidence'));
-  await expect(page.getByRole('heading', { level: 2, name: 'Evidence by competency' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Every candidate, biggest gap first' })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Next: request evidence from 3 candidates with nothing backed' }),
   ).toBeVisible();
@@ -290,10 +290,10 @@ test('Scenarios: Request evidence is the next step on the profile and the Eviden
   const next = page.locator('section[aria-labelledby="evidence-next-step"]');
   await expect(next).not.toContainText('Calibrate');
   // Priya's preview drafted her request ("Draft ready"); Daniel and Maria are not requested yet, never "Not needed".
-  const rows = page.getByRole('table', { name: 'Evidence by competency, in ranking order' }).getByRole('row');
-  await expect(rows.filter({ hasText: 'Priya Nair' }).getByRole('cell').last()).toHaveText('Draft ready');
+  const rows = page.getByRole('table', { name: 'Evidence by candidate, biggest gap first' }).getByRole('row');
+  await expect(rows.filter({ hasText: 'Priya Nair' })).toContainText('Draft ready');
   for (const name of ['Daniel Novak', 'Maria Santos'])
-    await expect(rows.filter({ hasText: name }).getByRole('cell').last()).toHaveText('Not sent');
+    await expect(rows.filter({ hasText: name })).toContainText('Not sent');
   await expect(page.getByRole('button', { name: 'Add CVs' })).toBeVisible();
   // The card's "Request evidence" opens the preview for the three with nothing backed, by keyboard; Cancel sends nothing.
   await next.getByRole('button', { name: 'Request evidence from those with nothing backed' }).focus();

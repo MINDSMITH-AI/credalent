@@ -1,23 +1,33 @@
-import { useState } from 'react';
-import { FIRST_ROWS } from '@/features/ranking/domain/ranking.ts';
+import { useMemo, useState } from 'react';
 import {
-  readyForNext,
+  byBiggestGap,
+  evidenceStats,
+  inFilter,
   nothingBacked,
-  thinnestColumn,
+  readyForNext,
+  type EvidenceFilter,
   type EvidenceMatrixView,
   type JobEvidenceData,
 } from '../domain/jobEvidence.ts';
 
-/** The matrix's first rows, as the ranking shows them, until "Show all N"; the footer's rule reads every row. */
+/** Every row, biggest gap first, behind the page's filter. A selection counts only the rows the filter shows. */
 export function useEvidenceMatrixController(data: Extract<JobEvidenceData, { status: 'ready' }>): EvidenceMatrixView {
-  const [showAll, setShowAll] = useState(false);
+  const [filter, setFilter] = useState<EvidenceFilter>('all');
+  const [selected, setSelected] = useState<string[]>([]);
+  const all = useMemo(() => byBiggestGap(data.columns, data.rows), [data.columns, data.rows]);
+  const rows = all.filter((row) => inFilter(row, filter));
+  const stats = evidenceStats(all);
+  const shown = new Set(rows.map((row) => row.personId));
   return {
     ...data,
-    total: data.rows.length,
-    rows: showAll ? data.rows : data.rows.slice(0, FIRST_ROWS),
-    thinnest: thinnestColumn(data.columns, data.rows),
+    rows,
+    stats,
+    filter,
+    counts: { all: all.length, notAsked: stats.notAsked, waiting: stats.waiting, replied: stats.replied },
+    onFilter: setFilter,
+    selectedIds: selected.filter((id) => shown.has(id)),
+    onSelectedIds: setSelected,
     topReady: readyForNext(data.rows),
     unbacked: nothingBacked(data.rows).length,
-    onShowAll: () => setShowAll(true),
   };
 }

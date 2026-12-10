@@ -5026,14 +5026,12 @@
     }
   },
   "jobEvidence": {
-    "title": "Evidence by competency",
-    "intro": "What each candidate’s work shows, competency by competency. A gap is something to ask for, not a reason to reject. Strength runs Strong, Medium, Supporting, then Claim only, and No evidence yet when nothing is cited.",
-    "caption": "Evidence by competency, in ranking order",
+    "title": "Every candidate, biggest gap first",
+    "intro": "Two numbers per person: how much of the job their CV covers, and how much of that is backed by work you can inspect. A claim in a CV counts zero until work backs it.",
+    "caption": "Evidence by candidate, biggest gap first",
     "candidate": "Candidate",
-    "column": "{name} needs {needed}",
-    "request": "Evidence request",
+    "request": "Request",
     "unnamed": "Unnamed applicant",
-    "cell": "{name}, {competency}: {strength}",
     "requestStatus": {
       "notRequested": "Not sent",
       "notNeeded": "Not needed",
@@ -5044,16 +5042,12 @@
       "quiet": "Sent {sentAt, date, weekday} {sentAt, date, dayMonth} · no reply",
       "sentUndated": "Sent"
     },
-    "showing": "Showing {shown, number} of {total, number}.{thinnest, select, yes { Thinnest column: {name}, backed for {backed, number} of the top {top, number}.} other {}}",
-    "showAll": "Show all {count, number}",
     "empty": "No one is assessed yet. Each candidate’s evidence shows here once it is assessed.",
     "loading": "Loading the evidence…",
     "error": "We could not load the evidence. Try again.",
     "retry": "Try again",
     "awaitingRubric": "Starts after scoring guide approval",
     "requestFrom": "{count, plural, =0 {Request evidence} other {Request evidence from #}}",
-    "requestCellShort": "Request evidence",
-    "requestCell": "Request evidence from {name} for {competency}",
     "next": {
       "title": "Ready for the next step",
       "body": "Top 10 are assessed. Check the ranking, then choose who to interview.",
@@ -5062,7 +5056,54 @@
       "unbackedBody": "Their CVs claim skills that no work shows yet, and a claim counts zero. Ask for work you can inspect: thin evidence is a gap to close, never a reason to reject.",
       "request": "Request evidence",
       "requestLabel": "Request evidence from those with nothing backed"
-    }
+    },
+    "covers": "CV covers",
+    "toVerify": "To verify",
+    "pts": "pts",
+    "actions": "Actions",
+    "skills": "{count, plural, one {# skill} other {# skills}}",
+    "percent": "{value, number}%",
+    "percentAverage": "{value, number, ::.#}%",
+    "count": "{value, number}",
+    "skill": "{name}: {state}",
+    "skillsLabel": "Skills, heaviest first: {list}",
+    "selectAll": "Select all {count, number} shown",
+    "select": "Select {name}",
+    "requestRow": "Request evidence",
+    "requestRowName": "Request evidence from {name}",
+    "openEvidence": "Open {name}’s evidence",
+    "openEvidenceShort": "Open evidence",
+    "footer": "CV covers and Backed are weighted shares of the job’s skills, not the ranking’s score. Gaps are things to ask for, never a reason to reject. The legend above explains each square.",
+    "basis": {
+      "observed": "Observed",
+      "notAvailable": "Not yet available"
+    },
+    "stat": {
+      "covers": "CVs cover the job",
+      "coversDetail": "Average share of the job’s skills a CV mentions",
+      "notAsked": "not asked yet",
+      "notAskedDetail": "No request sent to them yet",
+      "sent": "requests sent",
+      "sentDetail": "{replied, number} replied, {waiting, number} waiting",
+      "backed": "is backed",
+      "backedDetail": "Average share backed by work that can be inspected"
+    },
+    "filter": {
+      "label": "Filter candidates",
+      "all": "Everyone",
+      "notAsked": "Not asked yet",
+      "waiting": "Asked, waiting",
+      "replied": "Replied"
+    },
+    "legend": {
+      "label": "Squares",
+      "supported": "Supported",
+      "claimed": "Claimed in the CV",
+      "none": "Not mentioned",
+      "order": "· one square per skill, heaviest first"
+    },
+    "backed": "Backed",
+    "requestCap": "{max, number} at a time: the first {max, number} ticked are in this request. Ask the rest next."
   },
   "authorshipChecks": {
     "title": "Authorship checks",
