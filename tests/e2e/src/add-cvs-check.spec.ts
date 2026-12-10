@@ -152,6 +152,11 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
     await expect(row.getByRole('button', { name: /Try again/ })).toHaveCount(0);
   }
   await expect(page.getByText('Assessing 2 CVs')).toBeVisible();
+  // The page refreshes itself every 5 s while a row reads "received": one ranking refresh request within 7 s.
+  await page.waitForRequest(
+    (request) => new URL(request.url()).pathname === `/app/jobs/${jobId}/candidates` && request.url().includes('_rsc'),
+    { timeout: 7000 },
+  );
   // The sheet row with no CV link still reads "no CV was added" and is not counted as assessing.
   await expect(notAssessed.getByRole('listitem').filter({ hasText: 'Rana Malik' })).toContainText(
     'Not started: no CV was added',
