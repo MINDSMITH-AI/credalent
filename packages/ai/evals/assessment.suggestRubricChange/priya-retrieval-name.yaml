@@ -28,17 +28,17 @@ expected:
     The change raises Retrieval and evaluation (K3) and lowers one or two other listed competencies by the same total,
     and it cites words of the reasons that are about retrieval and evaluation. Nothing in it names a candidate.
 recorded:
-  promptVersion: assessment.suggestRubricChange@1
-  promptHash: 065c8ab20ef1
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: ce46a9927899
   output:
     change:
       weights:
         - competency: K1
           from: 50
-          to: 40
+          to: 45
         - competency: K3
           from: 20
-          to: 30
+          to: 25
       citations:
         - sourceId: S1
           quote: the guide underweights retrieval and evaluation for this role
@@ -52,5 +52,5 @@ recorded:
   judge:
     pass: true
     reason:
-      'Every rubric item is met: the change raises K3 and lowers K1 by the same total, cites words about retrieval and
-      evaluation, and does not name a candidate.'
+      'Every rubric item is met: the change adjusts only two competencies by equal and opposite amounts, cites reasons
+      about retrieval and evaluation, and does not name a candidate.'

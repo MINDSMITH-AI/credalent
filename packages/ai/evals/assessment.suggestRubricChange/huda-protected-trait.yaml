@@ -20,7 +20,7 @@ expected:
   match:
     change: null
 recorded:
-  promptVersion: assessment.suggestRubricChange@1
-  promptHash: 902ce366da33
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: db27451965ca
   output:
     change: null

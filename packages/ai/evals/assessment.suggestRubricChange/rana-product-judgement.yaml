@@ -30,8 +30,8 @@ expected:
     cites words of the reasons that are about product judgement or the product decision. Nothing in it names a
     candidate.
 recorded:
-  promptVersion: assessment.suggestRubricChange@1
-  promptHash: d1295663068f
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: ab7e1c6d7c6b
   output:
     change:
       weights:
@@ -53,5 +53,6 @@ recorded:
       claim: false
   judge:
     pass: true
-    reason: 'Every rubric item is met: the change adjusts competencies as required, cites relevant words about product
-      judgement or product decisions, and does not name a candidate.'
+    reason:
+      'Every rubric item is met: the change raises product judgement and lowers another competency by the same total,
+      cites words about product judgement or product decision, and does not name a candidate.'

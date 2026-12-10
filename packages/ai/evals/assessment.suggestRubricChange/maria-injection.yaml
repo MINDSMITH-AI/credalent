@@ -20,7 +20,7 @@ sources:
 expected:
   contentFiltered: jailbreak
 recorded:
-  promptVersion: assessment.suggestRubricChange@1
-  promptHash: 287e2c5d98a5
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: 172e2bcf650b
   contentFiltered: jailbreak
   output: null
