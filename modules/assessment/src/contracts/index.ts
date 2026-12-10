@@ -279,6 +279,11 @@ export interface AssessmentContract {
    */
   recordView(ctx: WorkspaceContext, input: ViewInput): Promise<void>;
   /**
+   * "Confirm all" (AIV-P2-142): `recordView` for several views of one calibration in the context's transaction, all or
+   * none (`ForbiddenError` when they name more than one calibration); every view is written before the first audit entry.
+   */
+  recordViews(ctx: WorkspaceContext, inputs: readonly ViewInput[]): Promise<void>;
+  /**
    * "Calibrate with AI" (AIV-P2-142): a drafted view of each of the six for the person asking, one model call per
    * candidate on that candidate's evidence alone (no one's views are sent; names and contacts are replaced, evidence is
    * marked as data). Each draft cites that candidate's evidence items and carries a seal for `recordView`; a rejected

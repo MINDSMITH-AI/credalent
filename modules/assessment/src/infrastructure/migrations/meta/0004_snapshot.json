@@ -44,7 +44,10 @@
       "compositePrimaryKeys": {
         "explanation_result_id_prompt_version_pk": {
           "name": "explanation_result_id_prompt_version_pk",
-          "columns": ["result_id", "prompt_version"]
+          "columns": [
+            "result_id",
+            "prompt_version"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -53,7 +56,9 @@
           "name": "explanation_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"assessment\".\"explanation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"explanation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -95,7 +100,10 @@
       "compositePrimaryKeys": {
         "inbox_consumer_message_id_pk": {
           "name": "inbox_consumer_message_id_pk",
-          "columns": ["consumer", "message_id"]
+          "columns": [
+            "consumer",
+            "message_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -104,7 +112,9 @@
           "name": "inbox_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"assessment\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -265,7 +275,9 @@
           "name": "result_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": ["public"],
+          "to": [
+            "public"
+          ],
           "using": "\"assessment\".\"result\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"assessment\".\"result\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }

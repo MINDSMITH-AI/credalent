@@ -217,35 +217,13 @@ export function calibrationUseCases(ports: CalibrationPorts) {
      * no reason. `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for anyone else, a
      * calibration the context cannot see or of a rubric version no longer approved, or a candidate not among its six. Changes no score, rank or stage.
      */
-    async recordView(ctx: WorkspaceContext, raw: ViewInput): Promise<void> {
-      const input = viewInput.parse(raw);
-      const store = calibrationFor(ctx.tx);
-      const found = await store.byId(ctx.workspaceId, input.calibrationId);
-      if (!found) throw new ForbiddenError();
-      const { approvedVersionId } = await onJob(ctx, found.jobId, 'calibration.record');
-      // A calibration of a superseded rubric version is closed: its views would tune a rubric no longer in force.
-      if (found.rubricVersionId !== approvedVersionId || !found.candidateIds.includes(input.candidateId))
-        throw new ForbiddenError();
-      // SAFETY: the origin is the server's: `ai_draft` only with the seal of this person's draft of this view and reason.
-      const sealed = sealFields(ctx, found.id, input.candidateId, input.view, input.reason);
-      const origin: Origin = input.draft && ports.draft?.seal.verify(sealed, input.draft) ? 'ai_draft' : 'person';
-      await store.upsertView({
-        workspaceId: ctx.workspaceId,
-        calibrationId: found.id,
-        candidateId: input.candidateId,
-        userId: ctx.userId,
-        view: input.view,
-        reason: input.reason,
-        origin,
-        recordedAt: ports.now(),
-      });
-      await ports.auditView(ctx, input.candidateId, {
-        calibrationId: found.id,
-        jobId: found.jobId,
-        view: input.view,
-        origin,
-      });
-    },
+    recordView: (ctx: WorkspaceContext, raw: ViewInput): Promise<void> => record(ctx, [raw]),
+
+    /**
+     * "Confirm all" (AIV-P2-142): `recordView` for several views of one calibration, all or none, each audited; the
+     * audit entries are the last statements, after every view is written.
+     */
+    recordViews: (ctx: WorkspaceContext, raws: readonly ViewInput[]): Promise<void> => record(ctx, raws),
 
     /**
      * "Calibrate with AI" (AIV-P2-142): a draft of the person's view of each of the six, one model call per candidate
@@ -273,6 +251,47 @@ export function calibrationUseCases(ports: CalibrationPorts) {
       return drafts.some((d) => d.draft) ? { status: 'drafted', calibrationId, drafts } : { status: 'failed' };
     },
   };
+
+  /** Writes the views of one calibration, then audits each: the audit writes are the last statements (AGENTS.md 3.6). */
+  async function record(ctx: WorkspaceContext, raws: readonly ViewInput[]) {
+    const inputs = raws.map((raw) => viewInput.parse(raw));
+    const calibrationId = inputs[0]?.calibrationId;
+    if (!calibrationId || inputs.some((input) => input.calibrationId !== calibrationId)) throw new ForbiddenError();
+    const store = calibrationFor(ctx.tx);
+    const found = await store.byId(ctx.workspaceId, calibrationId);
+    if (!found) throw new ForbiddenError();
+    const { approvedVersionId } = await onJob(ctx, found.jobId, 'calibration.record');
+    // A calibration of a superseded rubric version is closed: its views would tune a rubric no longer in force.
+    if (
+      found.rubricVersionId !== approvedVersionId ||
+      inputs.some((input) => !found.candidateIds.includes(input.candidateId))
+    )
+      throw new ForbiddenError();
+    const rows = inputs.map((input) => {
+      // SAFETY: the origin is the server's: `ai_draft` only with the seal of this person's draft of this view and reason.
+      const sealed = sealFields(ctx, found.id, input.candidateId, input.view, input.reason);
+      const origin: Origin = input.draft && ports.draft?.seal.verify(sealed, input.draft) ? 'ai_draft' : 'person';
+      return { ...input, origin };
+    });
+    for (const row of rows)
+      await store.upsertView({
+        workspaceId: ctx.workspaceId,
+        calibrationId: found.id,
+        candidateId: row.candidateId,
+        userId: ctx.userId,
+        view: row.view,
+        reason: row.reason,
+        origin: row.origin,
+        recordedAt: ports.now(),
+      });
+    for (const row of rows)
+      await ports.auditView(ctx, row.candidateId, {
+        calibrationId: found.id,
+        jobId: found.jobId,
+        view: row.view,
+        origin: row.origin,
+      });
+  }
 
   /** The read step: authorises, then everything the six model calls need, as plain data. */
   async function prepareDraft(ctx: WorkspaceContext, draft: DraftPorts, jobId: string) {

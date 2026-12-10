@@ -80,12 +80,13 @@ function setup(
   const ai = createAiClient({ provider, budget: memoryTokenBudget(), sleep: async () => undefined });
   const upserts: unknown[] = [];
   const audits: unknown[] = [];
+  const order: string[] = [];
   const store: CalibrationStore = {
     forVersion: async () => ({ id: CALIBRATION, jobId: JOB, rubricVersionId: 'rubric-v2', candidateIds: SIX }),
     byId: async () => ({ id: CALIBRATION, jobId: JOB, rubricVersionId: 'rubric-v2', candidateIds: SIX }),
     insert: async () => undefined,
     views: async () => options.views ?? [],
-    upsertView: async (r) => void upserts.push(r),
+    upsertView: async (r) => void (upserts.push(r), order.push('view')),
   };
   const ports: CalibrationPorts = {
     authorize: async (ctx, action) => {
@@ -100,7 +101,7 @@ function setup(
       rows: SIX.map((id, i) => row(id, i + 1)),
     }),
     calibrationFor: () => store,
-    auditView: async (_ctx, candidateId, after) => void audits.push({ candidateId, ...after }),
+    auditView: async (_ctx, candidateId, after) => void (audits.push({ candidateId, ...after }), order.push('audit')),
     draft: {
       ai,
       approvedRubric: async () => ({ id: 'rubric-v2', competencies: [{ id: 'c-python', name: 'Python services' }] }),
@@ -110,7 +111,7 @@ function setup(
       seal: draftSeal('a synthetic seal secret of at least thirty-two characters'),
     },
   };
-  return { calibration: calibrationUseCases(ports), prompts, upserts, audits };
+  return { calibration: calibrationUseCases(ports), prompts, upserts, audits, order };
 }
 
 // Each step of the use case in the one fake transaction (AIV-P1-169).
@@ -140,19 +141,23 @@ describe('Scenario: Draft and confirm all', () => {
     expect([upserts, audits]).toEqual([[], []]);
   });
 
-  it('a draft confirmed unchanged is stored as ai_draft, with the person as its actor', async () => {
-    const { calibration, upserts, audits } = setup();
+  // SAFETY: mutation check: recordViews audited each view right after writing it -> this test failed (the order was
+  // view, audit, view, audit, ...)
+  it('Confirm all stores each unchanged draft as ai_draft, the person its actor, every audit entry after every write', async () => {
+    const { calibration, upserts, audits, order } = setup();
     const drafts = drafted(await calibration.draftCalibration(as(LAYLA), JOB));
-    for (const [candidateId, draft] of drafts)
-      await calibration.recordView(LAYLA, {
+    await calibration.recordViews(
+      LAYLA,
+      [...drafts].map(([candidateId, draft]) => ({
         calibrationId: CALIBRATION,
         candidateId,
         view: draft?.view ?? 'agree',
         draft: draft?.seal ?? null,
-      });
-    expect(upserts).toHaveLength(6);
+      })),
+    );
     expect(upserts).toEqual(SIX.map(() => expect.objectContaining({ userId: 'layla', origin: 'ai_draft' })));
     expect(audits).toEqual(SIX.map((candidateId) => expect.objectContaining({ candidateId, origin: 'ai_draft' })));
+    expect(order).toEqual([...SIX.map(() => 'view'), ...SIX.map(() => 'audit')]);
   });
 });
 

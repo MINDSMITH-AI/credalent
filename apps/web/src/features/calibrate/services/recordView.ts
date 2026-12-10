@@ -13,7 +13,7 @@ async function save(views: RecordInput[]): Promise<RecordResult> {
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      for (const view of views) await getAssessment().recordView(ctx, view);
+      await getAssessment().recordViews(ctx, views);
       return true;
     });
   } catch (error) {
