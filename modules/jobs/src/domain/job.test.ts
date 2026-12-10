@@ -14,6 +14,7 @@ import {
   RUBRIC_STATUSES,
   toPublicListing,
   JobError,
+  validApplicationDays,
   validDeadline,
   validPublicDescriptor,
   validApprovalReason,
@@ -363,6 +364,8 @@ describe('toPublicListing (AIV-P1-015)', () => {
     stageChangedAt: new Date('2026-11-05T09:00:00.000Z'),
     closedAt: null,
     nextDeadline: { on: '2026-11-25', kind: 'shortlist' },
+    applicationsOpenOn: '2026-12-14',
+    applicationsCloseOn: '2026-12-31',
   };
 
   // SAFETY: mutation check: added `weightPercent` to the competency mapping in toPublicListing -> this test failed
@@ -379,6 +382,8 @@ describe('toPublicListing (AIV-P1-015)', () => {
       description: null,
       contract: 'permanent',
       workPattern: 'hybrid',
+      applicationsOpenOn: '2026-12-14',
+      applicationsCloseOn: '2026-12-31',
       competencies: [
         { name: 'Competency 1', candidateEvidence: null, levelNeeded: 4 },
         { name: 'Competency 2', candidateEvidence: null, levelNeeded: 4 },
@@ -494,5 +499,27 @@ describe('Scenario: an approval reason is 1 to 500 characters', () => {
 
   it('accepts 500 characters and trims', () => {
     expect(validApprovalReason(` ${'x'.repeat(500)} `)).toBe('x'.repeat(500));
+  });
+});
+
+describe('validApplicationDays (AIV-P3-017)', () => {
+  it('keeps both days, one or none', () => {
+    for (const days of [
+      { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' },
+      { applicationsOpenOn: '2026-12-31', applicationsCloseOn: '2026-12-31' },
+      { applicationsOpenOn: null, applicationsCloseOn: '2026-12-31' },
+      { applicationsOpenOn: '2026-12-14', applicationsCloseOn: null },
+      { applicationsOpenOn: null, applicationsCloseOn: null },
+    ])
+      expect(validApplicationDays(days)).toEqual(days);
+  });
+  it('refuses a close day before the open day, and a day that does not exist', () => {
+    expect(() => validApplicationDays({ applicationsOpenOn: '2026-12-31', applicationsCloseOn: '2026-12-30' })).toThrow(
+      'The closing day cannot be before the opening day.',
+    );
+    for (const day of ['2026-02-30', '2026-13-01', '31 Dec 2026', ''])
+      expect(() => validApplicationDays({ applicationsOpenOn: day, applicationsCloseOn: null }), day).toThrow(
+        expect.objectContaining({ code: 'application_day' }),
+      );
   });
 });

@@ -6,7 +6,7 @@ import { useId, type ReactNode } from 'react';
 import { CANDIDATE_HOME, signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { badLink, countWord, formatSize, LOCATION_MAX, type ApplyModel } from '../domain/apply.ts';
 import { NAME_MAX } from '@credalent/candidates';
-import type { ApplyCompetency } from '@credalent/jobs';
+import { dayAsDate, type ApplyCompetency } from '@credalent/jobs';
 import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.ts';
 
 // AIV-P3-008: the apply form, ported from the CApply artboards (docs/01-design/artboards/CApply.dc.html to CApply5):
@@ -20,7 +20,8 @@ import { candidateEvidenceText } from '@/features/public-jobs/domain/jobs-list.t
 //   follow your application.";
 // - the artboard's header "My applications" button follows the shell's own links (AIV-P1-095);
 // - no GitHub login field: the artboard has none, so a repository link is read by its address alone;
-// - error and failure lines (words in ink, never colour alone) are not drawn by the artboard;
+// - error and failure lines (words in ink, never colour alone) are not drawn by the artboard, nor the refusal of a form
+//   sent after the job's close day (AIV-P3-017: no artboard draws the dates);
 // - the sent state keeps the breadcrumb and heading but drops the lead, which describes the form it replaces;
 // - the heading uses the product type token (text-title), not the artboard's 32 px;
 // - the sent copy names the job's own competency count in words (the artboard says "six"); the email is the
@@ -78,6 +79,7 @@ function Crumbs({ title, slug }: { title: string; slug: string }) {
 export function ApplyForm({ title, slug, competencies, email, model }: Props) {
   const t = useTranslations('candidate.apply');
   const files = useTranslations('files');
+  const tDays = useTranslations('applicationDates');
   const id = useId();
   const { values, errors, upload, phase } = model;
   const sending = phase === 'sending';
@@ -117,7 +119,11 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
           <p role="alert" className="text-body font-semibold text-text">
             {model.failure === 'accountChanged'
               ? t('errors.accountChanged', { email })
-              : t(`errors.${model.failure === 'invalid' ? 'failed' : model.failure}`)}
+              : model.failure === 'closed'
+                ? model.closedOn
+                  ? tDays('lateSend', { day: dayAsDate(model.closedOn) })
+                  : t('errors.gone')
+                : t(`errors.${model.failure === 'invalid' ? 'failed' : model.failure}`)}
             {(model.failure === 'accountNeeded' || model.failure === 'accountChanged') && (
               <>
                 {' '}

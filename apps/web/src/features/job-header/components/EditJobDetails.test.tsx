@@ -22,6 +22,8 @@ const view: EditDetailsView = {
     location: 'DIFC, Dubai',
     deadlineOn: '2026-11-21',
     deadlineKind: 'shortlist',
+    applicationsOpenOn: '',
+    applicationsCloseOn: '',
   },
   onChange: vi.fn(),
   titleError: false,
@@ -30,10 +32,10 @@ const view: EditDetailsView = {
   onSave: vi.fn(),
 };
 
-const show = (published: boolean) =>
+const show = (published: boolean, more: Partial<EditDetailsView> = {}) =>
   render(
     <IntlProvider {...intl}>
-      <EditJobDetails view={view} jobId="0190d4a2-0000-7000-8000-000000000003" published={published} />
+      <EditJobDetails view={{ ...view, ...more }} jobId="0190d4a2-0000-7000-8000-000000000003" published={published} />
     </IntlProvider>,
   );
 
@@ -51,5 +53,16 @@ describe('Edit job details (AIV-P1-207)', () => {
   it('Scenario: A published job says candidates will see the change', () => {
     show(true);
     expect(screen.getByText('This job is on Credalent jobs. Candidates see the change.')).toBeTruthy();
+  });
+
+  it('AIV-P3-017: sets when applications open and close; a close day before the open day says why', () => {
+    show(true, {
+      values: { ...view.values, applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' },
+      failed: 'daysOrder',
+    });
+    expect((screen.getByLabelText('Applications open') as HTMLInputElement).value).toBe('2026-12-14');
+    expect((screen.getByLabelText('Applications close') as HTMLInputElement).value).toBe('2026-12-31');
+    expect(screen.getByRole('alert').textContent).toBe('The closing day cannot be before the opening day.');
+    expect(screen.getByLabelText('Applications close').getAttribute('aria-invalid')).toBe('true');
   });
 });

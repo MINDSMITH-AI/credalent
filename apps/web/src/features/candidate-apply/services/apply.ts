@@ -58,8 +58,10 @@ export const sendApplication = sessionEntry(
       const parsed = applyInput.safeParse(input);
       if (!parsed.success) return { ok: false, error: 'invalid' };
       const { slug, shownEmail, applyKey: formKey, workLinks, fullName, location, cvFileId } = parsed.data;
+      // Read again now, not when the form opened: a form opened before the close day is refused after it (AIV-P3-017).
       const target = await getApplyReads().findApplyTarget(slug);
       if (!target) return { ok: false, error: 'gone' };
+      if ('closedOn' in target) return { ok: false, error: 'closed', closedOn: target.closedOn };
       // The identity user's verified email, never one from the browser: the account is linked to the record it finds.
       const verifiedEmail = await identityEmail(accountId);
       if (!verifiedEmail) return { ok: false, error: 'failed' };
@@ -100,7 +102,7 @@ export const sendApplication = sessionEntry(
 type Uploads = NonNullable<ReturnType<typeof getApplyUploads>>;
 /** The refusal of a guest, and of an account with sign-up not finished: trying again cannot help, signing in can. */
 type AccountNeeded = 'accountNeeded';
-/** Runs `work` as this account's form; null for a closed job, a bad key, a spent budget or no storage. */
+/** Runs `work` as this account's form; null for a closed job (or one past its close day), a bad key, a spent budget or no storage. */
 async function asUploader<T>(
   userId: string | null,
   slug: unknown,
@@ -115,8 +117,11 @@ async function asUploader<T>(
   if (!accountId) return 'accountNeeded';
   const uploads = getApplyUploads();
   if (!uploads) return null;
+  // A job past its close day takes no upload either (AIV-P3-017).
   const target = await getApplyReads().findApplyTarget(where.data);
-  return target ? uploads.inUploader(target.workspaceId, ownKey(accountId, key.data), (u) => work(uploads, u)) : null;
+  return target && !('closedOn' in target)
+    ? uploads.inUploader(target.workspaceId, ownKey(accountId, key.data), (u) => work(uploads, u))
+    : null;
 }
 
 /** Checks the limits and returns the SAS URL the browser PUTs the CV to (AIV-P0-016), as a `cv` file of this form's key. */

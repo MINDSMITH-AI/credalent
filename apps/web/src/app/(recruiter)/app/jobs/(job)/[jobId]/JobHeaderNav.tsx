@@ -53,6 +53,8 @@ export function JobHeaderNav({
     location: view.location ?? '',
     deadlineOn: view.nextDeadline?.on ?? '',
     deadlineKind: view.nextDeadline?.kind ?? 'shortlist',
+    applicationsOpenOn: view.applicationsOpenOn ?? '',
+    applicationsCloseOn: view.applicationsCloseOn ?? '',
   });
   const current = useCurrentJobPage();
   const onDescription = useOnDescriptionPage();

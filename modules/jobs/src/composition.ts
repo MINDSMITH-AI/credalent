@@ -38,6 +38,7 @@ import { historyStore } from './infrastructure/catalogue-history.ts';
 import { CATALOGUE_EVAL_SCOPE, evalStore, runStore } from './infrastructure/catalogue-eval.ts';
 import { publishStore } from './infrastructure/catalogue-publish.ts';
 import { heaviestTwo } from './domain/apply.ts';
+import { APPLICATIONS_TIME_ZONE, applicationsState } from './domain/applications.ts';
 import {
   findApplyJob,
   findBySlug,
@@ -99,20 +100,25 @@ export function createJobs(
  * and nothing else, so a wrong query in a public read is refused. It does not stop injected SQL (RESET ROLE); all SQL
  * here is parameterised (AGENTS.md 3.10).
  */
-export function createPublicJobs(db: Db): PublicJobsContract {
+export function createPublicJobs(db: Db, now: () => Date = () => new Date()): PublicJobsContract {
   const asPublic = <T>(read: (tx: Tx) => Promise<T>) =>
     db.transaction(async (tx) => {
       await tx.execute(sql`set local role aivera_public`);
       return read(tx);
     });
-  return { listPublicJobs: () => asPublic(listOpen), findPublicJob: (slug) => asPublic((tx) => findBySlug(tx, slug)) };
+  // The clock is read per call: applications open and close by the time of the request (AIV-P3-017).
+  return {
+    listPublicJobs: () => asPublic((tx) => listOpen(tx, now())),
+    findPublicJob: (slug) => asPublic((tx) => findBySlug(tx, slug, now())),
+  };
 }
 
 /**
  * The apply form's read (AIV-P3-008): the slug's workspace as aivera_public (the one private column its grant adds),
- * then the job and its approved rubric in that workspace's scoped transaction as aivera_app.
+ * then the job and its approved rubric in that workspace's scoped transaction as aivera_app. Asked again by every send
+ * and upload, so the application days are checked at that moment (AIV-P3-017).
  */
-export function createApplyReads(db: Db): ApplyReads {
+export function createApplyReads(db: Db, now: () => Date = () => new Date()): ApplyReads {
   return {
     async findApplyTarget(slug) {
       const workspaceId = await db.transaction(async (tx) => {
@@ -121,9 +127,14 @@ export function createApplyReads(db: Db): ApplyReads {
       });
       if (!workspaceId) return null;
       return withWorkspace(db, workspaceId, async (tx) => {
-        const found = await findApplyJob(tx, workspaceId, slug);
-        const rubric = found && (await approvedRubric(tx, workspaceId, found.jobId));
-        return found && rubric
+        const listed = await findApplyJob(tx, workspaceId, slug);
+        if (!listed) return null;
+        const { applicationsOpenOn: _opens, applicationsCloseOn, ...found } = listed;
+        const state = applicationsState(listed, APPLICATIONS_TIME_ZONE, now());
+        if (state !== 'open')
+          return state === 'closed' && applicationsCloseOn ? { closedOn: applicationsCloseOn } : null;
+        const rubric = await approvedRubric(tx, workspaceId, found.jobId);
+        return rubric
           ? {
               workspaceId,
               ...found,

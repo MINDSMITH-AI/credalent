@@ -29,6 +29,7 @@ export function useApplyController(
   const [chosen, setChosen] = useState<ApplyModel['file']>(null);
   const [errors, setErrors] = useState<ApplyModel['errors']>({});
   const [failure, setFailure] = useState<ApplyModel['failure']>(null);
+  const [closedOn, setClosedOn] = useState<string | null>(null);
   const [phase, setPhase] = useState<ApplyPhase>('editing');
   // The latest upload: an older one's results are dropped when a newer file is chosen.
   const run = useRef(0);
@@ -53,7 +54,10 @@ export function useApplyController(
     if (result.error === 'cvNotAccepted') {
       setUpload({ phase: 'error', message: 'notAccepted' });
       setChosen(null);
-    } else setFailure(result.error);
+    } else {
+      setFailure(result.error);
+      setClosedOn(result.error === 'closed' ? result.closedOn : null);
+    }
   }
 
   return {
@@ -61,6 +65,7 @@ export function useApplyController(
     values,
     errors,
     failure,
+    closedOn,
     upload,
     accept: acceptFor('cv'),
     onChange: (field, value) => setValues((v) => ({ ...v, [field]: value })),

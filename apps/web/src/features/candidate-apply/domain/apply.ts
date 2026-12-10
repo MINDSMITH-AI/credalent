@@ -82,6 +82,8 @@ export const formatSize = (bytes: number): string =>
 /** What `sendApplication` answers. `alreadyApplied` and `cvNotAccepted` have their own words; the rest are one retry. */
 export type SendResult =
   | { ok: true }
+  // AIV-P3-017: the job's close day passed before the form was sent.
+  | { ok: false; error: 'closed'; closedOn: string }
   | {
       ok: false;
       error:
@@ -108,6 +110,8 @@ export type ApplyModel = {
   errors: Partial<Record<ApplyField, ApplyErrorKey>>;
   /** The server's refusal of the last send, or null. */
   failure: Exclude<Extract<SendResult, { ok: false }>['error'], 'cvNotAccepted'> | null;
+  /** The day applications closed, with the `closed` failure (AIV-P3-017). */
+  closedOn: string | null;
   /** `signedOut`: the session ended, so the chosen CV was not uploaded; it stays until a file is chosen again. */
   upload: DirectUpload | { phase: 'error'; message: 'signedOut' | CvFileError };
   /** The CV being uploaded or uploaded, shown with Remove; null when none (or when it was refused). */

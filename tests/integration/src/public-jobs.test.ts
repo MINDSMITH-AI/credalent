@@ -4,10 +4,16 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, type Db } from '@credalent/db';
-import { toPublicJobJson, type Competency, type JobsContract, type PublicJobsContract } from '@credalent/jobs';
+import { createDb, withWorkspace, type Db } from '@credalent/db';
+import {
+  JobError,
+  toPublicJobJson,
+  type Competency,
+  type JobsContract,
+  type PublicJobsContract,
+} from '@credalent/jobs';
 import { createJobs, createPublicJobs } from '@credalent/jobs/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,6 +26,8 @@ const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
 const ALEX = '0190d4a2-0000-7000-8000-00000000a1e1'; // admin of the demo workspace
 const NOW = new Date('2026-11-12T09:00:00.000Z');
+/** A wall-clock time in Dubai (UTC+4), the candidate site's zone (AIV-P3-017). */
+const dubai = (wallClock: string) => new Date(`${wallClock}+04:00`);
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -224,7 +232,7 @@ describe('Feature: Public read model of published jobs', () => {
     const reach = await admin.execute<{ what: string }>(sql`
       with public_columns(name) as (values ('slug'), ('title'), ('job_type'), ('descriptor'), ('location'),
         ('pay_min_minor'), ('pay_max_minor'), ('pay_currency'), ('description'), ('contract'), ('work_pattern'),
-        ('competencies'), ('posted_at'), ('open'), ('paused'),
+        ('competencies'), ('posted_at'), ('open'), ('paused'), ('applications_open_on'), ('applications_close_on'),
         ('workspace_id'))
       select 'table ' || n.nspname || '.' || c.relname as what
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -278,5 +286,202 @@ describe('Feature: Public read model of published jobs', () => {
       ...(await tx.execute(sql`select count(*)::int as n from jobs.public_job where workspace_id <> ${demo}`)),
     ]);
     expect(other).toEqual([{ n: 0 }]);
+  });
+});
+
+// AIV-P3-017: when public applications open and close. The clock is set per scenario, in Dubai (UTC+4); the jobs module
+// and the candidate site read the same one. Ayesha Perera (admin) and Rami Panel (interviewer) from the synthetic cast.
+describe('Feature: Application open and close dates on a job', () => {
+  const AYESHA = '0190d4a2-0000-7000-8000-0000000017a1';
+  const RAMI = '0190d4a2-0000-7000-8000-0000000017a2';
+  let now = dubai('2026-12-10T12:00:00');
+  let dated: JobsContract;
+  let site: PublicJobsContract;
+  let meridian: string;
+  let sre: string;
+  let slug: string;
+  const asAyesha = <T>(fn: (ctx: WorkspaceContext) => Promise<T>) =>
+    workspaces.withWorkspace({ userId: AYESHA }, meridian, fn);
+  const days = async () => {
+    const job = await asAyesha((ctx) => dated.getJob(ctx, sre));
+    return { applicationsOpenOn: job?.applicationsOpenOn, applicationsCloseOn: job?.applicationsCloseOn };
+  };
+  const edit = async (
+    change: { applicationsOpenOn?: string | null; applicationsCloseOn?: string | null },
+    userId = AYESHA,
+  ) =>
+    workspaces.withWorkspace({ userId }, meridian, async (ctx) => {
+      const job = await dated.getJob(ctx, sre);
+      if (!job) throw new Error('expected the job');
+      await dated.updateJobDetails(ctx, sre, {
+        title: job.title,
+        description: job.description,
+        location: job.location,
+        ...change,
+      });
+    });
+  const listedAt = async (wallClock: string) => {
+    now = dubai(wallClock);
+    return (await site.listPublicJobs()).some((j) => j.slug === slug);
+  };
+  const entries = async () => [
+    ...(await admin.execute<{ action: string; actor_id: string; before: unknown; after: unknown; occurred_at: string }>(
+      sql`select action, actor_id, before, after, occurred_at from audit.entry where subject_id = ${sre} order by seq`,
+    )),
+  ];
+
+  beforeAll(async () => {
+    const audit = createAudit(app, () => now);
+    dated = createJobs(workspaces, audit, () => now);
+    site = createPublicJobs(app, () => now);
+    meridian = (
+      await workspaces.createWorkspace({
+        name: 'Meridian Talent',
+        company: 'Meridian Talent',
+        hiringFocus: 'AI',
+        synthetic: true,
+        creatorUserId: AYESHA,
+      })
+    ).id;
+    sre = (
+      await asAyesha((ctx) =>
+        dated.createJob(ctx, {
+          title: 'Senior AI Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Senior AI Engineer, synthetic.',
+          synthetic: true,
+        }),
+      )
+    ).id;
+    const version = await asAyesha((ctx) =>
+      dated.saveRubric(ctx, sre, { successStatement: 'Ships.', competencies: rubricOf(SAE_RUBRIC) }),
+    );
+    await asAyesha((ctx) => dated.approveRubric(ctx, version.id, 'Synthetic: approved for the test.'));
+    await withWorkspace(app, meridian, (tx) =>
+      tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${meridian}, ${RAMI}, 'interviewer', 'active')`,
+      ),
+    );
+    await asAyesha((ctx) => workspaces.grantJobAccess(ctx, { userId: RAMI, jobId: sre }));
+  });
+
+  it('Scenario: Set the dates when publishing', async () => {
+    now = dubai('2026-12-10T12:00:00');
+    const before = await entries();
+    // The preview changes nothing.
+    await asAyesha((ctx) => dated.getPublicListing(ctx, sre));
+    expect(await entries()).toEqual(before);
+    expect(await days()).toEqual({ applicationsOpenOn: null, applicationsCloseOn: null });
+    await asAyesha((ctx) =>
+      dated.publishJob(ctx, sre, {
+        publicDescriptor: 'An AI start-up',
+        applicationsOpenOn: '2026-12-14',
+        applicationsCloseOn: '2026-12-31',
+      }),
+    );
+    expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' });
+    // Written last, after the publication: who, when, and the days before and after.
+    const [published, changed] = (await entries()).slice(-2);
+    expect(published?.action).toBe('job.published');
+    expect(changed && { ...changed, occurred_at: new Date(changed.occurred_at) }).toEqual({
+      action: 'job.application_dates_changed',
+      actor_id: AYESHA,
+      before: { applicationsOpenOn: null, applicationsCloseOn: null },
+      after: { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' },
+      occurred_at: now,
+    });
+    const [row] = await admin.execute<{ slug: string; applications_open_on: string; applications_close_on: string }>(
+      sql`select slug, applications_open_on::text, applications_close_on::text from jobs.public_job where job_id = ${sre}`,
+    );
+    expect(row).toMatchObject({ applications_open_on: '2026-12-14', applications_close_on: '2026-12-31' });
+    slug = row?.slug ?? '';
+  });
+
+  it('Scenario Outline: The clock decides, at the moment of the request: the list', async () => {
+    expect(await listedAt('2026-12-13T23:59:00')).toBe(false);
+    expect(await listedAt('2026-12-14T00:00:00')).toBe(true);
+    expect(await listedAt('2026-12-31T23:59:00')).toBe(true);
+    expect(await listedAt('2027-01-01T00:00:00')).toBe(false);
+    // A job with no days is listed whenever it is published, as before.
+    expect((await site.listPublicJobs()).map((j) => j.title)).toContain('QA Automation Engineer');
+  });
+
+  it('Scenario: The job page after closing; before the open day the same address is no job', async () => {
+    now = dubai('2027-01-02T10:00:00');
+    expect(await site.findPublicJob(slug)).toMatchObject({
+      open: false,
+      job: { slug, title: 'Senior AI Engineer', applicationsCloseOn: '2026-12-31' },
+    });
+    now = dubai('2026-12-13T10:00:00');
+    expect(await site.findPublicJob(slug)).toBeNull();
+    now = dubai('2026-12-20T10:00:00');
+    expect(await site.findPublicJob(slug)).toMatchObject({ open: true, job: { slug } });
+  });
+
+  it('Scenario Outline: Dates that make no sense: a close day before the open day, and a past one when publishing', async () => {
+    now = dubai('2027-01-02T10:00:00');
+    const before = await entries();
+    await expect(edit({ applicationsOpenOn: '2027-01-10', applicationsCloseOn: '2027-01-05' })).rejects.toThrow(
+      'The closing day cannot be before the opening day.',
+    );
+    await asAyesha((ctx) => dated.unpublishJob(ctx, sre));
+    const unpublished = await entries();
+    await expect(asAyesha((ctx) => dated.publishJob(ctx, sre, { publicDescriptor: 'An AI start-up' }))).rejects.toThrow(
+      new JobError('application_close_past'),
+    );
+    expect(await entries()).toEqual(unpublished);
+    expect(await site.findPublicJob(slug)).toEqual({ open: false });
+    expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' });
+    expect(unpublished.slice(0, before.length)).toEqual(before);
+    // The database refuses it too, whatever writes it.
+    const refused = await admin
+      .execute(sql`update jobs.job set applications_close_on = '2026-12-01' where id = ${sre}`)
+      .then(
+        () => 'none',
+        (error: { code?: string; cause?: { code?: string } }) => error.cause?.code ?? error.code,
+      );
+    expect(refused).toBe('23514');
+  });
+
+  it('Scenario: Extending the date reopens applications, at the same address', async () => {
+    now = dubai('2027-01-02T10:00:00');
+    await asAyesha((ctx) =>
+      dated.publishJob(ctx, sre, { publicDescriptor: 'An AI start-up', applicationsCloseOn: '2027-01-15' }),
+    );
+    expect(await listedAt('2027-01-02T10:00:00')).toBe(true);
+    await edit({ applicationsCloseOn: '2027-01-01' });
+    expect(await listedAt('2027-01-02T10:00:00')).toBe(false);
+    await edit({ applicationsCloseOn: '2027-01-15' });
+    expect(await listedAt('2027-01-02T10:00:00')).toBe(true);
+    expect(await site.findPublicJob(slug)).toMatchObject({ open: true, job: { applicationsCloseOn: '2027-01-15' } });
+    expect((await entries()).at(-1)).toMatchObject({
+      action: 'job.application_dates_changed',
+      before: { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-01' },
+      after: { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' },
+    });
+  });
+
+  it('setting the same days again writes nothing', async () => {
+    const before = await entries();
+    await edit({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' });
+    expect(await entries()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: authorised 'job.view' instead of 'job.edit_details' in updateJobDetails -> this test failed
+  it('Scenario: Only people who may edit the job: an interviewer is refused and nothing changes', async () => {
+    const before = await entries();
+    await expect(edit({ applicationsCloseOn: '2027-03-01' }, RAMI)).rejects.toThrow(ForbiddenError);
+    expect(await entries()).toEqual(before);
+    expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' });
+  });
+
+  // SAFETY: mutation check: disabled row-level security on jobs.job -> this test failed (the other workspace set the day)
+  it('another workspace cannot set them, even with the repository filter removed', async () => {
+    // ALEX, admin of another workspace: his job scope reaches every job there, so only the tenant policy stands between.
+    const updated = await workspaces.withWorkspace({ userId: ALEX }, demo, ({ tx }) =>
+      tx.execute(sql`update jobs.job set applications_close_on = '2027-03-01' where id = ${sre} returning id`),
+    );
+    expect([...updated]).toEqual([]);
+    expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' });
   });
 });

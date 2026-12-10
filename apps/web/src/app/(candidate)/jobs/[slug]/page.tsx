@@ -13,18 +13,20 @@ import { JobDetailView } from './JobDetailView.tsx';
 
 type Props = PageProps<'/jobs/[slug]'>;
 
-// One read per request, shared by the title and the page. An open job only: a job taken down, or a slug no job had,
-// renders not-found.tsx ("This job is no longer open") with a 404.
+// One read per request, shared by the title and the page. An open job, or one whose close day has passed (AIV-P3-017:
+// it says when applications closed, with no Apply). A job taken down, one not open yet, or a slug no job had, renders
+// not-found.tsx ("This job is no longer open") with a 404.
 const openJob = cache(async (slug: string) => {
   // Slugs are at most 60 characters of title plus 13 of tail (slugFor); a longer one is no job, so skip the read.
   const found = slug.length <= 100 && SLUG.test(slug) ? await getPublicJobs().findPublicJob(slug) : null;
-  return found?.open ? found.job : null;
+  return found?.job ? { job: found.job, closed: !found.open } : null;
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   candidateSite();
-  const job = await openJob((await params).slug);
-  if (job) return { title: job.title };
+  const found = await openJob((await params).slug);
+  // A job closed to applications stays reachable but is no longer offered to search engines.
+  if (found) return { title: found.job.title, ...(found.closed && { robots: { index: false } }) };
   return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidate.job.closedTitle') };
 }
 
@@ -33,8 +35,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function JobPage({ params }: Props) {
   candidateSite();
   const slug = (await params).slug;
-  const job = await openJob(slug);
-  if (!job) notFound();
+  const found = await openJob(slug);
+  if (!found) notFound();
+  const { job, closed } = found;
   const [t, catalogue] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     getCatalogue().getPublishedCatalogue(),
@@ -56,6 +59,8 @@ export default async function JobPage({ params }: Props) {
       contract={job.contract}
       workPattern={job.workPattern}
       competencies={job.competencies}
+      applicationsCloseOn={job.applicationsCloseOn}
+      closed={closed}
     />
   );
 }
