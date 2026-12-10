@@ -4,7 +4,7 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { annotateSpan, log, withSpan } from './index.ts';
+import { annotateSpan, log, sqlState, withSpan } from './index.ts';
 
 const spans = new InMemorySpanExporter();
 const records = new InMemoryLogRecordExporter();
@@ -90,5 +90,16 @@ describe('the logger never exports an error message or a formatted value', () =>
   it('printf-style arguments are dropped, so msg stays the template', () => {
     const out = capture(() => log.info('invited %s', 'sara.candidate@example.test'));
     expect(JSON.parse(out).msg).toBe('invited %s');
+  });
+});
+
+describe('sqlState', () => {
+  // SAFETY: mutation check: removed the five-character pattern -> sqlState returns the code ECONNRESET and an email-shaped code, test failed
+  it('returns a PostgreSQL error code and refuses anything else', () => {
+    expect(sqlState(Object.assign(new Error('x'), { code: '53300' }))).toBe('53300');
+    expect(sqlState(Object.assign(new Error('x'), { code: 'ECONNRESET' }))).toBeUndefined();
+    expect(sqlState(Object.assign(new Error('x'), { code: 'EPIPE' }))).toBe('EPIPE');
+    expect(sqlState(Object.assign(new Error('x'), { code: 'a@example.com' }))).toBeUndefined();
+    expect(sqlState(null)).toBeUndefined();
   });
 });
