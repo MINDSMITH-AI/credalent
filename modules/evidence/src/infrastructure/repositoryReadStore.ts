@@ -59,6 +59,18 @@ export function repositoryReadStore(tx: Tx): RepositoryReadStore {
         .where(and(eq(repositoryRead.workspaceId, workspaceId), eq(repositoryRead.sourceId, sourceId)));
       return row ?? null;
     },
+    async listForCandidates(workspaceId, candidateIds) {
+      if (candidateIds.length === 0) return [];
+      return tx
+        .select({ read: repositoryRead, source })
+        .from(repositoryRead)
+        .innerJoin(
+          source,
+          and(eq(source.workspaceId, repositoryRead.workspaceId), eq(source.id, repositoryRead.sourceId)),
+        )
+        .where(and(eq(repositoryRead.workspaceId, workspaceId), inArray(repositoryRead.candidateId, [...candidateIds])))
+        .orderBy(asc(source.createdAt), asc(repositoryRead.sourceId));
+    },
     async lockForCandidate(workspaceId, candidateId) {
       return tx
         .select({ read: repositoryRead, source })

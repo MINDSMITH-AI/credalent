@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { AuthorshipRow } from '../domain/authorshipChecks.ts';
+import { AuthorshipChecks } from './AuthorshipChecks.tsx';
+
+// AIV-P1-106: the panel's states and the wording of every outcome, from stored numbers only. Synthetic cast only.
+afterEach(cleanup);
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+
+const line = (
+  name: string,
+  repository: string,
+  outcome: AuthorshipRow['check']['outcome'],
+  counts: AuthorshipRow['check']['counts'] = null,
+  request: AuthorshipRow['request'] = undefined,
+): AuthorshipRow => ({
+  key: `${name}-${repository}`,
+  candidateId: name,
+  name,
+  repository,
+  check: { outcome, counts },
+  request,
+});
+const own = { totalCommits: 460, authoredCommits: 412, generatedOnlyCommits: 0, truncated: false };
+
+const view = (rows: AuthorshipRow[], onAskLive?: (row: AuthorshipRow) => void) =>
+  render(
+    <IntlProvider {...intl}>
+      <AuthorshipChecks view={{ status: 'ready', rows }} onAskLive={onAskLive} />
+    </IntlProvider>,
+  );
+
+describe('AuthorshipChecks', () => {
+  it('shows each outcome as a word, with its reason from the stored numbers', () => {
+    view([
+      line('Sara Al Qahtani', 'llm-eval-harness', 'own', own),
+      line('Priya Nair', 'ticket-router', 'unclear', { ...own, authoredCommits: 150, totalCommits: 160 }),
+      line('Huda Al Mansoori', 'rag-kit', 'small', { ...own, authoredCommits: 3, totalCommits: 18 }),
+      line('Maria Santos', 'big-repo', 'own', {
+        ...own,
+        totalCommits: 5000,
+        generatedOnlyCommits: 38,
+        truncated: true,
+      }),
+      line('Omar Al Suwaidi', 'rag-kit', 'fork'),
+      line('Rana Malik', 'eval-notebook', 'checking'),
+    ]);
+    const lines = screen.getAllByRole('listitem');
+    expect(lines[0]?.textContent).toContain('Their own work');
+    expect(lines[0]?.textContent).toContain('Authored 412 of 460 commits.');
+    expect(lines[1]?.textContent).toContain('Authorship unclear');
+    expect(lines[1]?.textContent).toContain(
+      'Authored 150 of 160 commits. No GitHub login supplied, so the match rests on email.',
+    );
+    expect(lines[2]?.textContent).toContain('Small share of the work');
+    expect(lines[2]?.textContent).toContain('Authored 3 of 18 commits. Counts as supporting evidence only.');
+    expect(lines[3]?.textContent).toContain('Authored 412 of the newest 5,000 commits, 38 only touch generated files.');
+    expect(lines[4]?.textContent).toContain('Not their work');
+    expect(lines[4]?.textContent).toContain('Forked code is not counted as the candidate’s work.');
+    expect(lines[5]?.textContent).toContain('Being checked');
+    expect(lines[5]?.textContent).toContain('Reading the commit history…');
+    // No pronoun, no claim of a second source or of anyone having been asked.
+    expect(screen.getByRole('region', { name: 'Authorship checks' }).textContent).not.toMatch(
+      /\b(her|his|she|he)\b|confirmed|has been asked/i,
+    );
+  });
+
+  it('offers the walk-through only for a private or deleted repository, and presses nothing by itself', async () => {
+    const onAskLive = vi.fn();
+    const daniel = line('Daniel Novak', 'support-search', 'check_live');
+    view([line('Omar Al Suwaidi', 'rag-kit', 'fork'), daniel], onAskLive);
+    const ask = screen.getByRole('button', { name: /^Ask them to walk through it live/ });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(onAskLive).not.toHaveBeenCalled();
+    await userEvent.click(ask);
+    expect(onAskLive).toHaveBeenCalledExactlyOnceWith(daniel);
+  });
+
+  it('shows a sent request’s stored state and date instead of the action, and none for a hiring owner', () => {
+    view(
+      [
+        line('Daniel Novak', 'support-search', 'check_live', null, {
+          status: 'sent',
+          sentAt: '2026-12-08T06:00:00.000Z',
+        }),
+      ],
+      vi.fn(),
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(within(screen.getByRole('listitem')).getByText(/^Sent .*8 Dec/)).toBeTruthy();
+    cleanup();
+    view([line('Daniel Novak', 'support-search', 'check_live')]);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says so when nothing is linked yet, and shows its own retry on an error', async () => {
+    view([]);
+    expect(screen.getByText(/^No repositories linked yet\./)).toBeTruthy();
+    cleanup();
+    const onRetry = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <AuthorshipChecks view={{ status: 'error', onRetry }} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('alert').textContent).toContain('We could not load the authorship checks.');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('shows a skeleton and announces the loading', () => {
+    render(
+      <IntlProvider {...intl}>
+        <AuthorshipChecks view={{ status: 'loading' }} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText('Loading the authorship checks…')).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+});

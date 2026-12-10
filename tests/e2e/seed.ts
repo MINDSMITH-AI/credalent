@@ -8,7 +8,12 @@ import { createDb } from '@credalent/db/client';
 import { handleIn } from '@credalent/db/consumer';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { createIdentity } from '@credalent/identity/composition';
-import { createEvidence, createEvidenceRecords, createEvidenceSearchHandler } from '@credalent/evidence/composition';
+import {
+  createEvidence,
+  createEvidenceRecords,
+  createEvidenceSearchHandler,
+  seedRepositoryRead,
+} from '@credalent/evidence/composition';
 import { receiveConfirmed } from './confirmedBatch.ts';
 import { gulfTime as gulfTimeFrom } from './gulfDay.ts';
 import { applicationRecords, createIntake, findApplication } from '@credalent/intake/composition';
@@ -482,6 +487,25 @@ export default async function seed() {
       jobs,
       () => assessedAt,
     );
+    // AIV-P1-106: the stored repository reads of "Authorship checks" on Evidence, one per outcome (Maria's two, below, are
+    // "Authorship unclear"). Attached to a repository source of the same label (Sara's, Arjun's) or stored with it.
+    type SeededRead = Omit<Parameters<typeof seedRepositoryRead>[2], 'candidateId' | 'at'>;
+    const readOf = (handle: string, label: string, status: SeededRead['status'], authored?: number, total?: number) =>
+      ({
+        label,
+        url: `https://code.credalent.example/${handle}/${label}`,
+        githubLogin: `${handle}-credalent-example`,
+        status,
+        ...(authored !== undefined && total !== undefined && { authored, total }),
+      }) satisfies SeededRead;
+    const reads: Record<string, SeededRead> = {
+      'Sara Al Qahtani': readOf('sara', 'llm-eval-harness', 'read', 412, 460),
+      'Arjun Menon': readOf('arjun', 'queue-library', 'read', 83, 249),
+      'Huda Al Mansoori': readOf('huda', 'rag-kit', 'read', 3, 18),
+      'Omar Al Suwaidi': readOf('omar', 'rag-kit', 'fork'),
+      'Daniel Novak': readOf('daniel', 'support-search', 'not_accessible'),
+      'Priya Nair': readOf('priya', 'eval-notebook', 'pending'),
+    };
     for (const [i, [name, source]] of cast.entries()) {
       received = new Date(Date.UTC(2026, 10, 14, 8, i));
       const { personId } = await as((ctx) =>
@@ -532,6 +556,15 @@ export default async function seed() {
         await mariaProfileRepositories(personId);
         await mariaCvNote(personId);
       }
+      const seeded = reads[name];
+      if (seeded)
+        await withWorkspace(db, workspaceId, (tx) =>
+          seedRepositoryRead(tx, workspaceId, {
+            ...seeded,
+            candidateId: personId,
+            at: new Date('2026-11-12T08:00:00.000Z'),
+          }),
+        );
       assessedAt = new Date(Date.UTC(2026, 10, 14, 10, i));
       const stored = await as(async (ctx) =>
         assessment.assessCandidate(ctx, {
