@@ -8,6 +8,7 @@ import { ContradictionResolvedV1, EvidenceMappedV1, EvidenceRecordedV1 } from '@
 import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { assessmentUseCases, type Ports } from './application/assessment.ts';
+import { calibrationUseCases } from './application/calibration.ts';
 import { explainUseCases, type ExplainPorts } from './application/explain.ts';
 import { feedbackUseCases, type FeedbackPorts } from './application/feedback.ts';
 import { draftGuide, type GuidePorts } from './application/guide.ts';
@@ -19,6 +20,7 @@ import { assessForJob, type WorkerPorts } from './application/worker.ts';
 import type { AssessmentContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
+import { calibrationStore } from './infrastructure/calibration.ts';
 import { assessmentStore, explanationStore, firstPassStore, questionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 
@@ -91,8 +93,19 @@ export function createAssessment(
     newId: () => uuidv7(),
     now,
   };
+  const core = assessmentUseCases(base);
   return {
-    ...assessmentUseCases(base),
+    ...core,
+    ...calibrationUseCases({
+      ...base,
+      listRanking: core.listRanking,
+      calibrationFor: calibrationStore,
+      auditView: (ctx, candidateId, after) =>
+        audit.record(
+          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+          { action: 'calibration.view_recorded', subject: { type: 'candidate', id: candidateId }, after },
+        ),
+    }),
     ...firstPassUseCases({ ...base, firstPassFor: firstPassStore }),
     explainRanking: explain
       ? explainUseCases({ ...base, ...explain, explanationsFor: explanationStore }).explainRanking

@@ -570,6 +570,19 @@ async function seed(
           values (${crypto.randomUUID()}, ${ctx.workspaceId}, ${job.id}, 'ranking', ${scored.id}, 'helpful', ${ctx.userId},
             ${NOW.toISOString()}, ${NOW.toISOString()})`,
     );
+    // A calibration of the job with that candidate, and a member's view of them (assessment.calibration and
+    // .calibration_view, AIV-P2-070).
+    const calibrationId = crypto.randomUUID();
+    await ctx.tx.execute(
+      sql`insert into assessment.calibration (id, workspace_id, job_id, rubric_version_id, candidate_ids, started_by,
+            started_at)
+          values (${calibrationId}, ${ctx.workspaceId}, ${job.id}, ${rubric.id}, ${`{${personId}}`}::uuid[],
+            ${ctx.userId}, ${NOW.toISOString()})`,
+    );
+    await ctx.tx.execute(
+      sql`insert into assessment.calibration_view (workspace_id, calibration_id, candidate_id, user_id, view, recorded_at)
+          values (${ctx.workspaceId}, ${calibrationId}, ${personId}, ${ctx.userId}, 'agree', ${NOW.toISOString()})`,
+    );
     // A scorecard's rating against that result (assessment.interview_outcome, AIV-P1-127).
     await ctx.tx.execute(
       sql`insert into assessment.interview_outcome (workspace_id, job_id, scorecard_id, prior_snapshot_id, competency_id,

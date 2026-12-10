@@ -86,6 +86,9 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   'candidate.note': ['YYY', 'YYY', 'Y--', 'Y--'],
   // SAFETY: mutation check: added interviewer to ai_feedback.record -> this matrix failed (AIV-P1-126)
   'ai_feedback.record': ['YYY', 'YYY', 'Y--', '---'],
+  // SAFETY: mutation check: added interviewer to calibration.record -> this matrix failed (AIV-P2-070)
+  'calibration.record': ['YYY', 'YYY', 'Y--', '---'],
+  'calibration.view': ['YYY', 'YYY', 'Y--', '---'],
   'scorecard.submit': ['YYY', 'YYY', 'Y--', 'Y--'],
   // SAFETY: mutation check: added interviewer to interview.schedule -> this matrix failed (AIV-P2-001)
   'interview.schedule': ['YYY', 'YYY', '---', '---'],
@@ -167,6 +170,7 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'interview.view',
     'pack.view',
     'evidence.matrix',
+    'calibration.view',
     'evidence_request.view',
     'audit.export',
     'ranking.export',

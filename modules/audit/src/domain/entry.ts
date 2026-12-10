@@ -154,6 +154,9 @@ export const ACTIONS = [
   'ranking.exported',
   // AIV-P1-382: a person changed their own display name on Your account; the member's user id only, never the name.
   'member.display_name_changed',
+  // AIV-P2-070: a person's view of a candidate in Calibrate (agree, higher or lower); the calibration and job ids and
+  // the view, never the reason, which stays in assessment.calibration_view.
+  'calibration.view_recorded',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

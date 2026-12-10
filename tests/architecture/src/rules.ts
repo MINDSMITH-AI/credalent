@@ -131,6 +131,11 @@ const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
 // another's tables (tables-boundary).
 const AI_FEEDBACK = /\baiFeedback\b|assessment"?\."?ai_feedback\b/;
 const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|quality)|application[/\\]feedback)\.ts$/;
+// AIV-P2-070: a calibration view is a person's judgement for tuning the rubric, never a signal. In the assessment module
+// and the AI package only the calibration files and the schema name the views table.
+const CALIBRATION_VIEW = /\bcalibrationView\b|calibration_view\b/;
+const CALIBRATION_FILE =
+  /[/\\]src[/\\](?:(?:domain|application|infrastructure)[/\\]calibration|infrastructure[/\\]schema)\.ts$/;
 // AIV-P1-199: the candidate's "I have read the guidelines" tick is a request, never a signal. Nothing that scores or ranks
 // (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
 const GUIDELINES_TICK =
@@ -330,6 +335,17 @@ export function findViolations(root: string): Violation[] {
             file: rel,
             detail:
               'only the feedback files and the quality read of the assessment module read AI feedback; nothing that scores or ranks does (AIV-P1-126)',
+          });
+        if (
+          (unit === 'modules/assessment' || unit === 'packages/ai') &&
+          !CALIBRATION_FILE.test(file) &&
+          CALIBRATION_VIEW.test(text)
+        )
+          violations.push({
+            rule: 'calibration-not-ranking',
+            file: rel,
+            detail:
+              'only the calibration files and the schema of the assessment module name calibration views; nothing that scores or ranks reads them (AIV-P2-070)',
           });
         if ((unit === 'modules/assessment' || unit === 'packages/ai') && GUIDELINES_TICK.test(text))
           violations.push({
