@@ -131,21 +131,33 @@ export function RecordSection({
     const decision = m.decision ?? (recordedAt ? record?.choices[m.candidateId] : undefined);
     return decision === 'advance' || decision === 'do_not_advance';
   });
-  const sent = decided.filter((m) => pack.emailed?.includes(m.candidateId)).length;
-  const ready = decided.length - sent;
-  const review =
-    pack.mayDecide &&
-    (ready > 0 ? (
-      <>
-        {t('emailsReady', { count: ready })}{' '}
-        {/* messageHref builds the path from opaque ids, which typed routes cannot check. */}
-        <Link href={messageHref(pack.jobId, { pack: pack.packId }) as Route} className="underline underline-offset-2">
-          {t('reviewSend', { count: ready })}
-        </Link>{' '}
-      </>
-    ) : (
-      sent > 0 && <>{t('emailsSent', { count: sent })} </>
-    ));
+  const emailed = decided.filter((m) => pack.emailed?.includes(m.candidateId)).length;
+  // Failed or bounced (the send log's "Not delivered"): counted apart, never as sent.
+  const failed = decided.filter((m) => pack.notDelivered?.includes(m.candidateId)).length;
+  const ready = decided.length - emailed;
+  // messageHref builds the path from opaque ids, which typed routes cannot check.
+  const messagePage = messageHref(pack.jobId, { pack: pack.packId }) as Route;
+  const review = pack.mayDecide && (
+    <>
+      {ready > 0 && (
+        <>
+          {t('emailsReady', { count: ready })}{' '}
+          <Link href={messagePage} className="underline underline-offset-2">
+            {t('reviewSend', { count: ready })}
+          </Link>{' '}
+        </>
+      )}
+      {ready === 0 && emailed - failed > 0 && <>{t('emailsSent', { count: emailed - failed })} </>}
+      {failed > 0 && (
+        <>
+          {t('emailsNotDelivered', { count: failed })}{' '}
+          <Link href={messagePage} className="underline underline-offset-2">
+            {t('seeNotDelivered')}
+          </Link>{' '}
+        </>
+      )}
+    </>
+  );
   return (
     <section aria-labelledby="record-title">
       <Card>

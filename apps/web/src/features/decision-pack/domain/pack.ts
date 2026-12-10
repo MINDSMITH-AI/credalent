@@ -104,6 +104,8 @@ export type PackPage = {
   nextRound: { n: number; name: string | null } | null;
   /** The members a decision email of this pack was queued for (AIV-P2-073), for those who send them; absent otherwise. */
   emailed?: readonly string[];
+  /** Of those, the members whose email failed or bounced ("Not delivered", AIV-P1-170). */
+  notDelivered?: readonly string[];
 };
 
 /**

@@ -417,19 +417,30 @@ const own = (names: string[]) =>
   });
 
 describe('Overlapping and crafted sends', () => {
-  it('two overlapping own messages at once: one refused by the key and run again queues only the people left', async () => {
+  it('two overlapping own messages: the one the key refuses, run again, queues only the people left', async () => {
     const sendId = uuidv7();
-    const groups = [
-      ['Sara', 'Arjun'],
-      ['Arjun', 'Huda'],
-    ];
-    const results = await Promise.allSettled(groups.map((g) => send(own(g), sendId)));
-    // As the "Send" action does: a send the one-per-person key refused runs once more.
-    for (const [i, r] of results.entries())
-      if (r.status === 'rejected') {
-        expect(r.reason).toMatchObject({ constraint: 'message_candidate_message_key' });
-        await send(own(groups[i] ?? []), sendId);
-      }
+    // The race forced: the first send has queued Sara and Arjun but not committed while the second, past its check of
+    // who already has the message, waits on Arjun's row; the first commits and the key refuses the second.
+    let second: Promise<unknown> = Promise.resolve();
+    await as(AYESHA, w1, async (ctx) => {
+      await sendIn(ctx, { ...own(['Sara', 'Arjun']), sendId });
+      second = send(own(['Arjun', 'Huda']), sendId);
+      second.catch(() => undefined);
+      await expect
+        .poll(
+          async () =>
+            (
+              await admin.execute<{ n: number }>(
+                sql`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like 'insert into "notifications"."message"%'`,
+              )
+            )[0]?.n,
+          { timeout: 10_000 },
+        )
+        .toBe(1);
+    });
+    await expect(second).rejects.toMatchObject({ constraint: 'message_candidate_message_key' });
+    // As the "Send" action does after that refusal (services/message.test.ts): the send runs once more.
+    expect(await send(own(['Arjun', 'Huda']), sendId)).toBe(1);
     const rows = (await queued()).filter((r) => r.caused_by === sendId);
     expect(rows.map((r) => r.candidate_id).toSorted()).toEqual(
       ['Sara', 'Arjun', 'Huda'].map((n) => people[n]).toSorted(),

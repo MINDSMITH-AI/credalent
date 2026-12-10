@@ -230,6 +230,12 @@ async function withPack<T>(
   }
 }
 
+/** The pack's decision emails as the page counts them: who has one, and whose failed or bounced. */
+const emailsOf = (byPerson: Map<string, { status: string }>) => ({
+  emailed: [...byPerson.keys()],
+  notDelivered: [...byPerson].flatMap(([id, e]) => (e.status === 'failed' || e.status === 'bounced' ? [id] : [])),
+});
+
 /** `withPack`'s reads in an open context. */
 async function openPack<T>(
   ctx: WorkspaceContext,
@@ -338,9 +344,11 @@ async function openPack<T>(
       mayPrepare: pack.mayPrepare,
       others: new Set(applicants.map((a) => a.personId)).size - pack.members.length,
       mayDecide: pack.mayDecide,
-      // AIV-P2-073: who already has their decision email, read once; not authorised itself, `getPack` authorised the pack.
+      // AIV-P2-073: who already has their decision email, and whose was not delivered, read once; not authorised itself,
+      // `getPack` authorised the pack.
       ...(pack.mayDecide &&
-        pack.decisions.length > 0 && { emailed: [...(await emailsByCause(ctx, pack.id, DECISION_TEMPLATES)).keys()] }),
+        pack.decisions.length > 0 &&
+        emailsOf(await emailsByCause(ctx, pack.id, DECISION_TEMPLATES))),
       // One record decides the whole pack: every decision has the same author and time.
       decided: pack.decisions[0]
         ? { by: (decidedBy && adders.get(decidedBy)) ?? null, at: pack.decisions[0].decidedAt }

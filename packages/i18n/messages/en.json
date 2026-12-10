@@ -3586,7 +3586,9 @@
       },
       "emailsReady": "{count, plural, one {# decision email is ready.} other {# decision emails are ready.}}",
       "reviewSend": "{count, plural, one {Review and send it} other {Review and send them}}",
-      "emailsSent": "{count, plural, one {Decision email sent to # person.} other {Decision emails sent to # people.}}"
+      "emailsSent": "{count, plural, one {Decision email sent to # person.} other {Decision emails sent to # people.}}",
+      "emailsNotDelivered": "{count, plural, one {# decision email was not delivered.} other {# decision emails were not delivered.}}",
+      "seeNotDelivered": "See who"
     },
     "note": {
       "label": "Note for the hiring owner",

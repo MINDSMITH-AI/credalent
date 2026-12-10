@@ -272,12 +272,13 @@ describe('Scenario: Already decided', () => {
 });
 
 // AIV-P2-073: the line counts the decision emails still unsent; once every one is queued, it says they were sent.
-const reopened = (emailed: string[]) =>
+const reopened = (emailed: string[], notDelivered: string[] = []) =>
   show(
     pack({
       decided: { by: 'Hassan Haddad', at: decidedAt },
       members: pack().members.map((m, i) => ({ ...m, decision: i === 1 ? 'do_not_advance' : 'advance' })),
       emailed,
+      notDelivered,
     }),
   );
 
@@ -294,6 +295,15 @@ describe('Scenario: The pack points to the drafts', () => {
     reopened([SARA, ARJUN, HUDA]);
     expect(screen.getByText(/Decision emails sent to 3 people\./)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Review and send/ })).toBeNull();
+    expect(screen.queryByText(/not delivered/)).toBeNull();
+  });
+
+  it('counts a failed or bounced email as not delivered, never as sent, with a link to see who', () => {
+    reopened([SARA, ARJUN, HUDA], [ARJUN]);
+    expect(screen.getByText(/Decision emails sent to 2 people\. 1 decision email was not delivered\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?pack=${PACK}`,
+    );
   });
 });
 
