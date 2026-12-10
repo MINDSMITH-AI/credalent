@@ -149,7 +149,7 @@ describe('draftGuide (AIV-P2-003)', () => {
     const guide = await draft(p);
     expect(guide.status).toBe('ready');
     if (guide.status !== 'ready') return;
-    expect(guide.promptVersion).toBe('interviews.generateGuide@2');
+    expect(guide.promptVersion).toBe('interviews.generateGuide@3');
     expect(guide.gaps.map((g) => g.competencyId)).toEqual(['c-retrieval', 'c-cost', 'c-arabic']);
     expect(guide.gaps[0]?.questions[0]).toMatchObject({
       text: HOW,

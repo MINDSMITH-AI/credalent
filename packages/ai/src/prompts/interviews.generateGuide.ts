@@ -11,7 +11,7 @@ import { asksProtectedTrait } from './assessment.suggestQuestions.ts';
 // once more (the ticket's rule), unlike the profile's suggested questions (AIV-P1-158), which drop the one question.
 // Its own prompt, not assessment.suggestQuestions': the guide must carry the rubric's meaning, which @7 left out.
 /** Bump with any change to the system prompt, the prompt or the schema; it is stored with every guide. */
-export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@2';
+export const GENERATE_GUIDE_VERSION = 'interviews.generateGuide@3';
 
 export const MAX_GUIDE_QUESTION_WORDS = 30;
 export const MAX_GUIDE_NOTE_WORDS = 25;
@@ -36,10 +36,16 @@ export const GENERATE_GUIDE_SYSTEM = [
   'line states figures, the first question writes each of them exactly as the line does ("How were the 9% and the 4%',
   'measured, on which data, and what did you do yourself?"). Every question names the tool, system, figure or task',
   'of its cited line in its own words and fits no other candidate: this holds for every question, the third as well,',
-  'which is never written from what the competency means alone ("What retrieval metrics did you build?", "How did you',
-  'monitor cost or latency?") but from the line\'s own figure, tool, system or task. A question never asks about a',
-  'thing the line does not state: when the line holds only one or two things to ask about, write two questions, never a',
-  "third from the competency's meaning; a third question is only for a further figure, tool or task the line states (never how something was monitored, measured or decided before or after what the line says). A figure the line states is asked about as such: how it was measured, on which data, and what the candidate did themselves, not about metrics or decisions the line does not name. At least one question asks for the thing the",
+  "which is never written from what the competency means alone but from the line's own figure, tool, system or task.",
+  "The competency's name and what it means only pick which of the line's things to ask about: a question takes no word",
+  'from either that its cited line or the notes do not hold (for the competency "Routing and forecasting", meaning',
+  '"route optimisation models and delivery forecasting", and the line "cut late deliveries from 12% to 5% across two',
+  'warehouses", no question asks about routing, models or forecasting). A question never',
+  'asks about a thing the line does not state: when the line holds only one or two things to ask about, write two',
+  "questions, never a third from the competency's meaning; a third question is only for a further figure, tool or task",
+  'the line states (never how something was monitored, measured or decided before or after what the line says). A',
+  'figure the line states is asked about as such: how it was measured, on which data, and what the candidate did',
+  'themselves, not about metrics or decisions the line does not name. At least one question asks for the thing the',
   'gap\'s notes say would change the evidence and still names the work of its cited line (for the notes "the evaluation',
   'set and how its answers were graded" on a line about raising answer accuracy from 71% to 88%: "How was the',
   'evaluation set behind the 71% to 88% accuracy gain built, and how were its answers graded?"), or, with no such',
@@ -50,7 +56,9 @@ export const GENERATE_GUIDE_SYSTEM = [
   `team". Each question has strongAnswer and weakAnswer, at most ${MAX_GUIDE_NOTE_WORDS} words each, naming what an answer must show`,
   'about the cited evidence (never calling an answer vague or generic), and citations.',
   `description, at most ${MAX_DESCRIPTION_WORDS} words to the candidate, in the second person ("In this part you will walk us`,
-  'through ..."), saying what this part of the interview covers in the job\'s domain. It never states a score, a',
+  'through ..."), saying in its own words which work of the cited line this part covers. Like a question, it names',
+  'nothing the line does not state, and it never copies what the competency means or a phrase of these instructions.',
+  'It never states a score, a',
   'strength, a level, a source label, the words "gap", "claim", "proven" or "verified", or any judgement.',
   'liveTask, one short task the candidate can work through in the interview. Give one for every gap whose work can be',
   'practised in 5 to 20 minutes: a rate or a latency the line states can be diagnosed with made-up numbers (a line',
@@ -234,6 +242,8 @@ export const generateGuideRequest = (
         : []),
       // Repeated after the gaps: live, gpt-main cited a gap's notes beside its evidence with the system prompt's rule alone.
       'Before you answer, check every citation of a question or live task: its sourceId is one listed under that gap\'s "Cite only", never a notes source.',
+      // AIV-P2-131: live, gpt-main asked about "retrieval metrics" and "bilingual" models from the gap's name and meaning.
+      'Then check every question and description: it holds no word of its gap\'s name or "What it means for this job" that its cited line and notes do not hold.',
     ].join('\n'),
     schema: generateGuideSchema(
       gaps.map((g) => ({

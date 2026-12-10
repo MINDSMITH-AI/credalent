@@ -75,12 +75,16 @@ expected:
   text:
     - path: gaps[*].questions[*].text
       some: ['71%', 'evaluation set']
-    # AIV-P2-130: every question, the third included, names a term of its cited line or of the notes' aim.
     # SAFETY: mutation check: reverted the prompt to @1's wording (no rule that every question names its line) -> this check failed in 5 of 5 live passes
     # AIV-P2-130: every question names a term of its own line or of the notes' aim, none a term any retrieval or latency
     # question would hold.
     - path: gaps[*].questions[*].text
       every: ['71%', '88%', support assistant, evaluation set, graded, p95, 4 seconds, rolled back, alert]
+    # AIV-P2-131: no question is written from the competency's meaning ("Eval sets and retrieval metrics", "Cost or
+    # latency work"): his lines name no metric and no cost monitoring.
+    # SAFETY: mutation check: restored the answer recorded under PR #1067 ("What retrieval metrics did you build or use to measure the 71% to 88% accuracy improvement?") -> daniel-novak-two-gaps failed
+    - path: gaps[*].questions[*].text
+      none: [retrieval metrics, monitor cost, cost or latency]
     - path: gaps[*].description
       none: [score, claim, gap, proven, verified, strength]
   judge: >-
