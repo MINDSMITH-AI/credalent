@@ -5,7 +5,7 @@ import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
-import { queueApprovalRequest } from '@/features/rubric';
+import { queueApprovalRequest } from '@/features/rubric/server.ts';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
