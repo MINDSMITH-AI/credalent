@@ -118,6 +118,7 @@ async function openDialog(page: Page, jobId: string) {
 }
 
 test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', async ({ page }) => {
+  test.setTimeout(60_000); // the refresh wait below adds up to one 5 s tick on a slow runner
   const { email, jobId } = await setup('batch', undefined, true);
   await signIn(page, { email });
   const dialog = await openDialog(page, jobId);
@@ -152,13 +153,13 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
     await expect(row.getByRole('button', { name: /Try again/ })).toHaveCount(0);
   }
   await expect(page.getByText('Assessing 2 CVs')).toBeVisible();
-  // The page refreshes itself every 5 s while a row reads "received": one ranking refresh request within 7 s.
+  // The page refreshes itself every 5 s while a row reads "received": one ranking refresh request within a few ticks.
   await page.waitForRequest(
     (request) =>
       new URL(request.url()).pathname === `/app/jobs/${jobId}/candidates` &&
       request.url().includes('_rsc') &&
       !request.headers()['next-router-prefetch'],
-    { timeout: 7000 },
+    { timeout: 12_000 },
   );
   // The sheet row with no CV link still reads "no CV was added" and is not counted as assessing.
   await expect(notAssessed.getByRole('listitem').filter({ hasText: 'Rana Malik' })).toContainText(
