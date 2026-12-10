@@ -53,6 +53,7 @@ The group's server serves both dev and test in non-prod: one environment can sta
 
 1. The metric's last hour: `az monitor metrics list --resource <server id> --metric cpu_percent storage_percent active_connections connections_failed cpu_credits_remaining --interval PT5M --offset 1h -o table`
 2. Connections per role (as an Entra admin): `select usename, count(*) from pg_stat_activity group by usename;` Each environment's roles have a `CONNECTION LIMIT` (`infra/scripts/bootstrap-db.sh`).
+   A page that shows "Something went wrong on our side" right after a deploy, with `credalent.db.sqlstate` `53300` or `err.type` `PoolTimeoutError` on the `request failed` line (the web pool gives up after 10 s, before the server's refusal reaches it), means the app login ran out of its `CONNECTION LIMIT`: the old revision still holds connections. Pools close idle connections after 30 s (`packages/db/src/client.ts`), so it clears within a minute of the old web revision going quiet. The relay login (limit 2) stays tight until #951 or #1158 resize it: the old worker's relay pass and readiness probe never go quiet, so `53300` on `outbox relay pass failed` can last until the old revision is torn down.
 3. Failed connections usually mean a wrong identity or a missing grant after a deploy; check the last migrate job: `az containerapp job execution list -g $RG -n job-credalent-migrate-$ENV -o table`.
 
 Credits below 20% means the server runs at its base CPU soon; storage above 80% grows automatically (`autoGrow`) but costs more.

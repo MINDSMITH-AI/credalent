@@ -123,6 +123,8 @@ const ALLOWED = [
   'credalent.error.route',
   'credalent.error.surface',
   'credalent.error.build',
+  // A failed query's PostgreSQL error code (SQLSTATE), pattern-checked by `sqlState` in this package; never the message.
+  'credalent.db.sqlstate',
   // The HMAC of an email's recipient (AIV-P0-017): the only form of an address that may be logged.
   'notifications.recipient_hash',
   // The HMAC of a website visitor's address on a team-inbox email (AIV-P5-014), the only form of it that may be logged.
