@@ -233,6 +233,7 @@ test('The whole pilot path, in light and dark with axe clean, and nothing is sen
     .getByRole('region', { name: t('ranking.bulk.label') })
     .getByRole('button', { name: t('ranking.bulk.compare.ready') })
     .click();
+  await page.waitForURL(/\/compare\?/);
   await expect(page.getByRole('heading', { level: 1, name: t('compare.title') })).toBeVisible();
   await expectAccessibleInBothThemes(page);
 
