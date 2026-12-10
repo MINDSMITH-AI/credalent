@@ -178,15 +178,12 @@ for (const theme of themes) {
   });
 }
 
-// Since AIV-P1-264 the summary (board S.4) is the first card under the links; the Fit card is under "Full detail".
+// Since AIV-P1-264 the summary (board 5.2c's band) is the first block under the links; the Fit card is under "Full detail".
 test('Scenario: No empty gap above the first card at 1440 px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openProfile(page);
   const links = await page.getByRole('navigation', { name: 'On this page' }).boundingBox();
-  const fit = await page
-    .locator('#glance')
-    .locator('xpath=ancestor::*[contains(@class, "rounded-card")][1]')
-    .boundingBox();
+  const fit = await page.locator('section[aria-labelledby="glance"]').boundingBox();
   // The column's own gap (24 px) and nothing more.
   expect((fit?.y ?? 0) - ((links?.y ?? 0) + (links?.height ?? 0))).toBeLessThanOrEqual(26);
 });

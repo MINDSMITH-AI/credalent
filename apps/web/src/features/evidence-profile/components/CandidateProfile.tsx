@@ -1,18 +1,23 @@
 'use client';
-// AIV-P1-264: the page is Simple mode's "Candidate at a glance", board S.4
-// (docs/01-design/artboards/SimpleCandidate.dc.html): the header, the summary, then "Why", "Where {name} stands" and
-// "Ask in the interview" beside "Skills" and "The proof behind it" (Glance.tsx, SuggestedQuestions, EvidenceCards, each
-// with its deviations). Deviations here:
+// Candidate profile redesign: the page is board 5.2c (docs/01-design/artboards/CandidateNew.dc.html): the header, the ink
+// band (Glance.tsx), "Against what the job needs" (AgainstNeed.tsx), "How the score got here" (ScoreTimeline.tsx), then
+// "Why", "Ask in the interview" and "Notes" beside "The evidence behind it" (EvidenceCards.tsx), each with its deviations.
+// It replaces AIV-P1-264's Simple mode page (board S.4), whose "Where {name} stands" and "Skills" the board does not draw:
+// the rank is a figure of the band, and the skills are the rows of "Against what the job needs". Deviations here:
+// - the board's "Ask Credalent" button and assistant panel, search box and "Synthetic demo data" chip are the shell's
+//   (AIV-P2-028 for the panel);
 // - the header keeps "Previous candidate", "Next candidate" and "Start interview" or "Open scorecard" beside "Compare
 //   with #2 and #3" (AIV-P1-165 §11, §12), and the job line adds the application's stage and "Correct name";
 // - "Compare with #2 and #3" compares with the two highest-ranked other assessed candidates, so a candidate who is not
 //   #1 reads "Compare with #1 and #2"; none is offered before the candidate is assessed;
 // - "On this page" links each section, which the board does not draw (AIV-P1-165 §11);
-// - no Credalent assistant panel: AIV-P2-028 (#142);
-// - below the proof, "Full detail" keeps today's page, which the board does not draw: the fit with the full
-//   ScoreWithUncertainty line and "Why they are ranked here", "Against what the job needs", listed profiles, the
-//   interview history and score changes (AIV-P1-046), notes, duplicate notes and their resolution (on the evidence
-//   cards), "Correct name", the CV's status and "Try again", and "Across your jobs". Its deviations follow.
+// - below the evidence, "Full detail" keeps what the board does not draw: the fit with the full ScoreWithUncertainty
+//   line and "Why they are ranked here" with its cited phrases (every score cites its evidence, AGENTS.md 1.6), listed
+//   profiles, duplicate notes and their resolution (on the evidence cards), "Correct name", the CV's status and "Try
+//   again", and "Across your jobs". Its deviations follow;
+// - "Notes" (NotesPanel) is a card in the left column, as the board draws it, with its own team-notes controls;
+// - "The evidence behind it" is EvidenceCards' accordion, one card per competency with its sources, limits and cited
+//   words, not the board's one-line rows, because a score must show the exact source it rests on (AGENTS.md 1.6).
 // Deviation (AIV-P1-202): "Correct name" sits after the job line in the shared header, not beside the name.
 // Deviation (AIV-P1-165 §15): copy follows the plain-words pass ("scoring guide", "evidence score", provenance in
 // plain words, "N of 100"), not the artboard's terms.
@@ -52,9 +57,9 @@ import { AgainstNeed } from './AgainstNeed.tsx';
 import { CorrectName } from './CorrectName.tsx';
 import { CvStatusLine } from './CvStatusLine.tsx';
 import { EvidenceCards } from './EvidenceCards.tsx';
-import { CompareLink, GlanceActions, GlanceSummary, GlanceWhy, SkillBars, WhereTheyStand } from './Glance.tsx';
+import { CompareLink, GlanceActions, GlanceSummary, GlanceWhy } from './Glance.tsx';
 import { ListedProfiles } from './ListedProfiles.tsx';
-import { ScoreHistory } from './ScoreHistory.tsx';
+import { ScoreTimeline } from './ScoreTimeline.tsx';
 
 // Deviation (AIV-P1-256, owner's word, 4 Dec 2026): the Fit card opens with one status line (the shared StatusBadge:
 // icon, words and colour), the same as on the candidate's ranking row. The artboard draws none on the fit block. It is
@@ -107,9 +112,8 @@ import { ScoreHistory } from './ScoreHistory.tsx';
 //   artboard does not draw;
 // - "Needs live verification" is the page's `children`, SuggestedQuestions (AIV-P1-113), headed "Interview questions"
 //   (AIV-P1-165 §11), with its own deviations;
-// - "Interview history and score changes" (ScoreHistory) and "Across your roles" (AcrossJobs, headed "Across your
-//   jobs") are full-width cards under "Interview questions", not a right column (AIV-P1-046), each with its own deviations;
-// - "Notes" (NotesPanel, AIV-P1-208) is a full-width card below the interview history, which the artboard does not draw;
+// - the score history (AIV-P1-046) is ScoreTimeline, "How the score got here", and "Across your roles" (AcrossJobs, headed
+//   "Across your jobs") is a full-width card in "Full detail" (AIV-P1-046), each with its own deviations;
 // - a GitHub profile the CV lists that could not be read is a claim card under the evidence (ListedProfiles,
 //   AIV-P1-179), with its own deviations;
 // - no Credalent assistant panel or "Ask Credalent": AIV-P2-028 (#142); the sidebar, search and top bar are the shell's;
@@ -123,7 +127,6 @@ type GlanceData = { row: CandidateRow | null; rows: CandidateRow[] };
 /** The "On this page" label of each section: Simple mode's headings, then the full detail's. */
 const INDEX_LABEL = {
   questions: 'evidenceProfile.simple.ask',
-  skills: 'evidenceProfile.simple.skills',
   evidence: 'evidenceProfile.simple.proof',
   detail: 'evidenceProfile.simple.detail',
   needs: 'candidateProfile.index.needs',
@@ -155,7 +158,7 @@ export function CandidateProfile({
   onArchive,
 }: {
   view: CandidateProfileView;
-  /** Simple mode's summary, "Why", "Where {name} stands" and "Skills" read the job's ranking (AIV-P1-264). */
+  /** Simple mode's summary, the band and "Why" read the job's ranking (AIV-P1-264). */
   glance?: GlanceData;
   /** The server's answer to whether this member may open Candidates (all jobs). */
   linkCandidates?: boolean;
@@ -177,7 +180,7 @@ export function CandidateProfile({
   banner?: ReactNode;
   /** "Interview questions"; absent when the candidate has no result on the approved rubric. */
   children?: ReactNode;
-  /** "Interview history and score changes" (AIV-P1-046), newest first; none drawn while it is empty. */
+  /** "How the score got here" (AIV-P1-046), newest first; none drawn while it is empty. */
   history?: HistoryView | null | undefined;
   /** "Notes" (AIV-P1-208), the job's team notes on the candidate; absent with no workspace. */
   notes?: ReactNode;
@@ -267,7 +270,6 @@ export function CandidateProfile({
             {SECTIONS.filter(
               (section) =>
                 section === 'detail' ||
-                (section === 'skills' && Boolean(score?.skills.length)) ||
                 (section === 'needs' && view.needs.length > 0) ||
                 (section === 'evidence' && (view.competencies.length > 0 || view.notes.length > 0)) ||
                 (section === 'questions' && Boolean(children)) ||
@@ -308,14 +310,15 @@ export function CandidateProfile({
             )
           }
         />
+        {view.needs.length > 0 && <AgainstNeed rows={view.needs} />}
+        {history && history.length > 0 && <ScoreTimeline steps={history} headingId="history" />}
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-6">
             {score && <GlanceWhy skills={score.skills} />}
-            {score && glance.row && <WhereTheyStand rows={glance.rows} personId={glance.row.personId} name={name} />}
             {children}
+            {notes}
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            {score && score.skills.length > 0 && <SkillBars skills={score.skills} />}
             {(view.competencies.length > 0 || view.notes.length > 0) && (
               <EvidenceCards
                 cards={view.competencies}
@@ -374,7 +377,6 @@ export function CandidateProfile({
               {t('candidateProfile.uncited', { count: view.uncitedLinkCount })}
             </p>
           )}
-          {view.needs.length > 0 && <AgainstNeed rows={view.needs} />}
           {(view.listedProfiles.length > 0 || view.unavailableRepositories.length > 0) && (
             <ListedProfiles
               claims={view.listedProfiles}
@@ -382,10 +384,6 @@ export function CandidateProfile({
               onRequestEvidence={actions?.requestEvidence ?? null}
             />
           )}
-          {history && history.length > 0 && (
-            <ScoreHistory steps={history} title={t('candidateProfile.history.title')} headingId="history" />
-          )}
-          {notes}
           {roles && roles.jobs.length > 0 && <AcrossJobs roles={roles} />}
         </section>
       </div>

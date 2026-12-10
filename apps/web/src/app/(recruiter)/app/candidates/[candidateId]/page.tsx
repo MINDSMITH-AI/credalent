@@ -48,7 +48,7 @@ export default async function CandidateProfilePage({
   const notes = await loadNotes(candidateId, profile.jobId);
   // The job's ranking as its page lists it (AIV-P1-165 §11, §12): its order is Previous and Next, and this
   // candidate's row is what "Invite to interview", "Add to shortlist" and "Start interview" act on, and its rows are
-  // Simple mode's "#1 of 21" and "Where {name} stands" (AIV-P1-264). The ranking
+  // Simple mode's "#1 of 21" (AIV-P1-264). The ranking
   // gives the bulk actions to admins and recruiters only, decided on the server (AGENTS.md 1.3).
   // shortcut: reads the whole ranking, as its page does, to place one candidate in it; add a neighbours read to
   // assessment if a job's ranking grows past ~500.

@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { HistoryView } from '../domain/history.ts';
+import { ScoreTimeline } from './ScoreTimeline.tsx';
+
+// Candidate profile redesign (board 5.2c): "How the score got here". Synthetic cast only (ids opaque).
+afterEach(cleanup);
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+const show = (steps: HistoryView) =>
+  render(
+    <IntlProvider {...intl}>
+      <ScoreTimeline steps={steps} headingId="history" />
+    </IntlProvider>,
+  );
+
+const INTERVIEW: Extract<HistoryView[number], { kind: 'interview' }> = {
+  kind: 'interview',
+  at: '2026-11-14T09:00:00.000Z',
+  actor: { kind: 'you' },
+  round: { round: 1, roundName: null },
+  from: 55,
+  to: 67,
+  changes: [
+    { name: 'LLM systems in production', from: 'supporting', to: 'medium', note: 'Walked through the refusal path.' },
+  ],
+};
+// Newest first, as the history is stored.
+const STEPS: HistoryView = [
+  INTERVIEW,
+  {
+    kind: 'assessed',
+    at: '2026-11-12T09:00:00.000Z',
+    actor: { kind: 'credalent' },
+    from: 55,
+    to: 58,
+    cause: 'evidence',
+  },
+  { kind: 'assessed', at: '2026-11-10T09:00:00.000Z', actor: { kind: 'credalent' }, from: null, to: 55, cause: null },
+];
+
+describe('Scenario: How the score got here', () => {
+  it('runs from the first step to the last, with the span in days and the backed score only', () => {
+    show(STEPS);
+    expect(screen.getByRole('heading', { level: 2, name: 'How the score got here' })).toBeTruthy();
+    expect(screen.getAllByText('55 → 67')).toHaveLength(2); // the header, and the open last step
+    screen.getByText('in 4 days');
+    screen.getByRole('img', { name: 'Score over time, backed by evidence: 55, 58, 67' });
+    const steps = within(screen.getByRole('list', { name: 'Steps of the score' })).getAllByRole('button');
+    expect(steps.map((b) => b.textContent)).toEqual([
+      expect.stringContaining('First assessment'),
+      expect.stringContaining('Evidence'),
+      expect.stringContaining('Round 1'),
+    ]);
+  });
+
+  it('opens the last step, and a click on another shows its own words and source', () => {
+    show(STEPS);
+    const [cv, , round] = within(screen.getByRole('list', { name: 'Steps of the score' })).getAllByRole('button');
+    expect(round?.getAttribute('aria-pressed')).toBe('true');
+    screen.getByText(/^LLM systems in production: Supporting to Medium\./);
+    screen.getByText('+12 points');
+    screen.getByText('Source: the interviewer’s scorecard');
+    fireEvent.click(cv as HTMLElement);
+    expect(cv?.getAttribute('aria-pressed')).toBe('true');
+    screen.getByText('First assessment against the scoring guide, with evidence already mapped.');
+    screen.getByText('Starting point');
+    screen.getByText('Source: evidence mapped to the scoring guide');
+    expect(screen.queryByText('Source: the CV')).toBeNull();
+  });
+
+  it('a step that moved the score down says so in words, never by colour alone', () => {
+    show([{ ...INTERVIEW, from: 67, to: 60, changes: [] }]);
+    screen.getByText('−7 points');
+  });
+
+  // SAFETY: mutation check: `to === 0` dropped from the "CV read" test -> this test failed
+  it('"CV read", sourced to the CV, only where nothing is backed yet', () => {
+    show([
+      {
+        kind: 'assessed',
+        at: '2026-11-10T09:00:00.000Z',
+        actor: { kind: 'credalent' },
+        from: null,
+        to: 0,
+        cause: null,
+      },
+    ]);
+    screen.getByText('Source: the CV');
+    expect(screen.getAllByText('CV read').length).toBeGreaterThan(0);
+  });
+});
