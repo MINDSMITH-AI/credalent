@@ -339,6 +339,7 @@ export async function mapEvidence(
     return {
       rubric,
       unmapped,
+      unmatched,
       dropsUnmatched,
       grades: await reads.listGrades(workspaceId, candidateId, rubric.id),
       readOf,
@@ -442,7 +443,11 @@ export async function mapEvidence(
   const texts = new Map(fitting.map((s) => [s.id, s.text]));
   const modelLinks = modelLinksOf(runSources, (sourceId) => texts.get(sourceId) ?? '');
   const competencyIds = rubric.competencies.map((c) => c.id);
-  const mapGrades: MapGrade[] = grades.map((g) => ({ ...g, sourceId: g.repositorySourceId }));
+  // A scan of a repository with no commit matched to the candidate says nothing about them (AIV-P1-459): it backs no
+  // link and no gap cites its coverage. The model still sees its lines, so the source's fingerprint is unchanged.
+  const mapGrades: MapGrade[] = grades
+    .filter((g) => !snapshot.unmatched.has(g.repositorySourceId))
+    .map((g) => ({ ...g, sourceId: g.repositorySourceId }));
   // shortcut: a request's competency ids are the rubric version's it was sent under; a portal source maps to nothing
   // after a re-approval that gives competencies new ids. Carry the ids across versions if pilot rubrics change mid-request.
   const guarded = guardLinks({

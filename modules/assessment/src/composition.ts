@@ -250,6 +250,9 @@ export const createCappedRescoreJob = (config: ReassessConfig) =>
 export const createCvLineRescoreJob = (config: ReassessConfig) =>
   reassessJob(config, 'every', 'Re-assessed so one CV line widens "up to" once.');
 
+/** Why a score fell when a repository with no commit matched to the candidate stopped counting (AIV-P1-459). */
+const UNMATCHED_AUTHORSHIP_NOTE = 'Authorship unclear: no commits matched; evidence no longer counted';
+
 /**
  * The `assessment` queue's worker jobs (AIV-P1-031): each scores the candidates an event touches against the job's
  * approved rubric version and stores a result only when it changed, as the system in the envelope's workspace.
@@ -259,9 +262,6 @@ export const createCvLineRescoreJob = (config: ReassessConfig) =>
  * without a model) with the person's identifiers redacted. The jobs, evidence, intake and candidates reads come from the
  * worker's composition root.
  */
-/** Why a score fell when a repository with no commit matched to the candidate stopped counting (AIV-P1-459). */
-export const UNMATCHED_AUTHORSHIP_NOTE = 'Authorship unclear: no commits matched; evidence no longer counted';
-
 export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>[] {
   const ports = workerPorts(config);
   return [

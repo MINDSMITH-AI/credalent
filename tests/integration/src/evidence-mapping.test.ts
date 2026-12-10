@@ -1990,7 +1990,8 @@ describe('Feature: A repository with no commits matched to the candidate counts 
     changes: [],
   });
 
-  // SAFETY: mutation check: `numerator <= 0 ||` dropped from classifyAuthorship (0 authored is 'minor' again) -> this test failed (a Supporting link and a claim were stored)
+  // SAFETY: mutation check: `numerator <= 0 ||` dropped from classifyAuthorship (0 authored is 'minor' again) -> this test failed (two Supporting links were stored)
+  // SAFETY: mutation check: dropped the unmatched filter from mapGrades in mapEvidence -> this test failed (a gap cited the scan's coverage)
   it('Scenario: An unmatched read adds nothing to any competency', async () => {
     approved = { [JOB]: V1 };
     const youssef = await newCandidate('Youssef Aziz', 'youssef.aziz.unmatched@example.com');
@@ -2001,6 +2002,9 @@ describe('Feature: A repository with no commits matched to the candidate counts 
     expect(await runsFor(w1, youssef, JOB)).toBe(1);
     expect(await stored(youssef)).toEqual([]);
     expect(await scoreOf(youssef)).toMatchObject({ backedScore: 0, upperBound: 0 });
+    // Its skill scan is not read either: every gap is plain "no evidence", none citing what the scan inspected.
+    const mapping = await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, youssef, JOB));
+    expect(mapping?.gaps.map((g) => [g.kind, g.coverage])).toEqual(competencies.map(() => ['no_evidence', null]));
     // Nothing counted before, so the score change is not audited as a dropped repository.
     const events = await mappedEvents(youssef);
     expect(events).toHaveLength(1);
