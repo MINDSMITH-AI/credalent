@@ -12,7 +12,7 @@ const labels: RoleRequestLabels = {
   close: 'Close',
   name: 'Your name',
   email: 'Work email',
-  role: 'Role',
+  role: 'Job',
   rolePlaceholder: 'For example, Actuarial analyst',
   note: 'Anything we should know',
   optional: 'Optional',

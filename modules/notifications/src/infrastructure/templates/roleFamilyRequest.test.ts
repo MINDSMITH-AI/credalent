@@ -29,7 +29,7 @@ describe('role-family-request template', () => {
         '',
         'A visitor used “Tell us the role you need” on the website. Reply to this email to answer them within two working days.',
         '',
-        'Role: Actuarial analyst',
+        'Job: Actuarial analyst',
         'Name: Nadia Rahman',
         'Work email: nadia.rahman@example.com',
         '',

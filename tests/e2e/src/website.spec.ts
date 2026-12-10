@@ -321,11 +321,11 @@ test('Scenario: Requesting a role family, by keyboard; the form and the thanks p
 test('Scenario: Validation: sending without a work email says so, and keeps what was typed', async ({ page }) => {
   const dialog = await openRequest(page);
   await dialog.getByLabel('Your name').fill('Nadia Rahman');
-  await dialog.getByLabel('Role').fill('Actuarial analyst');
+  await dialog.getByLabel('Job').fill('Actuarial analyst');
   await dialog.getByRole('button', { name: 'Send' }).click();
   await expect(dialog.getByText('Enter a valid email address.')).toBeVisible();
   await expect(dialog.getByLabel('Work email')).toHaveAttribute('aria-invalid', 'true');
-  await expect(dialog.getByLabel('Role')).toHaveValue('Actuarial analyst');
+  await expect(dialog.getByLabel('Job')).toHaveValue('Actuarial analyst');
   await expectAccessible(page);
 });
 

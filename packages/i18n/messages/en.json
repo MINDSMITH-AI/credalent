@@ -101,11 +101,11 @@
       "request": {
         "button": "Tell us the role you need",
         "title": "Tell us the role you need",
-        "description": "We read every request and tell you whether Credalent can judge that role fairly.",
+        "description": "We read every request and tell you whether Credalent can judge that job fairly.",
         "close": "Close",
         "name": "Your name",
         "email": "Work email",
-        "role": "Role",
+        "role": "Job",
         "rolePlaceholder": "For example, Actuarial analyst",
         "note": "Anything we should know",
         "optional": "Optional",
@@ -117,7 +117,7 @@
         "errors": {
           "name": "Enter your name.",
           "email": "Enter a valid email address.",
-          "role": "Enter the role you need.",
+          "role": "Enter the job you hire for.",
           "note": "Keep the note to {max, number} characters."
         }
       }
@@ -2918,7 +2918,7 @@
       "sentBy": "Sent from the Credalent website",
       "heading": "A new job family was requested",
       "intro": "A visitor used “Tell us the role you need” on the website. Reply to this email to answer them within two working days.",
-      "role": "Role",
+      "role": "Job",
       "name": "Name",
       "email": "Work email",
       "note": "Their note:"
