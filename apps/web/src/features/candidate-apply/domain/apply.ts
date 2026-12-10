@@ -109,9 +109,11 @@ export type ApplyModel = {
   /** Each field's message after a refused send; empty before the first send. */
   errors: Partial<Record<ApplyField, ApplyErrorKey>>;
   /** The server's refusal of the last send, or null. */
-  failure: Exclude<Extract<SendResult, { ok: false }>['error'], 'cvNotAccepted'> | null;
-  /** The day applications closed, with the `closed` failure (AIV-P3-017). */
-  closedOn: string | null;
+  failure:
+    | Exclude<Extract<SendResult, { ok: false }>['error'], 'cvNotAccepted' | 'closed'>
+    // AIV-P3-017: the job's close day passed; the day travels with the refusal, so the two cannot drift apart.
+    | { closedOn: string }
+    | null;
   /** `signedOut`: the session ended, so the chosen CV was not uploaded; it stays until a file is chosen again. */
   upload: DirectUpload | { phase: 'error'; message: 'signedOut' | CvFileError };
   /** The CV being uploaded or uploaded, shown with Remove; null when none (or when it was refused). */

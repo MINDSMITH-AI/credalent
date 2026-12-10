@@ -13,12 +13,15 @@ export function ApplicationDaysFields({
   closeOn,
   onChange,
   invalid = false,
+  errorId,
 }: {
   openOn: string;
   closeOn: string;
   onChange: (field: Field, value: string) => void;
   /** The close day was refused (before the open day, or past when publishing); the message is shown by the form. */
   invalid?: boolean;
+  /** The id of the form's message saying why, which the close field is then described by. */
+  errorId?: string;
 }) {
   const t = useTranslations('applicationDates');
   const id = useId();
@@ -44,7 +47,7 @@ export function ApplicationDaysFields({
           <Input
             id={`${id}-close`}
             type="date"
-            aria-describedby={`${id}-help`}
+            aria-describedby={invalid && errorId ? `${id}-help ${errorId}` : `${id}-help`}
             aria-invalid={invalid || undefined}
             value={closeOn}
             onChange={(event) => onChange('applicationsCloseOn', event.target.value)}

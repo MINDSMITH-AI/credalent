@@ -63,6 +63,12 @@ describe('Edit job details (AIV-P1-207)', () => {
     expect((screen.getByLabelText('Applications open') as HTMLInputElement).value).toBe('2026-12-14');
     expect((screen.getByLabelText('Applications close') as HTMLInputElement).value).toBe('2026-12-31');
     expect(screen.getByRole('alert').textContent).toBe('The closing day cannot be before the opening day.');
-    expect(screen.getByLabelText('Applications close').getAttribute('aria-invalid')).toBe('true');
+    const close = screen.getByLabelText('Applications close');
+    expect(close.getAttribute('aria-invalid')).toBe('true');
+    // The close field is described by the message saying why.
+    const described = (close.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(
+      'The closing day cannot be before the opening day.',
+    );
   });
 });

@@ -424,6 +424,7 @@ describe('Feature: Application open and close dates on a job', () => {
     await expect(edit({ applicationsOpenOn: '2027-01-10', applicationsCloseOn: '2027-01-05' })).rejects.toThrow(
       'The closing day cannot be before the opening day.',
     );
+    expect(await entries()).toEqual(before);
     await asAyesha((ctx) => dated.unpublishJob(ctx, sre));
     const unpublished = await entries();
     await expect(asAyesha((ctx) => dated.publishJob(ctx, sre, { publicDescriptor: 'An AI start-up' }))).rejects.toThrow(

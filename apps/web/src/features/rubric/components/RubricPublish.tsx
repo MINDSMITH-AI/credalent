@@ -29,6 +29,7 @@ export function RubricPublish({ publication, publish }: Props) {
   const descriptorId = useId();
   const hintId = useId();
   const reasonId = useId();
+  const daysErrorId = useId();
   const descriptor = publish.descriptor.trim();
 
   return (
@@ -67,13 +68,13 @@ export function RubricPublish({ publication, publish }: Props) {
             cancelLabel={t('cancel')}
             footer={t('footer')}
             errorMessage={
-              publish.status === 'descriptor'
-                ? t('descriptorError', { max: PUBLIC_DESCRIPTOR_MAX })
-                : publish.status === 'daysOrder'
-                  ? tDays('orderError')
-                  : publish.status === 'closePast'
-                    ? tDays('pastError')
-                    : t('failed')
+              publish.status === 'descriptor' ? (
+                t('descriptorError', { max: PUBLIC_DESCRIPTOR_MAX })
+              ) : publish.status === 'daysOrder' || publish.status === 'closePast' ? (
+                <span id={daysErrorId}>{tDays(publish.status === 'daysOrder' ? 'orderError' : 'pastError')}</span>
+              ) : (
+                t('failed')
+              )
             }
             onConfirm={publish.onPublish}
             onCancel={publish.onCancel}
@@ -101,6 +102,7 @@ export function RubricPublish({ publication, publish }: Props) {
                 closeOn={publish.days.applicationsCloseOn}
                 onChange={publish.onDay}
                 invalid={publish.status === 'daysOrder' || publish.status === 'closePast'}
+                errorId={daysErrorId}
               />
             </div>
           </PreviewBanner>

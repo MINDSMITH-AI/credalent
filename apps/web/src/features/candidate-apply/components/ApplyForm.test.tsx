@@ -19,7 +19,6 @@ const model = (patch: Partial<ApplyModel> = {}): ApplyModel => ({
   values: { fullName: '', location: '', workLinks: ['', ''], consent: false },
   errors: {},
   failure: null,
-  closedOn: null,
   upload: { phase: 'idle' },
   file: null,
   accept: '.pdf,.docx',
@@ -165,7 +164,7 @@ describe('ApplyForm', () => {
   });
 
   it('AIV-P3-017: a form sent after the close day says so, with the day, and that nothing was sent', () => {
-    show(model({ failure: 'closed', closedOn: '2026-12-31' }));
+    show(model({ failure: { closedOn: '2026-12-31' } }));
     expect(screen.getByRole('alert').textContent).toBe(
       'Applications for this job closed on 31 December 2026. Your application was not sent.',
     );

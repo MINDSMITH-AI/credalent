@@ -117,12 +117,10 @@ export function ApplyForm({ title, slug, competencies, email, model }: Props) {
       >
         {model.failure && (
           <p role="alert" className="text-body font-semibold text-text">
-            {model.failure === 'accountChanged'
-              ? t('errors.accountChanged', { email })
-              : model.failure === 'closed'
-                ? model.closedOn
-                  ? tDays('lateSend', { day: dayAsDate(model.closedOn) })
-                  : t('errors.gone')
+            {typeof model.failure === 'object'
+              ? tDays('lateSend', { day: dayAsDate(model.failure.closedOn) })
+              : model.failure === 'accountChanged'
+                ? t('errors.accountChanged', { email })
                 : t(`errors.${model.failure === 'invalid' ? 'failed' : model.failure}`)}
             {(model.failure === 'accountNeeded' || model.failure === 'accountChanged') && (
               <>

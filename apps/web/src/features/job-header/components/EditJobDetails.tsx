@@ -129,10 +129,11 @@ export function EditJobDetails({
           closeOn={view.values.applicationsCloseOn}
           onChange={view.onChange}
           invalid={view.failed === 'daysOrder'}
+          errorId={`${id}-failed`}
         />
         <DialogFooter>
           {view.failed && (
-            <p role="alert" className="w-full text-meta text-err-text">
+            <p id={`${id}-failed`} role="alert" className="w-full text-meta text-err-text">
               {view.failed === 'saveForbidden'
                 ? ta('saveForbidden')
                 : view.failed === 'daysOrder'

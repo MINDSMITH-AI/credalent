@@ -118,7 +118,10 @@ describe('Feature: Publish a job on the candidate site (AIV-P1-015)', () => {
       show(publication(), refused);
       await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
       expect((await screen.findByRole('alert')).textContent).toContain(words);
-      expect(screen.getByLabelText('Applications close').getAttribute('aria-invalid')).toBe('true');
+      const close = screen.getByLabelText('Applications close');
+      expect(close.getAttribute('aria-invalid')).toBe('true');
+      const described = (close.getAttribute('aria-describedby') ?? '').split(' ');
+      expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(words);
       cleanup();
     }
   });

@@ -130,6 +130,13 @@ describe('Scenario: No raw personal data in before and after', () => {
     expect(() => assertValidEntry(merged({}, { decidedOn: '2026-11-18' }))).toThrow(new AuditError('personal_data'));
   });
 
+  // SAFETY: mutation check: DAY_VALUES looked up without entry.action (every action's day keys) -> this test failed
+  it('AIV-P3-017: a day key under any other action is still refused as phone-like', () => {
+    expect(() => assertValidEntry(merged({}, { applicationsCloseOn: '2026-12-31' }))).toThrow(
+      new AuditError('personal_data'),
+    );
+  });
+
   // SAFETY: mutation check: accepted any value under a day key (no day schema) -> this test failed (the phone number passed)
   it('AIV-P3-017: the application days are days by their own schema; anything else in them, or beside them, is refused', () => {
     const none = { applicationsOpenOn: null, applicationsCloseOn: null };
