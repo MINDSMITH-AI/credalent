@@ -1,10 +1,10 @@
 'use server';
 
 import { log } from '@credalent/observability';
-import { unstable_rethrow } from 'next/navigation';
+import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getTaskLinks } from '@/server/interviews';
 import { publicEntry } from '@/server/publicEntry';
-import { taskActionSchema, type TaskResult } from '../domain/liveTask.ts';
+import { assistActionSchema, taskActionSchema, type AssistOutcome, type TaskResult } from '../domain/liveTask.ts';
 import { taskAllowed } from './limit.ts';
 
 /**
@@ -38,6 +38,33 @@ export const taskLinkAction = publicEntry(
       log.error(
         { area: 'live-task', 'error.type': error instanceof Error ? error.name : 'unknown' },
         'live task answer not saved',
+      );
+      return { status: 'failed' };
+    }
+  },
+);
+
+/**
+ * The AI helper on an AI-allowed live task (AIV-P2-056): the token and the prompt, nothing else. A task that does not
+ * allow AI (or is not opened yet), a link that is closed or answered, and a malformed input are refused with 403 before
+ * any model call. The
+ * prompt and the reply reach no log (AGENTS.md 1.2): a failure is logged by its error's name only.
+ */
+export const assistantAction = publicEntry(
+  "the link's token is the only credential: it asks the AI helper on its own AI-allowed live task only, in its workspace",
+  async (input: unknown): Promise<AssistOutcome> => {
+    if (!(await taskAllowed())) return { status: 'limited' };
+    const parsed = assistActionSchema.safeParse(input);
+    if (!parsed.success) forbidden();
+    try {
+      const outcome = await getTaskLinks().askLiveTaskAssistant(parsed.data.token, parsed.data.prompt);
+      // SAFETY: a task that does not allow AI, or a link no longer open, has no helper: no model call was made; a 403.
+      return outcome.status === 'refused' || outcome.status === 'gone' ? forbidden() : outcome;
+    } catch (error) {
+      unstable_rethrow(error);
+      log.error(
+        { area: 'live-task', 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'live task assistant failed',
       );
       return { status: 'failed' };
     }

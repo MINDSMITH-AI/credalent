@@ -83,6 +83,7 @@ function setup(over: Partial<SubmitPorts> = {}, row = interview(), draft: Scorec
       calls.push('apply and audit');
       return { id: id(71) };
     }),
+    tasksFor: () => ({ forInterview: async () => [], trails: async () => [] }),
     ...over,
   } satisfies SubmitPorts;
   return { submit: submitUseCases(ports).submitScorecard, store, ports, calls };
@@ -113,6 +114,67 @@ describe('Scenario: Submitting applies the change', () => {
       idempotencyKey: id(60),
       writeUpItemIds: [id(80)],
     });
+  });
+
+  // AIV-P2-056: the task's answer and the AI helper's trail are part of the note's evidence; the rating still counts alone.
+  it('records the live task on the rated competency with its answer, its time and the AI helper trail', async () => {
+    const opened = new Date(NOW.getTime() - 20 * 60_000);
+    const attempt = {
+      id: id(90),
+      workspaceId: 'w1',
+      interviewId: id(60),
+      jobId: JOB.jobId,
+      competencyId: RETRIEVAL,
+      title: 'Check the eval set',
+      scenario: 'Synthetic scenario.',
+      aiPolicy: 'allowed_with_disclosure' as const,
+      minutes: 10,
+      tokenHash: 'a'.repeat(64),
+      status: 'submitted' as const,
+      revealedAt: opened,
+      openedAt: opened,
+      submittedAt: new Date(opened.getTime() + 520_000),
+      closesAt: NOW,
+      extraMinutes: 0,
+      timeRequestedAt: null,
+      answer: 'Group the misses by retrieval and by grading.',
+      answerFormat: 'text' as const,
+      disclosure: 'Asked the helper to group the misses.',
+    };
+    const turn = {
+      id: id(91),
+      workspaceId: 'w1',
+      attemptId: id(90),
+      sequence: 1,
+      prompt: 'Group these misses by cause',
+      reply: 'Retrieval misses and grading misses.',
+      inputTokens: 300,
+      outputTokens: 40,
+      at: new Date(opened.getTime() + 65_000),
+    };
+    const record = vi.fn<SubmitPorts['recordSummaryEvidence']>(async () => ({ itemIds: [id(80)] }));
+    const { submit } = setup({
+      recordSummaryEvidence: record,
+      tasksFor: () => ({ forInterview: async () => [attempt], trails: async () => [turn] }),
+    });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    const excerpt = record.mock.calls[0]?.[1].items[0]?.excerpt;
+    expect(excerpt).toBe(
+      [
+        NOTE,
+        '',
+        'Live task "Check the eval set", answered in 8 min 40 s.',
+        'AI use allowed for this task. Using it is not a mark against the candidate.',
+        'Answer (text):',
+        'Group the misses by retrieval and by grading.',
+        "AI use, in the candidate's words: Asked the helper to group the misses.",
+        'AI helper: 1 prompt.',
+        'At 1 min 5 s, prompt: Group these misses by cause',
+        'Reply: Retrieval misses and grading misses.',
+      ].join('\n'),
+    );
+    // The rating, never the answer, sets the strength and level.
+    expect(record.mock.calls[0]?.[1].items[0]).toMatchObject({ strength: 'medium', level: 3 });
   });
 
   // SAFETY: mutation check: removed closeLinks from submitScorecard -> this test failed (the candidate's link stayed open)

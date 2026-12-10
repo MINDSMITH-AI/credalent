@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { LiveTaskStore } from '../application/liveTasks.ts';
-import { interview, liveTaskAttempt, liveTaskLibrary } from './schema.ts';
+import { interview, liveTaskAttempt, liveTaskLibrary, liveTaskPrompt } from './schema.ts';
 
 /** Live tasks (AIV-P2-055) over a workspace-scoped transaction: the workspace filter, then row-level security. */
 export function liveTaskStore(tx: Tx): LiveTaskStore {
@@ -11,6 +11,14 @@ export function liveTaskStore(tx: Tx): LiveTaskStore {
       .from(liveTaskAttempt)
       .where(and(eq(liveTaskAttempt.workspaceId, workspaceId), eq(liveTaskAttempt.interviewId, interviewId)))
       .orderBy(desc(liveTaskAttempt.revealedAt), desc(liveTaskAttempt.id));
+  const trails = async (workspaceId: string, attemptIds: readonly string[]) =>
+    attemptIds.length === 0
+      ? []
+      : tx
+          .select()
+          .from(liveTaskPrompt)
+          .where(and(eq(liveTaskPrompt.workspaceId, workspaceId), inArray(liveTaskPrompt.attemptId, [...attemptIds])))
+          .orderBy(asc(liveTaskPrompt.attemptId), asc(liveTaskPrompt.sequence));
   return {
     async lockAttempts(workspaceId, interviewId) {
       // The interview's row, as a candidate link's issue locks it, so two reveals queue and the second sees the first.
@@ -52,6 +60,23 @@ export function liveTaskStore(tx: Tx): LiveTaskStore {
         )
         .returning({ id: liveTaskAttempt.id });
       return moved.length === 1;
+    },
+    async scenariosOnJob(workspaceId, jobId) {
+      const rows = await tx
+        .select({ scenario: liveTaskAttempt.scenario })
+        .from(liveTaskAttempt)
+        .where(and(eq(liveTaskAttempt.workspaceId, workspaceId), eq(liveTaskAttempt.jobId, jobId)));
+      return rows.map((r) => r.scenario);
+    },
+    trails,
+    async lockTrail(workspaceId, attemptId) {
+      // A lock on the attempt's id until commit, not on its row: two prompts at once queue and the second counts the
+      // first, while the page's autosave, which updates the row, never waits on a model call.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`live_task_prompt:${attemptId}`}, 0))`);
+      return trails(workspaceId, [attemptId]);
+    },
+    async addTurn(turn) {
+      await tx.insert(liveTaskPrompt).values(turn);
     },
     library(workspaceId) {
       return tx

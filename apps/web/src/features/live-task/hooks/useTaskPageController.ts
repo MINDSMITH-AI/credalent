@@ -6,7 +6,7 @@ import {
   type TaskPageModel,
   type TaskResult,
 } from '../domain/liveTask.ts';
-import { taskLinkAction } from '../services/taskLink.ts';
+import { assistantAction, taskLinkAction } from '../services/taskLink.ts';
 
 /** A throw (the network) reads as a failed save: the page keeps the words and tries again. */
 const call = (input: Parameters<typeof taskLinkAction>[0]) =>
@@ -26,6 +26,8 @@ export function useTaskPageController(token: string, initial: TaskPage): TaskPag
   const [ended, setEnded] = useState<TaskPageModel['ended']>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<TaskPageModel['problem']>(null);
+  const [prompt, setPrompt] = useState('');
+  const [assistant, setAssistant] = useState<TaskPageModel['assistant']>('idle');
   // Refs, not state: the timers read the latest words, and a deadline set from the server's figure.
   const latest = useRef({ answer, format, disclosure });
   const deadline = useRef<number | null>(null);
@@ -95,5 +97,29 @@ export function useTaskPageController(token: string, initial: TaskPage): TaskPag
     onDisclosure: setDisclosure,
     onSubmit: () => void send('submit'),
     onAskForTime: () => void call({ token, op: 'ask' }).then(settle),
+    prompt,
+    assistant,
+    onPrompt: setPrompt,
+    /**
+     * One prompt to the AI helper (AIV-P2-056): its reply joins the trail; a refusal (a 403: the link closed meanwhile,
+     * which the next save shows) or a failure keeps the words and reads "unavailable".
+     */
+    onAsk: () => {
+      if (!prompt.trim() || assistant === 'asking') return;
+      setAssistant('asking');
+      void assistantAction({ token, prompt })
+        .catch(() => ({ status: 'unavailable' as const }))
+        .then((outcome) => {
+          if ('page' in outcome) settle({ status: 'open', page: outcome.page });
+          if (outcome.status === 'answered') setPrompt('');
+          setAssistant(
+            outcome.status === 'allowance_used'
+              ? 'allowance_used'
+              : outcome.status === 'answered'
+                ? 'idle'
+                : 'unavailable',
+          );
+        });
+    },
   };
 }

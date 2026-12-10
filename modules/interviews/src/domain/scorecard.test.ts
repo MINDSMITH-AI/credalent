@@ -138,6 +138,7 @@ describe('Scenario: Notes become interview_note evidence payloads', () => {
         extraMinutes: 0,
         aiPolicy: 'allowed_with_disclosure',
         disclosure: 'Asked an assistant for the SQL syntax.',
+        prompts: [],
       },
     });
   });

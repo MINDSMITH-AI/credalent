@@ -1,12 +1,21 @@
 import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';
-import { APICallError, embed as sdkEmbed, generateText, Output } from 'ai';
+import { APICallError, embed as sdkEmbed, generateText, Output, type ModelMessage } from 'ai';
 import { z } from 'zod';
-import { checkOutput, formatSources, InvalidCitation, SchemaMismatch, type Checked, type Source } from './citations.ts';
+import {
+  checkOutput,
+  formatSources,
+  InvalidCitation,
+  SchemaMismatch,
+  schemaRules,
+  type Checked,
+  type Source,
+} from './citations.ts';
 import {
   circuitBreaker,
   costMicros,
   embedTasks,
   generateTasks,
+  liveTaskAssist,
   maxAttempts,
   type Deployment,
   type EmbedTask,
@@ -15,6 +24,11 @@ import {
 import type { AiProvider } from './providers.ts';
 import { CONTACT_EXTRACTION_TASKS, MissingIdentifiers, redactSources, type Identifiers } from './identifiers.ts';
 import { serviceResponse, type AiService, type ServiceTask } from './service.ts';
+import {
+  LIVE_TASK_ASSIST_VERSION,
+  liveTaskAssistSchema,
+  liveTaskAssistSystem,
+} from './prompts/interviews.liveTaskAssist.ts';
 
 // Every error carries the task and a safe reason only: never the prompt, the completion or the provider's error,
 // whose request body repeats the prompt (AGENTS.md 1.2).
@@ -514,6 +528,83 @@ export function createAiClient(options: {
             rejected = `\n\nYour last answer was rejected: ${(error as Error).message}${error instanceof SchemaMismatch ? ` (${error.rules.join(' ')})` : ''}. Answer again in full. ${RETRY_RULES}${quoted}`;
           }
         }
+      });
+    },
+
+    /**
+     * The candidate's AI helper on an AI-allowed live task (AIV-P2-056): ADR-006 point 4's one named exception, a plain
+     * reply checked as `{ reply }` with no citation rule, since it is the candidate's own tool output and judges nobody.
+     * Only `interviews.liveTaskAssist@1`, only from the interviews module's `askLiveTaskAssistant` (architecture test).
+     * The model gets the system prompt with the task's scenario, this attempt's earlier prompts and replies, and the new
+     * prompt, the candidate's identifiers replaced in each; nothing else. Budgeted, timed out, retried and recorded like
+     * every call; a reply off the schema throws `SchemaMismatch` and is not asked for again (the candidate can ask).
+     * Returns the reply and the call's tokens, which the attempt's own allowance counts.
+     */
+    async assistLiveTask(input: {
+      workspaceId: string;
+      scenario: string;
+      turns: readonly { prompt: string; reply: string }[];
+      prompt: string;
+      identifiers: Identifiers;
+    }): Promise<{ reply: string; usage: Usage }> {
+      const { task, ...settings } = liveTaskAssist;
+      // One pass over every text, so a name or a number gets the same placeholder in each (identifiers.ts).
+      const texts = [input.scenario, ...input.turns.flatMap((t) => [t.prompt, t.reply]), input.prompt];
+      const redacted = redactSources(
+        texts.map((text, i) => ({ id: String(i), kind: 'document' as const, text })),
+        input.identifiers,
+        false,
+      ).sources.map((s) => s.text);
+      const at = (i: number) => redacted[i] ?? '';
+      const messages: ModelMessage[] = [
+        ...input.turns.flatMap((_, i): ModelMessage[] => [
+          { role: 'user', content: at(1 + 2 * i) },
+          { role: 'assistant', content: JSON.stringify({ reply: at(2 + 2 * i) }) },
+        ]),
+        { role: 'user', content: at(texts.length - 1) },
+      ];
+      const output = {
+        ...Output.object({ schema: liveTaskAssistSchema }),
+        parseCompleteOutput: async ({ text }: { text: string }) => text,
+      };
+      return withSpan(`ai assist ${task}`, async () => {
+        annotateSpan({
+          'credalent.ai.task': task,
+          'credalent.ai.template_version': LIVE_TASK_ASSIST_VERSION,
+          'credalent.ai.deployment': settings.deployment,
+          'workspace.id': input.workspaceId,
+        });
+        let usage: Usage = { inputTokens: 0, outputTokens: 0 };
+        const text = await call('chat', task, settings, input.workspaceId, undefined, async (abortSignal) => {
+          const result = await generateText({
+            ...sdk,
+            model: provider.languageModel(settings.deployment),
+            system: liveTaskAssistSystem(at(0)),
+            messages,
+            output,
+            maxOutputTokens: settings.maxOutputTokens,
+            temperature: settings.temperature,
+            abortSignal,
+          });
+          usage = { inputTokens: result.usage.inputTokens ?? 0, outputTokens: result.usage.outputTokens ?? 0 };
+          return { value: result.text, usage };
+        }).catch((error: unknown) => {
+          outcome(failedCallOutcome(error));
+          throw error;
+        });
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          parsed = undefined;
+        }
+        const reply = liveTaskAssistSchema.safeParse(parsed);
+        if (!reply.success) {
+          outcome('schema_rejected', { 'error.type': 'SchemaMismatch' });
+          throw new SchemaMismatch(task, parsed === undefined ? ['json:invalid'] : schemaRules(reply.error.issues));
+        }
+        outcome('ok');
+        return { reply: reply.data.reply, usage };
       });
     },
 

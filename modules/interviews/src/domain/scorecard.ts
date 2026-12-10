@@ -2,7 +2,7 @@
 // only per rubric competency: no overall score, no summary of the person, no communication, English, confidence,
 // attitude or soft-skill score, from a model or as a field (AGENTS.md 1.6). A test snapshots the schema to keep it so.
 import { z } from 'zod';
-import { secondsTaken, type AiPolicy, type AnswerFormat, type LiveTaskAttempt } from './liveTask.ts';
+import { secondsTaken, type AiPolicy, type AnswerFormat, type AssistTurn, type LiveTaskAttempt } from './liveTask.ts';
 
 /** Must list exactly `RATINGS` of `@credalent/assessment` (AIV-P1-117), which applies them; apps/web tests they match. */
 export const RATINGS = ['not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown'] as const;
@@ -125,6 +125,8 @@ export type LiveTaskNote = {
   aiPolicy: AiPolicy;
   /** The candidate's own words on their AI use: never a mark against them. */
   disclosure: string;
+  /** The AI helper's trail (AIV-P2-056), in order: each prompt, its reply, and when, in seconds from opening. */
+  prompts: { seconds: number; prompt: string; reply: string }[];
 };
 
 export type InterviewNoteEvidence = {
@@ -150,6 +152,8 @@ export const toInterviewNoteEvidence = (scorecard: {
   authorMemberId: string;
   draft: ScorecardDraft;
   attempts?: readonly LiveTaskAttempt[];
+  /** The AI helper's prompts and replies of those attempts (AIV-P2-056). */
+  trail?: readonly AssistTurn[];
 }): InterviewNoteEvidence[] =>
   assessedRatings(scorecard.draft).map((rated) => {
     const attempt = (scorecard.attempts ?? [])
@@ -169,7 +173,44 @@ export const toInterviewNoteEvidence = (scorecard: {
           extraMinutes: attempt.extraMinutes,
           aiPolicy: attempt.aiPolicy,
           disclosure: attempt.disclosure,
+          prompts: (scorecard.trail ?? [])
+            .filter((t) => t.attemptId === attempt.id)
+            .toSorted((a, b) => a.sequence - b.sequence)
+            .map((t) => ({
+              seconds: Math.max(0, Math.round((t.at.getTime() - (attempt.openedAt ?? t.at).getTime()) / 1000)),
+              prompt: t.prompt,
+              reply: t.reply,
+            })),
         },
       }),
     };
   });
+
+const minSec = (seconds: number) => `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+
+/**
+ * The text of an `interview_note` evidence item (AIV-P2-056): the interviewer's note and, with a live task, the task's
+ * answer, its time, the AI-use policy, the candidate's disclosure and the AI helper's trail, so the evidence shows what
+ * the rating rests on. The interviewer's rating is what counts; nothing here is scored.
+ */
+export function noteExcerpt({ note, liveTask }: { note: string; liveTask?: LiveTaskNote | undefined }): string {
+  if (!liveTask) return note;
+  const allowed = liveTask.aiPolicy === 'allowed_with_disclosure';
+  return [
+    note,
+    '',
+    `Live task "${liveTask.title}", answered in ${minSec(liveTask.secondsTaken)}${liveTask.extraMinutes ? `, with ${liveTask.extraMinutes} minutes of extra time` : ''}.`,
+    allowed
+      ? 'AI use allowed for this task. Using it is not a mark against the candidate.'
+      : 'AI use: not allowed for this task.',
+    `Answer (${liveTask.format}):`,
+    liveTask.answer || '(no answer)',
+    ...(allowed
+      ? [
+          `AI use, in the candidate's words: ${liveTask.disclosure || '(none given)'}`,
+          `AI helper: ${liveTask.prompts.length} ${liveTask.prompts.length === 1 ? 'prompt' : 'prompts'}.`,
+          ...liveTask.prompts.flatMap((p) => [`At ${minSec(p.seconds)}, prompt: ${p.prompt}`, `Reply: ${p.reply}`]),
+        ]
+      : []),
+  ].join('\n');
+}

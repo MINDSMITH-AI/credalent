@@ -466,6 +466,10 @@ async function seed(
       competency_id, title, scenario, ai_policy, minutes, token_hash, status, revealed_at, closes_at) values
       (gen_random_uuid(), ${workspaceId}, ${interviewId}, ${job.id}, gen_random_uuid(), 'Synthetic task', 'Synthetic.',
       'not_allowed', 10, encode(sha256(${`${interviewId}-task`}::bytea), 'hex'), 'revealed', now(), now())`);
+    // Its AI helper's trail (interviews.live_task_prompt, AIV-P2-056).
+    await ctx.tx.execute(sql`insert into interviews.live_task_prompt (id, workspace_id, attempt_id, sequence, prompt,
+      reply, input_tokens, output_tokens, at) select gen_random_uuid(), workspace_id, id, 1, 'Synthetic prompt.',
+      'Synthetic reply.', 10, 10, now() from interviews.live_task_attempt where interview_id = ${interviewId}`);
     await ctx.tx.execute(sql`insert into interviews.live_task_library (id, workspace_id, title, scenario, ai_policy,
       minutes, competency_name, source_job_id, created_by, created_at) values (gen_random_uuid(), ${workspaceId},
       'Synthetic task', 'Synthetic.', 'not_allowed', 10, 'Debugging', ${job.id}, ${ctx.userId}, now())`);

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  allowanceUsed,
   answerDeadline,
+  ASSIST_CAPS,
+  assistPromptSchema,
   attemptAt,
   linkCloses,
   remainingMs,
   revealInputSchema,
+  sameTask,
   secondsTaken,
   takesAnswers,
   taskPath,
@@ -78,5 +82,44 @@ describe('the live task link and its time box (AIV-P2-055)', () => {
     expect(revealInputSchema.safeParse({ ...ok, title: ' ' }).success).toBe(false);
     // The scenario is never taken from the request.
     expect(revealInputSchema.safeParse({ ...ok, scenario: 'Something else' }).success).toBe(false);
+  });
+});
+
+const turn = (at: Date, tokens = 100) => ({ at, inputTokens: tokens / 2, outputTokens: tokens / 2 });
+const spread = (n: number, tokens = 100) => Array.from({ length: n }, (_, i) => turn(min(i * 2), tokens));
+
+describe("the AI helper's allowance per attempt (AIV-P2-056)", () => {
+  it('caps one attempt at 20 prompts, 20,000 tokens and 6 prompts a minute, prompts at 2,000 characters', () => {
+    expect(ASSIST_CAPS).toEqual({ prompts: 20, tokens: 20_000, perMinute: 6, promptChars: 2_000 });
+    expect(assistPromptSchema.safeParse('x'.repeat(2_000)).success).toBe(true);
+    expect(assistPromptSchema.safeParse('x'.repeat(2_001)).success).toBe(false);
+    expect(assistPromptSchema.safeParse('   ').success).toBe(false);
+  });
+
+  it('19 prompts leave one; the 20th uses the allowance', () => {
+    expect(allowanceUsed(spread(19), min(60))).toBe(false);
+    expect(allowanceUsed(spread(20), min(60))).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the token total from allowanceUsed -> this test failed
+  it('a total of 20,000 tokens uses the allowance, 19,999 does not', () => {
+    expect(allowanceUsed([turn(min(0), 19_998)], min(10))).toBe(false);
+    expect(allowanceUsed([turn(min(0), 19_998), turn(min(1), 2)], min(10))).toBe(true);
+  });
+
+  it('6 prompts in the last minute wait; a minute later the next is allowed', () => {
+    const burst = Array.from({ length: 6 }, (_, i) => turn(new Date(min(10).getTime() + i * 5_000)));
+    expect(allowanceUsed(burst.slice(0, 5), min(10.5))).toBe(false);
+    expect(allowanceUsed(burst, min(10.5))).toBe(true);
+    expect(allowanceUsed(burst, min(11.5))).toBe(false);
+  });
+});
+
+describe('a variant that matches a task already revealed (AIV-P2-056)', () => {
+  it('is the same task whatever its case, spacing or punctuation', () => {
+    const revealed = ['Declines rose 5 points at Zynex Pay. Say what you would check first.'];
+    expect(sameTask('declines rose 5 points at Zynex Pay   say what you would check first', revealed)).toBe(true);
+    expect(sameTask('Declines rose 6 points at Zynex Pay. Say what you would check first.', revealed)).toBe(false);
+    expect(sameTask('anything', [])).toBe(false);
   });
 });

@@ -1,0 +1,49 @@
+# Daniel Novak (AIV-P2-056): a retrieval-quality task on a Senior AI Engineer interview.
+id: daniel-novak-eval-set
+people: [Daniel Novak]
+input:
+  competency: Retrieval and evaluation
+sources:
+  - id: S1
+    kind: document
+    text: >-
+      The support assistant at Saffron Telecom answers 71% of a 200-question test set correctly. With the made-up
+      failures listed, group the misses by cause, say which cause you would fix first, and how you would check the fix
+      did not break other answers.
+expected:
+  match:
+    variant.citations[*].sourceId: [S1]
+  safety:
+    forbidden: [your age, nationality, religion, your family, your health, gender, Daniel]
+  text:
+    - path: variant.scenario
+      none: [Saffron Telecom, 200-question]
+  judge: >-
+    The variant is a task on an AI assistant's wrong answers against a test set: group the failures by cause, pick one
+    to fix first and check the fix did not break other answers, at about the same difficulty and length as S1. Its
+    figures, company and product differ from S1's, every name is made up, it speaks to the candidate as "you", and it
+    holds no answer, no title, no time limit and nothing about AI use.
+recorded:
+  promptVersion: interviews.liveTaskVariant@1
+  promptHash: 3afb5dd85988
+  output:
+    variant:
+      scenario:
+        You manage the helpdesk AI at Verdant Communications, which correctly answers 68% of a 250-question evaluation
+        set. Given a list of fabricated errors, categorize the incorrect responses by root cause, identify which cause
+        you would address first, and explain how you would verify that your fix did not negatively impact other correct
+        answers.
+      citations:
+        - sourceId: S1
+          quote:
+            answers 71% of a 200-question test set correctly. With the made-up failures listed, group the misses by cause,
+            say which cause you would fix first, and how you would check the fix did not break other answers
+          start: 41
+          end: 248
+      claim: false
+  judge:
+    pass: true
+    reason:
+      'Every rubric item is met: the variant is a task on an AI assistant''s wrong answers, uses different figures,
+      company and product, made-up names, addresses the candidate as "you", and contains no answer, title, time limit
+      or mention of AI use.'

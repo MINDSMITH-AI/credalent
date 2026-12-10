@@ -6,10 +6,13 @@ import {
   createTaskLinks,
   createTimePicks,
 } from '@credalent/interviews/composition';
+import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canSeeJobAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { questionSet, shownQuestions } from '@/features/scorecard/domain/scorecard.ts';
+import type { Tx } from '@credalent/db';
+import { aiOrUnavailable } from './ai';
 import { getAssessment } from './assessment';
 import { getDb } from './db';
 import { getEvidence } from './evidence';
@@ -17,6 +20,17 @@ import { getApprovedRubricReads, getJobs } from './jobs';
 import { getNotifications } from './notifications';
 import { getAudit } from './operator';
 import { getWorkspaces } from './workspace';
+
+/**
+ * The candidate's identifiers the AI client replaces in every text it sends (ADR-006 point 7), as the system reads them.
+ * The intake placeholder is no name; no person: no identifiers, and the call is not made.
+ */
+const identifiersOf = async (tx: Tx, workspaceId: string, candidateId: string) => {
+  const person = await readPersonAsSystem(tx, workspaceId, candidateId);
+  return person
+    ? { names: person.unnamed ? [] : [person.displayName], emails: person.emails, phones: person.phones }
+    : undefined;
+};
 
 let interviews: InterviewsContract | undefined;
 /** The app's one interviews module instance; every call takes the request context from `inActiveWorkspace`. */
@@ -98,6 +112,11 @@ export const getInterviews = (): InterviewsContract =>
         );
         return new Map([...shown].map(([id, questions]) => [id, questions.map((q) => q.text)]));
       },
+      // "Make a variant for this candidate" (AIV-P2-056), lazy as every AI caller: an unconfigured app says it could not.
+      variants: {
+        ai: aiOrUnavailable('interviews.liveTaskVariant'),
+        identifiersOf: (ctx, candidateId) => identifiersOf(ctx.tx, ctx.workspaceId, candidateId),
+      },
     },
   ));
 
@@ -126,4 +145,10 @@ export const getInterviewJoin = (): InterviewJoin =>
 let taskLinks: TaskLinks | undefined;
 /** The candidate's live task page (AIV-P2-055): no session; the link's token is the only credential. */
 export const getTaskLinks = (): TaskLinks =>
-  (taskLinks ??= createTaskLinks({ db: getDb(), readJob: readJobAsSystem, workspaceActive: workspaceActiveAsSystem }));
+  (taskLinks ??= createTaskLinks({
+    db: getDb(),
+    readJob: readJobAsSystem,
+    workspaceActive: workspaceActiveAsSystem,
+    // The AI helper on AI-allowed tasks (AIV-P2-056): an unconfigured app reads "unavailable".
+    assistant: { ai: aiOrUnavailable('interviews.liveTaskAssist'), identifiersOf },
+  }));

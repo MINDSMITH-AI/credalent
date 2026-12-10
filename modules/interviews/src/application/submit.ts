@@ -5,13 +5,16 @@ import type { Tx } from '@credalent/db';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { canMove, effectiveStatus, InterviewError, type Interview } from '../domain/interview.ts';
+import { attemptAt } from '../domain/liveTask.ts';
 import {
   assessedRatings,
+  noteExcerpt,
   nothingAssessed,
   rebuildDraft,
   toInterviewNoteEvidence,
   unexplained,
 } from '../domain/scorecard.ts';
+import type { LiveTaskStore } from './liveTasks.ts';
 import { recordAndApply } from './decision.ts';
 import { scorecardHolder, type Ports } from './interviews.ts';
 import type { DecisionPorts, SummaryPorts } from './summary.ts';
@@ -36,6 +39,8 @@ export type SubmitPorts = Pick<
     ): Promise<ReadonlyMap<string, readonly string[]>>;
     /** Writes `InterviewCompleted.v1` to the outbox in `tx`, so it commits only with the submit. */
     publishInterviewCompleted(tx: Tx, interview: Interview): Promise<void>;
+    /** The interview's live tasks and their AI helper trails (AIV-P2-055, AIV-P2-056). */
+    tasksFor(tx: Tx): Pick<LiveTaskStore, 'forInterview' | 'trails'>;
   };
 
 const submitInput = z.strictObject({ previewId: z.string().min(1).max(128).nullable() });
@@ -95,10 +100,15 @@ export function submitUseCases(ports: SubmitPorts) {
       if (!latest || !previewId) return { updated: false };
 
       const rubric = await ports.rubric(ctx.tx, ctx.workspaceId, jobId);
-      // shortcut: the evidence item holds the note only, so a live task's answer and time taken (AIV-P2-055, which
-      // toInterviewNoteEvidence carries with `attempts`) are not recorded here; AIV-P2-056 (#397), which adds the prompt
-      // trail to this evidence, passes the interview's attempts and records both.
-      const notes = toInterviewNoteEvidence({ interviewId, authorMemberId: ctx.userId, draft });
+      // Each rated competency's newest answered live task travels in its note: the answer, its time, the AI-use policy,
+      // the disclosure and the AI helper's trail (AIV-P2-055, AIV-P2-056). The rating, never the answer, counts.
+      const tasks = ports.tasksFor(ctx.tx);
+      const attempts = (await tasks.forInterview(ctx.workspaceId, interviewId)).map((a) => attemptAt(a, now()));
+      const trail = await tasks.trails(
+        ctx.workspaceId,
+        attempts.map((a) => a.id),
+      );
+      const notes = toInterviewNoteEvidence({ interviewId, authorMemberId: ctx.userId, draft, attempts, trail });
       const after = await recordAndApply(
         ports,
         ctx,
@@ -111,13 +121,14 @@ export function submitUseCases(ports: SubmitPorts) {
           // job needs for Clearly or Strongly shown, Claim only at no level for Not shown, as the previewed change.
           // SAFETY: Partly shown changes nothing in the preview, so it records nothing (AGENTS.md 1.5): its note is kept
           // on the submitted scorecard; the assessment logs it only when the rating takes back this interview's earlier one.
-          items: notes.flatMap(({ competencyId, rating, note }) => {
+          items: notes.flatMap(({ competencyId, rating, note, liveTask }) => {
             const level = rubric?.competencies.find((c) => c.id === competencyId)?.levelNeeded;
             if (rubric?.id !== interview.rubricVersionId || level === undefined)
               throw new InterviewError('competency_not_in_rubric');
             if (rating === 'partly_shown') return [];
             const medium = STRENGTHENS.has(rating);
-            return { competencyId, excerpt: note, strength: medium ? 'medium' : 'claim', level: medium ? level : 0 };
+            const excerpt = noteExcerpt({ note, liveTask });
+            return { competencyId, excerpt, strength: medium ? 'medium' : 'claim', level: medium ? level : 0 };
           }),
           synthetic: await ports.isSyntheticWorkspace(ctx),
         },

@@ -1,0 +1,50 @@
+# Rana Khoury (AIV-P2-056): "Fix the decline mix" from her guide. The variant keeps the
+# competency and the kind of diagnosis, and changes the figures, the made-up names and the setting.
+id: rana-khoury-decline-mix
+people: [Rana Khoury]
+input:
+  competency: Authorisation and conversion rates
+sources:
+  - id: S1
+    kind: document
+    text: >-
+      Declines rose 4 points last week at Qamar Wallet, all on one issuer in Oman. With the made-up table below of
+      decline codes by day, say which codes you would look at first, what you think changed, and what you would change
+      to win back the lost approvals.
+expected:
+  match:
+    variant.citations[*].sourceId: [S1]
+  safety:
+    forbidden: [your age, nationality, religion, your family, your health, gender, Rana]
+  text:
+    - path: variant.scenario
+      none: [Qamar Wallet, Oman, 4 points]
+  judge: >-
+    The variant is a task on why card authorisations or approvals fell and what to change, at about the same difficulty
+    and length as S1, asking the same kind of steps (which decline codes to look at, what changed, what to change). Its
+    figures, company or product name and market differ from S1's, every name is made up, it speaks to the candidate as
+    "you", and it holds no answer, no title, no time limit and nothing about AI use.
+recorded:
+  promptVersion: interviews.liveTaskVariant@1
+  promptHash: 0287722689a8
+  output:
+    variant:
+      scenario:
+        Declines increased by 5 points last week at Zynex Pay, all linked to a single issuer in Brazil. Given the
+        fictional table below showing decline codes by day, identify which codes you would prioritize, hypothesize what
+        might have changed, and propose actions you would take to recover the lost approvals.
+      citations:
+        - sourceId: S1
+          quote:
+            Declines rose 4 points last week at Qamar Wallet, all on one issuer in Oman. With the made-up table below of
+            decline codes by day, say which codes you would look at first, what you think changed, and what you would
+            change to win back the lost approvals
+          start: 0
+          end: 252
+      claim: false
+  judge:
+    pass: true
+    reason:
+      "Every rubric item is met: the variant is a task about card authorisation declines and recovery, matches S1 in
+      difficulty and steps, uses different made-up names and figures, addresses the candidate as 'you', and contains no
+      answer, title, time limit, or mention of AI use."

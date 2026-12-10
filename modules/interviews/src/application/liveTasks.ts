@@ -4,21 +4,28 @@ import { z } from 'zod';
 import { consentInForce } from '../domain/consent.ts';
 import { InterviewError } from '../domain/interview.ts';
 import {
+  allowanceUsed,
   answerInputSchema,
+  assistPromptSchema,
   attemptAt,
   linkCloses,
   remainingMs,
+  originSchema,
   revealInputSchema,
+  sameTask,
   secondsTaken,
   takesAnswers,
   withExtraTime,
   type AnswerFormat,
+  type AssistTurn,
   type AttemptStatus,
   type LibraryTask,
   type LiveTaskAttempt,
   type RevealInput,
+  type TaskOrigin,
   type TaskSnapshot,
 } from '../domain/liveTask.ts';
+import type { Interview } from '../domain/interview.ts';
 import type { ConsentStore } from './consent.ts';
 import type { GuideStore } from './guide.ts';
 import { scorecardHolder, type Ports } from './interviews.ts';
@@ -46,6 +53,13 @@ export type LiveTaskStore = {
   ): Promise<boolean>;
   library(workspaceId: string): Promise<LibraryTask[]>;
   saveToLibrary(task: LibraryTask): Promise<void>;
+  /** The scenarios of every task revealed on the job, for a variant's duplicate check (AIV-P2-056). */
+  scenariosOnJob(workspaceId: string, jobId: string): Promise<string[]>;
+  /** The AI helper's prompts and replies of these attempts, each attempt's in order (AIV-P2-056). */
+  trails(workspaceId: string, attemptIds: readonly string[]): Promise<AssistTurn[]>;
+  /** The attempt's trail, holding it until commit, so two prompts at once queue and the second counts the first. */
+  lockTrail(workspaceId: string, attemptId: string): Promise<AssistTurn[]>;
+  addTurn(turn: AssistTurn): Promise<void>;
 };
 
 export type LiveTaskPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | 'newId' | 'now'> & {
@@ -60,6 +74,16 @@ export type LiveTaskPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource'
   ): Promise<{ id: string; competencies: { id: string; name: string }[] } | null>;
   /** 32 random bytes, URL-safe, and their SHA-256 hex. */
   newToken(): { token: string; hash: string };
+  /**
+   * `interviews.liveTaskVariant` through `@credalent/ai` (AIV-P2-056): the competency's name and the original scenario
+   * only, the candidate's identifiers replaced; the variant and its quote of the original, or null when no variant came
+   * back (the model unavailable, its answer rejected). Undefined in an app with no AI configured.
+   */
+  draftVariant?(
+    ctx: WorkspaceContext,
+    candidateId: string,
+    input: { competency: string; scenario: string },
+  ): Promise<{ scenario: string; quote: string } | null>;
 };
 
 /** A revealed task as the interviewer's panel shows it. `answer` and `disclosure` only once answered. */
@@ -75,6 +99,11 @@ export type LiveTaskView = TaskSnapshot & {
   answer: string | null;
   answerFormat: AnswerFormat;
   disclosure: string | null;
+  /**
+   * The AI helper's trail on an AI-allowed task (AIV-P2-056), in order: each prompt and reply and when, in seconds from
+   * opening. Shown as it is sent: the candidate is told every prompt is shared. Never read by a rating or score.
+   */
+  prompts: { prompt: string; reply: string; seconds: number }[];
 };
 
 /** A library task offered for this interview: saved on a competency of the same name, from a job the member reaches. */
@@ -82,6 +111,19 @@ export type LibraryTaskView = TaskSnapshot & { id: string; competencyId: string 
 
 /** The link as revealed: the token exists only here, for the interviewer to paste once. */
 export type RevealedTask = { attemptId: string; token: string };
+
+/**
+ * A drafted variant (AIV-P2-056), stored nowhere until "Use this variant": its scenario, its quote of the task it was
+ * made from, and the evidence lines that task probes (the guide's own citations, carried over).
+ */
+export type TaskVariant = { scenario: string; quote: string; evidence: string[] };
+
+const variantInputSchema = z.strictObject({ source: originSchema });
+export type VariantInput = z.input<typeof variantInputSchema>;
+
+/** Seconds from opening to `at` (0 before opening). */
+const secondsIn = (openedAt: Date | null, at: Date) =>
+  openedAt ? Math.max(0, Math.round((at.getTime() - openedAt.getTime()) / 1000)) : 0;
 
 const saveInputSchema = revealInputSchema.extend({
   source: z.strictObject({ kind: z.literal('guide'), competencyId: z.uuid() }),
@@ -126,6 +168,16 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       : null;
   }
 
+  /** The original task a reveal or a variant starts from: the guide's on a competency of the interview, or a library one. */
+  async function originOf(ctx: WorkspaceContext, interview: Interview, origin: TaskOrigin) {
+    if (origin.kind === 'library')
+      return (await libraryFor(ctx, interview)).find((t) => t.id === origin.taskId) ?? null;
+    const task = interview.competencyIds.includes(origin.competencyId)
+      ? await guideTask(ctx, interview.id, origin.competencyId)
+      : null;
+    return task && { competencyId: origin.competencyId, scenario: task.scenario };
+  }
+
   /** The attempt and its interview, for who holds the interview's scorecard (its interviewer or an admin, on the job). */
   async function heldAttempt(ctx: WorkspaceContext, attemptId: string) {
     const attempt = z.uuid().safeParse(attemptId).success
@@ -136,7 +188,7 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     return attempt;
   }
 
-  const viewOf = (stored: LiveTaskAttempt): LiveTaskView => {
+  const viewOf = (stored: LiveTaskAttempt, trail: readonly AssistTurn[]): LiveTaskView => {
     const at = now();
     const attempt = attemptAt(stored, at);
     const answered = attempt.submittedAt !== null;
@@ -159,6 +211,9 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       answer: answered ? attempt.answer : null,
       answerFormat: attempt.answerFormat,
       disclosure: answered ? attempt.disclosure : null,
+      prompts: trail
+        .filter((t) => t.attemptId === attempt.id)
+        .map((t) => ({ prompt: t.prompt, reply: t.reply, seconds: secondsIn(attempt.openedAt, t.at) })),
     };
   };
 
@@ -178,22 +233,23 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       // A missing answer is no answer: the pilot holds interviews without the candidate's page (AIV-P1-199).
       if (consent && !consent.challenges) throw new InterviewError('no_task_consent');
       const { source } = input;
-      const fromGuide =
-        source.kind === 'guide' && interview.competencyIds.includes(source.competencyId)
-          ? await guideTask(ctx, interviewId, source.competencyId)
-          : null;
-      const picked =
-        source.kind === 'guide'
-          ? fromGuide && { competencyId: source.competencyId, scenario: fromGuide.scenario }
-          : (await libraryFor(ctx, interview)).find((t) => t.id === source.taskId);
+      const picked = await originOf(ctx, interview, source.kind === 'variant' ? source.of : source);
       if (!picked) throw new InterviewError('task_not_found');
       const store = tasksFor(ctx.tx);
+      // A variant keeps its original's competency (and the preview's policy and minutes); it is never a task already
+      // revealed on the job, nor the original itself (AIV-P2-056).
+      if (
+        source.kind === 'variant' &&
+        sameTask(source.scenario, [picked.scenario, ...(await store.scenariosOnJob(ctx.workspaceId, interview.jobId))])
+      )
+        throw new InterviewError('variant_duplicate');
       const at = now();
       if ((await store.lockAttempts(ctx.workspaceId, interviewId)).some((a) => takesAnswers(a, at)))
         throw new InterviewError('task_open');
       const { token, hash } = ports.newToken();
       const attemptId = ports.newId();
-      // SAFETY: the scenario is the stored guide's or library's, never the request's: the preview is what is sent.
+      // SAFETY: the scenario is the stored guide's or library's, never the request's: the preview is what is sent. A
+      // variant's is the one the interviewer was shown beside its original, on that original's competency.
       await store.insert({
         id: attemptId,
         workspaceId: ctx.workspaceId,
@@ -201,7 +257,7 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
         jobId: interview.jobId,
         competencyId: picked.competencyId,
         title: input.title,
-        scenario: picked.scenario,
+        scenario: source.kind === 'variant' ? source.scenario : picked.scenario,
         aiPolicy: input.aiPolicy,
         minutes: input.minutes,
         tokenHash: hash,
@@ -222,7 +278,38 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     /** The interview's revealed tasks, newest first, as they stand now. Only who holds the scorecard; anyone else is refused. */
     async getLiveTasks(ctx: WorkspaceContext, interviewId: string): Promise<LiveTaskView[]> {
       await scorecardHolder(ports, ctx, interviewId);
-      return (await tasksFor(ctx.tx).forInterview(ctx.workspaceId, interviewId)).map(viewOf);
+      const store = tasksFor(ctx.tx);
+      const attempts = await store.forInterview(ctx.workspaceId, interviewId);
+      const trail = await store.trails(
+        ctx.workspaceId,
+        attempts.map((a) => a.id),
+      );
+      return attempts.map((a) => viewOf(a, trail));
+    },
+
+    /**
+     * "Make a variant for this candidate" (AIV-P2-056): the task rewritten on its surface by `interviews.liveTaskVariant`,
+     * stored nowhere. Its competency, policy and minutes are the original's, set by the preview, never the model's. A
+     * variant matching a task already revealed on the job (or the original) is drafted once more, then refused
+     * (`variant_duplicate`); no variant at all is `variant_failed`. Who as `revealLiveTask`.
+     */
+    async draftTaskVariant(ctx: WorkspaceContext, interviewId: string, raw: VariantInput): Promise<TaskVariant> {
+      const { source } = variantInputSchema.parse(raw);
+      const interview = await scorecardHolder(ports, ctx, interviewId);
+      const picked = await originOf(ctx, interview, source);
+      const competency = (await competencyNames(ctx, interview)).find((c) => c.id === picked?.competencyId)?.name;
+      if (!picked || !competency) throw new InterviewError('task_not_found');
+      const taken = [picked.scenario, ...(await tasksFor(ctx.tx).scenariosOnJob(ctx.workspaceId, interview.jobId))];
+      const evidence = (await guideTask(ctx, interviewId, picked.competencyId))?.citations.map((c) => c.quote) ?? [];
+      for (let tries = 0; tries < 2; tries++) {
+        const drafted = await ports.draftVariant?.(ctx, interview.candidateId, {
+          competency,
+          scenario: picked.scenario,
+        });
+        if (!drafted) throw new InterviewError('variant_failed');
+        if (!sameTask(drafted.scenario, taken)) return { ...drafted, evidence };
+      }
+      throw new InterviewError('variant_duplicate');
     },
 
     /** The library tasks the member may pick for this interview (`libraryFor`), newest first. Who as `revealLiveTask`. */
@@ -314,6 +401,18 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
   /** False while the workspace takes no new work (suspended). */
   workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
   readJobTitle(scope: Scope, jobId: string): Promise<string | null>;
+  /**
+   * The AI helper's one model call (`interviews.liveTaskAssist@1` through `@credalent/ai`, AIV-P2-056): the task, this
+   * attempt's earlier turns and the new prompt, nothing else; the candidate's identifiers are replaced by the adapter.
+   * `budget` when the workspace has spent its daily AI budget, `unavailable` when no reply came back. Undefined in an
+   * app with no AI configured.
+   */
+  assist?(
+    scope: Scope,
+    candidateId: string,
+    request: { scenario: string; turns: { prompt: string; reply: string }[]; prompt: string },
+  ): Promise<{ reply: string; inputTokens: number; outputTokens: number } | 'budget' | 'unavailable'>;
+  newId(): string;
 };
 
 /** What the candidate's page shows: the job and the task, never a person. The saved answer, so a reload loses nothing. */
@@ -329,7 +428,23 @@ export type TaskPage = Omit<TaskSnapshot, 'scenario'> & {
   answer: string;
   answerFormat: AnswerFormat;
   disclosure: string;
+  /** The AI helper's prompts and replies so far, on an AI-allowed task once opened (AIV-P2-056); else none. */
+  assistant: { prompt: string; reply: string }[];
+  /** The attempt's AI allowance is used (`allowanceUsed`): the helper says so and makes no call. */
+  allowanceUsed: boolean;
 };
+
+/**
+ * The AI helper's answer to one prompt (AIV-P2-056). `refused`: the task does not allow AI, its time box has not
+ * started, or the prompt is empty or too long; `gone`: the link is not open. Either way nothing was asked of the model.
+ */
+export type AssistResult =
+  | { status: 'answered' | 'allowance_used' | 'unavailable'; page: TaskPage }
+  | { status: 'refused' }
+  | { status: 'gone' };
+
+/** Whether the AI helper is offered (AIV-P2-056): an AI-allowed task whose time box runs. */
+const helped = (attempt: LiveTaskAttempt) => attempt.aiPolicy === 'allowed_with_disclosure' && !!attempt.openedAt;
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
@@ -338,7 +453,10 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
   const { tasksFor, now } = p;
 
   /** Runs `work` on the link's attempt in its workspace; null for a link that is not open, whatever the reason. */
-  async function open<T>(token: string, work: (ctx: Scope, attempt: LiveTaskAttempt, jobTitle: string) => Promise<T>) {
+  async function open<T>(
+    token: string,
+    work: (ctx: Scope, attempt: LiveTaskAttempt, jobTitle: string, interview: Interview) => Promise<T>,
+  ) {
     if (!tokenSchema.safeParse(token).success) return null;
     const tokenHash = p.hash(token);
     const workspaceId = await p.findWorkspace(tokenHash);
@@ -353,11 +471,15 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
       const interview = await p.storeFor(tx).find(workspaceId, attempt.interviewId);
       if (interview?.status !== 'in_progress') return null;
       const jobTitle = await p.readJobTitle(ctx, attempt.jobId);
-      return jobTitle === null ? null : work(ctx, attempt, jobTitle);
+      return jobTitle === null ? null : work(ctx, attempt, jobTitle, interview);
     });
   }
 
-  const pageOf = (attempt: LiveTaskAttempt, jobTitle: string): TaskPage => ({
+  /** The page with the AI helper's trail, read when the task offers the helper. */
+  const pageWithTrail = async ({ tx, workspaceId }: Scope, attempt: LiveTaskAttempt, jobTitle: string) =>
+    pageOf(attempt, jobTitle, helped(attempt) ? await tasksFor(tx).trails(workspaceId, [attempt.id]) : []);
+
+  const pageOf = (attempt: LiveTaskAttempt, jobTitle: string, trail: readonly AssistTurn[]): TaskPage => ({
     jobTitle,
     title: attempt.title,
     // SAFETY: the task is shown only once its clock runs, so the time taken cannot start after it was read.
@@ -371,6 +493,8 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
     answer: attempt.answer,
     answerFormat: attempt.answerFormat,
     disclosure: attempt.disclosure,
+    assistant: trail.map(({ prompt, reply }) => ({ prompt, reply })),
+    allowanceUsed: helped(attempt) && allowanceUsed(trail, now()),
   });
 
   return {
@@ -378,22 +502,23 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
      * The task as it stands. Writes nothing, however often it is opened (a chat app's link preview included), and holds
      * no scenario until `startTask` has started the time box.
      */
-    openTask: (token: string): Promise<TaskPage | null> => open(token, async (_, a, jobTitle) => pageOf(a, jobTitle)),
+    openTask: (token: string): Promise<TaskPage | null> => open(token, pageWithTrail),
 
     /**
      * The page's script opened the task: the time box starts now, once. A repeat writes nothing. Not the page's GET,
      * which a chat app's link preview would make, so the time starts only when a person has the task in front of them.
      */
     startTask: (token: string): Promise<TaskPage | null> =>
-      open(token, async ({ tx, workspaceId }, attempt, jobTitle) => {
-        if (attempt.status !== 'revealed') return pageOf(attempt, jobTitle);
+      open(token, async (scope, attempt, jobTitle) => {
+        const { tx, workspaceId } = scope;
+        if (attempt.status !== 'revealed') return pageWithTrail(scope, attempt, jobTitle);
         const patch = { status: 'opened' as const, openedAt: now() };
         // Another tab opened it first: its time box stands.
         if (!(await tasksFor(tx).update(workspaceId, attempt.id, 'revealed', patch))) {
           const again = await tasksFor(tx).find(workspaceId, attempt.id);
-          return again && pageOf(again, jobTitle);
+          return again && pageWithTrail(scope, again, jobTitle);
         }
-        return pageOf({ ...attempt, ...patch }, jobTitle);
+        return pageOf({ ...attempt, ...patch }, jobTitle, []);
       }),
 
     /**
@@ -402,7 +527,8 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
      * included: the last saved answer is the one sent) or an input that is not `answerInputSchema`.
      */
     saveAnswer: (token: string, raw: unknown, submit: boolean): Promise<TaskPage | 'sent' | null> =>
-      open(token, async ({ tx, workspaceId }, attempt, jobTitle) => {
+      open(token, async (scope, attempt, jobTitle) => {
+        const { tx, workspaceId } = scope;
         const input = answerInputSchema.safeParse(raw);
         if (!input.success) return null;
         const at = now();
@@ -419,16 +545,59 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
             : { status: 'opened' as const }),
         };
         if (!(await tasksFor(tx).update(workspaceId, attempt.id, attempt.status, patch))) return null;
-        return submit ? 'sent' : pageOf({ ...attempt, ...patch }, jobTitle);
+        return submit ? 'sent' : pageWithTrail(scope, { ...attempt, ...patch }, jobTitle);
       }),
 
     /** "Ask for more time": the interviewer's panel says so until they give it. Nothing reads it for a rating or score. */
     askForTime: (token: string): Promise<TaskPage | null> =>
-      open(token, async ({ tx, workspaceId }, attempt, jobTitle) => {
-        if (attempt.timeRequestedAt) return pageOf(attempt, jobTitle);
+      open(token, async (scope, attempt, jobTitle) => {
+        const { tx, workspaceId } = scope;
+        if (attempt.timeRequestedAt) return pageWithTrail(scope, attempt, jobTitle);
         const patch = { timeRequestedAt: now() };
         if (!(await tasksFor(tx).update(workspaceId, attempt.id, attempt.status, patch))) return null;
-        return pageOf({ ...attempt, ...patch }, jobTitle);
+        return pageWithTrail(scope, { ...attempt, ...patch }, jobTitle);
       }),
+
+    /**
+     * One prompt to the AI helper (AIV-P2-056), on an AI-allowed task whose time box runs: the prompt and the reply are
+     * stored in order with their tokens and time, and the page shows them. At the attempt's allowance (`allowanceUsed`)
+     * or the workspace's spent daily AI budget no model call is made (`allowance_used`); a failed call stores nothing
+     * (`unavailable`). `refused` for a task that does not allow AI, a task not started yet, or an empty or too long
+     * prompt, and `gone` for a link that is not open, before anything is read or asked. The reply grades nothing; nothing scores from it.
+     */
+    askLiveTaskAssistant: async (token: string, raw: unknown): Promise<AssistResult> =>
+      (await open(token, async (scope, attempt, jobTitle, interview): Promise<AssistResult> => {
+        const { tx, workspaceId } = scope;
+        // SAFETY: a task that does not allow AI gets no helper: refused before any read, budget or model call.
+        if (!helped(attempt)) return { status: 'refused' };
+        const prompt = assistPromptSchema.safeParse(raw);
+        if (!prompt.success) return { status: 'refused' };
+        const store = tasksFor(tx);
+        const trail = await store.lockTrail(workspaceId, attempt.id);
+        const page = (turns: readonly AssistTurn[]) => pageOf(attempt, jobTitle, turns);
+        // SAFETY: at the allowance no model call is made (the cost cap, ASSIST_CAPS).
+        if (allowanceUsed(trail, now())) return { status: 'allowance_used', page: page(trail) };
+        // The task and this attempt's own turns only: never the rubric, the gap, a score or anything about the candidate.
+        const answer = p.assist
+          ? await p.assist(scope, interview.candidateId, {
+              scenario: attempt.scenario,
+              turns: trail.map((t) => ({ prompt: t.prompt, reply: t.reply })),
+              prompt: prompt.data,
+            })
+          : 'unavailable';
+        if (answer === 'budget') return { status: 'allowance_used', page: page(trail) };
+        if (answer === 'unavailable') return { status: 'unavailable', page: page(trail) };
+        const turn: AssistTurn = {
+          id: p.newId(),
+          workspaceId,
+          attemptId: attempt.id,
+          sequence: trail.length + 1,
+          prompt: prompt.data,
+          ...answer,
+          at: now(),
+        };
+        await store.addTurn(turn);
+        return { status: 'answered', page: page([...trail, turn]) };
+      })) ?? { status: 'gone' },
   };
 }

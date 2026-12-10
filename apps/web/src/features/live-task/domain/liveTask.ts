@@ -1,11 +1,14 @@
 import {
   answerInputSchema,
+  ASSIST_CAPS,
+  originSchema,
   revealInputSchema,
   type AiPolicy,
   type AnswerFormat,
   type LibraryTaskView,
   type LiveTaskView,
   type TaskPage,
+  type TaskVariant,
 } from '@credalent/interviews';
 import { z } from 'zod';
 
@@ -23,11 +26,22 @@ export const taskActionSchema = z.discriminatedUnion('op', [
   answerInputSchema.extend({ token: z.string().max(100), op: z.enum(['save', 'submit']) }),
 ]);
 
+/** What the candidate's AI helper posts (AIV-P2-056): the token and the prompt, nothing else. */
+export const assistActionSchema = z.strictObject({
+  token: z.string().max(100),
+  prompt: z.string().max(ASSIST_CAPS.promptChars),
+});
+export const PROMPT_MAX = ASSIST_CAPS.promptChars;
+
+/** The AI helper's answer as the page takes it: the page with its trail, or why there is none. */
+export type AssistOutcome =
+  { status: 'answered' | 'allowance_used' | 'unavailable'; page: TaskPage } | { status: 'limited' | 'failed' };
+
 /** `gone`: the link is not open, whatever the reason. `sent`: the answer was submitted. */
 export type TaskResult = { status: 'open'; page: TaskPage } | { status: 'sent' | 'gone' | 'limited' | 'failed' };
 export type TaskLoad = { status: 'open'; page: TaskPage } | { status: 'gone' | 'limited' };
 
-export type { AiPolicy, AnswerFormat, LibraryTaskView, LiveTaskView, TaskPage };
+export type { AiPolicy, AnswerFormat, LibraryTaskView, LiveTaskView, TaskPage, TaskVariant };
 
 /** The candidate page's model: the task, the answer being written, and what happened last. */
 export type TaskPageModel = {
@@ -46,6 +60,11 @@ export type TaskPageModel = {
   onDisclosure: (disclosure: string) => void;
   onSubmit: () => void;
   onAskForTime: () => void;
+  /** The AI helper's prompt being written, and how its last ask ended (AIV-P2-056). */
+  prompt: string;
+  assistant: 'idle' | 'asking' | 'allowance_used' | 'unavailable';
+  onPrompt: (prompt: string) => void;
+  onAsk: () => void;
 };
 
 /** "9:05" for the counter: minutes and seconds left, rounded up so it reads 0:00 only at the end. */
@@ -69,6 +88,7 @@ export type TaskSource =
 export type Candidate = Preview & { source: TaskSource; scenario: string };
 
 export const revealSchema = revealInputSchema.extend({ interviewId: z.uuid() });
+export const variantSchema = z.strictObject({ interviewId: z.uuid(), source: originSchema });
 export const attemptSchema = z.strictObject({ interviewId: z.uuid(), attemptId: z.uuid() });
 
 /** The panel's data for one interview: its competencies' names and guide tasks, and the revealed tasks. */
@@ -82,7 +102,14 @@ export type LiveTaskPanelData = {
 };
 
 export type PanelError =
-  'task_not_started' | 'task_open' | 'no_task_consent' | 'task_not_found' | 'task_closed' | 'failed';
+  | 'task_not_started'
+  | 'task_open'
+  | 'no_task_consent'
+  | 'task_not_found'
+  | 'task_closed'
+  | 'variant_failed'
+  | 'variant_duplicate'
+  | 'failed';
 
 /** The interviewer panel's model (`useLiveTaskController`). */
 export type LiveTaskModel = {
@@ -98,6 +125,9 @@ export type LiveTaskModel = {
   link: { url: string; copied: boolean } | null;
   saved: boolean;
   busy: boolean;
+  /** The variant drafted for the task in the preview (AIV-P2-056), shown beside it; null before one is asked for. */
+  variant: TaskVariant | null;
+  drafting: boolean;
   onReveal: (competencyId: string) => void;
   onPick: () => Promise<void>;
   onUse: (task: LibraryTaskView) => void;
@@ -107,4 +137,8 @@ export type LiveTaskModel = {
   onSaveToLibrary: () => Promise<void>;
   onExtend: (attemptId: string) => Promise<void>;
   onClose: (attemptId: string) => Promise<void>;
+  /** "Make a variant for this candidate" and "Make another". */
+  onVariant: () => Promise<void>;
+  /** "Use the original": back to the original's preview. */
+  onOriginal: () => void;
 };

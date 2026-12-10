@@ -161,6 +161,20 @@ const CONSENT_READERS = [
   /^apps\/web\/src\/features\/interviews\/(?:services\/loadInterviews|domain\/interviews)\.ts$/,
   /^apps\/web\/src\/features\/scorecard\/(?:services\/loadScorecard|domain\/scorecard)\.ts$/,
 ];
+// AIV-P2-056: the live task's AI helper is the candidate's own tool, ADR-006 point 4's one named exception (a reply with
+// no citations). Its trail table, its template and the client call are named only by the files listed here (an
+// allow-list): the AI package that owns the call, the interviews module that stores the trail and shows it to the
+// interviewer, the web app's wiring and the candidate's page. Nothing that scores or ranks reads the trail or calls the
+// helper; the interviewer reads it in the interview note's evidence text, which the rating alone weighs.
+const ASSIST_TRAIL = /\bliveTaskPrompt\b|live_task_prompt|\bassistLiveTask\b|liveTaskAssist/;
+const ASSIST_READERS = [
+  /^packages\/ai\/src\/(?:client|config|index|assist\.test)\.ts$/,
+  /^packages\/ai\/src\/prompts\/interviews\.liveTaskAssist\.ts$/,
+  /^packages\/ai\/evals\/(?:config|run)\.ts$/,
+  /^modules\/interviews\/src\/(?:application\/liveTasks|contracts\/index|composition)\.ts$/,
+  /^modules\/interviews\/src\/infrastructure\/(?:(?:liveTaskRepository|schema)\.ts|migrations\/)/,
+  /^apps\/web\/src\/server\/interviews\.ts$/,
+];
 // SAFETY: a comment that names the concept is not a reader.
 const noComments = (text: string) => text.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '');
 const WORKSPACES_FILE = (file: string, name: string) =>
@@ -362,6 +376,17 @@ export function findViolations(root: string): Violation[] {
             rule: 'archive-not-ranking',
             file: rel,
             detail: 'assessment, ranking and the AI package never read whether a person is archived (AIV-P2-140)',
+          });
+        if (
+          CONSENT_SOURCE.test(file) &&
+          !ASSIST_READERS.some((reader) => reader.test(rel.split(sep).join('/'))) &&
+          ASSIST_TRAIL.test(noComments(text))
+        )
+          violations.push({
+            rule: 'assistant-trail-not-ranking',
+            file: rel,
+            detail:
+              "only the AI package's client, the interviews module's live task files and the web app's wiring name the AI helper's trail or template; nothing that scores or ranks reads them (AIV-P2-056)",
           });
         if (
           CONSENT_SOURCE.test(file) &&
