@@ -155,7 +155,7 @@ const CONSENT_ANSWERS =
 const CONSENT_TYPE = /\bConsent(?:View|Answers)?\b/;
 const CONSENT_SOURCE = /\.(?:ts|tsx|mts|js|mjs|sql)$/;
 const CONSENT_READERS = [
-  /^modules\/interviews\/src\/(?:domain\/(?:consent|transcript)|application\/(?:consent|candidateLinks|transcripts)|contracts\/index|composition)\.ts$/,
+  /^modules\/interviews\/src\/(?:domain\/(?:consent|transcript)|application\/(?:consent|candidateLinks|liveTasks|transcripts)|contracts\/index|composition)\.ts$/,
   /^modules\/interviews\/src\/infrastructure\/(?:(?:consentRepository|transcriptRepository|schema)\.ts|migrations\/)/,
   /^apps\/web\/src\/features\/(?:interview-consent|interview-join)\//,
   /^apps\/web\/src\/features\/interviews\/(?:services\/loadInterviews|domain\/interviews)\.ts$/,

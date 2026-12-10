@@ -653,7 +653,7 @@ export function Competency({ competency, view }: { competency: ScorecardCompeten
             })}
           </ol>
         </div>
-        {/* A ready guide's live task (AIV-P2-003); revealing it to the candidate is AIV-P2-055. */}
+        {/* A ready guide's live task (AIV-P2-003); the Live task panel above reveals it to the candidate (AIV-P2-055). */}
         {view.guide?.status === 'ready' &&
           (competency.liveTask ? (
             <div className="flex max-w-[72ch] flex-col gap-1 text-body text-text">

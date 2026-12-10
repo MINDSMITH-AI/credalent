@@ -1,6 +1,11 @@
 import 'server-only';
-import type { InterviewJoin, InterviewsContract, TimePicks } from '@credalent/interviews';
-import { createInterviewJoin, createInterviews, createTimePicks } from '@credalent/interviews/composition';
+import type { InterviewJoin, InterviewsContract, TaskLinks, TimePicks } from '@credalent/interviews';
+import {
+  createInterviewJoin,
+  createInterviews,
+  createTaskLinks,
+  createTimePicks,
+} from '@credalent/interviews/composition';
 import { findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canSeeJobAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
@@ -117,3 +122,8 @@ export const getInterviewJoin = (): InterviewJoin =>
     workspaceActive: workspaceActiveAsSystem,
     audit: getAudit(),
   }));
+
+let taskLinks: TaskLinks | undefined;
+/** The candidate's live task page (AIV-P2-055): no session; the link's token is the only credential. */
+export const getTaskLinks = (): TaskLinks =>
+  (taskLinks ??= createTaskLinks({ db: getDb(), readJob: readJobAsSystem, workspaceActive: workspaceActiveAsSystem }));

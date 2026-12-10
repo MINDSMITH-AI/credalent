@@ -1,0 +1,110 @@
+import {
+  answerInputSchema,
+  revealInputSchema,
+  type AiPolicy,
+  type AnswerFormat,
+  type LibraryTaskView,
+  type LiveTaskView,
+  type TaskPage,
+} from '@credalent/interviews';
+import { z } from 'zod';
+
+// AIV-P2-055: a live task during the interview. The interviewer's panel on the scorecard reveals it; the candidate
+// answers on /t/[token]. Pure.
+
+/** The page saves the answer this often, so nothing typed is lost. */
+export const AUTOSAVE_MS = 15_000;
+/** The interviewer's panel asks again this often while a task is open. */
+export const POLL_MS = 5_000;
+
+/** What the candidate's page posts: the token, what to do and, to save, the answer text, its format and the disclosure. */
+export const taskActionSchema = z.discriminatedUnion('op', [
+  z.strictObject({ token: z.string().max(100), op: z.enum(['start', 'ask']) }),
+  answerInputSchema.extend({ token: z.string().max(100), op: z.enum(['save', 'submit']) }),
+]);
+
+/** `gone`: the link is not open, whatever the reason. `sent`: the answer was submitted. */
+export type TaskResult = { status: 'open'; page: TaskPage } | { status: 'sent' | 'gone' | 'limited' | 'failed' };
+export type TaskLoad = { status: 'open'; page: TaskPage } | { status: 'gone' | 'limited' };
+
+export type { AiPolicy, AnswerFormat, LibraryTaskView, LiveTaskView, TaskPage };
+
+/** The candidate page's model: the task, the answer being written, and what happened last. */
+export type TaskPageModel = {
+  page: TaskPage;
+  answer: string;
+  format: AnswerFormat;
+  disclosure: string;
+  /** The time box left, counted down in the browser from the server's figure. */
+  remainingMs: number;
+  /** `sent` after "Submit answer", `timeUp` when the time box ended, `gone` when the link closed meanwhile. */
+  ended: 'sent' | 'timeUp' | 'gone' | null;
+  saving: boolean;
+  problem: 'limited' | 'failed' | null;
+  onAnswer: (answer: string) => void;
+  onFormat: (format: AnswerFormat) => void;
+  onDisclosure: (disclosure: string) => void;
+  onSubmit: () => void;
+  onAskForTime: () => void;
+};
+
+/** "9:05" for the counter: minutes and seconds left, rounded up so it reads 0:00 only at the end. */
+export function clock(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** Minutes and seconds of a duration: "Answered in 8 min 40 s". */
+export const minSec = (seconds: number) => ({ minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
+
+/** What the interviewer may change in the preview before revealing: the title, the AI-use policy and the minutes. */
+export const previewSchema = revealInputSchema.pick({ title: true, aiPolicy: true, minutes: true });
+export type Preview = z.infer<typeof previewSchema>;
+
+/** A task the interviewer may reveal: the guide's on a competency, or one from the library. */
+export type TaskSource =
+  { kind: 'guide'; competencyId: string } | { kind: 'library'; taskId: string; competencyId: string };
+
+/** A task shown in the preview card: exactly what the candidate will see, bar the time left and the answer box. */
+export type Candidate = Preview & { source: TaskSource; scenario: string };
+
+export const revealSchema = revealInputSchema.extend({ interviewId: z.uuid() });
+export const attemptSchema = z.strictObject({ interviewId: z.uuid(), attemptId: z.uuid() });
+
+/** The panel's data for one interview: its competencies' names and guide tasks, and the revealed tasks. */
+export type LiveTaskPanelData = {
+  interviewId: string;
+  /** Who holds the scorecard, while it is open: the reveal controls show. The server checks again. */
+  canReveal: boolean;
+  /** Only an interview in progress takes a reveal; the server says so to anyone who tries before. */
+  competencies: { competencyId: string; name: string; guideTask: (Preview & { scenario: string }) | null }[];
+  tasks: LiveTaskView[];
+};
+
+export type PanelError =
+  'task_not_started' | 'task_open' | 'no_task_consent' | 'task_not_found' | 'task_closed' | 'failed';
+
+/** The interviewer panel's model (`useLiveTaskController`). */
+export type LiveTaskModel = {
+  canReveal: boolean;
+  competencies: LiveTaskPanelData['competencies'];
+  tasks: LiveTaskView[];
+  /** The task in the preview card: exactly what the candidate will see. Nothing is stored while it is open. */
+  preview: Candidate | null;
+  /** "Pick from library"'s list once asked for; null before. */
+  library: LibraryTaskView[] | null;
+  error: PanelError | null;
+  /** The last revealed task's link, shown once to paste into the call's chat, and whether it was copied. */
+  link: { url: string; copied: boolean } | null;
+  saved: boolean;
+  busy: boolean;
+  onReveal: (competencyId: string) => void;
+  onPick: () => Promise<void>;
+  onUse: (task: LibraryTaskView) => void;
+  onChange: (patch: Partial<Preview>) => void;
+  onCancel: () => void;
+  onConfirm: () => Promise<boolean>;
+  onSaveToLibrary: () => Promise<void>;
+  onExtend: (attemptId: string) => Promise<void>;
+  onClose: (attemptId: string) => Promise<void>;
+};

@@ -87,6 +87,11 @@ const PUBLIC_READ: Record<string, { name: string; qual: string }> = {
     name: 'candidate_links_public_read',
     qual: "((CURRENT_USER = 'aivera_public'::name) AND (token_hash = NULLIF(current_setting('app.candidate_link_token_hash'::text, true), ''::text)))",
   },
+  // The candidate's live task link's lookup by hash (AIV-P2-055, column grants in interviews grants.sql): only that row.
+  'interviews.live_task_attempt': {
+    name: 'live_task_attempt_public_read',
+    qual: "((CURRENT_USER = 'aivera_public'::name) AND (token_hash = NULLIF(current_setting('app.live_task_token_hash'::text, true), ''::text)))",
+  },
 };
 /**
  * The one platform reader (ADR-005 point 4, AIV-P0-014): the outbox relay's policies, on `<schema>.outbox` tables only
@@ -456,6 +461,14 @@ async function seed(
     await ctx.tx.execute(sql`insert into interviews.candidate_links (id, workspace_id, interview_id, token_hash,
       created_at, expires_at) values (gen_random_uuid(), ${workspaceId}, ${interviewId},
       encode(sha256(${`${interviewId}-link`}::bytea), 'hex'), now(), now() + interval '1 day')`);
+    // A live task revealed in it and one in the library (interviews.live_task_attempt and .live_task_library, AIV-P2-055).
+    await ctx.tx.execute(sql`insert into interviews.live_task_attempt (id, workspace_id, interview_id, job_id,
+      competency_id, title, scenario, ai_policy, minutes, token_hash, status, revealed_at, closes_at) values
+      (gen_random_uuid(), ${workspaceId}, ${interviewId}, ${job.id}, gen_random_uuid(), 'Synthetic task', 'Synthetic.',
+      'not_allowed', 10, encode(sha256(${`${interviewId}-task`}::bytea), 'hex'), 'revealed', now(), now())`);
+    await ctx.tx.execute(sql`insert into interviews.live_task_library (id, workspace_id, title, scenario, ai_policy,
+      minutes, competency_name, source_job_id, created_by, created_at) values (gen_random_uuid(), ${workspaceId},
+      'Synthetic task', 'Synthetic.', 'not_allowed', 10, 'Debugging', ${job.id}, ${ctx.userId}, now())`);
     // Its interviewer's scorecard draft (interviews.scorecard_drafts, AIV-P2-004).
     await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null });
     // A pasted meeting summary with one proposal, and its handled analysis message (interviews.meeting_summaries,

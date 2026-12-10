@@ -29,6 +29,7 @@ import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
 import { joinUseCases, linkUseCases } from './application/candidateLinks.ts';
 import { consentUseCases } from './application/consent.ts';
+import { liveTaskUseCases, taskLinkUseCases } from './application/liveTasks.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
   offerUseCases,
@@ -53,15 +54,17 @@ import {
   MeetingSummarySubmittedV1,
   type InterviewJoin,
   type InterviewsContract,
+  type TaskLinks,
   type TimePicks,
 } from './contracts/index.ts';
 import { wordingParts } from './domain/consent.ts';
 import { consentStore } from './infrastructure/consentRepository.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
 import { linkStore } from './infrastructure/linkRepository.ts';
+import { liveTaskStore } from './infrastructure/liveTaskRepository.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore, reminderStore } from './infrastructure/repository.ts';
-import { candidateLinks, inbox, outbox, timeOffers } from './infrastructure/schema.ts';
+import { candidateLinks, inbox, liveTaskAttempt, outbox, timeOffers } from './infrastructure/schema.ts';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
 
@@ -77,6 +80,12 @@ const notWired = async (): Promise<never> => {
 };
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/** A link's token: 32 random bytes, URL-safe, and their SHA-256 hex, the only form stored. */
+export const newToken = () => {
+  const token = randomBytes(32).toString('base64url');
+  return { token, hash: hashToken(token) };
+};
 
 const publishInterviewScheduled = (now: () => Date) => (tx: Tx, interview: Interview) =>
   enqueue(tx, outbox, InterviewScheduledV1, {
@@ -141,10 +150,7 @@ export function createInterviews(
     ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
     ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
     ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
-    newToken: () => {
-      const token = randomBytes(32).toString('base64url');
-      return { token, hash: hashToken(token) };
-    },
+    newToken,
     newId: () => uuidv7(),
     now,
   };
@@ -153,6 +159,13 @@ export function createInterviews(
     ...interviewReads,
     ...offerUseCases(ports),
     ...linkUseCases({ ...ports, linksFor: linkStore }),
+    ...liveTaskUseCases({
+      ...ports,
+      tasksFor: liveTaskStore,
+      guidesFor: guideStore,
+      consentsFor: consentStore,
+      rubric: approvedRubric,
+    }),
     ...consentUseCases({ ...ports, consentsFor: consentStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
     ...guideUseCases({ ...ports, guidesFor: guideStore }, interviewReads),
@@ -319,6 +332,40 @@ export function createInterviewJoin(config: {
           after: { ...wordingParts(version), via: 'signed link' },
         },
       ),
+  });
+}
+
+/**
+ * The candidate's live task page (AIV-P2-055) on the app's pool, as `createInterviewJoin`: the link's hash is looked up as
+ * aivera_public (only the two columns grants.sql names), then everything is read and written in that workspace's scoped
+ * transaction. `readJob` is the jobs composition's `readJobAsSystem`.
+ */
+export function createTaskLinks(config: {
+  db: Db;
+  readJob: (tx: Tx, workspaceId: string, jobId: string) => Promise<{ title: string } | null>;
+  workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
+  now?: () => Date;
+}): TaskLinks {
+  const { db, readJob, workspaceActive } = config;
+  return taskLinkUseCases({
+    storeFor: interviewStore,
+    tasksFor: liveTaskStore,
+    now: config.now ?? (() => new Date()),
+    hash: hashToken,
+    workspaceActive,
+    findWorkspace: (tokenHash) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role aivera_public`);
+        // The policy shows aivera_public only the row with this hash (live_task_attempt_public_read).
+        await tx.execute(sql`select set_config('app.live_task_token_hash', ${tokenHash}, true)`);
+        const [found] = await tx
+          .select({ workspaceId: liveTaskAttempt.workspaceId })
+          .from(liveTaskAttempt)
+          .where(eq(liveTaskAttempt.tokenHash, tokenHash));
+        return found?.workspaceId ?? null;
+      }),
+    inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
+    readJobTitle: async ({ tx, workspaceId }, jobId) => (await readJob(tx, workspaceId, jobId))?.title ?? null,
   });
 }
 
