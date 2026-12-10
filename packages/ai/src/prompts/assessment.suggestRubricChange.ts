@@ -12,7 +12,7 @@ import { cited, sourceLabel, type Source } from '../citations.ts';
 export const SUGGEST_RUBRIC_CHANGE_VERSION = 'assessment.suggestRubricChange@1';
 
 /** At most this many competencies change in one suggestion, each by at most `MAX_MOVE` points: a small, reviewable move. */
-export const MAX_CHANGED = 3;
+const MAX_CHANGED = 3;
 export const MAX_MOVE = 10;
 
 // The system prompt is exported so eval.test.ts checks it never repeats or overrides the shared untrusted-content rule.
@@ -74,7 +74,7 @@ const issue = (path: (string | number)[], reason: string) =>
  * hash, do not change. A citation of a reason that does not exist is the client's citation check (`unknown source`).
  */
 // SAFETY: a guide whose weights do not total 100 is never suggested (AIV-P2-072, AGENTS.md 3.7).
-export const rubricChangeSchema = (competencies: readonly RubricChangeCompetency[]) => {
+const rubricChangeSchema = (competencies: readonly RubricChangeCompetency[]) => {
   const weightOf = new Map(competencies.map((c, i) => [competencyKey(i), c.weightPercent]));
   return suggestRubricChangeSchema.superRefine(({ change }, ctx) => {
     if (!change) return;

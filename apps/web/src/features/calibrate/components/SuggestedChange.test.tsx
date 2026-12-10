@@ -86,6 +86,22 @@ describe('Scenario: Propose a new version', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('moves focus to the section when the choice replaces the buttons, and only then', () => {
+    const sent: SuggestionView = { status: 'proposed', version: 3, inForce: 2, owner: null };
+    const { rerender } = show(controller(SUGGESTED));
+    const heading = screen.getByRole('heading', { name: 'Suggested scoring guide change' });
+    rerender(
+      <IntlProvider {...intl}>
+        <SuggestedChange controller={controller(sent)} canPropose />
+      </IntlProvider>,
+    );
+    expect(document.activeElement).toBe(heading);
+    cleanup();
+    // A later visit that opens on the choice leaves focus where it is.
+    show(controller(sent));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('names nobody when the job has no hiring owner', () => {
     show(controller({ status: 'proposed', version: 3, inForce: 2, owner: null }));
     expect(screen.getByRole('status').textContent).toBe(

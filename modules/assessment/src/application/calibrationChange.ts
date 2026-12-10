@@ -4,6 +4,7 @@
 // the job is ranked on its approved version until someone approves the new one (AIV-P1-031, AGENTS.md 1.5).
 import {
   competencyKey,
+  MAX_MOVE,
   suggestRubricChangeRequest,
   type AiClient,
   type Identifiers,
@@ -14,10 +15,51 @@ import { JobError, type JobsContract, type RubricVersion } from '@credalent/jobs
 import { log } from '@credalent/observability';
 import { ForbiddenError, type Action, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
 import type { RecordedView } from '../domain/calibration.ts';
-import { proposalInput, reweighed, type ProposalInput, type WeightChange } from '../domain/reweigh.ts';
+import { z } from 'zod';
+import { reweighed, type WeightChange } from '../domain/reweigh.ts';
 import { rank, type Ports } from './assessment.ts';
 import type { CalibrationStore } from './calibration.ts';
 import { unusable } from './explain.ts';
+
+/**
+ * "Propose as rubric version N" as the page sends it back: the version it was suggested on, the weight changes and the
+ * views it cites. The changes keep the total (what one competency gains others lose), name each competency once and
+ * change each by at most `MAX_MOVE` points; the use case checks `from` against the approved version. Issue messages name the rule only.
+ */
+export const proposalInput = z
+  .strictObject({
+    jobId: z.uuid(),
+    rubricVersionId: z.uuid(),
+    weights: z
+      .array(
+        z.strictObject({
+          competencyId: z.uuid(),
+          from: z.int().min(1).max(100),
+          to: z.int().min(1).max(100),
+        }),
+      )
+      .min(2)
+      .max(3),
+    views: z
+      .array(z.strictObject({ candidateId: z.uuid(), userId: z.uuid() }))
+      .min(1)
+      .max(60),
+  })
+  .refine((p) => p.weights.reduce((sum, w) => sum + w.to - w.from, 0) === 0, {
+    path: ['weights'],
+    message: 'weights_total',
+  })
+  .refine((p) => new Set(p.weights.map((w) => w.competencyId)).size === p.weights.length, {
+    path: ['weights'],
+    message: 'competency_twice',
+  })
+  .refine((p) => p.weights.every((w) => w.from !== w.to), { path: ['weights'], message: 'no_change' })
+  // The suggestion's own limit (assessment.suggestRubricChange): a proposal "From calibration" moves no more.
+  .refine((p) => p.weights.every((w) => Math.abs(w.to - w.from) <= MAX_MOVE), {
+    path: ['weights'],
+    message: 'move_too_large',
+  });
+export type ProposalInput = z.input<typeof proposalInput>;
 
 /** The reason a draft version proposed from Calibrate carries (its change note). */
 export const FROM_CALIBRATION = 'From calibration';

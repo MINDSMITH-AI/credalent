@@ -1,11 +1,10 @@
 // The only public surface of @credalent/assessment (ADR-002). It imports nothing from billing or portfolio (AGENTS.md 1.8,
 // rule `paying-never-changes-ranking`) nor from candidate-accounts (rule `recruiter-side-no-candidate-accounts`).
+import type { RubricVersion } from '@credalent/jobs';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import type { AssessCandidateInput, JobEvidence, JobRanking, StoredAssessment } from '../application/assessment.ts';
 import type { CalibrationSummary, DraftedViews } from '../application/calibration.ts';
-import type { RubricSuggestion } from '../application/calibrationChange.ts';
-import type { ProposalInput } from '../domain/reweigh.ts';
-import type { RubricVersion } from '@credalent/jobs';
+import type { ProposalInput, RubricSuggestion } from '../application/calibrationChange.ts';
 import type { ViewInput } from '../domain/calibration.ts';
 import type { RankingExplanation } from '../application/explain.ts';
 import type { FirstPassView, JobFirstPasses } from '../application/firstPass.ts';
@@ -64,7 +63,7 @@ export type { Outcome } from '../domain/outcome.ts';
 export type { CalibrationDraft, CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
 export type { RubricSuggestion } from '../application/calibrationChange.ts';
-export type { ProposalInput } from '../domain/reweigh.ts';
+export type { ProposalInput } from '../application/calibrationChange.ts';
 export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
 /**

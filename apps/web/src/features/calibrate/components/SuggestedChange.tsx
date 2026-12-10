@@ -9,22 +9,25 @@ import type { SuggestionController } from '../domain/suggestion.ts';
  * artboard's primary button ("Calibrate with AI" is the page's one primary, owner's word of 10 Dec 2026); the cited
  * reasons' AI-drafted count follows "From your two disagreements" (same amendment); hiring owners see the suggestion
  * without the two buttons, since the scoring guide is the recruiter's to change (ADR-014); "Keep" shows a close icon (the
- * suggestion is set aside; the amendment names no icon). While a choice is sent the buttons are `aria-disabled`, not
- * `disabled`, so the focused one keeps focus (the controller ignores a second press).
+ * suggestion is set aside; the amendment names no icon). While a choice is sent the buttons stay enabled, so the focused
+ * one keeps focus; the controller ignores a second press and the section is `aria-busy`.
  */
 export function SuggestedChange({ controller, canPropose }: { controller: SuggestionController; canPropose: boolean }) {
   const t = useTranslations('calibrate.suggestion');
   const { view, pending, error, onPropose, onKeep } = controller;
   const heading = useRef<HTMLHeadingElement>(null);
   const chosen = view.status === 'proposed' || view.status === 'kept';
-  // The pressed button leaves with the choice: focus goes to the section, not to the page's start.
+  // The pressed button leaves with the choice: focus goes to the section, not to the page's start. Only on that change,
+  // so a later visit that opens on a choice already made does not pull focus past the six cards.
+  const offered = useRef(false);
   useEffect(() => {
-    if (chosen) heading.current?.focus();
-  }, [chosen]);
+    if (chosen && offered.current) heading.current?.focus();
+    offered.current = view.status === 'suggested';
+  }, [chosen, view.status]);
   return (
     <section
       aria-labelledby="calibrate-suggestion"
-      aria-busy={view.status === 'loading'}
+      aria-busy={view.status === 'loading' || pending}
       className="flex flex-col gap-3 rounded-card border border-text bg-surface p-5 shadow-1"
     >
       <h2 id="calibrate-suggestion" ref={heading} tabIndex={-1} className="font-display text-section text-text">
@@ -63,18 +66,8 @@ export function SuggestedChange({ controller, canPropose }: { controller: Sugges
           </p>
           {canPropose && (
             <div className="flex flex-wrap gap-2">
-              <IconButton
-                label={t('propose', { version: view.version + 1 })}
-                icon={<SendIcon />}
-                aria-disabled={pending}
-                onClick={onPropose}
-              />
-              <IconButton
-                label={t('keep', { version: view.version })}
-                icon={<CloseIcon />}
-                aria-disabled={pending}
-                onClick={onKeep}
-              />
+              <IconButton label={t('propose', { version: view.version + 1 })} icon={<SendIcon />} onClick={onPropose} />
+              <IconButton label={t('keep', { version: view.version })} icon={<CloseIcon />} onClick={onKeep} />
             </div>
           )}
           {error && (
