@@ -1,13 +1,16 @@
+import type { CalibrationSummary } from '@credalent/assessment';
 import type { JobHeader, NextDeadline, RubricState } from '@credalent/jobs';
 import type { OwnerChange } from './hiringOwner.ts';
 
 /**
- * The six stages of a job, in order; each is a page under /app/jobs/[jobId] (AIV-P1-011, AIV-P1-100). Calibrate
- * (AIV-P2-071) joins between Ranking and Interviews when built; until then it has no step and its URL is a 404
- * (AIV-P1-330). Its assistant context and i18n keys stay for that ticket.
+ * The seven stages of a job, in order; each is a page under /app/jobs/[jobId] (AIV-P1-011, AIV-P1-100). Calibrate
+ * (AIV-P2-071) is optional and never a gate: it is never done, current or the next step (`jobSteps`), and its step line
+ * reads "Optional" or "N of 6 agreed" (`calibrationProgress`).
  */
-export const JOB_PAGES = ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'] as const;
+export const JOB_PAGES = ['rubric', 'import', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const;
 export type JobPage = (typeof JOB_PAGES)[number];
+/** The stages a job must pass through: every one but the optional Calibrate. */
+const REQUIRED_PAGES = JOB_PAGES.filter((page) => page !== 'calibrate');
 
 /**
  * The stage a route segment belongs to, so every job page has one: a pack's own page (`packs/[packId]`, AIV-P2-010) is
@@ -76,15 +79,16 @@ export function jobSteps(f: JobFacts): Record<JobPage, StepState> {
     // People can be added before approval; nothing is assessed or ranked until then.
     evidence: f.approved && f.assessed > 0,
     candidates: f.approved && f.assessed > 0,
+    calibrate: false,
     interviews: f.round?.done === true,
     pack: f.decided,
   };
   // A round with scorecards to come, or a pack waiting for decisions.
   const underWay = (page: JobPage) =>
     !done[page] && ((page === 'interviews' && f.round !== null) || (page === 'pack' && f.packReady));
-  const anyUnderWay = JOB_PAGES.some(underWay);
-  const furthest = Math.max(-1, ...JOB_PAGES.map((page, i) => (done[page] || underWay(page) ? i : -1)));
-  const next = f.approved ? JOB_PAGES.find((page, i) => i > furthest) : 'rubric';
+  const anyUnderWay = REQUIRED_PAGES.some(underWay);
+  const furthest = Math.max(-1, ...REQUIRED_PAGES.map((page, i) => (done[page] || underWay(page) ? i : -1)));
+  const next = f.approved ? REQUIRED_PAGES.find((page, i) => i > furthest) : 'rubric';
   const state = (page: JobPage): StepState => {
     if (done[page]) return 'done';
     return underWay(page) || (!anyUnderWay && page === next) ? 'current' : 'notStarted';
@@ -119,6 +123,17 @@ export function latestRound(
 }
 
 /**
+ * Calibrate's step line (AIV-P2-071): the member's own "N of 6 agreed" once they recorded a view, otherwise null
+ * ("Optional"). Counts only, never a name or a reason.
+ */
+export const calibrationProgress = (summary: CalibrationSummary, userId: string): CalibrationProgress | null => {
+  if (summary.status !== 'started') return null;
+  const mine = summary.people.find((p) => p.userId === userId);
+  return mine && mine.recorded > 0 ? { agreed: mine.agreed, of: summary.candidateIds.length } : null;
+};
+export type CalibrationProgress = { agreed: number; of: number };
+
+/**
  * The open invitation for the job's hiring owner while it has none (AIV-P1-280), for admins and recruiters: the name
  * typed, or the email; `copyAgain` when its link was the inviter's to send (email off), so "Copy the link again" shows.
  */
@@ -148,6 +163,8 @@ export type JobHeaderView = {
   /** The admin's hiring-owner picker; null for every other role (AIV-P1-097). */
   ownerChange: OwnerChange | null;
   rubric: RubricState;
+  /** Calibrate's "N of 6 agreed" for the viewer; null reads "Optional" (AIV-P2-071). */
+  calibration: CalibrationProgress | null;
   /**
    * One line per step (AIV-P1-255). `count` is the step's detail ("Add CVs · 11"; 0 draws the name alone). `state` is
    * `jobSteps`'s (AIV-P1-279). `round`: the Interviews step's detail is the job's latest round ("Interviews · Round 1").
@@ -166,6 +183,7 @@ export function jobHeaderView(
   ownerChange: OwnerChange | null,
   client: string | null,
   facts: Omit<JobFacts, 'approved'>,
+  calibration: CalibrationProgress | null = null,
 ): JobHeaderView {
   const f: JobFacts = { ...facts, approved: approved !== null };
   const states = jobSteps(f);
@@ -190,6 +208,7 @@ export function jobHeaderView(
     closed: job.stage === 'closed',
     ownerChange,
     rubric: { approved: f.approved, latest: latest?.status ?? null },
+    calibration,
     stages: JOB_PAGES.map((page) => ({
       page,
       count: counts[page] ?? 0,

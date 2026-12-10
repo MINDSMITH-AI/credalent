@@ -4,7 +4,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { jobHeaderView, type JobFacts, type JobPage } from '../domain/jobHeader.ts';
+import { jobHeaderView, type CalibrationProgress, type JobFacts, type JobPage } from '../domain/jobHeader.ts';
 import { JobHeader } from './JobHeader.tsx';
 
 afterEach(cleanup);
@@ -26,18 +26,32 @@ const qa = header('QA Automation Engineer', version(1, 'approved'), version(1, '
 
 const show = (
   client: string | null,
-  { h = qa, imported = 11, assessed = 10, round = null as JobFacts['round'], current = 'candidates' as JobPage } = {},
+  {
+    h = qa,
+    calibration = null as CalibrationProgress | null,
+    imported = 11,
+    assessed = 10,
+    round = null as JobFacts['round'],
+    current = 'candidates' as JobPage,
+  } = {},
 ) =>
   render(
     <IntlProvider {...intl}>
       <JobHeader
-        view={jobHeaderView(h, 'Head of Engineering', null, client, {
-          imported,
-          assessed,
-          round,
-          packReady: false,
-          decided: false,
-        })}
+        view={jobHeaderView(
+          h,
+          'Head of Engineering',
+          null,
+          client,
+          {
+            imported,
+            assessed,
+            round,
+            packReady: false,
+            decided: false,
+          },
+          calibration,
+        )}
         current={current}
       />
     </IntlProvider>,
@@ -47,7 +61,7 @@ const steps = () => within(screen.getByRole('navigation', { name: 'Stages of thi
 const meta = () => screen.getByText('Engineering').parentElement?.textContent?.replace(/\s+/g, ' ');
 
 describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
-  it('QA Automation Engineer: six numbered steps in order, each with a state word, Ranking current', () => {
+  it('QA Automation Engineer: seven numbered steps in order, each with a state word, Ranking current', () => {
     show(null);
     const links = steps();
     expect(links.map((l) => l.textContent)).toEqual([
@@ -55,18 +69,24 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       '2. Add CVs · 11 Done',
       '3. Evidence · 10 assessed Done',
       '4. Ranking Done',
-      '5. Interviews Current',
-      '6. Decision Not started',
+      '5. Calibrate Optional',
+      '6. Interviews Current',
+      '7. Decision Not started',
     ]);
     // A done step draws a tick; the others a dot or an empty ring, never the icon alone.
-    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 1, 0, 0]);
+    expect(links.map((l) => l.querySelectorAll('svg').length)).toEqual([1, 1, 1, 1, 0, 0, 0]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual(
-      ['rubric', 'import', 'evidence', 'candidates', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
+      ['rubric', 'import', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'].map((p) => `/app/jobs/j1/${p}`),
     );
     expect(links.filter((l) => l.getAttribute('aria-current') === 'page')).toEqual([links[3]]);
     // The scoring guide's state is the header's chip, not a line in the step bar.
     expect(screen.getByRole('navigation', { name: 'Stages of this job' }).textContent).not.toMatch(/version/i);
     expect(screen.getByText('Approved')).toBeTruthy();
+  });
+
+  it('AIV-P2-071: Calibrate reads "4 of 6 agreed" once the member recorded a view', () => {
+    show(null, { calibration: { agreed: 4, of: 6 } });
+    expect(steps()[4]?.textContent).toBe('5. Calibrate 4 of 6 agreed');
   });
 
   it("one name per step: the breadcrumb and the heading say the current step's name", () => {
@@ -101,14 +121,14 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
 
   it("AIV-P1-279: the job's current step draws an ink dot, with its word", () => {
     show(null);
-    const interviews = steps()[4];
+    const interviews = steps()[5];
     expect(interviews?.querySelector('[data-state="current"] > span')).toBeTruthy();
   });
 
   it('AIV-P1-279: Interviews reads "Interviews · Round 1"; its only scorecard in, Round 1 is done and Decision current', () => {
     show(null, { round: { n: 1, name: null, submitted: 1, done: true } });
-    expect(steps()[4]?.textContent).toBe('5. Interviews · Round 1 Done');
-    expect(steps()[5]?.textContent).toBe('6. Decision Current');
+    expect(steps()[5]?.textContent).toBe('6. Interviews · Round 1 Done');
+    expect(steps()[6]?.textContent).toBe('7. Decision Current');
   });
 
   it('a draft scoring guide: later steps are Not started', () => {
@@ -119,8 +139,9 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
       '2. Add CVs Not started',
       '3. Evidence Not started',
       '4. Ranking Not started',
-      '5. Interviews Not started',
-      '6. Decision Not started',
+      '5. Calibrate Optional',
+      '6. Interviews Not started',
+      '7. Decision Not started',
     ]);
     expect(screen.getByRole('navigation', { name: 'Stages of this job' }).textContent).not.toMatch(/version/i);
     expect(screen.getByText('Draft, needs approval')).toBeTruthy();
@@ -173,10 +194,13 @@ const withAddCvs = (current: JobPage) =>
 
 describe('JobHeader: Add CVs on every step', () => {
   // SAFETY: mutation check: ADD_CVS_PAGES back to ['rubric', 'candidates'] -> this test failed (evidence had none).
-  it.each(['rubric', 'evidence', 'candidates', 'interviews', 'pack'] as const)('shows it on %s', (page) => {
-    withAddCvs(page);
-    expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
-  });
+  it.each(['rubric', 'evidence', 'candidates', 'calibrate', 'interviews', 'pack'] as const)(
+    'shows it on %s',
+    (page) => {
+      withAddCvs(page);
+      expect(screen.getByRole('button', { name: 'Add CVs' })).toBeTruthy();
+    },
+  );
 
   it('leaves it out on the Add CVs page itself', () => {
     withAddCvs('import');

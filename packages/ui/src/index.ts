@@ -80,6 +80,8 @@ export type { FilePickerProps } from './FilePicker.tsx';
 // AIV-P1-101: its upload arrow, for "Import candidates" and the "Upload CVs" card too
 export { UploadIcon } from './UploadIcon.tsx';
 export { ArchiveIcon, ClockIcon, PeopleIcon } from './FlagIcons.tsx';
+// AIV-P2-071: the Calibrate controls' icons
+export { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon } from './ArrowIcons.tsx';
 
 // AIV-P2-077: a workspace's logo tile and accent strip (ADR-016)
 export { BrandStrip, BrandTile } from './BrandTile.tsx';

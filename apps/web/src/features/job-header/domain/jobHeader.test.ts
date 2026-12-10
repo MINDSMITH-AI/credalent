@@ -1,6 +1,14 @@
 import type { Job, JobHeader, RubricVersion } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
-import { currentStep, jobHeaderView, jobSteps, latestRound, parseJobPage, type JobFacts } from './jobHeader.ts';
+import {
+  calibrationProgress,
+  currentStep,
+  jobHeaderView,
+  jobSteps,
+  latestRound,
+  parseJobPage,
+  type JobFacts,
+} from './jobHeader.ts';
 
 const job = { id: 'j1', title: 'Senior AI Engineer', team: 'Engineering', location: 'DIFC, Dubai' } as Job;
 const version = (n: number, status: RubricVersion['status']) => ({ version: n, status }) as RubricVersion;
@@ -41,6 +49,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       ['import', 212, 'done'],
       ['evidence', 64, 'done'],
       ['candidates', 0, 'done'],
+      ['calibrate', 0, 'notStarted'],
       ['interviews', 0, 'current'],
       ['pack', 0, 'notStarted'],
     ]);
@@ -62,6 +71,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       import: imported,
       evidence: assessed,
       candidates: 0,
+      calibrate: 0,
       interviews: 0,
       pack: 0,
     });
@@ -83,6 +93,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       'notStarted',
       'notStarted',
       'notStarted',
+      'notStarted',
     ]);
   });
 
@@ -95,7 +106,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     const v = view(header({ approved: version(1, 'approved') }), {
       round: { n: 1, name: 'Round 1', submitted: 1, done: true },
     });
-    expect(v.stages[4]).toEqual({
+    expect(v.stages[5]).toEqual({
       page: 'interviews',
       count: 1,
       state: 'done',
@@ -112,8 +123,7 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
     expect(parseJobPage('import')).toBe('import');
     expect(parseJobPage('rubric')).toBe('rubric');
     expect(parseJobPage('evidence')).toBe('evidence');
-    // Calibrate has no step until AIV-P2-071 (AIV-P1-330).
-    expect(parseJobPage('calibrate')).toBeNull();
+    expect(parseJobPage('calibrate')).toBe('calibrate');
     // The job description is linked from the rubric page (AIV-P1-100).
     expect(parseJobPage('description')).toBe('rubric');
     // A pack's own page sits under the Decision stage (AIV-P2-010).
@@ -196,5 +206,37 @@ describe('latestRound', () => {
     ['Round 2 planned after Round 1', [r1, r2], { n: 2, name: 'Round 2', submitted: 0, done: false }],
   ] as const)('%s', (_, interviews, round) => {
     expect(latestRound(interviews)).toEqual(round);
+  });
+});
+
+const started = (people: { userId: string; agreed: number; recorded: number }[]) =>
+  ({ status: 'started', candidateIds: ['a', 'b', 'c', 'd', 'e', 'f'], people }) as unknown as Parameters<
+    typeof calibrationProgress
+  >[0];
+
+// AIV-P2-071: "Calibration is optional": the step line reads "Optional" until the member records a view.
+describe('calibrationProgress', () => {
+  it('is null before the member records a view, and for a calibration not started', () => {
+    expect(calibrationProgress({ status: 'awaiting_rubric' }, 'u1')).toBeNull();
+    expect(calibrationProgress(started([]), 'u1')).toBeNull();
+    expect(calibrationProgress(started([{ userId: 'u2', agreed: 5, recorded: 6 }]), 'u1')).toBeNull();
+  });
+
+  it("is the member's own agreed count of the six once they recorded one", () => {
+    const people = [
+      { userId: 'u1', agreed: 4, recorded: 6 },
+      { userId: 'u2', agreed: 5, recorded: 6 },
+    ];
+    expect(calibrationProgress(started(people), 'u1')).toEqual({ agreed: 4, of: 6 });
+    expect(calibrationProgress(started([{ userId: 'u1', agreed: 0, recorded: 1 }]), 'u1')).toEqual({
+      agreed: 0,
+      of: 6,
+    });
+  });
+
+  it('is never a step to do: Calibrate is not done, current or next, however far the job is', () => {
+    const f = { ...facts({ imported: 3, assessed: 3 }) };
+    expect(jobSteps(f).calibrate).toBe('notStarted');
+    expect(currentStep(f)).toBe('interviews');
   });
 });

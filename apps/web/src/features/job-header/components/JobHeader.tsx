@@ -176,13 +176,17 @@ export function JobHeader({
                     </span>
                     {/* The state in words, so it never rests on the icon or colour alone. */}{' '}
                     <span className="text-text-2">
-                      {t(
-                        done
-                          ? 'jobHeader.done'
-                          : state === 'current'
-                            ? 'jobHeader.status.current'
-                            : 'jobHeader.status.notStarted',
-                      )}
+                      {page === 'calibrate'
+                        ? view.calibration
+                          ? t('jobHeader.calibrate.agreed', view.calibration)
+                          : t('jobHeader.calibrate.optional')
+                        : t(
+                            done
+                              ? 'jobHeader.done'
+                              : state === 'current'
+                                ? 'jobHeader.status.current'
+                                : 'jobHeader.status.notStarted',
+                          )}
                     </span>
                   </span>
                 </Link>

@@ -33,6 +33,7 @@ import { NavMenuSection } from './NavMenuSection.tsx';
 import { PageHeaderSection } from './PageHeaderSection.tsx';
 import { PhoneControlsSection } from './PhoneControlsSection.tsx';
 import { PublicShellSection } from './PublicShellSection.tsx';
+import { IconsSection } from './IconsSection.tsx';
 import { UploadSection } from './UploadSection.tsx';
 import { WorkflowSections, type WorkflowProps } from './WorkflowSections.tsx';
 
@@ -258,6 +259,7 @@ export function Gallery({ theme, onThemeChange, toastOpen, onToastOpenChange, ..
         <PageHeaderSection />
         <PhoneControlsSection />
         <AccordionSection />
+        <IconsSection />
         <PublicShellSection />
       </main>
     </ToastProvider>

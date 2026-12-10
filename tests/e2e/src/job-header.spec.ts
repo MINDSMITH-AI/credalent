@@ -47,8 +47,10 @@ test("Scenario: Senior AI Engineer's stages", async ({ page }) => {
     // Every step carries its number and its state word.
     /^4\. Ranking (Not started|Done)$/,
     // Sara's Round 1 scorecard is in and Daniel's and Priya's are to come (seed.ts): the step names the latest round.
-    /^5\. Interviews · Round \d (Current|Done)$/,
-    /^6\. Decision (Not started|Current|Done)$/,
+    // Calibrate is optional (AIV-P2-071): "Optional" until a view is recorded, then "N of 6 agreed".
+    /^5\. Calibrate (Optional|\d of \d agreed)$/,
+    /^6\. Interviews · Round \d (Current|Done)$/,
+    /^7\. Decision (Not started|Current|Done)$/,
   ]);
   // The scoring guide's version is not a line in the step bar: the header's chip says its state.
   await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/version/i);
@@ -64,6 +66,7 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     ['Add CVs', 'import'],
     ['Evidence', 'evidence'],
     ['Ranking', 'candidates'],
+    ['Calibrate', 'calibrate'],
     // AIV-P1-337: the Interviews step keeps its name; the latest round is a count after it.
     ['Interviews', 'interviews'],
     ['Decision', 'pack'],
@@ -80,28 +83,6 @@ test('Scenario Outline: Each stage opens its page', async ({ page }) => {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(stage);
   }
 });
-
-// AIV-P1-330: Calibrate is not built (AIV-P2-071): no step, no word about it, and its URL is the real 404 page.
-for (const theme of themes) {
-  test(`Scenario: Calibrate is hidden: six steps and a 404 at its URL (${theme})`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
-    await signIn(page, { email: AP });
-    const id = await openJob(page, 'Senior AI Engineer');
-    await expect(stages(page)).toHaveCount(6);
-    await expect(page.getByRole('navigation', { name: 'Stages of this job' })).not.toContainText(/Calibrate|Blocked/);
-    const response = await page.goto(`/app/jobs/${id}/calibrate`);
-    expect(response?.status()).toBe(404);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByRole('heading', { level: 1, name: 'We could not find that page' })).toBeVisible();
-    // AIV-P1-346: a signed-in recruiter's 404 leads back to the desk.
-    await expect(page.getByRole('main').getByRole('link', { name: 'Go to your desk' })).toHaveAttribute('href', '/app');
-    await expectAccessible(page);
-  });
-}
 
 test('Scenario: The job description sits under the first stage', async ({ page }) => {
   await signIn(page, { email: AP });
@@ -278,7 +259,7 @@ test('Scenario: A hiring owner sees the same stepper on a granted job', async ({
   await context.clearCookies({ name: '__Host-credalent-session' });
   await signIn(page, { email: 'head.engineering@example.com', name: 'Head of Engineering' });
   await page.goto(`/app/jobs/${id}/candidates`);
-  await expect(stages(page)).toHaveCount(6);
+  await expect(stages(page)).toHaveCount(7);
   expect(await names()).toEqual(recruiterSees);
   // AIV-P1-346: the 403 page never names the job she is not granted, in the page or the tab.
   const refused = await page.goto(`/app/jobs/${ungranted}/rubric`);
@@ -340,8 +321,9 @@ test('Scenario: The current step looks the same on every job page', async ({ pag
     ['import', /^2\. Add CVs/],
     ['evidence', /^3\. Evidence/],
     ['candidates', /^4\. Ranking/],
-    ['interviews', /^5\. Interviews/],
-    ['pack', /^6\. Decision/],
+    ['calibrate', /^5\. Calibrate/],
+    ['interviews', /^6\. Interviews/],
+    ['pack', /^7\. Decision/],
   ];
   const outline = async () =>
     stages(page)
