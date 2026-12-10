@@ -98,6 +98,7 @@ describe('sqlState', () => {
   it('returns a PostgreSQL error code and refuses anything else', () => {
     expect(sqlState(Object.assign(new Error('x'), { code: '53300' }))).toBe('53300');
     expect(sqlState(Object.assign(new Error('x'), { code: 'ECONNRESET' }))).toBeUndefined();
+    expect(sqlState(Object.assign(new Error('x'), { code: 'EPIPE' }))).toBe('EPIPE');
     expect(sqlState(Object.assign(new Error('x'), { code: 'a@example.com' }))).toBeUndefined();
     expect(sqlState(null)).toBeUndefined();
   });

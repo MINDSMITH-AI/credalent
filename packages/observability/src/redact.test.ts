@@ -88,6 +88,10 @@ describe('Scenario Outline: Personal data is redacted', () => {
     expect(exportSpan({ [field]: value as string })?.attributes[field]).toBe(REDACTED);
   });
 
+  it("a failed query's PostgreSQL error code keeps its value on a log line", () => {
+    expect(exportLog({ 'credalent.db.sqlstate': '53300' })?.attributes['credalent.db.sqlstate']).toBe('53300');
+  });
+
   it('listed semantic-convention keys keep their values', () => {
     const attributes = {
       'http.request.method': 'POST',

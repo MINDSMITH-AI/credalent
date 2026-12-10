@@ -15,7 +15,8 @@ import { redact } from './redact.ts';
 export { LISTED, registerPersonalDataKeys, type ListedValue } from './redact.ts';
 
 /**
- * The PostgreSQL error code (SQLSTATE, five characters such as `53300` or `42501`) of a failed query, else undefined.
+ * The SQLSTATE-shaped code (five characters such as `53300` or `42501`) of a failed query, else undefined. A Node errno
+ * such as `EPIPE` has the same shape and is kept too: it names a kind of failure and carries no value.
  * Log it as `credalent.db.sqlstate`: a code names the kind of failure and never carries a value, while the error's own
  * name is minified in the production bundle and its message is redacted.
  */
