@@ -34,7 +34,7 @@ export function AgreementSummary({ data }: { data: Ready }) {
         {t('title')}
       </h2>
       <div className="flex items-center gap-3">
-        <span className="font-display text-title text-text tabular-nums">{t('count', mine)}</span>
+        <span className="font-display text-title whitespace-nowrap text-text tabular-nums">{t('count', mine)}</span>
         <span className="text-meta text-text-2">
           {t('by', { name: mine.name })}
           {mine.drafted > 0 && ` · ${t('drafted', { count: mine.drafted })}`}

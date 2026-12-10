@@ -14,7 +14,7 @@ import { databaseUrl } from '../playwright.config.ts';
 import { expectAccessibleInBothThemes, expectKeyboardPath, setTheme } from './a11y.ts';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
-import { themes } from './gallery.ts';
+import { hydrated, themes } from './gallery.ts';
 import { approvedWorkspace } from './workspaces.ts';
 
 // AIV-P2-071, the J2 step "Calibrate" (docs/01-design/journeys.md), in a workspace of its own so the shared Demo's rows
@@ -188,6 +188,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   // Scenario: Every view control shows an icon and Icon buttons say what they do.
   const first = six.first();
   const higher = view(first, 'Should be higher');
+  // Before hydration a click is lost: nothing is pressed until the radios are React's.
+  await hydrated(higher);
   for (const radio of [view(first, 'Agree'), higher, view(first, 'Should be lower')]) {
     const box = await radio.locator('xpath=..').boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(40);
@@ -270,6 +272,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await page.goto(`/app/jobs/${jobId}/calibrate`);
   const again = cards(page).nth(1);
   await expect(view(again, 'Agree')).toBeChecked();
+  await hydrated(view(again, 'Agree'));
   await page.route('**/calibrate', (route) =>
     route.request().headers()['next-action'] ? route.abort() : route.continue(),
   );
@@ -292,7 +295,12 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
     await expectAccessibleInBothThemes(page);
     await expect(page).toHaveScreenshot(`calibrate-${theme}.png`, {
       fullPage: true,
-      mask: [page.locator('nextjs-portal')],
+      // This run's workspace name and the member's name carry its timestamp.
+      mask: [
+        page.locator('nextjs-portal'),
+        page.getByText(`Calibrate ${stamp}`),
+        page.getByText(/agreed by ap\+calibrate/),
+      ],
     });
   }
 
