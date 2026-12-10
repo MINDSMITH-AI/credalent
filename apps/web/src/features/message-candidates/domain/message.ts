@@ -70,6 +70,9 @@ export function subjectProblem(subject: string, names: readonly (string | null)[
   return named ? 'subject' : null;
 }
 
+/** The send log's "Not delivered" (AIV-P1-170): failed or bounced. */
+export const notDelivered = (status: MessageStatus | null): boolean => status === 'failed' || status === 'bounced';
+
 /** One person on the page: an opaque application id, their name, whether an email can reach them, and their email's state. */
 export type Recipient = {
   applicationId: string;

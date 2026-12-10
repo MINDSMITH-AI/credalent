@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Chip, ClockIcon, StatusBadge } from '@credalent/ui';
-import type { Kind, MessagePage, Recipient } from '../domain/message.ts';
+import { notDelivered, type Kind, type MessagePage, type Recipient } from '../domain/message.ts';
 
 /**
  * One person's email state: "Decision recorded" before a decision email, then "Sending", "Sent" or "Not delivered" from
@@ -13,8 +13,7 @@ export function Delivery({ status, decided }: { status: Recipient['delivery']; d
   if (status === 'queued' || status === 'sending')
     return <Chip icon={<ClockIcon className="size-3.5" />}>{t(`delivery.${status}`)}</Chip>;
   if (status === 'sent') return <StatusBadge status="supported" label={t('delivery.sent')} />;
-  if (status === 'failed' || status === 'bounced')
-    return <StatusBadge status="contradiction" label={t(`delivery.${status}`)} />;
+  if (notDelivered(status)) return <StatusBadge status="contradiction" label={t(`delivery.${status ?? 'failed'}`)} />;
   // Taken back before it left (a cancelled scheduled send, AIV-P2-075).
   if (status === 'cancelled') return <StatusBadge status="informational" label={t('delivery.cancelled')} />;
   return decided ? <StatusBadge status="supported" label={t('recorded')} /> : null;

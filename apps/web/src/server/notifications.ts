@@ -24,6 +24,7 @@ export {
   emailsForCandidate,
   messageStatuses,
   statusesByCause,
+  type CandidateEmail,
 } from '@credalent/notifications/composition';
 
 let notifications: NotificationsContract | undefined;

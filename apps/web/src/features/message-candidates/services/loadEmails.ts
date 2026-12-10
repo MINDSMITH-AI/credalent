@@ -11,10 +11,10 @@ import { kindOf, type TimelineEmail } from '../domain/message.ts';
 /**
  * "Emails" on a candidate's profile for one job (AIV-P2-073): the emails queued to them about that job, newest first,
  * for the members who send them (`candidate.message`: admins and recruiters on the job). Null, for anyone else or a
- * person with no application on the job, and when there are none (the block is absent), and when the read failed (logged
- * by its error's type: the profile stands without it). Never a subject or a text.
+ * person with no application on the job, and when there are none (the block is absent). 'failed' when the read failed
+ * (logged by its error's type only): the block says so and offers "Try again". Never a subject or a text.
  */
-export async function loadEmails(candidateId: string, jobId: string): Promise<TimelineEmail[] | null> {
+export async function loadEmails(candidateId: string, jobId: string): Promise<TimelineEmail[] | null | 'failed'> {
   try {
     return await readEmails(candidateId, jobId);
   } catch (error) {
@@ -24,7 +24,7 @@ export async function loadEmails(candidateId: string, jobId: string): Promise<Ti
       { area: 'message-candidates', 'error.type': error instanceof Error ? error.name : 'unknown' },
       'emails load failed',
     );
-    return null;
+    return 'failed';
   }
 }
 

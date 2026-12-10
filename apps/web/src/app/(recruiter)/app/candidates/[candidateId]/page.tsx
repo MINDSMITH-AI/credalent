@@ -85,6 +85,7 @@ export default async function CandidateProfilePage({
             <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
           </Suspense>
           {/* "Emails" (AIV-P2-073): what was sent to them about this job, streamed in so the profile never waits on it. */}
+          {/* No skeleton: the block is absent for interviewers and hiring owners, so one would flash for them. */}
           <Suspense fallback={null}>
             <ProfileEmails candidateId={candidateId} jobId={profile.jobId} />
           </Suspense>

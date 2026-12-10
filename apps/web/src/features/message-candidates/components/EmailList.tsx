@@ -12,7 +12,7 @@ import { Delivery } from './Recipients.tsx';
 // email was not sent, so it is not here. Each row is drawn from its data alone, so another status (a scheduled send,
 // AIV-P2-075) adds a row state, not an option.
 
-export function EmailList({ emails }: { emails: TimelineEmail[] }) {
+export function EmailList({ emails, retryHref }: { emails: TimelineEmail[] | 'failed'; retryHref: string }) {
   const t = useTranslations();
   return (
     <Card>
@@ -20,22 +20,31 @@ export function EmailList({ emails }: { emails: TimelineEmail[] }) {
         <h2 id="emails" className="font-display text-section text-text">
           {t('candidateProfile.emails.title')}
         </h2>
-        <ul>
-          {emails.map((e) => (
-            <li
-              key={e.messageId}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0"
-            >
-              <span className="min-w-0 flex-[1_1_220px] text-body text-text">
-                {t('candidateProfile.emails.line', {
-                  template: e.kind ? t(`messageCandidates.kinds.${e.kind}`) : t('candidateProfile.emails.other'),
-                  date: e.at,
-                })}
-              </span>
-              <Delivery status={e.status} decided={false} />
-            </li>
-          ))}
-        </ul>
+        {emails === 'failed' ? (
+          <p className="text-body text-text-2">
+            {t('candidateProfile.emails.failed')}{' '}
+            <a href={retryHref} className="font-medium text-text underline underline-offset-2">
+              {t('candidateProfile.emails.retry')}
+            </a>
+          </p>
+        ) : (
+          <ul>
+            {emails.map((e) => (
+              <li
+                key={e.messageId}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border py-3 first:border-t-0"
+              >
+                <span className="min-w-0 flex-[1_1_220px] text-body text-text">
+                  {t('candidateProfile.emails.line', {
+                    template: e.kind ? t(`messageCandidates.kinds.${e.kind}`) : t('candidateProfile.emails.other'),
+                    date: e.at,
+                  })}
+                </span>
+                <Delivery status={e.status} decided={false} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </Card>
   );

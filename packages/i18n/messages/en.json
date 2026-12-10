@@ -4396,7 +4396,9 @@
     "emails": {
       "title": "Emails",
       "line": "{template} · {date, date, fullDate}",
-      "other": "Email"
+      "other": "Email",
+      "failed": "We could not load the emails. Try again.",
+      "retry": "Try again"
     }
   },
   "aiFeedback": {

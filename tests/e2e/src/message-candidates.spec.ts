@@ -202,11 +202,10 @@ test('Scenarios: The pack points to the drafts, Review and send the advance emai
     }).toPass();
   }
   const recording = page.getByRole('region', { name: 'Preview: record 5 decisions' });
-  // Again until hydration keeps the click: a click before it opens nothing.
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Record decisions' }).click();
-    await expect(recording).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  // A click before hydration opens nothing.
+  await hydrated(page.getByRole('button', { name: 'Record decisions' }));
+  await page.getByRole('button', { name: 'Record decisions' }).click();
+  await expect(recording).toBeVisible();
   for (const [name] of DECIDED)
     await recording.getByRole('textbox', { name: `Reason for ${name}` }).fill('Round 1 scorecard reviewed');
   await recording.getByRole('button', { name: 'Record 5 decisions' }).click();

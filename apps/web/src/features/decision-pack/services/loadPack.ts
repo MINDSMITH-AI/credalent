@@ -14,8 +14,8 @@ import { getEvidence, readInspectedItemIds } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
-import { DECISION_TEMPLATES } from '@/features/message-candidates/domain/message.ts';
-import { emailsByCause } from '@/server/notifications';
+import { DECISION_TEMPLATES, notDelivered } from '@/features/message-candidates/domain/message.ts';
+import { emailsByCause, type CandidateEmail } from '@/server/notifications';
 import { clientName, getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
   byBackedScore,
@@ -231,9 +231,9 @@ async function withPack<T>(
 }
 
 /** The pack's decision emails as the page counts them: who has one, and whose failed or bounced. */
-const emailsOf = (byPerson: Map<string, { status: string }>) => ({
+const emailsOf = (byPerson: Map<string, CandidateEmail>) => ({
   emailed: [...byPerson.keys()],
-  notDelivered: [...byPerson].flatMap(([id, e]) => (e.status === 'failed' || e.status === 'bounced' ? [id] : [])),
+  notDelivered: [...byPerson].flatMap(([id, e]) => (notDelivered(e.status) ? [id] : [])),
 });
 
 /** `withPack`'s reads in an open context. */

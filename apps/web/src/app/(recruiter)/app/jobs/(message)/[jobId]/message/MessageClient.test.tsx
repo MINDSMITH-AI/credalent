@@ -231,10 +231,24 @@ describe('nobody to message', () => {
 });
 
 describe('Emails on the candidate’s profile', () => {
+  it('says a failed read, with "Try again", never that nothing was sent', () => {
+    render(
+      <IntlProvider {...intl}>
+        <EmailList emails="failed" retryHref="/app/candidates/c1?job=j1" />
+      </IntlProvider>,
+    );
+    const block = screen.getByRole('region', { name: 'Emails' });
+    expect(block.textContent).toContain('We could not load the emails. Try again.');
+    expect(within(block).getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe(
+      '/app/candidates/c1?job=j1',
+    );
+  });
+
   it('lists each email sent with what it was, when and where it stands, and never its subject or text', () => {
     render(
       <IntlProvider {...intl}>
         <EmailList
+          retryHref="/app/candidates/c1?job=j1"
           emails={[
             { messageId: 'm2', kind: 'own', at: new Date('2026-11-19T09:00:00Z'), status: 'failed' },
             { messageId: 'm1', kind: 'advance', at: new Date('2026-11-18T09:00:00Z'), status: 'sent' },
