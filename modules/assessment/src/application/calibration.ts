@@ -8,6 +8,7 @@ import {
   chooseSix,
   viewInput,
   type MovedTogether,
+  type Origin,
   type PersonAgreement,
   type RecordedView,
   type View,
@@ -33,7 +34,7 @@ export type CalibrationStore = {
  * A job's calibration on its approved rubric version: `awaiting_rubric` until one is approved, `not_started` until
  * someone starts it, then the six (`candidateIds`, in rank order when it started), their ranking rows now (rank, backed
  * score, "up to" and the one-line reason's citation; a candidate no longer ranked has none), every view with its
- * reason, "{agreed} of {candidateIds.length}" per person, and the candidates two people moved the same way.
+ * reason and origin, "{agreed} of {candidateIds.length}" and the AI-drafted count per person, and the candidates two people moved the same way.
  */
 export type CalibrationSummary =
   | { status: 'awaiting_rubric' }
@@ -56,7 +57,7 @@ export type CalibrationPorts = Pick<Ports, 'authorize' | 'rankingJob' | 'newId' 
   auditView(
     ctx: WorkspaceContext,
     candidateId: string,
-    after: { calibrationId: string; jobId: string; view: View },
+    after: { calibrationId: string; jobId: string; view: View; origin: Origin },
   ): Promise<void>;
 };
 
@@ -123,7 +124,7 @@ export function calibrationUseCases(ports: CalibrationPorts) {
 
     /**
      * Records the person's view of one of the six, replacing their earlier one, and audits it (actor, candidate, view,
-     * time; never the reason) as the last statement. A zod error, before anything is read, when "higher" or "lower" has
+     * origin, time; never the reason) as the last statement. A zod error, before anything is read, when "higher" or "lower" has
      * no reason. `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for anyone else, a
      * calibration the context cannot see, or a candidate not among its six. Changes no score, rank or stage.
      */
@@ -141,9 +142,15 @@ export function calibrationUseCases(ports: CalibrationPorts) {
         userId: ctx.userId,
         view: input.view,
         reason: input.reason,
+        origin: input.origin,
         recordedAt: ports.now(),
       });
-      await ports.auditView(ctx, input.candidateId, { calibrationId: found.id, jobId: found.jobId, view: input.view });
+      await ports.auditView(ctx, input.candidateId, {
+        calibrationId: found.id,
+        jobId: found.jobId,
+        view: input.view,
+        origin: input.origin,
+      });
     },
   };
 }

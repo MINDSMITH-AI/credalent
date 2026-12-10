@@ -44,6 +44,7 @@ export function calibrationStore(tx: Tx): CalibrationStore {
           candidateId: calibrationView.candidateId,
           view: calibrationView.view,
           reason: calibrationView.reason,
+          origin: calibrationView.origin,
         })
         .from(calibrationView)
         .where(and(eq(calibrationView.workspaceId, workspaceId), eq(calibrationView.calibrationId, calibrationId)))
@@ -58,6 +59,7 @@ export function calibrationStore(tx: Tx): CalibrationStore {
           set: {
             view: sql`excluded.view`,
             reason: sql`excluded.reason`,
+            origin: sql`excluded.origin`,
             recordedAt: sql`excluded.recorded_at`,
           },
         });

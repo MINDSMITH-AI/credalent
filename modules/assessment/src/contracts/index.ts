@@ -59,8 +59,8 @@ export { proposalSubjectId, questionSubjectId, REASON_CODES, SUBJECT_KINDS, VERD
 export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/feedback.ts';
 export type { Outcome } from '../domain/outcome.ts';
 export type { CalibrationSummary } from '../application/calibration.ts';
-export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
-export type { MovedTogether, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
+export { ORIGINS, REASON_MAX, VIEWS } from '../domain/calibration.ts';
+export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
 /**
  * One workspace's AI quality signals (AIV-P1-127): how many verdicts per prompt version, deployment, verdict and reason
@@ -269,16 +269,18 @@ export interface AssessmentContract {
   startCalibration(ctx: WorkspaceContext, jobId: string): Promise<CalibrationSummary>;
   /**
    * The person's view of one of the six: `agree`, or `higher` / `lower` with a reason (required; a zod error before
-   * anything is read without one, and "agree" takes none). One per calibration, candidate and person: a second
-   * replaces the first. Audited `calibration.view_recorded` (actor, candidate id, calibration and job ids, view, time;
-   * never the reason) as the last statement. Changes no score, rank or stage, and nothing that scores or ranks reads it.
+   * anything is read without one, and "agree" takes none). `origin` is `person` (the default) or `ai_draft`, an AI
+   * draft the person confirmed unchanged; the actor is the person either way. One per calibration, candidate and
+   * person: a second replaces the first. Audited `calibration.view_recorded` (actor, candidate id, calibration and job
+   * ids, view, origin, time; never the reason) as the last statement. Changes no score, rank or stage, and nothing that scores or ranks reads it.
    * `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for interviewers, anyone not on
    * the job, a calibration of another workspace, or a candidate not among its six.
    */
   recordView(ctx: WorkspaceContext, input: ViewInput): Promise<void>;
   /**
    * The job's calibration on its approved rubric version: the six, their ranking rows now (rank, backed score,
-   * "up to", the one-line reason's citation), every view with its reason, "{agreed} of {six}" per person and the
+   * "up to", the one-line reason's citation), every view with its reason and origin, "{agreed} of {six}" and the
+   * AI-drafted count per person, and the
    * candidates two people moved the same way. Names are the candidates module's and members' to join. `not_started`
    * before anyone starts it; `awaiting_rubric` until a version is approved. Writes nothing. `calibration.view` on the
    * job: as `startCalibration`, and open while the workspace is paused.

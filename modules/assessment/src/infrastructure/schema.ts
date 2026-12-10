@@ -15,7 +15,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { CompetencyResult } from '../domain/assess.ts';
-import { REASON_MAX, VIEWS } from '../domain/calibration.ts';
+import { ORIGINS, REASON_MAX, VIEWS } from '../domain/calibration.ts';
 import type { ExplanationStatement } from '../domain/explain.ts';
 import { NEXT_STEPS, type MustHave, type RestsOn } from '../domain/firstPass.ts';
 import { REASON_CODES, SUBJECT_KINDS, VERDICTS } from '../domain/feedback.ts';
@@ -298,11 +298,14 @@ export const calibrationView = assessment
       userId: uuid('user_id').notNull(),
       view: text({ enum: VIEWS }).notNull(),
       reason: text(),
+      // An AI draft the person confirmed unchanged, or the person's own (any edit makes it theirs); the actor is the person.
+      origin: text({ enum: ORIGINS }).notNull().default('person'),
       recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
     },
     (t) => [
       primaryKey({ columns: [t.calibrationId, t.candidateId, t.userId] }),
       check('calibration_view_view_check', sql`${t.view} in ('agree', 'higher', 'lower')`),
+      check('calibration_view_origin_check', sql`${t.origin} in ('person', 'ai_draft')`),
       // Higher and lower carry a non-empty reason; agree carries none.
       check(
         'calibration_view_reason_check',

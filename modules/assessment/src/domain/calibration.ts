@@ -6,6 +6,13 @@ import { z } from 'zod';
 export const VIEWS = ['agree', 'higher', 'lower'] as const;
 export type View = (typeof VIEWS)[number];
 
+/**
+ * Who wrote a view: the person, or an AI draft the person confirmed unchanged (owner amendment, 10 Dec 2026). Any edit
+ * makes it the person's. Either way a person confirmed it and is its actor.
+ */
+export const ORIGINS = ['person', 'ai_draft'] as const;
+export type Origin = (typeof ORIGINS)[number];
+
 /** A reason is at most this long (the table's check says the same). */
 export const REASON_MAX = 2000;
 
@@ -45,6 +52,7 @@ export const viewInput = z
     candidateId: z.uuid(),
     view: z.enum(VIEWS),
     reason: z.string().trim().max(REASON_MAX).nullish(),
+    origin: z.enum(ORIGINS).default('person'),
   })
   .refine((v) => v.view === 'agree' || !!v.reason, { path: ['reason'], message: 'reason_required' })
   .refine((v) => v.view !== 'agree' || !v.reason, { path: ['reason'], message: 'reason_not_taken' })
@@ -52,16 +60,16 @@ export const viewInput = z
 export type ViewInput = z.input<typeof viewInput>;
 
 /** One person's view of one candidate. */
-export type RecordedView = { userId: string; candidateId: string; view: View; reason: string | null };
+export type RecordedView = { userId: string; candidateId: string; view: View; reason: string | null; origin: Origin };
 
-/** Per person, how many of the six they agreed with and how many they have judged. */
-export type PersonAgreement = { userId: string; agreed: number; recorded: number };
+/** Per person, how many of the six they agreed with, how many they have judged, and how many of those an AI drafted. */
+export type PersonAgreement = { userId: string; agreed: number; recorded: number; drafted: number };
 
 /** A candidate that two or more people moved the same way. */
 export type MovedTogether = { candidateId: string; view: Exclude<View, 'agree'> };
 
 /**
- * "{n} of 6 agreed" per person, and the candidates both people moved the same way (two or more, so a third person on
+ * "{n} of 6 agreed" and "{m} drafted by AI" per person, and the candidates both people moved the same way (two or more, so a third person on
  * the job counts too), in the six's order. People are listed in the order of their views; `views` hold one view per
  * person and candidate.
  */
@@ -71,11 +79,12 @@ export function agreement(
 ): { people: PersonAgreement[]; movedTogether: MovedTogether[] } {
   const people = new Map<string, PersonAgreement>();
   for (const v of views) {
-    const person = people.get(v.userId) ?? { userId: v.userId, agreed: 0, recorded: 0 };
+    const person = people.get(v.userId) ?? { userId: v.userId, agreed: 0, recorded: 0, drafted: 0 };
     people.set(v.userId, {
       ...person,
       agreed: person.agreed + Number(v.view === 'agree'),
       recorded: person.recorded + 1,
+      drafted: person.drafted + Number(v.origin === 'ai_draft'),
     });
   }
   const movedTogether = candidateIds.flatMap((candidateId) =>

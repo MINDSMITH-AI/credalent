@@ -65,8 +65,9 @@ const record = (userId: string, input: Omit<ViewInput, 'calibrationId'>) =>
 const summary = (userId: string) => as(userId, w1, (ctx) => assessment.calibrationSummary(ctx, sae));
 
 const views = () =>
-  admin.execute<{ candidate_id: string; user_id: string; view: string; reason: string | null }>(
-    sql`select candidate_id, user_id, view, reason from assessment.calibration_view order by recorded_at, user_id`,
+  admin.execute<{ candidate_id: string; user_id: string; view: string; reason: string | null; origin: string }>(
+    sql`select candidate_id, user_id, view, reason, origin from assessment.calibration_view
+      order by recorded_at, user_id`,
   );
 const viewAudits = async () =>
   (
@@ -288,7 +289,7 @@ describe('Scenario: A view changes no score', () => {
       action: 'calibration.view_recorded',
       actor: { type: 'user', id: LAYLA },
       occurredAt: NOW,
-      after: { calibrationId, jobId: sae, view: 'higher' },
+      after: { calibrationId, jobId: sae, view: 'higher', origin: 'person' },
       note: null,
     });
     expect(JSON.stringify(entry)).not.toContain('product decision');
@@ -312,8 +313,8 @@ describe('Scenario: Agreement counts per person', () => {
     expect(read).toMatchObject({
       status: 'started',
       people: [
-        { userId: LAYLA, agreed: 4, recorded: 6 },
-        { userId: HASSAN, agreed: 5, recorded: 6 },
+        { userId: LAYLA, agreed: 4, recorded: 6, drafted: 0 },
+        { userId: HASSAN, agreed: 5, recorded: 6, drafted: 0 },
       ],
       movedTogether: [{ candidateId: rana, view: 'higher' }],
     });
@@ -326,6 +327,41 @@ describe('Scenario: Agreement counts per person', () => {
     const mine = (await views()).filter((v) => v.user_id === LAYLA && v.candidate_id === ranked[0]);
     expect(mine).toEqual([expect.objectContaining({ view: 'agree', reason: null })]);
     expect(await viewAudits()).toBe((audits ?? 0) + 2);
+  });
+
+  // Owner amendment, 10 Dec 2026: an AI draft the person confirmed unchanged is stored as `ai_draft`, the actor still
+  // the person; an edit makes it `person` again.
+  it('stores both origins, audits each, and counts the AI-drafted views per person', async () => {
+    const [first, second] = [ranked[0] ?? '', ranked[1] ?? ''];
+    await record(HASSAN, { candidateId: first, view: 'agree', origin: 'ai_draft' });
+    await record(HASSAN, { candidateId: second, view: 'agree', origin: 'ai_draft' });
+    await record(HASSAN, { candidateId: second, view: 'lower', reason: 'Little confirmed by a second source.' });
+    const his = (await views()).filter((v) => v.user_id === HASSAN && [first, second].includes(v.candidate_id));
+    expect(his.map((v) => [v.candidate_id, v.view, v.origin])).toEqual(
+      expect.arrayContaining([
+        [first, 'agree', 'ai_draft'],
+        [second, 'lower', 'person'],
+      ]),
+    );
+    const [drafted] = (await audit.listFor(w1, { type: 'candidate', id: first })).filter(
+      (e) => e.action === 'calibration.view_recorded' && e.after?.['origin'] === 'ai_draft',
+    );
+    expect(drafted).toMatchObject({
+      actor: { type: 'user', id: HASSAN },
+      after: { view: 'agree', origin: 'ai_draft' },
+    });
+    expect(await summary(LAYLA)).toMatchObject({
+      people: [
+        { userId: LAYLA, agreed: 4, recorded: 6, drafted: 0 },
+        { userId: HASSAN, agreed: 4, recorded: 6, drafted: 1 },
+      ],
+    });
+    // The database refuses any other origin.
+    await expect(
+      withWorkspace(app, w1, (tx) =>
+        tx.execute(sql`update assessment.calibration_view set origin = 'ai' where user_id = ${HASSAN}`),
+      ),
+    ).rejects.toThrow(expect.objectContaining({ code: '23514' }));
   });
 });
 

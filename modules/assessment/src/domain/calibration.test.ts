@@ -73,6 +73,20 @@ describe('Scenario: A disagreement needs a reason', () => {
     }
   });
 
+  it('origin is "person" unless given as "ai_draft", and nothing else', () => {
+    expect(input('agree').data?.origin).toBe('person');
+    const draft = viewInput.safeParse({
+      calibrationId: id(100),
+      candidateId: id(19),
+      view: 'agree',
+      origin: 'ai_draft',
+    });
+    expect(draft.data?.origin).toBe('ai_draft');
+    expect(
+      viewInput.safeParse({ calibrationId: id(100), candidateId: id(19), view: 'agree', origin: 'ai' }).success,
+    ).toBe(false);
+  });
+
   it('"agree" takes no reason; a reason is trimmed and at most REASON_MAX characters', () => {
     expect(input('agree').data?.reason).toBeNull();
     expect(input('agree', 'Fine').success).toBe(false);
@@ -97,15 +111,15 @@ describe('Scenario: Agreement counts per person', () => {
   const views = (userId: string, disagree: Record<number, 'higher' | 'lower'>): RecordedView[] =>
     six.map((candidateId, i) => {
       const view = disagree[i] ?? 'agree';
-      return { userId, candidateId, view, reason: view === 'agree' ? null : reason };
+      return { userId, candidateId, view, reason: view === 'agree' ? null : reason, origin: 'person' as const };
     });
 
   it('Layla Haddad 4 of 6, the Head of Engineering 5 of 6, and Rana Malik moved higher by both', () => {
     const all = [...views(LAYLA, { 1: 'lower', 5: 'higher' }), ...views(HEAD, { 5: 'higher' })];
     expect(agreement(six, all)).toEqual({
       people: [
-        { userId: LAYLA, agreed: 4, recorded: 6 },
-        { userId: HEAD, agreed: 5, recorded: 6 },
+        { userId: LAYLA, agreed: 4, recorded: 6, drafted: 0 },
+        { userId: HEAD, agreed: 5, recorded: 6, drafted: 0 },
       ],
       movedTogether: [{ candidateId: id(19), view: 'higher' }],
     });
@@ -115,8 +129,20 @@ describe('Scenario: Agreement counts per person', () => {
     const all = [...views(LAYLA, { 0: 'higher', 2: 'lower' }), ...views(HEAD, { 2: 'higher' }).slice(0, 3)];
     expect(agreement(six, all).movedTogether).toEqual([]);
     expect(agreement(six, all).people).toEqual([
-      { userId: LAYLA, agreed: 4, recorded: 6 },
-      { userId: HEAD, agreed: 2, recorded: 3 },
+      { userId: LAYLA, agreed: 4, recorded: 6, drafted: 0 },
+      { userId: HEAD, agreed: 2, recorded: 3, drafted: 0 },
+    ]);
+  });
+
+  it('"4 of 6 agreed · 6 drafted by AI": AI-drafted views confirmed unchanged are counted per person', () => {
+    const drafted = views(LAYLA, { 1: 'lower', 5: 'higher' }).map((v) => ({ ...v, origin: 'ai_draft' as const }));
+    const edited = views(HEAD, { 5: 'higher' }).map((v, i) => ({
+      ...v,
+      origin: i < 2 ? ('ai_draft' as const) : v.origin,
+    }));
+    expect(agreement(six, [...drafted, ...edited]).people).toEqual([
+      { userId: LAYLA, agreed: 4, recorded: 6, drafted: 6 },
+      { userId: HEAD, agreed: 5, recorded: 6, drafted: 2 },
     ]);
   });
 
