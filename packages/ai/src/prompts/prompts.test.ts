@@ -11,7 +11,12 @@ import {
   suggestQuestionsRequest,
   suggestQuestionsSchema,
 } from './assessment.suggestQuestions.ts';
-import { checkOutput, SchemaMismatch, schemaRules } from '../citations.ts';
+import { checkOutput, InvalidCitation, SchemaMismatch, schemaRules } from '../citations.ts';
+import {
+  DRAFT_CALIBRATION_VERSION,
+  draftCalibrationRequest,
+  draftCalibrationSchema,
+} from './assessment.draftCalibration.ts';
 import { compareExcerptsSchema } from './evidence.compareExcerpts.ts';
 import {
   MAP_TO_COMPETENCY_SYSTEM,
@@ -89,6 +94,7 @@ const SCHEMAS: [string, z.ZodType][] = [
   ['assessment.explainRanking', explainRankingSchema],
   ['assessment.compareTradeoffs', compareTradeoffsSchema],
   ['assessment.suggestQuestions', suggestQuestionsSchema([{ id: 'C1', citable: ['S1'] }])],
+  ['assessment.draftCalibration', draftCalibrationSchema(['cv'])],
   ['interviews.generateGuide', generateGuideSchema([{ id: 'C1', citable: ['S1'], cannotShare: false }])],
   ['interviews.mapSummary', mapSummarySchema(['C1'], [])],
   ['decisions.summariseMember', summariseMemberSchema],
@@ -874,5 +880,97 @@ describe('evidence.firstPass schema (AIV-P1-020)', () => {
     ['restsOn:judgement', 'Advance: 148 of 171 test cases.'],
   ])('refuses %s', (rule, text) => {
     expect(firstPassRules(text)).toContain(rule);
+  });
+});
+
+/** A drafted calibration view as the model writes it. */
+const draftAnswer = (view: string, reason: string | null, ...citations: [string, string][]) =>
+  JSON.stringify({ draft: { view, reason, citations: citations.map(([sourceId, quote]) => ({ sourceId, quote })) } });
+
+// AIV-P2-142: one candidate's drafted calibration view. A view the schema or the citation check refuses blanks that card.
+describe('assessment.draftCalibration (AIV-P2-142)', () => {
+  const sources = [
+    {
+      id: 'item-cv',
+      kind: 'cv' as const,
+      text: 'Senior AI Engineer.\nCut inference cost by 40% on the merchant assistant.',
+    },
+    { id: 'item-repo', kind: 'repo' as const, text: 'authored 301 of 340 commits to rag-service' },
+  ];
+  const request = draftCalibrationRequest(
+    { title: 'Senior AI Engineer' },
+    {
+      rank: 4,
+      ranked: 8,
+      backedScore: 36,
+      upperBound: 60,
+      competencies: [{ name: 'Python service engineering', weightPercent: 60, levelNeeded: 3, proven: 2, claimed: 4 }],
+      evidence: [
+        { evidence: 'supporting, claim', mappedTo: ['Python service engineering'] },
+        { evidence: 'strong, corroborated', mappedTo: [] },
+      ],
+    },
+    sources,
+  );
+  const check = (text: string) => checkOutput(request.task, text, request.schema, sources);
+  const rules = (text: string) => {
+    try {
+      check(text);
+      return [];
+    } catch (error) {
+      return error instanceof SchemaMismatch ? error.rules : [(error as Error).name];
+    }
+  };
+
+  it("states the figures and each source's mapping, sends no evidence text in the prompt, and is versioned", () => {
+    expect(request.promptVersion).toBe(DRAFT_CALIBRATION_VERSION);
+    expect(DRAFT_CALIBRATION_VERSION).toBe('assessment.draftCalibration@1');
+    expect(request.prompt).toContain('Ranked 4 of 8. Backed by evidence: 36 of 100; up to 60 if claims hold.');
+    expect(request.prompt).toContain('- S1, a claim (supporting, claim): mapped to Python service engineering.');
+    expect(request.prompt).toContain(
+      '- S2, inspected work (strong, corroborated): mapped to no competency, so the score counts it nowhere.',
+    );
+    // Evidence text goes in sources only, which the client wraps as untrusted data (AIV-P1-070).
+    expect(request.prompt).not.toContain('Cut inference cost');
+    expect(request.system).toContain('so is thin or missing evidence: never a sign of weak work');
+  });
+
+  it('keeps a cited "higher" with its reason, its evidence ids and the claim flag set by code', () => {
+    const out = check(
+      draftAnswer('higher', 'Unmapped repository work shows more than level 2.', ['S2', '301 of 340 commits']),
+    );
+    expect(out.draft).toMatchObject({
+      view: 'higher',
+      claim: false,
+      citations: [{ sourceId: 'item-repo', quote: '301 of 340 commits' }],
+    });
+  });
+
+  it('needs a reason for higher and lower, takes none for agree, and keeps it to one short line', () => {
+    expect(rules(draftAnswer('higher', null, ['S2', '301 of 340']))).toEqual(['draft.reason:reason_required']);
+    expect(rules(draftAnswer('agree', 'Fine.', ['S2', '301 of 340']))).toEqual(['draft.reason:reason_not_taken']);
+    expect(rules(draftAnswer('higher', 'word '.repeat(26), ['S2', '301 of 340']))).toEqual([
+      'draft.reason:reason_too_long',
+    ]);
+    expect(rules(draftAnswer('higher', 'One line\nand another.', ['S2', '301 of 340']))).toEqual([
+      'draft.reason:reason_one_line',
+    ]);
+    expect(rules(draftAnswer('agree', null, ['S2', '301 of 340']))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the thin_evidence_lower and lower_on_claims refusals -> this test failed
+  it('refuses "lower" on thin evidence alone, and "lower" resting only on the CV', () => {
+    expect(rules(draftAnswer('lower', 'Thin evidence for the weight it carries.', ['S2', '301 of 340']))).toEqual([
+      'draft.reason:thin_evidence_lower',
+    ]);
+    expect(
+      rules(draftAnswer('lower', 'The cost cut is the one result named.', ['S1', 'Cut inference cost by 40%'])),
+    ).toEqual(['draft.view:lower_on_claims']);
+    expect(rules(draftAnswer('lower', 'Most commits were small fixes.', ['S2', '301 of 340 commits']))).toEqual([]);
+  });
+
+  it('rejects a citation of a source it was not given, or a quote not in its source', () => {
+    expect(() => check(draftAnswer('agree', null, ['S9', 'anything']))).toThrow(InvalidCitation);
+    expect(() => check(draftAnswer('agree', null, ['S1', 'Cut inference cost by 90%']))).toThrow(InvalidCitation);
   });
 });

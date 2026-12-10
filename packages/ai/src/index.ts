@@ -75,6 +75,13 @@ export {
   type QuestionGapInput,
 } from './prompts/assessment.suggestQuestions.ts';
 export {
+  DRAFT_CALIBRATION_SYSTEM,
+  DRAFT_CALIBRATION_VERSION,
+  draftCalibrationRequest,
+  thinEvidenceReason,
+  type CalibrationCandidateInput,
+} from './prompts/assessment.draftCalibration.ts';
+export {
   AI_POLICIES,
   GENERATE_GUIDE_SYSTEM,
   GENERATE_GUIDE_VERSION,
