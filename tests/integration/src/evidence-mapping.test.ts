@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { AiUnavailable, createAiClient, fakeProvider, MAP_TO_COMPETENCY_VERSION, modelOf } from '@credalent/ai';
+import { assess } from '@credalent/assessment';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
 import { createCandidates, readPersonAsSystem } from '@credalent/candidates/composition';
@@ -1908,5 +1909,145 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
     expect(mappingPrompts()[0]).toContain('src/rank.py');
     expect(mappingPrompts()[0]).not.toContain('cut cost per request by 40%');
     expect((await stored(sara)).filter((l) => l['excerpt'] === 'cut cost per request by 40%')).toEqual(cvLinks);
+  });
+});
+
+// AIV-P1-459 helpers.
+const unmatchedLine = 'authored 0 of 17 commits';
+/**
+ * A read repository of the candidate's, with 17 commits and `authored` matched to them (its login supplied), and its
+ * authorship item: always "authored 0 of 17 commits", the text the model sees.
+ */
+const readRepository = (candidateId: string, handle: string, authored: number) =>
+  as(ALEX, w1, async (ctx) => {
+    const { sourceId } = await evidence.requestRepositoryRead(ctx, {
+      candidateId,
+      url: `https://github.com/${handle}/eval-harness`,
+      githubLogin: handle,
+      emails: [],
+      synthetic: true,
+    });
+    await ctx.tx.execute(sql`update evidence.repository_read set status = 'read', total_commits = 17,
+      authored_commits = ${authored}, generated_only_commits = 0, generated_checked = ${authored},
+      commits_truncated = false, files_inspected = 6 where source_id = ${sourceId}`);
+    await ctx.tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt,
+      provenance, strength, limit_statement, synthetic, created_at) values (gen_random_uuid(), ${w1}, ${sourceId},
+      ${candidateId}, ${unmatchedLine}, 'submitted', 'supporting', 'Measured from the commit history.', true,
+      ${NOW.toISOString()})`);
+    return sourceId;
+  });
+/** The score the assessment computes from exactly the evidence it reads for the job (its `toLinks`). */
+const scoreOf = async (candidateId: string) => {
+  const items = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB));
+  return assess(
+    {
+      versionId: V1,
+      competencies: competencies.map((c) => ({
+        id: c.id,
+        weightPercent: c.weightPercent,
+        levelNeeded: 3,
+        type: 'desirable' as const,
+      })),
+    },
+    items.flatMap((i) =>
+      i.competencies
+        .filter((c) => c.jobId === JOB)
+        .map((c) => ({ ...c, itemId: i.id, strength: i.strength, provenance: i.provenance })),
+    ),
+  );
+};
+const mappedEvents = async (candidateId: string) =>
+  (
+    await rows(
+      w1,
+      sql`select payload from evidence.outbox where type = 'EvidenceMapped.v1'
+        and payload->>'candidateId' = ${candidateId} order by occurred_at, id`,
+    )
+  ).map((r) => r['payload'] as Record<string, unknown>);
+
+describe('Feature: A repository with no commits matched to the candidate counts for nothing (AIV-P1-459)', () => {
+  const repoLine = unmatchedLine;
+  /** The model links the repository (S1) to Retrieval as submitted work, and to Cost with its claim label. */
+  const repoAnswer = JSON.stringify({
+    links: [
+      {
+        competencyId: RETRIEVAL,
+        strength: 'supporting',
+        label: 'submitted',
+        level: 2,
+        limit: 'Shows the harness exists, not who wrote it.',
+        citations: cite('S1', repoLine),
+      },
+      {
+        competencyId: COST,
+        strength: 'supporting',
+        label: 'claim',
+        level: 3,
+        limit: 'Named in the repository only.',
+        citations: cite('S1', repoLine),
+      },
+    ],
+    changes: [],
+  });
+
+  // SAFETY: mutation check: `numerator <= 0 ||` dropped from classifyAuthorship (0 authored is 'minor' again) -> this test failed (two Supporting links were stored)
+  // SAFETY: mutation check: dropped the unmatched filter from mapGrades in mapEvidence -> this test failed (a gap cited the scan's coverage)
+  it('Scenario: An unmatched read adds nothing to any competency', async () => {
+    approved = { [JOB]: V1 };
+    const youssef = await newCandidate('Youssef Aziz', 'youssef.aziz.unmatched@example.com');
+    await readRepository(youssef, 'youssef-credalent-example', 0);
+    completion = repoAnswer;
+    await mapNow(w1, youssef, JOB);
+    // The run is stored, with no link from the repository: nothing backs a score, nothing widens "up to".
+    expect(await runsFor(w1, youssef, JOB)).toBe(1);
+    expect(await stored(youssef)).toEqual([]);
+    expect(await scoreOf(youssef)).toMatchObject({ backedScore: 0, upperBound: 0 });
+    // Its skill scan is not read either: every gap is plain "no evidence", none citing what the scan inspected.
+    const mapping = await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, youssef, JOB));
+    expect(mapping?.gaps.map((g) => [g.kind, g.coverage])).toEqual(competencies.map(() => ['no_evidence', null]));
+    // Nothing counted before, so the score change is not audited as a dropped repository.
+    const events = await mappedEvents(youssef);
+    expect(events).toHaveLength(1);
+    expect(events[0]).not.toHaveProperty('unmatchedAuthorship');
+  });
+
+  // SAFETY: mutation check: removed the `source.authorship === 'unmatched'` discard from guardLinks -> this test failed (the reused links stayed)
+  // SAFETY: mutation check: published the run with no `dropsUnmatched` in mapEvidence -> this test failed (no reason on the event)
+  it('Scenario: Earlier links from such reads stop counting on the next assessment', async () => {
+    approved = { [JOB]: V1 };
+    const daniel = await newCandidate('Daniel Novak', 'daniel.novak.unmatched@example.com');
+    // Before AIV-P1-459 the classifier read 0 of 17 as a small share: stood in for by a stored count of 1, which the text
+    // the model sees does not carry, so the source's fingerprint is the same before and after.
+    const sourceId = await readRepository(daniel, 'daniel-credalent-example', 1);
+    completion = repoAnswer;
+    await mapNow(w1, daniel, JOB);
+    expect((await stored(daniel)).map((l) => [l['source_id'], l['strength'], l['provenance']])).toEqual([
+      // A repository line was read from the work, so the guards store it submitted whatever the model's label.
+      [sourceId, 'supporting', 'submitted'],
+      [sourceId, 'supporting', 'submitted'],
+    ]);
+    expect((await scoreOf(daniel)).upperBound).toBeGreaterThan(0);
+
+    // The read now classes as unmatched; no source changed, so the re-assess calls no model and reuses the links.
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.repository_read set authored_commits = 0, generated_checked = 0
+        where source_id = ${sourceId}`),
+    );
+    const requests = modelRequests;
+    await mapNow(w1, daniel, JOB);
+    expect(modelRequests).toBe(requests);
+    // Mapped again, its links removed: a new run with none from it, and the score falls to 0 with no claim range.
+    expect(await runsFor(w1, daniel, JOB)).toBe(2);
+    expect(await stored(daniel)).toEqual([]);
+    expect(await scoreOf(daniel)).toMatchObject({ backedScore: 0, upperBound: 0 });
+    // The event carries why, so the assessment audits the score change with that reason (assessment-worker test).
+    expect((await mappedEvents(daniel)).at(-1)).toMatchObject({ unmatchedAuthorship: true });
+
+    // A further re-assess changes nothing and stores nothing new; the reason is not repeated.
+    await mapNow(w1, daniel, JOB);
+    expect(await runsFor(w1, daniel, JOB)).toBe(2);
+    expect((await mappedEvents(daniel)).at(-1)).not.toHaveProperty('unmatchedAuthorship');
+    // Row-level security alone: another workspace reads none of his runs.
+    expect(await rows(w2, sql`select id from evidence.mapping where candidate_id = ${daniel}`)).toEqual([]);
   });
 });

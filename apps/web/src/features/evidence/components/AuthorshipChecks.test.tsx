@@ -73,15 +73,41 @@ describe('AuthorshipChecks', () => {
     );
   });
 
-  it('offers the walk-through only for a private or deleted repository, and presses nothing by itself', async () => {
+  // AIV-P1-459: no commit matched is an unknown, not a small share, and the reason promises nothing a login would change.
+  it.each([
+    [{ ...own, authoredCommits: 0, totalCommits: 17 }, 'Authored 0 of 17 commits. No commit could be matched'],
+    [{ ...own, authoredCommits: 0, totalCommits: 0 }, 'Authored 0 of 0 commits. No commit could be matched'],
+    [
+      { ...own, authoredCommits: 3, totalCommits: 17, generatedOnlyCommits: 3 },
+      'Authored 3 of 17 commits, 3 only touch generated files. No commit beyond generated files could be matched',
+    ],
+  ])('shows a read with no commit matched to the candidate as "Authorship unclear" (%j)', (counts, reason) => {
+    view([line('Tarek Mansour', 'feature-store', 'unmatched', counts)]);
+    const row = screen.getByRole('listitem');
+    expect(row.textContent).toContain('Authorship unclear');
+    expect(row.textContent).toContain(`${reason} to the candidate, so none of this repository counts.`);
+    expect(row.textContent).not.toMatch(/Small share|supporting evidence|confirm/i);
+  });
+
+  it('offers the walk-through only for a private or deleted repository or one with no commit matched, and presses nothing by itself', async () => {
     const onAskLive = vi.fn();
     const daniel = line('Daniel Novak', 'support-search', 'check_live');
-    view([line('Omar Al Suwaidi', 'rag-kit', 'fork'), daniel], onAskLive);
-    const ask = screen.getByRole('button', { name: /^Ask them to walk through it live/ });
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    const tarek = line('Tarek Mansour', 'feature-store', 'unmatched', { ...own, authoredCommits: 0, totalCommits: 17 });
+    view(
+      [
+        line('Omar Al Suwaidi', 'rag-kit', 'fork'),
+        line('Huda Al Mansoori', 'rag-kit', 'small', { ...own, authoredCommits: 3, totalCommits: 18 }),
+        daniel,
+        tarek,
+      ],
+      onAskLive,
+    );
+    const asks = screen.getAllByRole('button', { name: /^Ask them to walk through it live/ });
+    expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(onAskLive).not.toHaveBeenCalled();
-    await userEvent.click(ask);
-    expect(onAskLive).toHaveBeenCalledExactlyOnceWith(daniel);
+    await userEvent.click(asks[0] as HTMLElement);
+    await userEvent.click(asks[1] as HTMLElement);
+    expect(onAskLive.mock.calls).toEqual([[daniel], [tarek]]);
   });
 
   it('shows a sent request’s stored state and date instead of the action, and none for a hiring owner', () => {

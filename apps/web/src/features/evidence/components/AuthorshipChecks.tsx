@@ -4,7 +4,8 @@
 // - "Their own work" / "Not their work", not "Her own work" / "Not his work": no pronoun is stored.
 // - "Shared, confirmed" is "Shared work": "confirmed" needs a second independent source and none exists for a
 //   repository (AGENTS.md 1.6); the artboard's "Not his work" for a small copy is "Small share of the work" unless the
-//   read is a stored fork. Seven outcomes, each an icon and a word (the artboard draws four).
+//   read is a stored fork. Eight outcomes, each an icon and a word (the artboard draws four); a read with no commit
+//   matched to the candidate is "Authorship unclear" with its own reason and counts for nothing (AIV-P1-459).
 // - Reasons "History matches the dates on her CV", "Maintainer since 2022…", "Shared credit shown on his profile" and "He
 //   has been asked to walk through it live" are left out: the reader stores no commit dates, maintainers, profile credit
 //   or request. Reasons quote only the stored commit numbers; the no-login limit follows the cast's own sentence.
@@ -20,7 +21,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Chip, type ChipTone } from '@credalent/ui';
 import { CheckCheck, CircleHelp, GitFork, Hourglass, Mic, Minus, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { canAskLive, sentRequest, type AuthorshipRow } from '../domain/authorshipChecks.ts';
+import { canAskLive, offersLive, sentRequest, type AuthorshipRow } from '../domain/authorshipChecks.ts';
 
 type AuthorshipChecksProps = {
   view: { status: 'loading' } | { status: 'error'; onRetry: () => void } | { status: 'ready'; rows: AuthorshipRow[] };
@@ -35,6 +36,7 @@ const icon = (Glyph: typeof CheckCheck) => <Glyph aria-hidden="true" className="
 const OUTCOMES: Record<AuthorshipRow['check']['outcome'], { tone: ChipTone; icon: ReactNode }> = {
   own: { tone: 'ok', icon: icon(CheckCheck) },
   unclear: { tone: 'info', icon: icon(CircleHelp) },
+  unmatched: { tone: 'info', icon: icon(CircleHelp) },
   shared: { tone: 'neutral', icon: icon(Users) },
   small: { tone: 'neutral', icon: icon(Minus) },
   fork: { tone: 'err', icon: icon(GitFork) },
@@ -106,7 +108,7 @@ function AuthorshipLine({ row, onAskLive }: { row: AuthorshipRow; onAskLive: Aut
         {t(`outcome.${outcome}`)}
       </Chip>
       <span className="basis-full text-meta text-text-2">{reason}</span>
-      {outcome === 'check_live' && (
+      {offersLive(row) && (
         <span className="basis-full">
           {sent ? (
             <span className="text-meta text-text-2">

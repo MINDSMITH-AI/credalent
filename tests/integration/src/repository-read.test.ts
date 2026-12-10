@@ -685,7 +685,13 @@ describe('Scenario: Owning a repository is not authorship', () => {
     repos.set('omar-credalent-example/kyc-reader', { commits: commits(120, { login: 'anjali-credalent-example' }) });
     const { view, items } = await read(omar, 'omar-credalent-example', 'omar-credalent-example', 'kyc-reader');
     expect(items.map((i) => i.excerpt)).toEqual(['authored 0 of 120 commits']);
-    expect(view).toMatchObject({ authoredCommits: 0, share: { numerator: 0, denominator: 120 } });
+    // AIV-P1-459: none matched is an unknown, not a small share: no strength level to cap at.
+    expect(view).toMatchObject({
+      authoredCommits: 0,
+      share: { numerator: 0, denominator: 120 },
+      authorship: 'unmatched',
+      strengthCap: null,
+    });
   });
 });
 

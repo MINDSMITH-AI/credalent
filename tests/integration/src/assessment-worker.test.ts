@@ -805,6 +805,31 @@ describe('AIV-P1-182: a repository re-read for a newer skill classifier', () => 
   });
 });
 
+describe('AIV-P1-459: a repository with no commits matched to the candidate stops counting', () => {
+  // SAFETY: mutation check: dropped `unmatchedAuthorship && UNMATCHED_AUTHORSHIP_NOTE` from the EvidenceMapped.v1 handler -> this test failed (the entry did not carry the reason)
+  it('audits the score change as the system, at its time, with the reason "Authorship unclear: no commits matched"', async () => {
+    // The job's third rubric version, approved by an earlier test in this file (as AIV-P1-182's test above).
+    const NOOR = '0190d4a2-0000-7000-8000-00000000c459';
+    const v3 = versions['sae3'] as string;
+    const [first] = await competencyIds(v3);
+    await work(w1, NOOR, sae, first as string, 3);
+    const message = newEnvelope(EvidenceMappedV1, {
+      workspaceId: w1,
+      payload: { candidateId: NOOR, jobId: sae, rubricVersionId: v3, mappingId: uuidv7(), unmatchedAuthorship: true },
+      occurredAt: NOW,
+    });
+    expect(await deliver(message)).toEqual(['complete']);
+    const [entry] = await audit.listFor(w1, { type: 'candidate', id: NOOR });
+    expect(entry).toMatchObject({
+      action: 'score.changed',
+      actor: { type: 'system' },
+      note: 'Authorship unclear: no commits matched; evidence no longer counted',
+      after: { cause: 'evidence', causeId: (message.payload as { mappingId: string }).mappingId },
+    });
+    expect(entry?.occurredAt).toBeInstanceOf(Date);
+  });
+});
+
 describe('AIV-P1-263: the verified-share backfill', () => {
   it('re-assesses results stored before verified levels once, audited, and a rerun writes nothing', async () => {
     // Results stored before the field: verified levels stripped, as the migrator.

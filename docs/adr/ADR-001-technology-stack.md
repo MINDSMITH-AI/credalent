@@ -27,7 +27,7 @@ TypeScript end to end, on Azure.
 | Payments       | Stripe (candidate Plus, AED)                                                                                                                                                                                     |
 | Hosting        | Azure Container Apps (web, worker), Azure Front Door (custom domains, portfolio subdomains), Key Vault with managed identity, Application Insights via OpenTelemetry                                             |
 | Infrastructure | Bicep, GitHub Actions                                                                                                                                                                                            |
-| Region         | UAE North (dev shares Medvya dev in Central India with synthetic data only: [ADR-008](ADR-008-dev-environment-shares-medvya-dev.md))                                                                             |
+| Region         | UAE North (dev and test run in `rg-credalent-nonprod`, UAE North: [ADR-017](ADR-017-environments-and-telemetry.md); [ADR-008](ADR-008-dev-environment-shares-medvya-dev.md) is superseded)                       |
 | Tooling        | pnpm 11 workspaces, Turborepo, Node 24 LTS, Vitest, Playwright, Testcontainers, oxlint, Prettier, lefthook (ADR-007)                                                                                             |
 
 ## Consequences
