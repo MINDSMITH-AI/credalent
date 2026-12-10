@@ -214,6 +214,10 @@ describe('Scenario: Job scope, server-side', () => {
     await expect(checks(LINA, w1)).rejects.toThrow(ForbiddenError);
   });
 
+  it('a granted hiring owner on a job with no one ranked yet gets an empty list, not a refusal', async () => {
+    expect(await as(HASSAN, w1, (ctx) => evidence.listAuthorshipChecks(ctx, JOB, []))).toEqual([]);
+  });
+
   it('what a granted hiring owner gets holds outcome, repository name and numbers, nothing more', async () => {
     const [first] = await checks(HASSAN, w1);
     expect(Object.keys(first ?? {}).toSorted()).toEqual(['candidateId', 'check', 'repository', 'sourceId']);

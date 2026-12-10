@@ -152,8 +152,7 @@ export const confirmedLoginOf = (input: string): string | null => {
 };
 
 /** How the Evidence page's "Authorship checks" line reads a stored repository read (AIV-P1-106). */
-export const AUTHORSHIP_OUTCOMES = ['own', 'unclear', 'shared', 'small', 'fork', 'check_live', 'checking'] as const;
-export type AuthorshipOutcome = (typeof AUTHORSHIP_OUTCOMES)[number];
+export type AuthorshipOutcome = 'own' | 'unclear' | 'shared' | 'small' | 'fork' | 'check_live' | 'checking';
 
 /** The outcome and the stored numbers its reason quotes; `counts` is null unless the repository was read. */
 export type AuthorshipCheck = {

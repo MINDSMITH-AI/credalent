@@ -75,7 +75,7 @@ export type {
 } from '../application/repositoryRead.ts';
 export { COVERAGE_GAPS, GRADE_REASONS, SKILL_GRADES, SKILL_SIGNALS_VERSION } from '../domain/skill-signals/classify.ts';
 export type { Citation, CoverageGap, GradeReason, SkillGrade } from '../domain/skill-signals/classify.ts';
-export { AUTHORSHIP_OUTCOMES, parseRepositoryUrl } from '../domain/repository.ts';
+export { parseRepositoryUrl } from '../domain/repository.ts';
 export type {
   AuthorshipCheck,
   AuthorshipClass,
@@ -404,7 +404,7 @@ export interface EvidenceContract {
   getRepositoryRead(ctx: WorkspaceContext, sourceId: string): Promise<RepositoryReadView | null>;
   /**
    * The repository reads of the job's candidates among `candidateIds`, each with its authorship outcome (AIV-P1-106):
-   * one of `AUTHORSHIP_OUTCOMES`, from the stored status and commit numbers only. A fork or an inaccessible repository
+   * one of `AuthorshipOutcome`, from the stored status and commit numbers only. A fork or an inaccessible repository
    * carries no numbers and so counts nothing. A candidate with no application on the job is left out; a hiring owner or
    * interviewer needs a grant on the job (`candidate.view`: `ForbiddenError` otherwise, returning nothing). Reads only:
    * it changes no score, stage, rank or visibility.

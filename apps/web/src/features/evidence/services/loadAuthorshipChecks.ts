@@ -8,7 +8,9 @@ import { authorshipRows, type AuthorshipChecksData, type AuthorshipPerson } from
 /**
  * The Evidence page's authorship checks (AIV-P1-106): the stored repository reads of the job's ranked candidates, read
  * after the page's own data so a failure here shows the panel's retry and nothing else of the page is hidden. Evidence
- * checks the job grant itself (a refusal is the 403 page). The log line carries the job id only, never a name, login,
+ * checks the job grant itself (a refusal is the 403 page; with no one ranked it reads nothing and refuses nothing).
+ * shortcut: only ranked (assessed) candidates, the page's own rows; an applicant not yet assessed shows no line until
+ * assessed, so list the job's applicants from intake if pilot recruiters need a new arrival's pending read at once. The log line carries the job id only, never a name, login,
  * email or repository (AGENTS.md 1.2).
  */
 export async function loadAuthorshipChecks(

@@ -462,6 +462,8 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
       // Only candidates with an application on the job count, and the first one's stored application names the job the
       // context is authorised against: an ungranted hiring owner or interviewer finds none and is refused (ADR-005 point 6).
       // shortcut: one application lookup per candidate; batch it in intake's resolver if a job's list passes ~200 people.
+      // No candidates, nothing to read or leak: a granted hiring owner on a job with no one ranked yet gets an empty panel.
+      if (candidateIds.length === 0) return [];
       const onJob: string[] = [];
       let resource: JobResource | undefined;
       for (const id of new Set(candidateIds)) {

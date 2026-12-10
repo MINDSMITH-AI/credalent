@@ -28,12 +28,11 @@ import { RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { budgetResetAt } from './domain/budget.ts';
 import { servedBy } from './domain/mapping.ts';
 import { followUpPolicy } from './domain/request.ts';
-import type { RepositoryReadStatus } from './domain/repository.ts';
-import { isTestingRubric, SKILL_SIGNALS_VERSION } from './domain/skill-signals/classify.ts';
+import { isTestingRubric } from './domain/skill-signals/classify.ts';
 import { cvParseUseCases, parseCv, parseOutcome, type CvPorts, type ParsePorts } from './application/cvParse.ts';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { documentReadUseCases, readDocument, type DocumentPorts, type ReadPorts } from './application/documentRead.ts';
@@ -97,7 +96,7 @@ import {
 import { evidenceStore } from './infrastructure/repository.ts';
 import { repositoryReadStore } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
-import { inbox, outbox, portalToken, repositoryRead, source as sourceTable } from './infrastructure/schema.ts';
+import { inbox, outbox, portalToken } from './infrastructure/schema.ts';
 import { portalUseCases, type PortalPorts } from './application/portal.ts';
 import { ingestAnswered, portalSubmissionUseCases } from './application/portalSubmissions.ts';
 import { portalSubmissionStore } from './infrastructure/portalSubmissionStore.ts';
@@ -370,74 +369,7 @@ export const readEvidenceForJobAsSystem = (tx: Tx, workspaceId: string, candidat
 
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 
-/**
- * The demo seed's stored repository read (AIV-P1-106): the numbers the reader would have stored, written without
- * queueing a read, so nothing reaches GitHub. Attaches to the candidate's repository source of that label, or stores
- * one; a rerun changes nothing. Synthetic only (AGENTS.md 1.1); the seed's `tx` is its workspace transaction.
- */
-export async function seedRepositoryRead(
-  tx: Tx,
-  workspaceId: string,
-  read: {
-    candidateId: string;
-    label: string;
-    url: string;
-    githubLogin: string | null;
-    status: RepositoryReadStatus;
-    authored?: number;
-    total?: number;
-    at: Date;
-  },
-): Promise<void> {
-  const [existing] = await tx
-    .select({ id: sourceTable.id })
-    .from(sourceTable)
-    .where(
-      and(
-        eq(sourceTable.workspaceId, workspaceId),
-        eq(sourceTable.candidateId, read.candidateId),
-        eq(sourceTable.kind, 'repository'),
-        eq(sourceTable.label, read.label),
-      ),
-    );
-  const sourceId = existing?.id ?? uuidv7();
-  if (!existing)
-    await tx.insert(sourceTable).values({
-      id: sourceId,
-      workspaceId,
-      candidateId: read.candidateId,
-      kind: 'repository',
-      label: read.label,
-      url: read.url,
-      blobFileId: null,
-      capturedAt: read.at,
-      checkedAt: null,
-      checkMethod: null,
-      synthetic: true,
-      createdAt: read.at,
-      textFingerprint: null,
-    });
-  const measured = read.status === 'read';
-  await tx
-    .insert(repositoryRead)
-    .values({
-      workspaceId,
-      sourceId,
-      candidateId: read.candidateId,
-      url: read.url,
-      githubLogin: read.githubLogin,
-      emails: [],
-      via: null,
-      status: read.status,
-      totalCommits: measured ? (read.total ?? 0) : null,
-      authoredCommits: measured ? (read.authored ?? 0) : null,
-      generatedOnlyCommits: measured ? 0 : null,
-      generatedChecked: measured ? 0 : null,
-      commitsTruncated: measured ? false : null,
-      skillSignalsVersion: SKILL_SIGNALS_VERSION,
-    })
-    .onConflictDoNothing({ target: [repositoryRead.workspaceId, repositoryRead.candidateId, repositoryRead.url] });
-}
+export { seedRepositoryRead } from './infrastructure/repositoryReadStore.ts';
 
 /**
  * The "What would change this" checks of the candidate's newest evidence mapping for the job (AIV-P1-027), as the
