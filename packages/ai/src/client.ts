@@ -169,7 +169,7 @@ const CITATION_RULES = [
 // edit here does not stale a recording made on a second attempt; hash it too when AIV-P1-110 adds the record command.
 const RETRY_RULES_VERSION = 'retry@2';
 const RETRY_RULES =
-  'A quote is one unbroken run of its source, copied character for character: no heading or label joined to it, no "...", no word left out, added or re-cased. Each list holds an entry once. Change only what the reason names: keep every other item, with its name, as it was.';
+  'A quote is one unbroken run of its source, copied character for character: no heading or label joined to it, no "...", no word left out, added or re-cased. Each list holds an entry once. Change only the quote the reason names. Keep the name of that item, and of every other item, exactly as in your last answer.';
 
 // Appended once, after CITATION_RULES, to every structured task's system prompt (AIV-P1-070); no prompt repeats or
 // overrides it. Bump the version with any change (it is on telemetry). Adapted from career-ops (MIT, modified):
