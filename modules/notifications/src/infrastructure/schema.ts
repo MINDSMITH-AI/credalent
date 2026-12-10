@@ -33,6 +33,11 @@ export const message = notifications
       providerMessageId: text('provider_message_id'),
       /** The human-confirmed action that caused the send (AGENTS.md 1.5): an opaque id from the calling module. */
       causedBy: uuid('caused_by').notNull(),
+      /**
+       * The candidates module's opaque person id, on an email to a candidate that their timeline shows (AIV-P2-073); null
+       * on every other email. Never a name or an address.
+       */
+      candidateId: uuid('candidate_id'),
       createdAt: timestamp('created_at', tz).notNull(),
       sentAt: timestamp('sent_at', tz),
     },
@@ -57,6 +62,12 @@ export const message = notifications
       uniqueIndex('message_pack_results_key')
         .on(t.workspaceId, t.causedBy, t.recipientHash)
         .where(sql`${t.template} = 'pack-results'`),
+      // One email per person and cause for the recruiter's messages (AIV-P2-073, AIV-P2-074): a decision email's cause is
+      // its pack (one per recorded decision, however often "Send" is pressed or the page reopened), a recruiter's own
+      // message's the send id made with the preview.
+      uniqueIndex('message_candidate_message_key')
+        .on(t.workspaceId, t.causedBy, t.recipientHash)
+        .where(sql`${t.template} in ('decision-advance', 'decision-not-advanced', 'recruiter-message')`),
       // One reminder per scorecard (AIV-P1-312): its cause is the interview's id.
       uniqueIndex('message_scorecard_reminder_key')
         .on(t.workspaceId, t.causedBy)

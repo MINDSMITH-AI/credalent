@@ -1,5 +1,15 @@
 import type { EvidenceRequestData, EvidenceRequestReminderData } from '../../domain/email.ts';
-import { Button, Callout, CopyLink, EmailLayout, Heading, QuotedNote, Text, type LayoutCopy } from './components.tsx';
+import {
+  Button,
+  Callout,
+  CopyLink,
+  EmailLayout,
+  Heading,
+  paragraphs as paragraphsOf,
+  QuotedNote,
+  Text,
+  type LayoutCopy,
+} from './components.tsx';
 import type { TemplateContext } from './render.ts';
 
 // The "Email: evidence request" artboard (docs/01-design/artboards/EEvidence.dc.html), HTML and plain text.
@@ -7,11 +17,6 @@ import type { TemplateContext } from './render.ts';
 // the recruiter confirmed in the preview, one paragraph per blank-line block: the preview promises the candidate sees
 // only that message. Its free text may quote the candidate's own claim, so nothing in it is highlighted (DESIGN.md).
 
-const paragraphsOf = (message: string) =>
-  message
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
 const lines = (paragraph: string) =>
   paragraph.split('\n').flatMap((line, j) => (j === 0 ? [line] : [<br key={j} />, line]));
 

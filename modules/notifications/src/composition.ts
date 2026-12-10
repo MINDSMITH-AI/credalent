@@ -109,6 +109,53 @@ export async function statusesByCause(
   return new Map(rows.map((r) => [r.causedBy, r.status]));
 }
 
+/** One email on a candidate's timeline: which template, when it was queued and where it stands; never its content. */
+export type CandidateEmail = { messageId: string; template: TemplateName; at: Date; status: MessageStatus };
+
+const candidateEmail = {
+  messageId: message.id,
+  template: message.template,
+  at: message.createdAt,
+  status: message.status,
+  candidateId: message.candidateId,
+};
+// The column holds only TEMPLATES' names: queueEmail refuses any other before writing.
+const asEmail = (row: { messageId: string; template: string; at: Date; status: MessageStatus }): CandidateEmail => ({
+  messageId: row.messageId,
+  template: row.template as TemplateName,
+  at: row.at,
+  status: row.status,
+});
+
+/**
+ * The emails queued to a candidate (AIV-P2-073: their timeline's "Emails"), newest first, in the caller's workspace
+ * transaction. Opens nothing sealed. A copied email was never queued, so it is never here. Not authorised itself, as
+ * `messageStatuses`: pass only a candidate the member may see.
+ */
+export async function emailsForCandidate(ctx: { tx: Tx; workspaceId: string }, candidateId: string) {
+  const rows = await ctx.tx
+    .select(candidateEmail)
+    .from(message)
+    .where(and(eq(message.workspaceId, ctx.workspaceId), eq(message.candidateId, candidateId)))
+    .orderBy(desc(message.createdAt));
+  return rows.map(asEmail);
+}
+
+/**
+ * The emails one cause queued, by candidate (AIV-P2-073: each decision email's row on the Message candidates page, so
+ * "Not delivered" shows on the person it failed for). Opens nothing sealed. Not authorised itself, as `messageStatuses`.
+ */
+export async function emailsByCause(
+  ctx: { tx: Tx; workspaceId: string },
+  causedBy: string,
+): Promise<Map<string, CandidateEmail>> {
+  const rows = await ctx.tx
+    .select(candidateEmail)
+    .from(message)
+    .where(and(eq(message.workspaceId, ctx.workspaceId), eq(message.causedBy, causedBy)));
+  return new Map(rows.flatMap((r) => (r.candidateId ? [[r.candidateId, asEmail(r)] as const] : [])));
+}
+
 /** EmailNotDelivered.v1 for a row just marked failed or bounced, in that transaction; once per message (AIV-P1-170). */
 const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, status: 'failed' | 'bounced') =>
   enqueue(tx, outbox, EmailNotDeliveredV1, {

@@ -2942,6 +2942,30 @@
       "body": "You held the {jobTitle} interview on {at, date, weekdayLong} {at, date, dayMonthLong}. Open the scorecard to rate {count, plural, =0 {it} one {# competency} other {# competencies}}.",
       "callout": "The candidate’s score does not change until you submit.",
       "button": "Open the scorecard"
+    },
+    "decisionAdvance": {
+      "subject": "An update on your application: {jobTitle}",
+      "preheader": "There is news about the next stage of this job.",
+      "status": "Through to {round}",
+      "heading": "You are through to {round}",
+      "greeting": "Dear {name},",
+      "greetingUnnamed": "Hello,",
+      "opening": "Good news about your application for {jobTitle}. The hiring team would like to meet you in {round}.",
+      "next": "{sender} will write to you to arrange the interview. If you have a question before then, reply to this email."
+    },
+    "decisionNotAdvanced": {
+      "preheader": "The decision on your application for this job.",
+      "status": "Not taken forward",
+      "heading": "Your application is not going further for this job",
+      "opening": "Thank you for applying for {jobTitle}. The hiring team has decided not to take your application further for this job.",
+      "next": "Thank you for the work you shared and the time you gave this application."
+    },
+    "recruiterMessage": {
+      "preheader": "A message from {sender} about {jobTitle}.",
+      "greeting": "Dear {name},",
+      "greetingUnnamed": "Hello,",
+      "intro": "{sender} at {workspace} is writing about your application for {jobTitle}.",
+      "reply": "Reply to {name}"
     }
   },
   "members": {

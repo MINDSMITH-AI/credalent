@@ -346,6 +346,37 @@ export type LinkCodeData = z.infer<typeof linkCodeData>;
 export const deletionCodeData = z.strictObject({ code: z.string().regex(/^\d{6}$/) });
 export type DeletionCodeData = z.infer<typeof deletionCodeData>;
 
+/**
+ * What a recruiter writes in "Message candidates" (AIV-P2-073, AIV-P2-074), its personal fields already filled for this
+ * person by the web app. The subject the recruiter confirmed holds no name or score: the web app refuses one that does
+ * before anything is queued.
+ */
+const writtenByRecruiter = {
+  jobTitle: z.string().min(1),
+  /** "Dear Sara,"; null when the person has no name yet ("Hello,"). */
+  firstName: z.string().min(1).nullable(),
+  subject: z.string().trim().min(1).max(200),
+  deleteUrl,
+};
+
+/**
+ * A recorded decision's email (EForward and EClosed artboards, AIV-P2-073): the decision and the next step only. Never a
+ * score, rank, competency, evidence detail or the recorded reason: no field here can carry one but the recruiter's own
+ * opening, which they confirmed in the preview.
+ */
+export const decisionNotAdvancedData = z.strictObject({
+  ...writtenByRecruiter,
+  opening: z.string().trim().min(1).max(2000),
+});
+export type DecisionNotAdvancedData = z.infer<typeof decisionNotAdvancedData>;
+/** `round`: the job's next round from its round plan ("Round 2, evidence defence"), or "Round 2". */
+export const decisionAdvanceData = decisionNotAdvancedData.extend({ round: z.string().min(1) });
+export type DecisionAdvanceData = z.infer<typeof decisionAdvanceData>;
+
+/** A recruiter's own message to the candidates they selected (EMessage artboard, AIV-P2-074). */
+export const recruiterMessageData = z.strictObject({ ...writtenByRecruiter, body: z.string().trim().min(1).max(5000) });
+export type RecruiterMessageData = z.infer<typeof recruiterMessageData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -368,6 +399,9 @@ export const TEMPLATES = {
   'workspace-rejected': workspaceRejectedData,
   'link-code': linkCodeData,
   'deletion-code': deletionCodeData,
+  'decision-advance': decisionAdvanceData,
+  'decision-not-advanced': decisionNotAdvancedData,
+  'recruiter-message': recruiterMessageData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

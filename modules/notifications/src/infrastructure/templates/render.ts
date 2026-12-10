@@ -18,9 +18,11 @@ import { interviewScheduled } from './InterviewScheduled.tsx';
 import { interviewTimePicked, interviewTimes } from './InterviewTimes.tsx';
 import { memberInvitation } from './MemberInvitation.tsx';
 import { clientResponded } from './ClientResponded.tsx';
+import { decisionAdvance, decisionNotAdvanced } from './Decision.tsx';
 import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
+import { recruiterMessage } from './RecruiterMessage.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
 import { scorecardReminder } from './ScorecardReminder.tsx';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
@@ -90,6 +92,9 @@ const TEMPLATES: {
   'workspace-rejected': workspaceRejected,
   'link-code': linkCode,
   'deletion-code': deletionCode,
+  'decision-advance': decisionAdvance,
+  'decision-not-advanced': decisionNotAdvanced,
+  'recruiter-message': recruiterMessage,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, or the
@@ -115,6 +120,9 @@ const REASONS = {
   'workspace-rejected': 'emails.layout.reasonCreator',
   'link-code': 'emails.layout.reasonLinkCode',
   'deletion-code': 'emails.layout.reasonDeletion',
+  'decision-advance': 'emails.layout.reasonCandidate',
+  'decision-not-advanced': 'emails.layout.reasonCandidate',
+  'recruiter-message': 'emails.layout.reasonCandidate',
 } as const satisfies Record<TemplateName, string>;
 
 export async function renderEmail<T extends TemplateName>(

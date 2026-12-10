@@ -35,6 +35,8 @@ export type QueueEmailInput<T extends TemplateName> = {
   sender: Sender;
   /** Not sent before this time (AIV-P1-268: a shortlist's email waits out its "Undo send"). */
   notBefore?: Date;
+  /** The candidate an email to a candidate is about, an opaque id: their timeline lists it (AIV-P2-073). */
+  candidateId?: string;
 };
 
 export type MessageRow = {
@@ -45,6 +47,7 @@ export type MessageRow = {
   sealed: string;
   status: MessageStatus;
   causedBy: string;
+  candidateId?: string | null;
   createdAt: Date;
 };
 
@@ -103,6 +106,8 @@ export async function queueEmail<T extends TemplateName>(
 ): Promise<{ messageId: string }> {
   // SAFETY: every email is caused by a person's confirmed action; nothing contacts a candidate on its own (AGENTS.md 1.5).
   if (!causedBy.safeParse(input.causedBy).success) throw new EmailError('no_cause');
+  if (input.candidateId !== undefined && !causedBy.safeParse(input.candidateId).success)
+    throw new EmailError('invalid_data', ['candidateId']);
   const schema = TEMPLATES[input.template];
   if (!schema) throw new EmailError('unknown_template');
   const data = schema.safeParse(input.data);
@@ -137,6 +142,7 @@ export async function queueEmail<T extends TemplateName>(
     sealed: ports.seal({ to: input.to, replyTo: sender.data, ...rendered, ...(reminders && { reminders }) }),
     status: 'queued',
     causedBy: input.causedBy,
+    candidateId: input.candidateId ?? null,
     createdAt: sentAt,
   };
   await ports.insert(ctx.tx, row);

@@ -153,6 +153,13 @@ export function Required({ children }: { children: ReactNode }) {
 }
 export const requiredText = (run: string) => `*${run}*`;
 
+/** A person's written text as paragraphs: split at blank lines, each drawn as its own block. */
+export const paragraphs = (written: string) =>
+  written
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
 /** One fact the reader must not miss; the info icon is decorative (aria-hidden), the words carry the meaning. */
 export function Callout({ dir, children }: { dir: Direction; children: ReactNode }) {
   return (
@@ -282,6 +289,17 @@ const icon = (stroke: string, children: ReactNode, size = 18) => (
 
 const STATUS = {
   approved: { colour: c.ok, className: 'e-ok', path: <path d="m5 12.5 4.5 4.5L19 7.5" /> },
+  // A plain fact in ink (EClosed: "Not taken forward"): neither good nor bad news by colour.
+  info: {
+    colour: c.text,
+    className: 'e-text',
+    path: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7.5v.5" />
+      </>
+    ),
+  },
   returned: {
     colour: c.warn,
     className: 'e-warn',
