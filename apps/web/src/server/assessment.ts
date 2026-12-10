@@ -7,7 +7,7 @@ import { readEvidenceForJobAsSystem, readJobEvidenceAsSystem } from '@credalent/
 import { createApprovedRubricReads } from '@credalent/jobs/composition';
 import { createApplicationReads, createCandidateJobResolver } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
-import { aiOrUnavailable } from './ai';
+import { aiOrUnavailable, getAi } from './ai';
 import { getDb } from './db';
 import { env } from './env';
 import { getEvidence } from './evidence';
@@ -103,9 +103,16 @@ function calibrateWithAi() {
  * Whether "Calibrate with AI" can run here (AIV-P2-142): a session secret to seal its drafts and a model to ask. Off,
  * the page shows no button, so no dead control reaches a recruiter.
  */
-export const canDraftCalibration = (): boolean =>
-  sealSecret() !== undefined &&
-  (process.env['AI_PROVIDER'] === 'fake' || Boolean(process.env['AZURE_OPENAI_RESOURCE_NAME']));
+export function canDraftCalibration(): boolean {
+  if (sealSecret() === undefined) return false;
+  try {
+    // The client the draft uses, by the same rule (a fake model outside local, dev and test throws here too).
+    getAi();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * One stored assessment by id, unauthorised: only for a read the caller has already authorised, such as a decision

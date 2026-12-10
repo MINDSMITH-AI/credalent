@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
 import { Card } from './Card.tsx';
 import { IconButton } from './IconButton.tsx';
+import { PreviewBanner } from './PreviewConfirm.tsx';
 import { Toast, ToastProvider } from './Toast.tsx';
 import { Tooltip } from './Tooltip.tsx';
 
@@ -41,25 +42,31 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  // SAFETY: mutation check: dropped event.stopPropagation() from onEscapeKeyDown -> this test failed (the preview's
-  // Escape handler ran, discarding the drafts)
-  it('an Escape that hides it does not reach the element around it; the next Escape does (AIV-P2-142)', async () => {
-    const onKeyDown = vi.fn();
+  // SAFETY: mutation check: dropped `|| e.defaultPrevented` from PreviewBanner's Escape handler -> this test failed
+  // (the Escape that hid the tooltip discarded the drafts)
+  it('in a preview, an Escape that hides it keeps the preview; the next Escape cancels it (AIV-P2-142)', async () => {
+    const onCancel = vi.fn();
     render(
-      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a stand-in for PreviewBanner's Escape to cancel
-      <div onKeyDown={(e) => e.key === 'Escape' && onKeyDown()}>
-        <Tooltip content="Edit your view">
-          <Button aria-label="Edit your view">✎</Button>
-        </Tooltip>
-      </div>,
+      <PreviewBanner
+        title="Views drafted by AI"
+        confirmLabel="Confirm all"
+        pendingLabel="Confirming"
+        cancelLabel="Discard"
+        footer="Nothing changes until you confirm."
+        errorMessage="That did not go through."
+        onConfirm={() => undefined}
+        onCancel={onCancel}
+      >
+        <IconButton label="Edit your view" icon="✎" />
+      </PreviewBanner>,
     );
-    await userEvent.tab();
+    screen.getByRole('button', { name: 'Edit your view' }).focus();
     await screen.findByRole('tooltip');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('tooltip')).toBeNull();
-    expect(onKeyDown).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
-    expect(onKeyDown).toHaveBeenCalledOnce();
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 
   // SAFETY: mutation check: dropped the openOnTap click handler -> this test failed (no tooltip on tap)

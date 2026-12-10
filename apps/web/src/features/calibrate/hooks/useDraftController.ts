@@ -1,5 +1,5 @@
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { RecordInput } from '../domain/calibrate.ts';
 import { confirmable, draftCards, toConfirm, type DraftCard, type DraftView } from '../domain/draft.ts';
 import * as drafting from '../services/draftViews.ts';
@@ -22,6 +22,8 @@ export function useDraftController(
   const router = useRouter();
   const [status, setStatus] = useState<DraftView['status']>('idle');
   const [cards, setCards] = useState<DraftCard[]>([]);
+  // A ref, not state: two clicks in one tick both see the state from before (as PreviewConfirm guards Confirm).
+  const asking = useRef(false);
   const patch = (id: string, change: (card: DraftCard) => Partial<DraftCard>) =>
     setCards((now) => now.map((card) => (card.candidateId === id ? { ...card, ...change(card) } : card)));
 
@@ -30,9 +32,11 @@ export function useDraftController(
     cards,
     confirmable: confirmable(cards),
     async onDraft() {
-      if (status === 'drafting') return;
+      if (asking.current) return;
+      asking.current = true;
       setStatus('drafting');
       const outcome = await services.draftViews(jobId).catch(() => ({ status: 'failed' as const }));
+      asking.current = false;
       if (outcome.status === 'failed') return setStatus('failed');
       setCards(draftCards(outcome.drafts));
       setStatus('open');

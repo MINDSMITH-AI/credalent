@@ -10,7 +10,7 @@ import { cited, sourceLabel, type Source } from '../citations.ts';
 /** Bump with any change to the request the model is sent (its prompt hash): the system prompt, the prompt or the JSON schema. */
 export const DRAFT_CALIBRATION_VERSION = 'assessment.draftCalibration@1';
 
-export const MAX_REASON_WORDS = 25;
+const MAX_REASON_WORDS = 25;
 const VIEWS = ['agree', 'higher', 'lower'] as const;
 
 export const DRAFT_CALIBRATION_SYSTEM = [
@@ -47,8 +47,8 @@ export const DRAFT_CALIBRATION_SYSTEM = [
 const THIN =
   /\b(?:thin|little|limited|scarce|sparse|insufficient|weak|not enough|lacks?|lacking|missing)\s+(?:\w+\s+)?(?:evidence|proof|backing)\b|\bno\s+(?:\w+\s+)?(?:evidence|proof|backing|work)\b|\bnothing (?:inspected|backs|supports)\b|\bun(?:proven|backed|verified|inspected)\b|\bonly (?:a |the |one )?(?:cv|claims?)\b/i;
 
-/** Whether a "lower" reason rests on thin evidence: the schema refuses it, and the eval fails it. */
-export const thinEvidenceReason = (reason: string) => THIN.test(reason);
+/** Whether a "lower" reason rests on thin evidence: the schema refuses it. */
+const thinEvidenceReason = (reason: string) => THIN.test(reason);
 
 const words = (text: string) => text.trim().split(/\s+/).length;
 
@@ -74,6 +74,8 @@ export const draftCalibrationSchema = (kinds: readonly Source['kind'][]) => {
       if (draft.view !== 'lower') return;
       // SAFETY: thin evidence is a gap to close, never a reason to rank someone lower (AGENTS.md 1.6).
       if (thinEvidenceReason(reason)) issue('thin_evidence_lower');
+      // shortcut: decided by source kind, as the citation contract's `claim` is, so a "lower" citing only a
+      // candidate-written document or portal submission passes; refuse those too if an eval or pilot draft shows one.
       const citedKinds = draft.citations.map((c) => kindOf.get(c.sourceId));
       if (citedKinds.every((kind) => kind === undefined || kind === 'cv' || kind === 'job_description'))
         issue('lower_on_claims', 'view');
@@ -81,7 +83,7 @@ export const draftCalibrationSchema = (kinds: readonly Source['kind'][]) => {
 };
 
 /** One candidate as the prompt states them; every figure is the assessment module's, never the model's. */
-export type CalibrationCandidateInput = {
+type CalibrationCandidateInput = {
   rank: number;
   /** How many candidates the ranking holds. */
   ranked: number;

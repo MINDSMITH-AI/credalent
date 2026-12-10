@@ -80,7 +80,7 @@ describe('Calibrate', () => {
   it('Scenario: the page: title, optional intro, cards in rank order, "Skip to Interviews" beside the title', () => {
     show(ready());
     expect(screen.getByRole('heading', { name: 'Calibrate the ranking' })).toBeTruthy();
-    expect(screen.getByText(/^Optional\. Check six candidates/)).toBeTruthy();
+    expect(screen.getByText(/^Optional\. Check six candidates/).textContent).not.toContain('let Credalent draft');
     expect(screen.getByRole('link', { name: 'Skip to Interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
     );

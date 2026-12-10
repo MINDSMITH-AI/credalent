@@ -58,7 +58,7 @@ export { MAX_COMPARED } from '../domain/tradeoffs.ts';
 export { proposalSubjectId, questionSubjectId, REASON_CODES, SUBJECT_KINDS, VERDICTS } from '../domain/feedback.ts';
 export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/feedback.ts';
 export type { Outcome } from '../domain/outcome.ts';
-export type { CalibrationDraft, CalibrationSummary, DraftCitation, DraftedViews } from '../application/calibration.ts';
+export type { CalibrationDraft, CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
 export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
