@@ -5,7 +5,15 @@ import type { ExplanationStore } from '../application/explain.ts';
 import type { FirstPassStore } from '../application/firstPass.ts';
 import type { QuestionStore } from '../application/questions.ts';
 import { scoresOf } from '../domain/assess.ts';
-import { explanation, firstPass, interviewChange, interviewOutcome, result, suggestedQuestions } from './schema.ts';
+import {
+  calibration,
+  explanation,
+  firstPass,
+  interviewChange,
+  interviewOutcome,
+  result,
+  suggestedQuestions,
+} from './schema.ts';
 
 /**
  * The assessment store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -153,6 +161,8 @@ export function assessmentStore(tx: Tx): AssessmentStore {
     },
     async deleteAll(workspaceId) {
       await tx.delete(result).where(eq(result.workspaceId, workspaceId));
+      // Its views cascade.
+      await tx.delete(calibration).where(eq(calibration.workspaceId, workspaceId));
     },
   };
 }

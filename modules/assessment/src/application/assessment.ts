@@ -62,7 +62,10 @@ export type AssessmentStore = {
     workspaceId: string,
     versions: readonly { jobId: string; rubricVersionId: string }[],
   ): Promise<Map<string, string[]>>;
-  /** Deletes every result of the workspace; its explanations, questions and interview changes cascade (AIV-P2-089). */
+  /**
+   * Deletes every result and calibration of the workspace; its explanations, questions, interview changes and
+   * calibration views cascade (AIV-P2-089).
+   */
   deleteAll(workspaceId: string): Promise<void>;
 };
 

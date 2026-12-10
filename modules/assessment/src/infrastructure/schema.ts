@@ -15,6 +15,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { CompetencyResult } from '../domain/assess.ts';
+import { ORIGINS, REASON_MAX, VIEWS } from '../domain/calibration.ts';
 import type { ExplanationStatement } from '../domain/explain.ts';
 import { NEXT_STEPS, type MustHave, type RestsOn } from '../domain/firstPass.ts';
 import { REASON_CODES, SUBJECT_KINDS, VERDICTS } from '../domain/feedback.ts';
@@ -255,6 +256,63 @@ export const interviewOutcome = assessment
       ),
       check('interview_outcome_outcome_check', sql`${t.outcome} in ('confirmed', 'contradicted', 'new_evidence')`),
       tenantPolicy('interview_outcome_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A job's calibration on one approved rubric version (AIV-P2-070): the six candidates fixed when it started, in rank
+// order, so everyone judges the same six. Ids only.
+export const calibration = assessment
+  .table(
+    'calibration',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      rubricVersionId: uuid('rubric_version_id').notNull(),
+      candidateIds: uuid('candidate_ids').array().notNull(),
+      startedBy: uuid('started_by').notNull(),
+      startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      uniqueIndex('calibration_job_version_idx').on(t.workspaceId, t.jobId, t.rubricVersionId),
+      check('calibration_candidates_check', sql`cardinality(${t.candidateIds}) between 1 and 6`),
+      tenantPolicy('calibration_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// One person's view of one of a calibration's candidates (AIV-P2-070): agree, or should rank higher or lower with a
+// reason. The reason is a person's words about a candidate: here only, never in the audit log, a log or a URL (AGENTS.md
+// 1.2). Nothing that scores or ranks reads this table (architecture rule `calibration-not-ranking`).
+// shortcut: a candidate's views and their id in `calibration.candidate_ids` survive their erasure; AIV-P3-014 (#162)
+// deletes them when it builds the erasure path.
+export const calibrationView = assessment
+  .table(
+    'calibration_view',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      calibrationId: uuid('calibration_id')
+        .notNull()
+        .references(() => calibration.id, { onDelete: 'cascade' }),
+      candidateId: uuid('candidate_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      view: text({ enum: VIEWS }).notNull(),
+      reason: text(),
+      // An AI draft the person confirmed unchanged, or the person's own (any edit makes it theirs); the actor is the person.
+      origin: text({ enum: ORIGINS }).notNull().default('person'),
+      recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.calibrationId, t.candidateId, t.userId] }),
+      check('calibration_view_view_check', sql`${t.view} in ('agree', 'higher', 'lower')`),
+      check('calibration_view_origin_check', sql`${t.origin} in ('person', 'ai_draft')`),
+      // Higher and lower carry a non-empty reason; agree carries none.
+      check(
+        'calibration_view_reason_check',
+        sql`(${t.view} = 'agree' and ${t.reason} is null) or (${t.view} <> 'agree' and coalesce(btrim(${t.reason}), '') <> '' and char_length(${t.reason}) <= ${sql.raw(String(REASON_MAX))})`,
+      ),
+      tenantPolicy('calibration_view_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

@@ -159,6 +159,23 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the calibration-not-ranking check -> this test failed; dropped the `calibrationStore`
+  // and `calibration.ts` import alternatives from CALIBRATION_VIEW -> this test failed (rank.ts not reported)
+  it('a ranking or scoring file of the assessment module or the AI package naming calibration views is reported (AIV-P2-070)', () => {
+    expect(
+      findViolations(fixture('calibration-not-ranking'))
+        .filter((v) => v.rule === 'calibration-not-ranking')
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'modules/assessment/src/application/assessment.ts',
+      'modules/assessment/src/application/rank.ts',
+      'modules/assessment/src/infrastructure/repository.ts',
+      'packages/ai/src/calibration.ts',
+      'packages/ai/src/rank.ts',
+    ]);
+  });
+
   // SAFETY: mutation check: removed the guidelines-not-assessed check -> this test failed
   it('a scoring or ranking file naming the candidate guidelines tick or its link table is reported (AIV-P1-199)', () => {
     expect(

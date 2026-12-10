@@ -484,6 +484,13 @@
       "when": 1796813779531,
       "tag": "0068_display_name_changed_action",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796882151328,
+      "tag": "0069_calibration_view_recorded_action",
+      "breakpoints": true
     }
   ]
 }

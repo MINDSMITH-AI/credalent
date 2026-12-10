@@ -1,0 +1,2 @@
+ALTER TABLE "assessment"."calibration_view" ADD COLUMN "origin" text DEFAULT 'person' NOT NULL;--> statement-breakpoint
+ALTER TABLE "assessment"."calibration_view" ADD CONSTRAINT "calibration_view_origin_check" CHECK ("assessment"."calibration_view"."origin" in ('person', 'ai_draft'));

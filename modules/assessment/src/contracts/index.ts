@@ -2,6 +2,8 @@
 // rule `paying-never-changes-ranking`) nor from candidate-accounts (rule `recruiter-side-no-candidate-accounts`).
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import type { AssessCandidateInput, JobEvidence, JobRanking, StoredAssessment } from '../application/assessment.ts';
+import type { CalibrationSummary } from '../application/calibration.ts';
+import type { ViewInput } from '../domain/calibration.ts';
 import type { RankingExplanation } from '../application/explain.ts';
 import type { FirstPassView, JobFirstPasses } from '../application/firstPass.ts';
 import type { SuggestQuestionsResult, SuggestedQuestions } from '../application/questions.ts';
@@ -56,6 +58,9 @@ export { MAX_COMPARED } from '../domain/tradeoffs.ts';
 export { proposalSubjectId, questionSubjectId, REASON_CODES, SUBJECT_KINDS, VERDICTS } from '../domain/feedback.ts';
 export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/feedback.ts';
 export type { Outcome } from '../domain/outcome.ts';
+export type { CalibrationSummary } from '../application/calibration.ts';
+export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
+export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
 /**
  * One workspace's AI quality signals (AIV-P1-127): how many verdicts per prompt version, deployment, verdict and reason
@@ -166,8 +171,8 @@ export interface AssessmentContract {
    */
   countAssessed(ctx: WorkspaceContext, jobIds: readonly string[]): Promise<Record<string, number>>;
   /**
-   * Deletes every assessment result of the workspace, with its cached explanations, suggested questions and
-   * interview-based changes, for the demo seed's reset (AIV-P2-089); the workspaces purge follows in the same `ctx.tx`
+   * Deletes every assessment result of the workspace, with its cached explanations, suggested questions,
+   * interview-based changes and calibrations, for the demo seed's reset (AIV-P2-089); the workspaces purge follows in the same `ctx.tx`
    * and its `workspace.purged` audit entry covers these deletes. Admins. Throws `ForbiddenError`, deleting nothing,
    * unless the workspace is flagged synthetic.
    */
@@ -253,4 +258,32 @@ export interface AssessmentContract {
    * or a subject the workspace does not have; a zod error for a malformed input.
    */
   recordAiFeedback(ctx: WorkspaceContext, input: FeedbackInput): Promise<{ feedbackId: string }>;
+  /**
+   * Starts Calibrate on the job's approved rubric version (AIV-P2-070), fixing its six candidates so everyone judges
+   * the same six: ranks 1 to 4, the widest claim range in ranks 5 to 10 and the widest below rank 10, ties to the
+   * higher rank; everyone scored when fewer than six are. Starting again returns the calibration already started.
+   * `awaiting_rubric` until a version is approved, `not_started` (storing nothing) while nobody is scored; otherwise as
+   * `calibrationSummary`. `calibration.record` on the job: admins and recruiters, hiring owners granted the job;
+   * interviewers and a job the context cannot see throw `ForbiddenError`.
+   */
+  startCalibration(ctx: WorkspaceContext, jobId: string): Promise<CalibrationSummary>;
+  /**
+   * The person's view of one of the six: `agree`, or `higher` / `lower` with a reason (required; a zod error before
+   * anything is read without one, and "agree" takes none). `origin` is `person` (the default) or `ai_draft`, an AI
+   * draft the person confirmed unchanged; the actor is the person either way. One per calibration, candidate and
+   * person: a second replaces the first. Audited `calibration.view_recorded` (actor, candidate id, calibration and job
+   * ids, view, origin, time; never the reason) as the last statement. Changes no score, rank or stage, and nothing that scores or ranks reads it.
+   * `calibration.record` on the calibration's job; `ForbiddenError`, recording nothing, for interviewers, anyone not on
+   * the job, a calibration of another workspace or of a rubric version no longer approved, or a candidate not among its six.
+   */
+  recordView(ctx: WorkspaceContext, input: ViewInput): Promise<void>;
+  /**
+   * The job's calibration on its approved rubric version: the six, their ranking rows now (rank, backed score,
+   * "up to", the one-line reason's citation), every view with its reason and origin, "{agreed} of {six}" and the
+   * AI-drafted count per person, and the
+   * candidates two people moved the same way. Names are the candidates module's and members' to join. `not_started`
+   * before anyone starts it; `awaiting_rubric` until a version is approved. Writes nothing. `calibration.view` on the
+   * job: as `startCalibration`, and open while the workspace is paused.
+   */
+  calibrationSummary(ctx: WorkspaceContext, jobId: string): Promise<CalibrationSummary>;
 }
