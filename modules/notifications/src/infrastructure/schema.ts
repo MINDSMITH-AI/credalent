@@ -44,6 +44,11 @@ export const message = notifications
       sentAt: timestamp('sent_at', tz),
       /** Not sent before this time (AIV-P2-075 "Tomorrow at 09:00"; AIV-P1-268 a shortlist's "Undo send"). */
       sendAfter: timestamp('send_after', tz),
+      /**
+       * The HMAC of the address a website visitor wrote from, on a team-inbox email (AIV-P5-014: its per-address limit,
+       * ADR-022); null on every other email. Never the address.
+       */
+      senderHash: text('sender_hash'),
     },
     (t) => [
       check(
@@ -81,6 +86,10 @@ export const message = notifications
       uniqueIndex('message_scorecard_reminder_key')
         .on(t.workspaceId, t.causedBy)
         .where(sql`${t.template} = 'scorecard-reminder'`),
+      // One visitor's team-inbox emails in the last hour (AIV-P5-014: `queueTeamEmail`'s limit).
+      index('message_sender_idx')
+        .on(t.workspaceId, t.senderHash, t.createdAt)
+        .where(sql`${t.senderHash} is not null`),
       tenantPolicy('message_tenant_isolation', t.workspaceId),
       pgPolicy('message_delivery_report_read', { for: 'select', to: 'aivera_app', using: namedProviderId }),
       pgPolicy('message_delivery_report_mark', {

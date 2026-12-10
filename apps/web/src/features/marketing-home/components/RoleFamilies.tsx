@@ -11,6 +11,8 @@ export type RoleFamiliesProps = {
   /** One row per job type, in the catalogue's order (@credalent/jobs), so the website and Add a job agree. */
   rows: readonly { key: string; family: string; evidence: string }[];
   more: ReactNode;
+  /** "Tell us the role you need" (AIV-P5-014), at the end of the "This list is a start." row; absent where nothing can be sent. */
+  request?: ReactNode;
 };
 
 /** "Not only software engineers" (Landing artboard). */
@@ -60,10 +62,11 @@ export function RoleFamilies(p: RoleFamiliesProps) {
             </tbody>
           </table>
         </div>
-        <div className="border-t border-border px-5 py-4.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-5 py-4.5">
           <p className="max-w-[46ch] text-[16px] leading-6 text-text-2 [&_strong]:font-semibold [&_strong]:text-text">
             {p.more}
           </p>
+          {p.request}
         </div>
       </Reveal>
     </section>

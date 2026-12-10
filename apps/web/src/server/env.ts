@@ -100,6 +100,9 @@ const webEnvSchema = z
     // AIV-P1-165: whether anything leaves the app (an email, an invitation, a public job listing). Off unless set to on,
     // so the pilot sends nothing; the send tickets (P2) turn it on.
     OUTBOUND: z.enum(['on', 'off']).default('off'),
+    // AIV-P5-014: Credalent's own team inbox, where the website's "Tell us the role you need" goes. Unset (or OUTBOUND
+    // off), the button is hidden and nothing is sent.
+    TEAM_INBOX: z.email().optional(),
     // AIV-P2-094: the recruiter pilot. On unless set to off, so a missing setting keeps the candidate site shut and no
     // price or plan shows (server/flags.ts).
     PILOT_MODE: z.enum(['on', 'off']).default('on'),

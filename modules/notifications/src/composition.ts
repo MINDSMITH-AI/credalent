@@ -1,13 +1,14 @@
 // Builds the notifications module for an app (ADR-002: only apps and tests import this).
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
+import { withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
 import type { Branding, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   queueEmail,
@@ -30,6 +31,7 @@ import {
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
+import { TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
@@ -42,6 +44,27 @@ export type { RecheckReads } from './application/emails.ts';
 export { createDeleteLinks, fallbackDeleteLinkKeys, type DeleteLinks } from './infrastructure/deleteLink.ts';
 /** The public email-logo route's check of a token (AIV-P2-078): the workspace and logo file ids it was signed for, or null. */
 export { createLogoLinks, type LogoLinks } from './infrastructure/deleteLink.ts';
+
+/**
+ * The reserved tenant of Credalent's own team-inbox mail (AIV-P5-014, ADR-022): the nil UUID, which no workspace has
+ * (workspace ids are UUIDv7), so the tenant policy keeps these rows from every workspace and every workspace's from them.
+ */
+const CREDALENT_TENANT = '00000000-0000-0000-0000-000000000000';
+const HOUR_MS = 3_600_000;
+
+/**
+ * A website visitor's email to Credalent's own team inbox `to` (AIV-P5-014, ADR-022), in its own transaction in the
+ * reserved Credalent tenant, never a workspace: no workspace can read it, and it reads none. Replies go to the visitor;
+ * its cause is the visitor's own send. `limited`, queuing nothing, once that address queued `TEAM_EMAILS_PER_HOUR` in
+ * the last hour. `fromHash` is the HMAC of the visitor's address: the only form of it the caller may log. Throws
+ * `EmailError` as `queueEmail` does. Here, not in the contract: it opens its own transaction on the pool.
+ */
+export type TeamInbox = {
+  queueTeamEmail(
+    db: Db,
+    input: { to: string; data: RoleFamilyRequestData },
+  ): Promise<{ messageId: string; fromHash: string } | { limited: true; fromHash: string }>;
+};
 
 /** The queue EmailQueued.v1 goes to (infra/modules/messaging.bicep). */
 export const NOTIFICATIONS_QUEUE = 'notifications';
@@ -221,7 +244,7 @@ export function createNotifications(config: {
     audit: Pick<AuditContract, 'record'>;
   };
   now?: () => Date;
-}): NotificationsContract {
+}): NotificationsContract & TeamInbox {
   const sealer = createSealer(config.encryptionKey);
   const now = config.now ?? (() => new Date());
   const deleteLinks = createDeleteLinks(config.deleteLinkKeys ?? fallbackDeleteLinkKeys(config.encryptionKey), now);
@@ -247,6 +270,16 @@ export function createNotifications(config: {
       sender,
       ...(brand && { branding: brand }),
     });
+  };
+  const queuePorts: QueuePorts = {
+    render,
+    branding,
+    seal: (value) => sealer.seal(value),
+    hash: (email) => sealer.hash(email),
+    insert,
+    publishQueued,
+    newId: uuidv7,
+    now,
   };
   return {
     renderText: (template, data, sender) => renderText(render, template, data, sender),
@@ -297,21 +330,45 @@ export function createNotifications(config: {
           )
           .limit(1)
       ).length > 0,
-    queueEmail: (ctx, input) =>
-      queueEmail(
-        {
-          render,
-          branding,
-          seal: (value) => sealer.seal(value),
-          hash: (email) => sealer.hash(email),
-          insert,
-          publishQueued,
-          newId: uuidv7,
-          now,
-        },
-        ctx,
-        input,
-      ),
+    queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
+    queueTeamEmail: (db, { to, data }) =>
+      withWorkspace(db, CREDALENT_TENANT, async (tx) => {
+        const fromHash = sealer.hash(data.email);
+        // One address's sends wait for each other, so two at once cannot both count four (AGENTS.md 3.5).
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${fromHash}, 0))`);
+        const [recent] = await tx
+          .select({ n: count() })
+          .from(message)
+          .where(
+            and(
+              eq(message.workspaceId, CREDALENT_TENANT),
+              eq(message.senderHash, fromHash),
+              gt(message.createdAt, new Date(now().getTime() - HOUR_MS)),
+            ),
+          );
+        if ((recent?.n ?? 0) >= TEAM_EMAILS_PER_HOUR) return { limited: true, fromHash };
+        const { messageId } = await queueEmail(
+          {
+            ...queuePorts,
+            insert: async (t, row) => void (await t.insert(message).values({ ...row, senderHash: fromHash })),
+          },
+          { tx, workspaceId: CREDALENT_TENANT },
+          {
+            template: 'role-family-request',
+            to,
+            data,
+            // The visitor's own send is the action that causes it (AGENTS.md 1.5).
+            causedBy: uuidv7(),
+            sender: {
+              name: data.name,
+              shortName: data.name.split(' ')[0] || data.name,
+              email: data.email,
+              workspace: 'Credalent',
+            },
+          },
+        );
+        return { messageId, fromHash };
+      }),
   };
 }
 

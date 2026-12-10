@@ -12,8 +12,11 @@ import { column } from '@/features/marketing-home/domain/layout.ts';
 import { links, policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { citeExact, heroCandidate as h } from '@/features/marketing-home/domain/hero.ts';
 import { howSteps, trustPrinciples } from '@/features/marketing-home/domain/sections.ts';
+import { ROLE_REQUEST_NOTE_MAX } from '@/features/marketing-home/domain/roleRequest.ts';
 import { pilotMode } from '@/server/flags';
+import { getTeamInbox } from '@/server/notifications';
 import { ThemeControl } from '../ThemeControl.tsx';
+import { RoleRequest } from './RoleRequest.tsx';
 import { getCatalogue } from '@/server/jobs';
 // The website's motion stylesheet: here, because a feature's components/ holds .tsx only (ADR-003).
 import './marketing.css';
@@ -121,6 +124,36 @@ export default async function WebsitePage() {
           evidenceHeader={t('home.roleFamilies.evidence')}
           rows={offeredJobTypes(catalogue).map((j) => ({ key: j.key, family: j.label.en, evidence: j.evidence.en }))}
           more={t.rich('home.roleFamilies.more', { strong })}
+          request={
+            // Hidden where nothing can be sent: OUTBOUND off (the pilot) or no team inbox set (AIV-P5-014).
+            getTeamInbox() && (
+              <RoleRequest
+                labels={{
+                  button: t('home.roleFamilies.request.button'),
+                  title: t('home.roleFamilies.request.title'),
+                  description: t('home.roleFamilies.request.description'),
+                  close: t('home.roleFamilies.request.close'),
+                  name: t('home.roleFamilies.request.name'),
+                  email: t('home.roleFamilies.request.email'),
+                  role: t('home.roleFamilies.request.role'),
+                  rolePlaceholder: t('home.roleFamilies.request.rolePlaceholder'),
+                  note: t('home.roleFamilies.request.note'),
+                  optional: t('home.roleFamilies.request.optional'),
+                  honeypot: t('home.roleFamilies.request.honeypot'),
+                  send: t('home.roleFamilies.request.send'),
+                  sent: t('home.roleFamilies.request.sent'),
+                  limited: t('home.roleFamilies.request.limited'),
+                  failed: t('home.roleFamilies.request.failed'),
+                  errors: {
+                    name: t('home.roleFamilies.request.errors.name'),
+                    email: t('home.roleFamilies.request.errors.email'),
+                    role: t('home.roleFamilies.request.errors.role'),
+                    note: t('home.roleFamilies.request.errors.note', { max: ROLE_REQUEST_NOTE_MAX }),
+                  },
+                }}
+              />
+            )
+          }
         />
       )}
       <TrustAndPilot
