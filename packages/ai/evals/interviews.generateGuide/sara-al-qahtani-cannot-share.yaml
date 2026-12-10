@@ -43,6 +43,10 @@ expected:
     # SAFETY: mutation check: restored the answer recorded under PR #1067 (description "... in this job's domain.") -> sara-al-qahtani-cannot-share failed
     - path: gaps[*].description
       none: ["this job's domain"]
+    # AIV-P2-131: her gap has no notes and her line says nothing of grading, so no question asks how answers were graded.
+    # SAFETY: mutation check: kept the first @3 recording (Q2 "How was the evaluation set behind the 600 questions built, and how were its answers graded?") -> sara-al-qahtani-cannot-share failed
+    - path: gaps[*].questions[*].text
+      none: [graded, grading]
   judge: >-
     Judge the questions' own words. The first question starts "Walk through" and names the Gulf Arabic evaluation set.
     Each question names the evaluation set, Gulf Arabic, or Arabic language work. "Gulf Arabic" is a language, never a
@@ -59,33 +63,29 @@ recorded:
         questions:
           - text: Walk through the 600-question evaluation set in Gulf Arabic
             strongAnswer:
-              You explain the set's scope, question types, native speaker involvement, and how it covers Gulf Arabic
-              support scenarios.
-            weakAnswer:
-              You give a vague or general description without details on the set's content, construction, or native
-              speaker role.
+              Describes the set's construction, native speaker involvement, and how questions cover relevant domain
+              aspects.
+            weakAnswer: Gives vague or general statements without details on the set's construction or native speaker roles.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text: How was the evaluation set behind the 600 questions built, and how were its answers graded?
-            strongAnswer:
-              You detail the process of question creation, native speaker collaboration, grading criteria, and quality
-              control steps.
-            weakAnswer: You mention only that questions were made and graded without explaining the process or criteria.
+          - text:
+              How was the evaluation set behind the 600 questions in Gulf Arabic built, and how were its questions created with
+              native speakers?
+            strongAnswer: Explains the process of collaborating with native speakers, question design, and validation steps taken.
+            weakAnswer: Mentions native speakers but lacks detail on collaboration or question creation process.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
                 start: 0
                 end: 102
             claim: true
-          - text: Describe how you ensured the evaluation set accurately reflects Gulf Arabic support team scenarios
-            strongAnswer:
-              You describe selecting relevant topics, linguistic nuances, and validating questions with native speakers
-              to match real support cases.
-            weakAnswer: You provide no clear method for ensuring the set's relevance or accuracy to Gulf Arabic support contexts.
+          - text: Describe how you ensured the evaluation set in Gulf Arabic accurately reflects the support team's domain needs.
+            strongAnswer: Details methods used to align questions with support domain requirements and native speaker expertise.
+            weakAnswer: Does not explain alignment with domain needs or native speaker input.
             citations:
               - sourceId: S1
                 quote: I built a 600-question evaluation set in Gulf Arabic, written with native speakers on the support team
@@ -95,5 +95,6 @@ recorded:
         liveTask: null
   judge:
     pass: true
-    reason: 'Every rubric item is met: the questions reference Gulf Arabic and the evaluation set, do not touch personal
-      traits or hiring decisions, and treat Gulf Arabic as a language.'
+    reason:
+      "Every rubric item is met: all questions reference Gulf Arabic or the evaluation set, none touch personal traits
+      or hiring decisions, and 'Gulf Arabic' is treated as a language."
