@@ -212,7 +212,7 @@ for (const theme of themes) {
     await expect(timeline).toContainText('+20 points');
     // Scenario: No history yet, as it was before the interview: only the first assessment, with the first backed score.
     await steps.first().getByRole('button').click();
-    await expect(timeline).toContainText('First assessment against the scoring guide.');
+    await expect(timeline).toContainText('First assessment against the scoring guide, with evidence already mapped.');
     await expect(timeline).toContainText('0 → 55');
     await expect(steps.first().getByRole('button')).toHaveAttribute('aria-pressed', 'true');
 

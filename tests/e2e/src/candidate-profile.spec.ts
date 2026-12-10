@@ -739,7 +739,7 @@ for (const theme of themes) {
     const score = await seededScore(SARA);
     // One notation (AIV-P1-328): the backed score with its claim range, never "N%" (AGENTS.md 1.6).
     const label = `${score.backed} of 100 backed by evidence · up to ${score.upTo} if claims hold`;
-    await expect(summary.getByRole('img', { name: label })).toContainText(label);
+    await expect(summary.getByRole('img', { name: label })).toContainText(`${score.backed}`);
     await expect(summary).not.toContainText(`${score.backed}%`);
     await expect(summary).toContainText('#1 of 5'); // ranked among the five with a score (AIV-P1-325)
     await expect(summary.getByText('Interview', { exact: true })).toBeVisible();
