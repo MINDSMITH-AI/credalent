@@ -3,6 +3,9 @@
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import type { AssessCandidateInput, JobEvidence, JobRanking, StoredAssessment } from '../application/assessment.ts';
 import type { CalibrationSummary, DraftedViews } from '../application/calibration.ts';
+import type { RubricSuggestion } from '../application/calibrationChange.ts';
+import type { ProposalInput } from '../domain/reweigh.ts';
+import type { RubricVersion } from '@credalent/jobs';
 import type { ViewInput } from '../domain/calibration.ts';
 import type { RankingExplanation } from '../application/explain.ts';
 import type { FirstPassView, JobFirstPasses } from '../application/firstPass.ts';
@@ -60,6 +63,9 @@ export type { FeedbackInput, ReasonCode, SubjectKind, Verdict } from '../domain/
 export type { Outcome } from '../domain/outcome.ts';
 export type { CalibrationDraft, CalibrationSummary, DraftedViews } from '../application/calibration.ts';
 export { REASON_MAX, VIEWS } from '../domain/calibration.ts';
+export { FROM_CALIBRATION } from '../application/calibrationChange.ts';
+export type { CitedView, RubricSuggestion } from '../application/calibrationChange.ts';
+export type { ProposalInput, WeightChange } from '../domain/reweigh.ts';
 export type { MovedTogether, Origin, PersonAgreement, RecordedView, View, ViewInput } from '../domain/calibration.ts';
 
 /**
@@ -302,4 +308,34 @@ export interface AssessmentContract {
    * job: as `startCalibration`, and open while the workspace is paused.
    */
   calibrationSummary(ctx: WorkspaceContext, jobId: string): Promise<CalibrationSummary>;
+  /**
+   * "Suggested rubric change" (AIV-P2-072) for the job's calibration on its approved version: one model call on the
+   * reasons of "should be higher" and "should be lower" (candidates' names and contacts replaced, reasons marked as
+   * data) for weight changes that keep the total at 100% and cite the views they rest on; then each cited candidate's
+   * rank now and under the change, and whether the top three stay, worked out in code and never stored. `none` when
+   * nobody gave a reason or the answer was rejected (off the schema, citing a view that does not exist), `proposed` or
+   * `kept` once a person chose. Null until a calibration is started on an approved version. Changes no score or rank.
+   * `calibration.record` on the job, checked before anything is read or asked (`ForbiddenError` for interviewers and
+   * anyone not on the job). Reads in one `inWorkspace` step, asks the model with none open.
+   */
+  suggestRubricChange(inWorkspace: InWorkspace, jobId: string): Promise<RubricSuggestion | null>;
+  /**
+   * "Propose as rubric version N" (AIV-P2-072): the approved version's competencies with the suggested weights saved
+   * as the next draft version with the change note "From calibration" and sent for approval (ADR-014; `alongside`
+   * queues the approval email), then `calibration.change_proposed` (actor, time, the draft, the cited views) audited
+   * last. Every score and rank stays on the approved version until the draft is approved. `calibration.record` and
+   * `rubric.edit` on the job: admins and recruiters; `ForbiddenError`, nothing written, for anyone else. `JobError
+   * ('stale')`, nothing written, when the version is no longer approved, another version is open, a `from` is not the
+   * weight now or a view is not the calibration's; a zod error for a malformed input.
+   */
+  proposeRubricChange(
+    ctx: WorkspaceContext,
+    input: ProposalInput,
+    alongside?: (sent: RubricVersion) => Promise<void>,
+  ): Promise<{ version: number }>;
+  /**
+   * "Keep version N" (AIV-P2-072): audits `calibration.change_kept` and changes nothing else: no version, score or
+   * rank. Access and `stale` as `proposeRubricChange`.
+   */
+  keepRubricVersion(ctx: WorkspaceContext, jobId: string, rubricVersionId: string): Promise<void>;
 }

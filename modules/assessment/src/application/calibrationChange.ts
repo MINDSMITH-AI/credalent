@@ -1,0 +1,303 @@
+// "Suggested rubric change" on Calibrate (AIV-P2-072): the model turns the reasons people gave for "should be higher"
+// and "should be lower" into weight changes, this module works out their effect on the ranking in code, and a person
+// proposes them as a new draft rubric version or keeps the version in force. Nothing here changes a score or a rank:
+// the job is ranked on its approved version until someone approves the new one (AIV-P1-031, AGENTS.md 1.5).
+import {
+  competencyKey,
+  suggestRubricChangeRequest,
+  type AiClient,
+  type Identifiers,
+  type RubricChangeInput,
+} from '@credalent/ai';
+import type { Tx } from '@credalent/db';
+import { JobError, type JobsContract, type RubricVersion } from '@credalent/jobs';
+import { log } from '@credalent/observability';
+import { ForbiddenError, type Action, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
+import type { RecordedView } from '../domain/calibration.ts';
+import { proposalInput, reweighed, type ProposalInput, type WeightChange } from '../domain/reweigh.ts';
+import { rank, type Ports } from './assessment.ts';
+import type { CalibrationStore } from './calibration.ts';
+import { unusable } from './explain.ts';
+
+/** The reason a draft version proposed from Calibrate carries (its change note). */
+export const FROM_CALIBRATION = 'From calibration';
+
+/** A view the suggestion cites: whose view of which candidate. */
+export type CitedView = { candidateId: string; userId: string };
+
+/**
+ * The section's state for the job's calibration on its approved version: `none` ("No rubric change suggested."): nobody
+ * gave a reason, the model could not be asked, or its answer was rejected; `suggested` with the weight changes, the views
+ * they cite and how many of those an AI drafted, and each cited candidate's rank now and under the change; `proposed`
+ * or `kept` once a person chose (the draft's or the kept version's number). `version` is the approved version's number.
+ */
+export type RubricSuggestion =
+  | { status: 'none'; version: number }
+  | {
+      status: 'suggested';
+      rubricVersionId: string;
+      version: number;
+      weights: (WeightChange & { name: string })[];
+      views: CitedView[];
+      drafted: number;
+      moves: { candidateId: string; from: number; to: number }[];
+      topThreeSame: boolean;
+    }
+  | { status: 'proposed'; version: number }
+  | { status: 'kept'; version: number };
+
+export type CalibrationChangePorts = Pick<Ports, 'authorize' | 'rankingJob' | 'storeFor' | 'applicants'> & {
+  calibrationFor(tx: Tx): CalibrationStore;
+  ai: Pick<AiClient, 'generateStructured'>;
+  /** The approved version's competencies by id, in the guide's order (the jobs module's `approvedRubric`). */
+  approvedRubric(
+    tx: Tx,
+    workspaceId: string,
+    jobId: string,
+  ): Promise<{
+    id: string;
+    competencies: readonly { id: string; name: string; weightPercent: number; levelNeeded: number }[];
+  } | null>;
+  identifiersOf(ctx: WorkspaceContext, candidateId: string): Promise<Identifiers | undefined>;
+  jobs: Pick<JobsContract, 'getApprovedRubric' | 'saveRubric' | 'submitRubric'>;
+  /** Writes a `calibration.change_*` entry about the calibration in `ctx.tx`: the last statement before commit. */
+  auditChoice(
+    ctx: WorkspaceContext,
+    calibrationId: string,
+    action: 'calibration.change_proposed' | 'calibration.change_kept',
+    after: Record<string, string | number>,
+  ): Promise<void>;
+  /** The calibration's audit entries, oldest first, read in `ctx.tx`. */
+  choicesOf(
+    ctx: WorkspaceContext,
+    calibrationId: string,
+  ): Promise<{ action: string; after?: Record<string, unknown> | null | undefined }[]>;
+};
+
+const none = (version: number, reason?: string): RubricSuggestion => {
+  // The reason only: no output, quote, reason or name reaches the log (AGENTS.md 1.2).
+  if (reason)
+    log.warn({ 'credalent.ai.task': 'assessment.suggestRubricChange', 'error.type': reason }, 'no rubric change');
+  return { status: 'none', version };
+};
+
+const viewId = (v: CitedView) => `${v.candidateId}/${v.userId}`;
+
+export function calibrationChangeUseCases(ports: CalibrationChangePorts) {
+  const { authorize, rankingJob, storeFor, applicants, calibrationFor, jobs } = ports;
+
+  /** The job once `actions` are authorised on it; a job outside the context's scope is refused, as if it did not exist. */
+  const onJob = async (ctx: WorkspaceContext, jobId: string, ...actions: Action[]) => {
+    const job = await rankingJob(ctx, jobId);
+    if (!job) throw new ForbiddenError();
+    for (const action of actions) await authorize(ctx, action, job.resource);
+    return job;
+  };
+
+  /** The job's results of its current applicants, as `listRanking` ranks them. */
+  const results = async (ctx: WorkspaceContext, jobId: string) => {
+    const all = await storeFor(ctx.tx).listForJob(ctx.workspaceId, jobId);
+    const current = applicants && new Set(await applicants(ctx.tx, ctx.workspaceId, jobId));
+    return current ? all.filter((r) => current.has(r.candidateId)) : all;
+  };
+
+  /** The choice a person already made on this calibration, if any: the latest proposal or keep. */
+  const chosen = async (ctx: WorkspaceContext, calibrationId: string): Promise<RubricSuggestion | null> => {
+    const entry = (await ports.choicesOf(ctx, calibrationId))
+      .filter((e) => e.action === 'calibration.change_proposed' || e.action === 'calibration.change_kept')
+      .at(-1);
+    if (!entry) return null;
+    const version = Number(entry.after?.['version']);
+    return entry.action === 'calibration.change_proposed'
+      ? { status: 'proposed', version }
+      : { status: 'kept', version };
+  };
+
+  /** The read step: authorises, and gives the choice already made or everything the model call needs. */
+  async function prepare(ctx: WorkspaceContext, jobId: string) {
+    const job = await onJob(ctx, jobId, 'calibration.record');
+    if (!job.approvedVersionId) return { done: null };
+    const found = await calibrationFor(ctx.tx).forVersion(ctx.workspaceId, jobId, job.approvedVersionId);
+    if (!found) return { done: null };
+    const approved = await jobs.getApprovedRubric(ctx, jobId);
+    const rubric = await ports.approvedRubric(ctx.tx, ctx.workspaceId, jobId);
+    if (!approved || rubric?.id !== found.rubricVersionId || approved.id !== rubric.id) return { done: null };
+    const decided = await chosen(ctx, found.id);
+    if (decided) return { done: decided };
+
+    const ranked = await results(ctx, jobId);
+    const rows = rank(ranked, rubric.id);
+    // A reason is a view of someone still ranked: one whose candidate left the ranking has nothing to move.
+    const views = (await calibrationFor(ctx.tx).views(ctx.workspaceId, found.id)).filter(
+      (v): v is RecordedView & { view: 'higher' | 'lower'; reason: string } =>
+        v.view !== 'agree' && !!v.reason && rows.some((r) => r.candidateId === v.candidateId),
+    );
+    if (views.length === 0) return { done: none(approved.version) };
+    const candidateIds = [...new Set(views.map((v) => v.candidateId))];
+    const people: Identifiers[] = [];
+    for (const id of candidateIds) {
+      const person = await ports.identifiersOf(ctx, id);
+      // SAFETY: fails closed: with one person's identifiers unknown, no reason is sent.
+      if (!person) return { done: none(approved.version, 'MissingIdentifiers') };
+      people.push(person);
+    }
+    const input: RubricChangeInput = {
+      competencies: rubric.competencies.map(({ name, weightPercent, levelNeeded }) => ({
+        name,
+        weightPercent,
+        levelNeeded,
+      })),
+      candidates: candidateIds.map((id) => {
+        const row = rows.find((r) => r.candidateId === id);
+        return {
+          rank: row?.rank ?? 0,
+          levels: rubric.competencies.map((c) => {
+            const skill = row?.skills.find((s) => s.competencyId === c.id);
+            return { proven: skill?.proven ?? 0, claimed: skill?.claimed ?? 0 };
+          }),
+        };
+      }),
+      ranked: rows.length,
+      views: views.map((v) => ({ candidate: candidateIds.indexOf(v.candidateId), view: v.view })),
+    };
+    return { workspaceId: ctx.workspaceId, approved, rubric, ranked, views, input, people };
+  }
+
+  return {
+    /**
+     * The suggestion for the job's calibration on its approved version: one model call on the reasons of "should be
+     * higher" and "should be lower" (names and contacts replaced, reasons marked as data), then each cited candidate's
+     * rank now and under the change, computed here (`reweighed`, `rank`) and never stored. Null until a calibration is
+     * started on an approved version. `calibration.record` on the job, checked before anything is read or asked
+     * (`ForbiddenError` for interviewers and anyone not on the job). Reads in one `inWorkspace` step, asks with none open.
+     */
+    // shortcut: not stored, so each visit with a reason to read is one model call; store it per set of views if pilot
+    // recruiters reopen Calibrate often before choosing.
+    async suggestRubricChange(inWorkspace: InWorkspace, jobId: string): Promise<RubricSuggestion | null> {
+      const read = await inWorkspace((ctx) => prepare(ctx, jobId));
+      if ('done' in read) return read.done;
+      const { approved, rubric, ranked, views, input, people } = read;
+      let answer;
+      try {
+        answer = await ports.ai.generateStructured({
+          ...suggestRubricChangeRequest(
+            input,
+            views.map((v) => ({ id: viewId(v), kind: 'document' as const, text: v.reason })),
+          ),
+          workspaceId: read.workspaceId,
+          jobId,
+          // Every disagreed-on person's identifiers are replaced in every reason (ADR-006 point 7, AIV-P1-080).
+          identifiers: {
+            names: people.flatMap((p) => p.names),
+            emails: people.flatMap((p) => p.emails),
+            phones: people.flatMap((p) => p.phones),
+          },
+        });
+      } catch (error) {
+        if (!unusable(error)) throw error;
+        return none(approved.version, error.name);
+      }
+      if (!answer.change) return none(approved.version);
+
+      const byKey = new Map(rubric.competencies.map((c, i) => [competencyKey(i), c]));
+      const weights = answer.change.weights.flatMap(({ competency, from, to }) => {
+        const c = byKey.get(competency);
+        return c ? [{ competencyId: c.id, name: c.name, from, to }] : [];
+      });
+      // The citation check gave back the views' own ids: every cited view exists (AGENTS.md 3.12).
+      const cited = new Set(answer.change.citations.map((c) => c.sourceId));
+      const citedViews = views.filter((v) => cited.has(viewId(v)));
+      const before = rank(ranked, rubric.id);
+      const after = rank(reweighed(ranked, weights), rubric.id);
+      const rankIn = (rows: typeof before, id: string) => rows.find((r) => r.candidateId === id)?.rank ?? 0;
+      const top = (rows: typeof before) => rows.slice(0, 3).map((r) => r.candidateId);
+      return {
+        status: 'suggested',
+        rubricVersionId: rubric.id,
+        version: approved.version,
+        weights,
+        views: citedViews.map(({ candidateId, userId }) => ({ candidateId, userId })),
+        drafted: citedViews.filter((v) => v.origin === 'ai_draft').length,
+        moves: [...new Set(citedViews.map((v) => v.candidateId))].map((id) => ({
+          candidateId: id,
+          from: rankIn(before, id),
+          to: rankIn(after, id),
+        })),
+        topThreeSame: top(before).join() === top(after).join(),
+      };
+    },
+
+    /**
+     * "Propose as rubric version N": the approved version's competencies with the suggested weights saved as the next
+     * draft version (`saveRubric`, change note "From calibration") and sent for approval (`submitRubric`, `alongside`
+     * queues the approval email), then `calibration.change_proposed` audited last with the cited views. Scores and ranks
+     * stay on the approved version until it is approved (ADR-014). `calibration.record` and `rubric.edit` on the job
+     * (`ForbiddenError` for interviewers and hiring owners, nothing written); a zod error for a malformed input;
+     * `JobError('stale')`, nothing written, when the version is no longer the approved one, another version is open, a
+     * `from` is not the weight now or a cited view is not the calibration's.
+     */
+    async proposeRubricChange(
+      ctx: WorkspaceContext,
+      raw: ProposalInput,
+      alongside?: (sent: RubricVersion) => Promise<void>,
+    ): Promise<{ version: number }> {
+      const input = proposalInput.parse(raw);
+      const job = await onJob(ctx, input.jobId, 'calibration.record', 'rubric.edit');
+      if (job.approvedVersionId !== input.rubricVersionId) throw new JobError('stale');
+      const store = calibrationFor(ctx.tx);
+      const found = await store.forVersion(ctx.workspaceId, input.jobId, input.rubricVersionId);
+      const approved = await jobs.getApprovedRubric(ctx, input.jobId);
+      const rubric = await ports.approvedRubric(ctx.tx, ctx.workspaceId, input.jobId);
+      if (!found || !approved || !rubric || approved.id !== input.rubricVersionId || rubric.id !== approved.id)
+        throw new JobError('stale');
+      const recorded = await store.views(ctx.workspaceId, found.id);
+      const cited = input.views.map((v) => recorded.find((r) => viewId(r) === viewId(v) && r.reason));
+      const to = new Map(input.weights.map((w) => [w.competencyId, w]));
+      const fits =
+        cited.every(Boolean) &&
+        input.weights.every((w) =>
+          rubric.competencies.some((c) => c.id === w.competencyId && c.weightPercent === w.from),
+        ) &&
+        approved.competencies.every((c, i) => c.name === rubric.competencies[i]?.name);
+      if (!fits) throw new JobError('stale');
+      const competencies = approved.competencies.map((c, i) => ({
+        ...c,
+        weightPercent: to.get(rubric.competencies[i]?.id ?? '')?.to ?? c.weightPercent,
+      }));
+      // Another open version makes this `stale` in saveRubric: a proposal never overwrites someone's draft.
+      const saved = await jobs.saveRubric(ctx, input.jobId, {
+        successStatement: approved.successStatement,
+        changeNote: FROM_CALIBRATION,
+        competencies,
+        base: { versionId: approved.id, revision: approved.revision },
+      });
+      const sent = await jobs.submitRubric(ctx, saved.id, alongside);
+      await ports.auditChoice(ctx, found.id, 'calibration.change_proposed', {
+        jobId: input.jobId,
+        rubricVersionId: sent.id,
+        version: sent.version,
+        fromVersionId: approved.id,
+        views: input.views.map(viewId).join(' '),
+        drafted: cited.filter((v) => v?.origin === 'ai_draft').length,
+      });
+      return { version: sent.version };
+    },
+
+    /**
+     * "Keep version N": records the choice (`calibration.change_kept`, the kept version) and changes nothing else.
+     * Access and `stale` as `proposeRubricChange`.
+     */
+    async keepRubricVersion(ctx: WorkspaceContext, jobId: string, rubricVersionId: string): Promise<void> {
+      const job = await onJob(ctx, jobId, 'calibration.record', 'rubric.edit');
+      if (job.approvedVersionId !== rubricVersionId) throw new JobError('stale');
+      const found = await calibrationFor(ctx.tx).forVersion(ctx.workspaceId, jobId, rubricVersionId);
+      const approved = await jobs.getApprovedRubric(ctx, jobId);
+      if (!found || approved?.id !== rubricVersionId) throw new JobError('stale');
+      await ports.auditChoice(ctx, found.id, 'calibration.change_kept', {
+        jobId,
+        rubricVersionId,
+        version: approved.version,
+      });
+    },
+  };
+}

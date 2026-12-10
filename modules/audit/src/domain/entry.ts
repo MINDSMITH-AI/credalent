@@ -157,6 +157,12 @@ export const ACTIONS = [
   // AIV-P2-070: a person's view of a candidate in Calibrate (agree, higher or lower); the calibration and job ids, the
   // view and its origin (the person's, or an AI draft they confirmed), never the reason, which stays in assessment.calibration_view.
   'calibration.view_recorded',
+  // AIV-P2-072: a person proposed the suggested rubric change as a draft version, sent for approval: the calibration as
+  // subject, the job, the draft version's id and number, the version it would replace, the cited views as
+  // "candidateId/userId" ids and how many of them an AI drafted. Never a reason, which stays in assessment.calibration_view.
+  'calibration.change_proposed',
+  // AIV-P2-072: a person kept the approved rubric version instead: the calibration as subject, the job and that version.
+  'calibration.change_kept',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

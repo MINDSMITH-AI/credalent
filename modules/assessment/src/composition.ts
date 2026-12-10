@@ -9,6 +9,7 @@ import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { assessmentUseCases, type Ports } from './application/assessment.ts';
 import { calibrationUseCases, type DraftPorts } from './application/calibration.ts';
+import { calibrationChangeUseCases, type CalibrationChangePorts } from './application/calibrationChange.ts';
 import { explainUseCases, type ExplainPorts } from './application/explain.ts';
 import { feedbackUseCases, type FeedbackPorts } from './application/feedback.ts';
 import { draftGuide, type GuidePorts } from './application/guide.ts';
@@ -45,6 +46,10 @@ const notWired = async (): Promise<never> => {
   throw new Error('Interview-based score changes are not wired in this app');
 };
 
+const changeNotWired = async (): Promise<never> => {
+  throw new Error('The suggested rubric change is not wired in this app');
+};
+
 const questionsNotWired = async (): Promise<never> => {
   throw new Error('Suggested interview questions are not wired in this app');
 };
@@ -53,7 +58,7 @@ const questionsNotWired = async (): Promise<never> => {
 export function createAssessment(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace'>,
   audit: Pick<AuditContract, 'record' | 'listFor'>,
-  jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric'>,
+  jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric' | 'saveRubric' | 'submitRubric'>,
   now: () => Date = () => new Date(),
   // Fails closed: with no resolver a hiring owner or interviewer reads no assessment (intake's resolver, AIV-P1-091).
   candidateJob: Ports['candidateJob'] = async () => null,
@@ -74,6 +79,8 @@ export function createAssessment(
   // The model, rubric names, evidence and identifiers behind "Calibrate with AI" (AIV-P2-142), and the secret its draft
   // seals derive from; without them the draft throws and every view is stored as the person's.
   calibrate?: Pick<DraftPorts, 'ai' | 'approvedRubric' | 'evidence' | 'identifiersOf'> & { sealSecret: string },
+  // The model, rubric weights and identifiers behind the suggested rubric change (AIV-P2-072); without them it throws.
+  calibrationChange?: Pick<CalibrationChangePorts, 'ai' | 'approvedRubric' | 'identifiersOf'>,
 ): AssessmentContract {
   const base: Ports = {
     storeFor: assessmentStore,
@@ -116,6 +123,25 @@ export function createAssessment(
         },
       }),
     }),
+    ...(calibrationChange
+      ? calibrationChangeUseCases({
+          ...base,
+          ...calibrationChange,
+          calibrationFor: calibrationStore,
+          jobs,
+          auditChoice: (ctx, calibrationId, action, after) =>
+            audit.record(
+              { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+              { action, subject: { type: 'calibration', id: calibrationId }, after },
+            ),
+          choicesOf: (ctx, calibrationId) =>
+            audit.listFor(ctx.workspaceId, { type: 'calibration', id: calibrationId }, { tx: ctx.tx }),
+        })
+      : {
+          suggestRubricChange: changeNotWired,
+          proposeRubricChange: changeNotWired,
+          keepRubricVersion: changeNotWired,
+        }),
     ...firstPassUseCases({ ...base, firstPassFor: firstPassStore }),
     explainRanking: explain
       ? explainUseCases({ ...base, ...explain, explanationsFor: explanationStore }).explainRanking

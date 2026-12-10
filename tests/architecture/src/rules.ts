@@ -138,7 +138,7 @@ const FEEDBACK_FILE = /[/\\]src[/\\](?:infrastructure[/\\](?:schema|feedback|qua
 const CALIBRATION_VIEW =
   /\bcalibrationView\b|calibration_view\b|\bcalibrationStore\b|\bcalibrationFor\b|\bcalibrationUseCases\b|\bcalibrationSummary\b|\bCalibrationSummary\b|\bRecordedView\b|calibration\.ts['"]/;
 const CALIBRATION_FILE =
-  /[/\\]modules[/\\]assessment[/\\]src[/\\](?:(?:domain|application|infrastructure)[/\\]calibration(?:\.test)?|infrastructure[/\\]schema|composition|contracts[/\\]index)\.ts$/;
+  /[/\\]modules[/\\]assessment[/\\]src[/\\](?:(?:domain|application|infrastructure)[/\\]calibration(?:Change)?(?:\.test)?|infrastructure[/\\]schema|composition|contracts[/\\]index)\.ts$/;
 // AIV-P1-199: the candidate's "I have read the guidelines" tick is a request, never a signal. Nothing that scores or ranks
 // (modules/assessment, the AI package) names the interview page's link table, its tick or its wording version.
 const GUIDELINES_TICK =

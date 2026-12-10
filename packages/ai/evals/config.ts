@@ -83,6 +83,8 @@ export const calibrationInput = z.object({
       .min(1),
     evidence: z.array(z.object({ evidence: z.string().min(1), mappedTo: z.array(z.string().min(1)) })).min(1),
   }),
+});
+
 /**
  * A suggested rubric change case's input (AIV-P2-072): the guide, the candidates people disagreed on and one view per
  * source, in order, as the assessment module sends them.
