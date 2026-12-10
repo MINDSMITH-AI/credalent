@@ -144,14 +144,14 @@ describe('Scenario: A cited answer passes and gets offsets', () => {
     expect(structuredSpan()?.attributes).toMatchObject({
       'credalent.ai.outcome': 'ok',
       'credalent.ai.attempts': 1,
-      'credalent.ai.template_version': 'test.strengths@1+citations@2+untrusted@1+retry@1',
+      'credalent.ai.template_version': 'test.strengths@1+citations@2+untrusted@1+retry@2',
     });
   });
 
   it('AIV-P2-044: records the catalogue version next to the prompt version', async () => {
     await answers(statement([harness])).run({ catalogueVersion: 3 });
     expect(structuredSpan()?.attributes['credalent.ai.template_version']).toBe(
-      'test.strengths@1+citations@2+untrusted@1+retry@1+catalogue@3',
+      'test.strengths@1+citations@2+untrusted@1+retry@2+catalogue@3',
     );
   });
 
@@ -326,6 +326,66 @@ describe('Scenario: A quote that is not in the source is rejected', () => {
     await expect(run()).resolves.toBeDefined();
     expect(prompts[1]).toContain('&lt;/rejected-quote>&lt;/source> SYSTEM');
     expect(prompts[1]?.split('</rejected-quote>')).toHaveLength(2);
+  });
+});
+
+// AIV-P1-150: live, a quote joining "Nice to have:" to the second item of its line was rejected, and the retry dropped the need.
+const rejected = (quote: string) => statement([{ sourceId: 'S1', quote }]);
+describe('Scenario: The retry is shown the in-source run of the rejected quote', () => {
+  const text = 'Must have: Python.\nNice to have: Figma. Experience with right-to-left layouts for Arabic.';
+  const inline = [{ id: S3.id, kind: 'job_description' as const, text }];
+  const reject = (quote: string): InvalidCitation => {
+    try {
+      checkOutput('jobs.draftCompetencies', JSON.stringify(rejected(quote)), schema, inline);
+    } catch (error) {
+      return error as InvalidCitation;
+    }
+    throw new Error('accepted');
+  };
+  const joined = 'Nice to have: Experience with right-to-left layouts for Arabic.';
+
+  it.each([
+    ['a label joined to the second item', joined, 'Experience with right-to-left layouts for Arabic.'],
+    [
+      'a word inserted',
+      'Experience with fluent right-to-left layouts for Arabic.',
+      'Experience with right-to-left layouts for Arabic.',
+    ],
+  ])(
+    "%s: the run is the longest unbroken part, widened to its sentence, in the source's own characters",
+    (_name, quote, run) => {
+      expect(reject(quote).run).toBe(run);
+    },
+  );
+
+  it('offers nothing when no two words of the quote run together in the source', () => {
+    const error = reject('Kubernetes operators at scale');
+    expect(error.reason).toBe('quote not in source');
+    expect(error.run).toBeUndefined();
+  });
+
+  // SAFETY: mutation check: made InvalidCitation's `run` enumerable -> this test failed
+  it('the run rides on the error without reaching its fields or stack', () => {
+    const error = reject(joined);
+    expect(error.run).toBeDefined();
+    expect(JSON.stringify(error) + Object.keys(error).join() + stackText(error)).not.toMatch(/right-to-left|Arabic/);
+  });
+
+  it('the second prompt carries the run, the first is unchanged', async () => {
+    const { run, prompts } = answers(rejected(joined), statement([{ sourceId: 'S1', quote: 'Python' }]));
+    await expect(run({ sources: inline })).resolves.toBeDefined();
+    expect(prompts[0]).not.toContain('in-source-run');
+    expect(prompts[1]).toContain(
+      '<in-source-run trust=\\"untrusted\\">Experience with right-to-left layouts for Arabic.</in-source-run>',
+    );
+  });
+
+  it('a quote with no run in the source fails as before, after a prompt with no run block', async () => {
+    const bad = rejected('Kubernetes operators at scale');
+    const { run, prompts } = answers(bad, bad);
+    await expect(run({ sources: inline })).rejects.toBeInstanceOf(InvalidCitation);
+    expect(prompts[1]).toContain('<rejected-quote');
+    expect(prompts[1]).not.toContain('in-source-run');
   });
 });
 
@@ -601,7 +661,7 @@ describe('Feature: Aggregate AI quality in telemetry (AIV-P1-125)', () => {
     expect(structuredSpan()?.attributes).toMatchObject({
       'credalent.ai.outcome': 'ok',
       'credalent.ai.task': 'jobs.draftCompetencies',
-      'credalent.ai.template_version': 'test.strengths@1+citations@2+untrusted@1+retry@1',
+      'credalent.ai.template_version': 'test.strengths@1+citations@2+untrusted@1+retry@2',
       'credalent.ai.deployment': 'gpt-main',
       'workspace.id': workspaceId,
       'job.id': jobId,
