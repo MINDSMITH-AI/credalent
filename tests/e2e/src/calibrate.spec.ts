@@ -175,7 +175,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   // Scenario: Calibration is optional.
   await page.goto(`/app/jobs/${jobId}/calibrate`);
   await expect(page).toHaveTitle('Calibrate · Senior AI Engineer · Credalent', { timeout: 30_000 });
-  await expect(page.getByRole('heading', { level: 2, name: 'Calibrate the ranking' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Calibrate', exact: true })).toBeVisible();
   await expect(stageLine(page)).toHaveAccessibleName('5. Calibrate Optional');
   const skip = page.getByRole('link', { name: 'Skip to Interviews' });
   await expect(skip).toHaveAttribute('href', `/app/jobs/${jobId}/interviews`);
@@ -355,7 +355,7 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
   await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
   const rankingBefore = await ranking(page).innerText();
   await page.goto(`/app/jobs/${jobId}/calibrate`);
-  await expect(page.getByText(/or let Credalent draft the views/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Check six candidates/)).toBeVisible({ timeout: 30_000 });
   const ai = page.getByRole('button', { name: 'Calibrate with AI' });
   await hydrated(ai);
   await expect(ai.locator('svg[aria-hidden="true"]')).toHaveCount(1);

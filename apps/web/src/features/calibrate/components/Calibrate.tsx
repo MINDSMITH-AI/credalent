@@ -63,8 +63,9 @@ export function AgreementSummary({ data }: { data: Ready }) {
 /**
  * The Calibrate page (Calibrate artboard, AIV-P2-071), optional and never a gate. Deviations, each from the owner's
  * word of 10 Dec 2026 unless noted: "Skip to Interviews" beside the title and "Go to Interviews" are icon-only with a
- * tooltip; the view radios are icon-only with a tooltip and the chosen view is also in words on the card; the intro
- * says the step is optional and that Credalent can draft the views; "Calibrate with AI" (sparkle and words, the one
+ * tooltip; the view radios are icon-only with a tooltip and the chosen view is also in words on the card; the title is
+ * "Calibrate", the step's name, not "Calibrate the ranking" (one name per step, AIV-P1-337), over a one-line intro (the
+ * 72ch cap); the intro says the step is optional; "Calibrate with AI" (sparkle and words, the one
  * primary button), its failure line and its preview of the drafted views (DraftPreview, AIV-P2-142) are not on the
  * artboard; the AI count shows only when above 0. The "Suggested rubric change" section's own deviations are listed in
  * SuggestedChange (#514). The app's own header, sidebar and assistant stay the shell's.
@@ -98,7 +99,7 @@ export function Calibrate({
           <h2 id="calibrate-title" className="font-display text-section text-text">
             {t('title')}
           </h2>
-          <p className="text-body text-text-2">{t(canDraft ? 'intro' : 'introManual')}</p>
+          <p className="text-body text-text-2">{t('intro')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canDraft && data.status === 'ready' && draft.status !== 'open' && (

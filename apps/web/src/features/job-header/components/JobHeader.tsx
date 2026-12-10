@@ -25,6 +25,8 @@ const check = (
 // "Add CVs" in the header's actions (AIV-P1-101, AIV-P1-165): the Rubric artboard's "Import candidates" and the
 // Candidates artboard's "Add candidates", one name for the action. It opens the Add CVs dialog over the job page. It
 // stays on every step of the job but Add CVs itself, which is the same action as a page (AIV-P1-278).
+/** Pages that draw their own step heading, so the header draws none (AIV-P1-453). */
+const OWN_HEADING: readonly JobPage[] = ['import', 'calibrate', 'pack'];
 const ADD_CVS_PAGES: readonly JobPage[] = JOB_PAGES.filter((page) => page !== 'import');
 
 /**
@@ -191,7 +193,7 @@ export function JobHeader({
         </ol>
       </nav>
       {/* Add CVs, Calibrate and Decision draw their own heading (Add CVs: the focus target after a save): one heading per step (AIV-P1-453). */}
-      {heading && current !== 'import' && current !== 'calibrate' && current !== 'pack' && (
+      {heading && !(current && OWN_HEADING.includes(current)) && (
         <div className="mt-6 flex flex-wrap items-baseline gap-x-4">
           <h2 className="font-display text-section text-text">{heading}</h2>
           {onDescription && onEditDescription && (

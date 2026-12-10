@@ -87,7 +87,7 @@ const drafted = (candidateId: string, view: 'agree' | 'higher', reason: string |
 describe('Calibrate', () => {
   it('Scenario: the page: title, optional intro, cards in rank order, "Skip to Interviews" beside the title', () => {
     show(ready());
-    expect(screen.getByRole('heading', { name: 'Calibrate the ranking' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Calibrate' })).toBeTruthy();
     expect(screen.getByText(/^Optional\. Check six candidates/).textContent).not.toContain('let Credalent draft');
     expect(screen.getByRole('link', { name: 'Skip to Interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
@@ -171,7 +171,7 @@ describe('Calibrate', () => {
   it('Scenario: "Calibrate with AI" keeps its words beside the sparkle, and the intro offers it', async () => {
     const draft = drafts();
     show(ready(), cards(), draft, true);
-    expect(screen.getByText(/or let Credalent draft the views/)).toBeTruthy();
+    expect(screen.getByText(/Check six candidates/)).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Calibrate with AI' });
     expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     await userEvent.click(button);
