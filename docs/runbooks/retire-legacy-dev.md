@@ -1,6 +1,6 @@
 # Retire the legacy dev environment (aivera, inside Medvya's resource group)
 
-Owner only (AIV-P1-129, #588; decision: [ADR-017](../adr/ADR-017-environments-and-telemetry.md)). The owner decided on 29 Nov 2026 to build Credalent's environments from scratch in UAE North and then delete the old dev. Dev held synthetic data only, so **nothing is migrated**: the new environments are seeded from `tools/seed`.
+Owner only (AIV-P1-129, #588; decision: [ADR-017](../adr/ADR-017-environments-and-telemetry.md)). The owner decided on 29 Nov 2026 to build Credalent's environments from scratch in UAE North and then delete the old dev. The old dev held synthetic data only, so **nothing is migrated**: the new environments are seeded from `tools/seed`.
 
 **Never delete the resource group `rg-medvya-dev-in`, the server `psql-medvya-dev-3afs7i`, the VNet `vnet-medvya-dev-3afs7i` or anything not listed here: they are Medvya's.** Every command below names one Credalent resource exactly.
 
@@ -8,7 +8,7 @@ Owner only (AIV-P1-129, #588; decision: [ADR-017](../adr/ADR-017-environments-an
 
 Record each on #588 before step 1. If one is missing, **stop: preconditions not met**, and name the missing one on the issue.
 
-1. **The new non-prod environment is live:** applied from AIV-P1-121 (#580), migrated, seeded, and its smoke test (`/api/ready`) green. Recommended: green for 5 working days. The owner may shorten that in writing on #588, since dev holds synthetic data only.
+1. **The new non-prod environment is live:** applied from AIV-P1-121 (#580), migrated, seeded, and its smoke test (`/api/ready`) green. Recommended: green for 5 working days. The owner may shorten that in writing on #588, since the old dev holds synthetic data only.
 2. **The pilot trial no longer needs the old dev:** the owner signs it off on #588 (CLAUDE.md "Current priority").
 3. **Medvya's recorded agreement** (a comment on #588) for the three steps that change Medvya resources: dropping the `aivera` database, dropping the four group roles (`aivera_app`, `aivera_migrator`, `aivera_relay`, `aivera_public`), and removing the subnet `snet-aivera-dev`. Ask at the same time whether `VECTOR` stays in the server's `azure.extensions` allow-list (Credalent added it, AIV-P0-030); remove it only if Medvya says so.
 4. **Inventory taken** (read-only), saved on #588, so section 3 can compare:

@@ -16,7 +16,7 @@ You review one change to Credalent, an evidence-based hiring platform that holds
 
 **Safety (any miss is a blocker)**
 
-- Synthetic data only (cast in `docs/00-product/personas.md`, `@example.com`).
+- Synthetic data only in code, tests, fixtures, logs, screenshots, issues and PR text (cast in `docs/00-product/personas.md`, `@example.com`); the dev environment may hold real data, and none of it is copied into the diff.
 - No candidate personal data (names, contacts, CV text, evidence, scores, notes) in logs, URLs, query strings, exception text, telemetry, email subjects or browser storage.
 - Every server action, route handler and worker job checks workspace, role and job on the server; public routes are explicit.
 - A new workspace-owned table has `workspace_id`, an RLS policy on `app.workspace_id`, FORCE RLS, and an integration test proving RLS blocks with the repository filter removed.

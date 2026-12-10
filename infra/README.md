@@ -2,7 +2,7 @@
 
 Credalent's environments live in UAE North, in Credalent's own resource groups ([ADR-017](../docs/adr/ADR-017-environments-and-telemetry.md)):
 
-- **`rg-credalent-nonprod`**: **dev** and **test**, synthetic data only. Test is also the demo environment. Each has its own apps, identities, vault, queues, storage and email; they share one VNet, one Container Apps environment, one PostgreSQL server (databases `credalent_dev` and `credalent_test`), one Log Analytics workspace and one AI resource.
+- **`rg-credalent-nonprod`**: **dev** and **test**. Test is also the demo environment and holds synthetic data only; dev may also hold real candidates and CVs that the owner or workspace members add (owner decision, 10 Dec 2026, AIV-P1-460, [ADR-008](../docs/adr/ADR-008-dev-environment-shares-medvya-dev.md)). Each has its own apps, identities, vault, queues, storage and email; they share one VNet, one Container Apps environment, one PostgreSQL server (databases `credalent_dev` and `credalent_test`), one Log Analytics workspace and one AI resource.
 - **`rg-credalent-pilot`**: the pilot, real candidate data, with its own of everything (`pilot.bicepparam`, [pilot environment runbook](../docs/runbooks/pilot-environment.md), AIV-P1-096).
 - Production comes with the launch epic AIV-P5-E03 (#34).
 
@@ -52,7 +52,7 @@ Every resource is tagged `product=credalent`, `env=<env>` (`nonprod` on the shar
 
 ### Web: what is not here, and why
 
-- **Public, with sign-in.** The default address `https://ca-credalent-web-<env>.<environment domain>` is public over HTTPS only; `/app` needs a session from the dev External ID tenant ([recruiter sign-in runbook](../docs/runbooks/recruiter-sign-in.md)), and `/candidates/me` a candidate session once `entraCandidateClientId` is set ([candidate sign-in runbook](../docs/runbooks/candidate-sign-in.md)). Dev holds synthetic data only.
+- **Public, with sign-in.** The default address `https://ca-credalent-web-<env>.<environment domain>` is public over HTTPS only; `/app` needs a session from the dev External ID tenant ([recruiter sign-in runbook](../docs/runbooks/recruiter-sign-in.md)), and `/candidates/me` a candidate session once `entraCandidateClientId` is set ([candidate sign-in runbook](../docs/runbooks/candidate-sign-in.md)). Dev may hold real candidates and CVs (AIV-P1-460), so AGENTS.md 1.2 and 1.9 apply to it.
 - shortcut: no Front Door, no custom domain and no portfolio subdomains in dev; they come with the launch epic AIV-P5-E03 (#34).
 
 ## Monthly cost
