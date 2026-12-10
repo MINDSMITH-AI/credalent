@@ -31,6 +31,7 @@ const sections = [
   'assistant',
   'upload',
   'brand',
+  'icons',
 ];
 
 test('Scenario: The colour table matches the tokens', async ({ page }) => {

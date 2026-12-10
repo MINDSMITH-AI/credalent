@@ -33,6 +33,8 @@ const PEOPLE = [
   'Rana Malik',
 ] as const;
 const REASON = 'Product judgement the CV undersells.';
+const LOWER = 'Little backed evidence for the weight it carries.';
+const RETRY = 'A reference confirms the launch.';
 
 const competency = (name: string, weightPercent: number): Competency => ({
   name,
@@ -214,7 +216,8 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
 
   // Leaving with no reason: the error names what is needed, linked to its field; nothing is saved.
   await page.keyboard.press('Tab');
-  const needed = first.getByText(/^Say why .* should rank higher\./);
+  const needed = page.locator(`[id="${(await reasonField.getAttribute('aria-describedby')) ?? 'none'}"]`);
+  await expect(needed).toHaveText(`Why should ${name} rank higher? (required)`);
   await expect(needed).toBeVisible();
   await expect(reasonField).toHaveAttribute('aria-invalid', 'true');
   expect(await reasonField.getAttribute('aria-describedby')).toBe(await needed.getAttribute('id'));
@@ -237,7 +240,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   await press(last, 'Should be lower');
   const lastField = last.getByLabel(/^Why should .* rank lower\? \(required\)$/);
   await expect(lastField).toBeFocused();
-  await lastField.fill('Little backed evidence for the weight it carries.');
+  await lastField.fill(LOWER);
   await lastField.blur();
   await expect(last.getByText('Saved', { exact: true })).toBeVisible();
   const summary = page.getByRole('region', { name: 'Agreement so far' });
@@ -268,11 +271,11 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
   );
   await press(again, 'Should be higher');
   const againField = again.getByLabel(/^Why should .* rank higher\? \(required\)$/);
-  await againField.fill('A reference confirms the launch.');
+  await againField.fill(RETRY);
   await againField.blur();
   await expect(again.getByRole('alert')).toHaveText('Your view was not saved. Try again.');
   await expect(view(again, 'Should be higher')).toBeChecked();
-  await expect(againField).toHaveValue('A reference confirms the launch.');
+  await expect(againField).toHaveValue(RETRY);
   await page.unroute('**/calibrate');
   await again.getByRole('button', { name: 'Try again' }).click();
   await expect(again.getByText('Saved', { exact: true })).toBeVisible();
@@ -291,8 +294,7 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
 
   // No URL carries a reason or a name (#512: reasons stay in the database).
   for (const url of urls) {
-    expect(url).not.toContain('Product judgement the CV');
-    expect(url).not.toContain('pricing');
+    for (const reason of [REASON, LOWER, RETRY]) expect(url).not.toContain(reason.slice(0, 20));
     for (const person of PEOPLE) expect(url).not.toContain(person);
   }
 

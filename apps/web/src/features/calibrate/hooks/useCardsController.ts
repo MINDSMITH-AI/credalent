@@ -37,6 +37,7 @@ export function useCardsController(
     }
     sent.current.set(id, `${view}|${text}`);
     patch(id, { status: 'saved' });
+    // One re-read: the job header and "Agreement so far" follow.
     router.refresh();
   }
 
@@ -46,12 +47,15 @@ export function useCardsController(
     focus,
     onChoose(id, view, wantFocus) {
       patch(id, { view, status: 'idle', ...(view === 'agree' && { text: '' }) });
-      if (view === 'agree') void save(id, view, '');
-      else if (wantFocus) setFocus({ candidateId: id });
+      // An arrow key only passes over Agree on the way to another view: it is saved on leaving, not on each press.
+      if (view === 'agree') {
+        if (wantFocus) void save(id, view, '');
+      } else if (wantFocus) setFocus({ candidateId: id });
     },
     onReason: (id, text) => patch(id, { text, status: 'idle' }),
     onLeave(id) {
       const { view, text } = state(id);
+      if (view === 'agree' && sent.current.get(id) !== 'agree|') return void save(id, view, '');
       if (!needsReason(view) || state(id).status === 'saving') return;
       if (!text.trim()) return patch(id, { status: 'needsReason' });
       if (sent.current.get(id) !== `${view}|${text}`) void save(id, view, text);

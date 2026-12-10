@@ -30,11 +30,11 @@ export function AgreementSummary({ data }: { data: Ready }) {
       aria-labelledby="calibrate-agreement"
       className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-1"
     >
-      <h2 id="calibrate-agreement" className="font-display text-card text-text">
+      <h2 id="calibrate-agreement" className="font-display text-section text-text">
         {t('title')}
       </h2>
       <div className="flex items-center gap-3">
-        <span className="font-display text-section text-text tabular-nums">{t('count', mine)}</span>
+        <span className="font-display text-title text-text tabular-nums">{t('count', mine)}</span>
         <span className="text-meta text-text-2">
           {t('by', { name: mine.name })}
           {mine.drafted > 0 && ` · ${t('drafted', { count: mine.drafted })}`}
@@ -100,7 +100,7 @@ function ReadyBody({ data, cards }: { data: Ready; cards: CardsView }) {
         className="min-w-0 flex-[7_1_35rem] rounded-card border border-border bg-surface shadow-1"
       >
         <div className="flex flex-col gap-1 px-5 pt-5 pb-3">
-          <h2 id="calibrate-six" className="font-display text-card text-text">
+          <h2 id="calibrate-six" className="font-display text-section text-text">
             {t('six')}
           </h2>
           <p className="text-meta text-text-2">{t(six ? 'sixIntro' : 'fewer')}</p>
@@ -126,7 +126,7 @@ function ReadyBody({ data, cards }: { data: Ready; cards: CardsView }) {
           aria-labelledby="calibrate-done"
           className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-1"
         >
-          <h2 id="calibrate-done" className="font-display text-card text-text">
+          <h2 id="calibrate-done" className="font-display text-section text-text">
             {t('done.title')}
           </h2>
           <p className="text-text-2">{t('done.body')}</p>

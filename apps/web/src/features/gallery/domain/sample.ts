@@ -129,7 +129,13 @@ export const sample = {
     primary: 'Start interview',
     others: ['Compare with #2 and #3', 'Previous candidate', 'Next candidate'],
   },
-  icons: { agree: 'Agree', higher: 'Should be higher', lower: 'Should be lower', next: 'Go to Interviews' },
+  icons: {
+    group: 'Your view of a candidate',
+    agree: 'Agree',
+    higher: 'Should be higher',
+    lower: 'Should be lower',
+    next: 'Go to Interviews',
+  },
   accordion: {
     closed: 'Links and reminders',
     open: 'Invitations and sign-in',

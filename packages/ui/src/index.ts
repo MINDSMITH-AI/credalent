@@ -14,7 +14,7 @@ export type { IconChipProps } from './IconChip.tsx';
 export type { IconButtonProps } from './IconButton.tsx';
 export { Input, Label, Select, Textarea } from './Field.tsx';
 export type { InputProps, LabelProps, SelectProps, TextareaProps } from './Field.tsx';
-export { RadioGroup, SegmentedControl } from './RadioGroup.tsx';
+export { IconRadioGroup, RadioGroup, SegmentedControl } from './RadioGroup.tsx';
 export type { ChoiceOption, RadioGroupProps } from './RadioGroup.tsx';
 export { Toast, ToastProvider } from './Toast.tsx';
 export type { ToastProps, ToastProviderProps } from './Toast.tsx';
@@ -81,7 +81,7 @@ export type { FilePickerProps } from './FilePicker.tsx';
 export { UploadIcon } from './UploadIcon.tsx';
 export { ArchiveIcon, ClockIcon, PeopleIcon } from './FlagIcons.tsx';
 // AIV-P2-071: the Calibrate controls' icons
-export { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon } from './ArrowIcons.tsx';
+export { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon } from './ViewIcons.tsx';
 
 // AIV-P2-077: a workspace's logo tile and accent strip (ADR-016)
 export { BrandStrip, BrandTile } from './BrandTile.tsx';

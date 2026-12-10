@@ -2412,7 +2412,6 @@
     },
     "yourView": "Your view: {view}",
     "reasonLabel": "Why should {name} rank {direction, select, higher {higher} other {lower}}? (required)",
-    "needsReason": "Say why {name} should rank {direction, select, higher {higher} other {lower}}. Your view is saved once it has a reason.",
     "saved": "Saved",
     "failed": "Your view was not saved. Try again.",
     "retry": "Try again",

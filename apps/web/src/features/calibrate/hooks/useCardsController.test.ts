@@ -54,6 +54,15 @@ describe('useCardsController', () => {
     expect(recordView).toHaveBeenCalledOnce();
   });
 
+  it('an arrow key passes over Agree without saving it; leaving the group on Agree saves it', async () => {
+    recordView.mockResolvedValue({ ok: true });
+    const { result } = setup();
+    act(() => result.current.onChoose(SARA, 'agree', false));
+    expect(recordView).not.toHaveBeenCalled();
+    await act(async () => result.current.onLeave(SARA));
+    expect(recordView).toHaveBeenCalledExactlyOnceWith({ calibrationId: CAL, candidateId: SARA, view: 'agree' });
+  });
+
   it('an arrow key does not pull focus into the reason field', () => {
     const { result } = setup();
     act(() => result.current.onChoose(RANA, 'lower', false));

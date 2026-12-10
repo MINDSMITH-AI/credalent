@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { ArrowDownIcon, ArrowUpIcon, Button, CheckIcon, Input, Label, Tooltip } from '@credalent/ui';
+import { ArrowDownIcon, ArrowUpIcon, Button, CheckIcon, IconRadioGroup, Input, Label } from '@credalent/ui';
 import { useEffect, useRef, useId, type ReactNode } from 'react';
 import {
   needsReason,
@@ -17,43 +17,6 @@ const ICONS: Record<View, ReactNode> = {
 };
 
 /**
- * One radio of "Your view of <name>": icon only, its word in the shared Tooltip and the `aria-label` (owner's word,
- * 10 Dec 2026). A native radio, so arrow keys move and select, and the label draws the 40 px target and the focus ring.
- */
-function ViewChoice({
-  view,
-  name,
-  checked,
-  onChoose,
-  onKey,
-}: {
-  view: View;
-  name: string;
-  checked: boolean;
-  onChoose: (view: View) => void;
-  onKey: (arrow: boolean) => void;
-}) {
-  const t = useTranslations('calibrate.views');
-  return (
-    <Tooltip content={t(view)}>
-      <label className="grid size-10 cursor-pointer place-items-center rounded-control border border-border-strong bg-surface text-text transition-colors duration-120 ease-case pointer-coarse:size-11 motion-reduce:transition-none hover:bg-surface-subtle has-checked:border-action has-checked:bg-action has-checked:text-on-action has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
-        <input
-          type="radio"
-          name={name}
-          value={view}
-          checked={checked}
-          aria-label={t(view)}
-          className="sr-only"
-          onKeyDown={(event) => onKey(event.key.startsWith('Arrow'))}
-          onChange={() => onChoose(view)}
-        />
-        {ICONS[view]}
-      </label>
-    </Tooltip>
-  );
-}
-
-/**
  * One of the six (Calibrate artboard): rank, "name · backed score N", the ranking's one-line reason, and the radio
  * group with the required reason field for higher or lower. Deviations: icon-only radios with tooltips, and the chosen
  * view in words under the summary (owner's word, 10 Dec 2026); the summary is text, not the ranking's link to the profile.
@@ -69,7 +32,7 @@ export function CalibrateCard({
 }: {
   card: Card;
   state: CardState;
-  focusReason: unknown;
+  focusReason: { candidateId: string } | null;
   onChoose: (view: View, focus: boolean) => void;
   onReason: (text: string) => void;
   onLeave: () => void;
@@ -109,24 +72,20 @@ export function CalibrateCard({
           </p>
         )}
       </div>
-      <fieldset role="radiogroup" aria-label={t('group', { name })} className="flex min-w-0 gap-1.5">
-        {VIEWS.map((v) => (
-          <ViewChoice
-            key={v}
-            view={v}
-            name={`view-${card.candidateId}`}
-            checked={view === v}
-            onKey={(isArrow) => {
-              arrow.current = isArrow;
-            }}
-            onChoose={(chosen) => {
-              const keepFocus = arrow.current;
-              arrow.current = false;
-              onChoose(chosen, !keepFocus);
-            }}
-          />
-        ))}
-      </fieldset>
+      <IconRadioGroup
+        legend={t('group', { name })}
+        value={view ?? ''}
+        options={VIEWS.map((v) => ({ value: v, label: ICONS[v], word: t(`views.${v}`) }))}
+        onValueChange={(chosen) => {
+          const keepFocus = arrow.current;
+          arrow.current = false;
+          onChoose(chosen as View, !keepFocus);
+        }}
+        onOptionKeyDown={(key) => {
+          arrow.current = key.startsWith('Arrow');
+        }}
+        onOptionBlur={(toOption) => !toOption && onLeave()}
+      />
       {needsReason(view) && (
         <div className="flex flex-[1_1_100%] flex-col gap-1.5">
           <Label htmlFor={reasonId}>{t('reasonLabel', { name, direction })}</Label>
@@ -142,7 +101,7 @@ export function CalibrateCard({
           />
           {state.status === 'needsReason' && (
             <p id={errorId} className="text-meta text-err-text">
-              {t('needsReason', { name, direction })}
+              {t('reasonLabel', { name, direction })}
             </p>
           )}
         </div>

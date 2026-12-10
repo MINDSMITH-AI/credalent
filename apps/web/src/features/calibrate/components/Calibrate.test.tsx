@@ -76,7 +76,7 @@ describe('Calibrate', () => {
     const radios = within(group).getAllByRole('radio');
     expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['Agree', 'Should be higher', 'Should be lower']);
     // The word is not drawn beside the icon; each icon is decorative.
-    expect(group.textContent).toBe('');
+    expect(group.textContent).toBe('Your view of Rana Malik');
     expect(group.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(3);
     expect(screen.getAllByRole('link', { name: /Interviews/ }).map((l) => l.textContent)).toEqual(['', '']);
   });
@@ -88,7 +88,7 @@ describe('Calibrate', () => {
     const field = screen.getByLabelText('Why should Rana Malik rank higher? (required)');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     const error = document.getElementById(field.getAttribute('aria-describedby') ?? '');
-    expect(error?.textContent).toMatch(/^Say why Rana Malik should rank higher\./);
+    expect(error?.textContent).toBe('Why should Rana Malik rank higher? (required)');
     await userEvent.click(screen.getAllByRole('radio', { name: 'Should be lower' })[1] as HTMLElement);
     expect(view.onChoose).toHaveBeenCalledWith('rana', 'lower', true);
     await userEvent.type(field, 'x');

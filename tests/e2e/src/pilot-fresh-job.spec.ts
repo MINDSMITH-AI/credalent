@@ -418,7 +418,7 @@ test('Scenario: A decision can be recorded on the pilot path, by keyboard, and n
   // AIV-P1-279 "The stepper follows the job": a pack waiting for decisions makes Decision the current step.
   const decision = page
     .getByRole('navigation', { name: 'Stages of this job' })
-    .getByRole('link', { name: /^6\. Decision/ });
+    .getByRole('link', { name: /^7\. Decision/ });
   await expect(decision).toHaveAccessibleName('7. Decision Current');
   // The decision is offered directly, with no "Record decisions yourself" first (AIV-P1-217).
   await expect(page.getByRole('button', { name: 'Record decisions yourself' })).toHaveCount(0);

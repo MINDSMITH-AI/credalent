@@ -3,7 +3,6 @@
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { ZodError } from 'zod';
-import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getAssessment } from '@/server/assessment';
 import { inActiveWorkspace } from '@/server/workspace';
@@ -33,7 +32,5 @@ export async function recordView(input: unknown): Promise<RecordResult> {
   }
   if (!result) forbidden();
   log.info({ area: 'calibrate', calibrationId: parsed.data.calibrationId, view: parsed.data.view }, 'view recorded');
-  // The stage line in the job header and the summary read the new counts.
-  revalidatePath('/app', 'layout');
   return { ok: true };
 }

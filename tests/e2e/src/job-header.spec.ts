@@ -290,7 +290,7 @@ test('Scenario: Every step is one line, 48 px tall, and the bar scrolls at 200% 
     );
   const checkSteps = async () => {
     const steps = await rects();
-    expect(steps).toHaveLength(6);
+    expect(steps).toHaveLength(7);
     for (const step of steps) expect(step).toMatchObject({ height: 48, whole: true });
     // No step overlaps another step or a button (the header's "Add CVs", "Edit job details", "Close job"…).
     // Within main: `next dev` floats its own badge over the page's corner.

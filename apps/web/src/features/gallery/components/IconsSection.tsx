@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, IconButton } from '@credalent/ui';
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, IconButton, IconRadioGroup } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
 import { Section } from './Section.tsx';
 
@@ -20,6 +20,12 @@ export function IconsSection() {
           <IconButton key={label} label={label} icon={icon} />
         ))}
       </div>
+      <IconRadioGroup
+        legend={sample.icons.group}
+        value="agree"
+        onValueChange={() => undefined}
+        options={icons.slice(0, 3).map(([word, icon]) => ({ value: word, label: icon, word }))}
+      />
     </Section>
   );
 }
