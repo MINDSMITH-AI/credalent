@@ -11,6 +11,7 @@ import {
   createCappedRescoreJob,
   createCvLineRescoreJob,
   createVerifiedBackfillJob,
+  UNMATCHED_AUTHORSHIP_NOTE,
 } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
@@ -802,6 +803,31 @@ describe('AIV-P1-182: a repository re-read for a newer skill classifier', () => 
     });
     // The reason is the note only, never a field of the stored after-state.
     expect(entry?.after).not.toHaveProperty('note');
+  });
+});
+
+describe('AIV-P1-459: a repository with no commits matched to the candidate stops counting', () => {
+  // SAFETY: mutation check: dropped `unmatchedAuthorship && UNMATCHED_AUTHORSHIP_NOTE` from the EvidenceMapped.v1 handler -> this test failed (the entry did not carry the reason)
+  it('audits the score change as the system, at its time, with the reason "Authorship unclear: no commits matched"', async () => {
+    const NOOR = '0190d4a2-0000-7000-8000-00000000c459';
+    const v3 = versions['sae3'] as string;
+    const [first] = await competencyIds(v3);
+    await work(w1, NOOR, sae, first as string, 3);
+    const message = newEnvelope(EvidenceMappedV1, {
+      workspaceId: w1,
+      payload: { candidateId: NOOR, jobId: sae, rubricVersionId: v3, mappingId: uuidv7(), unmatchedAuthorship: true },
+      occurredAt: NOW,
+    });
+    expect(await deliver(message)).toEqual(['complete']);
+    const [entry] = await audit.listFor(w1, { type: 'candidate', id: NOOR });
+    expect(entry).toMatchObject({
+      action: 'score.changed',
+      actor: { type: 'system' },
+      note: UNMATCHED_AUTHORSHIP_NOTE,
+      after: { cause: 'evidence', causeId: (message.payload as { mappingId: string }).mappingId },
+    });
+    expect(entry?.note).toMatch(/^Authorship unclear: no commits matched/);
+    expect(entry?.occurredAt).toBeInstanceOf(Date);
   });
 });
 

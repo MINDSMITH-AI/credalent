@@ -40,6 +40,12 @@ export function authorshipRows(views: readonly AuthorshipCheckView[], people: re
 export const sentRequest = (request: RequestLine | undefined) =>
   request && request.status !== 'none' && request.status !== 'draft' ? request : null;
 
-/** "Ask them to walk through it live": only where nothing was claimed or checked, and no request was sent. */
-export const canAskLive = (row: AuthorshipRow) =>
-  row.check.outcome === 'check_live' && sentRequest(row.request) === null;
+/**
+ * Where "Ask them to walk through it live" belongs: a repository that cannot be read, or one with no commit matched to
+ * the candidate (AIV-P1-459), so nothing of it counts until they show the work.
+ */
+export const offersLive = (row: AuthorshipRow) =>
+  row.check.outcome === 'check_live' || row.check.outcome === 'unmatched';
+
+/** The action itself: only where `offersLive`, and no request was sent. */
+export const canAskLive = (row: AuthorshipRow) => offersLive(row) && sentRequest(row.request) === null;

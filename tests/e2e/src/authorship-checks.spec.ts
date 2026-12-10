@@ -12,7 +12,8 @@ import { expectAccessible, themes } from './gallery.ts';
 // AIV-P1-106, a step of J2: "Authorship checks" on the Evidence page of Senior AI Engineer in AP's workspace "Demo"
 // (seed.ts). The seed stores one repository read per outcome, as the reader would have: Sara 412 of 460 with a login,
 // Arjun 83 of 249, Huda 3 of 18, Omar's fork, Daniel's private or deleted repository, Priya's read still pending, and
-// Maria's two reads with no login. Sorted by ranking order, so each line is found by the candidate's name and repository.
+// Maria's two reads with no login, and Tarek's 0 of 17, no commit matched to him (AIV-P1-459). Sorted by ranking order,
+// so each line is found by the candidate's name and repository.
 const AP = 'ap@example.com';
 const NO_LOGIN = 'No GitHub login supplied, so the match rests on email.';
 
@@ -56,6 +57,13 @@ const LINES: [name: string, repository: string, outcome: string, reason: string]
   ['Priya Nair', 'eval-notebook', 'Being checked', 'Reading the commit history…'],
   ['Maria Santos', 'rag-notebook', 'Authorship unclear', `Authored 30 of 35 commits. ${NO_LOGIN}`],
   ['Maria Santos', 'vector-cache', 'Authorship unclear', `Authored 18 of 22 commits. ${NO_LOGIN}`],
+  // AIV-P1-459: no commit matched is unclear, not a small share, and counts for nothing.
+  [
+    'Tarek Mansour',
+    'feature-store',
+    'Authorship unclear',
+    'Authored 0 of 17 commits. No commit could be matched to the candidate, so none of this repository counts.',
+  ],
 ];
 
 test('Scenario: Each stored status and measure has one outcome, as an icon and a word', async ({ page }) => {
@@ -74,6 +82,10 @@ test('Scenario: Each stored status and measure has one outcome, as an icon and a
   }
   // Nothing the reader does not store is claimed: no "confirmed", no "asked", no pronoun.
   await expect(panel(page)).not.toContainText(/confirmed|has been asked|maintainer|\b(her|his|she|he) /i);
+  // AIV-P1-459: 0 of 17 is never "a small share", and promises nothing a login would change.
+  await expect(line(page, 'Tarek Mansour', 'feature-store')).not.toContainText(
+    /Small share|supporting evidence|login/i,
+  );
 });
 
 test('Scenario: A private or deleted repository offers an action, which opens the preview and sends nothing', async ({
@@ -83,8 +95,11 @@ test('Scenario: A private or deleted repository offers an action, which opens th
   const daniel = line(page, 'Daniel Novak', 'support-search');
   const ask = daniel.getByRole('button', { name: /^Ask them to walk through it live/ });
   await expect(ask).toHaveText('Ask them to walk through it live');
-  // Only a private or deleted repository offers it.
-  await expect(panel(page).getByRole('button', { name: /^Ask them to walk through it live/ })).toHaveCount(1);
+  // Only a private or deleted repository, or one with no commit matched to the candidate (AIV-P1-459), offers it.
+  await expect(panel(page).getByRole('button', { name: /^Ask them to walk through it live/ })).toHaveCount(2);
+  await expect(
+    line(page, 'Tarek Mansour', 'feature-store').getByRole('button', { name: /^Ask them to walk through it live/ }),
+  ).toHaveCount(1);
   const before = await sentRequests();
   // By keyboard; a key press before the page hydrates is lost, so Enter is pressed until the preview opens.
   const preview = page.getByRole('region', { name: /^Preview: evidence request/ });

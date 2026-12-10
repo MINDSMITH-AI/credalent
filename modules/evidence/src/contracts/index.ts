@@ -220,7 +220,9 @@ export const EvidenceMappingRequestedV1 = {
 /**
  * The ticket's "evidence.mapped": written to `evidence.outbox` with a stored mapping run and sent to the `assessment`
  * queue, whose consumer scores the candidate again (AIV-P1-031). Opaque ids only; `classifierVersion` as on the
- * `EvidenceMappingRequested.v1` it came from, so the score change is audited as a re-read (AIV-P1-182).
+ * `EvidenceMappingRequested.v1` it came from, so the score change is audited as a re-read (AIV-P1-182);
+ * `unmatchedAuthorship` when the run no longer counts links the newest run stored from a repository with no commit
+ * matched to the candidate, so the score change is audited with that reason (AIV-P1-459).
  */
 export const EvidenceMappedV1 = {
   type: 'EvidenceMapped.v1',
@@ -230,6 +232,7 @@ export const EvidenceMappedV1 = {
     rubricVersionId: z.uuid(),
     mappingId: z.uuid(),
     classifierVersion: z.int().positive().optional(),
+    unmatchedAuthorship: z.literal(true).optional(),
   }),
 } satisfies EventDefinition<{
   candidateId: string;
@@ -237,6 +240,7 @@ export const EvidenceMappedV1 = {
   rubricVersionId: string;
   mappingId: string;
   classifierVersion?: number | undefined;
+  unmatchedAuthorship?: true | undefined;
 }>;
 
 /**
@@ -398,7 +402,8 @@ export interface EvidenceContract {
   requestRepositoryRead(ctx: WorkspaceContext, input: RequestRepositoryReadInput): Promise<{ sourceId: string }>;
   /**
    * The read's status and measured numbers, with the authorship share evidence mapping caps strength by (generated-only
-   * commits left out); `share` and `strengthCap` are null unless read. Null when the workspace has no such read.
+   * commits left out); `share` and `strengthCap` are null unless read, and `strengthCap` also when no commit was matched
+   * to the candidate (`unmatched`: it backs nothing, AIV-P1-459). Null when the workspace has no such read.
    * Admins and recruiters.
    */
   getRepositoryRead(ctx: WorkspaceContext, sourceId: string): Promise<RepositoryReadView | null>;

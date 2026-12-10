@@ -151,7 +151,12 @@ export type MappedLink = {
 
 /** Why a suggested link was not stored. `claim_above_supporting` and `unknown_competency` are guard failures. */
 export type DiscardReason =
-  'unknown_competency' | 'unknown_source' | 'claim_above_supporting' | 'no_evidence_grade' | 'outside_request';
+  | 'unknown_competency'
+  | 'unknown_source'
+  | 'claim_above_supporting'
+  | 'no_evidence_grade'
+  | 'outside_request'
+  | 'unmatched_authorship';
 
 /** A skill grade's ceiling (the ticket's table); null for NO_EVIDENCE and UNABLE_TO_VERIFY: no link, a gap. */
 export function gradeCap(grade: SkillGrade, reason: GradeReason): Strength | null {
@@ -191,8 +196,9 @@ export function guardLinks(input: {
   // Only a repository whose authorship was measured: an upstream reached through a merged pull request is not her work.
   // Not on minor authorship: the grade measures the whole repository, mostly others' code, and a Supporting link counts
   // nothing alone, yet from someone else's repository it would be an independent origin that corroborates her own
-  // documents with no model or person involved (AGENTS.md 1.6). A source too long to send is filtered out by the caller
-  // before this runs, so its grades back nothing.
+  // documents with no model or person involved (AGENTS.md 1.6). An unmatched one's grade link is dropped below with every
+  // other link of its source (AIV-P1-459). A source too long to send is filtered out by the caller before this runs, so
+  // its grades back nothing.
   // shortcut: shared authorship on a repository she does not own is still an independent origin although the grade
   // measures the whole repository (as a model link quoting the line already was); limit grade links there to clear
   // authorship if pilot data shows corroboration resting on others' code.
@@ -226,6 +232,13 @@ export function guardLinks(input: {
       const source = sources.get(citation.sourceId);
       if (!source) {
         discard('unknown_source');
+        continue;
+      }
+      // SAFETY: a repository with no commit matched to the candidate (AIV-P1-459) shows nothing that is theirs: no link
+      // from it is stored, not even a claim that would widen "up to N if claims hold", nor a STRONG grade's (AGENTS.md
+      // 1.6). Links reused from an earlier run (AIV-P1-260) pass here again, so one stored before is dropped next run.
+      if (source.authorship === 'unmatched') {
+        discard('unmatched_authorship');
         continue;
       }
       // What the candidate sent for one ask backs only the competencies that ask named (AIV-P1-042).

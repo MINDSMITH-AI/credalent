@@ -24,7 +24,7 @@ describe('authorshipRows', () => {
   });
 });
 
-const row = (outcome: 'own' | 'check_live', request?: AuthorshipRow['request']): AuthorshipRow => ({
+const row = (outcome: AuthorshipRow['check']['outcome'], request?: AuthorshipRow['request']): AuthorshipRow => ({
   key: 's',
   candidateId: 'c',
   name: 'Daniel Novak',
@@ -46,7 +46,14 @@ describe('the walk-through action', () => {
     expect(sentRequest(sent)).toEqual(sent);
   });
 
+  // AIV-P1-459: a repository with no commit matched counts for nothing until the candidate shows the work live.
+  it('is offered for a repository with no commit matched to the candidate', () => {
+    expect(canAskLive(row('unmatched'))).toBe(true);
+    expect(canAskLive(row('unmatched', { status: 'sent', sentAt: '2026-12-08T09:00:00.000Z' }))).toBe(false);
+  });
+
   it('is never offered for any other outcome', () => {
-    expect(canAskLive(row('own'))).toBe(false);
+    for (const outcome of ['own', 'unclear', 'shared', 'small', 'fork', 'checking'] as const)
+      expect(canAskLive(row(outcome))).toBe(false);
   });
 });

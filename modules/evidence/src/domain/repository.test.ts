@@ -104,7 +104,8 @@ describe('authorship share and its strength cap', () => {
     const a = authorship({ generatedOnlyCommits: 38, generatedChecked: 412 });
     expect(authorshipExcerpt(a)).toBe('authored 412 of 460 commits, 38 only touch generated files');
     expect(authorshipShare(a)).toEqual({ numerator: 374, denominator: 460 });
-    expect(STRENGTH_CAP[classifyAuthorship(a)]).toBe('strong');
+    expect(classifyAuthorship(a)).toBe('clear');
+    expect(STRENGTH_CAP.clear).toBe('strong');
   });
 
   it('states the cap when only the newest 300 authored commits were checked', () => {
@@ -119,8 +120,27 @@ describe('authorship share and its strength cap', () => {
     expect(STRENGTH_CAP.shared).toBe('medium');
   });
 
-  it('a repository with no commits backs nothing above Supporting', () => {
-    expect(classifyAuthorship(authorship({ totalCommits: 0, authoredCommits: 0, generatedChecked: 0 }))).toBe('minor');
+  // AIV-P1-459: no commit of the candidate's own work is an unknown, not a small share: it has no strength level at all.
+  // 4 of 17 is just under a quarter (0.235), so a small share: the ticket's "Shared work" example needs 5 of 17.
+  // SAFETY: mutation check: `numerator <= 0 ||` dropped from classifyAuthorship (0 authored reads 'minor') -> the "0 of 17" and "all generated-only" rows failed
+  it.each([
+    ['0 of 17', { authoredCommits: 0, totalCommits: 17 }, 'unmatched'],
+    ['0 of 0', { authoredCommits: 0, totalCommits: 0 }, 'unmatched'],
+    ['3 of 17, all generated-only', { authoredCommits: 3, totalCommits: 17, generatedOnlyCommits: 3 }, 'unmatched'],
+    ['1 of 17', { authoredCommits: 1, totalCommits: 17 }, 'minor'],
+    ['4 of 17', { authoredCommits: 4, totalCommits: 17 }, 'minor'],
+    ['5 of 17', { authoredCommits: 5, totalCommits: 17 }, 'shared'],
+    ['exactly a quarter', { authoredCommits: 1, totalCommits: 4 }, 'shared'],
+    ['just under three quarters', { authoredCommits: 74, totalCommits: 100 }, 'shared'],
+    ['exactly three quarters', { authoredCommits: 3, totalCommits: 4 }, 'clear'],
+    ['14 of 17', { authoredCommits: 14, totalCommits: 17 }, 'clear'],
+  ] as const)('%s: %o is %s', (_, over, cls) => {
+    expect(classifyAuthorship(authorship({ generatedChecked: over.authoredCommits, ...over }))).toBe(cls);
+  });
+
+  it('caps each band, and an unmatched read has no cap to give', () => {
+    expect([STRENGTH_CAP.minor, STRENGTH_CAP.shared, STRENGTH_CAP.clear]).toEqual(['supporting', 'medium', 'strong']);
+    expect(Object.keys(STRENGTH_CAP)).not.toContain('unmatched');
   });
 
   it('says when the commit list stopped at the newest 5000', () => {
@@ -237,7 +257,8 @@ describe('commitIdentityOf (AIV-P1-180)', () => {
     expect(isAuthoredBy(byOwner, who)).toBe(true);
     // The stored login stays null (tests/integration github-profile-expansion asserts it), so mapping's `hasLogin` is
     // false and all-theirs authorship still caps at Medium.
-    expect(strengthCapOf(classifyAuthorship(allTheirs), profileRead.githubLogin !== null)).toBe('medium');
+    expect(classifyAuthorship(allTheirs)).toBe('clear');
+    expect(strengthCapOf('clear', profileRead.githubLogin !== null)).toBe('medium');
   });
 
   it('uses the login the candidate supplied over the owner', () => {
@@ -322,7 +343,16 @@ describe('authorshipCheckOf', () => {
     ['58 of 249 is just under a quarter', readOf(commits(58, 249)), 'small'],
     ['exactly a quarter', readOf(commits(1, 4)), 'shared'],
     ['small', readOf(commits(3, 18)), 'small'],
-    ['no commits at all', readOf(commits(0, 0)), 'small'],
+    ['1 of 17 is a real but small share', readOf(commits(1, 17)), 'small'],
+    // AIV-P1-459: no commit matched is "Authorship unclear", never "Small share of the work", with or without a login.
+    ['0 of 17', readOf(commits(0, 17)), 'unmatched'],
+    ['0 of 17 with no login', readOf(commits(0, 17), null), 'unmatched'],
+    ['no commits at all', readOf(commits(0, 0)), 'unmatched'],
+    [
+      'only generated-only commits',
+      readOf(commits(3, 17, { generatedOnlyCommits: 3, generatedChecked: 3 })),
+      'unmatched',
+    ],
     [
       'generated-only commits left out of the share',
       readOf(commits(100, 100, { generatedOnlyCommits: 90, generatedChecked: 100 })),

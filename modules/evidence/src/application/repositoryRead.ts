@@ -450,7 +450,8 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
         ...read,
         share: authorship && authorshipShare(authorship),
         authorship: cls,
-        strengthCap: cls && strengthCapOf(cls, githubLogin !== null),
+        // An unmatched read backs nothing (AIV-P1-459): it has no cap because it has no strength.
+        strengthCap: cls && cls !== 'unmatched' ? strengthCapOf(cls, githubLogin !== null) : null,
       };
     },
 
