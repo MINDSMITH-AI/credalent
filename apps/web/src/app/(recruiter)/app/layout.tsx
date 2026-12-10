@@ -30,7 +30,10 @@ import { RecruiterShell } from './RecruiterShell.tsx';
 // Each section page sets its own title ("Inbox · Credalent", WCAG 2.4.2).
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  return { title: { template: t('shell.titleTemplate'), default: t('app.title') } };
+  return {
+    title: { template: t('shell.titleTemplate'), default: t('app.title') },
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {

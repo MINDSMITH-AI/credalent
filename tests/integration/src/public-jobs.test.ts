@@ -6,6 +6,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import {
+  indexableJobs,
   JobError,
   toPublicJobJson,
   type Competency,
@@ -486,5 +487,65 @@ describe('Feature: Application open and close dates on a job', () => {
     );
     expect([...updated]).toEqual([]);
     expect(await days()).toEqual({ applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2027-01-15' });
+  });
+});
+
+// AIV-P5-005: the sitemap's jobs are `listPublicJobs()` through `indexableJobs`, so it leaves out an unpublished job, one
+// not open today, one held by the payment rule, and every job while PILOT_MODE is on.
+describe('Feature: SEO for public jobs, the sitemap', () => {
+  let site: PublicJobsContract;
+  let at = NOW;
+  const slugs: Record<'open' | 'flagged' | 'unpublished' | 'closed' | 'payments', string> = {
+    open: '',
+    flagged: '',
+    unpublished: '',
+    closed: '',
+    payments: '',
+  };
+
+  const publish = async (key: keyof typeof slugs, title: string, description: string, more = {}) => {
+    const { id } = await as((ctx) =>
+      jobs.createJob(ctx, { title, jobType: 'ai_llm_engineering', description, synthetic: true, location: 'Dubai' }),
+    );
+    await rubric(id, rubricOf(SAE_RUBRIC));
+    await as((ctx) => jobs.publishJob(ctx, id, { publicDescriptor: 'A synthetic employer', ...more }));
+    const [row] = await admin.execute<{ slug: string }>(sql`select slug from jobs.public_job where job_id = ${id}`);
+    slugs[key] = row?.slug ?? '';
+    return id;
+  };
+  const sitemapSlugs = async (pilot: boolean) => indexableJobs(await site.listPublicJobs(), pilot).map((j) => j.slug);
+
+  beforeAll(async () => {
+    site = createPublicJobs(app, () => at);
+    await publish('open', 'Seo Open Engineer', 'Builds the assistant.');
+    await publish('flagged', 'Seo Flagged Engineer', 'Applicants pay a AED 200 processing fee');
+    await publish('payments', 'Senior Product Manager, Payments', 'Owns pay range and paid leave policy.');
+    const gone = await publish('unpublished', 'Seo Unpublished Engineer', 'Builds things.');
+    await as((ctx) => jobs.unpublishJob(ctx, gone));
+    await publish('closed', 'Seo Closed Engineer', 'Builds more things.', { applicationsCloseOn: '2026-11-20' });
+  });
+
+  // SAFETY: mutation check: indexableJobs returned every job -> the flagged-listing and PILOT_MODE tests failed
+  it('Scenario: The sitemap lists open published jobs only, and keeps a flagged one out without unpublishing it', async () => {
+    const inSitemap = await sitemapSlugs(false);
+    expect(inSitemap).toContain(slugs.open);
+    // The rule matches the phrasing, not the word "Payments".
+    expect(inSitemap).toContain(slugs.payments);
+    expect(inSitemap).not.toContain(slugs.flagged);
+    expect(inSitemap).not.toContain(slugs.unpublished);
+    // The flagged listing is still published: the rule never unpublishes it.
+    expect((await site.listPublicJobs()).map((j) => j.slug)).toContain(slugs.flagged);
+    expect(inSitemap.every((s) => !s.includes('/candidates/jobs'))).toBe(true);
+  });
+
+  it('Scenario: A job not open today is left out once its close day has passed', async () => {
+    expect(await sitemapSlugs(false)).toContain(slugs.closed);
+    at = dubai('2026-12-01T10:00:00');
+    expect(await sitemapSlugs(false)).not.toContain(slugs.closed);
+    expect(await sitemapSlugs(false)).toContain(slugs.open);
+  });
+
+  it('Scenario: While PILOT_MODE is on the sitemap lists no job', async () => {
+    expect(await sitemapSlugs(true)).toEqual([]);
   });
 });

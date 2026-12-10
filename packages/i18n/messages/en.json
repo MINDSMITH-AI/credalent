@@ -25,6 +25,12 @@
     "dark": "Dark"
   },
   "home": {
+    "seo": {
+      "title": "Credalent · Hire on evidence, not claims.",
+      "ogScore": "{backed} · up to {upTo}",
+      "ogCaption": "backed by evidence, up to the second number if claims hold",
+      "ogSynthetic": "Synthetic example"
+    },
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
     "createWorkspace": "Create your workspace",
@@ -212,6 +218,8 @@
       "loading": "Loading jobs…"
     },
     "job": {
+      "metaDescription": "{title}: see what this job needs and how Credalent judges candidates, on evidence of their work.",
+      "ogNeeds": "What this job needs",
       "payNotDisclosed": "Pay band not disclosed",
       "needsTitle": "What this job needs",
       "needsIntro": "You see this before you apply, so you know what will be judged.",

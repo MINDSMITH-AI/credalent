@@ -30,6 +30,14 @@ test.beforeAll(async () => {
   }
 });
 
+// AIV-P5-005: while the pilot runs the sitemap lists the website only, never a job page.
+test('the sitemap lists no job page', async ({ request }) => {
+  const xml = await (await request.get('/sitemap.xml')).text();
+  expect(xml).toContain('<loc>');
+  expect(xml).not.toContain('/jobs');
+  expect(xml).not.toContain(slug);
+});
+
 const pages = () => [
   '/candidates',
   '/jobs',
