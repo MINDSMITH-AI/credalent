@@ -9,6 +9,8 @@ import { JobHeader } from './JobHeader.tsx';
 
 afterEach(cleanup);
 
+const NOW = new Date('2026-11-20T09:00:00.000Z');
+
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
@@ -51,6 +53,7 @@ const show = (
             decided: false,
           },
           calibration,
+          NOW,
         )}
         current={current}
       />
@@ -59,6 +62,43 @@ const show = (
 const steps = () => within(screen.getByRole('navigation', { name: 'Stages of this job' })).getAllByRole('link');
 /** The meta line under the title, its separators drawn as dots. */
 const meta = () => screen.getByText('Engineering').parentElement?.textContent?.replace(/\s+/g, ' ');
+
+describe('JobHeader: application days (AIV-P3-017)', () => {
+  const days = { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '2026-12-31' };
+  const at = (published: boolean, now: string) =>
+    render(
+      <IntlProvider {...intl}>
+        <JobHeader
+          view={jobHeaderView(
+            { ...qa, job: { ...qa.job, published, ...days } },
+            null,
+            null,
+            null,
+            { imported: 0, assessed: 0, round: null, packReady: false, decided: false },
+            null,
+            new Date(now),
+          )}
+          current="rubric"
+        />
+      </IntlProvider>,
+    );
+
+  it('a published job reads when applications open, then close, then that they closed', () => {
+    at(true, '2026-12-13T12:00:00+04:00');
+    expect(screen.getByText('Applications open 14 December 2026')).toBeDefined();
+    cleanup();
+    at(true, '2026-12-20T12:00:00+04:00');
+    expect(screen.getByText('Applications close 31 December 2026')).toBeDefined();
+    cleanup();
+    at(true, '2027-01-02T12:00:00+04:00');
+    expect(screen.getByText('Applications closed')).toBeDefined();
+  });
+
+  it('an unpublished job says nothing about them', () => {
+    at(false, '2026-12-20T12:00:00+04:00');
+    expect(screen.queryByText(/^Applications/)).toBeNull();
+  });
+});
 
 describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
   it('QA Automation Engineer: seven numbered steps in order, each with a state word, Ranking current', () => {
@@ -110,13 +150,21 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
     render(
       <IntlProvider {...intl}>
         <JobHeader
-          view={jobHeaderView(qa, 'Head of Engineering', null, null, {
-            imported: 11,
-            assessed: 10,
-            round: null,
-            packReady: false,
-            decided: false,
-          })}
+          view={jobHeaderView(
+            qa,
+            'Head of Engineering',
+            null,
+            null,
+            {
+              imported: 11,
+              assessed: 10,
+              round: null,
+              packReady: false,
+              decided: false,
+            },
+            null,
+            NOW,
+          )}
           current="rubric"
           onDescription
           onEditDescription={() => edits++}
@@ -166,13 +214,21 @@ describe('JobHeader (AIV-P1-100, AIV-P1-255, AIV-P1-337)', () => {
   });
 
   it('a job with no hiring owner and an open invitation reads "invited …, not yet accepted" (AIV-P1-280)', () => {
-    const view = jobHeaderView(qa, null, null, null, {
-      imported: 11,
-      assessed: 10,
-      round: null,
-      packReady: false,
-      decided: false,
-    });
+    const view = jobHeaderView(
+      qa,
+      null,
+      null,
+      null,
+      {
+        imported: 11,
+        assessed: 10,
+        round: null,
+        packReady: false,
+        decided: false,
+      },
+      null,
+      NOW,
+    );
     render(
       <IntlProvider {...intl}>
         <JobHeader view={view} current="rubric" invitedOwner="Huda Client" />
@@ -189,13 +245,21 @@ const withAddCvs = (current: JobPage) =>
   render(
     <IntlProvider {...intl}>
       <JobHeader
-        view={jobHeaderView(qa, 'Head of Engineering', null, null, {
-          imported: 11,
-          assessed: 10,
-          round: null,
-          packReady: false,
-          decided: false,
-        })}
+        view={jobHeaderView(
+          qa,
+          'Head of Engineering',
+          null,
+          null,
+          {
+            imported: 11,
+            assessed: 10,
+            round: null,
+            packReady: false,
+            decided: false,
+          },
+          null,
+          NOW,
+        )}
         current={current}
         addCvs={<button type="button">Add CVs</button>}
       />

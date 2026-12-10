@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { rubricLabel } from '@/features/jobs-list/domain/jobsList.ts';
 import { hasCount, JOB_PAGES, jobPageHref, type JobHeaderView, type JobPage } from '../domain/jobHeader.ts';
+import { ApplicationsBadge } from './ApplicationsBadge.tsx';
 
 // The step bar scrolls on one row; the current step is centred in it when it mounts. Only the bar scrolls:
 // scrollIntoView also scrolled the window, so a page scrolled down before it hydrated jumped back up to the bar.
@@ -39,8 +40,9 @@ export function AddCvsButton(props: ButtonProps) {
 }
 
 /**
- * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviation: the
- * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" nor "Invite someone new" (AIV-P1-280).
+ * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviations: the
+ * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" nor "Invite someone new" (AIV-P1-280),
+ * nor the application days' badge of a published job (AIV-P3-017: no artboard draws the dates).
  */
 export function JobHeader({
   view,
@@ -128,6 +130,8 @@ export function JobHeader({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {view.closed && <StatusBadge status="informational" label={t('jobHeader.closed')} />}
+            {/* Only while published: the days stop public applications, nothing else (AIV-P3-017). */}
+            {view.published && view.applications && <ApplicationsBadge notice={view.applications} />}
             <StatusBadge
               status={view.rubric.approved ? 'supported' : 'needsValidation'}
               label={t(`jobsList.rubric.${rubricLabel(view.rubric)}`)}

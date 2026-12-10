@@ -25,6 +25,12 @@
     "dark": "Dark"
   },
   "home": {
+    "seo": {
+      "title": "Credalent · Hire on evidence, not claims.",
+      "ogScore": "{backed} · up to {upTo}",
+      "ogCaption": "backed by evidence, up to the second number if claims hold",
+      "ogSynthetic": "Synthetic example"
+    },
     "headline": "Hire on <mark>evidence</mark>, not claims.",
     "lead": "Credalent reads the work candidates have already done, scores it against the competencies you agreed, and shows what every score rests on, so you can defend each decision.",
     "createWorkspace": "Create your workspace",
@@ -212,6 +218,8 @@
       "loading": "Loading jobs…"
     },
     "job": {
+      "metaDescription": "{title}: see what this job needs and how Credalent judges candidates, on evidence of their work.",
+      "ogNeeds": "What this job needs",
       "payNotDisclosed": "Pay band not disclosed",
       "needsTitle": "What this job needs",
       "needsIntro": "You see this before you apply, so you know what will be judged.",
@@ -2298,6 +2306,19 @@
       "exists": "A client with this name already exists.",
       "failed": "That did not work. Try again."
     }
+  },
+  "applicationDates": {
+    "legend": "Applications on Credalent jobs (optional)",
+    "openLabel": "Applications open",
+    "closeLabel": "Applications close",
+    "help": "Applications open from the start of the first day and close at the end of the last. Leave a date empty for no limit. Only applications from Credalent jobs stop: you can still add CVs.",
+    "opensOn": "Applications open {day, date, fullDate}",
+    "closesOn": "Applications close {day, date, fullDate}",
+    "closed": "Applications closed",
+    "closedOn": "Applications closed on {day, date, fullDate}",
+    "orderError": "The closing day cannot be before the opening day.",
+    "pastError": "Choose a closing day that is today or later.",
+    "lateSend": "Applications for this job closed on {day, date, fullDate}. Your application was not sent."
   },
   "jobHeader": {
     "breadcrumb": "Breadcrumb",

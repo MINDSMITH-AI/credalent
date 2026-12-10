@@ -95,6 +95,9 @@ export const job = jobs
       // The job's next deadline (AIV-P2-018): a calendar day in the workspace's time zone and what is due on it.
       nextDeadlineOn: date('next_deadline_on', { mode: 'string' }),
       nextDeadlineKind: text('next_deadline_kind', { enum: DEADLINE_KINDS }),
+      // When public applications open and close (AIV-P3-017): calendar days in APPLICATIONS_TIME_ZONE; null is no limit.
+      applicationsOpenOn: date('applications_open_on', { mode: 'string' }),
+      applicationsCloseOn: date('applications_close_on', { mode: 'string' }),
     },
     (t) => [
       unique('job_workspace_id_key').on(t.workspaceId, t.id),
@@ -126,6 +129,11 @@ export const job = jobs
       check(
         'job_next_deadline_check',
         sql`(${t.nextDeadlineOn} is null and ${t.nextDeadlineKind} is null) or (${t.nextDeadlineOn} is not null and ${t.nextDeadlineKind} is not null and ${t.nextDeadlineKind} in ('shortlist', 'decision'))`,
+      ),
+      // validApplicationDays repeats it.
+      check(
+        'job_application_days_check',
+        sql`${t.applicationsCloseOn} is null or ${t.applicationsOpenOn} is null or ${t.applicationsOpenOn} <= ${t.applicationsCloseOn}`,
       ),
       tenantPolicy('job_tenant_isolation', t.workspaceId),
       restrictive('job_scope', jobInScope(t.id, t.clientId)),
@@ -270,6 +278,9 @@ export const publicJob = jobs
       open: boolean().notNull(),
       // The workspace is suspended (AIV-P2-037): hidden from the candidate site until it is reactivated, `open` kept.
       paused: boolean().notNull().default(false),
+      // The job's application days (AIV-P3-017), copied on every listing write; `applicationsState` decides from them.
+      applicationsOpenOn: date('applications_open_on', { mode: 'string' }),
+      applicationsCloseOn: date('applications_close_on', { mode: 'string' }),
     },
     (t) => [
       foreignKey({

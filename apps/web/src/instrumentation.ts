@@ -27,7 +27,7 @@ const FRAME = /^\s+at [\w$.<>\s[\]]+ \(?[^\s)]*:\d+:\d+\)?$/;
 export async function onRequestError(err: unknown, _request: unknown, context: RequestErrorContext): Promise<void> {
   if (process.env['NEXT_RUNTIME'] !== 'nodejs') return;
   const error = err as { name?: unknown; digest?: unknown; stack?: unknown };
-  const { log } = await import('@credalent/observability');
+  const { log, sqlState } = await import('@credalent/observability');
   const frames = (typeof error.stack === 'string' ? error.stack.split('\n') : [])
     .filter((l) => FRAME.test(l))
     .slice(0, 5);
@@ -36,6 +36,7 @@ export async function onRequestError(err: unknown, _request: unknown, context: R
       area: 'request',
       'err.type': typeof error.name === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(error.name) ? error.name : 'Error',
       'err.stack': frames.join('\n'),
+      'credalent.db.sqlstate': sqlState(err),
       'credalent.error.digest':
         typeof error.digest === 'string' && /^[A-Za-z0-9]{1,32}$/.test(error.digest) ? error.digest : 'none',
       'credalent.error.kind': ROUTE_TYPES.has(context.routeType) ? context.routeType : 'unknown',

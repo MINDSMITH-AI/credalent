@@ -1,4 +1,5 @@
 import { isSignedUp } from '@credalent/candidate-accounts';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CANDIDATE_SIGN_UP } from '@/features/candidate-account/domain/signup.ts';
@@ -6,6 +7,12 @@ import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidate
 import { getCandidateAccounts } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
+
+// Never indexed (AIV-P5-005): these pages belong to one person.
+export function generateMetadata(): Metadata {
+  candidateSite();
+  return { robots: { index: false, follow: false } };
+}
 
 // My applications needs a candidate session (AIV-P0-011): the proxy redirects first, this checks again on the server.
 // A signed-in person who has not given their full name and kind of work yet finishes sign-up first (AIV-P3-007).

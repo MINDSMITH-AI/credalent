@@ -157,6 +157,15 @@ export { evalAllowsPublish, evalRequestSchema } from '../domain/catalogue-eval.t
 export type { DraftEval, EvalRequestInput, EvalRunRecord } from '../domain/catalogue-eval.ts';
 export type { ApplyCompetency } from '../domain/apply.ts';
 export { SLUG, toPublicJobJson } from '../domain/public-job.ts';
+export {
+  APPLICATIONS_TIME_ZONE,
+  applicationsNotice,
+  applicationsState,
+  dayAsDate,
+  dayIn,
+} from '../domain/applications.ts';
+export type { ApplicationDays, ApplicationsState } from '../domain/applications.ts';
+export { indexableJobs, jobPosting, listingAsksToPay, offeredToSearch } from '../domain/seo.ts';
 export type { PublicJob, PublicJobLookup } from '../domain/public-job.ts';
 
 /**
@@ -255,6 +264,8 @@ export interface JobsContract {
    * Admins and recruiters on the job (`job.edit_details`, AIV-P1-207): corrects its title (required, else
    * `JobError('title')`), description and location. Never changes the rubric; a published listing shows the change.
    * Audited as `job.details_updated` with the changed fields' names only (comma-joined); an unchanged submit writes nothing.
+   * With application days (AIV-P3-017, `validApplicationDays`), a change is audited as `job.application_dates_changed`
+   * with the days before and after; a past close day is allowed here (it closes applications at once).
    */
   updateJobDetails(ctx: WorkspaceContext, jobId: string, details: JobDetails): Promise<void>;
   /** The job, or null when it does not exist or the context's job scope does not reach it. Every role. */
@@ -341,7 +352,8 @@ export interface JobsContract {
   getPublicListing(ctx: WorkspaceContext, jobId: string): Promise<PublicListing | null>;
   /**
    * Admins and recruiters. Needs an approved rubric (`JobError` `rubric_not_approved`). Writes JobPublished.v1 to the
-   * outbox in the same transaction. Audited.
+   * outbox in the same transaction. Audited. With application days (AIV-P3-017): a close day already past is refused
+   * (`JobError('application_close_past')`), and a change is audited as `job.application_dates_changed` too.
    */
   publishJob(ctx: WorkspaceContext, jobId: string, input: PublishJobInput): Promise<void>;
   /**
@@ -510,9 +522,12 @@ export interface CatalogueEditor {
  * candidate, score or id; public responses still go out through `publicJobJson`.
  */
 export interface PublicJobsContract {
-  /** Every open job, newest first. */
+  /** Every open job taking applications now (AIV-P3-017), newest first. */
   listPublicJobs(): Promise<PublicJob[]>;
-  /** The job at this slug: open, no longer open, or null when no job ever had it. */
+  /**
+   * The job at this slug now: open, closed to applications (with the job), no longer open, or null when no job ever had
+   * it or its applications open later.
+   */
   findPublicJob(slug: string): Promise<PublicJobLookup>;
 }
 
@@ -529,13 +544,17 @@ export type ApplyTarget = {
   competencyCount: number;
 };
 
+/** A published job whose close day has passed (AIV-P3-017): the day, for "Applications for this job closed on …". */
+export type ApplicationsClosed = { closedOn: string };
+
 /**
  * The candidate site's apply form's read (AIV-P3-008). No session: the slug's workspace is found as aivera_public, then
- * the job and its approved rubric are read in that workspace's scoped transaction. Null for a slug no open job has, or
- * a job with no approved rubric. The ids are for the server's use in the same request and never reach the browser.
+ * the job and its approved rubric are read in that workspace's scoped transaction. `ApplicationsClosed` once its close
+ * day has passed; null for a slug no open job has, one whose applications open later, or a job with no approved rubric.
+ * The ids are for the server's use in the same request and never reach the browser.
  */
 export interface ApplyReads {
-  findApplyTarget(slug: string): Promise<ApplyTarget | null>;
+  findApplyTarget(slug: string): Promise<ApplyTarget | ApplicationsClosed | null>;
 }
 
 /**

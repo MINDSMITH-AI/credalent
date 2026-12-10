@@ -12,8 +12,12 @@ export type PublicJob = Omit<PublicListing, 'descriptor'> & {
   postedAt: Date;
 };
 
-/** What a slug lookup finds: an open job, one that was taken down ("no longer open"), or nothing. */
-export type PublicJobLookup = { open: true; job: PublicJob } | { open: false } | null;
+/**
+ * What a slug lookup finds: an open job; one not open, with `job` only when its close day has passed (AIV-P3-017: its
+ * page still says when applications closed), none when it was taken down ("no longer open"); or nothing, also for a job
+ * whose applications have not opened yet.
+ */
+export type PublicJobLookup = { open: true; job: PublicJob } | { open: false; job?: PublicJob } | null;
 
 /** A slug: lowercase letters, digits and hyphens. Anything else is not a job address. */
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -49,6 +53,8 @@ export const publicJobJson = z.strictObject({
     z.strictObject({ name: z.string(), candidateEvidence: z.string().nullable(), levelNeeded: z.int().min(1).max(5) }),
   ),
   postedAt: z.iso.datetime(),
+  applicationsOpenOn: z.iso.date().nullable(),
+  applicationsCloseOn: z.iso.date().nullable(),
 });
 export type PublicJobJson = z.infer<typeof publicJobJson>;
 

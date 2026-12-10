@@ -14,6 +14,8 @@ const job = (title: string, daysAgo: number): PublicJob => ({
   workPattern: null,
   competencies: [],
   postedAt: new Date(Date.UTC(2026, 10, 19 - daysAgo)),
+  applicationsOpenOn: null,
+  applicationsCloseOn: null,
 });
 
 describe('newJobs (AIV-P3-003)', () => {

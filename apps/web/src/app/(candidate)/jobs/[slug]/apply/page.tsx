@@ -25,7 +25,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   candidateSite();
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const found = await target((await params).slug);
-  return { title: found ? t('candidate.apply.pageTitle', { title: found.title }) : t('candidate.job.closedTitle') };
+  return {
+    robots: { index: false, follow: false },
+    title:
+      found && 'title' in found
+        ? t('candidate.apply.pageTitle', { title: found.title })
+        : t('candidate.job.closedTitle'),
+  };
 }
 
 // Needs a free candidate account (AIV-P3-016): signed out goes to sign-in, an account with no full name and kind of work
@@ -37,6 +43,8 @@ export default async function ApplyPage({ params }: Props) {
   const slug = (await params).slug;
   const found = await target(slug);
   if (!found) notFound();
+  // Past its close day (AIV-P3-017): the job's page says when applications closed.
+  if ('closedOn' in found) redirect(`/jobs/${slug}`);
   const here = `/jobs/${slug}/apply`;
   const userId = await getCandidateSessionUserId();
   if (!userId) redirect(signInHref(here));

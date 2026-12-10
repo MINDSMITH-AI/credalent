@@ -16,6 +16,8 @@ const job = (title: string, jobType: string, location: string, postedDaysBack: n
     workPattern: null,
     competencies: skills.map((name) => ({ name, candidateEvidence: 'Work you did', levelNeeded: 4 })),
     postedAt: day(postedDaysBack),
+    applicationsOpenOn: null,
+    applicationsCloseOn: null,
   }) satisfies PublicJob;
 
 // The ticket's five synthetic jobs, newest first as the read model returns them.

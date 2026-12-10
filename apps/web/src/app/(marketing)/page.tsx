@@ -2,6 +2,7 @@ import { offeredJobTypes } from '@credalent/jobs';
 import { PublicFooter } from '@credalent/ui';
 import { log } from '@credalent/observability';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { HowItWorks } from '@/features/marketing-home/components/HowItWorks.tsx';
 import { MarketingHome } from '@/features/marketing-home/components/MarketingHome.tsx';
@@ -27,6 +28,12 @@ const mark = (chunks: ReactNode) => (
 
 const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
 const sweep = (chunks: ReactNode) => <ScrollSweep>{chunks}</ScrollSweep>;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  // The whole title, not the "%s · Credalent" template: the home page names the product and the promise (AIV-P5-005).
+  return { title: { absolute: t('home.seo.title') }, description: t('home.lead'), alternates: { canonical: '/' } };
+}
 
 // Public: the website (AIV-P5-001). It reads no session and no candidate data; the job types come from the published
 // catalogue (ADR-013 point 15).

@@ -34,6 +34,7 @@ export function toJobCards(jobs: readonly PublicJob[], catalogue: Catalogue): Pr
       competencies: job.competencies.slice(0, TOP_COMPETENCIES).map(({ name }) => name),
       jobTypeLabel: jobTypeLabel(catalogue, job.jobType),
       postedDays: postedDaysAgo(job.postedAt, now),
+      applicationsCloseOn: job.applicationsCloseOn,
     })),
   );
 }

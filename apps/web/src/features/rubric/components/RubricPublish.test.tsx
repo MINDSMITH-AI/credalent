@@ -20,6 +20,9 @@ const publication = (more: Partial<PublicationView> = {}): PublicationView => ({
   slug: null,
   descriptor: null,
   competencies: 6,
+  applicationsOpenOn: '',
+  applicationsCloseOn: '',
+  applications: null,
   ...more,
 });
 const controller = (more: Partial<PublishView> = {}): PublishView => ({
@@ -27,6 +30,8 @@ const controller = (more: Partial<PublishView> = {}): PublishView => ({
   descriptor: '',
   pending: false,
   status: 'idle',
+  days: { applicationsOpenOn: '', applicationsCloseOn: '' },
+  onDay: vi.fn(),
   onPreview: vi.fn(),
   onCancel: vi.fn(),
   onDescriptor: vi.fn(),
@@ -86,6 +91,47 @@ describe('Feature: Publish a job on the candidate site (AIV-P1-015)', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
     expect(c.onUnpublish).toHaveBeenCalledOnce();
+  });
+
+  // AIV-P3-017.
+  it('the preview sets when applications open and close; a refused close day says why', async () => {
+    const c = controller({
+      previewing: true,
+      descriptor: 'A BNPL fintech',
+      days: { applicationsOpenOn: '2026-12-14', applicationsCloseOn: '' },
+    });
+    show(publication(), c);
+    expect((screen.getByLabelText('Applications open') as HTMLInputElement).value).toBe('2026-12-14');
+    await userEvent.type(screen.getByLabelText('Applications close'), '2026-12-31');
+    expect(c.onDay).toHaveBeenLastCalledWith('applicationsCloseOn', '2026-12-31');
+    cleanup();
+    for (const [status, words] of [
+      ['closePast', 'Choose a closing day that is today or later.'],
+      ['daysOrder', 'The closing day cannot be before the opening day.'],
+    ] as const) {
+      const refused = controller({
+        previewing: true,
+        descriptor: 'A BNPL fintech',
+        status,
+        onPublish: vi.fn(async () => Promise.reject(new Error(status))),
+      });
+      show(publication(), refused);
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(words);
+      const close = screen.getByLabelText('Applications close');
+      expect(close.getAttribute('aria-invalid')).toBe('true');
+      const described = (close.getAttribute('aria-describedby') ?? '').split(' ');
+      expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(words);
+      cleanup();
+    }
+  });
+
+  it('published: the card says when applications close, with an icon and a word', () => {
+    show(publication({ published: true, applications: { state: 'open', day: '2026-12-31' } }), controller());
+    expect(screen.getByText('Applications close 31 December 2026')).toBeTruthy();
+    cleanup();
+    show(publication({ published: true, applications: { state: 'closed', day: '2026-12-31' } }), controller());
+    expect(screen.getByText('Applications closed')).toBeTruthy();
   });
 
   it('Scenario: Nothing links into the closed candidate site (AIV-P2-094): published with no slug, no listing link', () => {

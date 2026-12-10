@@ -9,7 +9,13 @@ import { PublicJobs } from './PublicJobs.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   candidateSite();
-  return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidate.jobs.title') };
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  // One canonical for every search and filter of the list (AIV-P5-005).
+  return {
+    title: t('candidate.jobs.title'),
+    description: t('candidate.jobs.intro'),
+    alternates: { canonical: '/jobs' },
+  };
 }
 
 // Public: the candidate site's jobs list (AIV-P3-004), read as aivera_public; a failed read renders error.tsx.

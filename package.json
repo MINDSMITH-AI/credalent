@@ -24,9 +24,11 @@
     "db:migrate": "pnpm --filter @credalent/db exec node --env-file-if-exists=../../.env.local src/cli.ts migrate",
     "db:seed": "pnpm --filter @credalent/seed exec node --env-file-if-exists=../../.env.local src/cli.ts",
     "check:links": "node tools/check-links/check.mjs",
-    "check:guard": "sh .claude/hooks/guard.test.sh"
+    "check:guard": "sh .claude/hooks/guard.test.sh",
+    "web-vitals": "pnpm --filter web exec next build && lhci autorun"
   },
   "devDependencies": {
+    "@lhci/cli": "0.16.0",
     "lefthook": "2.3.1",
     "oxlint": "1.96.0",
     "prettier": "3.10.2",

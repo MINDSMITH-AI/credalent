@@ -26,8 +26,9 @@ const none: Omit<JobFacts, 'approved'> = {
   packReady: false,
   decided: false,
 };
+const NOW = new Date('2026-11-20T09:00:00.000Z');
 const view = (h: JobHeader, facts: Partial<JobFacts> = {}, client: string | null = null) =>
-  jobHeaderView(h, null, null, client, { ...none, ...facts });
+  jobHeaderView(h, null, null, client, { ...none, ...facts }, null, NOW);
 /** The count per step. */
 const steps = (h: JobHeader, assessed = 0, imported = 0) =>
   Object.fromEntries(view(h, { assessed, imported }).stages.map((s) => [s.page, s.count]));
@@ -41,6 +42,8 @@ describe('Job header steps (AIV-P1-011, AIV-P1-100, AIV-P1-255)', () => {
       null,
       null,
       { ...none, assessed: 64, imported: 212 },
+      null,
+      NOW,
     );
     expect(v).toMatchObject({ hiringOwner: 'Head of Engineering', assessed: 64, rubric: { approved: true } });
     // Only Candidates, Evidence and Interviews carry a count; the scoring guide's version is the header chip's.

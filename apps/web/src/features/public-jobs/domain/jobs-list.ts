@@ -140,4 +140,6 @@ export type JobCardData = {
   /** The job type's name from the published catalogue. */
   jobTypeLabel: string;
   postedDays: number;
+  /** The last day applications are taken (AIV-P3-017); null for no limit. */
+  applicationsCloseOn: string | null;
 };

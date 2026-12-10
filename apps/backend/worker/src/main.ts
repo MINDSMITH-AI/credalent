@@ -157,7 +157,7 @@ const {
 const { createDb, isReachable } = await import('@credalent/db');
 const { createConsumer, decide } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
-const { log } = await import('@credalent/observability');
+const { log, sqlState } = await import('@credalent/observability');
 const {
   acknowledgeUnhandled,
   createScheduler,
@@ -737,7 +737,7 @@ while (!stop.signal.aborted) {
   try {
     await relayOnce();
   } catch (error) {
-    log.error({ err: error }, 'outbox relay pass failed');
+    log.error({ err: error, 'credalent.db.sqlstate': sqlState(error) }, 'outbox relay pass failed');
   }
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
   if (now().getTime() - purgedAt >= PURGE_EVERY_MS) {

@@ -638,6 +638,9 @@ describe('Feature: Publish a job on the candidate site', () => {
     );
     expect(listing?.competencies).toEqual(approved);
     expect(Object.keys(listing ?? {}).toSorted()).toEqual([
+      // AIV-P3-017: when public applications open and close.
+      'applicationsCloseOn',
+      'applicationsOpenOn',
       'competencies',
       'contract',
       'description',

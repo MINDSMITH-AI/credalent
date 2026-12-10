@@ -12,7 +12,9 @@ export const GET = publicEntry(
     const { slug } = await params;
     const found = slug.length <= 100 && SLUG.test(slug) ? await getPublicJobs().findPublicJob(slug) : null;
     if (!found) return Response.json({ error: 'not_found' }, { status: 404 });
-    if (!found.open) return Response.json({ error: 'no_longer_open' }, { status: 404 });
+    // Past its close day (AIV-P3-017): its page still says when applications closed; the API lists open jobs only.
+    if (!found.open)
+      return Response.json({ error: found.job ? 'applications_closed' : 'no_longer_open' }, { status: 404 });
     return Response.json(toPublicJobJson(found.job));
   },
 );
