@@ -511,6 +511,22 @@ describe('Feature: Ask the candidate to confirm her GitHub login (AIV-P1-187; th
     });
   });
 
+  // AIV-P1-459: had no commit been matched to her, her confirmed login (above) would not make the read count either.
+  it('Scenario: Confirming the login does not make unmatched commits count', async () => {
+    await admin.execute(sql`update evidence.repository_read set authored_commits = 0, generated_checked = 0
+      where source_id = ${sourceId}`);
+    try {
+      expect(await stored()).toEqual([{ login: 'maria-credalent-example', source: sourceId }]);
+      expect(await as(w1, (ctx) => evidence.getRepositoryRead(ctx, sourceId))).toMatchObject({
+        authorship: 'unmatched',
+        strengthCap: null,
+      });
+    } finally {
+      await admin.execute(sql`update evidence.repository_read set authored_commits = 8, generated_checked = 8
+        where source_id = ${sourceId}`);
+    }
+  });
+
   it('the database refuses a login GitHub would, and one on a request that asks for none', async () => {
     await expect(
       withWorkspace(app, w1, (tx) =>

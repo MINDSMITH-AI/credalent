@@ -551,6 +551,16 @@ export const REPOSITORY_READS: CastRepositoryRead[] = [
     status: 'not_accessible',
   },
   {
+    // AIV-P1-459: no commit matched to her, so "Authorship unclear", and it counts for nothing.
+    candidate: 'Fatima Al Hammadi',
+    label: 'feature-store',
+    url: repo('fatima', 'feature-store'),
+    githubLogin: 'fatima-credalent-example',
+    status: 'read',
+    authored: 0,
+    total: 17,
+  },
+  {
     candidate: 'Rana Malik',
     label: 'search-eval',
     url: repo('rana', 'search-eval'),

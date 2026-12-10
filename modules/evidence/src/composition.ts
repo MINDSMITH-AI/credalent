@@ -968,7 +968,7 @@ export function createEvidenceMappingHandlers(config: {
     promptVersion: MAP_TO_COMPETENCY_VERSION,
     model: modelOf('evidence.mapToCompetency'),
     hash: hashToken,
-    publishMapped: (tx, run) =>
+    publishMapped: (tx, run, dropsUnmatched) =>
       enqueue(tx, outbox, EvidenceMappedV1, {
         workspaceId: run.workspaceId,
         payload: {
@@ -977,6 +977,7 @@ export function createEvidenceMappingHandlers(config: {
           rubricVersionId: run.rubricVersionId,
           mappingId: run.id,
           ...(classifierVersion && { classifierVersion }),
+          ...(dropsUnmatched && { unmatchedAuthorship: true as const }),
         },
         // A run that changed nothing publishes the newest run again (AIV-P1-260), so the key names this attempt too.
         dedupeKey: `mapped:${run.id}:${uuidv7()}`,

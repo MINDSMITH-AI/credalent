@@ -173,8 +173,11 @@ export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
   model: string;
   /** A hex digest of `input` for a source's fingerprint (AIV-P1-260); composition passes SHA-256. */
   hash(input: string): string;
-  /** Writes `EvidenceMapped.v1` to the outbox in `tx`. */
-  publishMapped(tx: Tx, run: MappingRun): Promise<void>;
+  /**
+   * Writes `EvidenceMapped.v1` to the outbox in `tx`; `dropsUnmatched` when the run no longer counts links the newest run
+   * stored from a repository with no commit matched to the candidate (AIV-P1-459).
+   */
+  publishMapped(tx: Tx, run: MappingRun, dropsUnmatched?: boolean): Promise<void>;
   /** Counts only, never text (AGENTS.md 1.2): guard failures and uncited checks show up in telemetry. */
   logMapped(fields: {
     mappingId: string;
@@ -315,13 +318,31 @@ export async function mapEvidence(
     await gradeSources(reads, workspaceId, candidateId, rubric);
     const unmapped = await ports.storeFor(tx).list(workspaceId, { candidateId, unmapped: true }, null);
     const repositories = new Set(unmapped.filter((i) => i.source.kind === 'repository').map((i) => i.sourceId));
+    const readOf = new Map(
+      await Promise.all([...repositories].map(async (id) => [id, await reads.find(workspaceId, id)] as const)),
+    );
+    // AIV-P1-459: the guards drop every link of a repository with no commit matched to the candidate. When the newest
+    // run still counted one (stored before the rule), this run's score change is audited with that reason.
+    const unmatched = new Set(
+      [...readOf]
+        .filter(([, r]) => {
+          const measured = r && authorshipOf(r.read);
+          return measured && classifyAuthorship(measured) === 'unmatched';
+        })
+        .map(([id]) => id),
+    );
+    const dropsUnmatched =
+      unmatched.size > 0 &&
+      (await ports.storeFor(tx).list(workspaceId, { candidateId }, jobId)).some(
+        (i) => unmatched.has(i.sourceId) && i.competencies.length > 0,
+      );
     return {
       rubric,
       unmapped,
+      unmatched,
+      dropsUnmatched,
       grades: await reads.listGrades(workspaceId, candidateId, rubric.id),
-      readOf: new Map(
-        await Promise.all([...repositories].map(async (id) => [id, await reads.find(workspaceId, id)] as const)),
-      ),
+      readOf,
       origins: await reads.pullRequestOrigins(workspaceId, candidateId),
       previous: await mappings.previous(workspaceId, candidateId, jobId),
       newestId: (await mappings.newest(workspaceId, candidateId, jobId))?.id ?? null,
@@ -422,7 +443,11 @@ export async function mapEvidence(
   const texts = new Map(fitting.map((s) => [s.id, s.text]));
   const modelLinks = modelLinksOf(runSources, (sourceId) => texts.get(sourceId) ?? '');
   const competencyIds = rubric.competencies.map((c) => c.id);
-  const mapGrades: MapGrade[] = grades.map((g) => ({ ...g, sourceId: g.repositorySourceId }));
+  // A scan of a repository with no commit matched to the candidate says nothing about them (AIV-P1-459): it backs no
+  // link and no gap cites its coverage. The model still sees its lines, so the source's fingerprint is unchanged.
+  const mapGrades: MapGrade[] = grades
+    .filter((g) => !snapshot.unmatched.has(g.repositorySourceId))
+    .map((g) => ({ ...g, sourceId: g.repositorySourceId }));
   // shortcut: a request's competency ids are the rubric version's it was sent under; a portal source maps to nothing
   // after a re-approval that gives competencies new ids. Carry the ids across versions if pilot rubrics change mid-request.
   const guarded = guardLinks({
@@ -625,7 +650,7 @@ export async function mapEvidence(
       runSources,
       digest,
     );
-    await ports.publishMapped(tx, run);
+    await ports.publishMapped(tx, run, snapshot.dropsUnmatched);
     // A run that maps ends an earlier failure (AIV-P1-165). Last: a throw after this delete that is not a database error
     // (one of those aborts the transaction, freeing its locks) would hold the row the handler's own transaction records.
     await ports.mappingStoreFor(tx).clearFailure(workspaceId, candidateId, jobId);
