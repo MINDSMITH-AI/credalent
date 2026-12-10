@@ -40,11 +40,11 @@ export function QueueRow({
       {action &&
         ('href' in action ? (
           // The hrefs are built from opaque ids, which typed routes cannot check.
-          <Link href={action.href as Route} aria-label={action.name} className={buttonClassName('secondary')}>
+          <Link href={action.href as Route} aria-label={action.name} className={buttonClassName('secondary', 'wrap')}>
             {action.label}
           </Link>
         ) : (
-          <Button variant="secondary" aria-label={action.name} onClick={action.onClick}>
+          <Button variant="secondary" size="wrap" aria-label={action.name} onClick={action.onClick}>
             {action.label}
           </Button>
         ))}

@@ -17,7 +17,10 @@
 // - the items the old desk kept "Waiting on you" stay as further cards with their old titles (scoring
 //   guides to approve or returned, scorecards, requests not delivered, applications to triage, client decisions and
 //   evidence answered), so nothing is lost; "Send again" still opens its inline preview, which sends nothing until the
-//   person confirms (AIV-P1-170).
+//   person confirms (AIV-P1-170);
+// - the action is the shared Button's `wrap` size (at least 44 px, text at the start edge), not the board's 40 px
+//   centred one-line button: a long label ("Review the scoring guide") must wrap at 200% zoom (WCAG 1.4.10,
+//   AIV-P1-458); JobCards and QueueRow do the same.
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, PreviewBanner, StatusBadge, SuccessBanner, buttonClassName } from '@credalent/ui';
@@ -54,7 +57,6 @@ function ActionCard({
         <div className="mt-auto pt-2.5">
           {'href' in action ? (
             // The hrefs are built from opaque ids, which typed routes cannot check.
-            // `wrap`: a long label ("Review the scoring guide") wraps at 200% zoom instead of widening the page.
             <Link href={action.href as Route} aria-label={action.name} className={buttonClassName('secondary', 'wrap')}>
               {action.label}
             </Link>
