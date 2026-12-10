@@ -8,7 +8,7 @@ import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 export const TOP = 10;
 
 /** One competency of the approved rubric: "LLM systems in production needs 4". */
-export type EvidenceColumn = { competencyId: string; name: string; needed: number };
+export type EvidenceColumn = { competencyId: string; name: string; needed: number; weightPercent: number };
 
 /** Where the candidate's open evidence request stands; `none` with no open request ("Not sent" or "Not needed"). */
 export type RequestLine =
@@ -42,15 +42,35 @@ export type JobEvidenceData =
       requests: boolean;
     };
 
-/** The matrix as its component draws it: the first rows until "Show all N", and the footer's rule over every row. */
+/** The page's filters over the request line: "Not asked yet", "Asked, waiting", "Replied". */
+export type EvidenceFilter = 'all' | 'notAsked' | 'waiting' | 'replied';
+export const FILTERS: readonly EvidenceFilter[] = ['all', 'notAsked', 'waiting', 'replied'];
+
+/** A row with the page's two numbers, whole percents of the rubric's weight (computed in the browser, never ranked on). */
+export type ScoredRow = EvidenceRow & { covers: number; backed: number; toVerify: number };
+
+export type EvidenceStats = {
+  /** Average over the rows; null with none: "not yet available", never an invented 0 (AGENTS.md 1.7). */
+  covers: number | null;
+  backed: number | null;
+  notAsked: number;
+  waiting: number;
+  replied: number;
+};
+
+/** The matrix as its component draws it: every row, biggest gap first, with the filter and selection it keeps. */
 export type EvidenceMatrixView = Extract<JobEvidenceData, { status: 'ready' }> & {
-  total: number;
-  thinnest: ReturnType<typeof thinnestColumn>;
+  rows: ScoredRow[];
+  stats: EvidenceStats;
+  filter: EvidenceFilter;
+  counts: Record<EvidenceFilter, number>;
+  onFilter: (filter: EvidenceFilter) => void;
+  selectedIds: string[];
+  onSelectedIds: (ids: string[]) => void;
   /** Ten or more ranked, each with something backed: "Ready for the next step" (`readyForNext`). */
   topReady: boolean;
   /** Candidates with nothing backed and not yet asked, of every row: "Next: request evidence from N" (AIV-P1-278). */
   unbacked: number;
-  onShowAll: () => void;
 };
 
 /** Heaviest first, equal weights in the guide's own order: the ranking and the profile order competencies the same way. */
@@ -70,21 +90,6 @@ const backed = (strength: Strength | null | undefined) =>
  * request"; offer it there too once the evidence module drafts a request for one competency (AIV-P1-455, #1280).
  */
 export const requestable = (strength: Strength | null | undefined) => strength === 'claim';
-
-/**
- * The column backed for the fewest of the top `TOP` rows, with that count and how many rows it read; the first such
- * column (the heaviest) on a tie. Null with no rows or no columns.
- */
-export function thinnestColumn(columns: readonly EvidenceColumn[], rows: readonly EvidenceRow[]) {
-  const top = rows.slice(0, TOP);
-  if (top.length === 0) return null;
-  let thinnest: { column: EvidenceColumn; backed: number } | null = null;
-  for (const column of columns) {
-    const count = top.filter((row) => backed(row.cells[column.competencyId])).length;
-    if (!thinnest || count < thinnest.backed) thinnest = { column, backed: count };
-  }
-  return thinnest && { ...thinnest, top: top.length };
-}
 
 /** The candidate's request line from the job's open requests: the send time as ISO, for the viewer's time zone. */
 export function requestLine(requests: readonly OpenRequestStatus[], candidateId: string): RequestLine {
@@ -116,3 +121,53 @@ export const readyForNext = (rows: readonly EvidenceRow[]) =>
 
 /** A row with no open request: "Not needed" only with something backed and every mandatory need met (`needsMet`). */
 export const noRequestKey = (row: Pick<EvidenceRow, 'needsMet'>) => (row.needsMet ? 'notNeeded' : 'notRequested');
+
+/** Supported (backed), claimed in the CV (a claim), or not mentioned: the three squares a skill is drawn with. */
+export type SkillState = 'supported' | 'claimed' | 'none';
+export const skillState = (strength: Strength | null | undefined): SkillState =>
+  backed(strength) ? 'supported' : strength === 'claim' ? 'claimed' : 'none';
+
+/**
+ * CV covers: the weighted share of skills the CV mentions at all (a claim or better). Backed: the weighted share that
+ * is backed; a claim counts zero (AGENTS.md 1.6). To verify: the difference, what is left to ask for. Weights are the
+ * rubric's `weightPercent`, divided by their sum so a rubric that does not add to 100 still reads 0 to 100.
+ */
+export function coverage(columns: readonly EvidenceColumn[], row: Pick<EvidenceRow, 'cells'>) {
+  const total = columns.reduce((sum, c) => sum + c.weightPercent, 0);
+  const share = (include: (state: SkillState) => boolean) => {
+    const weight = columns
+      .filter((c) => include(skillState(row.cells[c.competencyId])))
+      .reduce((sum, c) => sum + c.weightPercent, 0);
+    return total === 0 ? 0 : Math.round((100 * weight) / total);
+  };
+  const covers = share((state) => state !== 'none');
+  const backedShare = share((state) => state === 'supported');
+  return { covers, backed: backedShare, toVerify: covers - backedShare };
+}
+
+/** Where a row's request stands for the filters: asked and waiting (sent, opened, quiet), replied, or not asked yet. */
+export function requestGroup(row: Pick<EvidenceRow, 'request'>): Exclude<EvidenceFilter, 'all'> | null {
+  const status = row.request?.status;
+  if (!status) return null;
+  return status === 'none' || status === 'draft' ? 'notAsked' : status === 'answered' ? 'replied' : 'waiting';
+}
+
+/** Every row with its numbers, the biggest gap first; equal gaps keep the ranking's order (stable sort). */
+export const byBiggestGap = (columns: readonly EvidenceColumn[], rows: readonly EvidenceRow[]): ScoredRow[] =>
+  rows.map((row) => ({ ...row, ...coverage(columns, row) })).toSorted((a, b) => b.toVerify - a.toVerify);
+
+const average = (values: number[]) =>
+  values.length === 0 ? null : Math.round((10 * values.reduce((a, b) => a + b, 0)) / values.length) / 10;
+
+export function evidenceStats(rows: readonly ScoredRow[]): EvidenceStats {
+  const count = (group: Exclude<EvidenceFilter, 'all'>) => rows.filter((row) => requestGroup(row) === group).length;
+  return {
+    covers: average(rows.map((r) => r.covers)),
+    backed: average(rows.map((r) => r.backed)),
+    notAsked: count('notAsked'),
+    waiting: count('waiting'),
+    replied: count('replied'),
+  };
+}
+
+export const inFilter = (row: EvidenceRow, filter: EvidenceFilter) => filter === 'all' || requestGroup(row) === filter;

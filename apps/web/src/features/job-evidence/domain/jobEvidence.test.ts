@@ -6,16 +6,21 @@ import {
   nothingBacked,
   readyForNext,
   requestLine,
-  thinnestColumn,
+  byBiggestGap,
+  coverage,
+  evidenceStats,
+  inFilter,
+  requestGroup,
+  skillState,
   type EvidenceColumn,
   type EvidenceRow,
 } from './jobEvidence.ts';
 
 // AIV-P1-105: the Evidence page's rules. Synthetic cast and ids only (docs/00-product/personas.md).
 const COLUMNS: EvidenceColumn[] = [
-  { competencyId: 'llm', name: 'LLM systems in production', needed: 4 },
-  { competencyId: 'retrieval', name: 'Retrieval and evaluation', needed: 4 },
-  { competencyId: 'arabic', name: 'Arabic and bilingual NLP', needed: 2 },
+  { competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 50 },
+  { competencyId: 'retrieval', name: 'Retrieval and evaluation', needed: 4, weightPercent: 30 },
+  { competencyId: 'arabic', name: 'Arabic and bilingual NLP', needed: 2, weightPercent: 20 },
 ];
 const row = (personId: string, cells: EvidenceRow['cells']): EvidenceRow => ({
   personId,
@@ -25,27 +30,67 @@ const row = (personId: string, cells: EvidenceRow['cells']): EvidenceRow => ({
   needsMet: false,
 });
 
-describe('the thinnest column over the top 10', () => {
-  // SAFETY: mutation check: `backed` counting 'claim' as backed -> this test failed (Arabic read backed for 2 of 3)
-  it('counts Supporting or better as backed, and a claim or nothing cited as zero', () => {
-    const rows = [
-      row('sara', { llm: 'strong', retrieval: 'strong', arabic: 'claim' }),
-      row('huda', { llm: 'medium', retrieval: 'strong', arabic: 'strong' }),
-      row('omar', { llm: 'supporting', retrieval: 'claim', arabic: null }),
-    ];
-    expect(thinnestColumn(COLUMNS, rows)).toEqual({ column: COLUMNS[2], backed: 1, top: 3 });
+// The numeric redesign: weights 50 / 30 / 20.
+describe('CV covers, Backed and To verify', () => {
+  // SAFETY: mutation check: `backed` counting a claim as supported -> this test failed (backed read 100 for three claims)
+  it('counts a claim in CV covers and never in Backed', () => {
+    const claims = { cells: { llm: 'claim', retrieval: 'claim', arabic: 'claim' } } as const;
+    expect(coverage(COLUMNS, claims)).toEqual({ covers: 100, backed: 0, toVerify: 100 });
   });
-
-  it('reads only the top 10 rows, and takes the heaviest column on a tie', () => {
-    const top = Array.from({ length: 10 }, (_, i) =>
-      row(`p${i}`, { llm: 'claim', retrieval: 'claim', arabic: 'claim' }),
-    );
-    const below = Array.from({ length: 5 }, (_, i) => row(`q${i}`, { llm: 'strong', retrieval: null, arabic: null }));
-    expect(thinnestColumn(COLUMNS, [...top, ...below])).toEqual({ column: COLUMNS[0], backed: 0, top: 10 });
+  it('weights each skill: backed, claimed and not mentioned', () => {
+    // llm backed (50), retrieval claimed (30), arabic not mentioned (20).
+    expect(coverage(COLUMNS, { cells: { llm: 'medium', retrieval: 'claim', arabic: null } })).toEqual({
+      covers: 80,
+      backed: 50,
+      toVerify: 30,
+    });
   });
+  it('divides by the weights’ sum, and reads 0 for a rubric with none', () => {
+    const half = COLUMNS.map((c) => ({ ...c, weightPercent: c.weightPercent / 2 }));
+    expect(coverage(half, { cells: { llm: 'strong' } }).backed).toBe(50);
+    expect(coverage([], { cells: {} })).toEqual({ covers: 0, backed: 0, toVerify: 0 });
+  });
+  it('draws strength as three squares', () => {
+    expect((['strong', 'medium', 'supporting', 'claim', null] as const).map((s) => skillState(s))).toEqual([
+      'supported',
+      'supported',
+      'supported',
+      'claimed',
+      'none',
+    ]);
+  });
+});
 
-  it('is null with nobody ranked', () => {
-    expect(thinnestColumn(COLUMNS, [])).toBeNull();
+const asked = (personId: string, cells: EvidenceRow['cells'], request: EvidenceRow['request']) => ({
+  ...row(personId, cells),
+  ...(request && { request }),
+});
+
+describe('biggest gap first, the filters and the stats', () => {
+  const rows = [
+    asked('proved', { llm: 'strong', retrieval: 'strong', arabic: 'strong' }, { status: 'answered', sentAt: null }),
+    asked('claims', { llm: 'claim', retrieval: 'claim', arabic: 'claim' }, { status: 'none' }),
+    asked('mixed', { llm: 'claim', retrieval: 'strong' }, { status: 'quiet', sentAt: null }),
+    asked('claims2', { llm: 'claim', retrieval: 'claim', arabic: 'claim' }, { status: 'draft', sentAt: null }),
+  ];
+  it('sorts by what is left to verify, ties in ranking order, and keeps everyone', () => {
+    expect(byBiggestGap(COLUMNS, rows).map((r) => r.personId)).toEqual(['claims', 'claims2', 'mixed', 'proved']);
+  });
+  it('groups requests: draft and none are not asked, answered is replied, the rest wait', () => {
+    expect(rows.map(requestGroup)).toEqual(['replied', 'notAsked', 'waiting', 'notAsked']);
+    expect(requestGroup(row('owner', {}))).toBeNull();
+    expect(rows.filter((r) => inFilter(r, 'notAsked'))).toHaveLength(2);
+    expect(rows.filter((r) => inFilter(r, 'all'))).toHaveLength(4);
+  });
+  it('averages to one decimal, counts requests, and is null with nobody', () => {
+    expect(evidenceStats(byBiggestGap(COLUMNS, rows))).toEqual({
+      covers: 95,
+      backed: 32.5,
+      notAsked: 2,
+      waiting: 1,
+      replied: 1,
+    });
+    expect(evidenceStats([])).toMatchObject({ covers: null, backed: null, notAsked: 0 });
   });
 });
 

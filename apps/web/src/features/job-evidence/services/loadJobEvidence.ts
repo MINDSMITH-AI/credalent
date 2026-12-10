@@ -31,7 +31,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
       rubric?.id === matrix.rubricVersionId
         ? rubric.competencies
             .toSorted(columnOrder)
-            .map((c) => ({ competencyId: c.id, name: c.name, needed: c.levelNeeded }))
+            .map((c) => ({ competencyId: c.id, name: c.name, needed: c.levelNeeded, weightPercent: c.weightPercent }))
         : [];
     const names = new Map(
       (await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.personId, a.displayName] as const),

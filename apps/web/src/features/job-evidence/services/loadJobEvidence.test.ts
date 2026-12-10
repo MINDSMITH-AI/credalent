@@ -78,8 +78,8 @@ describe('loadJobEvidence', () => {
       jobTitle: 'Senior AI Engineer',
       requests: true,
       columns: [
-        { competencyId: 'llm', name: 'LLM systems in production', needed: 4 },
-        { competencyId: 'arabic', name: 'Arabic and bilingual NLP', needed: 2 },
+        { competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 25 },
+        { competencyId: 'arabic', name: 'Arabic and bilingual NLP', needed: 2, weightPercent: 10 },
       ],
       rows: [
         {
