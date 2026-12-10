@@ -6052,7 +6052,7 @@
     "copyFailed": "Could not copy. Try again.",
     "nothing": "There is no one to message yet. Record the decisions on a decision pack, or select people on the ranking.",
     "loading": "Loading the message…",
-    "loadFailed": "Message candidates could not be loaded.",
+    "loadFailed": "We could not load Message candidates. Try again.",
     "editBranding": "Edit branding"
   }
 }
