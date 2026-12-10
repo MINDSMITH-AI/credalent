@@ -260,7 +260,7 @@ export function AppShell({
         {/* Under 768 px the avatar stays in the bar and this group is the row under it, shown with the opened menu. */}
         <div className="contents md:ms-auto md:flex md:shrink-0 md:items-center md:gap-2">
           <div
-            className={`${navOpen ? 'flex' : 'max-md:hidden'} flex-wrap items-center gap-2 md:flex-nowrap max-md:order-last max-md:basis-full max-md:pb-2`}
+            className={`${navOpen ? 'flex' : 'max-md:hidden md:flex'} flex-wrap items-center gap-2 md:flex-nowrap max-md:order-last max-md:basis-full max-md:pb-2`}
           >
             {member && (
               <WorkspaceSwitcher
@@ -330,7 +330,7 @@ export function AppShell({
         ref={navRef}
         id={navId}
         aria-label={operator?.navLabel ?? t('nav.label')}
-        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
+        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-3 lg:sticky lg:top-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:h-screen lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
       >
         <Link
           href={operator?.home ?? '/app'}

@@ -120,6 +120,27 @@ test("the shell shows the artboard's sections, the search, and Ask Credalent", a
   await expect(page.getByRole('button', { name: 'Ask Credalent' })).toBeVisible();
 });
 
+// The top bar is one row from 768 px: the search, theme toggle, Ask Credalent and avatar share a centre line,
+// which is also the sidebar logo row's (2 px tolerance).
+test('the top bar is one row with its controls and the sidebar logo on one centre line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/app');
+  const header = page.getByRole('banner');
+  const centres = await Promise.all(
+    [
+      header.locator('search'),
+      header.getByRole('button', { name: /theme/i }),
+      header.getByRole('button', { name: 'Ask Credalent' }),
+      header.getByRole('link', { name: /Your account/ }),
+      page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Credalent' }),
+    ].map(async (locator) => {
+      const box = await locator.boundingBox();
+      return box ? box.y + box.height / 2 : Number.NaN;
+    }),
+  );
+  for (const centre of centres) expect(Math.abs(centre - (centres[2] ?? Number.NaN))).toBeLessThanOrEqual(2);
+});
+
 // AIV-P1-330: Talent pool is hidden until built: no nav item, and its URL is the real 404 page.
 for (const theme of themes) {
   test(`Talent pool is hidden and its URL is a 404 (${theme})`, async ({ page, context }) => {
