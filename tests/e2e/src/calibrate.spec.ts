@@ -80,6 +80,7 @@ async function jobWith(
   title: string,
   people: readonly string[],
   stamp: number,
+  hiringOwnerUserId: string | null = null,
 ) {
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -94,6 +95,7 @@ async function jobWith(
       const job = await jobs.createJob(ctx, {
         title,
         jobType: 'ai_llm_engineering',
+        hiringOwnerUserId,
         description: `${title}, synthetic e2e job for the Calibrate page.`,
         synthetic: true,
       });
@@ -295,6 +297,11 @@ test('J2 Calibrate: six cards, a reason for a disagreement, optional, nothing in
 
   // Axe in both themes, the keyboard path, and the page against the artboard (Linux baselines only).
   await expectKeyboardPath(page);
+  // The suggestion settles before the screenshots: the fake model answers these reasons with nothing that holds.
+  await expect(page.getByRole('region', { name: 'Suggested scoring guide change' })).toContainText(
+    'No scoring guide change suggested.',
+    { timeout: 30_000 },
+  );
   for (const theme of themes.toReversed()) {
     await setTheme(page, theme);
     await expectAccessible(page);
@@ -456,4 +463,80 @@ test('J2 Calibrate with AI: discard stores nothing; drafts to confirm, one blank
     expect(url).not.toContain(REASON.slice(0, 20));
     for (const person of PEOPLE) expect(url).not.toContain(person);
   }
+});
+
+// AIV-P2-072, the J2 step "Calibrate": its suggested scoring guide change, in a workspace of its own. The fake model
+// (tests/e2e/ai-fixtures.json) answers the reason below with Product judgement from 40% to 45%, taking 5% from Python
+// service engineering. Substitution: the job's approved version is 1, so the artboard's "version 3" is version 2 here.
+const SUGGEST = 'Product judgement shows in the pricing launch.';
+
+test('J2 Calibrate: a suggested scoring guide change, proposed as version 2; the ranking stays on version 1', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const stamp = Date.now();
+  const creator = `ap+suggest-${stamp}@example.com`;
+  const { workspaceId, creatorUserId } = await approvedWorkspace(creator, `Suggest ${stamp}`);
+  // The creator, an admin, is the job's hiring owner, so the sent line names them.
+  const jobId = await jobWith(creatorUserId, workspaceId, 'Senior AI Engineer', PEOPLE, stamp, creatorUserId);
+
+  await signIn(page, { email: creator });
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(ranking(page)).toBeVisible({ timeout: 30_000 });
+  // The table first draws as its loading shape (aria-busy), not the rows: snapshot the rows.
+  await expect(ranking(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  const rankingBefore = await ranking(page).innerText();
+
+  // Nobody has disagreed yet: nothing to suggest, and no model is asked.
+  await page.goto(`/app/jobs/${jobId}/calibrate`);
+  const section = page.getByRole('region', { name: 'Suggested scoring guide change' });
+  await expect(section).toContainText('No scoring guide change suggested.', { timeout: 30_000 });
+  const last = cards(page).last();
+  await hydrated(view(last, 'Should be higher'));
+  await press(last, 'Should be higher');
+  const field = last.getByLabel(/^Why should .* rank higher\? \(required\)$/);
+  await field.fill(SUGGEST);
+  await field.blur();
+  await expect(last.getByText('Saved', { exact: true })).toBeVisible();
+
+  // Scenario: The suggestion and its effect.
+  await expect(section).toContainText('From your disagreement');
+  await expect(section).toContainText('Product judgement from 40% to 45%, taking 5% from Python service engineering.');
+  await expect(section).toContainText(
+    /Effect: .+ (moves from #\d+ to #\d+|stays at #\d+)\. The top three (stay the same|change)\./,
+  );
+  const propose = section.getByRole('button', { name: 'Propose as scoring guide version 2' });
+  await expect(section.getByRole('button', { name: 'Keep version 1' })).toBeVisible();
+  await propose.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Propose as scoring guide version 2');
+  await page.mouse.move(0, 0, { steps: 10 });
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expectAccessibleInBothThemes(page);
+
+  // Scenario: Propose a new version, by keyboard: the tooltip shows on focus, Enter sends it, and focus stays in the
+  // section; the sent state is in words and the buttons are gone.
+  await expect(async () => {
+    await propose.blur();
+    await propose.focus();
+    await expect(page.getByRole('tooltip')).toHaveText('Propose as scoring guide version 2', { timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press('Enter');
+  // The member's name until they set one: their email's local part, as the sign-in gave it.
+  const sent = `Version 2 sent to ${creator.split('@')[0]} for approval. Version 1 stays in force until then.`;
+  await expect(section.getByRole('status')).toHaveText(sent);
+  await expect(section.getByRole('heading', { name: 'Suggested scoring guide change' })).toBeFocused();
+  await expect(section.getByRole('button')).toHaveCount(0);
+  await expectAccessibleInBothThemes(page);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Suggested scoring guide change' }).getByRole('status')).toHaveText(
+    sent,
+    { timeout: 30_000 },
+  );
+
+  // Every backed score and rank still comes from version 1; the draft waits on the scoring guide page.
+  await page.goto(`/app/jobs/${jobId}/candidates`);
+  await expect(ranking(page)).toBeVisible();
+  await expect.poll(() => ranking(page).innerText()).toBe(rankingBefore);
+  await page.goto(`/app/jobs/${jobId}/rubric`);
+  await expect(page.getByText('From calibration').first()).toBeVisible({ timeout: 30_000 });
 });
