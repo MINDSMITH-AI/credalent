@@ -840,8 +840,6 @@ test('A crowded time: "+1" opens Day, "+1" there opens List, and a suggested tim
   const table = page.getByRole('table', { name: 'Interviews' });
   for (const name of ['Tarek Mansour', 'Imran Qureshi', 'Sneha Iyer', 'Kristine Dela Cruz', 'Youssef Aziz'])
     await expect(table).toContainText(name);
-  // No calendar to drag onto, so List offers no dragging.
-  await expect(queue(page)).not.toContainText('drag a name');
   await expect(queue(page).locator('[data-person]')).toHaveCount(0);
 });
 

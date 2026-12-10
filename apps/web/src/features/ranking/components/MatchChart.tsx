@@ -206,6 +206,7 @@ export function MatchChart({ rows }: { rows: CandidateRow[] }) {
           <li>{t('simple.chart.interviewZoneNote')}</li>
           <li>{t('simple.chart.proofZoneNote')}</li>
           <li>{t('simple.chart.hatchNote')}</li>
+          <li>{t('simple.chart.topNote')}</li>
         </ul>
       )}
       {missing > 0 && !nothing && (

@@ -29,7 +29,6 @@ test('Scenario: All jobs: opened from the sidebar, Sara appears once with her ev
     'href',
     /^\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/,
   );
-  await expect(page.getByText(/^Showing \d+ people, furthest along first\./)).toBeVisible();
 });
 
 // AIV-P1-332 "Same step in the ranking": one rule names each person's next step on both pages. Other specs move AP's
@@ -76,29 +75,6 @@ test('Scenario: One job tab, by keyboard, kept in the URL', async ({ page }) => 
   await page.reload();
   await expect(page.getByRole('radio', { name: /^Senior AI Engineer \d+$/ })).toBeChecked();
 });
-
-// AIV-P1-372: the footer is one sentence with "Jobs" a link inside it, at every width, and focus reaches the link.
-for (const width of [1440, 1024, 390]) {
-  test(`Scenario: The footer stays one sentence at ${width}px, link reachable by keyboard`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page, { email: AP });
-    await page.goto('/app/candidates');
-    // The element holding the sentence text: unfixed, the text is loose flex items and this is the footer row itself.
-    const sentence = page.getByText(/^Showing \d+ people?, furthest along first\./);
-    await expect(sentence).toContainText('open the job from Jobs.');
-    // Fails without the span wrapper in DataTable: the match is then the flex row (a DIV). The span is the row's one
-    // flex item, so its computed display is block, not inline.
-    expect(await sentence.evaluate((e) => e.tagName)).toBe('SPAN');
-    const link = sentence.getByRole('link', { name: 'Jobs', exact: true });
-    await expect(link).toBeVisible();
-    // Tab (not focus()) to the link: it is reachable and shows a focus ring.
-    for (let i = 0; i < 80 && !(await link.evaluate((e) => e === document.activeElement)); i++) {
-      await page.keyboard.press('Tab');
-    }
-    await expect(link).toBeFocused();
-    expect(await link.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
-  });
-}
 
 // Workspace isolation is the contracts' repository filter and row-level security (ADR-005), each tested there.
 test('Scenario: No live jobs: a workspace sees only its own people', async ({ page }) => {

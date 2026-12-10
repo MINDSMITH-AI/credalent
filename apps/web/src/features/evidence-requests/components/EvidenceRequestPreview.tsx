@@ -125,12 +125,11 @@ function Card({ view }: { view: RequestPreviewView }) {
         one
           ? t(view.canSend ? 'consequenceOne' : 'consequenceLink', { count: one.competencies })
           : !view.canSend
-            ? t('footerOff')
+            ? t('consequenceOff')
             : t('consequenceMany', {
                 names: format.list(people.map(nameOf), { type: 'conjunction' }),
                 ...reminders,
-                // Off (the pilot), nothing is emailed, so nothing is chased.
-                followUp: view.canSend && view.followUp && view.policy.maxCount > 0 ? 'on' : 'off',
+                followUp: view.followUp && view.policy.maxCount > 0 ? 'on' : 'off',
               })
       }
       // Off, only one request is created by link; the bulk preview keeps "Send N requests", disabled (AIV-P1-107).

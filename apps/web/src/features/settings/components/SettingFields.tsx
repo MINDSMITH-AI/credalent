@@ -13,7 +13,7 @@ import {
 const note = 'text-meta text-text-2';
 
 /**
- * A numeric setting (AIV-P1-052): its label, a plain explanation, the allowed range, and "Default: N" with "Use
+ * A numeric setting (AIV-P1-052): its label, the allowed range, and "Default: N" with "Use
  * default" when it differs. Read-only for anyone but an admin.
  */
 function NumberField({ k, view, canEdit }: { k: NumberSetting; view: SettingsView; canEdit: boolean }) {

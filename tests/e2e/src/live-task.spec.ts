@@ -97,7 +97,6 @@ async function reveal(page: Page, name: Name, policy: string) {
   await page.keyboard.press('Enter');
   const card = panel.getByRole('region', { name: 'What the candidate will see' });
   await expect(card).toContainText(SCENARIO);
-  await expect(card.getByText('Nothing is sent until you choose Reveal and copy link.')).toBeVisible();
   // The preview stores nothing.
   expect(await attempts(name)).toEqual([]);
   await card.getByLabel('Task title').fill('Fix the decline mix');

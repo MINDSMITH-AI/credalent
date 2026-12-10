@@ -50,7 +50,7 @@ const chipOf = (name: string) => rowOf(name).firstElementChild?.lastElementChild
 const read = () => ({
   heading: screen.getByRole('heading', { level: 3 }).textContent,
   bars: screen.getAllByRole('img').map((img) => img.getAttribute('aria-label')),
-  footnote: screen.getByText(/would close/).textContent,
+  footnote: screen.getByText(/^Solid is backed/).textContent,
 });
 
 describe('Feature: Against what the job needs', () => {
@@ -72,7 +72,11 @@ describe('Feature: Against what the job needs', () => {
     );
     for (const legend of ['Backed by evidence', 'Claimed', 'What the job needs'])
       expect(within(section).getByText(legend, { exact: true })).toBeTruthy();
-    expect(within(section).getByText('The two gaps would close if their claims hold.')).toBeTruthy();
+    expect(
+      within(section).getByText(
+        'Solid is backed, striped is claimed, and the tall line is the level the job needs. The two gaps would close if their claims hold.',
+      ),
+    ).toBeTruthy();
   });
 
   it('Scenario: Screen reader text: every bar and the radar have a text equivalent that names the competency', () => {

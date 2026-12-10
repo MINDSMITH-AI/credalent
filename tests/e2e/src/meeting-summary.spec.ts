@@ -352,9 +352,7 @@ for (const theme of themes) {
     if (theme === 'light') {
       await downgradeIsOff(page);
       await proposals(page).getByRole('button', { name: 'Decline' }).click();
-      await expect(
-        panel(page).getByText('Declined. Nothing changed, and the summary stays on this interview.'),
-      ).toBeVisible();
+      await expect(panel(page).getByText('Declined.')).toBeVisible();
     }
 
     // Scenario: Uploading a transcript reads it in the browser: the WEBVTT header, cue numbers and timings are gone.
@@ -438,9 +436,7 @@ for (const theme of themes) {
     await fill.focus();
     await page.keyboard.press('Enter');
     await expect(
-      panel(page).getByText(
-        'The scorecard is filled from the summary. Check each rating and note before the scorecard is submitted.',
-      ),
+      panel(page).getByText('The scorecard is filled from the summary. Check each rating and note.'),
     ).toBeVisible();
     const retrieval = card(page, 'Retrieval and evaluation');
     await expect(retrieval.getByRole('radio', { name: 'Clearly shown' })).toBeChecked();

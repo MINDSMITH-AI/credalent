@@ -177,7 +177,7 @@ test('Scenario: The invitation carries the interview page link, and the candidat
   expect(await invitations()).toEqual([]);
   await card.getByRole('button', { name: 'Send invitation' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeVisible();
+  await expect(page.getByText('Sent.', { exact: true })).toBeVisible();
 
   const [email, ...more] = await invitations();
   expect(more).toEqual([]);

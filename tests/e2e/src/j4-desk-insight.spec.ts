@@ -230,7 +230,7 @@ test('Scenario: J4 desk and insight', async ({ page }) => {
   // SAFETY: mutation check: clicked "Send invitation" before this count -> the "queued is 0" check failed (1)
   expect(await queued('interview-invitation')).toBe(0);
   await invitation.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByText('Sent. The candidate has the invitation, and replies come to you.')).toBeVisible();
+  await expect(page.getByText('Sent.', { exact: true })).toBeVisible();
   expect(await queued('interview-invitation')).toBe(1);
 
   // The value dashboard: no hire has completed, so interviews per completed hire is not yet available.

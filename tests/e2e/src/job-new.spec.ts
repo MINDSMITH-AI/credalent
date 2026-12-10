@@ -140,11 +140,11 @@ test('Scenario: Discard only after editing: it asks first', async ({ page }) => 
 
 test('Scenario: Help above the action: the help sits above "Draft competencies"', async ({ page }) => {
   await open(page);
-  const help = page.getByText(/^Choose Draft competencies\./);
+  const help = page.getByText(/^Choose Draft competencies to draft them/);
   await expect(help).toBeVisible();
   const [helpBox, buttonBox] = [await help.boundingBox(), await draft(page).boundingBox()];
   expect(helpBox && buttonBox && helpBox.y < buttonBox.y).toBe(true);
-  await expect(draft(page)).toHaveAccessibleDescription(/Choose Draft competencies\./);
+  await expect(draft(page)).toHaveAccessibleDescription(/Choose Draft competencies to draft them/);
 });
 
 for (const theme of themes) {

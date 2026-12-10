@@ -208,11 +208,11 @@ export function AgainstNeed({ rows }: { rows: readonly NeedRow[] }) {
               </li>
             ))}
           </ul>
-          {closing > 0 && (
-            <p className="border-t border-border pt-3 text-meta text-text-2">
-              {t(closing === gaps ? 'againstNeed.gapsClose' : 'againstNeed.gapsCloseSome', { gaps, closing })}
-            </p>
-          )}
+          <p className="border-t border-border pt-3 text-meta text-text-2">
+            {t('againstNeed.footnote')}
+            {closing > 0 &&
+              ` ${t(closing === gaps ? 'againstNeed.gapsClose' : 'againstNeed.gapsCloseSome', { gaps, closing })}`}
+          </p>
         </div>
       </section>
     </Card>

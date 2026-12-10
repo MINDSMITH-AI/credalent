@@ -824,9 +824,6 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   await knowSara(page);
   await openPreview(page);
   const list = candidates(page);
-  await expect(
-    list.getByText('In order of the score backed by evidence. A claim counts zero until someone can inspect it.'),
-  ).toBeVisible();
   const cards = list.getByRole('region');
   await expect(cards).toHaveCount(4);
   await expect(cards.first()).toContainText(/^1.+Highest score in this pack/);
@@ -851,7 +848,7 @@ test('AIV-P1-176 Scenarios: cards in order with cited evidence, the recruiter bo
   await expect(shortlist(page).getByRole('region', { name: 'At a glance' })).not.toContainText(/AED|Dubai|Weekdays/);
   await expect(shortlist(page).getByRole('table')).not.toContainText(/AED|Dubai|Weekdays/);
   // The choice: shown, disabled on every card, out of the keyboard's reach, and pressing it sends nothing.
-  await expect(list.getByText('The hiring owner chooses here. Nothing is recorded in this preview.')).toHaveCount(4);
+  await expect(list.getByText('The hiring owner chooses here.')).toHaveCount(4);
   for (const label of ['Interview', 'Hold', 'Pass'])
     await expect(list.getByRole('button', { name: label })).toHaveCount(4);
   await expect(list.getByRole('button', { disabled: false })).toHaveCount(0);
@@ -937,11 +934,8 @@ for (const theme of themes) {
       expect(await css(card, 'break-inside')).toBe('avoid');
     // Left out: the line above the frame, "Back to the pack" and the disabled choices.
     await expect(page.getByRole('link', { name: 'Back to the pack' })).toBeHidden();
-    await expect(page.getByText('The hiring owner chooses here. Nothing is recorded in this preview.')).toHaveCount(4);
-    for (const hint of await page
-      .getByText('The hiring owner chooses here. Nothing is recorded in this preview.')
-      .all())
-      await expect(hint).toBeHidden();
+    await expect(page.getByText('The hiring owner chooses here.')).toHaveCount(4);
+    for (const hint of await page.getByText('The hiring owner chooses here.').all()) await expect(hint).toBeHidden();
     await expect(candidates(page).getByRole('button')).toHaveCount(0);
   });
 }

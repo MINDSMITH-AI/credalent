@@ -323,11 +323,7 @@ test('Scenario: Invite to interview from the profile, then schedule and start th
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
   await dialog.getByRole('button', { name: 'Not now' }).click();
-  await expect(
-    page.getByText(
-      'Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
   await expect(daniel).toContainText('Scheduled');
   // SAFETY: scheduling queued no message to the candidate (AIV-P1-165 §12, §16).
   expect(await messagesQueued()).toBe(queued);

@@ -214,11 +214,7 @@ test('Scenario: A Zoom link given in the schedule dialog opens the call in Zoom'
   await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
   // AIV-P2-090: the invitation preview follows a saved time; Not now sends the candidate nothing.
   await dialog.getByRole('button', { name: 'Not now' }).click();
-  await expect(
-    page.getByText(
-      'Scheduled. The interviewer has the scorecard link and a calendar file. The candidate has not been contacted.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText('Scheduled. The interviewer has the scorecard link and a calendar file.')).toBeVisible();
   await page.goto(`/app/interviews/${toScheduleId}/live`);
   await expect(page.getByRole('link', { name: /^Join the call in Zoom/ })).toHaveAttribute('href', ZOOM);
 });

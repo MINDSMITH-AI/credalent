@@ -556,6 +556,7 @@
     "ofHundred": "{score} of 100"
   },
   "againstNeed": {
+    "footnote": "Solid is backed, striped is claimed, and the tall line is the level the job needs.",
     "title": "Against what the job needs",
     "radar": "Radar of {count, plural, one {# competency} other {# competencies}}. {levels}",
     "legendProven": "Backed by evidence",
@@ -2150,7 +2151,7 @@
       "save": "Save defaults",
       "reminders": {
         "label": "Evidence request reminders",
-        "help": "Only requests Credalent emails.",
+        "help": "Emailed requests only.",
         "twice": "After 2 days, at most twice",
         "once": "After 3 days, once",
         "never": "Never",
@@ -2372,7 +2373,7 @@
       "defaultReason": "Closed {job}",
       "defaultReasonHired": "Closed {job} after the hire",
       "required": "Say why the job is closing.",
-      "consequence": "A listing on Credalent jobs is taken down.",
+      "consequence": "The job moves to Closed. Any listing on Credalent jobs is taken down.",
       "pending": "Closing…"
     },
     "reopen": {
@@ -2434,7 +2435,6 @@
       "notStarted": "Not started",
       "current": "Current"
     },
-    "empty": {},
     "descriptionPage": "Job description",
     "descriptionEdit": "Edit",
     "notFoundTitle": "Job not found",
@@ -3649,7 +3649,7 @@
         "copy": "Copy to each reason",
         "reason": "Reason for {name}",
         "reasonRequired": "Give a reason for {name}",
-        "consequence": "Each candidate’s stage changes and a decision email is prepared for you to review.",
+        "consequence": "Advance and Do not advance change the stage and prepare a decision email for you to review.",
         "confirm": "{count, plural, one {Record # decision} other {Record # decisions}}",
         "pending": "Recording…",
         "cancel": "Cancel",
@@ -4070,6 +4070,7 @@
         "interviewZoneNote": "Interview now: a score of 70 or more with at least half of it verified.",
         "proofZoneNote": "Strong match · request evidence: a score of 60 or more with less than half of it verified.",
         "hatchNote": "The striped bar after a dot is what claims could add. It is not backed by evidence yet.",
+        "topNote": "Filled dots are your top 3 with a score.",
         "topNotPlotted": "{names} {count, plural, one {is} other {are}} in your top 3 but not plotted: no verified share yet.",
         "upToColumn": "Up to if claims hold",
         "asTable": "The chart as a table",
@@ -4103,6 +4104,7 @@
     "nameNotRead": "Name not read yet",
     "nameNotReadFile": "Name not read yet, {file}",
     "stageChart": {
+      "caption": "The dashed line is how high the score could go if open claims hold.",
       "title": "Who is ahead, and how sure are we?",
       "label": "Who is ahead: {count, plural, one {# candidate} other {# candidates}} by stage, each with what the evidence backs and how high open claims could take it.",
       "stage": "{stage, select, 0 {Evidence assessed} 1 {Round 1 complete} 2 {Round 2 complete} other {Round 3 complete}}",
@@ -5371,7 +5373,7 @@
     "seeWhat": "{named, select, yes {See what {firstName} will see} other {See what they will see}}",
     "sending": "Sending…",
     "cancel": "Cancel",
-    "footerOff": "Sending is not switched on yet: nothing leaves Credalent.",
+    "consequenceOff": "Sending is not switched on yet: nothing leaves Credalent.",
     "sendLink": "Create request and copy link",
     "sendingLink": "Creating the request…",
     "consequenceLink": "Credalent does not email it: you copy the link to the upload page and send it with this message yourself. {count, plural, =0 {Asks for a public repository of the candidate’s own work.} one {Covers the competency that rests on a claim.} other {Covers the # competencies that rest on claims.}} The candidate sees only this message.",
