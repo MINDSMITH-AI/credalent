@@ -6,6 +6,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useId } from 'react';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView } from '../domain/pack.ts';
 
 // AIV-P2-012: "Record the decision" on the Pack artboard (docs/01-design/artboards/Pack.dc.html), ported as its own
@@ -18,9 +19,9 @@ import { DECISIONS, NOTE_MAX, type DecisionValue, type PackPage, type RecordView
 //   never read as Credalent's (AGENTS.md 1.5), so the two are labelled and kept apart; a member still being summarised,
 //   or with no summary, has no recommendation row to share;
 // - the cards' padding is the shared Card's 16 px, not 24 px, as for the rest of the pack (AIV-P2-010);
-// - the lead is the ticket's ("updates stages in Credalent only. No candidate is contacted until you send a message
-//   yourself"), and the confirmation offers "Schedule Round 2 interviews", not the artboard's "3 decision emails are
-//   ready. Review and send them": decision email drafts are AIV-P2-073 (#515), which changes this copy with them;
+// - the recorded state says "4 decision emails are ready. Review and send them" (AIV-P2-073: one for each Advance and
+//   Do not advance, none for a Hold) to the job's Message candidates page, for the members who record (who send them),
+//   and keeps "Schedule Round 2 interviews" beside it;
 // - "Record decisions" opens the shared preview-confirm banner ("Nothing changes until you confirm.") with each
 //   decision and the stage it leads to; the artboard records at once and asks for no reason;
 // - each member has their own required reason field in that preview, "Reason for <name>", written to that candidate's
@@ -124,6 +125,39 @@ export function RecordSection({
     </Link>
   );
   const recordedAt = record?.recordedAt ?? null;
+  // One decision email for each Advance and Do not advance; a Hold has none (AIV-P2-073). Nothing is sent from here: the
+  // ones still unsent are "ready", and once none is left the line says they were sent.
+  const decided = pack.members.filter((m) => {
+    const decision = m.decision ?? (recordedAt ? record?.choices[m.candidateId] : undefined);
+    return decision === 'advance' || decision === 'do_not_advance';
+  });
+  const emailed = decided.filter((m) => pack.emailed?.includes(m.candidateId)).length;
+  // Failed or bounced (the send log's "Not delivered"): counted apart, never as sent.
+  const failed = decided.filter((m) => pack.notDelivered?.includes(m.candidateId)).length;
+  const ready = decided.length - emailed;
+  // messageHref builds the path from opaque ids, which typed routes cannot check.
+  const messagePage = messageHref(pack.jobId, { pack: pack.packId }) as Route;
+  const review = pack.mayDecide && (
+    <>
+      {ready > 0 && (
+        <>
+          {t('emailsReady', { count: ready })}{' '}
+          <Link href={messagePage} className="underline underline-offset-2">
+            {t('reviewSend', { count: ready })}
+          </Link>{' '}
+        </>
+      )}
+      {ready === 0 && emailed - failed > 0 && <>{t('emailsSent', { count: emailed - failed })} </>}
+      {failed > 0 && (
+        <>
+          {t('emailsNotDelivered', { count: failed })}{' '}
+          <Link href={messagePage} className="underline underline-offset-2">
+            {t('seeNotDelivered')}
+          </Link>{' '}
+        </>
+      )}
+    </>
+  );
   return (
     <section aria-labelledby="record-title">
       <Card>
@@ -136,7 +170,8 @@ export function RecordSection({
             <SuccessBanner>
               {recordedAt && (
                 <>
-                  {t('done', { date: recordedAt })} {schedule}
+                  {t('done', { date: recordedAt })} {review}
+                  {schedule}
                 </>
               )}
             </SuccessBanner>
@@ -146,6 +181,7 @@ export function RecordSection({
               {pack.decided.by
                 ? t('recorded', { name: pack.decided.by, date: pack.decided.at })
                 : t('recordedUnknown', { date: pack.decided.at })}{' '}
+              {review}
               {schedule}
             </p>
           ) : !pack.mayDecide || !record ? (

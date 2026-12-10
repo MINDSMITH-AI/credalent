@@ -1,7 +1,7 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, pgPolicy, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgPolicy, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { MESSAGE_STATUSES } from '../domain/email.ts';
 
 export const notifications = pgSchema('notifications');
@@ -33,6 +33,13 @@ export const message = notifications
       providerMessageId: text('provider_message_id'),
       /** The human-confirmed action that caused the send (AGENTS.md 1.5): an opaque id from the calling module. */
       causedBy: uuid('caused_by').notNull(),
+      /**
+       * The candidates module's opaque person id, on an email to a candidate that their timeline shows (AIV-P2-073); null
+       * on every other email. Never a name or an address.
+       */
+      candidateId: uuid('candidate_id'),
+      /** The job a candidate email is about (AIV-P2-073), an opaque id; null on every other email. */
+      jobId: uuid('job_id'),
       createdAt: timestamp('created_at', tz).notNull(),
       sentAt: timestamp('sent_at', tz),
     },
@@ -57,6 +64,17 @@ export const message = notifications
       uniqueIndex('message_pack_results_key')
         .on(t.workspaceId, t.causedBy, t.recipientHash)
         .where(sql`${t.template} = 'pack-results'`),
+      // One email per person and cause for the recruiter's messages (AIV-P2-073, AIV-P2-074): a decision email's cause is
+      // its pack (one per recorded decision, however often "Send" is pressed or the page reopened), a recruiter's own
+      // message's the send id made with the preview. By person, not address: two people sharing one address each get theirs;
+      // and by template, so a message under the same cause never takes a decision email's place.
+      uniqueIndex('message_candidate_message_key')
+        .on(t.workspaceId, t.causedBy, t.template, t.candidateId)
+        .where(sql`${t.template} in ('decision-advance', 'decision-not-advanced', 'recruiter-message')`),
+      // A candidate's emails, for their timeline (AIV-P2-073: `emailsForCandidate`).
+      index('message_candidate_idx')
+        .on(t.workspaceId, t.candidateId)
+        .where(sql`${t.candidateId} is not null`),
       // One reminder per scorecard (AIV-P1-312): its cause is the interview's id.
       uniqueIndex('message_scorecard_reminder_key')
         .on(t.workspaceId, t.causedBy)

@@ -75,6 +75,8 @@ const css = (accent: Accent) => `
 .e-ok svg{stroke:${color.dark.ok}!important}
 .e-warn{color:${color.dark.warn}!important}
 .e-warn svg{stroke:${color.dark.warn}!important}
+.e-info{color:${color.dark.text}!important}
+.e-info svg{stroke:${color.dark.text}!important}
 }
 @media (max-width:480px){
 .e-outer{padding:12px!important}
@@ -152,6 +154,13 @@ export function Required({ children }: { children: ReactNode }) {
   );
 }
 export const requiredText = (run: string) => `*${run}*`;
+
+/** A person's written text as paragraphs: split at blank lines, each drawn as its own block. */
+export const paragraphs = (written: string) =>
+  written
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 
 /** One fact the reader must not miss; the info icon is decorative (aria-hidden), the words carry the meaning. */
 export function Callout({ dir, children }: { dir: Direction; children: ReactNode }) {
@@ -282,6 +291,17 @@ const icon = (stroke: string, children: ReactNode, size = 18) => (
 
 const STATUS = {
   approved: { colour: c.ok, className: 'e-ok', path: <path d="m5 12.5 4.5 4.5L19 7.5" /> },
+  // A plain fact in ink (EClosed: "Not taken forward"): neither good nor bad news by colour.
+  info: {
+    colour: c.text,
+    className: 'e-info',
+    path: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7.5v.5" />
+      </>
+    ),
+  },
   returned: {
     colour: c.warn,
     className: 'e-warn',

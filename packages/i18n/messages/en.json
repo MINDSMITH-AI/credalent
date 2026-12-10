@@ -2942,6 +2942,30 @@
       "body": "You held the {jobTitle} interview on {at, date, weekdayLong} {at, date, dayMonthLong}. Open the scorecard to rate {count, plural, =0 {it} one {# competency} other {# competencies}}.",
       "callout": "The candidate’s score does not change until you submit.",
       "button": "Open the scorecard"
+    },
+    "decisionAdvance": {
+      "subject": "An update on your application: {jobTitle}",
+      "preheader": "There is news about the next stage of this job.",
+      "status": "Through to {round}",
+      "heading": "You are through to {round}",
+      "greeting": "Dear {name},",
+      "greetingUnnamed": "Hello,",
+      "opening": "Good news about your application for {jobTitle}. The hiring team would like to meet you in {round}.",
+      "next": "{sender} will write to you to arrange the interview. If you have a question before then, reply to this email."
+    },
+    "decisionNotAdvanced": {
+      "preheader": "The decision on your application for this job.",
+      "status": "Not taken forward",
+      "heading": "Your application is not going further for this job",
+      "opening": "Thank you for applying for {jobTitle}. The hiring team has decided not to take your application further for this job.",
+      "next": "Thank you for the work you shared and the time you gave this application."
+    },
+    "recruiterMessage": {
+      "preheader": "A message from {sender} about {jobTitle}.",
+      "greeting": "Dear {name},",
+      "greetingUnnamed": "Hello,",
+      "intro": "{sender} at {workspace} is writing about your application for {jobTitle}.",
+      "reply": "Reply to {name}"
     }
   },
   "members": {
@@ -3527,7 +3551,7 @@
     "record": {
       "ownerChose": "Hiring owner chose: {choice, select, interview {Interview} hold {Not now} question {Question} other {Pass}}",
       "title": "Record the decision",
-      "lead": "You record the decision for this job. Recording a decision updates stages in Credalent only. No candidate is contacted until you send a message yourself.",
+      "lead": "You record the decision for this job. Recording a decision updates each candidate’s stage. Credalent then prepares a decision email for each person, and it waits for you to review and send it.",
       "legend": "Your decision for {name}",
       "options": {
         "advance": "Advance to {round}",
@@ -3552,14 +3576,19 @@
         "copy": "Copy to each reason",
         "reason": "Reason for {name}",
         "reasonRequired": "Give a reason for {name}",
-        "consequence": "Stages change in Credalent only. No candidate is contacted, and everyone else stays in the ranking.",
+        "consequence": "Stages change in Credalent. No email is sent until you review and send it, and everyone else stays in the ranking.",
         "confirm": "{count, plural, one {Record # decision} other {Record # decisions}}",
         "pending": "Recording…",
         "cancel": "Cancel",
         "footer": "Nothing changes until you confirm.",
         "failed": "That did not go through. Nothing was recorded. Try again.",
         "decided": "The decisions on this pack are already recorded. Nothing was changed."
-      }
+      },
+      "emailsReady": "{count, plural, one {# decision email is ready.} other {# decision emails are ready.}}",
+      "reviewSend": "{count, plural, one {Review and send it} other {Review and send them}}",
+      "emailsSent": "{count, plural, one {Decision email sent to # person.} other {Decision emails sent to # people.}}",
+      "emailsNotDelivered": "{count, plural, one {# decision email was not delivered.} other {# decision emails were not delivered.}}",
+      "seeNotDelivered": "See who"
     },
     "note": {
       "label": "Note for the hiring owner",
@@ -4129,6 +4158,8 @@
       "pack": "Add to decision pack",
       "request": "Request evidence",
       "requestTooMany": "Request evidence from up to {max} at a time",
+      "message": "Message",
+      "messageTooMany": "Message up to {max} at a time",
       "selectAll": "Select all {count} shown",
       "selectRow": "Select {name}",
       "compare": {
@@ -4361,7 +4392,14 @@
       "confirmDelete": "Delete note",
       "byUnknown": "A former member"
     },
-    "archived": "Archived"
+    "archived": "Archived",
+    "emails": {
+      "title": "Emails",
+      "line": "{template} · {date, date, fullDate}",
+      "other": "Email",
+      "failed": "We could not load the emails. Try again.",
+      "retry": "Try again"
+    }
   },
   "aiFeedback": {
     "group": {
@@ -5926,5 +5964,99 @@
       "stopped": "Transcription stopped. Your interviewer is told to turn it off in the meeting tool.",
       "failed": "We could not save your answers. Try again."
     }
+  },
+  "messageCandidates": {
+    "title": "Message candidates",
+    "lead": "{job} · emails go out under {workspace}, with your logo and colour.",
+    "kindLegend": "What are you sending?",
+    "kinds": {
+      "advance": "Decision: through to the next round",
+      "not_advanced": "Decision: not taken forward",
+      "own": "Your own message"
+    },
+    "decisionLead": "Decision emails can only go to people whose decision is recorded. Everyone advanced or not advanced gets an email, so nobody is left without an answer.",
+    "to": "{count, plural, one {To # person} other {To # people}}",
+    "recordedBy": "Recorded by {name}, {date, date, dayMonth}",
+    "recordedOn": "Recorded {date, date, dayMonth}",
+    "selectedBy": "{count, plural, one {The # you selected in the ranking} other {The # you selected in the ranking}}",
+    "decisionLine": {
+      "advance": "Decision: advance to {round}",
+      "advanceNext": "Decision: advance to the next stage",
+      "not_advanced": "Decision: do not advance"
+    },
+    "selectedLine": "Selected in the ranking",
+    "recorded": "Decision recorded",
+    "delivery": {
+      "queued": "Sending",
+      "sending": "Sending",
+      "sent": "Sent",
+      "failed": "Not delivered",
+      "bounced": "Not delivered",
+      "cancelled": "Not sent"
+    },
+    "noEmail": "No email on record",
+    "unnamed": "Name not read yet",
+    "messageLegend": "Message",
+    "subject": "Subject",
+    "opening": "Opening paragraph",
+    "decisionHint": "Credalent fills in each person’s own round details. You can edit before sending.",
+    "ownHint": "Write it as you would to one person. The greeting uses each first name.",
+    "fieldsLabel": "Personal fields:",
+    "fields": {
+      "firstName": "First name",
+      "job": "Job",
+      "round": "Round details"
+    },
+    "insert": "Insert {field}",
+    "tokens": {
+      "firstName": "[First name]",
+      "job": "[Job]",
+      "round": "[Round details]"
+    },
+    "nextStage": "the next stage",
+    "checks": {
+      "title": "Before it goes",
+      "header": "Your logo, colour and name in the header. “Powered by Credalent” in the footer.",
+      "subject": "No name, score or evidence detail in the subject line.",
+      "own": "Each person sees only their own details.",
+      "replies": "Replies go to you, {name}."
+    },
+    "review": "Review and send",
+    "cancel": "Cancel",
+    "backToRanking": "Back to the ranking",
+    "confirm": {
+      "title": "Send these emails?",
+      "consequence": "Each person gets their own email from {sender} via {workspace}. A copy is kept on each candidate’s timeline. You cannot unsend an email once it has gone.",
+      "send": "Send",
+      "pending": "Sending…",
+      "back": "Back to edit",
+      "footer": "Nothing changes until you confirm."
+    },
+    "sent": "Sent. Replies will come to your inbox, and each candidate’s timeline shows the email.",
+    "errors": {
+      "subject": "Remove names and scores from the subject line",
+      "recipients": "Someone on this list cannot get this email. Nothing was sent. Reload the page and try again.",
+      "noEmail": "Someone on this list has no email on record. Nothing was sent.",
+      "emailOff": "Email is off here. Nothing was sent.",
+      "failed": "That did not go through. Nothing was sent. Try again."
+    },
+    "preview": {
+      "title": "Preview",
+      "as": "Preview as",
+      "from": "{sender} via {workspace}",
+      "subject": "Subject: {subject}",
+      "loading": "Preparing the preview…",
+      "failed": "The preview could not be shown. Check the message and try again.",
+      "empty": "Write a subject and a message to see the preview."
+    },
+    "emailOffLead": "Credalent sends no email here. Copy each person’s email and send it from your own inbox. Copying sends nothing.",
+    "copy": "Copy email",
+    "copyFor": "Copy email for {name}",
+    "copied": "Email copied for {name}. It was not sent: paste it into your own email.",
+    "copyFailed": "Could not copy. Try again.",
+    "nothing": "There is no one to message yet. Record the decisions on a decision pack, or select people on the ranking.",
+    "loading": "Loading the message…",
+    "loadFailed": "We could not load Message candidates. Try again.",
+    "editBranding": "Edit branding"
   }
 }

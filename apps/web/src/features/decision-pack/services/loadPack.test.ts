@@ -9,6 +9,7 @@ const [JOB, OTHER_JOB, PACK, V2] = [id(1), id(2), id(3), id(4)];
 const at = new Date('2026-11-17T08:00:00.000Z');
 const AYESHA = id(6);
 const fake = vi.hoisted(() => ({
+  emailed: new Map<string, { status: 'sent' | 'failed' | 'bounced' }>(),
   workspace: true,
   ctx: {} as object,
   getPack: vi.fn(),
@@ -64,6 +65,8 @@ vi.mock('@/server/evidence', () => ({
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.getUser }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
+// AIV-P2-073: which members already have their decision email, and whose was not delivered.
+vi.mock('@/server/notifications', () => ({ emailsByCause: async () => fake.emailed }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -105,6 +108,7 @@ const RUBRIC = {
 beforeEach(() => {
   vi.clearAllMocks();
   fake.workspace = true;
+  fake.emailed = new Map();
   fake.getPack.mockResolvedValue(stored());
   fake.getUser.mockResolvedValue({ id: AYESHA, email: 'ap@example.com', displayName: 'Ayesha Perera' });
   fake.header.mockResolvedValue({
@@ -338,10 +342,19 @@ describe('loadPack', () => {
       userId === HASSAN ? { id: HASSAN, email: 'hassan@example.com', displayName: 'Hassan Haddad' } : null,
     );
     const page = await loadPack(JOB, PACK);
-    expect(page !== 'notFound' && page && [page.mayDecide, page.decided, page.members[0]?.decision]).toEqual([
-      true,
-      { by: 'Hassan Haddad', at: decidedAt },
-      'advance',
+    expect(
+      page !== 'notFound' && page && [page.mayDecide, page.decided, page.members[0]?.decision, page.emailed],
+    ).toEqual([true, { by: 'Hassan Haddad', at: decidedAt }, 'advance', []]);
+    // One email sent, one failed, one bounced: all have theirs, and the two not delivered are counted apart (AIV-P2-073).
+    fake.emailed = new Map([
+      ['a', { status: 'sent' }],
+      ['b', { status: 'bounced' }],
+      ['c', { status: 'failed' }],
+    ]);
+    const again = await loadPack(JOB, PACK);
+    expect(again !== 'notFound' && again && [again.emailed, again.notDelivered]).toEqual([
+      ['a', 'b', 'c'],
+      ['b', 'c'],
     ]);
   });
 

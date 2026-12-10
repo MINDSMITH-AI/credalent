@@ -98,6 +98,28 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'workspace-rejected': { reason: 'The company could not be confirmed.' },
   'link-code': { code: '042917', deleteUrl },
   'deletion-code': { code: '048213' },
+  'decision-advance': {
+    jobTitle: 'Senior AI Engineer',
+    firstName: 'Sara',
+    subject: 'An update on your application: Senior AI Engineer',
+    opening: 'Good news about your application for Senior AI Engineer.',
+    round: 'Round 2',
+    deleteUrl,
+  },
+  'decision-not-advanced': {
+    jobTitle: 'Senior AI Engineer',
+    firstName: 'Maria',
+    subject: 'An update on your application: Senior AI Engineer',
+    opening: 'Thank you for applying for Senior AI Engineer.',
+    deleteUrl,
+  },
+  'recruiter-message': {
+    jobTitle: 'Senior AI Engineer',
+    firstName: 'Sara',
+    subject: 'Interview dates have moved: Senior AI Engineer',
+    body: 'Round 2 interviews have moved to the week of 1 December.',
+    deleteUrl,
+  },
 };
 const CREDALENT_OWN: TemplateName[] = ['application-received', 'workspace-approved', 'workspace-rejected', 'link-code'];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));

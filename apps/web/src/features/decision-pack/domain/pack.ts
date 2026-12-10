@@ -102,6 +102,10 @@ export type PackPage = {
   hires: { candidateId: string; by: string | null; at: Date }[];
   /** The round "Advance" moves to (`nextRound`, AIV-P1-287): "Advance to Round 2"; null is "the next stage". */
   nextRound: { n: number; name: string | null } | null;
+  /** The members a decision email of this pack was queued for (AIV-P2-073), for those who send them; absent otherwise. */
+  emailed?: readonly string[];
+  /** Of those, the members whose email failed or bounced ("Not delivered", AIV-P1-170). */
+  notDelivered?: readonly string[];
 };
 
 /**
@@ -218,6 +222,22 @@ export function nextRound(
   if (!plan || !next || (plan.source === 'built_in' && latest === 0)) return null;
   return { n: latest + 1, name: next.name };
 }
+
+/**
+ * The round "Advance" names for a pack (AIV-P1-287), shared by the pack page and its decision emails (AIV-P2-073): from
+ * the pack members' held interviews on the job, and once decided only those held by then (by their time, or when planned
+ * with none), so a recorded "Advance to Round 2" keeps its name after Round 2 is held. shortcut: an unscheduled interview
+ * planned before the decision and held after it still counts; store the round name with the decision if that happens.
+ */
+export const packNextRound = (
+  plan: Parameters<typeof nextRound>[0],
+  held: readonly { round: number; scheduledAt: Date | null; createdAt: Date }[],
+  decidedAt: Date | undefined,
+) =>
+  nextRound(
+    plan,
+    held.filter((i) => !decidedAt || (i.scheduledAt ?? i.createdAt) <= decidedAt).map((i) => i.round),
+  );
 
 /** What separates a member from the one listed above them, in one line: the gap in backed score, or none. */
 export type Standing =

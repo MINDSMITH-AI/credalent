@@ -70,6 +70,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'mcp-widgets',
   'me',
   'members',
+  'message',
   'new',
   'no-access',
   'oauth',

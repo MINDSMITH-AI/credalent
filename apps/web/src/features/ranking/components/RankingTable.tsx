@@ -58,6 +58,7 @@ import { saysNothingInspected, type Glance } from '../domain/glance.ts';
 import { SUGGESTIONS, bestAt, suggestion, verifiedPercent, type Suggestion } from '../domain/simple.ts';
 import { packHref, type PackView } from '../domain/pack.ts';
 import { MAX_COMPARE, MIN_COMPARE } from '@/features/compare/domain/compare.ts';
+import { MAX_MESSAGE } from '@/features/message-candidates/domain/message.ts';
 import { MAX_REQUEST, type CompareState } from '../domain/selection.ts';
 import { AddToPack } from './AddToPack.tsx';
 import { ChooseForInterview } from './ChooseForInterview.tsx';
@@ -179,13 +180,15 @@ export type RankingTableView =
         /** Null while Compare is not offered (its flag). */
         compare: CompareState | null;
         onCompare: () => void;
+        /** "Message" (AIV-P2-074): opens Message candidates with the selection; null while it is not offered. */
+        onMessage: (() => void) | null;
       } | null;
     };
 
 type ColumnId = keyof Messages['ranking']['columns'];
 
 /** What a bulk action hands the bar's onPreview: which action, and the ids it acts on. */
-type BulkPreview = { action: 'choose' | 'pack' | 'request' | 'compare'; ids: readonly string[] };
+type BulkPreview = { action: 'choose' | 'pack' | 'request' | 'compare' | 'message'; ids: readonly string[] };
 
 /** "Request evidence" (AIV-P1-038/039): opens its preview for the selected applications; the app renders the preview. */
 export type RequestEvidenceView = {
@@ -400,6 +403,19 @@ export function RankingTable({
                   },
                 ]
               : []),
+            ...(selection.onMessage
+              ? [
+                  {
+                    id: 'message',
+                    label:
+                      selection.selectedIds.length > MAX_MESSAGE
+                        ? t('bulk.messageTooMany', { max: MAX_MESSAGE })
+                        : t('bulk.message'),
+                    disabled: selection.selectedIds.length > MAX_MESSAGE,
+                    preview: (ids: readonly string[]) => ({ action: 'message' as const, ids }),
+                  },
+                ]
+              : []),
             ...(selection.compare
               ? [
                   {
@@ -411,8 +427,15 @@ export function RankingTable({
                 ]
               : []),
           ]}
-          // Compare changes nothing: it opens the comparison of the selected candidates. The others open their previews.
-          onPreview={({ action, ids }) => (action === 'compare' ? selection.onCompare() : openPreview(action, ids))}
+          // Compare and Message change nothing: each opens its page with the selected candidates, where Message's own
+          // confirm card stands before anything is sent (AGENTS.md 1.5). The others open their previews.
+          onPreview={({ action, ids }) =>
+            action === 'compare'
+              ? selection.onCompare()
+              : action === 'message'
+                ? selection.onMessage?.()
+                : openPreview(action, ids)
+          }
         />
       )}
       {ready && ready.assessing > 0 && (

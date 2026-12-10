@@ -97,7 +97,12 @@ describe('Scenario: Record decisions', () => {
           .getAllByRole('radio')
           .map((r) => (r as HTMLInputElement).checked),
       ).toEqual([false, false, false]);
-    expect(screen.getByText(/No candidate is contacted until you send a message yourself\./)).toBeTruthy();
+    // AIV-P2-073: recording prepares the decision emails; nothing is sent until the recruiter reviews and sends them.
+    expect(
+      screen.getByText(
+        /Credalent then prepares a decision email for each person, and it waits for you to review and send it\./,
+      ),
+    ).toBeTruthy();
   });
 
   // AIV-P1-287: with no next round the preview never names the Round 2 stage, so it cannot contradict the label.
@@ -175,7 +180,11 @@ describe('Scenario: Record decisions', () => {
     expect(fake.refresh).toHaveBeenCalled();
     // Before the page is read again: the confirmation, the choices read-only as recorded, and no way to record twice.
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. 3 decision emails are ready. Review and send them Schedule Round 2 interviews',
+    );
+    // AIV-P2-073: one email per Advance and Do not advance waits on Message candidates; nothing was sent.
+    expect(screen.getByRole('link', { name: 'Review and send them' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?pack=${PACK}`,
     );
     for (const name of NAMES) {
       const advance = within(group(name)).getByRole('radio', { name: 'Advance to Round 2' });
@@ -194,7 +203,7 @@ describe('Scenario: Record decisions', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('status').textContent).toBe(
-      'Decisions recorded by you on 18 November 2026 and added to the audit trail. Schedule Round 2 interviews',
+      'Decisions recorded by you on 18 November 2026 and added to the audit trail. 3 decision emails are ready. Review and send them Schedule Round 2 interviews',
     );
     expect(screen.getByRole('link', { name: 'Schedule Round 2 interviews' }).getAttribute('href')).toBe(
       `/app/jobs/${JOB}/interviews`,
@@ -259,6 +268,42 @@ describe('Scenario: Already decided', () => {
       screen.getByText(/^Decisions recorded by Hassan Haddad on 18 November 2026 and added to the audit trail\./),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Record decisions' })).toBeNull();
+  });
+});
+
+// AIV-P2-073: the line counts the decision emails still unsent; once every one is queued, it says they were sent.
+const reopened = (emailed: string[], notDelivered: string[] = []) =>
+  show(
+    pack({
+      decided: { by: 'Hassan Haddad', at: decidedAt },
+      members: pack().members.map((m, i) => ({ ...m, decision: i === 1 ? 'do_not_advance' : 'advance' })),
+      emailed,
+      notDelivered,
+    }),
+  );
+
+describe('Scenario: The pack points to the drafts', () => {
+  it('counts only the people with no decision email yet', () => {
+    reopened([SARA, ARJUN]);
+    expect(screen.getByText(/1 decision email is ready\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Review and send it' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?pack=${PACK}`,
+    );
+  });
+
+  it('says they were sent once nobody is left, with no link to send again', () => {
+    reopened([SARA, ARJUN, HUDA]);
+    expect(screen.getByText(/Decision emails sent to 3 people\./)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Review and send/ })).toBeNull();
+    expect(screen.queryByText(/not delivered/)).toBeNull();
+  });
+
+  it('counts a failed or bounced email as not delivered, never as sent, with a link to see who', () => {
+    reopened([SARA, ARJUN, HUDA], [ARJUN]);
+    expect(screen.getByText(/Decision emails sent to 2 people\. 1 decision email was not delivered\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See who' }).getAttribute('href')).toBe(
+      `/app/jobs/${JOB}/message?pack=${PACK}`,
+    );
   });
 });
 

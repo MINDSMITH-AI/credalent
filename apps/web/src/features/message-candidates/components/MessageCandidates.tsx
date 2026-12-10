@@ -1,0 +1,235 @@
+'use client';
+
+import { useTranslations } from '@credalent/i18n/react';
+import {
+  Button,
+  buttonClassName,
+  Card,
+  CheckIcon,
+  Input,
+  Label,
+  PageHeader,
+  PreviewBanner,
+  SegmentedControl,
+  SuccessBanner,
+  Textarea,
+} from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
+import type { Kind, MessagePage, MessageView } from '../domain/message.ts';
+import { MessagePreview } from './MessagePreview.tsx';
+import { Recipients } from './Recipients.tsx';
+
+// Message candidates (AIV-P2-073, AIV-P2-074), board 6.5: docs/01-design/artboards/Message.dc.html. Deviations:
+// - "Edit branding" (to the workspace settings' branding) is shown to admins only: settings are theirs;
+// - "What are you sending?" is the shared SegmentedControl (a radio group), not three pressed buttons, and offers only
+//   the kinds with someone to send to: a decision with nobody recorded, or "Your own message" with nobody selected;
+// - no "Their evidence" personal field: an email says the decision and the next step only (rule 1.6's limits, ticket);
+//   "Round details" is the job's next round from its plan, the same for everyone;
+// - "decision is recorded", not "a hiring owner has recorded": the recruiter or an admin records (AIV-P1-217);
+// - no "· English" or "· Arabic" on each person and no "See the Arabic layout": Arabic copies are AIV-P5-020;
+// - "Copy email" on each person, and no "Review and send", where Credalent sends no email (OUTBOUND off, AIV-P1-212);
+//   someone with no email on record says so and is left out of the send;
+// - the preview is the email's own plain text from the real template, in the product's type, not the email's HTML (as
+//   the pack's "Email the results" preview), and "Preview as" names people in full;
+// - no "When": scheduled send is AIV-P2-075 (#517); no assistant panel: AI wording help is AIV-P2-E06.
+
+export function MessageCandidates({ page, view }: { page: MessagePage; view: MessageView | null }) {
+  const t = useTranslations('messageCandidates');
+  const tNav = useTranslations();
+  const breadcrumb = (
+    <nav aria-label={tNav('jobHeader.breadcrumb')} className="flex flex-wrap gap-1.5 text-meta text-text-2">
+      <Link href="/app/jobs" className="underline underline-offset-2 hover:text-text">
+        {tNav('shell.nav.jobs')}
+      </Link>
+      <span aria-hidden="true">{'/'}</span>
+      {/* Built from an opaque id, which typed routes cannot check. */}
+      <Link
+        href={jobPageHref(page.jobId, 'candidates') as Route}
+        className="underline underline-offset-2 hover:text-text"
+      >
+        {page.job}
+      </Link>
+      <span aria-hidden="true">{'/'}</span>
+      <span aria-current="page">{t('title')}</span>
+    </nav>
+  );
+  const back = (
+    <Link href={page.rankingHref as Route} className={buttonClassName('ghost')}>
+      {view?.sent ? t('backToRanking') : t('cancel')}
+    </Link>
+  );
+  return (
+    <>
+      <PageHeader
+        breadcrumb={breadcrumb}
+        title={t('title')}
+        description={t('lead', { job: page.job, workspace: page.workspace })}
+        actions={
+          page.mayBrand && (
+            <Link href="/app/settings#branding" className={buttonClassName('secondary')}>
+              {t('editBranding')}
+            </Link>
+          )
+        }
+      />
+      {!view ? (
+        <p className="text-body text-text">
+          {t('nothing')} {back}
+        </p>
+      ) : (
+        <Form page={page} view={view} back={back} />
+      )}
+    </>
+  );
+}
+
+function Form({ page, view, back }: { page: MessagePage; view: MessageView; back: React.ReactNode }) {
+  const t = useTranslations('messageCandidates');
+  const own = view.kind === 'own';
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <div className="flex flex-col gap-2.5">
+          <SegmentedControl
+            legend={t('kindLegend')}
+            options={view.kinds.map((k) => ({ value: k, label: t(`kinds.${k}`) }))}
+            value={view.kind}
+            onValueChange={(k) => view.onKind(k as Kind)}
+          />
+          <p className="text-meta text-text-2">{own ? t('ownHint') : t('decisionLead')}</p>
+          {!page.outbound && <p className="text-meta text-text-2">{t('emailOffLead')}</p>}
+        </div>
+      </Card>
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[5_1_440px] flex-col gap-4">
+          <Recipients page={page} kind={view.kind} people={view.people} onCopy={page.outbound ? null : view.onCopy} />
+          {!page.outbound && (
+            <output className="block text-body text-text">
+              {view.copied &&
+                (view.copied.ok ? t('copied', { name: view.copied.name ?? t('unnamed') }) : t('copyFailed'))}
+            </output>
+          )}
+          <Card>
+            <section aria-labelledby="message" className="flex flex-col gap-3.5">
+              <h2 id="message" className="text-section text-text">
+                {t('messageLegend')}
+              </h2>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="message-subject">{t('subject')}</Label>
+                <Input
+                  id="message-subject"
+                  value={view.subject}
+                  maxLength={200}
+                  aria-invalid={!!view.subjectError}
+                  {...(view.subjectError && { 'aria-describedby': 'message-subject-error' })}
+                  onChange={(e) => view.onSubject(e.target.value)}
+                />
+                {view.subjectError && (
+                  <p id="message-subject-error" role="alert" className="text-meta text-err-text">
+                    {t('errors.subject')}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="message-text">{t('opening')}</Label>
+                <Textarea
+                  ref={view.opening}
+                  id="message-text"
+                  rows={own ? 6 : 3}
+                  maxLength={5000}
+                  value={view.text}
+                  aria-describedby="message-text-hint"
+                  onChange={(e) => view.onText(e.target.value)}
+                />
+                <span id="message-text-hint" className="text-meta text-text-2">
+                  {own ? t('ownHint') : t('decisionHint')}
+                </span>
+              </div>
+              <fieldset className="flex flex-wrap items-center gap-1.5">
+                <legend className="float-start me-1.5 text-meta text-text-2">{t('fieldsLabel')}</legend>
+                {view.fields.map((field) => (
+                  <Button
+                    key={field}
+                    size="compact"
+                    aria-label={t('insert', { field: t(`fields.${field}`) })}
+                    onClick={() => view.onInsert(field)}
+                  >
+                    {t(`fields.${field}`)}
+                  </Button>
+                ))}
+              </fieldset>
+            </section>
+          </Card>
+          <Card>
+            <section aria-labelledby="checks" className="flex flex-col gap-3.5">
+              <h2 id="checks" className="text-section text-text">
+                {t('checks.title')}
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {[
+                  t('checks.header'),
+                  t('checks.subject'),
+                  t('checks.own'),
+                  t('checks.replies', { name: page.sender }),
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-2.5 text-body text-text">
+                    <CheckIcon className="mt-1 size-4 shrink-0" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+              {/* AIV-P2-075 (scheduled send) adds "When" here, above the actions. */}
+              {/* Mounted empty with the page where sending is on, so "Sent." is announced when it arrives. */}
+              {page.outbound && (
+                <SuccessBanner>
+                  {view.sent && (
+                    <>
+                      {t('sent')}{' '}
+                      <Link href={page.rankingHref as Route} className="underline underline-offset-2">
+                        {t('backToRanking')}
+                      </Link>
+                    </>
+                  )}
+                </SuccessBanner>
+              )}
+              {view.open ? (
+                <PreviewBanner
+                  title={t('confirm.title')}
+                  consequence={t('confirm.consequence', { sender: page.sender, workspace: page.workspace })}
+                  confirmLabel={t('confirm.send')}
+                  pendingLabel={t('confirm.pending')}
+                  cancelLabel={t('confirm.back')}
+                  footer={t('confirm.footer')}
+                  errorMessage={t(`errors.${view.error ?? 'failed'}`)}
+                  onConfirm={view.onSend}
+                  onCancel={() => view.onOpenChange(false)}
+                />
+              ) : (
+                !view.sent && (
+                  <div className="flex flex-wrap gap-2">
+                    {page.outbound && (
+                      <Button variant="primary" disabled={!view.canReview} onClick={() => view.onOpenChange(true)}>
+                        {t('review')}
+                      </Button>
+                    )}
+                    {back}
+                  </div>
+                )
+              )}
+              {!view.open && view.error && (
+                <p role="alert" className="text-meta text-err-text">
+                  {t(`errors.${view.error}`)}
+                </p>
+              )}
+            </section>
+          </Card>
+        </div>
+        <div className="flex min-w-0 flex-[4_1_380px] flex-col">
+          <MessagePreview view={view} sender={page.sender} workspace={page.workspace} />
+        </div>
+      </div>
+    </div>
+  );
+}

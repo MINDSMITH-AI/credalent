@@ -15,6 +15,7 @@ import { outboundOn } from '@/server/notifications';
 import { Suspense } from 'react';
 import { RequestAnswersLoading } from '@/features/evidence-profile/components/RequestAnswers.tsx';
 import { ProfileAnswers } from './ProfileAnswers.tsx';
+import { ProfileEmails } from './ProfileEmails.tsx';
 import { ProfileLive, type ProfileNext } from './ProfileLive.tsx';
 import { ProfileNotes } from './ProfileNotes.tsx';
 import { ProfileQuestions } from './ProfileQuestions.tsx';
@@ -79,9 +80,16 @@ export default async function CandidateProfilePage({
       openRequest={request === 'open'}
       // "Answers to your request" (AIV-P1-276): streamed in, so the profile never waits on it.
       answers={
-        <Suspense fallback={<RequestAnswersLoading />}>
-          <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
-        </Suspense>
+        <>
+          <Suspense fallback={<RequestAnswersLoading />}>
+            <ProfileAnswers candidateId={candidateId} jobId={profile.jobId} />
+          </Suspense>
+          {/* "Emails" (AIV-P2-073): what was sent to them about this job, streamed in so the profile never waits on it. */}
+          {/* No skeleton: the block is absent for interviewers and hiring owners, so one would flash for them. */}
+          <Suspense fallback={null}>
+            <ProfileEmails candidateId={candidateId} jobId={profile.jobId} />
+          </Suspense>
+        </>
       }
       // "Not delivered" (AIV-P1-170) and the candidate-confirmed login (AIV-P1-187): only for the members who send
       // requests, whom the evidence module authorises.

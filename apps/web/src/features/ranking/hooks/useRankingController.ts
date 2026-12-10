@@ -16,6 +16,7 @@ import {
   type RankingFilters,
 } from '../domain/ranking.ts';
 import { compareHref } from '@/features/compare/domain/compare.ts';
+import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { compareState, parseSelected } from '../domain/selection.ts';
 import { assessedRows, scored, suggestionCounts } from '../domain/simple.ts';
 import { replaceSelectedInUrl } from '../services/selectionUrl.ts';
@@ -99,6 +100,10 @@ export function useRankingController({
                   rows.filter((row) => selectedIds.includes(row.id)).map((row) => row.personId),
                 ) as Route,
               ),
+            // messageHref builds the path from opaque application ids, which typed routes cannot check.
+            onMessage: bulkActions.includes('message')
+              ? () => router.push(messageHref(jobId, { selected: selectedIds }) as Route)
+              : null,
           }
         : null,
   };

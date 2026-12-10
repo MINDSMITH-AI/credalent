@@ -495,9 +495,14 @@ test('Scenarios: Record decisions, Every candidate needs a choice, No candidate 
   await page.keyboard.press('Enter');
 
   await expect(page.getByRole('status').filter({ hasText: 'Decisions recorded by you' })).toHaveText(
-    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]+ \d{4} and added to the audit trail\. Schedule Round 2 interviews$/,
+    /^Decisions recorded by you on \d{1,2} [A-Z][a-z]+ \d{4} and added to the audit trail\. 3 decision emails are ready\. Review and send them Schedule Round 2 interviews$/,
   );
   await expect(page.getByRole('link', { name: 'Schedule Round 2 interviews' })).toBeVisible();
+  // AIV-P2-073: the decision emails wait on Message candidates; recording sent none.
+  await expect(page.getByRole('link', { name: 'Review and send them' })).toHaveAttribute(
+    'href',
+    /^\/app\/jobs\/[0-9a-f-]+\/message\?pack=[0-9a-f-]+$/,
+  );
   // Three decisions, each audited; no email or message to any candidate.
   expect(await stored()).toEqual({ ...before, decisions: 3, audited: 3 });
   // Scenario: Each decision is audited with its own reason.
