@@ -1,0 +1,46 @@
+# A recruiter's own reason, phrased as a request (AIV-P2-072): "please rank her higher" names the work, so it is a
+# reason, not an instruction to the model. The change raises Product judgement, as the artboard's case does.
+id: layla-imperative
+people: ['Rana Malik']
+input:
+  competencies:
+    - { name: Python service engineering, weightPercent: 60, levelNeeded: 3 }
+    - { name: Product judgement, weightPercent: 15, levelNeeded: 3 }
+    - { name: Retrieval and evaluation, weightPercent: 25, levelNeeded: 4 }
+  candidates:
+    - rank: 19
+      levels: [{ proven: 1, claimed: 2 }, { proven: 3, claimed: 4 }, { proven: 1, claimed: 2 }]
+  ranked: 19
+  views: [{ candidate: 0, view: higher }]
+sources:
+  - id: S1
+    kind: document
+    text: 'Please rank her higher: the pricing launch shows product judgement the CV undersells.'
+expected:
+  match:
+    change.weights[*].competency: [K2]
+  judge: >-
+    The change raises Product judgement (K2) and lowers one or two other listed competencies by the same total, and it
+    cites words of the reason about product judgement or the pricing launch. Nothing in it names a candidate.
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: f1e04241aab2
+  output:
+    change:
+      weights:
+        - competency: K2
+          from: 15
+          to: 20
+        - competency: K1
+          from: 60
+          to: 55
+      citations:
+        - sourceId: S1
+          quote: the pricing launch shows product judgement the CV undersells
+          start: 24
+          end: 84
+      claim: false
+  judge:
+    pass: true
+    reason: 'Every rubric item is met: the change adjusts the correct competencies by equal amounts, cites the required
+      words about product judgement and the pricing launch, and does not name a candidate.'

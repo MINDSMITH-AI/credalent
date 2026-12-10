@@ -59,6 +59,10 @@ export type CalibrateData =
       others: { name: string; agreed: number; of: number }[];
       /** Candidates the people moved the same way, with the rank they hold now. */
       movedTogether: { name: string | null; view: 'higher' | 'lower'; rank: number }[];
+      /** Everyone's "higher" and "lower" views: the suggested scoring guide change is asked again when it grows. */
+      reasons: number;
+      /** The member may propose a new scoring guide version or keep this one (`rubric.edit`, AIV-P2-072). */
+      canPropose: boolean;
     };
 
 /**
@@ -72,6 +76,7 @@ export function calibrateData(
   names: ReadonlyMap<string, string | null>,
   members: ReadonlyMap<string, string>,
   competencyName: (id: string) => string | undefined,
+  canPropose = false,
 ): CalibrateData {
   if (summary.status === 'awaiting_rubric') return { status: 'awaitingRubric', jobId };
   if (summary.status === 'not_started' || summary.rows.length === 0) return { status: 'nobody', jobId };
@@ -111,6 +116,8 @@ export function calibrateData(
       const row = rows.find((r) => r.candidateId === candidateId);
       return row ? [{ name: names.get(candidateId) ?? null, view, rank: row.rank }] : [];
     }),
+    reasons: summary.views.filter((v) => v.view !== 'agree').length,
+    canPropose,
   };
 }
 

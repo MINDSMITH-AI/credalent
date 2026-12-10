@@ -138,6 +138,7 @@ export const sample = {
     edit: 'Edit your view',
     leaveOut: 'Leave out this draft',
     ai: 'Calibrate with AI',
+    propose: 'Propose as scoring guide version 3',
   },
   accordion: {
     closed: 'Links and reminders',

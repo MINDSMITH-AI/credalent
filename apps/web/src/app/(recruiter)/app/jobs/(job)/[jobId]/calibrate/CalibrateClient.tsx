@@ -4,6 +4,7 @@ import { Calibrate } from '@/features/calibrate/components/Calibrate.tsx';
 import type { CalibrateData } from '@/features/calibrate/domain/calibrate.ts';
 import { useCardsController } from '@/features/calibrate/hooks/useCardsController.ts';
 import { useDraftController } from '@/features/calibrate/hooks/useDraftController.ts';
+import { useSuggestionController } from '@/features/calibrate/hooks/useSuggestionController.ts';
 
 /**
  * The six cards' controller and the "Calibrate with AI" preview's (AIV-P2-142); the summary beside them is read again
@@ -13,5 +14,6 @@ export function CalibrateClient({ data, canDraft }: { data: CalibrateData; canDr
   const ready = data.status === 'ready' ? data : null;
   const cards = useCardsController(ready?.calibrationId ?? '', ready?.cards ?? []);
   const draft = useDraftController(data.jobId, ready?.calibrationId ?? '', cards.onConfirmed);
-  return <Calibrate data={data} cards={cards} draft={draft} canDraft={canDraft} />;
+  const suggestion = useSuggestionController(data.jobId, ready?.reasons ?? null);
+  return <Calibrate data={data} cards={cards} draft={draft} canDraft={canDraft} suggestion={suggestion} />;
 }

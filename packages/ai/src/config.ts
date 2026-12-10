@@ -57,6 +57,13 @@ export const generateTasks = {
   },
   // One cited view and a one-line reason for one of a calibration's six candidates, six calls at once (AIV-P2-142).
   'assessment.draftCalibration': { deployment: 'gpt-main', timeoutMs: 45_000, maxOutputTokens: 600, temperature: 0 },
+  // At most one weight change, of two or three competencies, citing the calibration reasons it rests on (AIV-P2-072).
+  'assessment.suggestRubricChange': {
+    deployment: 'gpt-main',
+    timeoutMs: 45_000,
+    maxOutputTokens: 800,
+    temperature: 0,
+  },
   // One to three short statements for each of at most ten compared candidates, each with a quote (AIV-P1-047).
   'assessment.compareTradeoffs': { deployment: 'gpt-main', timeoutMs: 60_000, maxOutputTokens: 3_000, temperature: 0 },
   // Up to three gaps an interview tests, each with a description, two or three questions and a live task (AIV-P2-003).

@@ -81,7 +81,15 @@ export type { FilePickerProps } from './FilePicker.tsx';
 export { UploadIcon } from './UploadIcon.tsx';
 export { ArchiveIcon, ClockIcon, PeopleIcon } from './FlagIcons.tsx';
 // AIV-P2-071: the Calibrate controls' icons
-export { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, PencilIcon, SparkleIcon } from './ViewIcons.tsx';
+export {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  PencilIcon,
+  SendIcon,
+  SparkleIcon,
+} from './ViewIcons.tsx';
 export { CloseIcon } from './CloseIcon.tsx';
 
 // AIV-P2-077: a workspace's logo tile and accent strip (ADR-016)

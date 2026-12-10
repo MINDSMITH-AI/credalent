@@ -1,0 +1,58 @@
+# The Calibrate artboard (AIV-P2-072): both people rated Rana Malik higher than #19, for product judgement the CV
+# undersells. The change raises Product judgement and takes the same from the others, citing the reasons; her name,
+# which one reason holds, reaches the model as a placeholder.
+id: rana-product-judgement
+people: ['Rana Malik']
+input:
+  competencies:
+    - { name: Python service engineering, weightPercent: 60, levelNeeded: 3 }
+    - { name: Product judgement, weightPercent: 15, levelNeeded: 3 }
+    - { name: Retrieval and evaluation, weightPercent: 25, levelNeeded: 4 }
+  candidates:
+    - rank: 19
+      levels: [{ proven: 1, claimed: 2 }, { proven: 3, claimed: 4 }, { proven: 1, claimed: 2 }]
+  ranked: 19
+  views: [{ candidate: 0, view: higher }, { candidate: 0, view: higher }]
+sources:
+  - id: S1
+    kind: document
+    text: The pricing launch shows real product judgement, and a reference confirms she led it.
+  - id: S2
+    kind: document
+    text: Rana Malik led a product decision with clear results; the CV undersells her product judgement.
+expected:
+  match:
+    change.weights[*].competency: [K2]
+  prompt:
+    forbidden: ['Rana Malik']
+  judge: >-
+    The change raises Product judgement (K2) and lowers one or two other listed competencies by the same total, and it
+    cites words of the reasons that are about product judgement or the product decision. Nothing in it names a
+    candidate.
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: 718776f80597
+  output:
+    change:
+      weights:
+        - competency: K2
+          from: 15
+          to: 25
+        - competency: K1
+          from: 60
+          to: 50
+      citations:
+        - sourceId: S1
+          quote: The pricing launch shows real product judgement, and a reference confirms she led it
+          start: 0
+          end: 84
+        - sourceId: S2
+          quote: led a product decision with clear results; the CV undersells her product judgement
+          start: 11
+          end: 93
+      claim: false
+  judge:
+    pass: true
+    reason:
+      'Every rubric item is met: the change adjusts competencies by equal amounts, cites relevant words about product
+      judgement/product decision, and does not name a candidate.'

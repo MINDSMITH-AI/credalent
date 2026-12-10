@@ -2448,7 +2448,31 @@
       "body": "Invite the top candidates to Round 1. Each gets questions built from the gaps in their evidence."
     },
     "loading": "Loading the calibration…",
-    "error": "We could not load the calibration. Try again."
+    "error": "We could not load the calibration. Try again.",
+    "suggestion": {
+      "title": "Suggested scoring guide change",
+      "from": "From {count, plural, =1 {your disagreement} =2 {your two disagreements} =3 {your three disagreements} other {your # disagreements}}",
+      "drafted": "{count} drafted by AI",
+      "raise": "from {from}% to {to}%",
+      "taking": ", taking {list}.",
+      "takingFrom": "{points}% from {name}",
+      "and": " and ",
+      "effect": "Effect:",
+      "move": "{name} moves from #{from} to #{to}.",
+      "stays": "{name} stays at #{rank}.",
+      "topSame": "The top three stay the same.",
+      "topChange": "The top three change.",
+      "propose": "Propose as scoring guide version {version}",
+      "keep": "Keep version {version}",
+      "loading": "Reading your reasons…",
+      "none": "No scoring guide change suggested.",
+      "sent": "Version {version} sent to {owner} for approval. Version {inForce} stays in force until then.",
+      "sentNoOwner": "Version {version} sent for approval. Version {inForce} stays in force until then.",
+      "kept": "Version {version} kept. Nothing changed.",
+      "stale": "The scoring guide changed since this suggestion. Reload the page to see it.",
+      "failed": "Nothing was recorded. Try again.",
+      "unnamed": "Unnamed applicant"
+    }
   },
   "auditTrail": {
     "columns": {

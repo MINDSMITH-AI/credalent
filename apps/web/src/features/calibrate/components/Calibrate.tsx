@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import type { CalibrateData, CardsView } from '../domain/calibrate.ts';
 import type { DraftView } from '../domain/draft.ts';
+import type { SuggestionController } from '../domain/suggestion.ts';
 import { CalibrateCard } from './CalibrateCard.tsx';
 import { DraftPreview } from './DraftPreview.tsx';
+import { SuggestedChange } from './SuggestedChange.tsx';
 
 type Ready = Extract<CalibrateData, { status: 'ready' }>;
 
@@ -64,20 +66,22 @@ export function AgreementSummary({ data }: { data: Ready }) {
  * tooltip; the view radios are icon-only with a tooltip and the chosen view is also in words on the card; the intro
  * says the step is optional and that Credalent can draft the views; "Calibrate with AI" (sparkle and words, the one
  * primary button), its failure line and its preview of the drafted views (DraftPreview, AIV-P2-142) are not on the
- * artboard; the AI count shows only when above 0. Not ported: "Suggested rubric change" and its propose buttons
- * (#514). The app's own header, sidebar and assistant stay the shell's.
+ * artboard; the AI count shows only when above 0. The "Suggested rubric change" section's own deviations are listed in
+ * SuggestedChange (#514). The app's own header, sidebar and assistant stay the shell's.
  */
 export function Calibrate({
   data,
   cards,
   draft,
   canDraft,
+  suggestion,
 }: {
   data: CalibrateData;
   cards: CardsView;
   draft: DraftView;
   /** Whether "Calibrate with AI" can run here: off, the button is not shown (no dead control). */
   canDraft: boolean;
+  suggestion: SuggestionController;
 }) {
   const t = useTranslations('calibrate');
   // Discard, Escape and "Confirm all" close the preview, which replaced the button: focus returns to it (WCAG 2.4.3).
@@ -118,7 +122,7 @@ export function Calibrate({
       )}
       {data.status === 'ready' ? (
         <div className="flex flex-wrap items-start gap-6">
-          <ReadyBody data={data} cards={cards} draft={draft} />
+          <ReadyBody data={data} cards={cards} draft={draft} suggestion={suggestion} />
         </div>
       ) : (
         <p className="max-w-[72ch] text-body text-text-2">
@@ -129,7 +133,17 @@ export function Calibrate({
   );
 }
 
-function ReadyBody({ data, cards, draft }: { data: Ready; cards: CardsView; draft: DraftView }) {
+function ReadyBody({
+  data,
+  cards,
+  draft,
+  suggestion,
+}: {
+  data: Ready;
+  cards: CardsView;
+  draft: DraftView;
+  suggestion: SuggestionController;
+}) {
   const t = useTranslations('calibrate');
   const six = data.cards.length === 6;
   return (
@@ -175,6 +189,7 @@ function ReadyBody({ data, cards, draft }: { data: Ready; cards: CardsView; draf
       </section>
       <div className="flex min-w-0 flex-[4_1_20rem] flex-col gap-6">
         <AgreementSummary data={data} />
+        <SuggestedChange controller={suggestion} canPropose={data.canPropose} />
         <section
           aria-labelledby="calibrate-done"
           className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-1"

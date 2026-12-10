@@ -79,6 +79,13 @@ export const getAssessment = (): AssessmentContract =>
     // The job's evidence by competency (AIV-P1-105): its ranked candidates' evidence in one read.
     readJobEvidenceAsSystem,
     calibrateWithAi(),
+    // The suggested scoring guide change on Calibrate (AIV-P2-072), lazy as the explanation is: an unconfigured app
+    // answers "No scoring guide change suggested."
+    {
+      ai: aiOrUnavailable('assessment.suggestRubricChange'),
+      approvedRubric: createApprovedRubricReads().approvedRubric,
+      identifiersOf,
+    },
   ));
 
 // shortcut: drafts are sealed with the newest session secret only, so a view confirmed across a secret rotation is

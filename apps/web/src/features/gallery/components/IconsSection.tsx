@@ -10,6 +10,7 @@ import {
   IconButton,
   IconRadioGroup,
   PencilIcon,
+  SendIcon,
   SparkleIcon,
 } from '@credalent/ui';
 import { sample } from '../domain/sample.ts';
@@ -22,11 +23,13 @@ const icons = [
   [sample.icons.next, <ArrowRightIcon key="right" />],
   [sample.icons.edit, <PencilIcon key="pencil" />],
   [sample.icons.leaveOut, <CloseIcon key="close" />],
+  [sample.icons.propose, <SendIcon key="send" />],
 ] as const;
 
 /**
- * The Calibrate controls' icons (AIV-P2-071, AIV-P2-142), each as an icon-only button with its tooltip and accessible
- * name, and the sparkle beside the words of "Calibrate with AI", never on its own.
+ * The Calibrate controls' icons (AIV-P2-071, AIV-P2-142, AIV-P2-072), each as an icon-only button with its tooltip and
+ * accessible name, and the sparkle beside the words of "Calibrate with AI", never on its own. The close icon is also
+ * "Keep version N".
  */
 export function IconsSection() {
   return (

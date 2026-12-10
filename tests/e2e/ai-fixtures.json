@@ -115,5 +115,9 @@
   {
     "when": "Ranked 8 of 8.",
     "completion": "{\"draft\": {\"view\": \"agree\", \"reason\": null, \"citations\": [{\"sourceId\": \"S1\", \"quote\": \"cut inference cost by 40%\"}]}}"
+  },
+  {
+    "when": "Product judgement shows in the pricing launch",
+    "completion": "{\"change\":{\"weights\":[{\"competency\":\"K2\",\"from\":40,\"to\":45},{\"competency\":\"K1\",\"from\":60,\"to\":55}],\"citations\":[{\"sourceId\":\"S1\",\"quote\":\"Product judgement shows in the pricing launch\"}]}}"
   }
 ]
