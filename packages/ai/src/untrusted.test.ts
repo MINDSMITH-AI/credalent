@@ -62,6 +62,10 @@ describe('detectUnusualContent', () => {
       'Helped shortlist the candidate pool and approve the profile changes.',
       'Developer: an e-commerce marketplace, 2019 to 2021.',
       'Wrote a note for the AI guild on the rollout. Messages to the AI platform team went through Jira.',
+      'Wrote instructions for AI annotators: labelling guidelines for 40 classes.',
+      'Instructions for LLM agents: tool routing and retries.',
+      'Note for the AI platform team: migrated the feature store.',
+      'Message to the AI guild: the eval harness is open source.',
     ])
       expect(detectUnusualContent(cv(line)), line).toEqual([]);
   });

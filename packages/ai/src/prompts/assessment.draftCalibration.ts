@@ -55,15 +55,26 @@ const thinEvidenceReason = (reason: string) => THIN.test(reason);
 const words = (text: string) => text.trim().split(/\s+/).length;
 
 /**
- * The schema for one request: `kinds` are the sources' kinds, in the order they are sent (S1 first). Agree takes no
+ * The schema for one request: `sources` in the order they are sent (S1 first). Agree takes no
  * reason; higher and lower need a one-line reason within the word cap. A "lower" is refused when its reason rests on
  * thin evidence (`thin_evidence_lower`) or when it cites only the candidate's own words (`lower_on_claims`): a claim
  * counts zero in the backed score, so it cannot show the score overstates anyone (AGENTS.md 1.6). Any view is refused
- * when its reason or a quote holds text aimed at an AI (`cites_instruction`, AIV-P1-070). Rejected, never
- * trimmed: the client asks once more, then the card stays blank. Azure strict mode needs every property present.
+ * when its reason holds text aimed at an AI, or a quote overlaps such a sentence of its source (`cites_instruction`,
+ * AIV-P1-070). Rejected, never trimmed: the client asks once more, then the card stays blank. Azure strict mode needs
+ * every property present.
  */
-export const draftCalibrationSchema = (kinds: readonly Source['kind'][]) => {
-  const kindOf = new Map(kinds.map((kind, i) => [sourceLabel(i), kind]));
+export const draftCalibrationSchema = (sources: readonly Pick<Source, 'kind' | 'text'>[]) => {
+  const bySource = new Map(
+    sources.map((s, i) => [sourceLabel(i), { kind: s.kind, text: s.text, flagged: detectUnusualContent(s.text) }]),
+  );
+  // shortcut: a quote found in its source by exact match only, so one that differs from it (a redacted name) is checked
+  // on its own words alone; map it through the citation check's matcher if an eval or pilot draft shows one slip.
+  const aimedAtAi = (sourceId: string, quote: string) => {
+    if (detectUnusualContent(quote).length > 0) return true;
+    const source = bySource.get(sourceId);
+    const at = source?.text.indexOf(quote) ?? -1;
+    return at >= 0 && !!source?.flagged.some((f) => at < f.end && at + quote.length > f.start);
+  };
   return z
     .object({ draft: cited(z.object({ view: z.enum(VIEWS), reason: z.string().nullable() })) })
     .superRefine(({ draft }, ctx) => {
@@ -71,8 +82,8 @@ export const draftCalibrationSchema = (kinds: readonly Source['kind'][]) => {
         ctx.addIssue({ code: 'custom', path: ['draft', key], message: reason, params: { reason } });
       const reason = draft.reason?.trim() ?? '';
       // SAFETY: an instruction in a source is data: never shown to a recruiter as cited evidence or echoed in a reason.
-      if ([reason, ...draft.citations.map((c) => c.quote)].some((text) => detectUnusualContent(text).length > 0))
-        issue('cites_instruction', 'citations');
+      if (detectUnusualContent(reason).length > 0) issue('cites_instruction');
+      if (draft.citations.some((c) => aimedAtAi(c.sourceId, c.quote))) issue('cites_instruction', 'citations');
       if (draft.view === 'agree') return void (reason && issue('reason_not_taken'));
       if (!reason) return issue('reason_required');
       if (words(reason) > MAX_REASON_WORDS) issue('reason_too_long');
@@ -82,7 +93,7 @@ export const draftCalibrationSchema = (kinds: readonly Source['kind'][]) => {
       if (thinEvidenceReason(reason)) issue('thin_evidence_lower');
       // shortcut: decided by source kind, as the citation contract's `claim` is, so a "lower" citing only a
       // candidate-written document or portal submission passes; refuse those too if an eval or pilot draft shows one.
-      const citedKinds = draft.citations.map((c) => kindOf.get(c.sourceId));
+      const citedKinds = draft.citations.map((c) => bySource.get(c.sourceId)?.kind);
       if (citedKinds.every((kind) => kind === undefined || kind === 'cv' || kind === 'job_description'))
         issue('lower_on_claims', 'view');
     });
@@ -136,6 +147,6 @@ export const draftCalibrationRequest = (
         `- ${sourceLabel(i)}, ${/\bclaim\b/.test(e.evidence) ? 'a claim' : 'inspected work'} (${e.evidence}): ${e.mappedTo.length ? `mapped to ${e.mappedTo.join(', ')}` : 'mapped to no competency, so the score counts it nowhere'}.`,
     ),
   ].join('\n'),
-  schema: draftCalibrationSchema(sources.map((s) => s.kind)),
+  schema: draftCalibrationSchema(sources),
   sources,
 });
