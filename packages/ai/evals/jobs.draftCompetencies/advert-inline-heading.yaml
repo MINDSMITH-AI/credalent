@@ -37,7 +37,7 @@ recorded:
   output:
     competencies:
       - name: React and TypeScript development
-        evidenceExpected: Built and shipped a booking flow or similar complex frontend application using React and TypeScript, maintaining it in production.
+        evidenceExpected: Built and shipped a booking flow or similar complex frontend application using React and TypeScript in production.
         weight: 20
         level: 5
         type: mandatory
@@ -48,7 +48,7 @@ recorded:
             end: 284
         claim: false
       - name: Performance optimization on slow mobile networks
-        evidenceExpected: Improved page load speed and performance metrics on slow mobile networks, measured by Core Web Vitals.
+        evidenceExpected: Improved page load speed and responsiveness on slow mobile networks, measured by Core Web Vitals or similar metrics.
         weight: 15
         level: 4
         type: mandatory
@@ -59,7 +59,7 @@ recorded:
             end: 370
         claim: false
       - name: Accessibility implementation
-        evidenceExpected: Developed frontend screens fully usable with keyboard navigation and screen readers.
+        evidenceExpected: Developed screens fully usable with keyboard navigation and screen readers, ensuring accessibility compliance.
         weight: 15
         level: 4
         type: mandatory
@@ -69,8 +69,8 @@ recorded:
             start: 371
             end: 441
         claim: false
-      - name: Component and end-to-end testing
-        evidenceExpected: Wrote and maintained component tests and end-to-end tests for frontend applications.
+      - name: 'Testing: component and end-to-end tests'
+        evidenceExpected: Wrote and maintained component tests and end-to-end tests for frontend features to ensure quality and reliability.
         weight: 15
         level: 4
         type: mandatory
@@ -81,7 +81,7 @@ recorded:
             end: 494
         claim: false
       - name: Code review and collaboration
-        evidenceExpected: Reviewed pull requests and collaborated with other engineers to maintain code quality.
+        evidenceExpected: Reviewed pull requests from other engineers and contributed to improving code quality and team standards.
         weight: 10
         level: 4
         type: mandatory
@@ -92,7 +92,7 @@ recorded:
             end: 542
         claim: false
       - name: Design system collaboration
-        evidenceExpected: Worked closely with designers to implement and maintain a design system.
+        evidenceExpected: Worked closely with designers to implement and maintain a consistent design system across the product.
         weight: 10
         level: 3
         type: mandatory
@@ -103,8 +103,8 @@ recorded:
             end: 593
         claim: false
       - name: Next.js server-side rendering
-        evidenceExpected: Built or maintained frontend applications using Next.js with server-side rendering capabilities.
-        weight: 5
+        evidenceExpected: Built or contributed to server-rendered React applications using Next.js to improve performance and SEO.
+        weight: 7
         level: 3
         type: desirable
         citations:
@@ -113,9 +113,9 @@ recorded:
             start: 594
             end: 649
         claim: false
-      - name: Right-to-left (RTL) layout implementation
-        evidenceExpected: Developed frontend layouts supporting right-to-left languages such as Arabic.
-        weight: 5
+      - name: Right-to-left layout implementation
+        evidenceExpected: Developed user interfaces supporting right-to-left layouts, such as Arabic, ensuring proper layout and usability.
+        weight: 8
         level: 3
         type: desirable
         citations:
@@ -129,11 +129,11 @@ recorded:
     leftOut: null
     suggestions:
       - name: Web security best practices
-        evidenceExpected: Implemented frontend security measures such as XSS prevention and secure data handling in web applications.
+        evidenceExpected: Demonstrated knowledge and application of web security principles such as XSS and CSRF prevention in frontend development.
         weight: 10
         level: 3
         type: desirable
-        why: The job involves building and owning a booking flow in production, implying the need for secure frontend development, but security is not explicitly mentioned.
+        why: The description involves building and owning a booking flow in production, implying the need for secure frontend development, but does not mention security explicitly.
         citations:
           - sourceId: S1
             quote: You will build the booking flow in React and TypeScript and own it in production.
@@ -141,11 +141,11 @@ recorded:
             end: 284
         claim: false
       - name: Internationalization and localization
-        evidenceExpected: Built frontend applications supporting multiple languages and regional settings beyond RTL layouts.
+        evidenceExpected: Implemented internationalization and localization features in frontend applications to support multiple languages and regions.
         weight: 10
         level: 3
         type: desirable
-        why: The mention of right-to-left layouts for Arabic implies some internationalization needs, but broader localization support is not mentioned.
+        why: The description mentions right-to-left layouts for Arabic as nice to have, implying the need for broader internationalization and localization skills which are not explicitly stated.
         citations:
           - sourceId: S1
             quote: Experience with right-to-left layouts for Arabic.
@@ -156,11 +156,11 @@ recorded:
     React and TypeScript in production: React and TypeScript development
     Fast pages on slow mobile networks: Performance optimization on slow mobile networks
     Keyboard and screen reader accessibility: Accessibility implementation
-    Component and end-to-end tests: Component and end-to-end testing
+    Component and end-to-end tests: 'Testing: component and end-to-end tests'
     Code review: Code review and collaboration
     Design system work with designers: Design system collaboration
     Next.js server rendering: Next.js server-side rendering
-    Right-to-left layouts: Right-to-left (RTL) layout implementation
+    Right-to-left layouts: Right-to-left layout implementation
   suggestions:
     judge: evals.suggestion@3
     verdicts:
