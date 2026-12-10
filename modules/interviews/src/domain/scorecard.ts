@@ -2,7 +2,14 @@
 // only per rubric competency: no overall score, no summary of the person, no communication, English, confidence,
 // attitude or soft-skill score, from a model or as a field (AGENTS.md 1.6). A test snapshots the schema to keep it so.
 import { z } from 'zod';
-import { secondsTaken, type AiPolicy, type AnswerFormat, type AssistTurn, type LiveTaskAttempt } from './liveTask.ts';
+import {
+  answered,
+  secondsTaken,
+  type AiPolicy,
+  type AnswerFormat,
+  type AssistTurn,
+  type LiveTaskAttempt,
+} from './liveTask.ts';
 
 /** Must list exactly `RATINGS` of `@credalent/assessment` (AIV-P1-117), which applies them; apps/web tests they match. */
 export const RATINGS = ['not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown'] as const;
@@ -173,7 +180,7 @@ export const toInterviewNoteEvidence = (scorecard: {
           extraMinutes: attempt.extraMinutes,
           aiPolicy: attempt.aiPolicy,
           disclosure: attempt.disclosure,
-          prompts: (scorecard.trail ?? [])
+          prompts: answered(scorecard.trail ?? [])
             .filter((t) => t.attemptId === attempt.id)
             .toSorted((a, b) => a.sequence - b.sequence)
             .map((t) => ({
@@ -190,8 +197,11 @@ const minSec = (seconds: number) => `${Math.floor(seconds / 60)} min ${seconds %
 
 /**
  * The text of an `interview_note` evidence item (AIV-P2-056): the interviewer's note and, with a live task, the task's
- * answer, its time, the AI-use policy, the candidate's disclosure and the AI helper's trail, so the evidence shows what
- * the rating rests on. The interviewer's rating is what counts; nothing here is scored.
+ * answer, its time, the AI-use policy, the candidate's disclosure and when they used the AI helper, so the evidence shows
+ * what the rating rests on. The interviewer's rating is what counts; nothing here is scored.
+ * SAFETY: no prompt or reply of the AI helper is in it. The excerpt is a source the assessment's and the decision
+ * pack's model calls read, and a model's reply must never be cited as the candidate's work (AGENTS.md 1.6): the trail
+ * stays in the payload and on the interviewer's panel.
  */
 export function noteExcerpt({ note, liveTask }: { note: string; liveTask?: LiveTaskNote | undefined }): string {
   if (!liveTask) return note;
@@ -208,8 +218,9 @@ export function noteExcerpt({ note, liveTask }: { note: string; liveTask?: LiveT
     ...(allowed
       ? [
           `AI use, in the candidate's words: ${liveTask.disclosure || '(none given)'}`,
-          `AI helper: ${liveTask.prompts.length} ${liveTask.prompts.length === 1 ? 'prompt' : 'prompts'}.`,
-          ...liveTask.prompts.flatMap((p) => [`At ${minSec(p.seconds)}, prompt: ${p.prompt}`, `Reply: ${p.reply}`]),
+          liveTask.prompts.length
+            ? `AI helper: ${liveTask.prompts.length} ${liveTask.prompts.length === 1 ? 'prompt' : 'prompts'}, at ${liveTask.prompts.map((p) => minSec(p.seconds)).join(', ')}; the prompts and replies are on the interview's live task panel.`
+            : 'AI helper: not used.',
         ]
       : []),
   ].join('\n');

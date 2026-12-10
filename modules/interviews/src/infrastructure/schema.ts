@@ -561,7 +561,8 @@ export const liveTaskPrompt = interviews
       attemptId: uuid('attempt_id').notNull(),
       sequence: integer().notNull(),
       prompt: text().notNull(),
-      reply: text().notNull(),
+      // Null while the turn's model call runs (the turn is reserved, so it counts against the allowance).
+      reply: text(),
       inputTokens: integer('input_tokens').notNull(),
       outputTokens: integer('output_tokens').notNull(),
       // From the injected clock (AGENTS.md 3.9).
@@ -574,8 +575,8 @@ export const liveTaskPrompt = interviews
         columns: [t.workspaceId, t.attemptId],
         foreignColumns: [liveTaskAttempt.workspaceId, liveTaskAttempt.id],
       }).onDelete('cascade'),
-      // Must match ASSIST_CAPS (domain/liveTask.ts).
-      check('live_task_prompt_sequence_check', sql`${t.sequence} between 1 and 20`),
+      // Must match ASSIST_CAPS (domain/liveTask.ts). A dropped turn's number is not reused, so the sequence may pass 20.
+      check('live_task_prompt_sequence_check', sql`${t.sequence} >= 1`),
       check('live_task_prompt_prompt_check', sql`char_length(${t.prompt}) between 1 and 2000`),
       check('live_task_prompt_tokens_check', sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0`),
       tenantPolicy('live_task_prompt_tenant_isolation', t.workspaceId),

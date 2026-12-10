@@ -100,8 +100,7 @@ export {
   mapSummaryRequest,
   type SummaryCompetencyInput,
 } from './prompts/interviews.mapSummary.ts';
-export { LIVE_TASK_ASSIST_VERSION } from './prompts/interviews.liveTaskAssist.ts';
-export { LIVE_TASK_VARIANT_VERSION, liveTaskVariantRequest } from './prompts/interviews.liveTaskVariant.ts';
+export { liveTaskVariantRequest, variantRules } from './prompts/interviews.liveTaskVariant.ts';
 export {
   RECOMMENDATIONS,
   SUMMARISE_MEMBER_VERSION,

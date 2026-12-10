@@ -155,7 +155,8 @@ export type AssistTurn = {
   /** 1, 2, … in the order sent. */
   sequence: number;
   prompt: string;
-  reply: string;
+  /** Null while its model call runs: the prompt counts against the allowance before the reply is in. */
+  reply: string | null;
   inputTokens: number;
   outputTokens: number;
   at: Date;
@@ -171,6 +172,14 @@ export const allowanceUsed = (trail: readonly Pick<AssistTurn, 'inputTokens' | '
   trail.length >= ASSIST_CAPS.prompts ||
   trail.reduce((sum, t) => sum + t.inputTokens + t.outputTokens, 0) >= ASSIST_CAPS.tokens ||
   trail.filter((t) => now.getTime() - t.at.getTime() < 60_000).length >= ASSIST_CAPS.perMinute;
+
+/** The turns with a reply: what the model, the candidate and the interviewer see. */
+export const answered = <T extends Pick<AssistTurn, 'reply'>>(trail: readonly T[]) =>
+  trail.filter((t): t is T & { reply: string } => t.reply !== null);
+
+/** The next turn's number: after the highest, so a dropped turn's number is never reused for a turn still running. */
+export const nextSequence = (trail: readonly Pick<AssistTurn, 'sequence'>[]) =>
+  Math.max(0, ...trail.map((t) => t.sequence)) + 1;
 
 /** A task's text as compared for sameness: case, spacing and punctuation aside. */
 const bare = (text: string) =>

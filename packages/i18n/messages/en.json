@@ -5957,7 +5957,7 @@
     "assistant": {
       "title": "AI helper · every prompt and reply is shared with your interviewer",
       "prompt": "Ask the AI helper",
-      "promptHint": "Up to 2,000 characters. It helps with the task and does not grade your answer.",
+      "promptHint": "Up to {max, number} characters. It helps with the task and does not grade your answer.",
       "send": "Send",
       "sending": "Asking…",
       "you": "You:",
@@ -6016,7 +6016,8 @@
       "task_closed": "This task is no longer open.",
       "failed": "That did not work. Try again.",
       "variant_failed": "Could not make a variant. Use the original or try again.",
-      "variant_duplicate": "Could not make a different variant. Edit the task or use the original."
+      "variant_duplicate": "Could not make a different variant. Edit the task or use the original.",
+      "variant_invalid": "This variant cannot be revealed. Make another or use the original."
     },
     "makeVariant": "Make a variant for this candidate",
     "variantDrafting": "Making a variant…",

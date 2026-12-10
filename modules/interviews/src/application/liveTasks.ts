@@ -5,10 +5,12 @@ import { consentInForce } from '../domain/consent.ts';
 import { InterviewError } from '../domain/interview.ts';
 import {
   allowanceUsed,
+  answered as answeredTurns,
   answerInputSchema,
   assistPromptSchema,
   attemptAt,
   linkCloses,
+  nextSequence,
   remainingMs,
   originSchema,
   revealInputSchema,
@@ -59,7 +61,15 @@ export type LiveTaskStore = {
   trails(workspaceId: string, attemptIds: readonly string[]): Promise<AssistTurn[]>;
   /** The attempt's trail, holding it until commit, so two prompts at once queue and the second counts the first. */
   lockTrail(workspaceId: string, attemptId: string): Promise<AssistTurn[]>;
+  /** Stores a turn: with a null reply, the reservation its model call runs on. */
   addTurn(turn: AssistTurn): Promise<void>;
+  /** Writes a reserved turn's reply and tokens; false when the turn is gone. */
+  answerTurn(
+    workspaceId: string,
+    turnId: string,
+    answer: { reply: string; inputTokens: number; outputTokens: number },
+  ): Promise<boolean>;
+  removeTurn(workspaceId: string, turnId: string): Promise<void>;
 };
 
 export type LiveTaskPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource' | 'newId' | 'now'> & {
@@ -74,6 +84,8 @@ export type LiveTaskPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource'
   ): Promise<{ id: string; competencies: { id: string; name: string }[] } | null>;
   /** 32 random bytes, URL-safe, and their SHA-256 hex. */
   newToken(): { token: string; hash: string };
+  /** The rules a variant's text breaks (`variantRules` of `@credalent/ai`): too long, or naming a personal trait. */
+  variantRules(scenario: string): string[];
   /**
    * `interviews.liveTaskVariant` through `@credalent/ai` (AIV-P2-056): the competency's name and the original scenario
    * only, the candidate's identifiers replaced; the variant and its quote of the original, or null when no variant came
@@ -168,6 +180,19 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       : null;
   }
 
+  /**
+   * The interview, for who holds its scorecard, while it may get a task: in progress, and not for a candidate whose
+   * answer in force (AIV-P1-200) said no to live tasks. A missing answer is no answer: the pilot holds interviews without
+   * the candidate's page (AIV-P1-199).
+   */
+  async function revealable(ctx: WorkspaceContext, interviewId: string) {
+    const interview = await scorecardHolder(ports, ctx, interviewId);
+    if (interview.status !== 'in_progress') throw new InterviewError('task_not_started');
+    const consent = consentInForce(await ports.consentsFor(ctx.tx).forInterviews(ctx.workspaceId, [interviewId]));
+    if (consent && !consent.challenges) throw new InterviewError('no_task_consent');
+    return interview;
+  }
+
   /** The original task a reveal or a variant starts from: the guide's on a competency of the interview, or a library one. */
   async function originOf(ctx: WorkspaceContext, interview: Interview, origin: TaskOrigin) {
     if (origin.kind === 'library')
@@ -211,7 +236,7 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       answer: answered ? attempt.answer : null,
       answerFormat: attempt.answerFormat,
       disclosure: answered ? attempt.disclosure : null,
-      prompts: trail
+      prompts: answeredTurns(trail)
         .filter((t) => t.attemptId === attempt.id)
         .map((t) => ({ prompt: t.prompt, reply: t.reply, seconds: secondsIn(attempt.openedAt, t.at) })),
     };
@@ -227,17 +252,16 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
      */
     async revealLiveTask(ctx: WorkspaceContext, interviewId: string, raw: RevealInput): Promise<RevealedTask> {
       const input = revealInputSchema.parse(raw);
-      const interview = await scorecardHolder(ports, ctx, interviewId);
-      if (interview.status !== 'in_progress') throw new InterviewError('task_not_started');
-      const consent = consentInForce(await ports.consentsFor(ctx.tx).forInterviews(ctx.workspaceId, [interviewId]));
-      // A missing answer is no answer: the pilot holds interviews without the candidate's page (AIV-P1-199).
-      if (consent && !consent.challenges) throw new InterviewError('no_task_consent');
+      const interview = await revealable(ctx, interviewId);
       const { source } = input;
       const picked = await originOf(ctx, interview, source.kind === 'variant' ? source.of : source);
       if (!picked) throw new InterviewError('task_not_found');
       const store = tasksFor(ctx.tx);
       // A variant keeps its original's competency (and the preview's policy and minutes); it is never a task already
       // revealed on the job, nor the original itself (AIV-P2-056).
+      // SAFETY: a variant's text comes from the request: it must pass the rules the drafted variant passed.
+      if (source.kind === 'variant' && ports.variantRules(source.scenario).length > 0)
+        throw new InterviewError('variant_invalid');
       if (
         source.kind === 'variant' &&
         sameTask(source.scenario, [picked.scenario, ...(await store.scenariosOnJob(ctx.workspaceId, interview.jobId))])
@@ -249,7 +273,8 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       const { token, hash } = ports.newToken();
       const attemptId = ports.newId();
       // SAFETY: the scenario is the stored guide's or library's, never the request's: the preview is what is sent. A
-      // variant's is the one the interviewer was shown beside its original, on that original's competency.
+      // variant's text is the request's, checked above against the drafted variant's rules and every task revealed on
+      // the job, on its original's competency (no draft is stored between "Make a variant" and "Use this variant").
       await store.insert({
         id: attemptId,
         workspaceId: ctx.workspaceId,
@@ -289,18 +314,24 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
 
     /**
      * "Make a variant for this candidate" (AIV-P2-056): the task rewritten on its surface by `interviews.liveTaskVariant`,
-     * stored nowhere. Its competency, policy and minutes are the original's, set by the preview, never the model's. A
+     * stored nowhere, on an interview that may get a task (`task_not_started`, `no_task_consent` as a reveal). Its
+     * competency, policy and minutes are the original's, set by the preview, never the model's. A
      * variant matching a task already revealed on the job (or the original) is drafted once more, then refused
      * (`variant_duplicate`); no variant at all is `variant_failed`. Who as `revealLiveTask`.
      */
     async draftTaskVariant(ctx: WorkspaceContext, interviewId: string, raw: VariantInput): Promise<TaskVariant> {
       const { source } = variantInputSchema.parse(raw);
-      const interview = await scorecardHolder(ports, ctx, interviewId);
+      // SAFETY: as a reveal: no model call for an interview not in progress or a candidate who said no to live tasks.
+      const interview = await revealable(ctx, interviewId);
       const picked = await originOf(ctx, interview, source);
       const competency = (await competencyNames(ctx, interview)).find((c) => c.id === picked?.competencyId)?.name;
       if (!picked || !competency) throw new InterviewError('task_not_found');
       const taken = [picked.scenario, ...(await tasksFor(ctx.tx).scenariosOnJob(ctx.workspaceId, interview.jobId))];
-      const evidence = (await guideTask(ctx, interviewId, picked.competencyId))?.citations.map((c) => c.quote) ?? [];
+      // The evidence the guide's task cites; a library task cites none on this interview.
+      const evidence =
+        source.kind === 'guide'
+          ? ((await guideTask(ctx, interviewId, picked.competencyId))?.citations.map((c) => c.quote) ?? [])
+          : [];
       for (let tries = 0; tries < 2; tries++) {
         const drafted = await ports.draftVariant?.(ctx, interview.candidateId, {
           competency,
@@ -401,19 +432,28 @@ export type TaskLinkPorts = Pick<Ports, 'storeFor' | 'now'> & {
   /** False while the workspace takes no new work (suspended). */
   workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
   readJobTitle(scope: Scope, jobId: string): Promise<string | null>;
+  /** The candidate's identifiers, which the AI client replaces in every text it sends (ADR-006 point 7). */
+  identifiersOf?(scope: Scope, candidateId: string): Promise<AssistIdentifiers | undefined>;
   /**
-   * The AI helper's one model call (`interviews.liveTaskAssist@1` through `@credalent/ai`, AIV-P2-056): the task, this
-   * attempt's earlier turns and the new prompt, nothing else; the candidate's identifiers are replaced by the adapter.
-   * `budget` when the workspace has spent its daily AI budget, `unavailable` when no reply came back. Undefined in an
-   * app with no AI configured.
+   * The AI helper's one model call (`interviews.liveTaskAssist@1` through `@credalent/ai`, AIV-P2-056), made with no
+   * transaction open: the task, this attempt's earlier turns and the new prompt, nothing else, and the identifiers the
+   * client replaces. `budget` when the workspace has spent its daily AI budget, `unavailable` when no reply came back.
+   * Undefined in an app with no AI configured.
    */
   assist?(
-    scope: Scope,
-    candidateId: string,
-    request: { scenario: string; turns: { prompt: string; reply: string }[]; prompt: string },
+    workspaceId: string,
+    request: {
+      scenario: string;
+      turns: { prompt: string; reply: string }[];
+      prompt: string;
+      identifiers: AssistIdentifiers;
+    },
   ): Promise<{ reply: string; inputTokens: number; outputTokens: number } | 'budget' | 'unavailable'>;
   newId(): string;
 };
+
+/** A candidate's names, emails and phones, as `@credalent/ai` takes them (no package type here: application layer). */
+export type AssistIdentifiers = { names: string[]; emails: string[]; phones: string[] };
 
 /** What the candidate's page shows: the job and the task, never a person. The saved answer, so a reload loses nothing. */
 export type TaskPage = Omit<TaskSnapshot, 'scenario'> & {
@@ -493,7 +533,7 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
     answer: attempt.answer,
     answerFormat: attempt.answerFormat,
     disclosure: attempt.disclosure,
-    assistant: trail.map(({ prompt, reply }) => ({ prompt, reply })),
+    assistant: answeredTurns(trail).map(({ prompt, reply }) => ({ prompt, reply })),
     allowanceUsed: helped(attempt) && allowanceUsed(trail, now()),
   });
 
@@ -559,45 +599,68 @@ export function taskLinkUseCases(p: TaskLinkPorts) {
       }),
 
     /**
-     * One prompt to the AI helper (AIV-P2-056), on an AI-allowed task whose time box runs: the prompt and the reply are
-     * stored in order with their tokens and time, and the page shows them. At the attempt's allowance (`allowanceUsed`)
-     * or the workspace's spent daily AI budget no model call is made (`allowance_used`); a failed call stores nothing
-     * (`unavailable`). `refused` for a task that does not allow AI, a task not started yet, or an empty or too long
-     * prompt, and `gone` for a link that is not open, before anything is read or asked. The reply grades nothing; nothing scores from it.
+     * One prompt to the AI helper (AIV-P2-056), on an AI-allowed task whose time box runs, in three steps so no database
+     * transaction is open while the model answers. First, in one short transaction under a lock on the attempt: the
+     * link, the policy, the prompt and the allowance are checked and the turn is reserved (counted, no reply yet). Then
+     * the model call. Then, in a second transaction, the reply and its tokens are stored if the link is still open; else,
+     * or when no reply came, the reservation is dropped, so nothing about a failure is kept. At the attempt's allowance
+     * (`allowanceUsed`) or the workspace's spent daily AI budget no model call is made (`allowance_used`); `unavailable`
+     * when no reply came. `refused` for a task that does not allow AI, a task not started yet, or an empty or too long
+     * prompt, and `gone` for a link that is not open, before anything is read or asked. The reply grades nothing.
      */
-    askLiveTaskAssistant: async (token: string, raw: unknown): Promise<AssistResult> =>
-      (await open(token, async (scope, attempt, jobTitle, interview): Promise<AssistResult> => {
+    askLiveTaskAssistant: async (token: string, raw: unknown): Promise<AssistResult> => {
+      const reserved = await open(token, async (scope, attempt, jobTitle, interview) => {
         const { tx, workspaceId } = scope;
         // SAFETY: a task that does not allow AI gets no helper: refused before any read, budget or model call.
-        if (!helped(attempt)) return { status: 'refused' };
+        if (!helped(attempt)) return { status: 'refused' as const };
         const prompt = assistPromptSchema.safeParse(raw);
-        if (!prompt.success) return { status: 'refused' };
+        if (!prompt.success) return { status: 'refused' as const };
         const store = tasksFor(tx);
         const trail = await store.lockTrail(workspaceId, attempt.id);
-        const page = (turns: readonly AssistTurn[]) => pageOf(attempt, jobTitle, turns);
-        // SAFETY: at the allowance no model call is made (the cost cap, ASSIST_CAPS).
-        if (allowanceUsed(trail, now())) return { status: 'allowance_used', page: page(trail) };
-        // The task and this attempt's own turns only: never the rubric, the gap, a score or anything about the candidate.
-        const answer = p.assist
-          ? await p.assist(scope, interview.candidateId, {
-              scenario: attempt.scenario,
-              turns: trail.map((t) => ({ prompt: t.prompt, reply: t.reply })),
-              prompt: prompt.data,
-            })
-          : 'unavailable';
-        if (answer === 'budget') return { status: 'allowance_used', page: page(trail) };
-        if (answer === 'unavailable') return { status: 'unavailable', page: page(trail) };
+        const page = pageOf(attempt, jobTitle, trail);
+        // SAFETY: at the allowance no model call is made (the cost cap, ASSIST_CAPS). A reserved turn counts.
+        if (allowanceUsed(trail, now())) return { status: 'allowance_used' as const, page };
+        const identifiers = p.assist && (await p.identifiersOf?.(scope, interview.candidateId));
+        if (!identifiers) return { status: 'unavailable' as const, page };
         const turn: AssistTurn = {
           id: p.newId(),
           workspaceId,
           attemptId: attempt.id,
-          sequence: trail.length + 1,
+          sequence: nextSequence(trail),
           prompt: prompt.data,
-          ...answer,
+          reply: null,
+          inputTokens: 0,
+          outputTokens: 0,
           at: now(),
         };
         await store.addTurn(turn);
-        return { status: 'answered', page: page([...trail, turn]) };
-      })) ?? { status: 'gone' },
+        // The task and this attempt's own answered turns only: never the rubric, the gap, a score or the candidate.
+        const request = {
+          scenario: attempt.scenario,
+          turns: answeredTurns(trail).map((t) => ({ prompt: t.prompt, reply: t.reply })),
+          prompt: prompt.data,
+          identifiers,
+        };
+        return { status: 'reserved' as const, turn, request };
+      });
+      if (!reserved) return { status: 'gone' };
+      if (reserved.status !== 'reserved') return reserved;
+      const { turn, request } = reserved;
+      const answer = p.assist ? await p.assist(turn.workspaceId, request) : 'unavailable';
+      // The page as it stands, the reply stored only while the link is still open (the time box may end meanwhile).
+      const settled = await open(token, async (scope, attempt, jobTitle) => {
+        const store = tasksFor(scope.tx);
+        if (typeof answer === 'string') await store.removeTurn(scope.workspaceId, turn.id);
+        else if (!(await store.answerTurn(scope.workspaceId, turn.id, answer))) return null;
+        return pageWithTrail(scope, attempt, jobTitle);
+      });
+      if (!settled) {
+        await p.inWorkspace(turn.workspaceId, (tx) => tasksFor(tx).removeTurn(turn.workspaceId, turn.id));
+        return { status: 'gone' };
+      }
+      if (answer === 'budget') return { status: 'allowance_used', page: settled };
+      if (answer === 'unavailable') return { status: 'unavailable', page: settled };
+      return { status: 'answered', page: settled };
+    },
   };
 }

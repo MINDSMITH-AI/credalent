@@ -22,6 +22,7 @@ const NAMES = [
   'Karim Nasser',
   'Omar Al Suwaidi',
   'Arjun Menon',
+  'Maria Santos',
 ] as const;
 type Name = (typeof NAMES)[number];
 const SCENARIO =
@@ -324,47 +325,52 @@ for (const [i, theme] of themes.entries())
     await expectAccessible(page);
   });
 
-test('Scenario: A variant is previewed before it is revealed', async ({ page, context }) => {
-  const name: Name = 'Arjun Menon';
-  const VARIANT =
-    'Approvals fell 6 points last month on one card issuer at a made-up wallet. With made-up numbers, say what you would check first.';
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await signIn(page, { email: creator });
-  await page.goto(`/app/interviews/${id(name)}`);
-  const panel = page.getByRole('region', { name: 'Live task' });
-  const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
-  await hydrated(button);
-  await button.click();
-  const card = panel.getByRole('region', { name: 'What the candidate will see' });
-  // Keyboard: the variant button takes Enter.
-  await card.getByRole('button', { name: 'Make a variant for this candidate' }).focus();
-  await page.keyboard.press('Enter');
-  const original = card.getByRole('region', { name: 'Original' });
-  const variant = card.getByRole('region', { name: 'Variant for this candidate' });
-  await expect(original).toContainText(SCENARIO);
-  await expect(variant).toContainText(VARIANT);
-  await expect(
-    variant.getByText('Based on the original: “Declines rose 4 points last week on one issuer”'),
-  ).toBeVisible();
-  await expect(variant.getByText('Probes the same evidence: “Fixed the retry storm”')).toBeVisible();
-  await expect(
-    card.getByText(
-      'Same competency, AI-use policy and suggested time. Nothing is sent until you choose Use this variant.',
-    ),
-  ).toBeVisible();
-  // Nothing exists until "Use this variant".
-  expect(await attempts(name)).toEqual([]);
-  await expectAccessible(page);
-  // "Use the original" goes back to the original alone; "Make a variant" again shows the pair.
-  await card.getByRole('button', { name: 'Use the original' }).click();
-  await expect(variant).toHaveCount(0);
-  await card.getByRole('button', { name: 'Make a variant for this candidate' }).click();
-  await card.getByRole('button', { name: 'Use this variant' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(panel.getByLabel('Task link to paste into the call’s chat')).toHaveValue(LINK);
-  expect(
-    await rows<{ scenario: string; ai_policy: string }>(
-      sql`select scenario, ai_policy from interviews.live_task_attempt where interview_id = ${id(name)}`,
-    ),
-  ).toEqual([{ scenario: VARIANT, ai_policy: 'allowed_with_disclosure' }]);
-});
+for (const [i, theme] of themes.entries())
+  test(`Scenario: A variant is previewed before it is revealed (${theme})`, async ({ page, context, baseURL }) => {
+    const name: Name = i === 0 ? 'Arjun Menon' : 'Maria Santos';
+    await context.addCookies([{ name: 'theme', value: theme, url: baseURL ?? '' }]);
+    const VARIANT =
+      'Approvals fell 6 points last month on one card issuer at a made-up wallet. With made-up numbers, say what you would check first.';
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signIn(page, { email: creator });
+    await page.goto(`/app/interviews/${id(name)}`);
+    const panel = page.getByRole('region', { name: 'Live task' });
+    const button = panel.getByRole('button', { name: /^Reveal task\s?: Debugging$/ });
+    await hydrated(button);
+    await button.click();
+    const card = panel.getByRole('region', { name: 'What the candidate will see' });
+    // Keyboard: the variant button takes Enter.
+    await card.getByRole('button', { name: 'Make a variant for this candidate' }).focus();
+    await page.keyboard.press('Enter');
+    const original = card.getByRole('region', { name: 'Original' });
+    const variant = card.getByRole('region', { name: 'Variant for this candidate' });
+    await expect(original).toContainText(SCENARIO);
+    await expect(variant).toContainText(VARIANT);
+    await expect(
+      variant.getByText('Based on the original: “Declines rose 4 points last week on one issuer”'),
+    ).toBeVisible();
+    await expect(variant.getByText('Probes the same evidence: “Fixed the retry storm”')).toBeVisible();
+    await expect(
+      card.getByText(
+        'Same competency, AI-use policy and suggested time. Nothing is sent until you choose Use this variant.',
+      ),
+    ).toBeVisible();
+    // Nothing exists until "Use this variant".
+    expect(await attempts(name)).toEqual([]);
+    await expectAccessible(page);
+    // "Use the original" goes back to the original alone. The fake model drafts one text, and a variant already revealed
+    // on the job is refused, so one run reveals the original and the other the variant.
+    await card.getByRole('button', { name: 'Use the original' }).click();
+    await expect(variant).toHaveCount(0);
+    if (theme === 'dark') {
+      await card.getByRole('button', { name: 'Make a variant for this candidate' }).click();
+      await card.getByRole('button', { name: 'Use this variant' }).focus();
+    } else await card.getByRole('button', { name: 'Reveal and copy link' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByLabel('Task link to paste into the call’s chat')).toHaveValue(LINK);
+    expect(
+      await rows<{ scenario: string; ai_policy: string }>(
+        sql`select scenario, ai_policy from interviews.live_task_attempt where interview_id = ${id(name)}`,
+      ),
+    ).toEqual([{ scenario: theme === 'dark' ? VARIANT : SCENARIO, ai_policy: 'allowed_with_disclosure' }]);
+  });

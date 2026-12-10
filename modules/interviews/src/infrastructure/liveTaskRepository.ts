@@ -78,6 +78,19 @@ export function liveTaskStore(tx: Tx): LiveTaskStore {
     async addTurn(turn) {
       await tx.insert(liveTaskPrompt).values(turn);
     },
+    async answerTurn(workspaceId, turnId, answer) {
+      const done = await tx
+        .update(liveTaskPrompt)
+        .set(answer)
+        .where(and(eq(liveTaskPrompt.workspaceId, workspaceId), eq(liveTaskPrompt.id, turnId)))
+        .returning({ id: liveTaskPrompt.id });
+      return done.length === 1;
+    },
+    async removeTurn(workspaceId, turnId) {
+      await tx
+        .delete(liveTaskPrompt)
+        .where(and(eq(liveTaskPrompt.workspaceId, workspaceId), eq(liveTaskPrompt.id, turnId)));
+    },
     library(workspaceId) {
       return tx
         .select()

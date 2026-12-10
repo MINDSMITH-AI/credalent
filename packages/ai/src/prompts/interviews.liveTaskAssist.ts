@@ -8,7 +8,7 @@ import { z } from 'zod';
 /** Bump with any change to the system prompt, the way the request is built or the schema; it is on telemetry. */
 export const LIVE_TASK_ASSIST_VERSION = 'interviews.liveTaskAssist@1';
 
-export const MAX_ASSIST_REPLY_WORDS = 200;
+const MAX_ASSIST_REPLY_WORDS = 200;
 
 export const LIVE_TASK_ASSIST_SYSTEM = [
   'You are the AI helper built into a short timed work task that a candidate is doing during a job interview. The',

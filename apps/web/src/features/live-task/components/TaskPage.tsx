@@ -172,7 +172,7 @@ function Assistant({ model }: { model: TaskPageModel }) {
           aria-describedby={hintId}
         />
         <p id={hintId} className="text-meta text-text-2">
-          {t('promptHint')}
+          {t('promptHint', { max: PROMPT_MAX })}
         </p>
       </div>
       <div>

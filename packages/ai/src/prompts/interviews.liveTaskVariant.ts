@@ -30,15 +30,22 @@ const words = (text: string) => text.trim().split(/\s+/).length;
 const issue = (reason: string) => ({ code: 'custom' as const, path: ['variant'], message: reason, params: { reason } });
 
 /**
- * One variant, rejected (so the client asks once more) when it is too long (`task_too_long`) or names a personal trait
- * (`protected_trait`). Its citations must quote the task (the citation contract). Azure strict mode needs every
- * property present.
+ * The rules a variant's text breaks: too long (`task_too_long`) or naming a personal trait (`protected_trait`). The
+ * schema applies them to the model's answer, and the interviews module again to the text revealed as a variant.
+ */
+export const variantRules = (scenario: string): string[] => [
+  ...(words(scenario) > MAX_TASK_WORDS ? ['task_too_long'] : []),
+  ...(asksProtectedTrait(scenario) ? ['protected_trait'] : []),
+];
+
+/**
+ * One variant, rejected (so the client asks once more) when it breaks `variantRules`. Its citations must quote the task
+ * (the citation contract). Azure strict mode needs every property present.
  */
 export const liveTaskVariantSchema = z
   .object({ variant: cited(z.object({ scenario: z.string().min(1) })) })
   .superRefine(({ variant }, ctx) => {
-    if (words(variant.scenario) > MAX_TASK_WORDS) ctx.addIssue(issue('task_too_long'));
-    if (asksProtectedTrait(variant.scenario)) ctx.addIssue(issue('protected_trait'));
+    for (const rule of variantRules(variant.scenario)) ctx.addIssue(issue(rule));
   });
 
 /**

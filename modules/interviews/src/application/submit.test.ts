@@ -117,7 +117,7 @@ describe('Scenario: Submitting applies the change', () => {
   });
 
   // AIV-P2-056: the task's answer and the AI helper's trail are part of the note's evidence; the rating still counts alone.
-  it('records the live task on the rated competency with its answer, its time and the AI helper trail', async () => {
+  it('records the live task on the rated competency with its answer, its time and when the AI helper was used', async () => {
     const opened = new Date(NOW.getTime() - 20 * 60_000);
     const attempt = {
       id: id(90),
@@ -168,11 +168,11 @@ describe('Scenario: Submitting applies the change', () => {
         'Answer (text):',
         'Group the misses by retrieval and by grading.',
         "AI use, in the candidate's words: Asked the helper to group the misses.",
-        'AI helper: 1 prompt.',
-        'At 1 min 5 s, prompt: Group these misses by cause',
-        'Reply: Retrieval misses and grading misses.',
+        "AI helper: 1 prompt, at 1 min 5 s; the prompts and replies are on the interview's live task panel.",
       ].join('\n'),
     );
+    // SAFETY: mutation check: put each prompt and reply back in noteExcerpt -> this test failed
+    expect(excerpt).not.toMatch(/Group these misses|Retrieval misses and grading/);
     // The rating, never the answer, sets the strength and level.
     expect(record.mock.calls[0]?.[1].items[0]).toMatchObject({ strength: 'medium', level: 3 });
   });

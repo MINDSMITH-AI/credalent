@@ -1,5 +1,5 @@
 {
-  "id": "998344c3-1430-4a38-8c3f-ecc942a9d314",
+  "id": "9a7b0c4e-5c89-43e4-ad07-647b4afeff37",
   "prevId": "d49e47b0-f86f-41aa-bb98-62b8ac38a7d4",
   "version": "7",
   "dialect": "postgresql",
@@ -1014,7 +1014,7 @@
           "name": "reply",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "input_tokens": {
           "name": "input_tokens",
@@ -1081,7 +1081,7 @@
       "checkConstraints": {
         "live_task_prompt_sequence_check": {
           "name": "live_task_prompt_sequence_check",
-          "value": "\"interviews\".\"live_task_prompt\".\"sequence\" between 1 and 20"
+          "value": "\"interviews\".\"live_task_prompt\".\"sequence\" >= 1"
         },
         "live_task_prompt_prompt_check": {
           "name": "live_task_prompt_prompt_check",

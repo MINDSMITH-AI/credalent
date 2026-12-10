@@ -12,6 +12,7 @@ import {
   SchemaMismatch,
   SourceTooLong,
   UncitedOutput,
+  variantRules,
   type AiClient,
   type Identifiers,
 } from '@credalent/ai';
@@ -204,6 +205,7 @@ export function createInterviews(
       guidesFor: guideStore,
       consentsFor: consentStore,
       rubric: approvedRubric,
+      variantRules,
       ...(decisions?.variants && {
         draftVariant: variantDrafter(decisions.variants.ai, decisions.variants.identifiersOf),
       }),
@@ -399,11 +401,10 @@ export function createTaskLinks(config: {
   now?: () => Date;
 }): TaskLinks {
   const { db, readJob, workspaceActive, assistant } = config;
-  const assist: TaskLinkPorts['assist'] = async ({ tx, workspaceId }, candidateId, request) => {
-    const identifiers = await assistant?.identifiersOf(tx, workspaceId, candidateId);
-    if (!assistant || !identifiers) return 'unavailable';
+  const assist: TaskLinkPorts['assist'] = async (workspaceId, request) => {
+    if (!assistant) return 'unavailable';
     try {
-      const { reply, usage } = await assistant.ai.assistLiveTask({ workspaceId, ...request, identifiers });
+      const { reply, usage } = await assistant.ai.assistLiveTask({ workspaceId, ...request });
       return { reply, ...usage };
     } catch (error) {
       if (error instanceof BudgetExceeded) return 'budget';
@@ -412,7 +413,13 @@ export function createTaskLinks(config: {
     }
   };
   return taskLinkUseCases({
-    assist,
+    ...(assistant && {
+      assist,
+      identifiersOf: async ({ tx, workspaceId }, candidateId) => {
+        const found = await assistant.identifiersOf(tx, workspaceId, candidateId);
+        return found && { names: [...found.names], emails: [...found.emails], phones: [...found.phones] };
+      },
+    }),
     newId: () => uuidv7(),
     storeFor: interviewStore,
     tasksFor: liveTaskStore,

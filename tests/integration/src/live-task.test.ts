@@ -773,6 +773,43 @@ describe('Scenario Outline: The cost cap stops model calls', () => {
   });
 });
 
+describe('The model is called with no transaction open (AIV-P2-056)', () => {
+  // SAFETY: mutation check: made the model call inside the first transaction -> this test timed out (the app pool's one
+  // connection stayed held) and the reserved turn did not count
+  it("a second prompt during the first one's model call runs on a free pool, and the first one's reserved turn counts", async () => {
+    let during: unknown;
+    let helper: TaskLinks | undefined;
+    let token = '';
+    const fake = fakeHelper(async () => {
+      // The app pool has one connection: this read would wait forever if the first prompt held it in a transaction.
+      during ??= await helper?.askLiveTaskAssistant(token, 'Second prompt while the first is answered');
+      return { reply: REPLY, usage: { inputTokens: 300, outputTokens: 40 } };
+    });
+    helper = helperLinks(fake.ai);
+    const opened = await openedAllowed(helper);
+    token = opened.token;
+    await storeTurns(opened.attemptId, 19);
+    at = min(5);
+    expect(await helper.askLiveTaskAssistant(token, PROMPT)).toMatchObject({ status: 'answered' });
+    // 19 stored and 1 reserved: the 20th prompt's reservation used the allowance before its reply was in.
+    expect(during).toMatchObject({ status: 'allowance_used' });
+    expect(fake.assistLiveTask).toHaveBeenCalledOnce();
+    expect(await prompts()).toHaveLength(20);
+  });
+
+  it('a time box that ends while the model answers keeps nothing of that prompt', async () => {
+    const fake = fakeHelper(async () => {
+      at = min(30);
+      return { reply: REPLY, usage: { inputTokens: 300, outputTokens: 40 } };
+    });
+    const helper = helperLinks(fake.ai);
+    const { token } = await openedAllowed(helper);
+    at = min(2);
+    expect(await helper.askLiveTaskAssistant(token, PROMPT)).toEqual({ status: 'gone' });
+    expect(await prompts()).toHaveLength(0);
+  });
+});
+
 describe('Scenario: The model is unavailable', () => {
   it('the helper says so, and nothing about the failure is stored against the candidate', async () => {
     const down = fakeHelper(async () => {
@@ -862,8 +899,14 @@ describe('Scenario: A variant is previewed before it is revealed', () => {
     const { module } = withVariants([VARIANT]);
     const source = { kind: 'library' as const, taskId };
     const variant = await as(LINA, w1, (ctx) => module.draftTaskVariant(ctx, interviewId, { source }));
-    // The model quoted the original; the evidence the guide's task cites is carried over.
-    expect(variant).toEqual({ scenario: VARIANT, quote: 'Declines rose', evidence: ['Moves approval rates'] });
+    // The model quoted the original; a library task cites no evidence on this interview.
+    expect(variant).toEqual({ scenario: VARIANT, quote: 'Declines rose', evidence: [] });
+    // The guide's own task carries the evidence it cites.
+    expect(
+      await as(LINA, w1, (ctx) =>
+        withVariants([VARIANT]).module.draftTaskVariant(ctx, interviewId, { source: fromGuide() }),
+      ),
+    ).toMatchObject({ evidence: ['Moves approval rates'] });
     expect(await attempts()).toHaveLength(0);
     const { attemptId } = await as(LINA, w1, (ctx) =>
       module.revealLiveTask(ctx, interviewId, {
@@ -930,6 +973,33 @@ describe('Scenario: A variant is previewed before it is revealed', () => {
       as(LINA, w1, (ctx) => module.draftTaskVariant(ctx, interviewId, { source: fromGuide() })),
     ).rejects.toMatchObject({ code: 'variant_failed' });
     expect(await attempts()).toHaveLength(0);
+  });
+
+  // SAFETY: mutation check: removed the variantRules check from revealLiveTask -> this test failed
+  it("a variant text that breaks the drafted variant's rules is not revealed", async () => {
+    const interviewId = await newInterview();
+    for (const scenario of [`${VARIANT} Tell us your age and where your family is from.`, 'word '.repeat(121)])
+      await expect(
+        as(LINA, w1, (ctx) =>
+          interviews.revealLiveTask(ctx, interviewId, {
+            source: { kind: 'variant', of: fromGuide(), scenario },
+            title: 'Fix the decline mix',
+            aiPolicy: 'not_allowed',
+            minutes: 10,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'variant_invalid' });
+    expect(await attempts()).toHaveLength(0);
+  });
+
+  // SAFETY: mutation check: drafted on scorecardHolder alone (no `revealable`) -> this test failed
+  it('no variant is drafted for an interview not in progress: no model call', async () => {
+    const interviewId = await newInterview(LINA, false);
+    const { module, generateStructured } = withVariants([VARIANT]);
+    await expect(
+      as(LINA, w1, (ctx) => module.draftTaskVariant(ctx, interviewId, { source: fromGuide() })),
+    ).rejects.toMatchObject({ code: 'task_not_started' });
+    expect(generateStructured).not.toHaveBeenCalled();
   });
 
   it('only who holds the scorecard drafts a variant', async () => {

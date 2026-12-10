@@ -109,6 +109,7 @@ export type PanelError =
   | 'task_closed'
   | 'variant_failed'
   | 'variant_duplicate'
+  | 'variant_invalid'
   | 'failed';
 
 /** The interviewer panel's model (`useLiveTaskController`). */

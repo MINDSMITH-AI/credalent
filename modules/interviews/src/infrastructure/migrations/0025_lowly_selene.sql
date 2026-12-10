@@ -4,12 +4,12 @@ CREATE TABLE "interviews"."live_task_prompt" (
 	"attempt_id" uuid NOT NULL,
 	"sequence" integer NOT NULL,
 	"prompt" text NOT NULL,
-	"reply" text NOT NULL,
+	"reply" text,
 	"input_tokens" integer NOT NULL,
 	"output_tokens" integer NOT NULL,
 	"at" timestamp with time zone NOT NULL,
 	CONSTRAINT "live_task_prompt_sequence_key" UNIQUE("workspace_id","attempt_id","sequence"),
-	CONSTRAINT "live_task_prompt_sequence_check" CHECK ("interviews"."live_task_prompt"."sequence" between 1 and 20),
+	CONSTRAINT "live_task_prompt_sequence_check" CHECK ("interviews"."live_task_prompt"."sequence" >= 1),
 	CONSTRAINT "live_task_prompt_prompt_check" CHECK (char_length("interviews"."live_task_prompt"."prompt") between 1 and 2000),
 	CONSTRAINT "live_task_prompt_tokens_check" CHECK ("interviews"."live_task_prompt"."input_tokens" >= 0 and "interviews"."live_task_prompt"."output_tokens" >= 0)
 );

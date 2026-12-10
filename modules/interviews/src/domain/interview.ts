@@ -175,6 +175,7 @@ const MESSAGES = {
   // Its variants (AIV-P2-056).
   variant_failed: 'Could not make a variant. Use the original or try again.',
   variant_duplicate: 'Could not make a different variant. Edit the task or use the original.',
+  variant_invalid: 'This variant cannot be revealed. Make another or use the original.',
 } as const;
 
 export type InterviewErrorCode = keyof typeof MESSAGES;
